@@ -156,7 +156,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),
     sproutMoved: meter.createCounter('vantage.sprout.turns.moved', { description: 'Sprout turns that moved to another engine copy and went on, by why: stopping (their copy was told to stop and handed them over) or lost (their copy died, and the answer began again).' }),
-    sproutOpened: meter.createCounter('vantage.sprout.conversations.opened', { description: 'Sprout conversations opened, by where from: item (Ask on a Desk card), run (Ask on a job run), or new (a new chat).' }),
+    sproutOpened: meter.createCounter('vantage.sprout.conversations.opened', { description: 'Sprout conversations opened, by where from: item (Ask on a Desk card), step (the Sprout button of a step), run (Ask on a job run), or new (a new chat).' }),
     sproutCut: meter.createCounter('vantage.sprout.turns.cut', { description: 'Sprout turns cut short because engine copies stopped or died under them: they moved more times than a turn may, and ended as failed. A deploy leaves this at zero.' }),
     sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by outcome.' }),
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by outcome and by whose tool." }),

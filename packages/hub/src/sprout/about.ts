@@ -20,14 +20,30 @@ import { lastNoteOf, questionOf } from '../desk/stage.ts';
 import { otherEndOf, outcomeOf } from '../desk/other-end.ts';
 import { deskRun } from '../desk/acts.ts';
 import { stateWord } from '../web/desk-model.ts';
+import { listed, planOfItem, stepJob, type PlanReady, type StepJob } from '../tracking/plan-ready.ts';
 import type { About, AboutRef } from './contract.ts';
 
 /** What Sprout is told to do with a card it was opened from. */
 const HOW =
   'The person opened this conversation from the card above, to ask about it. Opening it moved nothing and woke nothing. Explain what the card asks and what each answer would cause, in plain words. When they tell you their answer, or a change, make that call as them with the hub tools and say what it caused. Never accept a record, approve a proposal, or rule on anything for them: those stay acts on the Desk.';
 
-/** A card's item as Sprout reads it. */
-async function aboutItem(ctx: AppContext, p: Principal, key: string): Promise<About> {
+/** What Sprout is told to do with the step it was opened on (VAN-5043): the step's work, ended by its move on the person's yes. */
+function stepHow(key: string, job: StepJob, plan: PlanReady | undefined): string[] {
+  const ends = job.ends;
+  return [
+    '',
+    `## The step: ${job.step}`,
+    ...(job.asks ? [job.asks] : []),
+    ...(plan ? [plan.ready ? 'Its plan is ready: it has all the move into Ready needs.' : `Its plan is not ready: it needs ${listed(plan.missing)}.`] : []),
+    ...(job.guide ? [`How the step is done: read ${job.guide} with vantage_read.`] : []),
+    ...(ends ? [`The move that ends it: ${ends.label}, to ${ends.text} (${ends.to}).`] : []),
+    '',
+    `The person pressed ${job.button} on ${key} to do this step's work with you. Opening it moved nothing and woke nothing. Help them do the step: write what it lacks into the item as them with the hub tools, one change at a time, and say what each change did.${ends ? ` When the step's work is done, ask them in one line whether to ${ends.label} it; on their yes, make that move as them and say what it caused.` : ''} Never make the move before they say yes, and never accept a record, approve a proposal, or rule on anything else for them.`,
+  ];
+}
+
+/** A card's item as Sprout reads it; on a step, with that step's work. */
+async function aboutItem(ctx: AppContext, p: Principal, key: string, step = false): Promise<About> {
   const f = await findItem(ctx, p, key);
   const s = f.item;
   const href = `/w/${encodeURIComponent(await workspaceSlug(ctx, s.workspaceId))}/work/${encodeURIComponent(s.key)}`;
@@ -38,6 +54,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string): Promise<Ab
   const note = await lastNoteOf(ctx, f);
   const moves = openMoves(def, s, f.caller, await membersOf(ctx.dbRead, p.orgId, def));
   const answer = waits ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : null;
+  const job = step ? stepJob(def, s.state) : undefined;
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
@@ -47,8 +64,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string): Promise<Ab
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),
     ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is. Only the person answers it, on the card or the item's page; you never answer for them.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
-    '',
-    HOW,
+    ...(job ? stepHow(s.key, job, await planOfItem(ctx, def, s)) : ['', HOW]),
   ];
   return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n') };
 }
@@ -77,7 +93,7 @@ async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<Abo
 
 /** What a conversation opened from this thing starts with. */
 export async function aboutOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<About> {
-  return 'item' in ref ? aboutItem(ctx, p, ref.item) : aboutRun(ctx, p, ref.run);
+  return 'item' in ref ? aboutItem(ctx, p, ref.item, ref.step === true) : aboutRun(ctx, p, ref.run);
 }
 
 /**

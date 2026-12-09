@@ -233,6 +233,27 @@ describe("the band says what the reader's move decides", () => {
     expect(at('shaping', [move('ready', 'approve'), move('declined', 'decline')]).state.ask).toBe('Is the plan ready to build?');
   });
 
+  const shaping = (plan: NonNullable<Card['plan']>, o: Partial<ItemPageModel> = {}): ItemModel =>
+    itemModel(WS, base(card({ state: 'shaping', plan }), { lifecycle: { states: AGENTIC, at: 'shaping' }, moves: [move('ready', 'approve'), move('declined', 'decline')], step: { state: 'shaping', step: 'Shaping', button: 'Shape it with Sprout' }, me: 'user@example.com', ...o }));
+
+  test('a plan that lacks what its approval needs says what is missing, offers no Approve, and leads with Shape it with Sprout (VAN-5043)', () => {
+    const m = shaping({ ready: false, missing: ['a Done when list', 'a size'], to: 'ready' });
+    expect(m.state.ask).toBe('The plan needs a Done when list and a size before it can be approved.');
+    expect(m.state.moves.map((o) => o.to)).toEqual(['declined']);
+    expect(m.sprout).toEqual({ button: 'Shape it with Sprout', lead: true });
+    expect(m.sendBack).toBeUndefined();
+  });
+
+  test('a ready plan says who wrote it, asks whether it is good enough to build, and offers Send back to its writer', () => {
+    const m = shaping({ ready: true, missing: [], to: 'ready', by: 'runner on box-1 for writer@example.com', writer: 'writer@example.com' });
+    expect(m.state.ask).toBe('Written by runner on box-1 for writer@example.com. Is this plan good enough to build?');
+    expect(m.state.moves.map((o) => o.to)).toEqual(['ready', 'declined']);
+    expect(m.sprout).toEqual({ button: 'Shape it with Sprout', lead: false });
+    expect(m.sendBack).toBe('writer@example.com');
+    // A plan the reader wrote has nobody to send it back to.
+    expect(shaping({ ready: true, missing: [], to: 'ready', by: 'user@example.com', writer: 'user@example.com' }).sendBack).toBeUndefined();
+  });
+
   test('with no move on, or past planning, it asks nothing and the buttons speak', () => {
     expect(at('shaping', [move('declined', 'decline')]).state.ask).toBeUndefined();
     expect(at('building', [move('shaping', 'send back')]).state.ask).toBeUndefined();

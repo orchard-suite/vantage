@@ -10,6 +10,7 @@ import { aboutText, untoldAbout } from './about.ts';
 
 const ANA = { 'x-forwarded-user': 'ana@example.com' };
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+const AGENTIC = 'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work }\nviews: []\n';
 const engine: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
 
 async function hub() {
@@ -23,7 +24,7 @@ async function hub() {
   };
   expect((await call('/api/v1/me')).status).toBe(200);
   const ws = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
-  expect((await call(`/api/v1/workspaces/${ws.slug}/documents`, 'POST', { yaml: WORK })).status).toBe(201);
+  for (const yaml of [WORK, AGENTIC]) expect((await call(`/api/v1/workspaces/${ws.slug}/documents`, 'POST', { yaml })).status).toBe(201);
   return { t, app, call };
 }
 
@@ -61,5 +62,24 @@ describe('a conversation opened from a card', () => {
   test('an item the person cannot see opens nothing', async () => {
     const { call } = await hub();
     expect((await call(SPROUT_API, 'POST', { about: { item: 'SW-9' } })).status).toBe(404);
+  });
+
+  test("a step's button opens Sprout on the step's work: what it asks, its guide, and the move that ends it on the person's yes", async () => {
+    const { t, call } = await hub();
+    expect((await call('/api/v1/items', 'PUT', { kind: 'TW', title: 'Queue the orders', owner: 'me' })).status).toBeLessThan(300);
+    expect((await call('/api/v1/items/ANA-1/move', 'POST', { to: 'shaping' })).status).toBeLessThan(300);
+    const before = (await call('/api/v1/items/ANA-1')).body['card'];
+    const opened = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
+    expect(opened.status).toBe(201);
+    expect((await call('/api/v1/items/ANA-1')).body['card']).toEqual(before);
+    const text = (await untoldAbout(t.ctx.db, (opened.body as unknown as ConversationSummary).id))!.text;
+    expect(text).toContain('## The step: Shaping');
+    expect(text).toContain('Its plan is not ready: it needs a Done when list and a size.');
+    expect(text).toContain('read guide#the-base-for-agentic-work with vantage_read');
+    expect(text).toContain('The move that ends it: approve, to Ready (ready).');
+    expect(text).toContain('The person pressed Shape it with Sprout on ANA-1');
+    expect(text).toContain('on their yes, make that move as them');
+    // A step is asked for with true, or not at all.
+    expect((await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: 'yes' } })).status).toBe(400);
   });
 });

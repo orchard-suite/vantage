@@ -1,4 +1,5 @@
 import { withDom } from '../testing/dom.ts';
+import { dock } from '../frame/dock-store.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import type { ItemModel, RunsShown } from '../../../hub/src/web/item-model.ts';
@@ -98,6 +99,33 @@ describe('an item', () => {
     await settle();
     expect(sent[1]).toMatchObject({ url: `${api}/move`, body: { to: 'dropped', note: 'Not needed after all' } });
     expect(container.querySelector('form.it-note')).toBeNull();
+  });
+
+  test('in Shaping, a plan that lacks what it needs leads with the step\'s Sprout button, which opens the dock on the step (VAN-5043)', async () => {
+    const sent = wire(() => ({ status: 201, body: { id: 'cnv_9', title: 'About SW-3', state: 'done', model: 'm', mode: 'default', updatedAt: '2026-01-05T09:00:00.000Z' } }));
+    const m: ItemModel = { ...item(), state: { text: 'Shaping', moves: item().state.moves.filter((o) => o.way !== 'on'), ask: 'The plan needs a size before it can be approved.' }, sprout: { button: 'Shape it with Sprout', lead: true } };
+    const { container } = drawWith(m);
+    expect(container.querySelector('.it-who')?.textContent).toContain('The plan needs a size before it can be approved.');
+    const lead = container.querySelector('.it-moves > .btn.primary')!;
+    expect(lead.textContent).toBe('Shape it with Sprout');
+    fireEvent.click(lead);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { item: m.key, step: true } } });
+    expect(dock.get()).toMatchObject({ open: true, conversation: 'cnv_9' });
+    dock.close();
+  });
+
+  test('a ready plan offers Approve as the lead and Send back, a note that tells its writer what to change', async () => {
+    const sent = wire();
+    const m: ItemModel = { ...item(), state: { ...item().state, ask: 'Written by writer@example.com. Is this plan good enough to build?' }, sprout: { button: 'Shape it with Sprout', lead: false }, sendBack: 'writer@example.com' };
+    const { container } = drawWith(m);
+    expect(container.querySelector('.it-moves > .btn.primary')?.textContent).not.toBe('Shape it with Sprout');
+    fireEvent.click([...container.querySelectorAll('.it-moves > button')].find((b) => b.textContent === 'Send back')!);
+    const form = container.querySelector('form.it-note')!;
+    fireEvent.change(form.querySelector('input[name=change]')!, { target: { value: 'Split the cache from the list.' } });
+    fireEvent.submit(form);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: `${api}/notes`, method: 'POST', body: { text: '@writer@example.com Split the cache from the list.' } });
   });
 
   test("a refusal shows the hub's words by the control, and the next press sends a new key", async () => {

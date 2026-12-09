@@ -66,7 +66,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('effort'), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).nullable() }),
 ]) satisfies z.ZodType<Send>;
 
-const About = z.union([z.object({ item: z.string().min(1).max(100) }), z.object({ run: z.string().min(1).max(200) })]);
+const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) })]);
 const NewSchema = z.object({ model: z.string().max(100).optional(), about: About.optional() });
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
@@ -129,7 +129,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
     if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: `About ${about.title}`.slice(0, 200) }]);
     ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}) });
-    ctx.metrics.sproutOpened.add(1, { from: input.about ? ('item' in input.about ? 'item' : 'run') : 'new' });
+    ctx.metrics.sproutOpened.add(1, { from: input.about ? ('item' in input.about ? (input.about.step ? 'step' : 'item') : 'run') : 'new' });
     return c.json(summaryOf(about ? await ownConversation(ctx.db, o, row.id) : row), 201);
   });
 

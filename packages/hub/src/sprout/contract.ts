@@ -128,8 +128,12 @@ export interface About {
   readonly text: string;
 }
 
-/** What a conversation may be opened from: an item by key, or a job's run by id. */
-export type AboutRef = { readonly item: string } | { readonly run: string };
+/**
+ * What a conversation may be opened from: an item by key, or a job's run by
+ * id. `step` opens it on the work of the step the item stands in (VAN-5043):
+ * what the step asks, its guide, and the move that ends it.
+ */
+export type AboutRef = { readonly item: string; readonly step?: true | undefined } | { readonly run: string };
 
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =

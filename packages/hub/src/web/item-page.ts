@@ -15,6 +15,7 @@ import type { Steps } from '../forecast/steps.ts';
 import type { InsightActs } from './insight-view.ts';
 import type { TimelineEntry } from './item-timeline.ts';
 import type { ItemAgents } from './item-runs-data.ts';
+import type { StepJob } from '../tracking/plan-ready.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
@@ -73,6 +74,8 @@ export interface ItemPageModel {
   readonly insight?: { readonly lead: string; readonly rest: string; readonly acts?: InsightActs | undefined } | undefined;
   /** For a goal: both parts over time and its owner's attestations, and whether the reader may attest it (VAN-3085, VAN-3105). */
   readonly goalPage?: Omit<GoalPage, 'author'> | undefined;
+  /** For a person who writes it: the Sprout work of the step it stands in, where that step's work is a person's (VAN-5043). */
+  readonly step?: StepJob | undefined;
   /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
   readonly agents?: ItemAgents | undefined;
   /** The reader's user id, to say a run's question waits on them. */

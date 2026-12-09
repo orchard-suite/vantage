@@ -5,6 +5,7 @@
  * reply), so the Desk holds no rule of its own: the stage only says which
  * call answers the row, and the hub decides as it always does.
  */
+import { stepJob } from '../tracking/plan-ready.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Approval } from '../catalog/ask.ts';
@@ -63,6 +64,8 @@ export interface Act {
 export interface Ends {
   readonly end: OtherEnd;
   readonly closed: readonly Closed[];
+  /** The Sprout button of the step the item stands in, where that step's work is a person's (VAN-5043); Ask where it has none. */
+  readonly step?: string;
 }
 
 export interface ItemFacts {
@@ -173,7 +176,8 @@ async function withOutcomes(ctx: AppContext, f: Found, acts: readonly Act[]): Pr
 /** Who is on the other end of an item's card, and the moves the reader may expect and may not make. */
 async function endsOf(ctx: AppContext, p: Principal, f: Found, asker: Asker | null): Promise<Ends> {
   const members = await membersOf(ctx.dbRead, p.orgId, f.kind.definition);
-  return { end: await otherEndOf(ctx, f, asker, (ids) => people(ctx, ids)), closed: closedMoves(f.kind.definition, f.item, f.caller, members, await groundOf(ctx, f.item)) };
+  const job = stepJob(f.kind.definition, f.item.state);
+  return { end: await otherEndOf(ctx, f, asker, (ids) => people(ctx, ids)), closed: closedMoves(f.kind.definition, f.item, f.caller, members, await groundOf(ctx, f.item)), ...(job ? { step: job.button } : {}) };
 }
 
 const doneMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => classOf(f.kind.definition, m.to) === 'done');

@@ -4,6 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
+import { stepJob } from '../tracking/plan-ready.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { snoozedFor } from '../desk/snooze.ts';
 import { programPartText, programThing } from '../program/thing.ts';
@@ -255,6 +256,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
       insight,
       agents: working,
+      step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       reader: p.userId,
       me: (await people(ctx, [p.userId])).get(p.userId),
       feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,

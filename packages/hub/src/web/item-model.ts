@@ -7,6 +7,7 @@
  * Words a helper the browser cannot run would say come laid out here; keys
  * in prose come as links the hub rendered.
  */
+import { listed } from '../tracking/plan-ready.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import type { KeyLinks } from '@vantage/model';
@@ -118,6 +119,10 @@ export interface ItemModel {
   readonly partOf?: { readonly above: readonly KeyRef[]; readonly parent: KeyRef };
   /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
   readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string };
+  /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
+  readonly sprout?: { readonly button: string; readonly lead: boolean };
+  /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
+  readonly sendBack?: string;
   /** Its kind's states that lead to done, in order; absent when it stands aside of them (parked) or its kind has one state. */
   readonly track?: readonly TrackStep[];
   readonly owner: string | null;
@@ -273,6 +278,25 @@ function askOf(m: ItemPageModel, moves: readonly MoveModel[]): string | undefine
   return undefined;
 }
 
+/**
+ * The Shaping card (VAN-5043): a plan that lacks what its approval needs
+ * says what is missing and offers no Approve; a ready one says who wrote it
+ * and asks whether it is good enough to build, with Send back to its writer.
+ */
+function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly moves: readonly MoveModel[]; readonly ask?: string; readonly short: boolean; readonly sendBack?: string } {
+  const plan = m.card.plan;
+  if (!plan) return { moves: all, short: false };
+  if (!plan.ready) return { moves: all.filter((o) => o.to !== plan.to), ask: `The plan needs ${listed(plan.missing)} before it can be approved.`, short: true };
+  const approves = all.some((o) => o.to === plan.to);
+  const by = plan.by ? `Written by ${plan.by}. ` : '';
+  return {
+    moves: all,
+    ask: approves ? `${by}Is this plan good enough to build?` : `${by}The plan is ready for its approval.`,
+    short: false,
+    ...(approves && plan.writer && plan.writer !== m.me ? { sendBack: plan.writer } : {}),
+  };
+}
+
 /** The states that lead to done, marked passed, now, or ahead; none for an item standing aside of them. */
 function trackOf(l: ItemPageModel['lifecycle']): TrackStep[] | undefined {
   const path = l.states.filter((s) => s.class !== 'parked');
@@ -305,8 +329,9 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   // Moves barred for one reason share one line: approve and send back are usually barred together.
   // The Done when list is drawn on its own, so the body leaves it out.
   const prose = c.criteria?.length ? withoutDoneWhen(m.body) : m.body;
-  const moves = movesOf(m);
-  const ask = askOf(m, moves);
+  const shaped = shapeOf(m, movesOf(m));
+  const moves = shaped.moves;
+  const ask = shaped.ask ?? askOf(m, moves);
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
   return {
@@ -321,6 +346,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map((x) => ({ key: x.key, url: x.url, title: x.title })), parent: { key: parent.key, url: parent.url, title: parent.title } } } : {}),
     state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}) },
+    ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
+    ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
     owner: c.owner,
     holders: c.holders,
