@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.84.0](https://github.com/orchard-suite/vantage/compare/v5.83.0...v5.84.0) (2026-12-09)
+
+### Features
+
+* **vantage:** sprout's tab in teams ([b09e9ce](https://github.com/orchard-suite/vantage/commit/b09e9ce69f86901a82603e9aabdaa82850fa3581))
+* **vantage:** sprout beside a mail in outlook ([a16f359](https://github.com/orchard-suite/vantage/commit/a16f359f889adfce61dbe800fe5299dc04a0a43c))
+
 ## [5.83.0](https://github.com/orchard-suite/vantage/compare/v5.82.1...v5.83.0) (2026-12-09)
 
 ### Features
