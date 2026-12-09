@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.88.1](https://github.com/orchard-suite/vantage/compare/v5.88.0...v5.88.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** one grader per item-writing rule ([2bd5ce6](https://github.com/orchard-suite/vantage/commit/2bd5ce6f148bb980cc63c09423a29794db2294f6))
+* **vantage:** focus test waits out a loaded machine ([396f3f7](https://github.com/orchard-suite/vantage/commit/396f3f7fd46ab94e3333de7a782d2939478ec61c))
+
 ## [5.88.0](https://github.com/orchard-suite/vantage/compare/v5.87.2...v5.88.0) (2026-12-09)
 
 ### Features
