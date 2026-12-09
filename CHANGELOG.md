@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.86.0](https://github.com/orchard-suite/vantage/compare/v5.85.0...v5.86.0) (2026-12-09)
+
+### Features
+
+* **vantage:** word and excel files as text ([0fcbf41](https://github.com/orchard-suite/vantage/commit/0fcbf411dcb89f65f8d6ac7d94e81061325aa1cd))
+* **vantage:** @sprout in a comment answers it ([2dc8b77](https://github.com/orchard-suite/vantage/commit/2dc8b775f875ef2181395c99797833b72f2a6478))
+* **vantage:** the desk arrives read ([2b85d6c](https://github.com/orchard-suite/vantage/commit/2b85d6cf52f6c9ae1a29ea5f3477d6ff72346fd3))
+* **vantage:** send sprout's use to the catalog ([4b2bc1c](https://github.com/orchard-suite/vantage/commit/4b2bc1cb1c48dfb3857984a1652e42b759ff22d9))
+* **vantage:** eval that a web page is data ([ff03839](https://github.com/orchard-suite/vantage/commit/ff0383962ae6a1f9c0bc000280008f71b0c06bcd))
+
 ## [5.85.0](https://github.com/orchard-suite/vantage/compare/v5.84.2...v5.85.0) (2026-12-09)
 
 ### Features
