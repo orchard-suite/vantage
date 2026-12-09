@@ -832,10 +832,11 @@ change.
 
 Sprout's use travels as `vantage_sprout_use` (ORC-0071 point 12): one
 entity per whole day, in the hub's zone, for each person, workspace,
-model, and skill, over the last 90 days. It holds counts only: turns,
-tool calls and their errors, tokens, cost, the wait before a turn
+model, skill, and tool, over the last 90 days. It holds counts only:
+turns, tool calls and their errors, tokens, cost, what the cache saved
+at the hub's prices (`AI_PRICES` over the list), the wait before a turn
 started, and the turns cut short, failed, or stopped; a skill's holds
-its uses. No count reads a conversation. A day once whole never moves,
+its uses, and a tool's its calls and the ones that failed. No count reads a conversation. A day once whole never moves,
 so a cron at 00:05 hub time pushes each organization once a day, and
 the push sends the day just ended. The estate's catalog keeps the
 reports over it.

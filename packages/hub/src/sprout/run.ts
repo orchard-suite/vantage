@@ -29,7 +29,8 @@ import { noteSkillUse } from './skills/uses.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { joinText, TurnReader } from './translate.ts';
-import { outsideTool, recordTurn } from './usage.ts';
+import { recordTurn } from './usage.ts';
+import { ToolTally } from './tool-tally.ts';
 import { sessionStart, type SessionStart } from './rewind.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
@@ -65,11 +66,8 @@ export class ConversationRun {
   private reader: TurnReader | undefined;
   /** The running turn's limits, and what it has taken of them. */
   private meter: TurnMeter | undefined;
-  /** Tool calls the running turn has made. */
-  private calls = 0;
-  private outside = false;
-  /** The running turn's tool calls that failed, and how long its message waited for it, for the catalog's counts (ORC-0071 point 12). */
-  private errors = 0;
+  /** The running turn's tool calls, and how long its message waited for it, for its limits and the catalog's counts (ORC-0071 point 12). */
+  private tally = new ToolTally();
   private waitedMs = 0;
   private startedAt = 0;
   private model: string;
@@ -187,7 +185,7 @@ export class ConversationRun {
       this.reader = new TurnReader(turn, this.cost, moved?.blocks ?? 0);
       this.startedAt = performance.now();
       this.before = moved ? (next.spent ?? undefined) : undefined;
-      [this.calls, this.outside, this.errors, this.waitedMs] = [this.before?.calls ?? 0, false, 0, moved ? 0 : Math.round(Math.max(0, next.waited) * 1000)];
+      [this.tally, this.waitedMs] = [new ToolTally(this.before?.calls ?? 0), moved ? 0 : Math.round(Math.max(0, next.waited) * 1000)];
       if (next.moves > MAX_MOVES) {
         ctx.metrics.sproutCut.add(1);
         await this.fail(TOO_MANY_MOVES, true);
@@ -380,8 +378,8 @@ export class ConversationRun {
       this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
     }
     for (const e of events) {
-      if (e.kind === 'tool.started') (this.calls++, (this.outside ||= outsideTool(e.name)), noteSkillUse(this.deps.ctx, this.row, e));
-      if (e.kind === 'tool.ended') (this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' }), e.error && this.errors++);
+      if (e.kind === 'tool.started') (this.tally.started(e.call, e.name), noteSkillUse(this.deps.ctx, this.row, e));
+      if (e.kind === 'tool.ended') (this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' }), this.tally.ended(e.call, e.error));
     }
     this.queue(events);
     this.meter?.read(m);
@@ -394,13 +392,13 @@ export class ConversationRun {
   private spent(): Spent {
     const ms = (this.before?.ms ?? 0) + Math.round(performance.now() - this.startedAt);
     const m = this.meter;
-    if (m) return { steps: m.steps, calls: this.calls, costUsd: m.cost, tokens: m.tokens, ms };
-    return { steps: this.before?.steps ?? 0, calls: this.calls, costUsd: this.before?.costUsd ?? 0, tokens: this.before?.tokens ?? NO_TOKENS, ms };
+    if (m) return { steps: m.steps, calls: this.tally.calls, costUsd: m.cost, tokens: m.tokens, ms };
+    return { steps: this.before?.steps ?? 0, calls: this.tally.calls, costUsd: this.before?.costUsd ?? 0, tokens: this.before?.tokens ?? NO_TOKENS, ms };
   }
 
   /** The turn kept going past its limit: the hub stops it, and its end says why. */
   private async cut(meter: TurnMeter): Promise<void> {
-    this.cutOff = meter.stopped(this.calls);
+    this.cutOff = meter.stopped(this.tally.calls);
     this.deps.ctx.log.warn('sprout.turn.cut', { conversationId: this.id, limit: meter.reached, steps: meter.steps, costUsd: meter.cost });
     this.reader?.stop();
     for (const resolve of this.asks.values()) resolve(undefined);
@@ -498,8 +496,8 @@ export class ConversationRun {
       this.busy = false;
       return;
     }
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.outside, tools: this.calls, toolErrors: this.errors, waitedMs: this.waitedMs, ...(limit ? { limit } : {}) });
-    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed, outside: this.outside });
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.tally.outside, tools: this.tally.calls, toolErrors: this.tally.errors, toolNames: this.tally.byName(), waitedMs: this.waitedMs, ...(limit ? { limit } : {}) });
+    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed, outside: this.tally.outside });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
     if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });
