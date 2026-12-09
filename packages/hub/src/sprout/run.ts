@@ -162,7 +162,7 @@ export class ConversationRun {
       const head: EventBody[] = [];
       if (!moved) {
         if (next.moves === 0) ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
-        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}) });
+        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}) });
         if (!this.titled) {
           this.titled = true;
           head.push({ kind: 'titled', title: titleFrom(quotesToPlainText(next.text) || next.attachments.map((a) => a.name).join(', ')) });

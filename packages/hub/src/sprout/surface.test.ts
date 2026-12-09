@@ -39,6 +39,8 @@ async function surface(): Promise<Record<string, unknown>> {
       admin: hash(sproutInstructions({ ...person, admin: true })),
       outside: hash(sproutInstructions(person, 'You also hold outside tools.')),
       standing: hash(sproutInstructions({ ...person, standing: 'Answer in French.' })),
+      // The day's conversation: the chief of staff skill that ships with Vantage (VAN-5042 point 17).
+      chief: hash(sproutInstructions({ ...person, chief: true })),
     },
     claudeCode: [...SPROUT_TOOLS],
     front: prints(await front.listTools()),

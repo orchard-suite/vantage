@@ -22,7 +22,7 @@ import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { ThreadActivityAnnouncer } from '../announce/thread-activity-announcer.tsx';
 import { threadActivitySnapshot } from '../announce/thread-activity-announcement.ts';
-import { attachFile, deleteConversation, forkConversation, readAttachment, renameConversation, saveSecret, sendOn, startConversation } from '../state/api.ts';
+import { attachFile, deleteConversation, forkConversation, readAttachment, renameConversation, saveSecret, sendOn, startConversation, startToday } from '../state/api.ts';
 import { useTimelineRewind, type RewindApi } from './use-timeline-rewind.ts';
 import { draftFiles, releaseDraftFiles, shownDraftFiles, type AttachmentStore, type DraftFile } from '../composer/attachment-store.ts';
 import { openAsk, type Queued } from '../state/conversation.ts';
@@ -70,6 +70,8 @@ import { useThreadDetails } from '../details/use-thread-details.tsx';
 export interface ChatApi extends RewindApi {
   /** Starts a conversation, with the model the new chat picked, if it picked one. */
   start(model?: string): Promise<ConversationSummary>;
+  /** Finds or makes the person's conversation for today, for the new chat that stands for it. */
+  today?(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
   /** Keeps a file on the conversation, for a message to name. */
   attach(id: string, file: File): Promise<SproutAttachment>;
@@ -79,7 +81,7 @@ export interface ChatApi extends RewindApi {
   remove(id: string): Promise<unknown>;
 }
 
-const hubApi: ChatApi = { start: startConversation, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
+const hubApi: ChatApi = { start: startConversation, today: startToday, send: sendOn, attach: attachFile, file: readAttachment, fork: forkConversation, secret: saveSecret, rename: renameConversation, remove: deleteConversation };
 
 export interface ChatViewProps {
   /** The conversation shown; none is the new chat. */
@@ -118,6 +120,8 @@ export interface ChatViewProps {
   readonly embedded?: boolean;
   /** The page the person writes from, which each message names so Sprout knows it: the dock's page. */
   readonly page?: PageRef | undefined;
+  /** The new chat stands for today's conversation: its first message finds or makes the person's conversation for the day (VAN-5042 point 5). */
+  readonly today?: boolean;
 }
 
 /** The new chat's key among the conversations' ids. */
@@ -142,7 +146,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, today = false }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -317,7 +321,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     void (async () => {
       try {
         if (on === null) {
-          const made = await api.start(newModel || undefined);
+          const made = await (today && api.today ? api.today(newModel || undefined) : api.start(newModel || undefined));
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.

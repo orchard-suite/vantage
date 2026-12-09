@@ -1739,7 +1739,24 @@ export interface IndexTarget {
   sheet over it on a phone) that holds any conversation, keeps it, its
   draft, and a turn at work as the person moves between pages, and goes
   full screen to `/sprout/<id>` and back. Each message sent from the dock
-  names the page it was written on. The rail has a Sprout place that opens
+  names the page it was written on. The dock opens on the person's
+  conversation for today, their chief of staff (VAN-5042 point 5): the
+  person's first message of a day, in their own time zone, makes it
+  (`POST /api/sprout` with `today`), so a turn under way in yesterday's
+  goes on there and the dock keeps showing it until that turn ends. In it
+  Sprout follows the chief of staff skill that ships with the hub
+  (`packages/hub/src/sprout/chief-of-staff.md`): it starts from the
+  person's Desk and journal, serves every program they run, hands out the
+  next roadmap item to an agent on their word and names its run, and
+  writes news as a note to the run that holds an item. Its title is the
+  day's ("Chief of staff, Wednesday, December 9"); the list holds today's
+  above every section, an earlier day's among the rest, marked, and search
+  finds it. One-off conversations stay, and any of them opens in the dock.
+  A conversation is compacted at 333,000 tokens, and one quiet for eleven
+  twelfths of its cache's life, whose last turn read 50,000 tokens or
+  more, is sent `/compact` by the hub then, so the next message reads it
+  short; the chat shows that compaction as the hub's, never as a message
+  of the person's. The rail has a Sprout place that opens
   `/sprout`. Sprout's face, two leaves on a stem, is drawn for each state
   (resting, opened, turned to a thing handed over, working, done, failed)
   and moves once when its state changes. None of it shows while a diagram

@@ -208,6 +208,22 @@ describe('the rows of a conversation', () => {
     expect(open).toMatchObject([{ kind: 'context-compaction', label: 'You compacted the context 182.4K → 24K tokens', tokens: { before: '182.4K', after: '24K' } }]);
   });
 
+  test("the hub's /compact on a quiet conversation is no message of the person's: only its compaction shows, saying the hub did it", () => {
+    const rows = rowsOf([
+      ...sent('m1', 'Carry on'),
+      text('t1', 0, 'Done.'),
+      ...ended('t1', 2_000),
+      { kind: 'queued', id: 'm2', text: '/compact', hub: true },
+      { kind: 'sent', id: 'm2', text: '/compact', hub: true },
+      { kind: 'turn.started', turn: 't2', model: 'harbor-large' },
+      { kind: 'compacted', trigger: 'manual', before: 182_400, after: 24_000 },
+      ...ended('t2', 9_000),
+    ]);
+    expect(rows.filter((row) => row.kind === 'message' && row.role === 'user').map((row) => row.id)).toEqual(['m1']);
+    expect(rows.find((row) => row.kind === 'context-compaction')).toMatchObject({ title: 'Compacted while quiet, before its cache ran out' });
+    expect(conversationOf([{ kind: 'queued', id: 'm2', text: '/compact', hub: true }]).queue).toEqual([]);
+  });
+
   test('the time and copy button of a reply that steps followed move under those steps, and the reply loses them', () => {
     const rows = rowsOf([...sent('m1', 'Draw the shop'), text('t1', 0, 'Checking the shop.'), ...tool('t1', 'c1'), ...tool('t1', 'c2'), ...ended('t1', 300, 'stopped')]);
     expect(rows.map((row) => row.kind)).toEqual(['message', 'message', 'work-toggle', 'assistant-meta']);

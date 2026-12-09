@@ -6,6 +6,9 @@ const at = (id: string): string => `${SPROUT_API}/${encodeURIComponent(id)}`;
 
 export const startConversation = (model?: string): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, model ? { model } : {});
 
+/** The person's conversation for today, made by their first message of the day, with their device's zone for a person whose day follows it. */
+export const startToday = (model?: string): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, { today: true, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(model ? { model } : {}) });
+
 /** Sends on a conversation; a message answers with the id it waits under. */
 export const sendOn = (id: string, what: Send): Promise<{ readonly id?: string }> => send<{ readonly id?: string }>('POST', `${at(id)}/send`, what);
 

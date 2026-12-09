@@ -150,6 +150,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
       switch (entry.kind) {
         case 'message':
+          // The hub's own /compact is no message of the person's: the compaction under it says what happened.
+          if (entry.hub) return null;
           if (entry.resumes) return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'resumed' } };
           return { ...userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments)), ...(entry.back && !working ? { back: true } : {}) };
         case 'text': {
