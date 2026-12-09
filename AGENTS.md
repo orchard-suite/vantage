@@ -132,3 +132,12 @@ than a stand-in can copy (a whole registry's sweep) lives in `evals-hub/`
 instead: the gate starts `scripts/eval-hub.ts`, and each run's scaffold
 asks it for a real hub of its own, seeded from the case's `seed.json`. A new program job
 adds its eval, tagged `program`, with a call budget in its graders.
+Sprout's own cases live in `evals-hub/sprout/<case>/case.ts` (VAN-5042
+point 21): `scripts/sprout-eval.ts` runs the real engine, with Sprout's
+own instructions and tools, on a hub seeded for each run, on the lander's
+Claude credential, and the gate judges their scores like any case. They
+run when a case, the runner, or `evals-hub/sprout/surface.json` changed.
+That file pins Sprout's kernel and every tool it holds; a change to
+either fails `packages/hub/src/sprout/surface.test.ts` until you move the
+pin on purpose (`VANTAGE_SPROUT_PIN=1 bun run test surface`), which runs
+Sprout's evals at the landing. Each case names a call budget.

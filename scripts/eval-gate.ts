@@ -25,7 +25,11 @@
  * harness walks the whole plugin folder and refuses a large one, and a
  * checkout can hold other sessions' worktrees.
  *
- *   bun scripts/eval-gate.ts            run the suite and judge it
+ * A third suite, evals-hub/sprout/, runs Sprout itself (VAN-5042 point
+ * 21): its own runner (scripts/sprout-eval.ts) starts the real engine on a
+ * real hub for each run, and the gate judges its scores the same way.
+ *
+ *   bun scripts/eval-gate.ts [--skills] [--sprout]   run the suites named, or every one, and judge them
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -48,7 +52,7 @@ export const FAULT_EXIT = 75;
  * short, or a mocked answer the trace does not hold (Claude Code changed it
  * on the way, as its tool-search schema hint does to a tool error).
  */
-const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave|point the case at a smaller plugin directory/i;
+export const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave|point the case at a smaller plugin directory/i;
 /** How the harness marks a grader that never reached a verdict. */
 const THREW = 'grader threw:';
 
@@ -201,6 +205,8 @@ let tree: string | undefined;
 /** A suite of cases: where they live and what the harness needs to run them. */
 interface Suite {
   readonly dir: string;
+  /** What runs the suite: Claude Code's plugin eval harness, or Sprout's own runner (scripts/sprout-eval.ts). */
+  readonly runner: 'harness' | 'sprout';
   readonly flags: readonly string[];
   /** Started before the suite runs and stopped after. */
   readonly beside?: readonly string[];
@@ -209,9 +215,18 @@ interface Suite {
 }
 
 const SUITES: readonly Suite[] = [
-  { dir: 'evals', flags: [] },
-  { dir: 'evals-hub', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: `http://127.0.0.1:${EVAL_HUB_PORT}/` },
+  { dir: 'evals', runner: 'harness', flags: [] },
+  { dir: 'evals-hub', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: `http://127.0.0.1:${EVAL_HUB_PORT}/` },
+  { dir: 'evals-hub/sprout', runner: 'sprout', flags: [] },
 ];
+
+/** The suites a landing runs: `--skills` and `--sprout` name them, and none names them all. */
+export function suitesOf(argv: readonly string[]): readonly Suite[] {
+  const skills = argv.includes('--skills');
+  const sprout = argv.includes('--sprout');
+  if (!skills && !sprout) return SUITES;
+  return SUITES.filter((s) => (s.runner === 'sprout' ? sprout : skills));
+}
 
 /** Waits until a URL answers at all, for at most a minute; a server that never does is a fault. */
 function awaitReady(url: string): void {
@@ -222,15 +237,36 @@ function awaitReady(url: string): void {
   throw new Fault([`${url} never answered`]);
 }
 
-/** The suite that holds a case. */
+/** The suite that holds a case: the deepest folder that has it. */
 function suiteOf(name: string): Suite {
-  return SUITES.find((s) => existsSync(join(root, s.dir, name))) ?? SUITES[0]!;
+  return [...SUITES].reverse().find((s) => existsSync(join(root, s.dir, name))) ?? SUITES[0]!;
+}
+
+/** Sprout's runner's result as the gate reads a harness's: a run that faulted is a fault, never a score. */
+export function sproutRuns(result: { readonly cases: readonly { readonly name: string; readonly runs: readonly { readonly score?: number; readonly fault?: string }[] }[] }): { runs: CaseRuns[]; faults: string[] } {
+  const faults = result.cases.flatMap((c) => c.runs.flatMap((r, i) => (r.fault ? [`${c.name} run ${i + 1}: ${r.fault}`] : [])));
+  return { runs: result.cases.map((c) => ({ name: c.name, scores: c.runs.flatMap((r) => (r.score === undefined ? [] : [r.score])) })), faults };
+}
+
+/** Runs Sprout's own cases in the copy of the tree. */
+function evaluateSprout(cwd: string, out: string, only?: string): CaseRuns[] {
+  const run = Bun.spawnSync(['bun', 'scripts/sprout-eval.ts', '--json', out, ...(only ? ['--case', only] : [])], { cwd, stdout: 'inherit', stderr: 'inherit' });
+  let text: string;
+  try {
+    text = readFileSync(out, 'utf8');
+  } catch {
+    throw new Fault([`the Sprout run wrote no result (exit ${run.exitCode})`]);
+  }
+  const { runs, faults } = sproutRuns(JSON.parse(text) as Parameters<typeof sproutRuns>[0]);
+  if (faults.length) throw new Fault(faults);
+  return runs;
 }
 
 /** Runs a suite, or one case of it, and answers each case's finished runs; a fault in the run throws. */
 function evaluate(suite: Suite, only?: string): CaseRuns[] {
   tree ??= treeCopy();
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
+  if (suite.runner === 'sprout') return evaluateSprout(tree, out, only);
   const filter = only ? ['--case', only] : [];
   const beside = suite.beside ? Bun.spawn([...suite.beside], { cwd: tree, stdout: 'inherit', stderr: 'inherit' }) : undefined;
   try {
@@ -276,7 +312,7 @@ function keepReports(): void {
 
 function gate(): number {
   const baseline = historyOf(JSON.parse(readFileSync(SEED, 'utf8')) as Baseline, own());
-  const first = SUITES.flatMap((suite) => evaluate(suite));
+  const first = suitesOf(process.argv).flatMap((suite) => evaluate(suite));
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
   if (low.length) console.log(`\neval gate: ${low.join(', ')} scored under its bar; running ${low.length === 1 ? 'it' : 'them'} ${RUNS} more times\n`);
   const verdicts = judge(low.length ? pooled(first, low.flatMap((name) => evaluate(suiteOf(name), name))) : first, baseline);
