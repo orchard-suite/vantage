@@ -1,5 +1,6 @@
 /**
- * Resolves the principal for a request. Order: bearer token (a Vantage
+ * Resolves the principal for a request. Order: a session carried in the
+ * Authorization header (a pane, VAN-5030 point 3), bearer token (a Vantage
  * token, or an access token the OIDC issuer signed for this hub), session
  * cookie, trusted proxy headers (proxy mode), the local developer (none
  * mode). Every branch logs the decision at debug level. SIGN_IN_GROUPS is
@@ -11,7 +12,7 @@ import type { Config } from '../config.ts';
 import type { Logger } from '../log.ts';
 import type { Surface } from '../audit.ts';
 import { accountAddress, ensureUser, memberTeams, userById, type Identity, type SignIn, type UserRow } from './identity.ts';
-import { openSession, readCookie, SESSION_COOKIE } from './session.ts';
+import { carriedSession, openSession, readCookie, SESSION_COOKIE, type Session } from './session.ts';
 import { resolveToken } from './tokens.ts';
 import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
@@ -59,6 +60,10 @@ function withRestricted(a: Authenticated, req: Request, log: Logger): Authentica
 }
 
 async function signIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
+  // A pane's session is the person's own sign-in; one that does not open is no sign-in at all, never a fall to another way in.
+  const carried = carriedSession(req.headers.get('authorization'));
+  if (carried) return sessionSignIn(db, log, await openSession(config.SESSION_SECRET, carried), 'pane');
+
   const bearers = bearersOf(req);
   if (bearers.length) {
     for (const bearer of bearers) {
@@ -69,15 +74,7 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
   }
 
   const session = await openSession(config.SESSION_SECRET, readCookie(req.headers.get('cookie') ?? undefined, SESSION_COOKIE));
-  if (session) {
-    const user = await userById(db, session.userId);
-    if (!user || user.disabled_at) {
-      log.debug('auth.session.rejected', { reason: 'user missing or disabled' });
-      return {};
-    }
-    log.debug('auth.session', { userId: user.id });
-    return { csrf: session.csrf, principal: { userId: user.id, orgId: user.org_id, subject: user.subject, admin: user.is_admin, teamIds: await memberTeams(db, user.id), surface: 'browser', via: 'session', ...pick(user) } };
-  }
+  if (session) return sessionSignIn(db, log, session, 'cookie');
 
   if (config.AUTH_MODE === 'proxy') {
     const subject = req.headers.get('x-forwarded-user');
@@ -107,6 +104,21 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
 
   log.debug('auth.anonymous', { mode: config.AUTH_MODE });
   return {};
+}
+
+/** The person a session names, signed in through the browser, from the cookie or a pane's header alike. */
+async function sessionSignIn(db: Db, log: Logger, session: Session | undefined, carrier: 'cookie' | 'pane'): Promise<Authenticated> {
+  if (!session) {
+    log.debug('auth.session.rejected', { reason: 'sealed session did not open', carrier });
+    return {};
+  }
+  const user = await userById(db, session.userId);
+  if (!user || user.disabled_at) {
+    log.debug('auth.session.rejected', { reason: 'user missing or disabled', carrier });
+    return {};
+  }
+  log.debug('auth.session', { userId: user.id, carrier });
+  return { csrf: session.csrf, principal: { userId: user.id, orgId: user.org_id, subject: user.subject, admin: user.is_admin, teamIds: await memberTeams(db, user.id), surface: 'browser', via: 'session', ...pick(user) } };
 }
 
 /** Whether a JWT is an app's own token (no delegated scope), which only a connector presents. Routing only; the verifier checks the signature. */

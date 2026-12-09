@@ -981,6 +981,8 @@ sent on them.
 | `/api/v1/connector/` and below | Connector runners; only connectors' app tokens from the issuer |
 | `/api/v1/connector-pool/` and below | The shared pool; only the pool app's token from the issuer |
 | `/healthz`, `/readyz` | Health checks |
+| Any path, with `Authorization: Session` | Sprout's pane inside Word and PowerPoint, which carries the person's own hub session there; the hub opens it itself, and signs in no one when it does not open |
+| `/office/pane`, `/office/manifest.xml`, `/app/` and below, `/app.css`, `/telemetry.js`, `/api/telemetry` | The pane's page, its manifest, the app's built files, and the browser's telemetry, which hold no one's data; `/office/signed-in`, where the pane's dialog signs the person in, stays behind the door |
 
 ## Telemetry
 

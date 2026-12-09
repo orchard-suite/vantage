@@ -30,6 +30,7 @@ import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
 import { isKeyCommand } from './chat/keys/keys.ts';
+import { openStream } from './lib/door.ts';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
 const SETTLE_MS = 300;
@@ -93,9 +94,9 @@ function usePage(href: string): { readonly fetched: Fetched | undefined; readonl
 function useLive(): void {
   const client = useQueryClient();
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return;
+    const events = openStream(PERSON_EVENTS_PATH);
+    if (!events) return;
     let t: ReturnType<typeof setTimeout> | undefined;
-    const events = new EventSource(PERSON_EVENTS_PATH);
     events.addEventListener('items', () => {
       clearTimeout(t);
       t = setTimeout(() => {

@@ -3,6 +3,7 @@ import { compare, compareRegistry, parsePins, placeOf, stringsOf, tally, whatMov
 import { CASE_SKIPS } from './case-skips.ts';
 import { FEATURES } from './features.ts';
 import { renderReport } from './report.ts';
+import { ownStatus } from './own.ts';
 import type { Scope } from './scope.ts';
 
 const SCOPE: Scope = {
@@ -183,6 +184,24 @@ describe('renderReport', () => {
     expect(md).toContain('### Upstream files no feature claims (1)');
     expect(md).toContain('- A terminal (`thread.terminal`, 1 files)');
     expect(md).toContain('Missing 2, extra 0, skipped 1.');
+  });
+
+  test("reports Sprout's own features beside the rest, each with its record, and a path that is gone as care", () => {
+    const comparison = compare(SCOPE, fake({ changes: [] }), [], () => '');
+    const own = ownStatus(
+      [
+        { id: 'own.send-card', name: 'An act waits on a Send card', record: 'ORC-0068', ours: ['p/held.tsx', 'p/old.tsx'] },
+        { id: 'own.starters', name: 'Prompts to start from', undecided: 'No record decides it yet', ours: [] },
+      ],
+      (p) => p !== 'p/old.tsx',
+    );
+    const md = renderReport({ comparison, own });
+    expect(md).toContain("2 of Sprout's own, with no upstream: 1 here, 0 not built, 1 waiting on a record.");
+    expect(md).toContain("### Sprout's own");
+    expect(md).toContain('| An act waits on a Send card | `own.send-card` | ORC-0068 | have | `held.tsx` |');
+    expect(md).toContain('| Prompts to start from | `own.starters` | none yet | waits on a record: No record decides it yet |  |');
+    expect(md).toContain('- `own.send-card`: `p/old.tsx`');
+    expect(md.indexOf("### Sprout's own")).toBeLessThan(md.indexOf('## Lists by name'));
   });
 
   test('shows the newest thirty upstream commits and folds the rest', () => {

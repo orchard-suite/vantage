@@ -189,6 +189,10 @@
         "zod": "^4.6.7",
       },
     },
+    "packages/office": {
+      "name": "@vantage/office",
+      "version": "0.0.0",
+    },
     "packages/publish": {
       "name": "@vantage/publish",
       "version": "0.0.0",
@@ -674,6 +678,8 @@
     "@vantage/mcp": ["@vantage/mcp@workspace:packages/mcp"],
 
     "@vantage/model": ["@vantage/model@workspace:packages/model"],
+
+    "@vantage/office": ["@vantage/office@workspace:packages/office"],
 
     "@vantage/publish": ["@vantage/publish@workspace:packages/publish"],
 

@@ -102,7 +102,9 @@ same pass.
   for fixes to the features Sprout has and for ideas, never held to.
   `scripts/t3-sync/features.ts` is the list: each feature, the upstream
   files that are its evidence, each skip with its reason, and each feature
-  kept only for people who write code. Read a feature's upstream files
+  kept only for people who write code. A feature T3 Code never had is in
+  `scripts/t3-sync/own.ts`: it names the record that decided it in place
+  of upstream files, and the files here that build it. Read a feature's upstream files
   before you change it, port its tests as this chat's tests, and port its
   pure logic as it stands where it imports nothing of T3's own stack. A
   file's first lines say what it matches and the upstream commit it

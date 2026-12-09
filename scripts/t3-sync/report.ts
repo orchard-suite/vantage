@@ -7,11 +7,14 @@
 import { CASE_SKIPS } from './case-skips.ts';
 import { tally, type Commit, type Comparison, type FeatureStatus, type FileStatus, type Moved, type Pin } from './compare.ts';
 import { OUTLOOK } from './outlook.ts';
+import { AREA, type OwnStatus } from './own.ts';
 import { changesOf, guessSort, SORTS, type Change, type Sort } from './sort.ts';
 
 export interface ReportInput {
   readonly comparison: Comparison;
   readonly moved?: Moved;
+  /** Sprout's own features, which have no upstream. */
+  readonly own?: readonly OwnStatus[];
   /** Upstream diffs since the pin, by upstream path, when asked for. */
   readonly diffs?: ReadonlyMap<string, string>;
 }
@@ -115,6 +118,16 @@ function featureSection(features: readonly FeatureStatus[]): string {
   return parts.join('\n');
 }
 
+const OWN_STATE: Readonly<Record<OwnStatus['state'], string>> = { have: 'have', missing: 'not built', undecided: 'waits on a record' };
+
+/** Sprout's own features, beside the rest: each with the record that decided it in place of upstream files. */
+function ownSection(own: readonly OwnStatus[]): string {
+  if (!own.length) return '';
+  const parts = [`### ${AREA}`, '', 'No upstream: each names the record that decided it, and the files here that build it. Change one in `scripts/t3-sync/own.ts`.', '', '| Feature | Id | Record | State | Ours |', '|---|---|---|---|---|'];
+  for (const f of own) parts.push(`| ${cell(f.name)} | ${code(f.id)} | ${f.record ?? 'none yet'} | ${OWN_STATE[f.state]}${f.why ? `: ${cell(f.why)}` : ''} | ${f.ours.filter((p) => !f.gone.includes(p)).map((p) => code(base(p))).join('<br>')} |`);
+  return parts.join('\n');
+}
+
 function registrySection(c: Comparison): string {
   const parts = ['## Lists by name'];
   for (const r of c.registries) {
@@ -127,11 +140,13 @@ function registrySection(c: Comparison): string {
   return parts.join('\n');
 }
 
-function careSection(c: Comparison): string {
-  if (!c.unclaimed.length && !c.empty.length && !c.strays.length) return '';
+function careSection(c: Comparison, own: readonly OwnStatus[]): string {
+  const gone = own.filter((f) => f.gone.length);
+  if (!c.unclaimed.length && !c.empty.length && !c.strays.length && !gone.length) return '';
   const parts = ['## The feature list needs care', '', 'Fix these in `scripts/t3-sync/features.ts`, or in the header that is wrong.'];
   if (c.unclaimed.length) parts.push('', `### Upstream files no feature claims (${c.unclaimed.length})`, '', 'Each is a new feature, or evidence of one the list has.', '', ...c.unclaimed.map((p) => `- ${code(p)}`));
   if (c.empty.length) parts.push('', `### Features whose evidence is gone upstream (${c.empty.length})`, '', 'Upstream renamed the files, or dropped the feature.', '', ...c.empty.map((id) => `- ${code(id)}`));
+  if (gone.length) parts.push('', `### Sprout's own features that name files not here (${gone.length})`, '', 'A file moved or was deleted: fix the path in `scripts/t3-sync/own.ts`.', '', ...gone.map((f) => `- ${code(f.id)}: ${f.gone.map(code).join(', ')}`));
   if (c.strays.length) parts.push('', `### Headers that name nothing (${c.strays.length})`, '', ...c.strays.map((s) => `- ${code(s.pin.file)} names ${code(s.pin.target)}: ${s.why}`));
   return parts.join('\n');
 }
@@ -165,14 +180,16 @@ export function renderReport(input: ReportInput): string {
   const t = tally(c.features);
   const waiting = changesOf(c).filter((x) => !x.judged);
   const count = (sort: Sort) => waiting.filter((x) => x.sort === sort).length;
+  const own = input.own ?? [];
+  const ownLine = own.length ? ` ${own.length} of Sprout's own, with no upstream: ${own.filter((f) => f.state === 'have').length} here, ${own.filter((f) => f.state === 'missing').length} not built, ${own.filter((f) => f.state === 'undecided').length} waiting on a record.` : '';
   const head = [
     "# Sprout's chat, read beside T3 Code",
     '',
     'The feature list is Sprout\'s own. T3 Code is read for fixes to the features Sprout has and for ideas, never held to (VAN-5042 point 20).',
     '',
-    `Upstream ${code(short(c.head))}, ${c.headDate}. ${t.have} features here, ${t.started} started, ${t.missing} not built, ${t.skipped} skipped, ${t.coders} for people who write code. ${waiting.length} upstream changes to judge: ${count('fix')} fixes, ${count('every-user')} for every user, ${count('not-ours')} not ours.`,
+    `Upstream ${code(short(c.head))}, ${c.headDate}. ${t.have} features here, ${t.started} started, ${t.missing} not built, ${t.skipped} skipped, ${t.coders} for people who write code. ${waiting.length} upstream changes to judge: ${count('fix')} fixes, ${count('every-user')} for every user, ${count('not-ours')} not ours.${ownLine}`,
   ].join('\n');
-  return [head, judgeSection(c, input.diffs), input.moved ? movedSection(input.moved, c.features) : '', OUTLOOK, featureSection(c.features), registrySection(c), careSection(c), portSection(c.ports, input.diffs), skippedSection(c.features), caseSection()]
+  return [head, judgeSection(c, input.diffs), input.moved ? movedSection(input.moved, c.features) : '', OUTLOOK, [featureSection(c.features), ownSection(own)].filter(Boolean).join('\n\n'), registrySection(c), careSection(c, own), portSection(c.ports, input.diffs), skippedSection(c.features), caseSection()]
     .filter(Boolean)
     .join('\n\n') + '\n';
 }

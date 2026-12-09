@@ -17,6 +17,7 @@ import { mcpRoutes } from '../mcp/index.ts';
 import { browserTelemetryRoutes } from './browser-telemetry.ts';
 import { installRoutes } from './install.ts';
 import { appAssetRoutes } from './app-shell.ts';
+import { officeRoutes } from './office-routes.ts';
 import { frameRoutes } from './frame-model.ts';
 import type { Live } from '../live.ts';
 import { createLive } from '../live.ts';
@@ -106,6 +107,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.use('*', peopleNames(ctx));
   app.use('*', visitPass(ctx));
   app.route('/', authRoutes(ctx, opts.oidc));
+  app.route('/', officeRoutes(ctx));
   app.route('/', viewAsRoutes(ctx));
   const api = apiRoutes(ctx);
   app.route('/api/v1', api.app);

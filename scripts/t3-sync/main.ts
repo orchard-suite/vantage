@@ -16,6 +16,7 @@ import { compare, parsePins, tally, whatMoved, type Comparison, type Moved, type
 import { GitUpstream, refreshMirror } from './git.ts';
 import { renderReport } from './report.ts';
 import { changesOf } from './sort.ts';
+import { OWN, ownStatus } from './own.ts';
 
 const ROOT = join(import.meta.dir, '..', '..');
 const OUT = join(ROOT, 'out', 't3-sync');
@@ -61,13 +62,14 @@ mkdirSync(OUT, { recursive: true });
 const report = join(OUT, 'report.md');
 const diffs = process.argv.includes('--diff') ? diffsOf(up, comparison) : new Map<string, string>();
 const t = tally(comparison.features);
-writeFileSync(report, renderReport({ comparison, ...(moved ? { moved } : {}), diffs }));
-writeFileSync(join(OUT, 'report.json'), JSON.stringify({ tally: t, comparison, moved }, null, 2) + '\n');
+const own = ownStatus(OWN, (path) => existsSync(join(ROOT, path)));
+writeFileSync(report, renderReport({ comparison, ...(moved ? { moved } : {}), own, diffs }));
+writeFileSync(join(OUT, 'report.json'), JSON.stringify({ tally: t, comparison, own, moved }, null, 2) + '\n');
 writeFileSync(lastFile, JSON.stringify({ head: up.head, date: up.headDate }) + '\n');
 
-const care = comparison.unclaimed.length + comparison.empty.length + comparison.strays.length;
+const care = comparison.unclaimed.length + comparison.empty.length + comparison.strays.length + own.filter((f) => f.gone.length).length;
 const news = moved ? `, ${moved.commits.length} upstream commits since the last run` : '';
 const list = care ? `, ${care} problems in the feature list` : '';
 const waiting = changesOf(comparison).filter((x) => !x.judged);
 const count = (sort: string) => waiting.filter((x) => x.sort === sort).length;
-console.log(`t3-sync: ${t.have} features here, ${t.missing} not built, ${t.skipped} skipped. ${waiting.length} upstream changes to judge: ${count('fix')} fixes, ${count('every-user')} for every user, ${count('not-ours')} not ours${news}${list}. Report: ${relative(process.cwd(), report)}`);
+console.log(`t3-sync: ${t.have} features here, ${t.missing} not built, ${t.skipped} skipped, ${own.filter((f) => f.state === 'have').length} of ${own.length} of Sprout's own here. ${waiting.length} upstream changes to judge: ${count('fix')} fixes, ${count('every-user')} for every user, ${count('not-ours')} not ours${news}${list}. Report: ${relative(process.cwd(), report)}`);

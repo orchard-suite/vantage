@@ -5,6 +5,8 @@
  * bar. The pill rides the foot of the page's content. The face moves once
  * when its state changes and then is still; with less motion asked for, it
  * changes without moving. Nothing of Sprout shows while a diagram presents.
+ * In a pane inside an Office app (VAN-5030) the dock is the whole pane, at
+ * any width.
  */
 export const DOCK_CSS = `
 .shell.dock-open{grid-template-columns:56px minmax(0,1fr) 400px}
@@ -58,4 +60,9 @@ body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:56px 256p
 .spill-row{bottom:calc(64px + env(safe-area-inset-bottom))}
 .spill{height:44px}
 }
+.spane{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--panel)}
+.spane .sdock{position:static;inset:auto;flex:1;width:auto;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none}
+.spane-out{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;padding:1.5rem;text-align:center;color:var(--ink)}
+.spane-out h1{margin:0;font-size:var(--fs-l)}
+.spane-out p{margin:0;color:var(--muted);font-size:var(--fs-s)}
 `;

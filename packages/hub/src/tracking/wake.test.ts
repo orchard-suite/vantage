@@ -1,5 +1,7 @@
 /** A session that waits resumes when its wait ends, and a new one claims only when it is gone (ORC-1021). */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { testApp, type TestApp } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -13,6 +15,8 @@ import { link, put, release } from './write.ts';
 import { claim } from './work.ts';
 import { beat } from './liveness.ts';
 import { listenerBeat, wakePass } from './wake.ts';
+import { stateById } from './store.ts';
+import { fold, type ItemEvent } from './state.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -143,6 +147,35 @@ describe('a wake names the session that waited', () => {
     expect(s.resume).toBeNull();
     const woke = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select data from event_outbox where type = 'vantage.item.woke' and data ->> 'item' = 'ADA-2'");
     expect(woke).toHaveLength(0);
+  });
+
+  test('a wait folded before that rule, by a run that never held the item, is cleared and wakes no session', async () => {
+    const w = await world();
+    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Show the gateway on the map', owner: 'me' }, 'p3');
+    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Name the gateway', owner: 'me' }, 'p4');
+    await link(w.t.ctx, w.b, 'ADA-2', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l2');
+    // The rows as the old fold left them: a planning run as ADA-2's waiter, and a wake already holding ADA-3 for it.
+    await w.t.ctx.db.query(`update item_rows set waiter = $1::jsonb where key = 'ADA-2'`, [JSON.stringify({ run: 'run-b', agentId: w.two.id, userId: w.ada.principal.userId, at: new Date().toISOString() })]);
+    await w.t.ctx.db.query(`update item_rows set resume_woke = true, resume_run = 'run-b', resume_agent = $1, resume_until = now() + interval '1 hour' where key = 'ADA-3'`, [w.two.id]);
+    await w.t.ctx.db.exec(readFileSync(join(import.meta.dir, '../../migrations/0175_held_waits.sql'), 'utf8'));
+    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.waiter).toBeNull();
+    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-3')).item.resume).toBeNull();
+    expect((await w.item()).waiter).toMatchObject({ run: 'run-a' });
+    await w.approved();
+    await wakePass(w.t.ctx);
+    const woke = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select data from event_outbox where type = 'vantage.item.woke'");
+    expect(woke.map((e) => e.data['item'])).toEqual(['ADA-1']);
+    await claim(w.t.ctx, w.a, 'ADA-3', undefined, 'c3');
+  });
+
+  test('the fold keeps the run an old wait event names only when that run held the item', async () => {
+    const w = await world();
+    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Name the gateway', owner: 'me' }, 'p3');
+    const before = (await stateById(w.t.ctx.db, (await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.id))!;
+    const old: ItemEvent = { position: before.events + 1, id: 'old-wait', itemId: before.id, at: new Date().toISOString(), data: { type: 'linked', rel: 'waits-on', target: 'run:orrery#r1', by: { run: 'run-b', agentId: w.two.id, userId: w.ada.principal.userId } } };
+    expect(fold(before, old, before.orgId).waiter).toBeNull();
+    const held = { ...before, claim: { userId: w.ada.principal.userId, agentId: w.two.id, run: 'run-b', until: new Date(Date.now() + 3_600_000).toISOString() } };
+    expect(fold(held, old, before.orgId).waiter).toMatchObject({ run: 'run-b' });
   });
 });
 

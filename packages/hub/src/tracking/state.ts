@@ -425,7 +425,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         if (v === null) delete labels[k];
         else labels[k] = v;
       }
-      return { ...s, ...(d.title !== undefined ? { title: d.title } : {}), labels, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}), ...(d.by ? { waiter: { ...d.by, at: e.at } } : {}) };
+      return { ...s, ...(d.title !== undefined ? { title: d.title } : {}), labels, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}), ...(d.by && before.claim?.run === d.by.run ? { waiter: { ...d.by, at: e.at } } : {}) };
     }
     case 'moved': {
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
@@ -531,7 +531,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'linked': {
       const link: ItemLink = { rel: d.rel, target: d.target, ...(d.share !== undefined ? { share: d.share } : {}) };
       const at = before.links.findIndex((l) => l.rel === d.rel && l.target === d.target);
-      const waiter = d.by ? { waiter: { ...d.by, at: e.at } } : {};
+      const waiter = d.by && before.claim?.run === d.by.run ? { waiter: { ...d.by, at: e.at } } : {};
       if (at < 0) return { ...s, links: [...before.links, link], ...waiter };
       return d.share === undefined || before.links[at]!.share === d.share ? { ...s, ...waiter } : { ...s, links: before.links.map((l, i) => (i === at ? link : l)), ...waiter };
     }

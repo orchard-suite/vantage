@@ -13,6 +13,7 @@ import { hubThing, hubToolAction, hubToolTargets } from '../work-log/hub-tool-se
 import { cn } from '../ui/cn.ts';
 import { FlagIcon } from '../ui/icons.tsx';
 import { DETAILS_ICON_CLASS, RowStatus, ThreadDetailsLink, ThreadDetailsMoreButton, ThreadDetailsSection } from './details-parts.tsx';
+import { hubFetch } from '../../lib/door.ts';
 
 const ITEM_KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 const ITEM_PAGE = /\/work\/([A-Z][A-Z0-9]{1,11}-\d{1,9})(?:[/?#]|$)/;
@@ -54,7 +55,7 @@ interface ItemRow {
 export const itemsQueryPath = (keys: readonly string[]): string => `/api/v1/items?${new URLSearchParams({ query: `key: ${keys.join(',')}`, fields: 'key,title,state,class,workspace' })}`;
 
 async function readItems(keys: readonly string[], signal: AbortSignal): Promise<ReadonlyMap<string, ItemRow>> {
-  const res = await fetch(itemsQueryPath(keys), { signal, headers: { accept: 'application/json' } });
+  const res = await hubFetch(itemsQueryPath(keys), { signal, headers: { accept: 'application/json' } });
   if (!res.ok) throw new Error(`The hub answered ${res.status}`);
   const body = (await res.json()) as { readonly rows?: readonly ItemRow[] };
   return new Map((body.rows ?? []).map((r) => [r.key, r]));

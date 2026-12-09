@@ -1,0 +1,66 @@
+/**
+ * Sprout's own features: what an office chat needs that T3 Code, a coding
+ * chat, never had (VAN-5042 point 20). Each has no upstream files, so it
+ * names the record that decided it in their place, and the files here that
+ * build it. A feature no record decides yet says so, and waits on one.
+ *
+ * `bun run t3-sync` reports them beside the upstream features: built when a
+ * path it names is here, not built when none is, and wrong when a path it
+ * names is gone, so the list is fixed in the same pass as the move.
+ */
+
+export interface OwnFeature {
+  /** Never holds a slash, and never matches an upstream feature's id. */
+  readonly id: string;
+  /** What a person sees or does. */
+  readonly name: string;
+  /** The record that decided it, with its point when it has one; absent while no record decides it. */
+  readonly record?: string;
+  /** Why it waits, while no record decides it. */
+  readonly undecided?: string;
+  /** Files in this repository that build it, from its root. None: not built yet. */
+  readonly ours: readonly string[];
+}
+
+export const AREA = "Sprout's own";
+
+const NO_RECORD = 'No record decides it yet; the owner chooses whether Sprout builds it';
+
+export const OWN: readonly OwnFeature[] = [
+  { id: 'own.starters', name: 'Prompts to start from in an empty chat, for the work a person runs', undecided: NO_RECORD, ours: [] },
+  { id: 'own.sources', name: 'An answer names what it rests on, each as a link', record: 'VAN-5031', ours: ['packages/hub/src/sprout/instructions.ts'] },
+  { id: 'own.share-answer', name: 'Share one answer with someone, without the conversation', undecided: NO_RECORD, ours: [] },
+  { id: 'own.file-card', name: 'An office file Sprout opened or saved shows as a card, opens beside the chat, and undoes', record: 'VAN-5028', ours: [] },
+  { id: 'own.send-card', name: 'An act that reaches other people waits on a Send card', record: 'ORC-0068', ours: ['packages/app/src/chat/timeline/held-act-row.tsx'] },
+  { id: 'own.made-card', name: 'What Sprout made is a card to open beside the chat, undo, or keep in a space', record: 'VAN-5042 point 11', ours: ['packages/app/src/chat/timeline/made-row.tsx', 'packages/app/src/chat/timeline/made.ts', 'packages/app/src/lib/thing-drag.ts'] },
+  { id: 'own.dock', name: 'A dock beside every page, and a pill that opens it', record: 'VAN-5042 points 1 to 3', ours: ['packages/app/src/frame/dock.tsx', 'packages/app/src/frame/dock-store.ts'] },
+  { id: 'own.chief', name: 'One conversation a day, where Sprout is the chief of staff', record: 'VAN-5042 point 5', ours: ['packages/app/src/frame/dock-store.ts'] },
+  { id: 'own.hand-over', name: 'Ask on a card hands its thing to the open conversation', record: 'VAN-5042 point 7', ours: ['packages/app/src/frame/sprout-start.tsx'] },
+  { id: 'own.page-acts', name: 'Sprout reads the page beside it and marks, scrolls, or filters it', record: 'VAN-5042 point 10', ours: ['packages/app/src/frame/page-acts.ts', 'packages/app/src/frame/page-sprout.ts'] },
+  { id: 'own.ask-passage', name: 'Select a passage of a page and ask Sprout about it', record: 'VAN-5021', ours: ['packages/app/src/frame/page-cite.tsx'] },
+  { id: 'own.about', name: 'A conversation opened from a card shows the card it came from', record: 'VAN-5039', ours: ['packages/app/src/chat/timeline/about-row.tsx'] },
+  { id: 'own.moved', name: 'A line where another copy of the engine took over a turn', record: 'VAN-5033 point 7', ours: ['packages/app/src/chat/timeline/moved.ts'] },
+  { id: 'own.face', name: "Sprout's face, one drawing for each state", record: 'VAN-5025', ours: ['packages/app/src/frame/sprout-face.tsx'] },
+];
+
+export type OwnState = 'have' | 'missing' | 'undecided';
+
+export interface OwnStatus {
+  readonly id: string;
+  readonly name: string;
+  readonly record?: string;
+  readonly state: OwnState;
+  readonly why?: string;
+  readonly ours: readonly string[];
+  /** Paths it names that are not here: the list is wrong until they are fixed. */
+  readonly gone: readonly string[];
+}
+
+/** Each feature's state, from the paths that are here. */
+export function ownStatus(features: readonly OwnFeature[], exists: (path: string) => boolean): OwnStatus[] {
+  return features.map((f) => {
+    const gone = f.ours.filter((p) => !exists(p));
+    const state: OwnState = f.ours.length > gone.length ? 'have' : f.record ? 'missing' : 'undecided';
+    return { id: f.id, name: f.name, ...(f.record ? { record: f.record } : {}), state, ...(f.undecided ? { why: f.undecided } : {}), ours: f.ours, gone };
+  });
+}

@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { parseEvent, SPROUT_API, STREAM_EVENT, type ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { emptyConversation, fold, type Conversation } from './conversation.ts';
+import { openStream } from '../../lib/door.ts';
 
 /** Where the stream stands: not open yet, open, lost and trying again, or closed for good (the hub refused it, as it does once the conversation is deleted). */
 export type StreamStatus = 'opening' | 'live' | 'lost' | 'closed';
@@ -135,7 +136,8 @@ export class ConversationStore {
   readonly read = (): Held => this.shown;
 }
 
-const browserSource: OpenSource = (url) => new EventSource(url) as unknown as Source;
+/** The hub's stream, with this page's way in; a page that can open none gets one that stays shut. */
+const browserSource: OpenSource = (url) => openStream(url) ?? { onopen: null, onerror: null, readyState: 2, addEventListener: () => undefined, close: () => undefined };
 
 /** The conversations in memory, oldest first. */
 export class Conversations {
