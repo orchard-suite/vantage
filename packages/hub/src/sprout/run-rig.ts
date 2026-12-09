@@ -25,6 +25,8 @@ export interface CopyOptions {
   readonly hold?: Promise<void>;
   readonly budget?: TurnBudget;
   readonly handMs?: number;
+  /** How long the session's process lives after a turn; ten minutes when absent. */
+  readonly idleMs?: number;
 }
 
 export interface Rig extends Copy {
@@ -72,7 +74,7 @@ export async function rig(steps: Step[], opts: CopyOptions & { mode?: 'plan' } =
         words: (text, from) => withPage(text, from.page),
         start: claude.start,
         runner,
-        idleMs: 600_000,
+        idleMs: o.idleMs ?? 600_000,
         ...(o.handMs !== undefined ? { handMs: o.handMs } : {}),
         allow: async () => {
           await o.hold;

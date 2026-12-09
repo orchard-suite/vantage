@@ -53,7 +53,8 @@ spec:
           env:
             {{- include "vantage.env" . | nindent 12 }}
             - { name: SPROUT_SLOTS, value: {{ $e.slots | int | quote }} }
-            - { name: SPROUT_WARM, value: {{ $e.warm | quote }} }
+            - { name: SPROUT_CACHE, value: {{ $e.cache | quote }} }
+            - { name: SPROUT_IDLE_SECONDS, value: {{ $e.idleSeconds | int | quote }} }
             - { name: SPROUT_DRAIN_SECONDS, value: {{ $e.drainSeconds | int | quote }} }
             - { name: RENDER_THREADS, value: {{ $e.renderThreads | quote }} }
             {{- with $e.extraEnv }}

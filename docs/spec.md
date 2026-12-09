@@ -1969,10 +1969,14 @@ export interface IndexTarget {
   makes for a conversation names the copy and lands only while that copy
   holds the lease, so a copy that lost it writes nothing, runs no tool,
   and lets its session go. The chat shows a line where a turn moved. A
-  session stays warm as long as the model's cache lives (`SPROUT_WARM`,
-  an hour or five minutes): the engine sets the cache's life in Claude
-  Code and its own rest time from the one setting, so a turn inside the
-  warm time reads its conversation from cache. What waits for a person
+  session's process ends a short while after its turn
+  (`SPROUT_IDLE_SECONDS`, two minutes) and holds no memory while nobody
+  talks (VAN-5042 point 9). The conversation is in the database, and the
+  model's cache lives on its own clock (`SPROUT_CACHE`, an hour or five
+  minutes), so the next message resumes the session with the same
+  opening and reads its conversation from cache. Each turn's row counts
+  its cache reads and writes and marks a turn that followed a resume.
+  What waits for a person
   who is gone or switched off is dropped, never left in the line.
 - A limit on every Sprout turn (VAN-5033 point 6). A turn has a step
   limit (`SPROUT_TURN_STEPS`; a step is one answer of the model, with the

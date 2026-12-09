@@ -3,9 +3,11 @@
  * with its shell and file tools off. An engine copy holds a fixed number
  * of sessions, its slots. A turn is let in from the one line every copy
  * shares (slots.ts), by a copy that can hold its session; a conversation
- * runs on one copy at a time, the one that holds its lease. A session
- * stays warm between turns, and the one that has rested longest is let go
- * when a waiting turn needs its slot. A stop or an answer goes to the copy
+ * runs on one copy at a time, the one that holds its lease. A session's
+ * process ends a short while after its turn (VAN-5042 point 9), or sooner
+ * when a waiting turn needs its slot, the one that has rested longest
+ * first; the next message resumes it from the database, and the model's
+ * cache, which lives on its own clock, is still read. A stop or an answer goes to the copy
  * that runs the conversation. A turn outlives its copy (point 7): a copy
  * that is told to stop lets no new turn in, gives its running turns a
  * while to finish, and hands the rest to another copy, which goes on with
@@ -27,7 +29,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { allowance, left, refusal } from '../revise/limits.ts';
 import type { Answer, ConversationMode, Effort } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
-import { credentialEnv, processEnv, sproutConfigured, WARM_MS } from './credential.ts';
+import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun } from './run.ts';
@@ -154,7 +156,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         words: (text, from) => withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
         start,
         runner,
-        idleMs: WARM_MS[ctx.config.SPROUT_WARM],
+        idleMs: ctx.config.SPROUT_IDLE_SECONDS * 1000,
         allow: async () => {
           if (!sproutConfigured(ctx.config)) return { refused: 'Sprout is not set up on this hub: it has no model credential.' };
           const a = await allowance(ctx.db, ctx.config, row.org_id, row.user_id);
@@ -341,7 +343,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         settingSources: [],
         systemPrompt: sproutInstructions(o.person, o.outside),
         cwd,
-        env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_WARM),
+        env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE),
         sessionStore: store,
         includePartialMessages: true,
         // Claude Code's guess at the person's next message, offered as ghost text in the box.

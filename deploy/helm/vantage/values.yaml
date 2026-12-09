@@ -128,11 +128,14 @@ engine:
     usd: 2
   # One thread draws the pictures Sprout's tools ask for.
   renderThreads: 1
-  # How long a session stays warm after a turn, and how long the model keeps
-  # the conversation in its cache: 1h or 5m, always the same for both, so a
-  # turn inside the warm time reads from cache. An hour costs more for each
+  # How long the model keeps a conversation in its cache: 1h or 5m. The
+  # cache lives on its own clock, so a message inside it reads from cache
+  # even after the session's process ended. An hour costs more for each
   # cache write and less for every turn that follows inside it.
-  warm: 1h
+  cache: 1h
+  # Seconds a session's process lives after its turn. A process holds about
+  # 1 GiB while it waits; the next message resumes it from the database.
+  idleSeconds: 120
   # How long a stopping pod lets its running turns end. A turn still running
   # then is handed to another pod, which goes on with it. The pod is killed
   # half a minute after this.

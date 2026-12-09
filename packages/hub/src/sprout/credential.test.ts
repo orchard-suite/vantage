@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { currentKey } from '../ai-key.ts';
-import { cacheEnv, credentialEnv, processEnv, sproutConfigured, telemetryEnv, WARM_MS } from './credential.ts';
+import { cacheEnv, credentialEnv, processEnv, sproutConfigured, telemetryEnv } from './credential.ts';
 
 const base = { AI_BASE_URL: undefined, AI_API_KEY: undefined, AI_KEY_HEADER: 'x-api-key', AI_KEY_FILE: undefined, AI_KEY_KIND: 'key' as const };
 
@@ -35,8 +35,7 @@ describe("Sprout's credential", () => {
     expect(Object.keys(env).some((k) => k.startsWith('DATABASE') || k.startsWith('SESSION') || k.startsWith('SECRETS') || k.startsWith('OTEL') || k === 'CLAUDE_CODE_ENABLE_TELEMETRY')).toBe(false);
   });
 
-  test("the model's cache lives as long as a session stays warm: an hour, or five minutes", () => {
-    expect(WARM_MS).toEqual({ '5m': 300_000, '1h': 3_600_000 });
+  test("the model's cache lives as the hub sets it, an hour or five minutes, whatever the credential", () => {
     expect(cacheEnv('1h')).toEqual({ ENABLE_PROMPT_CACHING_1H: '1' });
     expect(cacheEnv('5m')).toEqual({ FORCE_PROMPT_CACHING_5M: '1' });
     expect(processEnv('/h', {}, {}, '5m')).toMatchObject({ FORCE_PROMPT_CACHING_5M: '1' });
