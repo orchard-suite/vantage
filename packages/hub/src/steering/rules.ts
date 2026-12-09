@@ -74,7 +74,7 @@ export async function treeOf(db: Db, orgId: string): Promise<Tree> {
 
 /** The kind that marks a program in the tree. */
 const PROGRAM_KIND = 'program';
-const isProgram = (tree: Tree, id: string): boolean => tree.kinds.get(id)?.trim().toLowerCase() === PROGRAM_KIND;
+export const isProgram = (tree: Tree, id: string): boolean => tree.kinds.get(id)?.trim().toLowerCase() === PROGRAM_KIND;
 
 /** The path from a scope up to, not including, `dept`; undefined when the scope is not under it. */
 function pathUnder(scope: string, dept: string, parents: ReadonlyMap<string, string | null>): string[] | undefined {

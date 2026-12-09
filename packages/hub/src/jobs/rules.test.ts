@@ -24,10 +24,21 @@ const when = (cron: string): Date => {
 describe('job templates by kind of space', () => {
   test("a template's catalog fields read as kinds of space, settings, and choices", () => {
     expect(fitsOf('personal; Program:SHOP, nonsense here')).toEqual(['personal', 'program:SHOP']);
-    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: 'SHOP', scope: null })).toBe(true);
-    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: null, scope: null })).toBe(false);
-    expect(templateFits(fitsOf('scope:finance'), { kind: 'team', slug: 'books', program: null, scope: 'finance' })).toBe(true);
-    expect(templateFits([], { kind: 'personal', slug: 'me', program: null, scope: null })).toBe(true);
+    const tree = { parents: new Map<string, string | null>([['team:floor', 'program:shop'], ['program:shop', 'dept:retail'], ['dept:retail', null], ['finance', null]]), kinds: new Map([['team:floor', 'team'], ['program:shop', 'Program'], ['dept:retail', 'department'], ['finance', 'department']]) };
+    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: 'SHOP', scope: null }, tree)).toBe(true);
+    expect(templateFits(fitsOf('program'), { kind: 'team', slug: 'shop', program: null, scope: null }, tree)).toBe(false);
+    expect(templateFits(fitsOf('scope:finance'), { kind: 'team', slug: 'books', program: null, scope: 'finance' }, tree)).toBe(true);
+    expect(templateFits([], { kind: 'personal', slug: 'me', program: null, scope: null }, tree)).toBe(true);
+    // A workspace a program scope owns, or one under it, is that program's, by the scope's whole id or its key.
+    const owned = { kind: 'team' as const, slug: 'shop', program: null, scope: 'program:shop' };
+    const under = { kind: 'team' as const, slug: 'floor', program: null, scope: 'team:floor' };
+    const beside = { kind: 'team' as const, slug: 'retail', program: null, scope: 'dept:retail' };
+    expect([owned, under, beside].map((w) => templateFits(fitsOf('program'), w, tree))).toEqual([true, true, false]);
+    expect([owned, under, beside].map((w) => templateFits(fitsOf('program:shop'), w, tree))).toEqual([true, true, false]);
+    expect(templateFits(fitsOf('program:SHOP'), { kind: 'team', slug: 'web', program: 'program:shop', scope: 'dept:retail' }, tree)).toBe(true);
+    expect(templateFits(fitsOf('program:other'), owned, tree)).toBe(false);
+    expect(templateFits(fitsOf('scope:floor'), under, tree)).toBe(true);
+    expect(templateFits(fitsOf('scope:shop'), under, tree)).toBe(false);
     const options = optionsOf(`${TIMES}; tone: short, full`);
     expect(options).toEqual([
       { name: 'times', choices: [{ name: 'morning', at: '07:00' }, { name: 'afternoon', at: '13:00' }, { name: 'end of day', at: '17:00' }] },

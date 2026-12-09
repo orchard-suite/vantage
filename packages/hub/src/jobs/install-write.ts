@@ -20,6 +20,8 @@ import { move } from '../tracking/write.ts';
 import type { EventType } from '../tracking/state.ts';
 import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, newInstallId, type Install, type InstallData, type JobTrigger, type Settings } from './install.ts';
 import { queueGrant } from './grant.ts';
+import { queueShowcasePass } from './showcase-queue.ts';
+import { treeOf } from '../steering/rules.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
 import { checkValues, templateFits, TIMES, type Values } from './fit.ts';
@@ -206,7 +208,7 @@ export interface Made {
 
 /** Installs a template into one workspace it fits, off. The rules' installs and an admin's own go through here. */
 export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRow, template: JobTemplate, input: SettingsInput & { readonly people?: readonly string[] | undefined }, made: Made = {}): Promise<Install> {
-  if (!templateFits(template.fits, ws)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}; ${ws.slug} is none of them (VAN-3112)`);
+  if (!templateFits(template.fits, ws, await treeOf(ctx.db, p.orgId))) throw badRequest(`${template.name} fits ${template.fits.join(', ')}; ${ws.slug} is none of them (VAN-3112)`);
   const mode = template.mode;
   if (mode === 'live') {
     if (template.covers !== 'workspace') throw badRequest(`${template.name} names a person's own tools: an org admin switches it on for the whole organization, and it is installed in no workspace (ORC-0067)`);
@@ -315,6 +317,8 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
   if (person) throw badRequest('a workspace job is on or off for the whole workspace; it takes no person');
   const flipped = await flip(ctx, p, id, on);
   if (!on) await leaves(ctx, found, 'was turned off', flipped);
+  // Turned on, a job on finished work takes up what its workspace already owes, with no item write to wake it.
+  if (on && flipped.trigger.on === 'showcase') await queueShowcasePass(ctx.db, p.orgId, new Date());
   return flipped;
 }
 

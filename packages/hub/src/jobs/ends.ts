@@ -17,6 +17,7 @@ import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { deliveredWords, deliveryHref } from '../desk/delivery.ts';
 import { clockOf } from '../day.ts';
 import { jobRuns, runEnd } from './meter.ts';
+import { queueShowcasePass } from './showcase-queue.ts';
 
 /** How long a sent run waits to be seen ended before it is let go untold. */
 export const TELL_WITHIN_HOURS = 24;
@@ -28,6 +29,8 @@ interface OpenRun {
   readonly template: string;
   readonly mode: 'workspace' | 'personal';
   readonly person: string | null;
+  /** The fire's key, which names what fired it; a fire with no key of its own has none. */
+  readonly key: string | null;
   readonly at: Date;
   readonly report: string | null;
   readonly workspace_id: string;
@@ -52,7 +55,7 @@ export interface Told {
 export async function endsPass(ctx: AppContext, orgId: string, now = new Date()): Promise<Told> {
   const log = ctx.log.child({ task: 'jobs.ends', orgId });
   const open = await ctx.db.query<OpenRun>(
-    `select f.run, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner,
+    `select f.run, f.key, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner,
             exists (select 1 from runs r where r.org_id = f.org_id and r.id = f.run) as page
        from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
       where f.org_id = $1 and f.sent_at is not null and f.told_at is null order by f.at limit $2`,
@@ -65,6 +68,7 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
   const oldest = now.getTime() - TELL_WITHIN_HOURS * 3_600_000;
   let told = 0;
   let dropped = 0;
+  let freed = false;
   for (const r of open) {
     const end = runEnd(stateOf.get(r.run) ?? '');
     if (!end) {
@@ -77,7 +81,10 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
     await tell(ctx, orgId, r, end);
     await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
     told++;
+    freed ||= r.key?.startsWith('showcase:') ?? false;
   }
+  // An ended run on finished work frees its install: the next item owed a page fires now, verdict or not.
+  if (freed) await queueShowcasePass(ctx.db, orgId, now);
   log.info('jobs.ends', { open: open.length, told, dropped });
   return { told, dropped, open: open.length - told - dropped };
 }
