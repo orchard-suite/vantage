@@ -26,6 +26,7 @@ import { createRevision, listRevisions, moveRevision, publicRevision, revisionBy
 import { allowance, clearPersonLimits, orgLimits, OrgLimitsSchema, personLimits, PersonLimitsSchema, refusal, setOrgLimits, setPersonLimits } from '../revise/limits.ts';
 import { monthlyTotals, usageCsv, usageForMonth } from '../revise/usage.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
+import { sproutUseCsv } from '../web/admin-sprout-data.ts';
 
 const DOC = '/documents/:id';
 const REV = `${DOC}/revisions/:revision`;
@@ -143,6 +144,13 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.body(usageCsv(key, await usageForMonth(ctx.db, p.orgId, month)), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-revisions-${key}.csv"` });
   });
 
+  reg.add({ method: 'get', path: '/admin/sprout-use.csv', summary: "Sprout's turns in a month as CSV, one line per day, person, workspace, and model, with tokens and US dollars; counts only, never a conversation", tag: 'admin', query: ['month'], auth: 'admin' });
+  app.get('/admin/sprout-use.csv', async (c) => {
+    const p = requireAdmin(principal(c));
+    const key = monthKey(askedMonth(c.req.query('month')));
+    return c.body(await sproutUseCsv(ctx, p.orgId, key), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-sprout-${key}.csv"` });
+  });
+
   reg.add({ method: 'get', path: '/admin/ai-limits', summary: "What the model may spend, in US dollars: each person's default daily and monthly limit, the organization's monthly limit, and the people with limits of their own", tag: 'admin', auth: 'admin' });
   app.get('/admin/ai-limits', async (c) => {
     const p = requireAdmin(principal(c));
@@ -154,8 +162,9 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   app.put('/admin/ai-limits', async (c) => {
     const p = requireAdmin(principal(c));
     const input = await body(c, OrgLimitsSchema);
+    const before = await orgLimits(ctx.db, ctx.config, p.orgId);
     await setOrgLimits(ctx.db, p.orgId, p.userId, input);
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'ai.limits.set', surface: p.surface, target: `org:${p.orgId}`, details: input });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'ai.limits.set', surface: p.surface, target: `org:${p.orgId}`, details: { before, after: input } });
     return c.json({ defaults: await orgLimits(ctx.db, ctx.config, p.orgId) });
   });
 
@@ -163,16 +172,18 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   app.put('/admin/ai-limits/users/:user', async (c) => {
     const p = requireAdmin(principal(c));
     const input = await body(c, PersonLimitsSchema);
+    const before = (await personLimits(ctx.db, p.orgId)).find((l) => l.userId === c.req.param('user')) ?? null;
     await setPersonLimits(ctx.db, p.orgId, c.req.param('user'), p.userId, input);
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'ai.limits.user.set', surface: p.surface, target: `user:${c.req.param('user')}`, details: input });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'ai.limits.user.set', surface: p.surface, target: `user:${c.req.param('user')}`, details: { before, after: input } });
     return c.json({ people: await personLimits(ctx.db, p.orgId) });
   });
 
   reg.add({ method: 'delete', path: '/admin/ai-limits/users/:user', summary: 'Put a person back on the default limits', tag: 'admin', params: ['user'], auth: 'admin', responses: { '204': 'cleared' } });
   app.delete('/admin/ai-limits/users/:user', async (c) => {
     const p = requireAdmin(principal(c));
+    const before = (await personLimits(ctx.db, p.orgId)).find((l) => l.userId === c.req.param('user')) ?? null;
     await clearPersonLimits(ctx.db, p.orgId, c.req.param('user'));
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'ai.limits.user.clear', surface: p.surface, target: `user:${c.req.param('user')}` });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'ai.limits.user.clear', surface: p.surface, target: `user:${c.req.param('user')}`, details: { before } });
     return c.body(null, 204);
   });
 

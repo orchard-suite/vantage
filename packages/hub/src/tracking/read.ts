@@ -90,6 +90,8 @@ export interface Card {
   readonly revision: string | null;
   readonly parent: string | null;
   readonly counts: { readonly notes: number; readonly files: number; readonly links: number; readonly events: number };
+  /** How many values shaped like a secret the hub masked in what its source brought in (VANW-909): the item is flagged until they are rotated at the source. */
+  readonly masked?: number;
   /** The moves open to this caller now, each as `label → state (needs …)`. */
   readonly moves: readonly string[];
   /** The item's version: the position of its last event. */
@@ -211,6 +213,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const { owner, asker, holders, claim, criteria } = said;
   const plan = await planOfItem(ctx, def, item);
   const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
+  const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
   return {
     key: item.key,
     kind: kind.address,
@@ -235,6 +238,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     revision: item.revision,
     parent: parentId ? await linkText(ctx, 'part-of', parentId) : null,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },
+    ...(masked ? { masked } : {}),
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,

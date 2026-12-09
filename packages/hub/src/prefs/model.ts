@@ -62,6 +62,8 @@ export const PREFS = {
   'welcome.seen': { schema: z.boolean(), fallback: false },
   /** What the person wrote for their own Sprout to follow in every conversation (VAN-5031). Theirs alone: an organization sets no default for it. */
   'sprout.instructions': { schema: z.string().max(STANDING_MAX), fallback: '', personal: true },
+  /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */
+  'sprout.desk-read': { schema: z.boolean(), fallback: false, personal: true },
 } as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown; readonly personal?: true }>;
 
 export type PrefName = keyof typeof PREFS;

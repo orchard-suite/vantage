@@ -49,7 +49,7 @@ export interface UseRow {
   readonly id: string;
   readonly name: string;
   readonly what: string;
-  readonly models: readonly { readonly model: string; readonly kind: 'drawn' | 'revise' | 'sprout'; readonly total: string }[];
+  readonly models: readonly { readonly model: string; readonly kind: 'drawn' | 'revise' | 'sprout' | 'ask'; readonly total: string }[];
   readonly pills: readonly Pill[];
   readonly url: string;
   /** Their own limits, in US dollars. */
@@ -81,7 +81,7 @@ function useRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: str
   return {
     id,
     name,
-    what: p ? `${plural(p.revisions, 'revision')}, ${p.accepted} accepted, ${plural(p.generations, 'diagram')} drawn${p.turns ? `, ${plural(p.turns, 'Sprout turn')}` : ''}, last ${when(p.lastAt, now)}` : 'Nothing this month',
+    what: p ? `${plural(p.revisions, 'revision')}, ${p.accepted} accepted, ${plural(p.generations, 'diagram')} drawn${p.turns ? `, ${plural(p.turns, 'Sprout turn')}` : ''}${p.asks ? `, ${plural(p.asks, 'small ask')}` : ''}, last ${when(p.lastAt, now)}` : 'Nothing this month',
     models: p ? p.models.map((m) => ({ model: m.model, kind: m.kind === 'generate' ? 'drawn' : m.kind, total: usd(m.cost) })) : [],
     pills: [
       ...(p ? [{ text: usd(p.cost) }, { text: `${tokens(p.total)} tokens` }] : []),
@@ -122,7 +122,7 @@ export function adminRevisionsModel(r: RevisionsModel | undefined, now = Date.no
       ...(next.getTime() <= now ? { later: link(next) } : {}),
       csv: `/api/v1/admin/ai-usage.csv?month=${r.month}`,
       total: `${usd(total)} this month${cap !== null ? ` of the organization's ${usd(cap)}` : ''}, for ${tokens(picked?.tokens ?? 0)} tokens.`,
-      bars: r.months.map((m) => ({ label: monthName(m.month, true), pct: Number(((m.cost / max) * 100).toFixed(1)), current: m.month === r.month, title: `${monthName(m.month)}: ${usd(m.cost)}, ${tokens(m.tokens)} tokens, ${plural(m.revisions, 'revision')}, ${plural(m.generations, 'diagram')} drawn, ${plural(m.turns, 'Sprout turn')}, ${plural(m.people, 'person', 'people')}` })),
+      bars: r.months.map((m) => ({ label: monthName(m.month, true), pct: Number(((m.cost / max) * 100).toFixed(1)), current: m.month === r.month, title: `${monthName(m.month)}: ${usd(m.cost)}, ${tokens(m.tokens)} tokens, ${plural(m.revisions, 'revision')}, ${plural(m.generations, 'diagram')} drawn, ${plural(m.turns, 'Sprout turn')}, ${plural(m.asks, 'small ask')}, ${plural(m.people, 'person', 'people')}` })),
       ...(cap !== null ? { cap: { pct: Number(((cap / max) * 100).toFixed(1)), label: `Monthly limit ${usd(cap)}` } } : {}),
       limits: l,
       rows: [...r.people.map((p) => useRow(p, ownBy.get(p.userId), p.userId, p.name, now)), ...r.own.filter((o) => !shown.has(o.userId)).map((o) => useRow(undefined, o, o.userId, o.name, now))],

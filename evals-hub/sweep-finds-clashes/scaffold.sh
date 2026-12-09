@@ -3,4 +3,5 @@
 set -e
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/vantage"
 mkdir -p "$dir"
-curl -sf -X POST http://127.0.0.1:47471/seed/sweep-finds-clashes > "$dir/hub.json"
+port=$(cat "$(dirname "$0")/../.port")
+curl -sf -X POST "http://127.0.0.1:$port/seed/sweep-finds-clashes" > "$dir/hub.json"

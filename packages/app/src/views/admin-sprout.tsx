@@ -1,0 +1,238 @@
+/**
+ * Sprout in the admin console (VAN-5042 point 19): what it runs on, what it
+ * may and may not do, the estate's settings and instructions as the text an
+ * agent reads and writes, its skills and tools, what it did and cost, and
+ * its health. Each editor saves through the text API, so a change from here
+ * is audited the same as an agent's.
+ */
+import { useState } from 'react';
+import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { SproutBar, SproutFact, SproutText, SproutUseRow } from '../../../hub/src/web/admin-sprout.ts';
+import { PageHeader } from '../kit/marks.tsx';
+import { useCall } from '../kit/settings.tsx';
+import { AdmSec, GovTable } from '../kit/admin.tsx';
+
+type Model = ViewOf<'admin-sprout'>;
+
+function Facts({ list }: { readonly list: readonly (SproutFact & { readonly source?: string })[] }) {
+  return (
+    <div className="spr-facts">
+      {list.map((f) => (
+        <div key={f.label} className={`spr-fact${f.tone ? ` ${f.tone}` : ''}`}>
+          <small>{f.label}</small>
+          <b>{f.value}</b>
+          {f.note ? <span>{f.note}</span> : null}
+          {f.source ? <span className="spr-source">From: {f.source}</span> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A text at its address, edited whole and saved through the text API. */
+function TextEditor({ t, label, rows, hint }: { readonly t: SproutText; readonly label: string; readonly rows: number; readonly hint: string }) {
+  const [text, setText] = useState(t.text);
+  const { busy, call } = useCall();
+  const save = (): void => void call('POST', '/api/v1/text/write', { writes: [{ address: t.address, text }], message: `${label}, from the admin page` });
+  return (
+    <div className="spr-text">
+      <textarea className="field" aria-label={label} rows={rows} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="spr-acts">
+        <small>
+          {hint} At <code>{t.address}</code>.
+        </small>
+        <span className="sp" />
+        <button className="btn sm ghost" type="button" disabled={busy || text === t.text} onClick={() => setText(t.text)}>
+          Undo
+        </button>
+        <button className="btn primary sm" type="button" disabled={busy || text === t.text} onClick={save}>
+          Save
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Restore({ version }: { readonly version: number }) {
+  const { busy, call } = useCall();
+  return (
+    <button className="btn sm ghost" type="button" disabled={busy} onClick={() => void call('POST', '/api/v1/text/write', { writes: [{ address: 'instructions', text: `---\nrestore: ${version}\n---\n` }], message: `Go back to version ${version}` }, { confirm: `Make version ${version} the estate's instructions again?` })}>
+      Go back to it
+    </button>
+  );
+}
+
+function Bars({ bars, label }: { readonly bars: readonly SproutBar[]; readonly label: string }) {
+  return (
+    <>
+      <div className="st-month st-month-links" role="img" aria-label={label}>
+        {bars.map((b) => (
+          <div key={b.label} title={b.title}>
+            {b.href ? (
+              <a href={b.href} aria-label={b.title} {...(b.current ? { 'aria-current': 'true' as const } : {})}>
+                <i style={{ height: `${b.pct}%` }} />
+              </a>
+            ) : (
+              <i style={{ height: `${b.pct}%` }} />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="st-mlab">
+        {bars.map((b) => (
+          <span key={b.label}>{b.label}</span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function UseTable({ title, head, rows, none }: { readonly title: string; readonly head: string; readonly rows: readonly SproutUseRow[]; readonly none: string }) {
+  return (
+    <div className="st-stack">
+      <h3 className="st-hsec">{title}</h3>
+      <GovTable
+        head={[head, 'Turns', 'Tokens', 'Spent']}
+        none={none}
+        rows={rows.map((r) => [
+          <b key="n">{r.name}</b>,
+          r.turns,
+          r.tokens,
+          <span key="s" className="spr-spent">
+            <span className="st-num">{r.usd}</span>
+            <span className="st-meter" aria-hidden="true">
+              <i style={{ width: `${r.pct}%` }} />
+            </span>
+          </span>,
+        ])}
+      />
+    </div>
+  );
+}
+
+function Use({ u }: { readonly u: Model['use'] }) {
+  return (
+    <AdmSec id="h-use" title="Use and spend" note={u.total}>
+      <div className="use-nav">
+        <a className="btn sm ghost" href={u.earlier}>
+          Earlier
+        </a>
+        <b>{u.month}</b>
+        {u.later ? (
+          <a className="btn sm ghost" href={u.later}>
+            Later
+          </a>
+        ) : null}
+        <a className="btn sm" href={u.csv} download data-full>
+          Download CSV
+        </a>
+      </div>
+      <div className="st-cols">
+        <div className="st-panel">
+          <h3>
+            By day<small>{u.month}</small>
+          </h3>
+          {u.days.length ? <Bars bars={u.days} label={`Dollars per day in ${u.month}`} /> : <p className="st-note">{u.none}</p>}
+        </div>
+        <div className="st-panel">
+          <h3>
+            By month<small>Pick one to read it</small>
+          </h3>
+          {u.months.length ? <Bars bars={u.months} label="Dollars per month" /> : <p className="st-note">{u.none}</p>}
+        </div>
+      </div>
+      <div className="st-cols">
+        <UseTable title="By person" head="Person" rows={u.byPerson} none={u.none} />
+        <UseTable title="By workspace" head="Workspace" rows={u.byWorkspace} none={u.none} />
+      </div>
+      <div className="st-cols">
+        <UseTable title="By model" head="Model" rows={u.byModel} none={u.none} />
+        <div className="st-stack">
+          <h3 className="st-hsec">By skill</h3>
+          <GovTable
+            head={['Skill', 'Loaded']}
+            none={`No skill was loaded in ${u.month}.`}
+            rows={u.bySkill.map((s) => [
+              <code key="n">{s.name}</code>,
+              <span key="u" className="spr-spent">
+                <span className="st-num">{s.uses}</span>
+                <span className="st-meter" aria-hidden="true">
+                  <i style={{ width: `${s.pct}%` }} />
+                </span>
+              </span>,
+            ])}
+          />
+        </div>
+      </div>
+    </AdmSec>
+  );
+}
+
+export function AdminSprout({ view: m }: { readonly view: Model }) {
+  const l = m.layer;
+  return (
+    <div className="adm">
+      <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Sprout" sub={[m.intro]} />
+      <AdmSec id="h-measures" title="Measures" note="The six numbers Sprout is judged by. Each is counted from the hub's own records; none reads a conversation.">
+        <Facts list={m.measures} />
+      </AdmSec>
+      <AdmSec id="h-health" title="Health" note="Sessions now, and the last 30 days.">
+        <Facts list={m.health} />
+      </AdmSec>
+      <AdmSec id="h-runs" title="What it runs on">
+        <Facts list={m.runs} />
+      </AdmSec>
+      <AdmSec id="h-powers" title="What it may do">
+        <div className="st-cols">
+          <div className="st-panel">
+            <h3>It has</h3>
+            <ul className="spr-list">
+              {m.powers.has.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="st-panel">
+            <h3>It lacks</h3>
+            <ul className="spr-list">
+              {m.powers.lacks.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </AdmSec>
+      <AdmSec id="h-settings" title="Settings" note="Where skills come from, the chief of staff, the web and its lists, what the model may spend, and how long conversations are kept.">
+        <TextEditor key={m.settings.version} t={m.settings} label="Sprout's settings" rows={18} hint="YAML. A line that starts with # is the hub's note and is kept as it is." />
+      </AdmSec>
+      <AdmSec id="h-layer" title="The organization's instructions" note="What every conversation follows, below Sprout's own rules and above each workspace's and person's. A new text goes live when Sprout's evals pass on it.">
+        <TextEditor key={l.version} t={l} label="The organization's instructions" rows={10} hint="Plain words. Empty is none." />
+        <GovTable
+          head={['Version', 'State', 'Saved', 'By', '']}
+          none="No version yet."
+          rows={l.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.live ? '' : <Restore key="r" version={h.version} />])}
+        />
+        {l.workspaces.length ? (
+          <GovTable head={['Workspace', 'Its own instructions']} none="" rows={l.workspaces.map((w) => [<b key="n">{w.name}</b>, w.line])} />
+        ) : (
+          <p className="st-note">No workspace has instructions of its own.</p>
+        )}
+      </AdmSec>
+      <AdmSec id="h-skills" title="Skills" count={m.skills.rows.length} note={`${m.skills.source} ${m.skills.chief}`}>
+        <GovTable
+          head={['Skill', 'Where from', 'Last 30 days']}
+          none={m.skills.none}
+          rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.refused ? <span key="w" className="st-over">Refused: {r.refused}</span> : r.line, r.uses])}
+        />
+      </AdmSec>
+      <AdmSec id="h-tools" title="Tools" note={m.tools}>
+        <p>
+          <a className="link" href="/admin/tools">
+            Sprout's tools
+          </a>
+        </p>
+      </AdmSec>
+      <Use u={m.use} />
+    </div>
+  );
+}

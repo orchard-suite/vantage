@@ -17,6 +17,7 @@ import { answerText, CALL_TIMEOUT_MS, gateCall, signInLink } from '../live/gate.
 import type { Holding } from '../live/held.ts';
 import { answerAct, endLive, openLive } from '../live/session.ts';
 import { hubTools } from '../mcp/index.ts';
+import { countAct } from './measures.ts';
 import type { ActOutcome } from './contract.ts';
 import { sproutPrincipal } from './principal.ts';
 import { append } from './store.ts';
@@ -164,6 +165,7 @@ async function settled(ctx: AppContext, row: ActRow, outcome: ActOutcome, text: 
   const idle = (await actsWaiting(ctx.db, row.conversation_id)) === 0 && (await resting(ctx.db, row.conversation_id));
   await append(ctx.db, row.conversation_id, [{ kind: 'act.settled', act: row.id, outcome, text: result }, ...(idle ? [{ kind: 'state', state: 'done' } as const] : [])]);
   ctx.metrics.sproutActs.add(1, { outcome, via: row.via });
+  await countAct(ctx.db, { orgId: row.org_id, userId: row.user_id, via: row.via, outcome });
   ctx.log.info('sprout.act.settled', { conversationId: row.conversation_id, userId: row.user_id, act: row.id, tool: row.tool, via: row.via, outcome, ms: Math.round(performance.now() - started) });
   return { outcome, text: result };
 }

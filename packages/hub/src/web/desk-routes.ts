@@ -17,6 +17,7 @@ import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, LANES, type Desk, type DeskRow } from '../desk/queue.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import { stageOf } from '../desk/stage.ts';
+import { sproutPickOf } from '../sprout/desk-read.ts';
 import type { Mine } from '../tracking/mine.ts';
 import { openActs, recentRuns } from '../desk/acts.ts';
 import { deliveriesOf } from '../desk/delivery.ts';
@@ -64,10 +65,11 @@ async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, list:
   try {
     const mentions = row.form === 'mention' ? await unansweredMentions(ctx, p) : [];
     const stage = await stageOf(ctx, p, row, m, mentions);
+    const sprout = await sproutPickOf(ctx, p, stage);
     // A row about one item snoozes it with the choices of the item's workspace (VAN-3141).
     const slug = ITEM_FORMS.has(row.form) ? /^\/w\/([^/]+)\/work\//.exec(row.keyHref)?.[1] : undefined;
     const ws = slug ? workspaces.find((w) => w.slug === decodeURIComponent(slug)) : undefined;
-    return { stage: stageView(stage), at: list.indexOf(row) + 1 || 1, of: list.length || desk.rows.length, ...(ws ? { snooze: choicesOf(ws.settings).map((c) => c.label) } : {}) };
+    return { stage: { ...stageView(stage), ...(sprout ? { sprout } : {}) }, at: list.indexOf(row) + 1 || 1, of: list.length || desk.rows.length, ...(ws ? { snooze: choicesOf(ws.settings).map((c) => c.label) } : {}) };
   } catch (err) {
     // A thing that moved since the queue was read, or that the reader may no longer see, stopped waiting on them.
     if (err instanceof HttpError && (err.status === 404 || err.status === 403)) return { empty: true, gone: true };

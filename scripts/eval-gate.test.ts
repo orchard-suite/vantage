@@ -101,7 +101,7 @@ describe('the eval gate', () => {
   });
 
   test('a landing runs only the suites whose inputs changed, and every suite when none is named', () => {
-    expect(suitesOf(['--sprout']).map((s) => s.dir)).toEqual(['evals-hub/sprout']);
+    expect(suitesOf(['--sprout']).map((s) => s.dir)).toEqual(['packages/hub/src/sprout/evals/cases']);
     expect(suitesOf(['--skills']).map((s) => s.dir)).toEqual(['evals', 'evals-hub']);
     expect(suitesOf([]).length).toBe(3);
   });

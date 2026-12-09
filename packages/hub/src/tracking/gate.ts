@@ -497,6 +497,9 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'scoped':
     case 'erased':
       return [own && d.type !== 'erased' ? own : 'edit'];
+    case 'masked':
+      // The hub's own guard masks what a source brought in (VANW-909): no one's act.
+      return [];
     case 'discarded':
     case 'restored':
       return ['edit'];

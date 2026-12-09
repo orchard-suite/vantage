@@ -396,6 +396,8 @@ export const SPROUT_PAGE = '/sprout';
 export interface SproutView {
   /** Whether the hub holds a model credential; with none the page says so and sends nothing. */
   readonly configured: boolean;
+  /** How the organization keeps conversations, said to the person in plain words: private, or kept as records with readers named. */
+  readonly keeping: string;
   /** The conversation at this address; the new chat has none. */
   readonly conversation?: ConversationSummary;
 }

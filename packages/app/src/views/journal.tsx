@@ -5,11 +5,12 @@
  * and rolls back to one; a rollback is a new version. Every write goes
  * through the journal routes under /api/v1.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { JournalLine, JournalModel } from '../../../hub/src/web/journal-page.ts';
 import { journalHref, longDay, longMonth, monthCells, shiftDay, shiftMonth } from '../../../hub/src/web/journal-days.ts';
 import { Icon } from '../kit/icon.tsx';
+import { SmallAsks } from '../kit/small-ask.tsx';
 import { Refused, send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
@@ -158,6 +159,7 @@ function Editor({ v }: { readonly v: JournalModel }) {
   const { refresh } = useActs();
   const write = useWrite();
   const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const text = (e.currentTarget.elements.namedItem('text') as HTMLTextAreaElement).value;
@@ -177,7 +179,8 @@ function Editor({ v }: { readonly v: JournalModel }) {
         <label className="sr-only" htmlFor="jr-text">
           The page for {longDay(v.day)}
         </label>
-        <textarea key={v.revision} className="field" id="jr-text" name="text" rows={18} spellCheck defaultValue={v.text} />
+        <textarea key={v.revision} ref={field} className="field" id="jr-text" name="text" rows={18} spellCheck defaultValue={v.text} />
+        {v.asks ? <SmallAsks field={field} about={`Journal, ${longDay(v.day)}`} /> : null}
         <div className="jr-edit-acts">
           <button type="submit" className="btn primary" disabled={busy}>
             Save

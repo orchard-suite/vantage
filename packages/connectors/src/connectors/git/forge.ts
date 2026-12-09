@@ -58,7 +58,20 @@ export interface RepositoryReader {
   jobs(pipeline: string): Promise<ForgeJob[]>;
   /** A job's log as text. */
   log(job: string): Promise<string>;
+  /** Every file at a ref, each with its blob's hash, so a reader fetches only what changed. Throws the forge's 404 for a ref it lacks. */
+  tree(ref: string): Promise<ForgeFile[]>;
+  /** One file's text at a ref. */
+  file(ref: string, path: string): Promise<string>;
 }
+
+/** A file in a tree: its path from the root, and the hash of its contents. */
+export interface ForgeFile {
+  readonly path: string;
+  readonly sha: string;
+}
+
+/** Decodes a file the forge answered as base64. */
+export const fromBase64 = (content: string): string => Buffer.from(content.replace(/\n/g, ''), 'base64').toString('utf8');
 
 /** How a pipeline or a job stands: running until it finishes, then passed, failed, or other (cancelled, skipped, manual). */
 export type RunState = 'running' | 'passed' | 'failed' | 'other';

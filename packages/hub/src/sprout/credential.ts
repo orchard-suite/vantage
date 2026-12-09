@@ -73,5 +73,8 @@ export function processEnv(home: string, credential: Record<string, string>, hub
     DISABLE_ERROR_REPORTING: '1',
     ...telemetryEnv(hub),
     ...credential,
+    // Claude Code's own memory stays off: what Sprout keeps lives in the hub, in its instructions' layers and on the things it changes (VAN-5042 point 15).
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
+    CLAUDE_CODE_DISABLE_ORG_MEMORY: '1',
   };
 }

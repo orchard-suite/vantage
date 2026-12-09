@@ -35,6 +35,13 @@ describe("Sprout's credential", () => {
     expect(Object.keys(env).some((k) => k.startsWith('DATABASE') || k.startsWith('SESSION') || k.startsWith('SECRETS') || k.startsWith('OTEL') || k === 'CLAUDE_CODE_ENABLE_TELEMETRY')).toBe(false);
   });
 
+  test("Claude Code's own memory is off in every session: Sprout neither reads nor writes it", () => {
+    const env = processEnv('/h', {}, {}, '1h');
+    expect(env).toMatchObject({ CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_ORG_MEMORY: '1' });
+    // A credential or the hub's own environment never turns it back on.
+    expect(processEnv('/h', {}, { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '0' }, '1h')['CLAUDE_CODE_DISABLE_AUTO_MEMORY']).toBe('1');
+  });
+
   test("the model's cache lives as the hub sets it, an hour or five minutes, whatever the credential", () => {
     expect(cacheEnv('1h')).toEqual({ ENABLE_PROMPT_CACHING_1H: '1' });
     expect(cacheEnv('5m')).toEqual({ FORCE_PROMPT_CACHING_5M: '1' });

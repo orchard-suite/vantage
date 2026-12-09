@@ -1,7 +1,11 @@
 /**
  * The eval hub: real hubs for the cases in evals-hub/, the ones a stand-in
  * cannot play because the answers they read are too many and too long to
- * copy. It listens on EVAL_HUB_PORT. A case's scaffold asks it for a hub of
+ * copy. It listens on the port in VANTAGE_EVAL_HUB_PORT, which the eval gate
+ * picks free for each run, so two landings at once never share one. The
+ * harness hands a scaffold no environment, so the gate also writes the port
+ * to `evals-hub/.port` in the copy of the tree it runs in, and a case's
+ * scaffold reads it beside its own folder. A case's scaffold asks it for a hub of
  * its own (`POST /seed/<case>`); it makes a fresh in-process hub over
  * PGlite, seeds it from the case's `seed.json`, serves it on a free port,
  * and answers the hub link the plugin's MCP server reads, as `vantage
@@ -9,7 +13,7 @@
  * agent's, acting for Ada Example, so every call lands as an agent's
  * would. Each run has its own hub, so runs never see each other's writes.
  *
- *   bun scripts/eval-hub.ts             serve until stopped
+ *   VANTAGE_EVAL_HUB_PORT=<port> bun scripts/eval-hub.ts   serve until stopped
  *
  * A seed holds a registry of records to import: `{"registry": {"prefix":
  * "VAN", "name": "Vantage", "files": "registry"}}`, the folder beside it.
@@ -22,8 +26,10 @@ import { createToken } from '../packages/hub/src/auth/tokens.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { importDecisions } from '../packages/hub/src/decisions/import-apply.ts';
 
-/** Where a case's scaffold finds the eval hub. */
-export const EVAL_HUB_PORT = 47471;
+/** The variable that names the eval hub's port, to the hub and to each case's scaffold. */
+export const EVAL_HUB_PORT_ENV = 'VANTAGE_EVAL_HUB_PORT';
+/** The file in the eval hub's folder that names its port to each case's scaffold. */
+export const EVAL_HUB_PORT_FILE = '.port';
 /** The folder of the cases that run on real hubs. */
 export const EVAL_HUB_DIR = join(import.meta.dir, '..', 'evals-hub');
 
@@ -59,9 +65,11 @@ export async function seeded(caseDir: string, seed: Seed): Promise<{ t: TestApp;
 
 /** Serves the eval hub until the process stops. */
 function serve(): void {
+  const port = Number(process.env[EVAL_HUB_PORT_ENV]);
+  if (!Number.isInteger(port) || port <= 0) throw new Error(`${EVAL_HUB_PORT_ENV} names no port`);
   Bun.serve({
     hostname: '127.0.0.1',
-    port: EVAL_HUB_PORT,
+    port,
     idleTimeout: 0,
     async fetch(req) {
       const name = /^\/seed\/([a-z0-9-]+)$/.exec(new URL(req.url).pathname)?.[1];
@@ -75,7 +83,7 @@ function serve(): void {
       return Response.json(link);
     },
   });
-  console.log(`eval hub on http://127.0.0.1:${EVAL_HUB_PORT}`);
+  console.log(`eval hub on http://127.0.0.1:${port}`);
 }
 
 if (import.meta.main) serve();

@@ -144,6 +144,14 @@ engine:
     requests: { cpu: 500m, memory: 1Gi }
     limits: { cpu: "4", memory: 5Gi }
   podDisruptionBudget: { minAvailable: 1 }
+  # Where the engine reaches inside, beside DNS, its own namespace, and the
+  # public internet: it never reaches another private or local address, so a
+  # web page Sprout reads can never point it inside. List the namespaces of
+  # what the hub calls in the cluster (telemetry, Dispatch, the catalog, the
+  # job runner), and any private address outside it the hub calls, as a CIDR.
+  egress:
+    namespaces: []
+    cidrs: []
   nodeSelector: {}
   tolerations: []
   affinity: {}
