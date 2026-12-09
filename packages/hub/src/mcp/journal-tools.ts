@@ -18,7 +18,7 @@ import { PERSONAL } from '../text/workspace-at.ts';
 import { dayText, isDay, journalDays, writeDay } from '../journal/store.ts';
 import { dayLink, journalWorkspace, keepsJournal } from '../journal/text.ts';
 import { composed, pageText, staleText, writeArgs, writtenText, type Edit } from '../journal/contract.ts';
-import { ContractRefusal, listPages, readContractPage, writeContractPage } from '../journal/pages.ts';
+import { ContractRefusal, PAGES_AT_ONCE, listPages, readContractPage, writeContractPages, type PageWrite } from '../journal/pages.ts';
 import { text, type ToolResult } from './run.ts';
 import { ownSpace } from '../areas/area.ts';
 
@@ -140,10 +140,24 @@ export function registerJournalTools(server: McpServer, ctx: AppContext, p: Prin
     'write_page',
     {
       description:
-        'Write one Markdown page of the operating record. Pass exactly one of edits (passages to replace, each exactly as it reads on the page and found once; an edit with no old text adds its new text at the end of the page, as a new subject) or page (the whole page, rewritten). Edits apply to the whole stored page, so send edits to a long page: a page composed from a read the size limit cut is refused. Pass the revision of the page you composed against, from read_page, list_pages, or your last write. If the page changed since, nothing is written and the result gives you the page as it now stands: compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. A new page makes its own document, in the folders its path names. Journal pages are written with write_journal, not here.',
-      inputSchema: { path: pathArg, revision: z.string().describe('The revision of the page you composed against.'), page: z.string().optional().describe('The whole page, rewritten. Leave out when you pass edits.'), edits: editsArg },
+        'Write Markdown pages of the operating record. For one page, pass path, its revision, and exactly one of edits (passages to replace, each exactly as it reads on the page and found once; an edit with no old text adds its new text at the end of the page, as a new subject) or page (the whole page, rewritten). For many at once, such as a set of new pages that link each other, pass pages: a list of those, each with its own path and revision; they are checked against each other and saved in one write, and a page that moved writes none of them. Edits apply to the whole stored page, so send edits to a long page: a page composed from a read the size limit cut is refused. Pass the revision of the page you composed against, from read_page, list_pages, or your last write. If the page changed since, nothing is written and the result gives you the page as it now stands: compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. A new page makes its own document, in the folders its path names: its slug is its path with .md dropped and / as -, and its title is its first # heading. The result names where each page is. Journal pages are written with write_journal, not here.',
+      inputSchema: {
+        path: pathArg.optional(),
+        revision: z.string().optional().describe('The revision of the page you composed against.'),
+        page: z.string().optional().describe('The whole page, rewritten. Leave out when you pass edits.'),
+        edits: editsArg,
+        pages: z
+          .array(z.object({ path: pathArg, revision: z.string().describe('The revision of the page you composed against.'), page: z.string().optional().describe('The whole page, rewritten. Leave out when you pass edits.'), edits: editsArg }))
+          .max(PAGES_AT_ONCE)
+          .optional()
+          .describe(`Many pages in one write, at most ${PAGES_AT_ONCE}. Leave out path, revision, page, and edits when you pass it.`),
+      },
     },
-    async (a: { path: string; revision: string; page?: string | undefined; edits?: Edit[] | undefined }) => contract(() => writeContractPage(ctx, p, a, p.surface)),
+    async (a: { path?: string | undefined; revision?: string | undefined; page?: string | undefined; edits?: Edit[] | undefined; pages?: PageWrite[] | undefined }) =>
+      contract(() => {
+        if (a.pages?.length && (a.path || a.revision || a.page || a.edits)) throw new HttpError(400, 'pass either pages or one page (path, revision, and page or edits), not both');
+        return writeContractPages(ctx, p, a.pages?.length ? a.pages : [{ path: a.path ?? '', revision: a.revision, page: a.page, edits: a.edits }], p.surface);
+      }),
   );
 
   server.registerTool(

@@ -50,7 +50,10 @@ old text must be there exactly once, and that is the guard. A whole
 rewrite is different (guide#many-writers-at-once). Put every
 change in one call. Edits to one document and its pages save as one
 version; each thing saves whole or not at all, and the answer names each
-in a line.
+in a line. New documents written in one `vantage_write` may link each
+other: each is checked against the others as they will stand, so a set of
+pages that name each other saves in one call. A new document with no
+`title:` of its own takes its first page's `# ` heading.
 
 ```yaml
 # vantage_patch arguments

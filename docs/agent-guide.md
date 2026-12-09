@@ -1705,7 +1705,10 @@ old text must be there exactly once, and that is the guard. A whole
 rewrite is different (guide#many-writers-at-once). Put every
 change in one call. Edits to one document and its pages save as one
 version; each thing saves whole or not at all, and the answer names each
-in a line.
+in a line. New documents written in one `vantage_write` may link each
+other: each is checked against the others as they will stand, so a set of
+pages that name each other saves in one call. A new document with no
+`title:` of its own takes its first page's `# ` heading.
 
 ```yaml
 # vantage_patch arguments
@@ -1960,7 +1963,15 @@ Settings, and nobody writes a team journal yet; it only reads.
   `pages/goals/2027.md`. A page with no folder, and `_system/`, live in
   the folder `Ops`. `write_page` makes a new page's document and the
   folders its path names; the workspace's outline lists each with its
-  address and its folder. A page is found anywhere inside its top
+  address and its folder. A new page's document takes one slug: its
+  whole path with `.md` dropped and each `/` a dash (`projects/plan.md`
+  is `projects-plan`, `follow-ups.md` is `follow-ups`), then `-2`, `-3`
+  when that is taken. Its title is the page's first `# ` heading. The
+  answer's `Path:` line names where each page is. A set of pages that
+  link each other goes in one call, `write_page` with `pages` (a list of
+  `path`, `revision`, and `page` or `edits`, at most 20): they are
+  checked against each other as they will stand, and a page that moved
+  since its revision writes none of them. A page is found anywhere inside its top
   folder, so a person may sort it into a folder there. A pages document
   that still holds many pages is read and written where it stands until
   the hub's move splits it. A path inside `journal/` is refused; a day

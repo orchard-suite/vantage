@@ -79,9 +79,9 @@ export function namedStaleText(path: string, current: string): string {
   return STALE + namedPageText(path, current);
 }
 
-/** A page write. */
-export function namedWrittenText(path: string, before: string, after: string): string {
-  return `Wrote the page ${path}. Revision ${journalRevision(after)}. The page went from ${words(before)} to ${words(after)} words.\nVerified in Vantage.${dropped(before, after)}`;
+/** A page write, with where the page is now: its document's link (VANW-911). */
+export function namedWrittenText(path: string, where: string, before: string, after: string): string {
+  return `Wrote the page ${path}. Revision ${journalRevision(after)}. The page went from ${words(before)} to ${words(after)} words.\nPath: ${where}\nVerified in Vantage.${dropped(before, after)}`;
 }
 
 /** The pages under a folder, one per line. */
