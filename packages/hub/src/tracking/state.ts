@@ -499,7 +499,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'asked':
-      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...shapeIn(d), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
+      return { ...s, questions: [...before.questions.filter((q) => q.id !== d.id), { id: d.id, text: d.text, ...shapeIn(d), ...(d.options ? { options: d.options } : {}), to: d.to, by: d.by, agent: d.agent ?? null, run: d.run ?? null, at: e.at }], ...(d.agent && d.run && d.by && before.claim?.run === d.run ? { waiter: { run: d.run, agentId: d.agent, userId: d.by, at: e.at } } : {}) };
     case 'reworded':
       return { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { id: q.id, text: d.text, ...shapeIn(d), to: q.to, by: q.by, agent: q.agent, run: q.run, at: q.at } : q)) };
     case 'answered': {
