@@ -38,7 +38,9 @@ function office(message: string, opened: string[]): OfficeApi {
   };
 }
 
-const hub = (signedIn: () => boolean) => (url: string) => (url.includes('/api/app/frame') ? (signedIn() ? testFrame() : new Reply(401, { error: 'sign in' })) : url.includes('/models') ? { models: [], default: '', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } } : { configured: true, conversations: [] });
+const withTheme = (f: ReturnType<typeof testFrame>) => ({ ...f, user: { ...f.user, theme: 'dark' as const } });
+
+const hub = (signedIn: () => boolean) => (url: string) => (url.includes('/api/app/frame') ? (signedIn() ? withTheme(testFrame()) : new Reply(401, { error: 'sign in' })) : url.includes('/models') ? { models: [], default: '', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } } : { configured: true, conversations: [] });
 
 const draw = (door: DoorHost | undefined, storage: Storage) =>
   render(
@@ -63,6 +65,8 @@ describe("Sprout's Office pane", () => {
     expect(opened).toEqual(['https://hub.example.com/office/signed-in']);
     expect(keptSession(storage)).toEqual({ session: 'sealed', csrf: 'c1' });
     expect(v.getByRole('complementary', { name: 'Sprout' })).toBeTruthy();
+    // The pane takes the person's own look once it knows them.
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     // A pane has no close and no full screen: the app opens and closes it.
     expect(v.queryByRole('button', { name: 'Close Sprout' })).toBeNull();
     expect(v.queryByRole('button', { name: 'Full screen' })).toBeNull();
