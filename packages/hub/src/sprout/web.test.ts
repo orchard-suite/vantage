@@ -5,6 +5,7 @@ import { agent, type Agent } from '../mcp/testing.ts';
 import { conversationTools } from './tools.ts';
 import { createConversation } from './store.ts';
 import { privateAddress, webDoor, webRoute, type Resolve } from './web.ts';
+import { NO_LAYERS, sproutInstructions } from './instructions.ts';
 
 const dns: Record<string, string[]> = { 'docs.example.com': ['93.184.216.34'], 'intranet.example.com': ['10.0.4.2'], 'sneaky.example.net': ['93.184.216.35', '127.0.0.1'], 'meta.example.org': ['169.254.169.254'], 'six.example.com': ['fd00::5'] };
 const resolve: Resolve = async (host) => {
@@ -90,5 +91,13 @@ describe("the web at the estate's settings", () => {
     const gAdmin = await agent(gateway, (await gateway.bearer('ada', { admin: true })).headers);
     expect(await gAdmin.call('vantage_read', { addresses: ['sprout'] })).toContain('# The web stays off: the hub\'s model goes through gateway.example.com');
     expect((await gAdmin.attempt('vantage_write', { writes: [{ address: 'sprout', text: web }] })).text).toContain('the web stays off on this hub');
+  });
+});
+
+describe('what Sprout is told of the web', () => {
+  test('the kernel says it lacks the web only when the session holds none', () => {
+    const ada = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
+    expect(sproutInstructions(ada)).toContain('searching or reading the web');
+    expect(sproutInstructions({ ...ada, web: true })).not.toContain('searching or reading the web');
   });
 });

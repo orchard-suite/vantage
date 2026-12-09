@@ -46,7 +46,7 @@ async function surface(): Promise<Record<string, unknown>> {
     },
     claudeCode: [...SPROUT_TOOLS],
     // The web, where an estate turns it on (VAN-5042 point 18): its tools and what Sprout is told of them.
-    web: { tools: [...WEB_TOOLS], note: hash(webDoor({ on: true, allow: ['example.com'], block: ['example.net'] })?.note ?? '') },
+    web: { tools: [...WEB_TOOLS], kernel: hash(sproutInstructions({ ...person, web: true })), note: hash(webDoor({ on: true, allow: ['example.com'], block: ['example.net'] })?.note ?? '') },
     front: prints(await front.listTools()),
     hub: prints(await hub.listTools()),
     sprout: prints(await own.listTools()),

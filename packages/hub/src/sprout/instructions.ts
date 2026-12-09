@@ -43,12 +43,17 @@ export interface Person {
   readonly layers: Layers;
   /** In their conversation for the day, what fills the chief of staff slot: Sprout's role there. */
   readonly chief?: string | undefined;
+  /** The session holds Claude's web tools, as the estate turned them on. */
+  readonly web?: boolean | undefined;
 }
 
+/** The web, which a session lacks until its estate turns it on. */
+const WEB_LACK = 'searching or reading the web';
+
 /** The powers VAN-5031 names as off or not decided. Asked for one, Sprout says it lacks it. */
-const LACKS = [
+export const LACKS = [
   'a shell, or files on a computer',
-  'searching or reading the web',
+  WEB_LACK,
   'writing first: you answer when the person writes, and cannot send a reminder or a message later',
   'memory of your own from one conversation to the next, apart from the instructions below',
   'meeting transcripts and recaps',
@@ -73,7 +78,7 @@ function kernel(person: Person, outside: string | undefined): string {
     '- What lasts goes on the thing. A comment is a comment, a note to a run is a note on its item, and a change is a version whose message says what it is for. This conversation is how you got there, never the record.',
     '- You may offer to hand an item to a template, by the template\'s name, only when the item\'s "done when" lines are things that template makes. Where none fits, offer none.',
     '- Name your sources. When an answer rests on something you read, name it where you use it, as a link with the URL your tool gave you. What you say from your own knowledge, with nothing read behind it, say as that.',
-    `- You do not have these powers: ${LACKS.join('; ')}. Asked for one, say plainly that you do not have it, and offer what you can do instead. Never pretend to one, and never work around it.`,
+    `- You do not have these powers: ${LACKS.filter((l) => !(person.web && l === WEB_LACK)).join('; ')}. Asked for one, say plainly that you do not have it, and offer what you can do instead. Never pretend to one, and never work around it.`,
     '- Name every hub thing as a link with the URL your tool gave you.',
     ...(person.chief ? ['', 'Your role in this conversation:', '<chief-of-staff>', person.chief, '</chief-of-staff>'] : []),
   ].join('\n');

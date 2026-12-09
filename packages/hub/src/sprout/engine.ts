@@ -359,7 +359,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         // Skills and commands only: a plugin's tool servers are never read, a skill's inline shell never runs, and Claude Code's own coding skills stay out.
         plugins,
         settings: { autoCompactWindow: COMPACT_AT, disableSkillShellExecution: true, disableBundledSkills: true },
-        systemPrompt: [sproutInstructions(o.person, o.door.outside), skillsNote(o.door.skills ?? []), o.door.web?.note].filter(Boolean).join('\n\n'),
+        systemPrompt: [sproutInstructions({ ...o.person, web: o.door.web !== undefined }, o.door.outside), skillsNote(o.door.skills ?? []), o.door.web?.note].filter(Boolean).join('\n\n'),
         cwd,
         env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE),
         sessionStore: store,
