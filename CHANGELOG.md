@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.82.0](https://github.com/orchard-suite/vantage/compare/v5.81.0...v5.82.0) (2026-12-09)
+
+### Features
+
+* **vantage:** what sprout makes is a card to open ([57a2ce0](https://github.com/orchard-suite/vantage/commit/57a2ce0ea69c1fd410dfa407be06628e7150f685))
+
 ## [5.81.0](https://github.com/orchard-suite/vantage/compare/v5.80.0...v5.81.0) (2026-12-09)
 
 ### Features
