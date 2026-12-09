@@ -7032,10 +7032,11 @@ team's own scope (VAN-3075).
   lands where more people read. A marked run still moves a document or a
   journal passage into the area (`vantage_move`), since a move in lets
   nothing out. So read the area only when the work needs it, and do your
-  open writes first. Only your person clears the mark, in their own
-  session, with a reason the audit log keeps: `vantage_workspaces` action
-  `unmark`, `slug` the area, and `why`. Ask them; never try another way
-  around it.
+  open writes first. A refused write names the call that set the mark.
+  Only your person clears the mark, in their own session, with a reason
+  the audit log keeps: `vantage_workspaces` action `unmark`, `slug` the
+  area, and `why`. Nothing waits on them in the app: ask them, and run
+  it when they agree; never try another way around it.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,
