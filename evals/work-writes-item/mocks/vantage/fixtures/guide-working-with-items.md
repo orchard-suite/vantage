@@ -32,7 +32,7 @@
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
   whose turn it is: no open line of its Done when, no item it waits on, no
-  question waiting, VAN-3129; `unreported`, its old name, reads the same
+  question waiting, no gate out of its state, VAN-3129, VAN-3152; `unreported`, its old name, reads the same
   set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
@@ -241,7 +241,10 @@
   questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
   the scope tree, `scope: payments`; with none it serves its workspace's.
-  A new item with no owner takes its scope's steward. A scope the tree
+  A new item with no owner takes its scope's steward; in a person's own
+  space with no steward, that person; `owner: none` keeps it ownerless. An item a tracker import brings
+  into a person's own space names that person as its asker when the
+  ticket names none, never the run that imported it. A scope the tree
   does not have is refused. `owner: steward` gives an item its scope's
   steward now; `owner: none | owner: steward` gives every ownerless item
   its own.

@@ -16,10 +16,10 @@ export interface PersonGate {
   readonly who: readonly string[];
 }
 
-/** The moves of a kind that only a person makes on the way on, with no step: an approval, a review by someone who did not work it, or a move for people only. A move back or a move that parks is no gate. */
+/** The moves of a kind that only a person makes on the way on, with no step: an approval, a review by someone who did not work it, or a move for people only. A move back, a reopen out of done, or a move that parks is no gate. */
 export function personGates(def: KindDef): PersonGate[] {
   return def.moves
-    .filter((m) => !m.step && (m.approval || m.independent || m.people) && classOf(def, m.to) !== 'not-started' && classOf(def, m.to) !== 'parked')
+    .filter((m) => !m.step && (m.approval || m.independent || m.people) && classOf(def, m.from) !== 'done' && classOf(def, m.to) !== 'not-started' && classOf(def, m.to) !== 'parked')
     .map((m) => ({ label: m.label ?? `to ${m.to}`, from: m.from, to: m.to, who: (m.who ?? []).filter((w) => w !== 'holder' && w !== 'proof') }));
 }
 

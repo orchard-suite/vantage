@@ -1,6 +1,6 @@
 /** The Map (VAN-3126): a person's or a space's roadmap, a lane per program, Mine or Everything. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from '../testing.ts';
+import { pageModel, personCheck, testApp } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { read } from '../text/read.ts';
 import { hold, move, put } from './write.ts';
@@ -79,6 +79,8 @@ describe('a person’s map', () => {
 
   test('Mine flags what waits on them, and keeps finished work for a window', async () => {
     const { t, ada, bob, personal } = await world();
+    // A person makes the review here, the check step (VAN-3152).
+    await personCheck(t.ctx.db, 'ships');
     // Ada files a job Bob owns, works it, and asks him to review it: it waits on Bob.
     await put(t.ctx, ada.principal, { kind: 'SHW', title: 'Fix the rails', owner: 'bob@example.com' }, 'a3');
     await hold(t.ctx, ada.principal, 'SHR-4', 'me', 'h1');

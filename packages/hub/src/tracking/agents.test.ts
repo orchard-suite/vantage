@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agent, laptop } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { personCheck, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -141,7 +141,9 @@ describe('agents on items', () => {
   });
 
   test('finishing is one call: a run record, a move, and the release, and the next run reads the handoff in the queue', async () => {
-    const { t, me, other } = await seeded();
+    const { t, me, other, ws } = await seeded();
+    // A person makes the review here, the check step (VAN-3152).
+    await personCheck(t.ctx.db, ws.slug);
     await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'c1');
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'm1');
     const done = await finish(t.ctx, me.principal, 'AUTH-1', { move: 'review', run: { summary: 'Cached the price list behind the API.', proof: ['commit abc1234'], handoff: 'The cache warms on deploy; check the miss rate.', seconds: 640, cost: { amount: 0.42, currency: 'USD', tokens: 81000 } } }, 'f1');

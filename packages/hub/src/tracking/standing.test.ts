@@ -1,6 +1,6 @@
 /** Standing delegations (VAN-2010): who grants one, what its policy lets an agent do alone, the acts that stay with people, the queue it opens, and its record. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from '../testing.ts';
+import { pageModel, personCheck, testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -109,6 +109,8 @@ describe('standing delegations', () => {
     const { t, ada, bob, wsId, bot, agentId } = await seeded();
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close'], ends: nextYear });
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
+    // A person makes the review here, the check step (VAN-3152).
+    await personCheck(t.ctx.db, (await t.ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [wsId]))[0]!.slug);
     // Bob asked for it and worked it; Ada's agent would approve it, and may not.
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Settle the payouts', owner: 'ada@example.com' }, 'p1');
     await hold(t.ctx, bob.principal, 'ADA-1', undefined, 'h1');
@@ -116,7 +118,8 @@ describe('standing delegations', () => {
     await move(t.ctx, bob.principal, 'ADA-1', { to: 'review', note: 'Ready.' }, 'm2');
     expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'done' }, 'm3'))).message).toContain('a background run never approves ADA-1');
     const def = kindOf(parseDocumentText(WORK.replace('views: []', 'views: []')).document!, undefined)!;
-    expect(actsOf(def, undefined, { type: 'moved', from: 'review', to: 'done', class: 'done' }, { userId: 'x' })).toEqual(['people']);
+    // The approve is the check step, so the space's level, not the policy, says who makes it (VAN-3135, VAN-3152).
+    expect(actsOf(def, undefined, { type: 'moved', from: 'review', to: 'done', class: 'done' }, { userId: 'x' })).toEqual(['work']);
     const slug = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where scope = 'checkout'"))[0]!.slug;
     expect((await t.json(`/api/v1/workspaces/${slug}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Shop decisions' }) })).status).toBe(201);
     const text = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';

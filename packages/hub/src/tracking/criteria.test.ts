@@ -105,8 +105,8 @@ describe('a pass', () => {
     await move(t.ctx, p, 'ADA-1', { to: 'doing' }, 'm1');
     await hold(t.ctx, p, 'ADA-1', undefined, 'h1');
     for (const n of [1, 2, 3]) await tick(t.ctx, p, 'ADA-1', { criterion: n, note: `met ${n}` }, `t${n}`);
-    // Every line met, the hub makes the kind's finish, here its ask for review, as it does for every kind (VAN-3128, VAN-3136).
-    expect((await findItem(t.ctx, p, 'ADA-1')).item.state).toBe('review');
+    // Every line met, the hub makes the kind's finish, its ask for review (VAN-3128, VAN-3136), and the space checks by proof, so the review passes (VAN-3152).
+    expect((await findItem(t.ctx, p, 'ADA-1')).item.state).toBe('done');
   });
 });
 

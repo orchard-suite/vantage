@@ -258,6 +258,11 @@ export async function settleModels(ctx: AppContext): Promise<void> {
   throw new Error('the read models never settled');
 }
 
+/** Has a person make the check step in the space `slug` names (VAN-3152), for a test of what waits on that person at review. */
+export async function personCheck(db: Db, slug: string): Promise<void> {
+  await db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{steps}', '{"check": "person"}'::jsonb) where slug = $1`, [slug]);
+}
+
 /** Ends the live jobs `where` names as a worker would: each leaves the queue for its history, in `state`, finished `ago` in the past. */
 export async function endJobs(db: Db, where: string, params: readonly unknown[] = [], opts: { state?: 'done' | 'failed'; ago?: string } = {}): Promise<number> {
   const rows = await db.query(
