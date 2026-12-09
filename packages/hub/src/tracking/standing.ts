@@ -252,3 +252,21 @@ export function coveredSql(org: number, agent: number, day: number): string {
   return `exists (select 1 from standing_delegations sd where sd.org_id = $${org} and sd.agent_id = $${agent} and sd.revoked_at is null and sd.ends >= $${day}::date
     and (sd.kind_id = i.kind_id or sd.scope in (with recursive up(id, parent) as (select id, parent from scopes where org_id = $${org} and id = ${scopeOf} union select s.id, s.parent from scopes s join up u on s.id = u.parent where s.org_id = $${org}) select id from up)))`;
 }
+
+/**
+ * For each kind, the agent that starts on an item of it handed to agents
+ * (VAN-5043): the oldest delegation in force over the kind, or over its
+ * workspace's scope or a scope above it. A kind no delegation covers is not
+ * in the map: handing it over would start nobody.
+ */
+export async function startersOf(db: Db, orgId: string, kinds: readonly { readonly id: string; readonly workspace_id: string }[], today = dayOf()): Promise<Map<string, string>> {
+  if (!kinds.length) return new Map();
+  const rows = await db.query<{ kind_id: string; agent_id: string | null }>(
+    `select k.id as kind_id, (select sd.agent_id from standing_delegations sd where sd.org_id = $1 and sd.revoked_at is null and sd.ends >= $2::date
+       and (sd.kind_id = k.id or sd.scope in (with recursive up(id, parent) as (select id, parent from scopes where org_id = $1 and id = w.scope union select s.id, s.parent from scopes s join up u on s.id = u.parent where s.org_id = $1) select id from up))
+       order by sd.number limit 1) as agent_id
+     from item_kinds k join workspaces w on w.id = k.workspace_id where k.id = any($3::text[])`,
+    [orgId, today, kinds.map((k) => k.id)],
+  );
+  return new Map(rows.flatMap((r) => (r.agent_id ? [[r.kind_id, r.agent_id] as const] : [])));
+}

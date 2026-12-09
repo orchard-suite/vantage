@@ -69,14 +69,14 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
 }
 
 /** Where a project, an item, a record, or a document lands once made. */
-async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; who: 'self' | 'agent'; starter: ProjectStarter; key: string }): Promise<string> {
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; key: string }): Promise<string> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
     const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
     return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent((j.kinds[0]?.kind ?? '').replace(/^[^/]*\//, ''))}`;
   }
   if (o.form === 'item') {
-    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, owner: 'me', ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' ? { delegate: true } : {}) }, { 'idempotency-key': o.key });
+    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, owner: 'me', ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
     if (!j.key) throw new Error(j.line ?? 'Could not save. Try again.');
     return `/w/${ws}/work/${encodeURIComponent(j.key)}`;
   }
@@ -122,7 +122,11 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!spaces.length) return null;
   const s = spaces.find((x) => x.slug === space) ?? NEW_SPACE;
-  const k = s.kinds.find((x) => x.address === kind)?.address ?? s.kinds[0]?.address ?? '';
+  const kindRow = s.kinds.find((x) => x.address === kind) ?? s.kinds[0];
+  const k = kindRow?.address ?? '';
+  // Hand to an agent shows only where a delegation covers the kind, so an agent will start (VAN-5043).
+  const starts = kindRow?.starts;
+  const handing = who === 'agent' && !!starts;
   const r = s.registries.find((x) => x.prefix === reg) ?? s.registries[0];
   const cats: Keyed[] = r ? r.categories.map((c) => ({ value: String(c.digit), code: String(c.digit), name: c.name })) : [];
   const c = cats.find((x) => x.value === cat)?.value ?? cats[0]?.value ?? '';
@@ -142,7 +146,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, who, starter, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, who: handing ? 'agent' : 'self', agent: starts?.agent, starter, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
@@ -209,7 +213,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
           {form === 'record' ? <Pick label="decision registries" list={s.registries.map((x) => ({ value: x.prefix, code: x.prefix, name: x.name }))} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
         </div>
-        {form === 'item' ? (
+        {form === 'item' && starts ? (
           <div className="who">
             <div className="who-h">
               <b>Who does it</b>
@@ -219,11 +223,11 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
                 </button>
                 <button type="button" aria-pressed={who === 'agent'} onClick={() => setWho('agent')}>
                   <Icon name="floor" size={14} />
-                  Hand to an agent
+                  Hand to {starts.name}
                 </button>
               </div>
             </div>
-            <p className="f-hint">{who === 'agent' ? 'You own it. Your first free agent picks it up and starts.' : 'You own it. Nobody works on it until someone picks it up.'}</p>
+            <p className="f-hint">{who === 'agent' ? `You own it. ${starts.name} picks it up and starts.` : 'You own it. Nobody works on it until someone picks it up.'}</p>
           </div>
         ) : null}
         {form === 'item' && s.starters.length ? (
@@ -279,7 +283,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={blocked || busy}>
-            {form === 'item' && who === 'agent' ? 'Create and hand off' : form === 'project' ? 'Start project' : 'Create'}
+            {form === 'item' && handing ? 'Create and hand off' : form === 'project' ? 'Start project' : 'Create'}
             <kbd>⌘↵</kbd>
           </button>
         </div>

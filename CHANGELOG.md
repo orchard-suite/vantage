@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.78.0](https://github.com/orchard-suite/vantage/compare/v5.77.0...v5.78.0) (2026-12-09)
+
+### Features
+
+* **vantage:** one conversation a day, chief of staff ([ed47aa4](https://github.com/orchard-suite/vantage/commit/ed47aa45e10c2b99066bec343d937581ffddab26))
+
+## [5.77.0](https://github.com/orchard-suite/vantage/compare/v5.76.0...v5.77.0) (2026-12-09)
+
+### Features
+
+* **vantage:** each step says if its work is done ([2932339](https://github.com/orchard-suite/vantage/commit/2932339865d6b252f5dab3e07c979a79ab601549))
+
+## [5.76.0](https://github.com/orchard-suite/vantage/compare/v5.75.0...v5.76.0) (2026-12-09)
+
+### Features
+
+* **vantage:** gate landings on sprout's own evals ([095c94c](https://github.com/orchard-suite/vantage/commit/095c94cfb588b7ea8f1fe7885ef071bcc531882c))
+
+## [5.75.0](https://github.com/orchard-suite/vantage/compare/v5.74.0...v5.75.0) (2026-12-09)
+
+### Features
+
+* **vantage:** sprout's dock, pill, and rail place ([580ae08](https://github.com/orchard-suite/vantage/commit/580ae08d7cbffedea29a42da3f6898f10db0e2f0))
+
+### Bug Fixes
+
+* **vantage:** shape the preview hub's seeded questions ([466ba53](https://github.com/orchard-suite/vantage/commit/466ba5311476646dea1cae26f9a9539e95d4a132))
+
+## [5.74.0](https://github.com/orchard-suite/vantage/compare/v5.73.2...v5.74.0) (2026-12-09)
+
+### Features
+
+* **vantage:** end an idle sprout session in minutes ([d55c0dc](https://github.com/orchard-suite/vantage/commit/d55c0dc4b3a88bb365aa1f5a1826f3b3960c354e))
+
 ## [5.73.2](https://github.com/orchard-suite/vantage/compare/v5.73.1...v5.73.2) (2026-12-09)
 
 ### Bug Fixes

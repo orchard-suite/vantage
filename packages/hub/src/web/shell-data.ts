@@ -17,6 +17,8 @@ import { jobCounts } from '../jobs/install.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { jobOf, kindsIn, rootOf } from '../tracking/kinds.ts';
+import { startersOf } from '../tracking/standing.ts';
+import { agentLabels } from '../auth/agents.ts';
 import { startersFor } from '../tracking/stamp.ts';
 import type { BaseKind } from '@vantage/model';
 import { isGoal } from '../tracking/goal.ts';
@@ -77,7 +79,7 @@ export interface ShellSpace {
   readonly scope?: string;
   readonly program?: string;
   /** Its kinds, by address and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
-  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Map (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true }[];
+  readonly kinds: readonly { readonly address: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped roadmap item: its outcomes draw on the space's Map (VAN-3126), not as a board. */ readonly roadmap?: true; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true; /** The agent that starts on one handed to agents (VAN-5043): its id and name; absent where no delegation covers the kind. */ readonly starts?: { readonly agent: string; readonly name: string } }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -176,6 +178,9 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
   const starters = await startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author'));
+  const authored = new Set(workspaces.filter((w) => w.role === 'author').map((w) => w.id));
+  const starts = await startersOf(ctx.dbRead, p.orgId, kinds.filter((k) => authored.has(k.workspace_id)));
+  const startNames = await agentLabels(ctx.dbRead, [...starts.values()]);
   const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
   const ids = new Set(scopes.map((s) => s.id));
   const spaces = Object.fromEntries(
@@ -186,7 +191,8 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
         p.userId,
         kinds.filter((k) => k.workspace_id === w.id).map((k) => {
           const job = jobOf(k.definition);
-          return { address: k.address, name: k.name, count: counts.items[k.address] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
+          const agent = starts.get(k.id);
+          return { ...(agent ? { starts: { agent, name: startNames.get(agent) ?? 'an agent' } } : {}), address: k.address, name: k.name, count: counts.items[k.address] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}), ...(rootOf(k.definition) === 'roadmap-item' ? { roadmap: true as const } : {}) };
         }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),

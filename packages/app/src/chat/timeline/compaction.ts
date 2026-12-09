@@ -20,8 +20,8 @@ export function formatTokenCount(tokens: number): string {
   return compact.format(Math.max(0, Math.round(tokens)));
 }
 
-export function compactionLine(entry: Pick<EntryOf<'compacted'>, 'trigger' | 'before' | 'after'>): CompactionLine {
-  const title = entry.trigger === 'manual' ? 'You compacted the context' : 'Context compacted';
+export function compactionLine(entry: Pick<EntryOf<'compacted'>, 'trigger' | 'before' | 'after' | 'quiet'>): CompactionLine {
+  const title = entry.quiet ? 'Compacted while quiet, before its cache ran out' : entry.trigger === 'manual' ? 'You compacted the context' : 'Context compacted';
   if (entry.after === undefined) return { label: title, title, tokens: null };
   const tokens = { before: formatTokenCount(entry.before), after: formatTokenCount(entry.after) };
   return { label: `${title} ${tokens.before} → ${tokens.after} tokens`, title, tokens };

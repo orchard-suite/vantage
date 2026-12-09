@@ -89,6 +89,7 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
   const sectionById = useMemo(() => {
     const at = new Map<string, ListSection>();
     for (const s of ['pinned', 'active', 'snoozed', 'settled'] as const) for (const c of list[s]) at.set(c.id, s);
+    if (list.today) at.set(list.today.id, 'active');
     return at;
   }, [list]);
   useVisitTracking(openId ? byId.get(openId) : undefined);
@@ -119,7 +120,7 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
 
   const targetsOf = useCallback((id: string): readonly string[] => (selected.has(id) ? [...selected] : [id]), [selected]);
 
-  const rowIds = useMemo(() => (found ? [...found.titleMatches, ...found.contentMatches] : [...list.pinned, ...list.active, ...shelves.visibleSnoozed, ...shelves.visibleSettled]).map((c) => c.id), [found, list.pinned, list.active, shelves.visibleSnoozed, shelves.visibleSettled]);
+  const rowIds = useMemo(() => (found ? [...found.titleMatches, ...found.contentMatches] : [...(list.today ? [list.today] : []), ...list.pinned, ...list.active, ...shelves.visibleSnoozed, ...shelves.visibleSettled]).map((c) => c.id), [found, list.today, list.pinned, list.active, shelves.visibleSnoozed, shelves.visibleSettled]);
   const { planForward } = useListKeys({ ordered: list.ordered, rowIds, openId, onOpen, onNew, act: (ids, a) => act(ids, a) });
 
   const act = useCallback(
@@ -286,6 +287,15 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
             </ul>
           ) : (
             <>
+              {list.today ? (
+                <>
+                  <SectionHeader label="Today: chief of staff" />
+                  <ul className={ZONE} aria-label="Today">
+                    {rows(placed([list.today], 'active'))}
+                  </ul>
+                  <div className="mx-3 my-1 border-line border-t" />
+                </>
+              ) : null}
               {list.pinned.length > 0 ? (
                 <>
                   <SectionHeader label="Pinned" />

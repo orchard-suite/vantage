@@ -8,7 +8,7 @@
 import { memo, useState, type DragEvent, type MouseEvent } from 'react';
 import type { ConversationMatch, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
 import { cn } from '../ui/cn.ts';
-import { ClockIcon, CloseIcon, InboxIcon, PinIcon, SquarePenIcon, UndoIcon } from '../ui/icons.tsx';
+import { BotIcon, ClockIcon, CloseIcon, InboxIcon, PinIcon, SquarePenIcon, UndoIcon } from '../ui/icons.tsx';
 import { Menu, MenuPopup, MenuTrigger } from '../ui/menu.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { ConversationHoverCard, HighlightedText, HoverCardTrigger, SearchMatchExcerpt, StatusDot } from './row-parts.tsx';
@@ -153,6 +153,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
             <HighlightedText text={title} ranges={findSearchTokenRanges(title, query)} />
           </span>
         )}
+        {c.day ? <BotIcon aria-label="Chief of staff for its day" className="size-3 shrink-0 text-muted" /> : null}
         {props.hasDraft && !open ? <SquarePenIcon aria-label="Unsent words" className="size-3 shrink-0 text-muted" /> : null}
         {woke ? (
           <span className="pointer-events-auto inline-flex shrink-0 items-center gap-0.5 rounded-pill bg-accent-soft px-1.5 text-accent-ink text-xs">

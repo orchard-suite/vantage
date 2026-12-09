@@ -15,14 +15,15 @@ interface Placed {
 /** One row of the conversation, in the order it happened. */
 export type Entry =
   /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly back?: true })
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly back?: true; readonly hub?: true })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
   | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
-  | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number })
+  /** `quiet`: the hub compacted it while it was quiet, before its cache ran out (VAN-5042 point 8). */
+  | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number; readonly quiet?: true })
   /** The card the conversation was opened from, with what it showed (VAN-5039). */
   | (Placed & { readonly kind: 'about'; readonly about: About })
   /** The hub's engine was replaced under the turn, and another copy went on with it. */
@@ -151,9 +152,11 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       // A message after `/clear` begins a session: the turns before it ran in one that is gone.
       const turns = e.fresh ? pointless(c.turns) : c.turns;
       const back = !e.fresh && !e.resumes && c.session !== null;
-      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(back ? { back: true } : {}) }] };
+      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}) }] };
     }
     case 'queued':
+      // What the hub sends on its own waits unseen: the person never wrote it.
+      if (e.hub) return { ...c, ...at };
       return { ...c, ...at, queue: [...without(c.queue, e.id), { id: e.id, text: e.text, at: e.at, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}) }] };
     case 'queue.edited':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, text: e.text })) };
@@ -188,8 +191,11 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, tasks: [...without(c.tasks, e.task), { id: e.task, description: e.description, background: e.background, startedAt: e.at, ...(e.call ? { call: e.call } : {}) }] };
     case 'task.ended':
       return { ...c, ...at, tasks: swapLast(c.tasks, (t) => t.id === e.task, (t) => ({ ...t, ended: { at: e.at, status: e.status, summary: e.summary } })) };
-    case 'compacted':
-      return { ...c, ...at, entries: [...c.entries, { kind: 'compacted', id: `compacted:${e.seq}`, seq: e.seq, at: e.at, trigger: e.trigger, before: e.before, ...(e.after === undefined ? {} : { after: e.after }) }] };
+    case 'compacted': {
+      const asked = c.entries.findLast((x) => x.kind === 'message');
+      const quiet = asked?.kind === 'message' && asked.hub === true;
+      return { ...c, ...at, entries: [...c.entries, { kind: 'compacted', id: `compacted:${e.seq}`, seq: e.seq, at: e.at, trigger: e.trigger, before: e.before, ...(e.after === undefined ? {} : { after: e.after }), ...(quiet ? { quiet: true } : {}) }] };
+    }
     case 'turn.moved':
       return { ...c, ...at, entries: [...c.entries, { kind: 'moved', id: `moved:${e.seq}`, seq: e.seq, at: e.at, turn: e.turn, why: e.why }] };
     case 'turn.ended':

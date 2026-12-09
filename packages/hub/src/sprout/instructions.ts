@@ -10,6 +10,8 @@
  * them. What changes from message to message, the day and the page, goes
  * with each message instead, so a session open for days still knows the day.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { PageRef } from './contract.ts';
 
 /** The layers between the kernel and the person, as the session opens. */
@@ -22,6 +24,14 @@ export interface Layers {
 
 export const NO_LAYERS: Layers = { estate: '', workspaces: [] };
 
+/**
+ * The chief of staff skill that ships with Vantage, in the hub's own terms
+ * (VAN-5042 points 5 and 17): what the person's conversation for the day
+ * does. It is the slot's default; an estate's own fills the slot instead
+ * once skills load (VANW-445).
+ */
+export const CHIEF_OF_STAFF = readFileSync(join(import.meta.dir, 'chief-of-staff.md'), 'utf8').trim();
+
 /** The person a session works for, as Sprout is told of them when it opens. */
 export interface Person {
   readonly name: string;
@@ -31,6 +41,8 @@ export interface Person {
   readonly standing: string;
   /** The estate's and their workspaces' layers. */
   readonly layers: Layers;
+  /** The conversation is their conversation for the day, so Sprout is their chief of staff in it. */
+  readonly chief?: boolean | undefined;
 }
 
 /** The powers VAN-5031 names as off or not decided. Asked for one, Sprout says it lacks it. */
@@ -63,6 +75,7 @@ function kernel(person: Person, outside: string | undefined): string {
     '- Name your sources. When an answer rests on something you read, name it where you use it, as a link with the URL your tool gave you. What you say from your own knowledge, with nothing read behind it, say as that.',
     `- You do not have these powers: ${LACKS.join('; ')}. Asked for one, say plainly that you do not have it, and offer what you can do instead. Never pretend to one, and never work around it.`,
     '- Name every hub thing as a link with the URL your tool gave you.',
+    ...(person.chief ? ['', 'Your role in this conversation:', '<chief-of-staff>', CHIEF_OF_STAFF, '</chief-of-staff>'] : []),
   ].join('\n');
 }
 

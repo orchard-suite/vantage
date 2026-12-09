@@ -42,7 +42,7 @@ function work(o: Partial<WorkModel> = {}): WorkModel {
     narrowed: 1,
     pop: { place: 'shop/SW', display: { ...d, source: 'builtin' }, sharedWords: 'board by state' },
     list: { source: source(), display: d },
-    bulk: { states: [{ label: 'Doing', value: 'doing' }], labels: [{ label: 'Size', value: 'size' }], numeric: [] },
+    bulk: { states: [{ label: 'Doing', value: 'doing' }], labels: [{ label: 'Size', value: 'size' }], numeric: [], hand: { agent: 'agt_1', name: 'runner on box-1' } },
     ...o,
   };
 }
@@ -130,15 +130,23 @@ describe('the Work tab', () => {
     fireEvent.click(container.querySelector('[data-key="SW-3"] .wb-pick')!);
     expect(bar.hidden).toBe(false);
     expect(bar.querySelector('.wb-n')?.textContent).toBe('2 selected');
-    fireEvent.click([...bar.querySelectorAll('button')].find((b) => b.textContent === 'Hand to agents')!);
+    // Hand to agents names the agent a delegation over the kind starts, and hands each row to it (VAN-5043).
+    fireEvent.click([...bar.querySelectorAll('button')].find((b) => b.textContent === 'Hand to runner on box-1')!);
     await settle();
     expect(sent).toMatchObject([
-      { url: '/api/v1/items', method: 'PUT', body: { item: 'SW-1', delegate: true } },
-      { url: '/api/v1/items', method: 'PUT', body: { item: 'SW-3', delegate: true } },
+      { url: '/api/v1/items', method: 'PUT', body: { item: 'SW-1', delegate: 'agt_1' } },
+      { url: '/api/v1/items', method: 'PUT', body: { item: 'SW-3', delegate: 'agt_1' } },
     ]);
     expect(bar.querySelector('.wb-say')?.textContent).toBe('2 of 2 landed.');
     expect(bar.hidden).toBe(true);
     expect(refreshed()).toBe(1);
+  });
+
+  test('where no delegation covers the kind, the bar offers no hand-over: nobody would start', () => {
+    const { states, labels, numeric } = work().bulk!;
+    const { container } = draw(work({ bulk: { states, labels, numeric } }));
+    fireEvent.click(container.querySelector('[data-key="SW-1"] .wb-pick')!);
+    expect([...container.querySelectorAll('form.wb button')].some((b) => b.textContent?.startsWith('Hand to'))).toBe(false);
   });
 
   test("a board wears its shared views: the open one, Mine, and an author's save and remove", () => {

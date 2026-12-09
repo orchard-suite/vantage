@@ -50,6 +50,10 @@ export interface ConversationRow {
   readonly state_at: Date | null;
   readonly forked_from: string | null;
   readonly side: boolean;
+  /** The day it is its person's conversation for, YYYY-MM-DD in their zone; a one-off has none. */
+  readonly day: string | null;
+  /** When the hub last asked it, quiet, to compact before its cache ran out. */
+  readonly quiet_at: Date | null;
 }
 
 const iso = (d: Date | null | undefined): string | undefined => (d ? d.toISOString() : undefined);
@@ -71,7 +75,7 @@ export function summaryOf(r: ConversationRow): ConversationSummary {
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
 }
 
 export interface Owner {
@@ -84,6 +88,26 @@ export async function createConversation(db: Db, owner: Owner, model: string): P
   const rows = await db.query<ConversationRow>('insert into sprout_conversations (id, org_id, user_id, model) values ($1, $2, $3, $4) returning *', [id, owner.orgId, owner.userId, model]);
   await db.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
   return rows[0]!;
+}
+
+/**
+ * The person's conversation for a day, made at their first message of it
+ * (VAN-5042 point 5). Two first messages at once make one: the second finds
+ * the first's.
+ */
+export async function dayConversation(db: Db, owner: Owner, model: string, day: string, title: string): Promise<{ readonly row: ConversationRow; readonly made: boolean }> {
+  const id = `cnv_${randomId()}`;
+  const [made] = await db.query<ConversationRow>(
+    'insert into sprout_conversations (id, org_id, user_id, model, day, title) values ($1, $2, $3, $4, $5, $6) on conflict (org_id, user_id, day) where day is not null do nothing returning *',
+    [id, owner.orgId, owner.userId, model, day, title],
+  );
+  if (made) {
+    await db.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
+    return { row: made, made: true };
+  }
+  const row = await maybe<ConversationRow>(db, 'select * from sprout_conversations where org_id = $1 and user_id = $2 and day = $3', [owner.orgId, owner.userId, day]);
+  if (!row) throw new HttpError(409, "today's conversation was just deleted; send again");
+  return { row, made: false };
 }
 
 /** A person's conversations, newest first, every one not settled before any settled one, so a long settled shelf never pushes out a pinned one. */
@@ -219,6 +243,8 @@ export interface Waiting {
   readonly resumes: string | null;
   /** The files sent with it. */
   readonly attachments: readonly SproutAttachment[];
+  /** The hub sent it, not its person: a quiet conversation's `/compact`. */
+  readonly scheduled: boolean;
 }
 
 /**
@@ -230,7 +256,7 @@ export interface Waiting {
 export interface Enqueue {
   /** The page it was written on. */
   readonly page?: PageRef | undefined;
-  /** A repeating prompt sent it, not its person at the keyboard. */
+  /** The hub sent it, not its person at the keyboard. */
   readonly scheduled?: boolean;
   /** The time zone of the device it was written on. */
   readonly zone?: string | undefined;
@@ -247,7 +273,7 @@ export async function enqueue(db: Db, conversationId: string, text: string, o: E
   const { page, scheduled = false, zone, ahead = false, fresh = false } = o;
   const files = o.attachments?.length ? o.attachments : undefined;
   await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null]);
-  await append(db, conversationId, [{ kind: 'queued', id, text, ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
+  await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
 }
@@ -271,7 +297,7 @@ export async function takeNext(db: Db, conversationId: string, runner: string): 
         order by (q.state = 'taken') desc, q.ahead nulls last, q.created_at limit 1 for update of q skip locked)
      update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
        from pick where q.id = pick.id
-     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments`,
+     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments, q.scheduled`,
     [conversationId, runner, `trn_${randomId()}`],
   );
 }

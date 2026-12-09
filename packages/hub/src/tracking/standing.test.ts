@@ -14,7 +14,7 @@ import { claim } from './work.ts';
 import { actsOf, checkPolicy } from './gate.ts';
 import { kindOf } from './kinds.ts';
 import { parseDocumentText } from '@vantage/model';
-import { rebuildStanding, standingByNumber } from './standing.ts';
+import { rebuildStanding, standingByNumber, startersOf } from './standing.ts';
 import { grantStanding, revokeStanding } from './standing-write.ts';
 import { read } from '../text/read.ts';
 import { patch, write } from '../text/change.ts';
@@ -197,5 +197,16 @@ describe('standing delegations', () => {
     const page = (await pageModel(t, '/settings/tokens', ada.headers, 'tokens')).view;
     expect(page.delegations.map((d) => [d.live, d.line.split(' · Ends ')[0]])).toEqual([[false, 'payments and everything in it · Without asking: file an item, order items inside a horizon. Everything else it asks first']]);
     expect(page.agents.length).toBeGreaterThan(0);
+  });
+
+  test('the agent that starts on a kind handed to agents is the one a delegation over its scope or a scope above gives it; none, and nobody starts (VAN-5043)', async () => {
+    const { t, ada, wsId, agentId } = await seeded();
+    const kinds = await t.ctx.db.query<{ id: string; workspace_id: string }>('select id, workspace_id from item_kinds where workspace_id = $1', [wsId]);
+    expect((await startersOf(t.ctx.db, ada.principal.orgId, kinds)).size).toBe(0);
+    await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear });
+    const starts = await startersOf(t.ctx.db, ada.principal.orgId, kinds);
+    expect([...starts.values()]).toEqual(kinds.map(() => agentId));
+    await revokeStanding(t.ctx, ada.principal, 1);
+    expect((await startersOf(t.ctx.db, ada.principal.orgId, kinds)).size).toBe(0);
   });
 });

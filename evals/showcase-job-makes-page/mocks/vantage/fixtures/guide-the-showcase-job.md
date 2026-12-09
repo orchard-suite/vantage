@@ -38,7 +38,9 @@ its install's workspace alone. Run now runs it at once.
      gets it. It is the page's first sentence.
    - **Where it ships:** the product and version of the newest release
      the item's `proof:` line names, or a piece's when the item's names
-     none, as `shop 2.4.0`. Nothing when none does.
+     none, as `shop 2.4.0`. Nothing when none does, or when it names
+     only a branch (`main`) or a repository with no version: that is
+     where code lands, not a release a person uses.
    - **Pictures:** each with a caption that says what a person sees, and
      the data it shows.
    - **What's new:** each thing a person can now do or now gets, a short

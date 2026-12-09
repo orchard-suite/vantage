@@ -10,6 +10,8 @@
  * for everyone alike (VAN-3101). Focus reads what waits on the reader, what
  * moves, and what is up, a few rows each, and counts the rest (work-focus.ts).
  */
+import { startersOf } from '../tracking/standing.ts';
+import { agentLabels } from '../auth/agents.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -231,6 +233,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(focus ? { focus } : {}),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
+  // Hand to agents shows only where a delegation covers the kind, and names the agent that starts (VAN-5043).
+  const starter = author && current ? (await startersOf(ctx.dbRead, p.orgId, [current])).get(current.id) : undefined;
+  const starts = starter ? { agent: starter, name: (await agentLabels(ctx.dbRead, [starter])).get(starter) ?? 'an agent' } : undefined;
   const lineupMount = lineup ? roadmapMountOf({ address: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author) : undefined;
   return {
     kinds,
@@ -253,6 +258,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     counts,
     who,
     author,
+    ...(starts ? { starts } : {}),
     filters,
     saved,
     ...(error ? { error } : {}),

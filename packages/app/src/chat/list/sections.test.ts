@@ -27,6 +27,14 @@ describe("the list's sections", () => {
     expect(list.nextWakeAt).toBe('2026-03-09T13:00:00.000Z');
   });
 
+  it("today's conversation sits above every section, pinned or not; an earlier day's sits among the rest", () => {
+    const list = partitionList([conversation('pins', { pinnedAt: NOW, pinKey: 'n' }), conversation('today', { day: '2026-03-09', settledAt: NOW }), conversation('monday', { day: '2026-03-08' })], NOW);
+    expect(list.today?.id).toBe('today');
+    expect(list.ordered.map((c) => c.id)).toEqual(['today', 'pins', 'monday']);
+    expect(list.settled).toEqual([]);
+    expect(partitionList([conversation('monday', { day: '2026-03-08' })], NOW).today).toBeUndefined();
+  });
+
   it('a snooze whose time came, and one woken by a question, are back where they were', () => {
     const list = partitionList([conversation('harbor', { snoozedUntil: '2026-03-09T11:00:00.000Z', snoozedAt: NOW }), conversation('shop', { state: 'waiting', stateAt: '2026-03-09T12:30:00.000Z', snoozedUntil: '2026-03-10T09:00:00.000Z', snoozedAt: NOW, pinnedAt: NOW })], '2026-03-09T13:00:00.000Z');
     expect(list.active.map((c) => c.id)).toEqual(['harbor']);

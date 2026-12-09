@@ -5,9 +5,12 @@
  * unless the person moved them, then two shelves that open and close:
  * snoozed, soonest to wake first, and settled, the most recently settled
  * first, a page at a time. A side chat shows beside its conversation, never
- * here. The conversation on screen stays in view on a closed shelf.
+ * here. The conversation on screen stays in view on a closed shelf. Above
+ * them all, today's conversation, where Sprout is the person's chief of
+ * staff (VAN-5042 point 4); an earlier day's sits among the rest.
  */
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
+import { dayOf } from '../../../../hub/src/day.ts';
 import { effectiveSnoozed } from './snooze.ts';
 import { sortActive, sortPinned, sortSettled } from './sort.ts';
 
@@ -28,6 +31,8 @@ export function sectionOf(c: ConversationSummary, now: string): ListSection {
 }
 
 export interface ListPartition<T> {
+  /** Today's conversation, pinned above every section, once the person's first message of the day made it. */
+  readonly today: T | undefined;
   readonly pinned: readonly T[];
   readonly active: readonly T[];
   readonly snoozed: readonly T[];
@@ -45,12 +50,14 @@ const firstValidMs = (iso: string | undefined): number => {
 
 export function partitionList<T extends ConversationSummary>(conversations: readonly T[], now: string): ListPartition<T> {
   const groups: Record<ListSection, T[]> = { pinned: [], active: [], snoozed: [], settled: [] };
-  for (const c of conversations) if (!c.side) groups[sectionOf(c, now)].push(c);
+  const day = dayOf(now);
+  const today = conversations.find((c) => c.day === day && !c.side);
+  for (const c of conversations) if (!c.side && c !== today) groups[sectionOf(c, now)].push(c);
   const pinned = sortPinned(groups.pinned);
   const active = sortActive(groups.active);
   const snoozed = [...groups.snoozed].sort((a, b) => firstValidMs(a.snoozedUntil) - firstValidMs(b.snoozedUntil));
   const settled = sortSettled(groups.settled);
-  return { pinned, active, snoozed, settled, ordered: [...pinned, ...active, ...snoozed, ...settled], nextWakeAt: snoozed.find((c) => c.snoozedUntil !== undefined)?.snoozedUntil ?? null };
+  return { today, pinned, active, snoozed, settled, ordered: [...(today ? [today] : []), ...pinned, ...active, ...snoozed, ...settled], nextWakeAt: snoozed.find((c) => c.snoozedUntil !== undefined)?.snoozedUntil ?? null };
 }
 
 export interface ShelvesInput<T> {

@@ -1,14 +1,16 @@
 /**
- * The preview hub's Sprout conversation: one conversation of Ada's with two
- * finished turns (thinking, a call to a hub tool and its answer, and words),
+ * The preview hub's Sprout conversations: Ada's conversation for today, her
+ * chief of staff, with two finished turns (thinking, a call to a hub tool and its answer, and words),
  * so Sprout's conversation view has something to draw where no model is set
  * up. The turns go through the real run; a scripted session stands in for
- * Claude Code.
+ * Claude Code. Beside it, yesterday's in her history and a one-off.
  */
+import { clockIn } from '../packages/hub/src/day.ts';
+import { dayTitle } from '../packages/hub/src/sprout/day.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { NO_LAYERS, withPage } from '../packages/hub/src/sprout/instructions.ts';
 import { ConversationRun } from '../packages/hub/src/sprout/run.ts';
-import { createConversation, enqueue, eventsAfter, ownConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
+import { createConversation, dayConversation, enqueue, eventsAfter, ownConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { FakeClaude, blockStart, done, messageStart, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from '../packages/hub/src/sprout/testing.ts';
 
 const RUNNER = 'preview';
@@ -55,7 +57,12 @@ const STEPS: Step[] = [
 
 export async function seedSprout(t: TestApp, owner: Owner, name: string): Promise<void> {
   const { ctx } = t;
-  const created = await createConversation(ctx.db, owner, '');
+  // Today's and yesterday's, in the estate's zone (VAN-5042 points 4 and 5), and a one-off.
+  const [today, yesterday] = [Date.now(), Date.now() - 86_400_000].map((at) => clockIn(ctx.config.TIME_ZONE, at).day) as [string, string];
+  await dayConversation(ctx.db, owner, '', yesterday, dayTitle(yesterday));
+  const once = await createConversation(ctx.db, owner, '');
+  await ctx.db.query("update sprout_conversations set title = 'Price list page for the shop' where id = $1", [once.id]);
+  const { row: created } = await dayConversation(ctx.db, owner, '', today, dayTitle(today));
   await ctx.db.query("update sprout_conversations set runner = $2, runner_until = now() + interval '5 minutes' where id = $1", [created.id, RUNNER]);
   const run = new ConversationRun(
     {

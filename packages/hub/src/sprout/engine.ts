@@ -32,12 +32,16 @@ import { currentKey } from '../ai-key.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
 import { sessionLayers } from './layers-text.ts';
+import { COMPACT, compactQuiet } from './quiet.ts';
 import { sproutPrincipal } from './principal.ts';
 import { ConversationRun } from './run.ts';
 import type { Session, StartSession } from './session.ts';
 import { claimTurn, endTurnMark, tellWaiting } from './slots.ts';
 import { conversationById, dropWaiting, releaseLease, renewLeases, SPROUT_WORK_CHANNEL } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
+
+/** Tokens a conversation reaches before it is compacted (VAN-5042 point 8). */
+export const COMPACT_AT = 333_000;
 
 /** A copy that stops beating loses its conversations after this long. */
 export const LEASE_MS = 30_000;
@@ -154,8 +158,9 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
       {
         ctx,
         door: (held) => conversationTools(ctx, p, id, held),
-        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], layers },
-        words: (text, from) => withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
+        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], layers, chief: row.day !== null },
+        // A command the hub sends goes as it is: Claude Code reads a slash command only at the start.
+        words: (text, from) => text === COMPACT ? text : withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
         start,
         runner,
         idleMs: ctx.config.SPROUT_IDLE_SECONDS * 1000,
@@ -280,6 +285,8 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
             log.warn('sprout.lease.lost', { conversationId: lost });
             runs.get(lost)?.abandon();
           }
+          // A conversation gone quiet is compacted while its cache still lives (VAN-5042 point 8).
+          for (const id of await compactQuiet(ctx.db, ctx.config.SPROUT_CACHE)) log.info('sprout.quiet.compact', { conversationId: id });
           // What a copy that died left behind is in the line again once its lease runs out.
           await fill();
         })().catch((err: unknown) => log.error('sprout.beat.failed', { error: err }));
@@ -343,6 +350,8 @@ export function claudeSession(ctx: AppContext): StartSession {
         mcpServers: Object.fromEntries(Object.entries(o.tools).map(([name, instance]) => [name, { type: 'sdk' as const, name, instance }])),
         strictMcpConfig: true,
         settingSources: [],
+        // The ceiling a conversation is compacted at, whatever window the model has (VAN-5042 point 8).
+        settings: { autoCompactWindow: COMPACT_AT },
         systemPrompt: sproutInstructions(o.person, o.outside),
         cwd,
         env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE),

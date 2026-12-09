@@ -37,6 +37,7 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
     people: { 'user@example.com': 'A User' },
     zone: 'UTC',
     version: '0.0.0',
+    sprout: { configured: true },
     ...o,
   };
 }

@@ -151,7 +151,7 @@ async function seed(t: TestApp): Promise<void> {
   for (let i = 12; i < 34; i++) if (i < 32) await start(keys[i]!, holders[i % holders.length]!);
   for (let i = 20; i < 24; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'review', note: 'Ready for a look.' });
   const questions = ['Should a handed topic keep the old lines until the team writes its own?', 'Is a week the right window for the Floor\'s spend?', 'Do mirrors count toward the space\'s item total?'];
-  for (let i = 24; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24] });
+  for (let i = 24; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], header: 'A question for you', why: 'The work waits on the answer.', words: true });
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
   for (const k of partKeys.slice(0, 3)) await start(k, ada);
@@ -212,7 +212,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/hold`, { claim: 60 });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { to: 'doing' });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/notes`, { text: 'Read the newest message. Saving the draft failed: the mail service answered 502.' });
-  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { ask: 'The mail tools failed, so I could not save the draft. Should I try again once they work, or leave it?' });
+  await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { ask: 'The mail tools failed, so I could not save the draft. Should I try again once they work, or leave it?', header: 'Try the draft again?', why: 'The reply waits on it.', choices: [{ label: 'Try again', line: 'Save the draft once the mail tools work.', pick: true, because: 'The reply is still wanted.' }, { label: 'Leave it', line: 'Drop the draft; no reply goes out.' }] });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/release`, {});
 
   // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and conflicts of every kind.
