@@ -115,7 +115,7 @@ function tiles(a: AnalyticsAnswer): AnalyticsModel['tiles'] {
   return [
     { n: String(t.runs), what: 'runs' },
     { n: String(t.shipped), what: 'items shipped', ...(diff ? { change: { text: `${diff > 0 ? '+' : ''}${diff} on the week before`, up: diff > 0 } } : {}) },
-    { n: took(t.ship50), what: 'median claim to shipped' },
+    { n: took(t.ship50), what: 'median from taking it to shipped' },
     { n: String(t.releases), what: 'releases' },
     { n: String(t.cameBack), what: 'came back' },
     { n: took(t.wait50), what: `median wait, ${t.asks + t.approvals} asks and approvals` },

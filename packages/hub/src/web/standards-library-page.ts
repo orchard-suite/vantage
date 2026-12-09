@@ -58,7 +58,7 @@ function areasOf(page: LibraryPage): AreaView[] {
 
 export function libraryView(index: readonly LibraryScope[], page?: LibraryPage): LibraryView {
   const scopes = index.map((s) => ({ name: s.name, kind: s.kind, depth: s.depth, href: libHref(s.key), current: s.key === page?.scope.key, lines: `${plural(s.lines, 'line')}${s.withheld ? ', and house lines for its members' : ''}`, ...(s.home ? { front: `/scopes/${encodeURIComponent(s.key)}` } : {}) }));
-  if (!page) return { title: 'Standards library', sub: 'Every scope and the lines that bind it.', lead: 'Pick a scope to read each line that binds it, why, and every scope it reaches.', areas: [], scopes };
+  if (!page) return { title: 'Standards library', sub: 'Every area and the lines that bind it.', lead: 'Pick an area to read each line that binds it, why, and every area it reaches.', areas: [], scopes };
   return {
     title: `Standards: ${page.scope.name}`,
     sub: `${page.scope.kind}${page.edition ? `, edition ${page.edition}` : ', no edition yet'}`,

@@ -226,7 +226,7 @@ export interface PutInput {
   readonly delegate?: boolean | string | undefined;
   /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
   readonly asker?: string | undefined;
-  /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0009). */
+  /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0010). */
   readonly copied?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;

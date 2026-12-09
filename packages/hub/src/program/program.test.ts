@@ -41,7 +41,7 @@ const text = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Principal, ad
 describe('the program read', () => {
   test('the card holds every part inside its budget on a large program, and each part names the call that reads more', async () => {
     const { t, a } = await seeded(Array.from({ length: 27 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
-    // Titles copied from another tracker keep the stored limit (VAN-0009), so a large program can still carry long ones.
+    // Titles copied from another tracker keep the stored limit (VAN-0010), so a large program can still carry long ones.
     const long = (s: string) => `${s} that carries a long title, the way a real roadmap item is written by people who want to be sure every reader knows what it means`;
     let n = 0;
     const key = () => `k${n++}`;

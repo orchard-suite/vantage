@@ -31,7 +31,7 @@ describe('feedback on shipped work', () => {
     const plan = await s.t.json('/api/v1/desk/feedback/ADA-1', { headers: s.ada.headers });
     expect(plan.body).toMatchObject({ key: 'ADA-1', reopen: { to: 'doing', toText: 'Doing' } });
     expect((plan.body['reopen'] as { line: string }).line).toStartWith('ADA-1 goes to Doing.');
-    expect((plan.body['parts'] as { line: string }).line).toContain('No run starts now');
+    expect((plan.body['parts'] as { line: string }).line).toContain('None starts now');
 
     const r = await s.send([{ problem: 'broken', comment: 'The old price still shows.', files: [png('shop.png')] }]);
     expect(r.status).toBe(200);

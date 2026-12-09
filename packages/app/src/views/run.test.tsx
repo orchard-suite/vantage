@@ -42,7 +42,7 @@ describe('a run', () => {
     expect(c.querySelector('.rn-items .nobody')?.textContent).toBe('None yet');
     expect(c.querySelector('.rn-proof code')?.textContent).toBe('commit 4242abc');
     expect(c.querySelector('.ag-side .fcard[data-run=run-a]')).not.toBeNull();
-    expect([...c.querySelectorAll('.rn-beside a')].map((a) => a.textContent)).toEqual(['Run before']);
+    expect([...c.querySelectorAll('.rn-beside a')].map((a) => a.textContent)).toEqual(['Before this']);
   });
 
   test('a finished run with nothing to show says so, and draws no card', () => {

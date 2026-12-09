@@ -26,7 +26,7 @@ function SpendTable({ title, head, rows, none, face, named }: { readonly title: 
           <div className="st-tr h">
             <span>{head}</span>
             <span>Spent</span>
-            <span>Runs</span>
+            <span>Agent work</span>
           </div>
           {rows.map((l) => (
             <div key={l.id} className="st-tr">
@@ -95,7 +95,7 @@ function Limits({ m }: { readonly m: Spend }) {
       <div className="st-row">
         <div className="st-lab">
           <b>House cap</b>
-          <small>Every agent together, each month. At the cap, an agent is given no more work and a claim is refused until the month turns.</small>
+          <small>Every agent together, each month. At the cap, agents get no more work until the month turns.</small>
           <small>
             <span className={L.house.over ? 'st-over' : undefined}>{L.house.used}</span>.
           </small>
@@ -136,7 +136,7 @@ export function AdminSpend({ view: m }: { readonly view: Spend }) {
         tile={{ form: 'icon', icon: 'coin' }}
         title="Agent spend"
         sub={[
-          'What agent runs cost, as each run reported it when it ended.',
+          'What agents\' work cost, as each agent reported it when it ended.',
           <a key="r" className="link" href="/admin/revisions">
             The hub model's own use
           </a>,

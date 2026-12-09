@@ -331,7 +331,7 @@ export interface RunRecord {
   readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
 }
 
-/** The longest question an item asks a person: the ask and its link, what it does, its risk, and what follows, in short Markdown paragraphs (VAN-0009). */
+/** The longest question an item asks a person: the ask and its link, what it does, its risk, and what follows, in short Markdown paragraphs (VAN-0010). */
 export const QUESTION_MAX = 600;
 /** How long a claim lasts unless the claimant renews it. */
 export const CLAIM_MINUTES = 20;

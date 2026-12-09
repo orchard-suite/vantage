@@ -83,11 +83,11 @@ function UndoRun({ run }: { readonly run: string }) {
   if (!plan)
     return (
       <button type="button" className="btn sm" disabled={busy} onClick={() => { setBusy(true); get<UndoPreview>(api).then(setPlan).catch(fail).finally(() => setBusy(false)); }}>
-        Undo the run
+        Undo what it did
       </button>
     );
   return (
-    <div className="dv-undo" role="group" aria-label="Undo the run">
+    <div className="dv-undo" role="group" aria-label="Undo what it did">
       <ul className="dv-plan">
         {plan.lines.map((l) => (
           <li key={l}>{l}</li>

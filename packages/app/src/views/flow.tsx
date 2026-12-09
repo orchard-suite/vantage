@@ -50,7 +50,7 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
         {m.summary.nobody ? (
           <>
             {' '}
-            <span className="pill bad">A gate has nobody to approve it</span>
+            <span className="pill bad">An approval has nobody to approve it</span>
           </>
         ) : null}
       </p>

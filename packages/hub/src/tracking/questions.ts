@@ -109,7 +109,7 @@ export function shapeOf(q: string, s: AskShape | undefined): { header?: string; 
 /** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
 const NAMED_LINK = /\[[^\]\n]+\]\(\s*<?https?:\/\/[^)\s]+>?(?:\s+"[^"]*")?\s*\)/g;
 
-/** A question a person reads on the Desk is short and shaped, and names its links (VAN-0009); the refusal names the topic that says how. */
+/** A question a person reads on the Desk is short and shaped, and names its links (VAN-0010); the refusal names the topic that says how. */
 export function plainQuestion(q: string): void {
   if (q.length > QUESTION_MAX) throw badRequest(tooLong('question', q.length, `a question is at most ${QUESTION_MAX} characters: the ask in bold with its link, what it does, its risk, and what happens next, in short paragraphs; put the detail in a note or a file (guide#writing-for-a-person)`));
   if (/https?:\/\//.test(q.replace(NAMED_LINK, ''))) throw badRequest('a question names each link, as [the dashboard](https://...), never a bare address (guide#writing-for-a-person)');

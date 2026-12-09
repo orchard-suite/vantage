@@ -237,7 +237,7 @@ function Reach({ r }: { readonly r: NonNullable<Access['reach']> }) {
           ))}
         </ul>
       ) : (
-        <p className="none-line">No delegation, token, or deputy.</p>
+        <p className="none-line">No agent working alone, token, or deputy.</p>
       )}
     </section>
   );
@@ -313,11 +313,11 @@ export function AdminAccess({ view: m }: { readonly view: Access }) {
           none="No live token."
         />
       </AdmSec>
-      <AdmSec id="s-del" title="Standing delegations" count={m.delegations.length} note="What an agent may do on its own.">
+      <AdmSec id="s-del" title="Agents working alone" count={m.delegations.length} note="What an agent may do on its own.">
         <GovTable
-          head={['Delegation', 'Agent', 'For', 'Granted by', 'Over', 'May do alone', 'Ends']}
+          head={['#', 'Agent', 'For', 'Granted by', 'Over', 'May do alone', 'Ends']}
           rows={m.delegations.map((d) => [`delegations/${d.number}`, d.agent, <Named key="f" who={d.forPerson} />, <Named key="g" who={d.grantedBy} />, d.over, d.acts.join('; '), d.ends])}
-          none="No standing delegation in force."
+          none="No agent may work alone now."
         />
       </AdmSec>
       <AdmSec id="s-dep" title="Deputies" count={m.deputies.length}>

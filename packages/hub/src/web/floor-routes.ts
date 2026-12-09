@@ -90,7 +90,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/agents/:id/delegations/:n', async (c) => {
     const p = who(c);
     const w = await agentWhole(ctx, p, c.req.param('id'));
-    if (!(w.card.person.id === p.userId || p.admin) && c.req.param('n') === 'new') throw new HttpError(403, "only the agent's person or an admin gives it a delegation here");
+    if (!(w.card.person.id === p.userId || p.admin) && c.req.param('n') === 'new') throw new HttpError(403, "only the agent's person or an admin lets it work alone here");
     const rule = await agentsRule(ctx, p.orgId);
     const n = c.req.param('n');
     let input: EditorInput;
@@ -105,12 +105,12 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
       input = { agent: w.card, scopes, kinds, today: dayOf() };
     } else {
       const d = w.delegations.find((x) => String(x.number) === n);
-      if (!d) throw new HttpError(404, `no delegation ${n} for this agent`);
+      if (!d) throw new HttpError(404, `this agent has no permission ${n}`);
       const ws = d.over.kind === 'kind' ? await maybe<{ workspace_id: string }>(ctx.dbRead, 'select workspace_id from item_kinds where org_id = $1 and address = $2', [p.orgId, d.over.address]) : undefined;
       const chain = d.over.kind === 'scope' ? await scopeChain(ctx, p.orgId, d.over.id) : ws ? await chainOf(ctx.dbRead, p.orgId, ws.workspace_id) : ['estate' as Layer];
       input = { agent: w.card, existing: d, scopes: [], kinds: [], ruleLock: rule(chain), today: dayOf() };
     }
-    return sendPage(ctx, c, { title: `Delegation for ${agentName(w.card)}`, place, crumbs: [{ label: 'Floor', href: '/floor' }, { label: agentName(w.card), href: `/agents/${encodeURIComponent(w.card.id)}` }, { label: 'Delegation' }], view: { kind: 'delegation', ...delegationView(input) } });
+    return sendPage(ctx, c, { title: `What ${agentName(w.card)} may do alone`, place, crumbs: [{ label: 'Floor', href: '/floor' }, { label: agentName(w.card), href: `/agents/${encodeURIComponent(w.card.id)}` }, { label: 'Working alone' }], view: { kind: 'delegation', ...delegationView(input) } });
   });
 
   // A run's page; the old Runs addresses lead to the Floor with the same narrowing.
@@ -124,7 +124,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
       const ws = (await accessibleWorkspaces(ctx.db, p)).find((x) => x.slug === id);
       if (ws) return c.redirect(`/floor?space=${encodeURIComponent(ws.slug)}`, 301);
       if (await maybe(ctx.dbRead, 'select 1 as x from scopes where org_id = $1 and id = $2', [p.orgId, id])) return c.redirect(`/floor?scope=${encodeURIComponent(id)}`, 301);
-      throw new HttpError(404, `no run ${id}`);
+      throw new HttpError(404, `nothing is at work ${id}`);
     }
     const after = c.req.query('after');
     const whole = await runWhole(ctx, p, id, after && /^\d+$/.test(after) ? { after: Number(after) } : {});

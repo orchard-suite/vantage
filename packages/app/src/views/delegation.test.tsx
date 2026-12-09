@@ -82,6 +82,6 @@ describe('the delegation editor', () => {
   test('refuses to save with nothing alone', () => {
     const c = drawIn(<DelegationView view={{ ...BASE, stands: stands({}) }} />).container;
     fireEvent.submit(c.querySelector('form')!);
-    expect(c.querySelector('[role=alert]')?.textContent).toBe('Pick at least one act it may take alone. To take every act from it, revoke the delegation.');
+    expect(c.querySelector('[role=alert]')?.textContent).toBe('Pick at least one act it may take alone. To take every act away, end it.');
   });
 });

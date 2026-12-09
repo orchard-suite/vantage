@@ -87,7 +87,7 @@ describe('a step a person must do', () => {
     const s = (await stage('item:ADA-2'))!;
     expect(s.acts.map((a) => a.label)).toEqual(['Done']);
     expect(s.acts[0]!.needsNote).toBeUndefined();
-    expect(s.acts[0]!.outcome?.before).toContain('frees ADA-1; the run that holds ADA-1 hears it on its next beat and goes on');
+    expect(s.acts[0]!.outcome?.before).toContain('frees ADA-1; the agent on ADA-1 hears it and goes on');
     expect((await send(s.acts[0]!, 'Deleted it; the disk has room now.')).status).toBe(200);
     const step = await item('ADA-2');
     expect(step.class).toBe('done');

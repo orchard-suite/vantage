@@ -90,7 +90,7 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
       </div>
       {m.narrowed ? (
         <p className="fl-note">
-          {`Only runs on items in ${m.narrowed.name}. `}
+          {`Only agents working in ${m.narrowed.name}. `}
           <a href={m.narrowed.every}>Every space</a>
         </p>
       ) : null}

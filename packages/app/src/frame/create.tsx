@@ -215,7 +215,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
               <b>Who does it</b>
               <div className="whoseg" role="group" aria-label="Who does it">
                 <button type="button" aria-pressed={who === 'self'} onClick={() => setWho('self')}>
-                  <Icon name="user" size={14} />I hold it
+                  <Icon name="user" size={14} />I do it
                 </button>
                 <button type="button" aria-pressed={who === 'agent'} onClick={() => setWho('agent')}>
                   <Icon name="floor" size={14} />

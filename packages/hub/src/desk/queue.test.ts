@@ -104,7 +104,7 @@ describe('the Desk queue', () => {
   test('reads an ask and an age as a person says them', () => {
     expect(firstWords('The run is not finished: what is left is in its `last note`. Write what to do.')).toBe('The run is not finished: what is left is in its last note.');
     expect(firstWords('x'.repeat(120))).toHaveLength(90);
-    // A shaped question leads with its ask: the first paragraph, its link by name, never its address (VAN-0009).
+    // A shaped question leads with its ask: the first paragraph, its link by name, never its address (VAN-0010).
     expect(firstWords('**Approve the cache change:**\n[Run 12](https://ci.example.com/runs/12)\n\nIt moves the cache to Redis.')).toBe('Approve the cache change: Run 12');
     expect(asksSomething('Is a week right?')).toBe(true);
     expect(asksSomething('See the new box.')).toBe(false);

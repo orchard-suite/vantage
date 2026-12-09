@@ -17,7 +17,7 @@ export const usd = (amount: number): string => money({ currency: 'USD', amount }
 /** What fires a job, in words. */
 export function triggerWords(t: JobTrigger, you = true): string {
   if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its workspace';
-  if (t.on === 'stale') return 'runs once for each change that leaves approved work here stale';
+  if (t.on === 'stale') return 'runs once for each change that puts approved work here out of date';
   if (t.on === 'released') return 'runs when work here ships and nobody closed it';
   if (t.on === 'showcase') return 'makes one showcase page for each finished item here that is owed one';
   if (t.on === 'triage') return t.itself ? 'triages each new request here by itself' : 'triages each request a person here sends it';
@@ -49,7 +49,7 @@ export function meterOf(i: MeteredInstall, catalog: boolean, scale: number): Job
     i.counts.held ? `${plural(i.counts.held, 'fire')} held back: ${i.counts.holds[0]?.why ?? ''}` : '',
     i.counts.refused ? `${plural(i.counts.refused, 'fire')} the runtime refused${i.counts.refusals[0] ? `: ${i.counts.refusals[0].why}` : ''}` : '',
     i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
-    i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that stale work still holds, ${i.counts.overturned} overturned by a person` : '',
+    i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that out of date work still holds, ${i.counts.overturned} overturned by a person` : '',
     ...i.counts.people.map((r) => `Last run for ${r.address}, ${whenText(r.at)}: ${r.moved} moved, ${r.made} made; ${r.undone} undone, ${r.dismissed} dismissed`),
   ].filter(Boolean);
   return {

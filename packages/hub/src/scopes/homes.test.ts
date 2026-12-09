@@ -114,6 +114,6 @@ describe('department homes and the standards library', () => {
     expect(lines.map((l) => l.marks[0])).toEqual([{ text: 'PLAT-2001', strong: true }]);
     expect(lines[0]!.reach).toBe('Reaches acme, payments, platform.');
     expect(lib.scopes.filter((s) => s.current).map((s) => s.href)).toEqual(['/standards/payments']);
-    expect((await pageModel(t, '/standards', olive, 'standards')).view.lead).toStartWith('Pick a scope');
+    expect((await pageModel(t, '/standards', olive, 'standards')).view.lead).toStartWith('Pick an area');
   });
 });

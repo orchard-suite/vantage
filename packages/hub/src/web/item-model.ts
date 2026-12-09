@@ -116,7 +116,8 @@ export interface ItemModel {
   readonly plan?: string;
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
   readonly partOf?: { readonly above: readonly KeyRef[]; readonly parent: KeyRef };
-  readonly state: { readonly text: string; readonly moves: readonly MoveModel[] };
+  /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
+  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string };
   /** Its kind's states that lead to done, in order; absent when it stands aside of them (parked) or its kind has one state. */
   readonly track?: readonly TrackStep[];
   readonly owner: string | null;
@@ -257,6 +258,21 @@ function movesOf(m: ItemPageModel): MoveModel[] {
     .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to) }));
 }
 
+/**
+ * What the reader's first move on decides, as one plain question: whether
+ * to take the work on at all, out of the first state; whether its plan is
+ * ready to build, out of shaping into ready on the agentic base; or else
+ * the step it takes it to.
+ */
+function askOf(m: ItemPageModel, moves: readonly MoveModel[]): string | undefined {
+  const lead = moves.find((o) => o.way === 'on');
+  if (!lead) return undefined;
+  const first = m.lifecycle.states[0];
+  if (first?.id === m.lifecycle.at && first.class === 'not-started') return 'Should we do this?';
+  if (m.lifecycle.at === 'shaping' && lead.to === 'ready') return 'Is the plan ready to build?';
+  return undefined;
+}
+
 /** The states that lead to done, marked passed, now, or ahead; none for an item standing aside of them. */
 function trackOf(l: ItemPageModel['lifecycle']): TrackStep[] | undefined {
   const path = l.states.filter((s) => s.class !== 'parked');
@@ -289,6 +305,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   // Moves barred for one reason share one line: approve and send back are usually barred together.
   // The Done when list is drawn on its own, so the body leaves it out.
   const prose = c.criteria?.length ? withoutDoneWhen(m.body) : m.body;
+  const moves = movesOf(m);
+  const ask = askOf(m, moves);
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
   return {
@@ -302,7 +320,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(ws && r.partsTotal ? { plan: planHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map((x) => ({ key: x.key, url: x.url, title: x.title })), parent: { key: parent.key, url: parent.url, title: parent.title } } } : {}),
-    state: { text: cap(c.stateText), moves: movesOf(m) },
+    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}) },
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
     owner: c.owner,
     holders: c.holders,

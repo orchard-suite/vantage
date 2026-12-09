@@ -49,7 +49,7 @@ describe('the Floor card', () => {
     expect(c.querySelector('.now b')?.textContent).toBe('Ada Example');
     const gone = card({ ...stopped, live: false, stop: { how: 'exited', at: RUN_AT, resumable: false } });
     expect(gone.querySelectorAll('button')).toHaveLength(0);
-    expect(gone.querySelector('.fact a')?.textContent).toBe('Open the run');
+    expect(gone.querySelector('.fact a')?.textContent).toBe("See the agent's work");
   });
 
   test('Stop posts to the run, says so, and reads the page again; Steer sends its words', async () => {

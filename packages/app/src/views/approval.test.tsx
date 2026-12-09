@@ -65,6 +65,6 @@ describe('an approval on its page', () => {
 
   test('one that no longer waits says so, and one with no act the reader may run says where to decide it', () => {
     expect(draw({ found: false }).textContent).toBe('This no longer waits on you. Someone decided it, it was withdrawn, or it is not yours to decide.');
-    expect(draw({ ...FOUND, acts: [] }).querySelector('p.none')?.textContent).toBe('Nothing here is yours to run on it. Decide it in orrery.');
+    expect(draw({ ...FOUND, acts: [] }).querySelector('p.none')?.textContent).toBe('Nothing here is yours to do. Decide it in orrery.');
   });
 });

@@ -19,7 +19,7 @@ export const statusOf = (a: Pick<AgentCard, 'working' | 'stopped'>): AgentStatus
 function statusText(a: AgentCard): string {
   if (a.working) return `working, ${a.working} run${a.working === 1 ? '' : 's'}`;
   if (a.stopped) return 'stopped before it finished';
-  return a.lastRun ? `idle since ${shortWhen(a.lastRun)}` : 'idle, no runs yet';
+  return a.lastRun ? `idle since ${shortWhen(a.lastRun)}` : 'idle, no work yet';
 }
 
 export interface AgentsInput {

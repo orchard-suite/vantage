@@ -163,7 +163,7 @@ export async function undoPreview(ctx: AppContext, p: Principal, run: string): P
   const items = plan ? planLines(run, plan.changes, plan.more, false).slice(changes ? 0 : 1) : [];
   const moves = r.moves.filter((a) => a.open && a.kind === 'moved' && a.undo).map((a) => `would put back: ${a.title}`);
   const undoable = changes + moves.length > 0;
-  return { lines: [...items, ...moves, ...(undoable ? [] : ['Nothing in this run can be undone: what it wrote and made stays.'])], undoable };
+  return { lines: [...items, ...moves, ...(undoable ? [] : ['Nothing it did can be undone: what it wrote and made stays.'])], undoable };
 }
 
 /**

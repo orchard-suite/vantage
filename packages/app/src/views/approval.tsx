@@ -135,7 +135,7 @@ export function ApprovalView({ view }: { readonly view: ViewOf<'approval'> }) {
         </div>
       ) : (
         <p className="none">
-          Nothing here is yours to run on it.
+          Nothing here is yours to do.
           {m.url ? (
             <>
               {' '}

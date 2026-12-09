@@ -60,7 +60,7 @@ function layers(g: Governance): LayerLine[] {
     name: l.name,
     kind: l.kind,
     depth: l.depth,
-    ...(l.lockedBy ? { lock: { text: `held by ${l.lockedBy}`, tone: 'warn' as const }, held: `${l.lockedBy} is locked, so nothing set here applies.` } : l.policy?.locked ? { lock: { text: 'locked', tone: 'info' as const } } : {}),
+    ...(l.lockedBy ? { lock: { text: `set by ${l.lockedBy}`, tone: 'warn' as const }, held: `${l.lockedBy} is locked, so nothing set here applies.` } : l.policy?.locked ? { lock: { text: 'locked', tone: 'info' as const } } : {}),
     sets: policyLine(l.policy),
     ...(l.updatedBy ? { by: `set by ${l.updatedBy}${l.updatedAt ? ` on ${l.updatedAt.toISOString().slice(0, 10)}` : ''}` } : {}),
     policy: l.policy,

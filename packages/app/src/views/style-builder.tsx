@@ -350,7 +350,7 @@ export function StyleBuilder({ view: m }: { readonly view: ViewOf<'style'> }) {
           <div className="sb-sheet">{preview ? preview.sample ? <Svg svg={preview.sample} alt="Every layout drawn in this style" /> : null : <p className="none-line">Drawing the sample deck.</p>}</div>
           <h2 className="sec">Decks that follow this style</h2>
           <div>
-            {preview && !preview.decks.length ? <p className="none-line">No deck follows this style yet. A deck names it with style: {m.address}, or its scope makes it the default.</p> : null}
+            {preview && !preview.decks.length ? <p className="none-line">No deck follows this style yet. A deck names it with style: {m.address}, or its area makes it the default.</p> : null}
             {(preview?.decks ?? []).map((d) => (
               <div className="sb-deck" key={d.address}>
                 <h3>

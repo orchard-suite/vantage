@@ -37,7 +37,7 @@ const ABOUT: Record<'person' | 'space', Record<MapPageMode, string>> = {
   },
   space: {
     mine: "What this space's people own, hold, or asked for, a lane per program. A lane opens to its outcomes; an outcome opens its path.",
-    everything: "Everything under this space's scope, its top outcomes on one timeline. A lane opens to its outcomes at every level; an outcome opens its path.",
+    everything: "Everything in this space's area, its top outcomes on one timeline. A lane opens to its outcomes at every level; an outcome opens its path.",
   },
 };
 

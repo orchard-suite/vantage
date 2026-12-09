@@ -130,7 +130,7 @@ describe('the Work tab', () => {
     fireEvent.click(container.querySelector('[data-key="SW-3"] .wb-pick')!);
     expect(bar.hidden).toBe(false);
     expect(bar.querySelector('.wb-n')?.textContent).toBe('2 selected');
-    fireEvent.click([...bar.querySelectorAll('button')].find((b) => b.textContent === 'Delegate to agents')!);
+    fireEvent.click([...bar.querySelectorAll('button')].find((b) => b.textContent === 'Hand to agents')!);
     await settle();
     expect(sent).toMatchObject([
       { url: '/api/v1/items', method: 'PUT', body: { item: 'SW-1', delegate: true } },

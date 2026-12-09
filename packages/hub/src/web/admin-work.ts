@@ -33,7 +33,7 @@ export function deploymentsText(d: ReadDeployments, now: number): string {
 }
 
 /** The hub's approval rule, as the admin console states it. */
-export const APPROVAL_RULE = 'A person approves their own submission and their agents\', and an agent in their session approves for them, unless a gate or the workspace turns self approval off. A job or a background run never approves.';
+export const APPROVAL_RULE = 'A person approves their own submission and their agents\', and an agent in their session approves for them, unless the step or the workspace turns self approval off. A job, or an agent working alone, never approves.';
 
 /** A kind of work and how it flows, as the admin console lists it. */
 export interface KindLine {

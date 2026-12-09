@@ -147,7 +147,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
             )}
             {m.filed.length ? (
               <p className="rn-filed">
-                Filed during the run: <Keys keys={m.filed} />
+                Filed while it worked: <Keys keys={m.filed} />
               </p>
             ) : null}
           </section>
@@ -185,10 +185,10 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
           ) : null}
           <section aria-labelledby="rn-run">
             <h2 className="fl-h" id="rn-run">
-              Run
+              Details
             </h2>
             <dl className="ag-id">
-              <dt>Run</dt>
+              <dt>Work</dt>
               <dd>
                 <code>{m.facts.id}</code>
               </dd>
@@ -217,12 +217,12 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
               <div className="rn-beside">
                 {m.before ? (
                   <a className="btn sm" href={m.before}>
-                    Run before
+                    Before this
                   </a>
                 ) : null}
                 {m.after ? (
                   <a className="btn sm" href={m.after}>
-                    Run after
+                    After this
                   </a>
                 ) : null}
               </div>

@@ -31,7 +31,7 @@ describe('the runs panel', () => {
   test('shows the newest try open and earlier ones folded, and nothing when nothing ran', () => {
     const ended = { ...failed, summary: 'The model refused the customer file.', evidence: [{ line: 'A brief exists', proof: [] }] };
     const c = drawIn(<Runs p={panel({ rounds: [round(2, ended), round(1, { outcome: 'done', at: '2026-12-01T14:00:00Z' })], total: 2 })} />).container;
-    expect(c.querySelector('h2#w-runs')?.textContent).toBe('Agent runs');
+    expect(c.querySelector('h2#w-runs')?.textContent).toBe('Agent work');
     expect(texts(c, '.item-runs > .run-round .run-head b')).toEqual(['Try 2']);
     expect(c.querySelector('.run-earlier summary')?.textContent).toBe('Earlier tries 1');
     expect(c.querySelector('.run-evidence small')?.textContent).toBe('no evidence yet');
@@ -90,7 +90,7 @@ describe('the runs panel', () => {
   test("a question is the reader's move in the chat's question card; the run that asked no longer shows as working", () => {
     const asked = panel({ rounds: [round(1, null)], live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), question: { id: 'q1', header: 'Logo', text: '**Which logo?**\n\nSee [the two logos](https://design.example.com/logos).', choices: [{ label: 'Blue', line: 'Matches the site.', pick: true }, { label: 'Green', line: 'Matches the sign.' }], multi: false } });
     const c = move(asked);
-    // The question renders as Markdown: its bold is bold and its link a link (VAN-0009).
+    // The question renders as Markdown: its bold is bold and its link a link (VAN-0010).
     expect(c.querySelector('.iq strong')?.textContent).toBe('Which logo?');
     expect(c.querySelector('.iq a')?.getAttribute('href')).toBe('https://design.example.com/logos');
     expect(texts(c, '.iq [role="group"] button .font-medium')).toEqual(['Blue (Recommended)', 'Green']);
@@ -116,8 +116,8 @@ describe('the runs panel', () => {
   test('the delegation names the reader as you', () => {
     const d = { by: 'owner@example.com', agent: 'test', may: [], mayNot: [] };
     const mine = drawIn(<Delegation d={d} me="owner@example.com" />).container;
-    expect(mine.querySelector('p')?.textContent).toBe('You delegated it to test.');
+    expect(mine.querySelector('p')?.textContent).toBe('You handed it to test.');
     mine.remove();
-    expect(drawIn(<Delegation d={d} me="someone@example.com" />).container.querySelector('p')?.textContent).toBe('owner@example.com delegated it to test.');
+    expect(drawIn(<Delegation d={d} me="someone@example.com" />).container.querySelector('p')?.textContent).toBe('owner@example.com handed it to test.');
   });
 });

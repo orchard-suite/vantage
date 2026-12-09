@@ -151,9 +151,9 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
         </label>
         <input className="field" id="sp-keep" name="keep" type="number" min={1} max={1000} step={1} defaultValue={k.keep ?? ''} placeholder="Versions" required />
       </FormRow>
-      <FormRow label="Values go stale after" small={`${k.fresh ? `${k.fresh} days.` : 'The hub default.'} A value read from a source dims in every picture after this many days.`} method="PATCH" url={api} body={(f) => ({ settings: { freshnessDays: numOf(f.get('fresh')) } })}>
+      <FormRow label="Values go out of date after" small={`${k.fresh ? `${k.fresh} days.` : 'The hub default.'} A value read from a source dims in every picture after this many days.`} method="PATCH" url={api} body={(f) => ({ settings: { freshnessDays: numOf(f.get('fresh')) } })}>
         <label className="sr-only" htmlFor="sp-fresh">
-          Days before a value goes stale
+          Days before a value goes out of date
         </label>
         <input className="field" id="sp-fresh" name="fresh" type="number" min={1} max={365} step={1} defaultValue={k.fresh ?? ''} placeholder="Days" required />
       </FormRow>
@@ -334,10 +334,10 @@ function StepsSec({ slug, s }: { readonly slug: string; readonly s: NonNullable<
   const only = s.owner ? '' : ' Only the owner and org admins change this.';
   return (
     <Sec id="sp-steps" title="Who does each step" lead="An agent does each step unless you turn one up here. A work type may turn a step up too.">
-      <Row label="Triage" small={s.triage === 'agent' ? 'The triage agent installed here sorts each new request.' : 'A person sorts each new request. Install the triage job to hand it to an agent.'}>
+      <Row label="New requests" small={s.triage === 'agent' ? 'An agent installed here sorts each new request.' : 'A person sorts each new request. Install the sorting job to hand it to an agent.'}>
         <span className="pill">{s.triage === 'agent' ? 'The agent' : 'A person'}</span>
       </Row>
-      <Row label="Plan approved by" small={`The agent approves a plan for its person, in their session or under a standing delegation. Pick a person to make someone press approve.${only}`}>
+      <Row label="Plan approved by" small={`Your agent approves the plan when you tell it to work, or when it may work alone. Pick a person to make someone press approve.${only}`}>
         {pick('plan', PLAN_LEVELS, 'Plan approved by')}
       </Row>
       <Row label="Built work checked by" small={`Proof passes work once every line is ticked with its evidence, the commits landed, and the pipeline is green. A second agent that never held it, or a person, adds a check.${only}`}>

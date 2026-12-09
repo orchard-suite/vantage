@@ -182,7 +182,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
   const shaken = (around.shaken?.items ?? []).map((s): RailRow => ({ href: s.url, mark: { icon: 'warn' }, key: s.key, title: s.title }));
   const hiddenWork = around.shaken?.hidden ? ` ${around.shaken.hidden} more in places you cannot open.` : '';
   const rails: RailList[] = [
-    ...(shaken.length || hiddenWork ? [{ id: 'rl-shake', title: 'Approved work this moves', rows: shaken, extra: `Accepting it makes this work stale. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}` }] : []),
+    ...(shaken.length || hiddenWork ? [{ id: 'rl-shake', title: 'Approved work this moves', rows: shaken, extra: `Accepting it puts this work out of date. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}` }] : []),
     { id: 'rl-on', title: 'Relations', rows: buildsOn(d) },
     { id: 'rl-gov', title: 'Used in', rows: governs },
     { id: 'rl-by', title: 'Cited by', rows: citedBy(d, cited), ...(cited.hidden ? { extra: `${cited.hidden} more in places you cannot open.` } : {}), none: 'Nothing cites it yet.' },
