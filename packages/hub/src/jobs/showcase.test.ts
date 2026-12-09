@@ -172,25 +172,26 @@ describe('the showcase trigger', () => {
     expect(await waiting()).toBe(1);
     for (const n of [1, 2, 3]) {
       await put(s.t.ctx, s.p, { kind: 'PLAN', title: `Outcome ${n}` }, s.key());
-      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of outcome ${n}`, parent: `PLAN-${n}` }, s.key());
-      await s.finish(`SW-${n}`);
-      await s.finish(`PLAN-${n}`);
+      // One counter for the space: outcome n is SW-(2n-1), and its part the next.
+      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of outcome ${n}`, parent: `SW-${2 * n - 1}` }, s.key());
+      await s.finish(`SW-${2 * n}`);
+      await s.finish(`SW-${2 * n - 1}`);
     }
     const fired = async (): Promise<string[]> => (await s.fires()).map((f) => `${f.cause.showcase.item} ${f.key.split(':').at(-1)}`);
 
     // Three items rest, and one fires: the longest at rest.
     await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
     await showcasePass(s.t.ctx, s.p.orgId, minutes(32));
-    expect(await fired()).toEqual(['PLAN-1 1']);
+    expect(await fired()).toEqual(['SW-1 1']);
 
     // Its verdict frees the install at once.
     await db.query("delete from jobs where kind = 'job-showcase'");
     const run = s.job((await s.fires())[0]!.run);
-    await s.page('PLAN-1', run);
-    await showcase(s.t.ctx, run, 'PLAN-1', { file: 'showcase.html', sentence: 'Outcome one is here.' }, s.key());
+    await s.page('SW-1', run);
+    await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Outcome one is here.' }, s.key());
     expect(await waiting()).toBe(1);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(33));
-    expect(await fired()).toEqual(['PLAN-1 1', 'PLAN-2 1']);
+    expect(await fired()).toEqual(['SW-1 1', 'SW-3 1']);
 
     // A run that ends with no verdict frees it too, and its item goes once more first.
     await db.query("delete from jobs where kind = 'job-showcase'");
@@ -201,11 +202,11 @@ describe('the showcase trigger', () => {
     expect(await waiting()).toBe(1);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(34));
     await showcasePass(s.t.ctx, s.p.orgId, minutes(35));
-    expect(await fired()).toEqual(['PLAN-1 1', 'PLAN-2 1', 'PLAN-2 2']);
+    expect(await fired()).toEqual(['SW-1 1', 'SW-3 1', 'SW-3 2']);
 
     // That run's time runs out with no verdict: its item is left, and the next one fires.
     await showcasePass(s.t.ctx, s.p.orgId, minutes(34 + SHOWCASE_RETRY_MINUTES + 1));
-    expect(await fired()).toEqual(['PLAN-1 1', 'PLAN-2 1', 'PLAN-2 2', 'PLAN-3 1']);
+    expect(await fired()).toEqual(['SW-1 1', 'SW-3 1', 'SW-3 2', 'SW-5 1']);
   });
 
   test('a run that gives no verdict is fired once more, and never a third time', async () => {

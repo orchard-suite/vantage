@@ -55,7 +55,7 @@ describe('a conversation opened from a card', () => {
 
     // The conversation's page opens over the item, told or not.
     const page = await pageModel({ app }, `${SPROUT_PAGE}/${c.id}`, ANA, 'sprout');
-    expect(page.over).toEqual({ label: 'SW-1: Cache the prices', href: about!.href });
+    expect(page.over).toEqual({ label: 'ANA-1: Cache the prices', href: about!.href });
   });
 
   test('an item the person cannot see opens nothing', async () => {

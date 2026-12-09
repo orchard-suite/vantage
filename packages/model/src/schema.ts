@@ -346,14 +346,11 @@ export const DeckViewSchema = viewBase
   .strict();
 
 /** How a roadmap draws its items (VAN-3036, VAN-3125): one timeline of its outcomes, or one outcome as its path. A lineup orders items in lanes; a view that names lanes draws the timeline. */
-/**
- * How a file names a kind (VAN-3144): its address, the slug of its space and of its document (`shop/work`), with `~` for the writer's own space. A code that was once a kind's prefix still names it.
- */
+/** How a file names a kind (VAN-3144): its address, the slug of its space and of its document (`shop/work`), with `~` for the writer's own space. A code that was once a kind's prefix still names it. */
 export const KIND_REF = /^(?:(?:~|[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9-]*|[A-Z][A-Z0-9]{1,11})$/;
 
 /** In a view's `of`: the kind the view's own document defines. */
 export const OWN_KIND = '.';
-
 /** A kind's address as one path segment of a URL, `shop:work`: a slash would split it. The hub reads it back as the address. */
 export const kindPath = (address: string): string => address.replace('/', ':');
 
