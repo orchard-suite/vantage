@@ -96,5 +96,11 @@ export async function untoldAbout(db: Db, conversationId: string): Promise<About
   return r?.about;
 }
 
+/** What the conversation was opened from last, read or not: the page it is about. */
+export async function openedFrom(db: Db, conversationId: string): Promise<About | undefined> {
+  const r = await maybe<{ about: About }>(db, `select body->'about' as about from sprout_events where conversation_id = $1 and body->>'kind' = 'about' order by seq desc limit 1`, [conversationId]);
+  return r?.about;
+}
+
 /** The about as the words Sprout reads before the person's own. */
 export const aboutText = (a: About): string => `[Opened from ${a.title}]\n\n${a.text}`;

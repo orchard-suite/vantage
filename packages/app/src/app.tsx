@@ -7,7 +7,7 @@
  */
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PageModel } from '../../hub/src/web/app-page.ts';
+import type { Crumb, PageModel } from '../../hub/src/web/app-page.ts';
 import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { PERSON_EVENTS_PATH } from '../../hub/src/web/app-paths.ts';
@@ -17,7 +17,7 @@ import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, railOf, wearTheme } from './frame/rail.tsx';
 import { SpacesPanel } from './frame/spaces.tsx';
-import { TopBar, ViewingBanner, crumbsOf } from './frame/topbar.tsx';
+import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
 import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
@@ -150,6 +150,8 @@ export function App() {
   const [panelOver, setPanelOver] = useState(false);
   const [palette, setPalette] = useState<string | null>(null);
   const [create, setCreate] = useState<CreateOpen | null>(null);
+  /** The last page in the app itself the reader saw: what a page over the app goes back to. */
+  const [beneath, setBeneath] = useState<Crumb | undefined>(undefined);
   useLive();
 
   useEffect(() => {
@@ -275,7 +277,13 @@ export function App() {
   useEffect(() => setPanelOver(false), [href]);
 
   const here = railOf(place, model?.query !== undefined);
-  const list = model ? crumbsOf(frame, model, open) : [];
+  const own = model ? crumbsOf(frame, model, open) : [];
+  const top = overOf(own, model?.over, beneath);
+  const shownLast = own[own.length - 1];
+  useEffect(() => {
+    if (!model || model.over || loading || drawn !== href || !shownLast) return;
+    setBeneath((b) => (b?.href === href && b.label === shownLast.label ? b : { label: shownLast.label, href }));
+  }, [model, loading, drawn, href, shownLast]);
   const shown = wide ? panelOpen : panelOver;
   const settings = place.kind === 'account' || place.kind === 'admin';
   return (
@@ -285,7 +293,7 @@ export function App() {
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
           {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
-          <TopBar list={list} actions={model?.actions ?? []} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />

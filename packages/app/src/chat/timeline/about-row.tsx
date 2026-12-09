@@ -12,7 +12,7 @@ export function AboutRow({ row }: { readonly row: TimelineRowOf<'about'> }) {
     <section className="mx-auto w-full max-w-(--chat-content-max-width) rounded-l border border-line bg-panel px-4 py-3 text-s" aria-label={`Opened from ${a.title}`}>
       <p className="m-0 text-muted">
         Opened from{' '}
-        <a className="link" href={a.href}>
+        <a className="font-medium text-accent-ink no-underline hover:underline" href={a.href}>
           {a.title}
         </a>
         . Asking moves nothing and wakes nothing.

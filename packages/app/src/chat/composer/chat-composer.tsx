@@ -358,7 +358,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
 
   if (!configured) {
     return (
-      <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
+      <div className="pb-[calc(var(--dock-inset,env(safe-area-inset-bottom))+0.75rem)]" data-chat-message-box="true">
         <ReadOnlyComposerBar>
           <ReadOnlyComposerLead>
             <LockIcon />
@@ -403,7 +403,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
 
   return (
     <ComposerHandleContext value={handle}>
-      <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" data-chat-message-box="true">
+      <div className="pb-[calc(var(--dock-inset,env(safe-area-inset-bottom))+0.75rem)]" data-chat-message-box="true">
         {answering && asked ? (
           <QuestionPanel questions={questions} answers={asked.answers} questionIndex={asked.index} responding={isResponding} onToggleOption={toggleOption} onAdvance={advanceQuestion} />
         ) : stash.open ? (

@@ -1,7 +1,7 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { drawIn, testFrame } from '../testing/frame.tsx';
-import { crumbsOf, scopePath, TopBar } from './topbar.tsx';
+import { crumbsOf, overOf, scopePath, TopBar } from './topbar.tsx';
 
 withDom();
 
@@ -39,6 +39,26 @@ describe('the top bar', () => {
     const c = draw();
     expect(c.querySelector('.crumb-ph a')?.getAttribute('href')).toBe('/w/harbor/records?registry=HAR');
     expect(c.querySelector('.crumb-ph b')?.textContent).toBe('HAR-3001');
+  });
+
+  test('a page over the app leads with the page beneath it, links back, and closes to it', () => {
+    const own = [{ label: 'Sprout' }];
+    const desk = { label: 'Desk', href: '/' };
+    const item = { label: 'HAR-3001', href: '/w/harbor/work/HAR-3001' };
+    expect(overOf(own, undefined, item)).toEqual({ list: own });
+    expect(overOf(own, desk, undefined)).toEqual({ list: [desk, ...own], close: desk });
+    const top = overOf(own, desk, item);
+    expect(top).toEqual({ list: [item, ...own], close: item });
+    const c = drawIn(<TopBar list={top.list} close={top.close} actions={[]} creates settings={false} onPalette={() => undefined} onCreate={() => undefined} onAct={() => undefined} />, frame).container;
+    expect(c.querySelector('.crumb-ph a')?.getAttribute('href')).toBe('/w/harbor/work/HAR-3001');
+    expect(c.querySelector('.crumb-ph b')?.textContent).toBe('Sprout');
+    const close = c.querySelector('a.close');
+    expect(close?.getAttribute('href')).toBe('/w/harbor/work/HAR-3001');
+    expect(close?.getAttribute('aria-label')).toBe('Close Sprout, back to HAR-3001');
+  });
+
+  test('a page in the app has no Close', () => {
+    expect(draw().querySelector('a.close')).toBeNull();
   });
 
   test('New sits beside search, except in Settings', () => {

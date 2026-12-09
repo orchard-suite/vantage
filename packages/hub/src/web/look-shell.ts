@@ -147,7 +147,8 @@ export const FRAME_CSS = `
 :root{--fs-xs:12px}
 .shell,.shell.panel-open{grid-template-columns:minmax(0,1fr)}
 .rail{display:none}
-.main{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+.main{padding-bottom:calc(72px + env(safe-area-inset-bottom));--dock-inset:0px}
+.main:has(>.wrap>.fills){padding-bottom:calc(61px + env(safe-area-inset-bottom))}
 .shell.panel-over .spaces{left:0;right:0;width:auto;bottom:calc(64px + env(safe-area-inset-bottom));padding:12px 12px 20px}
 .spx-close{display:inline-grid}.spx-head .hint{display:none}
 .spaces .nv{min-height:44px;padding:11px 10px}
@@ -156,7 +157,7 @@ export const FRAME_CSS = `
 .topbar{flex-wrap:nowrap;padding:4px 8px 4px 12px;min-height:52px}
 .topbar .crumb{display:none}
 .crumb-ph{display:flex;align-items:center;gap:4px;flex:1;min-width:0;font-size:var(--fs-m);color:var(--muted)}
-.crumb-ph a{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:4.5em;min-height:44px;color:var(--muted);text-decoration:none}
+.crumb-ph a{display:flex;align-items:center;gap:2px;flex:0 100 auto;min-width:4.5em;min-height:44px;color:var(--muted);text-decoration:none}
 .crumb-ph a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crumb-ph b{color:var(--ink);font-weight:var(--w-medium);flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
 .topbar .sp{display:none}

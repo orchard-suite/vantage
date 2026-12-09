@@ -57,6 +57,12 @@ export interface PageModel {
   readonly node?: FrameNode;
   /** The breadcrumb after the scope path; by default the page's title alone. */
   readonly crumbs?: readonly Crumb[];
+  /**
+   * The page opens over the app, as Sprout does: its breadcrumb starts at
+   * the page the reader came from, and its Close goes back there. This is
+   * that page when the reader came from none the app drew.
+   */
+  readonly over?: Crumb;
   /** Up to three acts in the top bar. */
   readonly actions?: readonly PageAction[];
   /** What the reader searched for: the page is the Search place. */

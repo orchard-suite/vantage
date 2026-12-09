@@ -390,6 +390,9 @@ describe("Sprout's routes", () => {
     const open = await pageModel({ app: h.app }, `${SPROUT_PAGE}/${c.id}`, ANA, 'sprout');
     expect(open.title).toBe('Draw the shop');
     expect(open.view.conversation).toMatchObject({ id: c.id, title: 'Draw the shop', state: 'done' });
+    // Opened from no card, it opens over the Desk.
+    expect(fresh.over).toEqual({ label: 'Desk', href: '/' });
+    expect(open.over).toEqual({ label: 'Desk', href: '/' });
     const asked = { [PAGE_HEADER]: '1' };
     expect((await h.app.request(`${SPROUT_PAGE}/${c.id}`, { headers: { ...BEN, ...asked } })).status).toBe(404);
     expect((await h.app.request(SPROUT_PAGE, { headers: asked })).status).toBe(401);
