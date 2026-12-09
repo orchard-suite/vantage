@@ -1,0 +1,114 @@
+/**
+ * What each page tells Sprout (VAN-5042 point 10), in one typed place: the
+ * things on it now, and the acts Sprout may take on it. The table is typed
+ * by every page's kind, so a new page brings its declaration or the build
+ * fails; the chat never names a page. Where an act goes (the headings, the
+ * panels) is read from the page as drawn, so a declaration says only what
+ * its model knows.
+ */
+import type { PageActKind, PageThing } from '../../../hub/src/sprout/contract.ts';
+import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
+
+/** A page's declaration: its things, its acts, and for a filter, each filter's words and where it goes. */
+export interface PageDecl {
+  readonly things: readonly PageThing[];
+  readonly acts: readonly PageActKind[];
+  readonly filters?: Readonly<Record<string, string>>;
+}
+
+type Declare<K extends ViewKind> = (view: ViewOf<K>, title: string) => PageDecl;
+type Declarations = { readonly [K in ViewKind]: Declare<K> };
+
+/** Every page Sprout can show a spot on: go to a heading, mark a passage, open a panel. */
+const READS: readonly PageActKind[] = ['go', 'mark', 'panel'];
+
+/** A page whose thing is the page itself, by its title. */
+const page =
+  (kind: string, acts: readonly PageActKind[] = READS) =>
+  (_view: View, title: string): PageDecl => ({ things: [{ kind, title }], acts });
+
+/** The work list's filters: each menu's choices and the saved views, by their words, to the address each opens. */
+function workFilters(view: ViewOf<'work'>): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const m of view.work.filter.menus) for (const i of m.items) out[`${m.label}: ${i.label}`] = i.href;
+  for (const s of view.work.filter.saved) out[`Saved: ${s.label}`] = s.href;
+  if (view.work.filter.clear) out['Clear filters'] = view.work.filter.clear;
+  return out;
+}
+
+export const DECLARATIONS: Declarations = {
+  desk: (v) => {
+    const open = v.desk.rows.find((r) => r.id === v.open);
+    const cards = v.desk.rows.slice(0, 8).map((r): PageThing => ({ kind: 'card', title: r.title, address: r.key }));
+    return { things: [{ kind: 'desk', title: 'Desk' }, ...(open ? [{ kind: 'open card', title: open.title, address: open.key }] : []), ...cards].slice(0, 12), acts: READS };
+  },
+  doc: (v, title) => ({ things: [{ kind: 'diagram', title, address: v.file }], acts: READS }),
+  text: (v) => ({ things: [{ kind: 'document page', title: v.title, address: v.ref }], acts: READS }),
+  record: (v) => ({ things: [{ kind: 'record', title: v.title, address: v.ref }], acts: READS }),
+  item: (v) => ({ things: [{ kind: 'item', title: v.item.title, address: v.item.key }], acts: READS }),
+  work: (v) => ({ things: [{ kind: 'work list', title: v.work.head.title, address: v.head.slug }], acts: ['go', 'panel', 'filter'], filters: workFilters(v) }),
+  bundle: (v) => ({ things: [{ kind: 'bundle', title: v.name, address: v.slug }, ...v.documents.slice(0, 8).map((d): PageThing => ({ kind: 'document', title: d.name, address: d.address }))], acts: READS }),
+  library: page('library'),
+  search: page('search'),
+  room: page('workspace'),
+  'space-empty': page('workspace'),
+  journal: page('journal'),
+  analytics: page('analytics'),
+  start: page('start'),
+  welcome: page('welcome'),
+  query: page('query'),
+  request: page('request'),
+  approval: page('approval'),
+  plan: page('plan'),
+  map: page('map'),
+  goals: page('goals'),
+  style: page('style'),
+  time: page('time'),
+  jobs: page('jobs'),
+  'space-jobs': page('jobs'),
+  'admin-jobs': page('jobs'),
+  showcases: page('showcases'),
+  showcase: page('showcase'),
+  'admin-tools': page('tools'),
+  'settings-home': page('settings'),
+  notify: page('settings'),
+  prefs: page('settings'),
+  tokens: page('settings'),
+  'space-settings': page('settings'),
+  'admin-overview': page('admin'),
+  'admin-hub': page('admin'),
+  'admin-people': page('admin'),
+  'admin-workspaces': page('admin'),
+  'admin-flows': page('admin'),
+  'admin-person': page('admin'),
+  'admin-workspace': page('admin'),
+  'admin-spend': page('admin'),
+  'admin-revisions': page('admin'),
+  'admin-load': page('admin'),
+  'admin-governance': page('admin'),
+  'admin-access': page('admin'),
+  records: page('records'),
+  new: page('new'),
+  standard: page('standard'),
+  exception: page('exception'),
+  'scope-front': page('scope'),
+  standards: page('standards'),
+  governance: page('governance'),
+  conflict: page('conflict'),
+  flow: page('flow'),
+  'new-kind': page('flow'),
+  import: page('import'),
+  api: page('api'),
+  floor: page('floor'),
+  agents: page('agents'),
+  agent: page('agent'),
+  delegation: page('delegation'),
+  run: page('run'),
+  kit: page('kit'),
+  sprout: page('sprout', []),
+};
+
+/** The declaration of the page on screen. */
+export function declare(view: View, title: string): PageDecl {
+  return (DECLARATIONS[view.kind] as (v: View, t: string) => PageDecl)(view, title);
+}

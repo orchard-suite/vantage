@@ -178,7 +178,7 @@ export function mount(
           {...(over.sideChat ? { sideChat: over.sideChat } : {})}
           {...(over.embedded ? { embedded: true } : {})}
           {...(over.today ? { today: true } : {})}
-          {...(over.page ? { page: over.page } : {})}
+          {...(over.page ? { page: () => over.page } : {})}
         />
       </ToastProvider>
     </QueryClientProvider>

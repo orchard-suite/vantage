@@ -4,11 +4,13 @@
  * table, a picture made of HTML). Each call is its own row in the
  * conversation, drawn from what the call carries, so the tools only say
  * that it showed. A page runs sandboxed in the person's browser, with no
- * way to the hub or the conversation.
+ * way to the hub or the conversation. An act on the person's own page
+ * (VAN-5042 point 10) is run by their browser, from the call's words, and
+ * only when that page offers it.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { SHOW_LIMITS, SHOW_TOOLS } from './contract.ts';
+import { PAGE_ACTS, PAGE_LIMITS, SHOW_LIMITS, SHOW_TOOLS } from './contract.ts';
 
 const nameOf = (id: string): string => id.slice(id.lastIndexOf('__') + 2);
 
@@ -33,5 +35,16 @@ export function registerShowTools(server: McpServer): void {
       },
     },
     async (args) => ({ content: [{ type: 'text' as const, text: `Shown to the person as "${args.title}".` }] }),
+  );  server.registerTool(
+    nameOf(SHOW_TOOLS.act),
+    {
+      description:
+        "Show the person a spot on the page they are on, beside the chat: go to a heading, mark a passage, open a panel, or set a filter. Use only an act the message's page lists, with one of its targets; mark takes the passage's exact words. It moves only what they see and changes no data. To take them to another thing, link it in your answer instead.",
+      inputSchema: {
+        act: z.enum(PAGE_ACTS).describe('One of the acts the page lists'),
+        target: z.string().min(1).max(PAGE_LIMITS.words).describe("A heading, a panel, or a filter the page lists; for mark, the passage's exact words"),
+      },
+    },
+    async (args) => ({ content: [{ type: 'text' as const, text: `Asked the page to ${args.act} ${JSON.stringify(args.target)}. It does when the page offers it.` }] }),
   );
 }

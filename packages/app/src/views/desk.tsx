@@ -24,6 +24,7 @@ import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
 import { typing } from '../lib/keys.ts';
 import { DeskSide, firstPart, SideJump, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
+import { dock } from '../frame/dock-store.ts';
 
 /** One row: its mark, what it asks, how long it waited, its key and state, who asked, and why it sits here. */
 function Row({ r, tab, open }: { readonly r: DeskRow; readonly tab: DeskTab; readonly open: string | undefined }) {
@@ -162,7 +163,7 @@ const NEXT = 3;
 function Told({ m }: { readonly m: DeskModel }) {
   if (!m.told.length) return null;
   return (
-    <details className="dq-told">
+    <details className="dq-told" data-sprout-panel="Updates">
       <summary>
         <Icon name="chat" size={14} />
         Updates<span>{m.told.length}</span>
@@ -173,6 +174,9 @@ function Told({ m }: { readonly m: DeskModel }) {
             <span className="dq-told-t">{t.outcome}</span>
             <span className="dq-told-w">{t.line}</span>
             <Ago at={t.at} />
+            <button type="button" className="ib" aria-label={`Ask Sprout about: ${t.outcome}`} title="Ask Sprout about this update" onClick={() => dock.handOver(`About this update: "${t.outcome}: ${t.line}"`)}>
+              <Icon name="chat" size={13} />
+            </button>
           </li>
         ))}
       </ul>

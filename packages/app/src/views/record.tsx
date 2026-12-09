@@ -253,7 +253,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
             <section className="rec-around">
               <h2>History</h2>
               {m.history.length ? (
-                <details className="dec-history" open={m.history.length <= 5}>
+                <details className="dec-history" open={m.history.length <= 5} data-sprout-panel="History">
                   <summary>
                     {m.history.length} revision{m.history.length === 1 ? '' : 's'}
                   </summary>

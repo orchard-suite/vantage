@@ -52,7 +52,7 @@ describe("Sprout's dock", () => {
     const v = drawIn(
       <>
         <SproutPill thing="Fix the dock lights" from={store} />
-        <SproutDock configured page={{ href: '/w/harbor/work/HAR-12', title: 'Fix the dock lights' }} from={store} />
+        <SproutDock configured page={{ href: '/w/harbor/work/HAR-12', title: 'Fix the dock lights', decl: { things: [{ kind: 'item', title: 'Fix the dock lights', address: 'HAR-12' }], acts: ['go', 'mark'] } }} from={store} />
       </>,
     );
     const pill = v.getByRole('button', { name: 'Ask Sprout about Fix the dock lights' });

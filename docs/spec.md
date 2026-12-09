@@ -1739,7 +1739,19 @@ export interface IndexTarget {
   sheet over it on a phone) that holds any conversation, keeps it, its
   draft, and a turn at work as the person moves between pages, and goes
   full screen to `/sprout/<id>` and back. Each message sent from the dock
-  names the page it was written on. The dock opens on the person's
+  carries the page it was written on, as that page declares it to Sprout
+  (VAN-5042 point 10): one table in the app, typed by every page's kind
+  (`packages/app/src/frame/page-sprout.ts`), names the things on it now
+  and the acts Sprout may take there, and the message adds the words
+  selected on the page and the headings and panels it draws. Sprout's
+  `show_on_page` tool goes to a heading, marks a passage, opens a panel
+  (`data-sprout-panel`), or sets a filter on the page beside the dock; the
+  person's browser runs the act only when the page offers it, and it moves
+  only what they see. A thing handed over (Ask on a Desk card, a sentence
+  in the palette, an update on the Desk, the empty Desk's question, a
+  drop, or `@`) goes into the draft of the conversation the dock shows,
+  as a mention or words, and never makes a conversation of its own
+  (VAN-5042 point 7). The dock opens on the person's
   conversation for today, their chief of staff (VAN-5042 point 5): the
   person's first message of a day, in their own time zone, makes it
   (`POST /api/sprout` with `today`), so a turn under way in yesterday's

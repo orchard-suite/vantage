@@ -338,15 +338,15 @@ describe('a card says who is on the other end and what each act will cause (VAN-
     expect(container.querySelector('.sg-said-line')?.textContent).toContain(`Answered in your words. ${outcome.after}`);
   });
 
-  test('Ask opens Sprout in the dock on the item, keeps the Desk, and moves nothing', async () => {
-    const { sent } = wire({ id: 'cnv_1', title: 'About SW-1', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
+  test("Ask hands the item to the dock's open conversation as a mention, keeps the Desk, and makes no conversation (VAN-5042 point 7)", async () => {
+    const { sent } = wire({});
     const { getByRole } = drawIn(<DeskView view={desk({}, stopped)} />);
     fireEvent.click(getByRole('button', { name: 'Ask Sprout' }));
     await settle();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { item: 'SW-1' } } });
+    expect(sent).toHaveLength(0);
     expect(location.pathname).toBe('/');
-    expect(dock.get()).toMatchObject({ open: true, conversation: 'cnv_1' });
+    expect(dock.get()).toMatchObject({ open: true, conversation: null });
+    expect(dock.takeHanded()).toEqual(['@SW-1']);
     dock.close();
   });
   test("a card on a step whose work is a person's offers that step's Sprout button in place of Ask (VAN-5043)", async () => {
@@ -393,7 +393,7 @@ describe('the Floor column', () => {
     expect([...container.querySelectorAll('#desk-side .dj-run button')].map((b) => b.textContent)).toEqual(['Something is wrong']);
   });
 
-  test('the timeline lists what jobs did, each move with Undo, and a run opens in one click with its Ask (VAN-5039)', async () => {
+  test('the timeline lists what jobs did, each move with Undo, and a run opens in one click; Ask hands it to Sprout', async () => {
     const { sent } = wire({ id: 'cnv_2', title: 'About a run of day-brief', state: 'done', model: 'm', mode: 'default', updatedAt: AT });
     const timeline: EntryView[] = [
       { id: 'rr1', at: AT, kind: 'job', who: { id: 'job:day-brief', label: 'day-brief', kind: 'job' }, space: null, text: 'day-brief made 2 moves', href: '/?part=delivered&run=r1', ask: 'r1', run: { state: 'done', made: '2 moves' }, fresh: true },
@@ -408,7 +408,9 @@ describe('the Floor column', () => {
     expect(sent[0]?.url).toBe('/api/v1/desk/acts/x1/undo');
     fireEvent.click(getByRole('button', { name: 'Ask Sprout' }));
     await settle();
-    expect(sent[1]).toMatchObject({ url: '/api/sprout/conversations', method: 'POST', body: { about: { run: 'r1' } } });
+    expect(sent).toHaveLength(1);
+    expect(dock.takeHanded()).toEqual(['@runs/r1']);
+    dock.close();
   });
 
   test('the timeline filters by who did it, what kind, and which space', () => {

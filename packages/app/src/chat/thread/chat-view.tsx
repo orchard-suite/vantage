@@ -118,8 +118,8 @@ export interface ChatViewProps {
   readonly headerControls?: ReactNode;
   /** A side chat in its conversation's panel: no header, and keys only inside its pane. */
   readonly embedded?: boolean;
-  /** The page the person writes from, which each message names so Sprout knows it: the dock's page. */
-  readonly page?: PageRef | undefined;
+  /** The page the person writes from, read as each message goes so Sprout knows it: the dock's page. */
+  readonly page?: (() => PageRef | undefined) | undefined;
   /** The new chat stands for today's conversation: its first message finds or makes the person's conversation for the day (VAN-5042 point 5). */
   readonly today?: boolean;
 }
@@ -344,7 +344,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         }
         // Each file goes up first, and the message names what the hub kept.
         const attachments = await Promise.all(sending.map((f) => api.attach(on!, f.file)));
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(page ? { page } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}) });
+        const at = page?.();
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(at ? { page: at } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}) });
         sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));

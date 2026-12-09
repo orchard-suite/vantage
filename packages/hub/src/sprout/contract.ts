@@ -6,6 +6,7 @@
  * a reader that opens late or comes back reads every event after the last
  * one it holds, then the live ones, so nothing is doubled or lost.
  */
+import { isPageRef, type PageRef } from './page-ref.ts';
 
 /** Where a conversation stands, as its list shows it (VAN-5027). */
 export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
@@ -42,11 +43,7 @@ export interface SproutModels {
   readonly reach: SproutReach;
 }
 
-/** The page a person was on when they wrote, so Sprout knows it. */
-export interface PageRef {
-  readonly href: string;
-  readonly title: string;
-}
+export { PAGE_ACTS, PAGE_LIMITS, type PageAct, type PageActKind, type PageRef, type PageThing } from './page-ref.ts';
 
 export interface Tokens {
   readonly input: number;
@@ -306,7 +303,7 @@ export interface SproutAttachment {
  * Claude Code names their calls: words sent while the turn works, and a
  * page it drew. The chat draws each call as what it shows, never as a step.
  */
-export const SHOW_TOOLS = { message: 'mcp__sprout__send_to_user', page: 'mcp__sprout__html_render' } as const;
+export const SHOW_TOOLS = { message: 'mcp__sprout__send_to_user', page: 'mcp__sprout__html_render', act: 'mcp__sprout__show_on_page' } as const;
 /** The most a sent message, a page, and a page's title may hold, in characters. */
 export const SHOW_LIMITS = { message: 4000, page: 200_000, title: 200 } as const;
 
@@ -446,9 +443,7 @@ const str = (o: Fields, k: string): boolean => typeof o[k] === 'string';
 const num = (o: Fields, k: string): boolean => typeof o[k] === 'number' && Number.isFinite(o[k]);
 const optStr = (o: Fields, k: string): boolean => o[k] === undefined || str(o, k);
 
-function isPage(v: unknown): boolean {
-  return v === undefined || (isObject(v) && str(v, 'href') && str(v, 'title'));
-}
+const isPage = isPageRef;
 
 function isTokens(v: unknown): boolean {
   return isObject(v) && num(v, 'input') && num(v, 'output') && num(v, 'cacheRead') && num(v, 'cacheWrite');
