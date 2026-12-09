@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.87.1](https://github.com/orchard-suite/vantage/compare/v5.87.0...v5.87.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** made cards stay when a turn folds ([5fee09d](https://github.com/orchard-suite/vantage/commit/5fee09d1bcaf9d2f37552977f392f368996178b5))
+
 ## [5.87.0](https://github.com/orchard-suite/vantage/compare/v5.86.4...v5.87.0) (2026-12-09)
 
 ### Features
