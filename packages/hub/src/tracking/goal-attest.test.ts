@@ -81,7 +81,7 @@ describe('attesting a goal', () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Sign vendors', owner: 'me', labels: { year: 2027 } }, 'g1');
-    await put(t.ctx, a, { kind: 'DEPT', title: 'Nobody owns it', labels: { year: 2027 } }, 'g2');
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Nobody owns it', owner: null, labels: { year: 2027 } }, 'g2');
     const agent: Principal = { ...a, agent: { id: 'ag1', label: 'vantage on laptop-1' } };
     const job: Principal = { ...a, background: { kind: 'routine', ref: 'r1' } };
     for (const p of [agent, job]) {
