@@ -35,7 +35,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { EVAL_HUB_PORT } from './eval-hub.ts';
+import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE } from './eval-hub.ts';
 // A run error that the machinery raised, not the skill under test: one pattern for every suite.
 import { MACHINERY } from '../packages/hub/src/sprout/evals/case.ts';
 
@@ -206,13 +206,13 @@ interface Suite {
   readonly flags: readonly string[];
   /** Started before the suite runs and stopped after. */
   readonly beside?: readonly string[];
-  /** Answers once what runs beside is ready. */
+  /** The path that answers once what runs beside is ready, on the port the gate picked for it. */
   readonly ready?: string;
 }
 
 const SUITES: readonly Suite[] = [
   { dir: 'evals', runner: 'harness', flags: [] },
-  { dir: 'evals-hub', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: `http://127.0.0.1:${EVAL_HUB_PORT}/` },
+  { dir: 'evals-hub', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/' },
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
@@ -222,6 +222,14 @@ export function suitesOf(argv: readonly string[]): readonly Suite[] {
   const sprout = argv.includes('--sprout');
   if (!skills && !sprout) return SUITES;
   return SUITES.filter((s) => (s.runner === 'sprout' ? sprout : skills));
+}
+
+/** A port nothing listens on now: the system's pick, let go at once. */
+export function freePort(): number {
+  const s = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
+  const port = s.port!;
+  s.stop(true);
+  return port;
 }
 
 /** Waits until a URL answers at all, for at most a minute; a server that never does is a fault. */
@@ -264,11 +272,14 @@ function evaluate(suite: Suite, only?: string): CaseRuns[] {
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
   if (suite.runner === 'sprout') return evaluateSprout(tree, out, only);
   const filter = only ? ['--case', only] : [];
-  const beside = suite.beside ? Bun.spawn([...suite.beside], { cwd: tree, stdout: 'inherit', stderr: 'inherit' }) : undefined;
+  // What runs beside listens on a port free now, named to it and to each case's scaffold.
+  const env = { ...process.env, ENABLE_TOOL_SEARCH: 'false', ...(suite.beside ? { [EVAL_HUB_PORT_ENV]: String(freePort()) } : {}) };
+  if (suite.beside) writeFileSync(join(tree, suite.dir, EVAL_HUB_PORT_FILE), env[EVAL_HUB_PORT_ENV]!);
+  const beside = suite.beside ? Bun.spawn([...suite.beside], { cwd: tree, env, stdout: 'inherit', stderr: 'inherit' }) : undefined;
   try {
-    if (suite.ready) awaitReady(suite.ready);
+    if (suite.ready) awaitReady(`http://127.0.0.1:${env[EVAL_HUB_PORT_ENV]}${suite.ready}`);
     // Every tool loads up front: with tool search on, Claude Code adds a schema hint to an error from a tool not yet loaded, and the harness throws the run out.
-    const run = Bun.spawnSync(['claude', 'plugin', 'eval', '.', '--eval-dir', suite.dir, ...suite.flags, ...filter, '--runs', String(RUNS), '--concurrency', '8', '--judge-model', 'sonnet', '--threshold', '0', '--ablation', 'none', '--trust-plugin', '--no-publish', '--json', out], { cwd: tree, env: { ...process.env, ENABLE_TOOL_SEARCH: 'false' }, stdout: 'inherit', stderr: 'inherit' });
+    const run = Bun.spawnSync(['claude', 'plugin', 'eval', '.', '--eval-dir', suite.dir, ...suite.flags, ...filter, '--runs', String(RUNS), '--concurrency', '8', '--judge-model', 'sonnet', '--threshold', '0', '--ablation', 'none', '--trust-plugin', '--no-publish', '--json', out], { cwd: tree, env, stdout: 'inherit', stderr: 'inherit' });
     let text: string;
     try {
       text = readFileSync(out, 'utf8');
