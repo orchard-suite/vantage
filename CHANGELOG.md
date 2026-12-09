@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.92.0](https://github.com/orchard-suite/vantage/compare/v5.91.0...v5.92.0) (2026-12-09)
+
+### Features
+
+* **vantage:** count sprout tools and cache saved ([bddb5b3](https://github.com/orchard-suite/vantage/commit/bddb5b323d6388effae2cbbcffc0af9f93f882c2))
+
 ## [5.91.0](https://github.com/orchard-suite/vantage/compare/v5.90.0...v5.91.0) (2026-12-09)
 
 ### Features
