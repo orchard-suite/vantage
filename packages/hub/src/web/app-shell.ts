@@ -27,17 +27,19 @@ interface Built {
   readonly styles: readonly string[];
 }
 
-let built: Built | undefined;
+const built = new Map<string, Built>();
 
-/** The entry's script and stylesheets from the build's manifest. A hub with no build names the entry, so a test still draws the shell. */
-export function appBuild(): Built {
-  if (built) return built;
-  if (!existsSync(MANIFEST)) return { script: `${APP_ASSETS}${ENTRY}`, styles: [] };
+/** An entry's script and stylesheets from the build's manifest: the app's, or another page's such as the Office pane. A hub with no build names the entry, so a test still draws the shell. */
+export function appBuild(entryName: string = ENTRY): Built {
+  const known = built.get(entryName);
+  if (known) return known;
+  if (!existsSync(MANIFEST)) return { script: `${APP_ASSETS}${entryName}`, styles: [] };
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as Record<string, { file: string; css?: string[] }>;
-  const entry = manifest[ENTRY];
-  if (!entry) throw new Error(`the app's build names no ${ENTRY}; run \`bun run build\``);
-  built = { script: `${APP_ASSETS}${entry.file}`, styles: (entry.css ?? []).map((f) => `${APP_ASSETS}${f}`) };
-  return built;
+  const entry = manifest[entryName];
+  if (!entry) throw new Error(`the app's build names no ${entryName}; run \`bun run build\``);
+  const b = { script: `${APP_ASSETS}${entry.file}`, styles: (entry.css ?? []).map((f) => `${APP_ASSETS}${f}`) };
+  built.set(entryName, b);
+  return b;
 }
 
 /** What the shell carries for the app to draw its first page from. */

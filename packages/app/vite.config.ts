@@ -16,8 +16,9 @@ function notices(): Plugin {
 
 /**
  * The hub's app (VAN-5026). The hub writes the HTML itself, with the first
- * page's model inside, so the build is the entry script and its styles,
- * named in a manifest the hub reads (packages/hub/src/web/app-shell.ts).
+ * page's model inside, so the build is the entry scripts and their styles,
+ * named in a manifest the hub reads (packages/hub/src/web/app-shell.ts):
+ * the app's, and the Office pane's (VAN-5030).
  */
 export default defineConfig({
   root: import.meta.dirname,
@@ -28,6 +29,6 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     sourcemap: true,
-    rollupOptions: { input: 'src/main.tsx' },
+    rollupOptions: { input: ['src/main.tsx', 'src/office/main.tsx'] },
   },
 });

@@ -6,7 +6,8 @@
  * features Sprout has and for ideas, never held to. A feature with a `skip`
  * is one Sprout does not build, and says why. A feature with `coders` is
  * kept, but only people who write code use it, so its upstream changes are
- * rarely ours.
+ * rarely ours. Features with no upstream at all are Sprout's own, in
+ * `own.ts`: each names its record in place of upstream files.
  *
  * A file in this repository claims a feature in a header line, with the
  * upstream commit its behaviour matched:

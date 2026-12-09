@@ -12,6 +12,7 @@ import { changeConversation, deleteConversation, listConversations, type Convers
 import { toastManager } from '../ui/toast.tsx';
 import { applyChange } from './drag.ts';
 import { UndoStore, undoneSummary, type UndoAction } from './undo.ts';
+import { openStream } from '../../lib/door.ts';
 
 export const LIST_KEY = ['sprout', 'conversations'] as const;
 /** The hub tells the list of every change here. */
@@ -27,8 +28,8 @@ export const undoStore = new UndoStore((error) => toastManager.add({ type: 'erro
 /** Reads the list again whenever the hub says a conversation changed. */
 function useLiveList(client: QueryClient, enabled: boolean): void {
   useEffect(() => {
-    if (!enabled || typeof EventSource === 'undefined') return;
-    const source = new EventSource(LIST_EVENTS);
+    const source = enabled ? openStream(LIST_EVENTS) : null;
+    if (!source) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       clearTimeout(timer);

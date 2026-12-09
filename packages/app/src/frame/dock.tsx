@@ -74,7 +74,7 @@ function recent(list: readonly ConversationSummary[], today: string | undefined)
     .slice(0, RECENT);
 }
 
-function DockHeader({ conversation, today, title, face, onClose, from }: { readonly conversation: string | null; readonly today: string | undefined; readonly title: string; readonly face: ReturnType<typeof faceOf>; readonly onClose: () => void; readonly from: DockStore }) {
+function DockHeader({ conversation, today, title, face, onClose, from, inPane }: { readonly conversation: string | null; readonly today: string | undefined; readonly title: string; readonly face: ReturnType<typeof faceOf>; readonly onClose: () => void; readonly from: DockStore; readonly inPane: boolean }) {
   const { conversations } = useConversationList();
   const listed = useMemo(() => recent(conversations, today), [conversations, today]);
   return (
@@ -105,10 +105,16 @@ function DockHeader({ conversation, today, title, face, onClose, from }: { reado
               </MenuGroup>
             </>
           ) : null}
-          <MenuSeparator />
-          <MenuItem onClick={() => goFull(null, from)}>All conversations</MenuItem>
+          {inPane ? null : (
+            <>
+              <MenuSeparator />
+              <MenuItem onClick={() => goFull(null, from)}>All conversations</MenuItem>
+            </>
+          )}
         </MenuPopup>
       </Menu>
+      {/* A pane is the app's own panel: the app opens and closes it, and it has no page to fill. */}
+      {inPane ? null : (
       <span className="sdock-acts">
         <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => goFull(conversation ?? today ?? null, from)}>
           <Icon name="expand" size={15} />
@@ -117,6 +123,7 @@ function DockHeader({ conversation, today, title, face, onClose, from }: { reado
           <Icon name="close" size={15} />
         </button>
       </span>
+      )}
     </header>
   );
 }
@@ -160,9 +167,11 @@ function useHandOver(from: DockStore, draftKey: string, open: boolean): void {
  * The dock: the chat, embedded, under its own short header. Each message
  * carries the page it was written on, what that page declares, and the
  * words selected on it, so Sprout knows where the person is; Sprout's acts
- * on the page run here as they arrive.
+ * on the page run here as they arrive. In a pane inside an Office app
+ * (VAN-5030), the app opens and closes it, so it has no close, no full
+ * screen, and no way to the hub's pages.
  */
-export function SproutDock({ configured, page, from = dock }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore }) {
+export function SproutDock({ configured, page, from = dock, inPane = false }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore; readonly inPane?: boolean }) {
   const state = useDock(from);
   const { conversations } = useConversationList();
   const forToday = state.conversation === null;
@@ -195,9 +204,9 @@ export function SproutDock({ configured, page, from = dock }: { readonly configu
   if (!state.open) return null;
   return (
     <aside ref={at} className="sdock" aria-label="Sprout" data-face={face} onKeyDown={(e) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=menu]')) from.close();
+      if (!inPane && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=menu]')) from.close();
     }}>
-      <DockHeader conversation={forToday ? null : shown} today={today} title={title} face={face} onClose={() => from.close()} from={from} />
+      <DockHeader conversation={forToday ? null : shown} today={today} title={title} face={face} onClose={() => from.close()} from={from} inPane={inPane} />
       <div className="sdock-chat">
         <ToastProvider>
           <ChatView conversationId={shown} configured={configured} embedded page={readPage} today={forToday} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
