@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.93.1](https://github.com/orchard-suite/vantage/compare/v5.93.0...v5.93.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** an answer back reaches the decider ([f60af18](https://github.com/orchard-suite/vantage/commit/f60af1868e46207e72af5e095b057f88db0c5089))
+* **vantage:** editor e2e walks the caret to place ([75b6242](https://github.com/orchard-suite/vantage/commit/75b6242b9c81225028490109b1785006376e8205))
+
 ## [5.93.0](https://github.com/orchard-suite/vantage/compare/v5.92.0...v5.93.0) (2026-12-09)
 
 ### Features
