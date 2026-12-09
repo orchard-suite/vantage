@@ -1,7 +1,7 @@
 /**
  * The Showcases list (VAN-3143): every showcase of a workspace, or of every
- * workspace the reader may open, newest first. A row opens the page itself,
- * in its own tab; its key opens the item it is on.
+ * workspace the reader may open, newest first. A row opens the page inside
+ * Vantage, where it downloads too; its key opens the item it is on.
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ShowcaseRow } from '../../../hub/src/web/showcases-page.ts';
@@ -10,7 +10,7 @@ import { KeyChip, PageHeader } from '../kit/marks.tsx';
 function Row({ r }: { readonly r: ShowcaseRow }) {
   return (
     <li className="sc-row">
-      <a className="sc-open" href={r.href} target="_blank" rel="noopener">
+      <a className="sc-open" href={r.href}>
         <b>{r.title}</b>
         <span className="sc-line">{r.sentence}</span>
       </a>

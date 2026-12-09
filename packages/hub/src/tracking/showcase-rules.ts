@@ -85,6 +85,12 @@ export async function showcaseNow(db: Db, itemId: string): Promise<{ readonly du
 /** The page an item's file is read at, where the hub serves it under its page policy. */
 export const showcaseHref = (key: string, fileId: string): string => `/api/v1/items/${encodeURIComponent(key)}/files/${encodeURIComponent(fileId)}/view`;
 
+/** The showcase's file as it downloads. */
+export const showcaseFile = (key: string, fileId: string): string => `/api/v1/items/${encodeURIComponent(key)}/files/${encodeURIComponent(fileId)}`;
+
+/** Where a person reads an item's showcase inside Vantage, under its space's Showcases. */
+export const showcasePath = (workspace: string, key: string): string => `/w/${encodeURIComponent(workspace)}/showcases/${encodeURIComponent(key)}`;
+
 /** An item's showcase as its card says it: the page with its link, that it gets none and why, or that one is due; nothing for an item that is owed none. */
 export async function showcaseLine(db: Db, origin: string, item: { readonly id: string; readonly key: string; readonly class: string; readonly showcase: Showcase | null }): Promise<string | undefined> {
   const v = item.showcase;

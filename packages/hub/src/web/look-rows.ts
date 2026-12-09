@@ -1,4 +1,7 @@
 /** Flat item rows (item-row.ts), the Showcases list (showcases-page.ts), and the approval page (approval-model.ts). */
+import { PLAIN } from '@vantage/render';
+
+/** The rows' styles. A showcase's frame is paper in every theme: its page declares itself light and paints no color of its own. */
 export const ROWS_CSS = `
 .sc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
 .sc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:16px;padding:12px;border-radius:var(--r-m);transition:background-color var(--d-1) var(--ease)}
@@ -10,6 +13,9 @@ export const ROWS_CSS = `
 .sc-meta{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 10px;color:var(--muted);font-size:var(--fs-s);line-height:20px;white-space:nowrap}
 .sc-rel{font-family:var(--mono)}
 .sc-more{display:flex;gap:8px;margin:16px 12px 0}
+.scv-acts{display:flex;gap:8px}
+.scv-due{display:inline-block;margin:0 0 12px}
+.scv-frame{display:block;width:100%;height:max(560px,calc(100dvh - 240px));border:1px solid var(--line);border-radius:var(--r-m);background:${PLAIN.paper};color-scheme:light}
 .ib-list-flat{display:flex;flex-direction:column;gap:1px}
 .ib-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:start;gap:12px;padding:10px 12px;border-radius:var(--r-m);color:var(--ink);text-decoration:none;transition:background-color var(--d-1) var(--ease)}
 .ib-row:hover{background:var(--hover)}

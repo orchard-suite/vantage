@@ -24,7 +24,8 @@ import { standardView } from './standard-page.ts';
 import { exceptionView } from './exception-page.ts';
 import { spaceJobsData } from './jobs-data.ts';
 import { spaceJobsPage } from './jobs.ts';
-import { showcasesPage } from './showcases-page.ts';
+import { showcasePage, showcasesPage } from './showcases-page.ts';
+import { itemUrl } from './work-views.ts';
 import { sendPage, type Crumb, type FramePlace } from './app-page.ts';
 
 export interface SpacePages {
@@ -78,6 +79,19 @@ export function spacePages(ctx: AppContext): SpacePages {
     const name = spaceName(at.ws, p.userId);
     const view = await showcasesPage(ctx, p, { space: { slug: at.ws.slug, name }, from: Number(c.req.query('from') ?? 0) });
     return sendPage(ctx, c, { title: `Showcases in ${name}`, ...placed(at), node: 'part:showcases', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Showcases' }], view: { kind: 'showcases', ...view } });
+  });
+
+  // One showcase, read inside Vantage: its page in a frame, with its file to download. An item with no page sends the reader to the item.
+  app.get('/w/:workspace/showcases/:key', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const at = await open(p, c.req.param('workspace'));
+    const key = c.req.param('key');
+    const view = await showcasePage(ctx, p, at.ws.slug, key);
+    if (!view) return c.redirect(itemUrl(at.ws.slug, key));
+    const name = spaceName(at.ws, p.userId);
+    const list = `/w/${encodeURIComponent(at.ws.slug)}/showcases`;
+    return sendPage(ctx, c, { title: view.title, ...placed(at), node: 'part:showcases', crumbs: [...visit(at), { label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Showcases', href: list }, { label: view.key }], view: { kind: 'showcase', ...view } });
   });
 
   app.get('/w/:workspace/records', async (c) => {
