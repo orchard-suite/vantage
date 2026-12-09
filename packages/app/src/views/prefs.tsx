@@ -17,6 +17,7 @@ import { AgentFace, KeyChip, PageHeader, PersonLine, Ring } from '../kit/marks.t
 import { MenuButton, Segmented, Switch, WriteError } from '../kit/controls.tsx';
 import { cols } from '../kit/admin.tsx';
 import { Note, Revoke, Row, Sec } from '../kit/settings.tsx';
+import { DeskReadRow } from './prefs-desk-read.tsx';
 import { wearTheme } from '../frame/rail.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useWrite, type Write } from '../lib/write.ts';
@@ -319,6 +320,7 @@ function Sprout({ m, s, max, busy }: { readonly m: Prefs; readonly s: Saver; rea
           </button>
         </div>
       </form>
+      <DeskReadRow allowed={m.sprout?.deskRead ?? false} on={m.prefs['sprout.desk-read']} onFlip={(v) => s.save('sprout.desk-read', v)} />
     </Sec>
   );
 }

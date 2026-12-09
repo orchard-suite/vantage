@@ -1948,7 +1948,14 @@ export interface IndexTarget {
   not make a reader. A delete then hides a conversation from its person
   until the floor passes; one begun while the organization was private
   stays private, and Sprout's page tells each person which way theirs are
-  kept. Sprout runs on the organization's
+  kept. The Desk arrives read (VAN-5042 point 13) where an admin turns
+  `desk_read` on and a person turns it on for themselves: once each
+  morning, in their own zone, a copy that runs Sprout reads their open
+  Desk cards in one call with no tools, under a cost limit per read, and
+  keeps a pick from each card's choices or acts with a one-line reason,
+  each card's print beside it. The card shows the pick as Sprout's and
+  presses nothing; a card whose print moved since says it changed and
+  shows none. The call is metered to the person as a small ask. Sprout runs on the organization's
   one key (`AI_KEY_KIND` `key` through `AI_BASE_URL`), or a Claude
   subscription's token (`claude-subscription`), from `AI_API_KEY` or a
   file `AI_KEY_FILE` names, read on each turn so a rotated key is

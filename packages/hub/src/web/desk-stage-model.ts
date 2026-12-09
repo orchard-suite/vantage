@@ -14,8 +14,9 @@ import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
 import type { Criterion } from '../tracking/criteria.ts';
 import type { Gate } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
+import type { SproutPick } from '../sprout/desk-read.ts';
 
-export type { Act, ChangeCard, Ends, Repeat };
+export type { Act, ChangeCard, Ends, Repeat, SproutPick };
 
 /** Markdown a person wrote, as HTML the hub rendered: every key that resolves is a link, and nothing it holds runs. */
 export interface Prose {
@@ -54,6 +55,8 @@ export interface PositionView {
 export type StageView = StageCore & {
   /** The one question the card asks, as its headline. */
   readonly ask: string;
+  /** What Sprout's morning read picked on the card, and why, or that the card changed since; only where the person's Desk is read (VAN-5042 point 13). */
+  readonly sprout?: SproutPick;
 };
 
 /** A stage without its question: what each kind of row draws. */

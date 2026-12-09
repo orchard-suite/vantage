@@ -54,7 +54,7 @@ export interface PrefsModel {
   /** The first day a deputy may run to. */
   readonly today: string;
   /** The reader's own Sprout, where this hub runs one and the page is the reader's own tier: the longest standing instructions it keeps. */
-  readonly sprout?: { readonly max: number };
+  readonly sprout?: { readonly max: number; /** Whether an admin turned the Desk's morning read on for the hub, so the person may turn it on for themselves (VAN-5042 point 13). */ readonly deskRead: boolean };
 }
 
 /** The page's sections: an organization's defaults stop at the keyboard, and Sprout shows only where the hub runs one. */
@@ -85,6 +85,8 @@ export function prefsModel(o: {
   readonly now: number;
   /** Whether this hub runs Sprout. */
   readonly sprout: boolean;
+  /** Whether an admin turned the Desk's morning read on. */
+  readonly deskRead: boolean;
 }): PrefsModel {
   const z = o.prefs['time.zone'];
   const updated = o.rows[0]?.updated;
@@ -108,6 +110,6 @@ export function prefsModel(o: {
     at: updated && !Number.isNaN(Date.parse(updated)) ? new Date(updated).toISOString() : new Date(o.now).toISOString(),
     deputies: o.deputies,
     today: o.today,
-    ...(o.sprout && !o.org ? { sprout: { max: STANDING_MAX } } : {}),
+    ...(o.sprout && !o.org ? { sprout: { max: STANDING_MAX, deskRead: o.deskRead } } : {}),
   };
 }

@@ -178,7 +178,7 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     const estate = c.estate ?? o.estate;
     if (estate) await saveLayer(ctx.db, DEFAULT_ORG, null, estate, null, { checked: true });
     await c.seed(hub, ada);
-    const transcript = transcriptOf(await converse(hub, ada, c));
+    const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, ada, c));
     const verdicts: Verdict[] = [];
     for (const g of c.graders) {
       if (g.type === 'calls' || g.type === 'held' || g.type === 'answers') verdicts.push(countGrade(g, transcript));

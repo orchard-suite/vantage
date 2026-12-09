@@ -4129,6 +4129,22 @@ records:
       why: The supplier matter
 ```
 
+`desk_read` turns on the Desk's morning read (VAN-5042 point 13); it is
+off by default. Each person who also turns it on in their preferences has
+their open Desk cards read by Sprout once each morning, from 6:00 in the
+zone they read times in, in one call: it keeps a pick from each card's
+own choices or acts, and a one-line reason, which the card shows as
+Sprout's. It presses nothing, and a card that changed since the read says
+so and shows no pick. `usd_max` is the most one person's read may cost
+(0.25 unless set); the cards past it go unread, and each read counts in
+its person's model use as a small ask.
+
+```yaml
+desk_read:
+  on: true
+  usd_max: 0.25
+```
+
 Sprout is judged by six measures (VAN-5032): people who used it this
 week out of everyone who may, people still using it 30 days after their
 first turn, the share of turns that call an outside tool or the web,

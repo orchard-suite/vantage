@@ -74,6 +74,8 @@ export interface SproutCase {
   readonly reply?: string;
   /** Each case names a call budget among these. */
   readonly graders: readonly Grader[];
+  /** A case of a job Sprout runs with no conversation, such as the Desk's morning read: it runs the job on the seeded hub and answers what it did, in place of the person's messages. */
+  readonly act?: (hub: CaseHub, ada: Caller) => Promise<Transcript>;
 }
 
 /** One grader's verdict on a run. */

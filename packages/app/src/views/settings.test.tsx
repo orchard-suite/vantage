@@ -184,7 +184,7 @@ describe('Preferences', () => {
   test("the reader writes their Sprout's standing instructions where the hub runs Sprout, saves them, and clears them", async () => {
     expect(drawIn(<PrefsView view={view()} />).container.querySelector('#sprout')).toBeNull();
     const sent = wire();
-    const c = drawIn(<PrefsView view={view({ sprout: { max: 4000 }, prefs: { ...defaultPrefs(), 'sprout.instructions': 'Answer in French.' }, sources: sources({ 'sprout.instructions': 'yours' }) })} />).container;
+    const c = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false }, prefs: { ...defaultPrefs(), 'sprout.instructions': 'Answer in French.' }, sources: sources({ 'sprout.instructions': 'yours' }) })} />).container;
     const form = c.querySelector('#sprout form') as HTMLFormElement;
     const box = form.querySelector('textarea')!;
     const save = form.querySelector('button')!;
@@ -199,7 +199,7 @@ describe('Preferences', () => {
     await settle();
     expect(sent[1]).toMatchObject({ url: '/api/v1/me/prefs/sprout.instructions', method: 'DELETE' });
     // With nothing written there is nothing to clear.
-    const empty = drawIn(<PrefsView view={view({ sprout: { max: 4000 } })} />).container;
+    const empty = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false } })} />).container;
     expect([empty.querySelector('#sprout .st-yours'), empty.querySelector('#sprout textarea')?.textContent]).toEqual([null, '']);
   });
 
