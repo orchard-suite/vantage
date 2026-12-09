@@ -21,6 +21,7 @@ import { PersonFace, Seal, SpaceTile } from '../kit/marks.tsx';
 import { send } from '../lib/api.ts';
 import { refreshFrame, type FrameModel } from '../lib/frame.ts';
 import { navigate } from '../lib/router.ts';
+import { useKeepHere } from '../lib/thing-drag.ts';
 import { AgentBox } from './agent-box.tsx';
 import { StarredSpaces } from './starred.tsx';
 
@@ -244,9 +245,11 @@ function SpaceRow({ c, w, cls, lead, label, hidden = false, area }: { readonly c
   const name = label ?? w.name;
   const spaces = c.frame.shell.spaces;
   const lines = inArea ? { ...c, node: undefined } : c;
+  // A thing Sprout made, dropped here, is kept in this space (VAN-5042 point 11).
+  const keep = useKeepHere(w.slug, name);
   return (
     <>
-      <div className={`side-row${star && hide ? ' two' : ''}`}>
+      <div className={`side-row${star && hide ? ' two' : ''}`} {...keep.props} data-drop={keep.over ? 'over' : undefined}>
         <a className={`nv sp-row${cls ? ` ${cls}` : ''}`} href={`/w/${encodeURIComponent(w.slug)}`} title={name} {...cur(c.open === w.slug && c.node === undefined)}>
           {lead ?? <SpaceTile slug={w.slug} name={w.name} />}
           <span className="t">{name}</span>

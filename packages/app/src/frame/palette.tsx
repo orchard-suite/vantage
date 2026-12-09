@@ -3,6 +3,8 @@
  * top bar. Live results as the reader types, from /api/v1/palette, grouped
  * by kind with their marks and key chips, then commands that match. Arrow
  * keys move, Enter opens; Enter with nothing chosen opens the full search.
+ * A sentence typed is offered to Sprout first: it goes into the dock's open
+ * conversation (VAN-5042 point 7).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PaletteAnswer, PaletteHit, PaletteMark } from '../../../hub/src/palette/search.ts';
@@ -11,6 +13,7 @@ import { Ring, Seal, type RingClass, type SealStatus } from '../kit/marks.tsx';
 import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { RAIL } from './rail.tsx';
+import { dock } from './dock-store.ts';
 
 export type CreateForm = 'item' | 'record' | 'diagram' | 'page';
 export type PaletteAct = 'theme' | 'panel' | `create:${CreateForm}`;
@@ -64,7 +67,10 @@ export function HitMark({ m }: { readonly m: PaletteMark }) {
   return <Icon name={m.icon} size={14} />;
 }
 
-type Row = { readonly hit: PaletteHit } | { readonly cmd: Command };
+type Row = { readonly hit: PaletteHit } | { readonly cmd: Command } | { readonly ask: string };
+
+/** Words with a space in them read as a sentence, which the palette offers to Sprout. */
+export const asksSprout = (q: string): boolean => /\S\s+\S/.test(q);
 const GROUPS: readonly (readonly [keyof Omit<PaletteAnswer, 'q'>, string])[] = [
   ['spaces', 'Spaces'],
   ['items', 'Items'],
@@ -121,6 +127,21 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
       </div>
     );
   };
+  if (asksSprout(q))
+    parts.push(
+      option(
+        { ask: q },
+        <>
+          <span className="mk">
+            <Icon name="chat" size={14} />
+          </span>
+          <span className="t">
+            Ask Sprout: <b>{q}</b>
+          </span>
+          <span className="r">Sprout</span>
+        </>,
+      ),
+    );
   if (answer && answer.q === q) {
     for (const [k, name] of GROUPS) {
       const list = answer[k];
@@ -153,7 +174,7 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
           ),
         );
     }
-    if (!parts.length)
+    if (!GROUPS.some(([k]) => answer[k].length))
       parts.push(
         <p key="none" className="none">
           Nothing you can open matches. Press Enter to search everything.
@@ -184,8 +205,9 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
       );
   }
   function run(r: Row): void {
-    const href = 'hit' in r ? r.hit.href : r.cmd.href;
     onClose();
+    if ('ask' in r) return dock.handOver(r.ask);
+    const href = 'hit' in r ? r.hit.href : r.cmd.href;
     if (href) navigate(href);
     else if ('cmd' in r && r.cmd.act) onAct(r.cmd.act);
   }

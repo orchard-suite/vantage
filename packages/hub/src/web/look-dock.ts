@@ -18,6 +18,7 @@ export const DOCK_CSS = `
 .sdock-acts{margin-left:auto;display:flex;gap:2px;flex:none}
 .sdock-chat{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .sdock .chat-lane{padding-inline:.75rem}
+::highlight(sprout-mark){background:var(--accent-soft);color:var(--ink)}
 .spill-row{position:sticky;bottom:0;height:0;display:flex;justify-content:center;overflow:visible;z-index:34;pointer-events:none}
 .spill{pointer-events:auto;transform:translateY(calc(-100% - 16px));display:inline-flex;align-items:center;gap:8px;max-width:min(420px,calc(100% - 32px));height:36px;padding:0 14px 0 10px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--raise);color:var(--ink2);box-shadow:var(--shadow2);font:var(--w-medium) var(--fs-s) var(--font);cursor:pointer}
 .spill:hover{border-color:var(--accent);color:var(--ink)}

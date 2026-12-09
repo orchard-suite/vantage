@@ -1,11 +1,11 @@
 {
   "kernel": {
-    "member": "18eb3895f6da47d2",
-    "admin": "e111634366682e77",
-    "outside": "8d9324b0a60a9944",
-    "standing": "df0b29f8bf64ea36",
-    "layers": "86a6c53f50763b60",
-    "chief": "ed6aa46b6f3ed10b"
+    "member": "994a8a55004dd181",
+    "admin": "53f87330f8bc8101",
+    "outside": "6e307bf0ac6479e9",
+    "standing": "6d469c980d3db552",
+    "layers": "83e11cf69dfe44fe",
+    "chief": "6772c26fa9841fdd"
   },
   "claudeCode": [
     "AskUserQuestion",
@@ -19,7 +19,7 @@
       "WebSearch",
       "WebFetch"
     ],
-    "kernel": "55eeef0a0a059723",
+    "kernel": "6423b6a0b1dd7bf1",
     "note": "1b15d88c0a8b0a15"
   },
   "front": {
@@ -90,6 +90,7 @@
   "sprout": {
     "html_render": "d13635f6623293c2",
     "request_secret": "a9f23ac1b52e9cf5",
-    "send_to_user": "e4e0da41e6fc4f25"
+    "send_to_user": "e4e0da41e6fc4f25",
+    "show_on_page": "d64434f1de4c73fc"
   }
 }

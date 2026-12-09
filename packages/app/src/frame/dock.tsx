@@ -11,9 +11,11 @@
  * dock and the pill wait for a person to open them. On a phone the dock is
  * a sheet over the page, above the tab bar (look-dock.ts).
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ConversationSummary, PageRef } from '../../../hub/src/sprout/contract.ts';
-import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { SHOW_TOOLS, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { composerDrafts } from '../chat/composer/draft-store.ts';
+import type { Conversation } from '../chat/state/conversation.ts';
 import { addressOf } from '../chat/list/conversation-list.tsx';
 import { useConversationList } from '../chat/list/use-list.ts';
 import { useConversation } from '../chat/state/store.ts';
@@ -24,6 +26,8 @@ import { Icon } from '../kit/icon.tsx';
 import { navigate } from '../lib/router.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { dock, NEW_CHAT, todayOf, useDock, type DockStore } from './dock-store.ts';
+import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './page-acts.ts';
+import type { PageDecl } from './page-sprout.ts';
 import { FACE_SAYS, faceOf, SproutFace } from './sprout-face.tsx';
 
 /** How many of the person's conversations the dock's menu lists; the rest are on Sprout's page. */
@@ -44,6 +48,12 @@ export function goDocked(conversation: string | null, from: DockStore = dock): v
   const back = from.get().back;
   from.open(conversation);
   navigate(back && !back.startsWith(SPROUT_PAGE) ? back : '/');
+}
+
+/** Opens a thing beside the conversation: the page moves to it, and the conversation goes on in the dock (VAN-5042 point 11). */
+export function openDocked(conversation: string | null, href: string, from: DockStore = dock): void {
+  from.open(conversation);
+  navigate(href);
 }
 
 /** The full-screen view's way back to the dock. */
@@ -111,11 +121,48 @@ function DockHeader({ conversation, today, title, face, onClose, from }: { reado
   );
 }
 
+/** The page beside the dock: where it is, its title, and what it declares to Sprout. */
+export interface PageAt {
+  readonly href: string;
+  readonly title: string;
+  readonly decl: PageDecl;
+}
+
+/** Sprout's acts on the page as its calls arrive: never one made before the dock showed it, and each once. */
+function usePageActs(conversation: Conversation | undefined, page: { readonly current: PageAt | undefined }): void {
+  const since = useRef(new Date().toISOString());
+  const ran = useRef(new Set<string>());
+  useEffect(() => {
+    for (const e of conversation?.entries ?? []) {
+      if (e.kind !== 'tool' || e.name !== SHOW_TOOLS.act || e.at < since.current || ran.current.has(e.id)) continue;
+      ran.current.add(e.id);
+      if (page.current) runAct(e.input, page.current.decl, navigate);
+    }
+  }, [conversation, page]);
+}
+
+/** The words handed over from the page go into the shown conversation's draft, after what is there. */
+function useHandOver(from: DockStore, draftKey: string, open: boolean): void {
+  useEffect(() => {
+    if (!open) return;
+    const take = (): void => {
+      const words = from.takeHanded();
+      if (!words.length) return;
+      const was = composerDrafts.read(draftKey).prompt;
+      composerDrafts.setPrompt(draftKey, `${was.trimEnd()}${was.trim() ? ' ' : ''}${words.join(' ')} `);
+    };
+    take();
+    return from.subscribe(take);
+  }, [from, draftKey, open]);
+}
+
 /**
  * The dock: the chat, embedded, under its own short header. Each message
- * says which page it was written on, so Sprout knows where the person is.
+ * carries the page it was written on, what that page declares, and the
+ * words selected on it, so Sprout knows where the person is; Sprout's acts
+ * on the page run here as they arrive.
  */
-export function SproutDock({ configured, page, from = dock }: { readonly configured: boolean; readonly page: PageRef | undefined; readonly from?: DockStore }) {
+export function SproutDock({ configured, page, from = dock }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore }) {
   const state = useDock(from);
   const { conversations } = useConversationList();
   const forToday = state.conversation === null;
@@ -128,6 +175,13 @@ export function SproutDock({ configured, page, from = dock }: { readonly configu
   const face = faceOf(conversation?.state, state.open, false);
   const at = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
+  const pageNow = useRef(page);
+  pageNow.current = page;
+  const readPage = useCallback((): PageRef | undefined => (pageNow.current ? pageRefOf(pageNow.current.href, pageNow.current.title, pageNow.current.decl, takeSelection()) : undefined), []);
+  usePageActs(conversation, pageNow);
+  useHandOver(from, shown ?? '', state.open);
+  useEffect(() => (state.open ? watchSelection() : undefined), [state.open]);
+  useEffect(() => leavePage, [page?.href]);
 
   // Opening moves the reader's keys into the dock; closing gives them back where they were.
   useEffect(() => {
@@ -146,7 +200,7 @@ export function SproutDock({ configured, page, from = dock }: { readonly configu
       <DockHeader conversation={forToday ? null : shown} today={today} title={title} face={face} onClose={() => from.close()} from={from} />
       <div className="sdock-chat">
         <ToastProvider>
-          <ChatView conversationId={shown} configured={configured} embedded page={page} today={forToday} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
+          <ChatView conversationId={shown} configured={configured} embedded page={readPage} today={forToday} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
         </ToastProvider>
       </div>
     </aside>

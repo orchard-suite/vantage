@@ -2,6 +2,43 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.82.0](https://github.com/orchard-suite/vantage/compare/v5.81.0...v5.82.0) (2026-12-09)
+
+### Features
+
+* **vantage:** what sprout makes is a card to open ([57a2ce0](https://github.com/orchard-suite/vantage/commit/57a2ce0ea69c1fd410dfa407be06628e7150f685))
+
+## [5.81.0](https://github.com/orchard-suite/vantage/compare/v5.80.0...v5.81.0) (2026-12-09)
+
+### Features
+
+* **vantage:** read t3 code for fixes, not parity ([8354b11](https://github.com/orchard-suite/vantage/commit/8354b113f48ecd625834f4a78a15525de00b231e))
+
+## [5.80.0](https://github.com/orchard-suite/vantage/compare/v5.79.0...v5.80.0) (2026-12-09)
+
+### Features
+
+* **vantage:** ask sprout on any passage of a page ([af6e037](https://github.com/orchard-suite/vantage/commit/af6e037b4828dc436f29680a7639854f0b2674f2))
+
+## [5.79.0](https://github.com/orchard-suite/vantage/compare/v5.78.2...v5.79.0) (2026-12-09)
+
+### Features
+
+* **vantage:** a page tells sprout what it holds ([b790b55](https://github.com/orchard-suite/vantage/commit/b790b55a35b2a6375ca22fa673dd0898c997858d))
+
+## [5.78.2](https://github.com/orchard-suite/vantage/compare/v5.78.1...v5.78.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a wait wakes only the run that held it ([3d27738](https://github.com/orchard-suite/vantage/commit/3d27738c9d19fcb841b69caaf6d2b9c2f4afa5a1))
+* **vantage:** the list's day test reads in utc ([6c78f46](https://github.com/orchard-suite/vantage/commit/6c78f46e304c3f6c1a9e18b43d97384291802481))
+
+## [5.78.1](https://github.com/orchard-suite/vantage/compare/v5.78.0...v5.78.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a showcase names no branch as release ([a398419](https://github.com/orchard-suite/vantage/commit/a398419292ef6fdb425a23fab4d61a036e74beee))
+
 ## [5.78.0](https://github.com/orchard-suite/vantage/compare/v5.77.0...v5.78.0) (2026-12-09)
 
 ### Features

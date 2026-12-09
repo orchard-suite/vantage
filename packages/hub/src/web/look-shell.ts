@@ -59,6 +59,7 @@ export const FRAME_CSS = `
 .sp-star:hover{background:var(--hover);color:var(--ink)}
 .sp-star[aria-pressed=true]{color:var(--ink2)}.sp-star[aria-pressed=true] svg{fill:currentColor}
 .side-row.dragging{opacity:.5}
+.side-row[data-drop=over]>.nv{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .side-row.two>.nv{padding-right:52px}
 .sp-hide{opacity:0;cursor:pointer}.side-row.two>.sp-hide{right:26px}
 .side-row:hover>.sp-hide,.sp-hide:focus-visible{opacity:1}.sp-hide:hover{background:var(--hover);color:var(--ink)}

@@ -49,6 +49,8 @@ function read(storage: Storage | undefined): DockState {
 export class DockStore {
   private state: DockState;
   private readonly heard = new Set<() => void>();
+  /** Words handed to Sprout from the page, waiting for the dock to put them in its draft. */
+  private handed: string[] = [];
   constructor(private readonly storage: Storage | undefined = typeof sessionStorage === 'undefined' ? undefined : sessionStorage) {
     this.state = read(storage);
   }
@@ -81,6 +83,23 @@ export class DockStore {
   /** The dock steps aside for the full-screen view, and remembers the page it left. */
   full(conversation: string | null, back: string): void {
     this.set({ open: false, conversation, back });
+  }
+  /**
+   * Hands words to Sprout from the page (VAN-5042 point 7): a mention, a
+   * sentence, a notice. They go into the draft of the conversation the dock
+   * shows, and the dock opens on it; nothing makes a conversation of its own.
+   */
+  handOver(words: string): void {
+    if (!words.trim()) return;
+    this.handed = [...this.handed, words.trim()];
+    if (this.state.open) for (const fn of this.heard) fn();
+    else this.open();
+  }
+  /** The words handed over since the dock last took them. */
+  takeHanded(): readonly string[] {
+    const out = this.handed;
+    this.handed = [];
+    return out;
   }
   /** The dock shows another conversation, open or not. */
   show(conversation: string | null): void {

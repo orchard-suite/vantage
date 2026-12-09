@@ -1,8 +1,12 @@
 /**
- * The feature list Sprout's chat is held to (VAN-5026): every feature of T3
- * Code's chat, named for what a person sees or does, with the upstream files
- * that are its evidence. A feature with a `skip` is one Sprout does not
- * build, and says why.
+ * Sprout's chat, feature by feature (VAN-5026, VAN-5042 point 20): what a
+ * person sees or does, with the T3 Code files that are its evidence. The
+ * list is Sprout's own. T3 Code is a tool for people who write code, and
+ * Sprout is for people who run a business, so T3 is read for fixes to the
+ * features Sprout has and for ideas, never held to. A feature with a `skip`
+ * is one Sprout does not build, and says why. A feature with `coders` is
+ * kept, but only people who write code use it, so its upstream changes are
+ * rarely ours.
  *
  * A file in this repository claims a feature in a header line, with the
  * upstream commit its behaviour matched:
@@ -24,15 +28,25 @@ export interface Feature {
   readonly evidence: readonly string[];
   /** Why Sprout does not build it. */
   readonly skip?: string;
+  /** Why it is kept, when only people who write code use it. */
+  readonly coders?: string;
 }
 
 export const NO_SHELL = 'Sprout has no shell, files, or repositories (ORC-0063)';
 export const MCP_APPS = 'No tool Sprout calls returns an MCP app: the hub\'s tools and the live gate return text';
 const NO_HOST = 'A desktop app on a person\'s own machine; Sprout runs in the hub';
 
+/** Features Sprout keeps that only people who write code use, and why each stays. */
+const FOR_CODERS: Readonly<Record<string, string>> = {
+  'composer.code-blocks': 'A person pastes a query or a diagram\'s YAML now and then, so the block stays; its language picker and colours serve people who write code',
+};
+
 /** One area's features. Evidence is written as file names, found anywhere in the scope. */
 function area(name: string, rows: readonly (readonly [id: string, name: string, files: readonly string[], skip?: string])[]): Feature[] {
-  return rows.map(([id, label, files, skip]) => ({ id, area: name, name: label, evidence: files.map((f) => `**/${f}`), ...(skip ? { skip } : {}) }));
+  return rows.map(([id, label, files, skip]) => {
+    const coders = FOR_CODERS[id];
+    return { id, area: name, name: label, evidence: files.map((f) => `**/${f}`), ...(skip ? { skip } : {}), ...(coders ? { coders } : {}) };
+  });
 }
 
 export const FEATURES: readonly Feature[] = [
@@ -51,7 +65,7 @@ export const FEATURES: readonly Feature[] = [
     ['timeline.quote', 'Select part of an answer, comment on it, and send it back as a quote', ['AssistantSelectionToolbar*', 'AssistantCitation*', 'assistantCitation*', 'assistantCitations*', 'assistantTextSelection*', 'selectionActions*', 'citationProcedure*', 'useAssistantCitationTarget*']],
     ['timeline.images', 'Images in a message open large, zoom, take marks, and copy with where they came from', ['ExpandedImage*', 'ZoomableImage*', 'markdownImageGallery*', 'ImageAnnotationOverlay*', 'hostImageUrl*', 'copySnapshot*', 'annotationStroke*', 'imageCanvas*']],
     ['timeline.announce', 'A screen reader hears what the agent does', ['ThreadActivityAnnouncer*', 'turnDetailAnnouncement*']],
-    ['timeline.subagents', 'Subagents and background work show under the turn that started them', ['ProviderSubagentBar*', 'SubagentTooltipContent*', 'BackgroundWorkDetails*', 'NativeChildWorkDialog*', 'ChildThreadApprovals*', 'state/subagentDisplay*', 'shared/src/String.*']],
+    ['timeline.subagents', 'Subagents and background work show under the turn that started them', ['ProviderSubagentBar*', 'SubagentTooltipContent*', 'BackgroundWorkDetails*', 'NativeChildWorkDialog*', 'ChildThreadApprovals*', 'ThreadSubagentsPanel*', 'threadSubagentsPanel*', 'state/subagentDisplay*', 'shared/src/String.*']],
     ['timeline.html', 'A page the agent drew shows in the conversation, and words it sent mid-turn', ['HtmlRender*', 'shared/src/htmlRender*', 'useHtmlRenderTheme*', 'toolOutput*']],
     ['timeline.mcp-apps', 'An MCP app shows in the conversation, with its sign-in', ['McpAppFrame*', 'mcpAppDocumentLink*', 'McpSignInAction*'], MCP_APPS],
     ['timeline.plan', 'A plan the agent proposes shows as a card to accept', ['ProposedPlanCard*', 'proposedPlan.ts']],
@@ -130,6 +144,7 @@ export const FEATURES: readonly Feature[] = [
     ['thread.terminal', 'A terminal under the chat', ['*Terminal*', '*terminal*'], NO_SHELL],
     ['thread.servers', 'Local servers the agent started', ['ThreadServersPanel*'], NO_SHELL],
     ['thread.open-in', 'Open a file in a desktop editor', ['OpenInPicker*'], NO_SHELL],
+    ['thread.popout', 'A thread pops out into its own desktop window', ['ThreadPopoutHost*'], NO_HOST],
     ['thread.machine-load', 'How loaded the host machine is', ['ThreadDetailsMachineLoad*'], NO_HOST],
     ['thread.app-updates', 'The app and its providers update themselves', ['ComposerServerUpdateStatus*', 'useAutoBalanceUpdateBanner*'], NO_HOST],
   ]),

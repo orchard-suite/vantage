@@ -1,13 +1,15 @@
 /**
- * The one way a page starts Sprout on a thing (VAN-5039, VAN-5043): Ask on a
- * card, or a step's own button on an item. It opens a conversation about the
- * thing and shows it in the dock, so the person stays on the page they were
- * on. Starting it moves nothing and wakes nothing.
+ * The one way a page brings Sprout to a thing. Ask on a card hands the thing
+ * over: a mention of it goes into the dock's open conversation, and no
+ * conversation is made for it (VAN-5042 point 7). A step's own button on an
+ * item (VAN-5043) opens a conversation on that step's work. Either way the
+ * person stays on the page they were on, and nothing moves or wakes.
  */
 import { useState } from 'react';
 import type { AboutRef, ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { SPROUT_API } from '../../../hub/src/sprout/contract.ts';
 import { send } from '../lib/api.ts';
+import { mentionSource } from '../chat/composer/menu-items.ts';
 import { Icon } from '../kit/icon.tsx';
 import { dock as shared, type DockStore } from './dock-store.ts';
 
@@ -27,6 +29,10 @@ export function SproutStart({ about, label, says, small, lead, from = shared }: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const open = (): void => {
+    if (!('step' in about && about.step)) {
+      from.handOver(mentionSource('item' in about ? about.item : `runs/${about.run}`));
+      return;
+    }
     setBusy(true);
     setErr(null);
     send<ConversationSummary>('POST', SPROUT_API, { about })

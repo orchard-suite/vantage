@@ -1739,7 +1739,37 @@ export interface IndexTarget {
   sheet over it on a phone) that holds any conversation, keeps it, its
   draft, and a turn at work as the person moves between pages, and goes
   full screen to `/sprout/<id>` and back. Each message sent from the dock
-  names the page it was written on. The dock opens on the person's
+  carries the page it was written on, as that page declares it to Sprout
+  (VAN-5042 point 10): one table in the app, typed by every page's kind
+  (`packages/app/src/frame/page-sprout.ts`), names the things on it now
+  and the acts Sprout may take there, and the message adds the words
+  selected on the page and the headings and panels it draws. Sprout's
+  `show_on_page` tool goes to a heading, marks a passage, opens a panel
+  (`data-sprout-panel`), or sets a filter on the page beside the dock; the
+  person's browser runs the act only when the page offers it, and it moves
+  only what they see. A thing handed over (Ask on a Desk card, a sentence
+  in the palette, an update on the Desk, the empty Desk's question, a
+  drop, or `@`) goes into the draft of the conversation the dock shows,
+  as a mention or words, and never makes a conversation of its own
+  (VAN-5042 point 7). Words selected in the page's body offer Ask Sprout
+  (VANW-357): its note and the quoted words go in as a quote chip, a
+  `sprout-quote://page/...` link that names the page, its title, and its
+  thing's address (a part marked `data-sprout-cite` names its own), with
+  a few words around the quote. Sprout reads each quote as data beside
+  the words. The chip on a sent message opens the page and lights the
+  passage, found again by its words after an edit; when the words are
+  gone, the chip says the passage changed and shows what was quoted. A
+  thing Sprout made or changed (a diagram, a deck, a page, a record)
+  shows in the conversation as a card under the steps that made it,
+  read from the lines the hub's write answers (VAN-5042 point 11): its
+  title and its link, never its text. Open moves the page beside the
+  dock to the thing, drawn by its own page, and the full-screen view
+  moves into the dock to do it. The next change the person asks for
+  lands on the same thing, which redraws in place. A document's card
+  takes Undo while the version Sprout saved is still the newest: it
+  saves the version before as a new one. A document's card is dragged
+  to a space in the Spaces panel, or to a folder of the Docs, to keep
+  it there; its old address still finds it. The dock opens on the person's
   conversation for today, their chief of staff (VAN-5042 point 5): the
   person's first message of a day, in their own time zone, makes it
   (`POST /api/sprout` with `today`), so a turn under way in yesterday's
@@ -1803,7 +1833,10 @@ export interface IndexTarget {
   what follows it fills the view. A conversation opens where the reader
   left it, with the folds they had opened. Page Up and Page Down in the
   message box move the conversation once the box has nowhere to scroll.
-  The message box is T3 Code's (VAN-5026): a draft is kept for each
+  The chat began as T3 Code's (VAN-5026) and its feature list is
+  Sprout's own (VAN-5042 point 20): T3 Code is read for fixes to the
+  features Sprout has and for ideas, and nothing holds the chat to it.
+  The message box: a draft is kept for each
   conversation in the browser, across tabs and a reload; Enter sends,
   and while Sprout answers it queues, with Command or Control and Enter
   to send now; Arrow Up on the first line brings back earlier messages;
@@ -3856,7 +3889,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refused.
   The session that waited resumes (ORC-1021). The event that makes a
   wait (a `waits-on` link, a question, a start day) keeps the agent run
-  that made it, and the item keeps that run as its waiter. Once the item
+  that made it, when that run holds the item, and the item keeps that
+  run as its waiter. A run that links a wait on an item it does not
+  hold only plans it, and keeps nothing. Once the item
   waits on nothing and nobody claims it, a pass appends one `woke` event
   that names the run, its session, and its seat (the machine, the app,
   and the app's session or thread the bridge sends with its beat). The

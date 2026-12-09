@@ -16,7 +16,7 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
-import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_SEARCH_API, STREAM_EVENT, type ConversationEvent, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, type ConversationEvent, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels } from './contract.ts';
 import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
@@ -44,7 +44,14 @@ const PING_MS = 25_000;
 /** Sends per person per minute: typing fast and answering asks fits well inside it. */
 const SEND_LIMIT = { requests: 120, windowMs: 60_000 };
 
-const Page = z.object({ href: z.string().min(1).max(2000), title: z.string().max(300) }) satisfies z.ZodType<PageRef>;
+const Words = z.string().max(PAGE_LIMITS.words);
+const Page = z.object({
+  href: z.string().min(1).max(2000),
+  title: z.string().max(300),
+  things: z.array(z.object({ kind: z.string().max(40), title: Words, address: Words.optional() })).max(PAGE_LIMITS.things).optional(),
+  selected: z.string().max(PAGE_LIMITS.selected).optional(),
+  acts: z.array(z.object({ act: z.enum(PAGE_ACTS), says: Words, targets: z.array(Words).max(PAGE_LIMITS.targets).optional() })).max(PAGE_LIMITS.acts).optional(),
+}) satisfies z.ZodType<PageRef>;
 const Text = z.string().transform(trimMessageText).pipe(z.string().min(1).max(MESSAGE_MAX_CHARS));
 const Attachment = z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(200), mimeType: z.string().min(1).max(100), size: z.number().int().positive() }) satisfies z.ZodType<SproutAttachment>;
 /** A message's words, which may be empty when files go with them. */

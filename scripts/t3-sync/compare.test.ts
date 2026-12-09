@@ -87,7 +87,7 @@ describe('compare', () => {
       'thread.old': 'missing',
     });
     expect(c.features[0]?.files).toEqual(['web/chat/StashMenu.tsx', 'web/chat/stash-logic.ts']);
-    expect(tally(c.features)).toEqual({ have: 1, started: 1, missing: 2, skipped: 1, toJudge: 0, parity: 1 / 4 });
+    expect(tally(c.features)).toEqual({ have: 1, started: 1, missing: 2, skipped: 1, coders: 0, toJudge: 0 });
   });
 
   test('a feature we have lists every upstream commit to its evidence since the claim', () => {
@@ -168,13 +168,15 @@ describe('whatMoved', () => {
 });
 
 describe('renderReport', () => {
-  test('leads with parity by feature and lists what to judge', () => {
+  test('sorts what upstream changed three ways and holds Sprout to no score', () => {
     const changes = [commit(1, 'fix: a | pipe', ['web/chat/StashMenu.tsx'])];
     const up = fake({ changes });
     const comparison = compare(SCOPE, up, [claim('p/Stash.tsx', 'composer.stash')], () => '');
     const md = renderReport({ comparison, moved: whatMoved(SCOPE, up, OLD) });
-    expect(md).toContain('Parity 25%: 1 features here, 0 started, 3 missing, 1 skipped. 1 to judge.');
-    expect(md).toContain('### Set a draft aside');
+    expect(md).toContain('1 features here, 0 started, 3 not built, 1 skipped, 0 for people who write code. 1 upstream changes to judge: 1 fixes, 0 for every user, 0 not ours.');
+    expect(md).not.toMatch(/Parity\b|parity \d/);
+    expect(md).toContain('### A fix or a security fix to a feature Sprout has (1)');
+    expect(md).toContain('## Where chat interfaces are going');
     expect(md).toContain('fix: a \\| pipe');
     expect(md).toContain('1 commits touched the chat since `aaaaaaaa`.');
     expect(md).toContain('`composer.stash` (have)');

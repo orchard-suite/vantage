@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createRef } from 'react';
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
-import { serializeQuote, withQuoteComment, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { serializeQuote, withQuoteComment, type AnswerQuote, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import type { Conversation } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
 import { placeCaret, promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
@@ -18,7 +18,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const quote: Quote = { version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'hello', start: 0, end: 5, prefix: '', suffix: ' world' };
+const quote: AnswerQuote = { version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'hello', start: 0, end: 5, prefix: '', suffix: ' world' };
 const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
 function renderBox(sent: string[]) {

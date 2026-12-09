@@ -130,6 +130,9 @@ const VIEWS: Views = {
   sprout: SproutView,
 };
 
+/** Every page's kind the app draws. */
+export const VIEW_KINDS = Object.keys(VIEWS) as readonly ViewKind[];
+
 /** Kinds whose view reads the address itself, and stays mounted as the reader moves between its pages. */
 const STAYS: ReadonlySet<ViewKind> = new Set<ViewKind>(['sprout']);
 

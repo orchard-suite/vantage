@@ -20,6 +20,7 @@ import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
+import { dock } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
@@ -291,6 +292,10 @@ export function SaidLine({ said, onClose }: { readonly said: Said; readonly onCl
   );
 }
 
+/** The question an empty Desk hands Sprout, and what pressing it does. */
+const EMPTY_ASK = 'Nothing waits on me. What should I work on next?';
+const EMPTY_SAYS = "Puts the question in Sprout's open conversation, for you to send.";
+
 /** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
 export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDone: (said: Said) => void }) {
   if ('empty' in at)
@@ -300,6 +305,14 @@ export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDon
         <p className="sg-meta">
           <span>{at.gone ? 'Someone answered it, or it moved. The next one is below.' : 'Nothing waits on you. Your agents keep working on the Floor.'}</span>
         </p>
+        {at.gone ? null : (
+          <p className="sg-end">
+            <button type="button" className="btn sm" title={EMPTY_SAYS} onClick={() => dock.handOver(EMPTY_ASK)}>
+              <Icon name="chat" size={14} />
+              <span className="lbl">Ask Sprout what is next</span>
+            </button>
+          </p>
+        )}
       </article>
     );
   return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
