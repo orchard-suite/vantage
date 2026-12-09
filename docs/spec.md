@@ -2523,7 +2523,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   kind; its owner or an admin renames the code, every key follows, and
   every key an item ever held still finds it. A retired code that never
   named an item is free; one that did is taken again only when the
-  rename confirms it, ending its old keys. A space with a registry takes
+  rename confirms it, ending its old keys, and the hub writes its own
+  text that named them with their items' keys now. A space with a registry takes
   its prefix plus W for its work. The kind is a field of the
   item, and changes without changing the key. A kind, a
   workspace, a state, who asked, who holds it, dates, notes, files about

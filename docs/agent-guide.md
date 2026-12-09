@@ -2593,7 +2593,12 @@ says it.
   free to anyone. One that did can be taken again, as YouTrack allows:
   the rename answers 409 with `details.ends`, the old keys it would end,
   and goes through with `"release": true`. Those old keys then open the
-  new space's item with that key, or none; ask the person first. A space
+  new space's item with that key, or none; ask the person first. Before
+  it answers, the hub writes its own text that named them again with
+  the keys their items carry now: titles and bodies, notes, comments,
+  documents and pages, records, and journal days, each as a normal
+  change its history keeps. The answer's `rewrote` counts them and names
+  any it could not write. Text outside the hub keeps the old key. A space
   takes back a code it gave up itself with no such cost.
 - Every key an item ever held still finds it: in a read, the API, the
   item's page (which sends the browser to the key it has now), a query's

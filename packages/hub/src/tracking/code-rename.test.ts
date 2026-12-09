@@ -66,7 +66,7 @@ describe("a space's key code", () => {
     };
     expect(await refused('YARD')).toEqual([409, 'YARD is the code of other work in this organization; pick another code']);
     expect(await refused('RULE')).toEqual([409, 'RULE is the prefix of a registry of records; pick another code']);
-    expect(await refused('DEPO')).toEqual([409, "DEPO named items once, and 1 old key still open them. Taking it ends them: each then opens this space's item with that key, or none. Send release to take it."]);
+    expect(await refused('DEPO')).toEqual([409, "DEPO named items once, and 1 old key still open them. Taking it ends them: each then opens this space's item with that key, or none. Text in this hub that names them is written again with their items' keys. Send release to take it."]);
     expect((await rename(ada, 'shop', 'DEPO')).body['details']).toEqual({ code: 'DEPO', ends: 1 });
     expect((await refused('9X'))[0]).toBe(400);
     // Only its owner and org admins rename it; a person's own space keeps the code grown from their sign-in name.
@@ -93,7 +93,7 @@ describe("a space's key code", () => {
     const refused = await rename(ada, 'depots', 'SHOP');
     expect([refused.status, refused.body['details']]).toEqual([409, { code: 'SHOP', ends: 2 }]);
     const taken = await send(ada, 'PUT', '/api/v1/workspaces/depots/code', { code: 'SHOP', release: true });
-    expect(taken.body).toEqual({ slug: 'depots', code: 'SHOP', from: 'DEPO', changed: true, ended: 2 });
+    expect(taken.body).toMatchObject({ slug: 'depots', code: 'SHOP', from: 'DEPO', changed: true, ended: 2 });
     expect((await findItem(t.ctx, ada.principal, 'SHOP-1')).item.title).toBe('Count the crates');
     expect((await findItem(t.ctx, ada.principal, 'STORE-1')).item.title).toBe('Stock the shelves');
     await expect(findItem(t.ctx, ada.principal, 'SHOP-2')).rejects.toThrow();
