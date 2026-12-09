@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.64.0](https://github.com/orchard-suite/vantage/compare/v5.63.2...v5.64.0) (2026-12-09)
+
+### Features
+
+* **vantage:** approvals list each planned change ([5d3c69e](https://github.com/orchard-suite/vantage/commit/5d3c69e8779612c64a2542500c281a8f0fc1df6a))
+
 ## [5.63.2](https://github.com/orchard-suite/vantage/compare/v5.63.1...v5.63.2) (2026-12-09)
 
 ### Bug Fixes
