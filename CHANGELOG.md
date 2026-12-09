@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.71.0](https://github.com/orchard-suite/vantage/compare/v5.70.0...v5.71.0) (2026-12-09)
+
+### Features
+
+* **vantage:** a showcase opens inside vantage ([47a6cf3](https://github.com/orchard-suite/vantage/commit/47a6cf38c6594a13b35bfc446aac862d4e7e5a66))
+
 ## [5.70.0](https://github.com/orchard-suite/vantage/compare/v5.69.1...v5.70.0) (2026-12-09)
 
 ### Features
