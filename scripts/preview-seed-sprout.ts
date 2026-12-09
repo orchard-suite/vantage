@@ -11,6 +11,9 @@ import type { TestApp } from '../packages/hub/src/testing.ts';
 import { NO_LAYERS, withPage } from '../packages/hub/src/sprout/instructions.ts';
 import { ConversationRun } from '../packages/hub/src/sprout/run.ts';
 import { createConversation, dayConversation, enqueue, eventsAfter, ownConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
+import { recordTurn } from '../packages/hub/src/sprout/usage.ts';
+import { keepSkillUse } from '../packages/hub/src/sprout/skills/store.ts';
+import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { FakeClaude, blockStart, done, messageStart, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from '../packages/hub/src/sprout/testing.ts';
 
 const RUNNER = 'preview';
@@ -90,4 +93,38 @@ export async function seedSprout(t: TestApp, owner: Owner, name: string): Promis
     );
   }
   await run.close();
+}
+
+/**
+ * Sprout's use over the last weeks, for its admin page: turns from several
+ * people on several workspaces' pages and two models, some cut short, and
+ * the skills they loaded. Each goes through the hub's own writers, then is
+ * dated back to the day it stands for.
+ */
+export async function seedSproutUse(t: TestApp, people: readonly { readonly id: string }[], workspaces: readonly string[]): Promise<void> {
+  const { db } = t.ctx;
+  const orgId = DEFAULT_ORG;
+  const skills = [['estate', 'house-style'], ['estate', 'release-notes'], ['beacon', 'triage']] as const;
+  for (const [p, person] of people.entries()) {
+    const owner = { orgId, userId: person.id };
+    const c = await createConversation(db, owner, '');
+    for (let day = 0; day < 24; day++) {
+      const turns = (day * 7 + p * 3) % 5;
+      for (let n = 0; n < turns; n++) {
+        const slug = workspaces[(day + n + p) % (workspaces.length + 1)];
+        const message = await enqueue(db, c.id, 'seeded', slug ? { page: { href: `/w/${slug}`, title: slug } } : {});
+        const big = (day + n) % 4 === 0;
+        const tokens = { input: 900 + 300 * n, output: 400 + 90 * day, cacheRead: 12_000 + 800 * n, cacheWrite: big ? 4_000 : 0 };
+        const stopped = (day + p + n) % 11 === 0;
+        await recordTurn(db, { ...owner, conversationId: c.id, model: big ? 'claude-opus-5-5' : 'claude-sonnet-5-5', outcome: stopped ? 'stopped' : 'done', tokens, costUsd: big ? 0.42 + 0.03 * n : 0.08 + 0.01 * n, message, ...(stopped ? { limit: 'cost' as const } : {}) });
+        await db.query("update sprout_turns set created_at = now() - make_interval(days => $2, hours => $3) where id = (select id from sprout_turns where conversation_id = $1 order by created_at desc limit 1)", [c.id, day, n]);
+        if (n % 2 === 0) {
+          const [namespace, name] = skills[(day + p) % skills.length]!;
+          await keepSkillUse(db, { orgId, conversationId: c.id, userId: person.id, namespace, name });
+          await db.query("update sprout_skill_uses set created_at = now() - make_interval(days => $2) where id = (select id from sprout_skill_uses where conversation_id = $1 order by created_at desc limit 1)", [c.id, day]);
+        }
+      }
+    }
+    await db.query("update sprout_queue set state = 'done' where conversation_id = $1", [c.id]);
+  }
 }

@@ -109,7 +109,7 @@ function powers(d: SproutAdminData): AdminSproutModel['powers'] {
   return {
     has: [
       "The hub's own tools, as the person, never past their access",
-      `Outside tools: ${d.tools.personalOn} of ${plural(d.tools.personal, 'kind')} on for everyone, ${plural(d.tools.installs, "team's set")} installed`,
+      `Outside tools: ${d.tools.personalOn} of ${plural(d.tools.personal, 'kind')} on for everyone, ${plural(d.tools.installs, 'team set')} installed`,
       web,
       'Skills, which guide how it uses its tools and add none',
       "Acts that reach other people wait for the person's Send",
@@ -162,7 +162,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
       workspaces: d.layers.workspaces.map((w) => ({ slug: w.slug, name: w.name, line: `Version ${w.version}, ${day(w.at)}` })),
     },
     skills: skills(d),
-    tools: `${d.tools.personalOn} of ${plural(d.tools.personal, 'outside tool')} are on for everyone, and ${plural(d.tools.installs, "team's set")} installed into workspaces.`,
+    tools: `${d.tools.personalOn} of ${plural(d.tools.personal, 'outside tool')} are on for everyone, and ${plural(d.tools.installs, 'team set')} installed into workspaces.`,
     use: {
       month: monthName(d.month),
       earlier: link(addMonths(month, -1)),
