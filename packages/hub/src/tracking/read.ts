@@ -44,7 +44,7 @@ import { relatedOf, type Related } from './related.ts';
 import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
-import { showcaseLine } from './showcase-rules.ts';
+import { NEWEST_RELEASE, releaseUnder, showcaseLine } from './showcase-rules.ts';
 import type { Shot } from './showcase-shape.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
@@ -145,8 +145,18 @@ export interface Card {
   readonly related: Related;
 }
 
-/** A worked item's proof in one line: its pieces by state, and the age of the newest. */
-export function proofText(p: Proof): string {
+/** The newest release that carries an item's work or a piece's, by the rule the showcases list reads. */
+async function releaseOf(db: Db, itemId: string): Promise<ReturnType<typeof releaseUnder>> {
+  return releaseUnder((await maybe<{ release: string | null }>(db, `select ${NEWEST_RELEASE} as release from items i where i.id = $1`, [itemId]))?.release);
+}
+
+/** A worked item's proof line, as its card and every list say it. */
+export async function proofLine(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<string> {
+  return proofText(await readProof(db, item), await releaseOf(db, item.id));
+}
+
+/** A worked item's proof in one line: its pieces by state, the newest release under it, and the age of the newest. */
+export function proofText(p: Proof, release: ReturnType<typeof releaseUnder> = null): string {
   if (!p.items.length && !p.boxes.length && !p.commits.length && !p.verified.length) return 'none named; reported done, it is done on your word (attested) and nothing certifies it; name parts or proof for proof to certify it';
   const byClass = (c: string): number => p.items.filter((i) => i.class === c).length;
   const parts = p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} (${[['done', 'done'], ['in-progress', 'under way'], ['not-started', 'not started'], ['parked', 'parked']].flatMap(([c, w]) => (byClass(c!) ? [`${byClass(c!)} ${w}`] : [])).join(', ')})` : '';
@@ -155,10 +165,11 @@ export function proofText(p: Proof): string {
   const boxes = p.boxes.length ? `${p.boxes.length} box${p.boxes.length === 1 ? '' : 'es'} (${seen} seen${unread ? `, ${unread} bound to nothing a connector reads` : ''})` : '';
   const carried = p.releases.filter((r) => p.commits.some((c) => c.repository === r.repository && c.sha === r.sha));
   const released = p.commits.filter((c) => carried.some((r) => r.repository === c.repository && r.sha === c.sha)).length;
-  const newest = carried.reduce<(typeof carried)[number] | undefined>((a, r) => (!a || r.at > a.at ? r : a), undefined);
-  const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed${newest ? `, ${released === p.commits.length ? 'all' : released} released, newest release ${releaseName(newest)}` : ''}` : '';
+  const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed${carried.length ? `, ${released === p.commits.length ? 'all' : released} released` : ''}` : '';
+  // The release a showcase of it names: the newest that carries its own work or a piece's.
+  const under = release ? `newest release ${releaseName(release)}` : '';
   const verified = p.verified.length ? `${p.verified.length} pipeline${p.verified.length === 1 ? '' : 's'} passed release-damnit verify` : '';
-  return `${[parts, boxes, commits, verified].filter(Boolean).join(', ')}; newest ${p.at ? dayOf(p.at) : 'never'}`;
+  return `${[parts, boxes, commits, under, verified].filter(Boolean).join(', ')}; newest ${p.at ? dayOf(p.at) : 'never'}`;
 }
 
 /** An attested day in the words every surface uses for it (VAN-3038). */
@@ -223,7 +234,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,
-    ...(isWorked(def) && !isInsight(def) ? { proof: `${proofText(await readProof(ctx.db, item))}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
+    ...(isWorked(def) && !isInsight(def) ? { proof: `${await proofLine(ctx.db, item)}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),

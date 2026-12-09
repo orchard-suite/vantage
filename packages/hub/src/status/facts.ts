@@ -10,8 +10,8 @@
 import type { Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { kindById, type KindDef } from '../tracking/kinds.ts';
-import { isWorked, readProof } from '../tracking/worked.ts';
-import { proofText } from '../tracking/read.ts';
+import { isWorked } from '../tracking/worked.ts';
+import { proofLine } from '../tracking/read.ts';
 import { rollupOf, rollupText } from '../tracking/milestone.ts';
 import { exposureOf } from '../tracking/risk.ts';
 import { linkText } from '../tracking/links.ts';
@@ -57,7 +57,7 @@ const t = (s: string): string => clip(s, 120);
 async function proofOf(db: Db, r: Row, def: KindDef | undefined): Promise<string> {
   if (def && isWorked(def)) {
     const links = await db.query<{ rel: LinkRel; target: string }>('select rel, target from item_links where item_id = $1', [r.id]);
-    return proofText(await readProof(db, { id: r.id, links }));
+    return proofLine(db, { id: r.id, links });
   }
   const runs = await db.query<{ proof: string[] }>("select data -> 'run' -> 'proof' as proof from item_events where item_id = $1 and type = 'ran' order by position desc limit 5", [r.id]);
   const named = [...new Set(runs.flatMap((x) => x.proof ?? []))];

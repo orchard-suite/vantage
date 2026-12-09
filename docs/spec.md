@@ -2865,7 +2865,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   never copied: the text address `showcases` (and
   `showcases/<workspace>`), the page `/showcases`, and a workspace's
   Showcases page, newest first by the day each item was done, each with
-  its newest release and the page's first sentence.
+  its newest release and the page's first sentence. That release is the
+  newest a proof link on the item or on one of its pieces names, and a
+  card's proof line names the same one from the same rule
+  (`NEWEST_RELEASE`), so a page written from the card and the list
+  beside it never name two.
 - **Unknowns.** A plan names what it does not know (VAN-0007): the hub
   ships a base kind `unknown`, which a space keeps one kind of. It has
   no building state: open, answered (done), and dropped (parked), with a
