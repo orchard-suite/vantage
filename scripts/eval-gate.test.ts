@@ -1,9 +1,9 @@
 /** The eval gate judges each case against its own recent scores (VAN-5014). */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { barOf, copyTree, faultsOf, historyOf, judge, pooled, recorded, runsOf, sproutRuns, suitesOf, KEEP } from './eval-gate.ts';
+import { barOf, copyTree, faultsOf, historyOf, judge, pooled, recorded, runsOf, sproutRuns, suitesOf, oneAtATime, KEEP } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -104,5 +104,37 @@ describe('the eval gate', () => {
     expect(suitesOf(['--sprout']).map((s) => s.dir)).toEqual(['packages/hub/src/sprout/evals/cases']);
     expect(suitesOf(['--skills']).map((s) => s.dir)).toEqual(['evals', 'evals-hub']);
     expect(suitesOf([]).length).toBe(3);
+  });
+});
+
+describe('one gate at a time', () => {
+  test('a second gate waits for the first, and one that blocks for long still holds its place', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eval-lock-'));
+    const order: string[] = [];
+    let release = (): void => {};
+    const held = new Promise<void>((done) => (release = done));
+    const first = oneAtATime(async () => {
+      order.push('first starts');
+      // An old touch frees no place: the first gate works for hours without one.
+      const old = new Date(Date.now() - 86_400_000);
+      utimesSync(join(dir, 'slot-0'), old, old);
+      await held;
+      order.push('first ends');
+    }, dir, 5);
+    await Bun.sleep(20);
+    const second = oneAtATime(() => order.push('second starts'), dir, 5);
+    await Bun.sleep(50);
+    expect(order).toEqual(['first starts']);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first starts', 'first ends', 'second starts']);
+  });
+
+  test('a place left by a gate that died is taken back', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eval-lock-'));
+    const gone = Bun.spawn(['true']);
+    await gone.exited;
+    writeFileSync(join(dir, 'slot-0'), String(gone.pid));
+    expect(await oneAtATime(() => 'ran', dir, 5)).toBe('ran');
   });
 });

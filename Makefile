@@ -42,6 +42,8 @@ EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 # A fault of the machinery (a usage limit, a failed judge call, a run cut
 # short) stops the gate before it judges a case, with exit 75. Only the
 # suites whose inputs changed run: the skills', Sprout's, or both.
+# One gate runs on a machine at a time: a second landing's gate waits for
+# the first to end, so no case is scored under another run's load.
 evals:
 	@base=$$(git merge-base HEAD origin/main); suites=""; \
 	git diff --quiet $$base -- $(EVAL_INPUTS) || suites="$$suites --skills"; \

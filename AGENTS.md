@@ -134,7 +134,8 @@ its own, so the release run never waits for it; a red witness is fixed
 forward. `make evals` runs every
 skill eval whenever a skill, an eval, or the plugin's manifest changed
 since `origin/main`; they need the lander's Claude credential, so they
-gate the landing, never CI. The gate fails a case only when it stays
+gate the landing, never CI. One gate runs on a machine at a time; a
+second landing's gate waits for the first to end. The gate fails a case only when it stays
 below its own recent scores (VAN-5014). A fault of the machinery (the
 Claude usage limit, a failed API or judge call, a suite cut short) is
 never a score: the gate stops on it before it judges a case, keeps no

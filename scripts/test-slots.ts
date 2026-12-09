@@ -15,7 +15,7 @@ import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, utimes
 import { join } from 'node:path';
 
 export interface SlotOptions {
-  /** A held slot untouched this long is taken back. */
+  /** A held slot untouched this long is taken back. Infinity frees a slot only when its run is gone, for a run that blocks while it holds it. */
   readonly staleMs?: number;
   /** How often a waiting run looks for a free slot. */
   readonly pollMs?: number;
@@ -28,7 +28,7 @@ export class Slots {
   private readonly staleMs: number;
   private readonly pollMs: number;
   private readonly onWait: (() => void) | undefined;
-  private readonly beat: ReturnType<typeof setInterval>;
+  private readonly beat: ReturnType<typeof setInterval> | undefined;
   private waited = false;
 
   constructor(
@@ -40,8 +40,8 @@ export class Slots {
     this.pollMs = options.pollMs ?? 250;
     this.onWait = options.onWait;
     mkdirSync(dir, { recursive: true });
-    this.beat = setInterval(() => this.touch(), this.staleMs / 4);
-    this.beat.unref();
+    this.beat = Number.isFinite(this.staleMs) ? setInterval(() => this.touch(), this.staleMs / 4) : undefined;
+    this.beat?.unref();
   }
 
   /** Runs `work` once a slot is free, and gives the slot back when it ends. */
