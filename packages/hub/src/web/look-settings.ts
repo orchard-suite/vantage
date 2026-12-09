@@ -181,6 +181,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .spr-fact small{color:var(--muted);font-size:var(--fs-s)}
 .spr-fact b{font:var(--w-strong) var(--fs-l)/1.25 var(--font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .spr-fact span{color:var(--muted);font-size:var(--fs-s)}
+.spr-fact .spr-source{font-style:italic}
 .spr-fact.bad b{color:var(--bad-ink)}
 .spr-fact.good b{color:var(--ok-ink)}
 .spr-list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}

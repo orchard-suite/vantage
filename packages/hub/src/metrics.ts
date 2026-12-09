@@ -10,6 +10,8 @@ import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
 import { spendByPerson } from './revise/usage.ts';
 import { line } from './sprout/slots.ts';
+import { measureCounts } from './sprout/measures.ts';
+import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
 
 export interface HubMetrics {
@@ -289,6 +291,33 @@ export function observeSpend(db: Db, meter: Meter = hubMeter()): void {
       r.observe(p.month, { user: p.userId, span: 'month' });
     }
   });
+}
+
+/**
+ * Reports the counts behind Sprout's six measures for each organization at
+ * each export (VAN-5032): people who took a turn this week and who may,
+ * people still using it 30 days after their first turn, turns that called
+ * a tool outside the hub, acts held for Send and sent, and the month's cost
+ * for each active person. Every count is from the metered turns and the
+ * act counts, never a conversation.
+ */
+export function observeSproutMeasures(db: Db, meter: Meter = hubMeter()): void {
+  const g = (name: string, description: string, unit?: string) => meter.createObservableGauge(`vantage.sprout.measure.${name}`, { description, ...(unit ? { unit } : {}) });
+  const people = g('people', 'People by window: week (took a turn in the last 7 days), may (may use the hub), kept (still using it 30 days after their first turn), kept_of (whose first turn was 30 days ago or more), month (took a turn this month).');
+  const turns = g('turns', 'Sprout turns in the last 30 days, by whether they called a tool outside the hub: outside or all.');
+  const acts = g('acts', "Acts kept for a person's Send in the last 30 days, by outcome: held or sent.");
+  const cost = g('cost_per_person', "This month's Sprout cost for each person who took a turn in it.", 'USD');
+  meter.addBatchObservableCallback(async (r) => {
+    const all = await measureCounts(db, monthStart()).catch(() => undefined);
+    for (const [org, c] of all ?? []) {
+      for (const [window, v] of [['week', c.weekly], ['may', c.mayUse], ['kept', c.kept], ['kept_of', c.keptOf], ['month', c.monthPeople]] as const) r.observe(people, v, { org, window });
+      r.observe(turns, c.outsideTurns, { org, tool: 'outside' });
+      r.observe(turns, c.turns, { org, tool: 'all' });
+      r.observe(acts, c.held, { org, outcome: 'held' });
+      r.observe(acts, c.sent, { org, outcome: 'sent' });
+      if (c.monthPeople) r.observe(cost, c.monthUsd / c.monthPeople, { org });
+    }
+  }, [people, turns, acts, cost]);
 }
 
 /**

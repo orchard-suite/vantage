@@ -14,7 +14,7 @@ import { AdmSec, GovTable } from '../kit/admin.tsx';
 
 type Model = ViewOf<'admin-sprout'>;
 
-function Facts({ list }: { readonly list: readonly SproutFact[] }) {
+function Facts({ list }: { readonly list: readonly (SproutFact & { readonly source?: string })[] }) {
   return (
     <div className="spr-facts">
       {list.map((f) => (
@@ -22,6 +22,7 @@ function Facts({ list }: { readonly list: readonly SproutFact[] }) {
           <small>{f.label}</small>
           <b>{f.value}</b>
           {f.note ? <span>{f.note}</span> : null}
+          {f.source ? <span className="spr-source">From: {f.source}</span> : null}
         </div>
       ))}
     </div>
@@ -172,6 +173,9 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
   return (
     <div className="adm">
       <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Sprout" sub={[m.intro]} />
+      <AdmSec id="h-measures" title="Measures" note="The six numbers Sprout is judged by. Each is counted from the hub's own records; none reads a conversation.">
+        <Facts list={m.measures} />
+      </AdmSec>
       <AdmSec id="h-health" title="Health" note="Sessions now, and the last 30 days.">
         <Facts list={m.health} />
       </AdmSec>

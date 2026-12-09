@@ -17,6 +17,8 @@ import { liveSkills, skillUses } from '../sprout/skills/store.ts';
 import { webRoute } from '../sprout/web.ts';
 import { personalTools } from '../live/switches.ts';
 import { liveInstalls } from '../jobs/install.ts';
+import { measureCounts, NO_COUNTS, sixMeasures, type Measure } from '../sprout/measures.ts';
+import { monthStart } from '../day.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -56,6 +58,9 @@ export interface SproutAdminData {
   readonly byModel: readonly UseLine[];
   /** Each skill's loads in the month. */
   readonly bySkill: readonly { readonly name: string; readonly uses: number }[];
+  /** The six measures (VAN-5032), as of now, and the seat they are set beside. */
+  readonly measures: readonly Measure[];
+  readonly seat?: { readonly name?: string; readonly usdMonth?: number };
   readonly health: {
     readonly open: number;
     readonly working: number;
@@ -92,7 +97,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   const db = ctx.dbRead;
   const tz = ctx.config.TIME_ZONE;
   const since = new Date(Date.now() - 30 * DAY_MS);
-  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs] = await Promise.all([
+  const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts] = await Promise.all([
     sproutSettings(db, p.orgId),
     marketplaceSync(db, p.orgId),
     layerVersions(db, p.orgId, null, 20),
@@ -103,6 +108,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     retentionDays({ db }, p.orgId),
     personalTools(ctx, p).catch(() => ({ tools: [] })),
     liveInstalls(db, p.orgId),
+    measureCounts(db, monthStart(), p.orgId),
   ]);
   const teams = settings.workspaces.size ? await db.query<{ slug: string }>('select slug from workspaces where id = any($1::text[]) order by slug', [[...settings.workspaces]]) : [];
   const [days, months, byPerson, byWorkspace, byModel, bySkill, health] = await Promise.all([
@@ -162,6 +168,8 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     byWorkspace,
     byModel,
     bySkill,
+    measures: sixMeasures(counts.get(p.orgId) ?? NO_COUNTS, settings.seat),
+    ...(settings.seat ? { seat: { ...(settings.seat.name ? { name: settings.seat.name } : {}), ...(settings.seat.usd_month !== undefined ? { usdMonth: settings.seat.usd_month } : {}) } } : {}),
     health: { open: h.open, working: h.working, queued: h.queued, waited: h.waited, turns: h.turns, cut: h.cut, failed: h.failed, cacheShare: read + fresh ? read / (read + fresh) : 0 },
   };
 }

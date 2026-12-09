@@ -29,7 +29,7 @@ import { noteSkillUse } from './skills/uses.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { joinText, TurnReader } from './translate.ts';
-import { recordTurn } from './usage.ts';
+import { outsideTool, recordTurn } from './usage.ts';
 import { sessionStart, type SessionStart } from './rewind.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
@@ -67,6 +67,7 @@ export class ConversationRun {
   private meter: TurnMeter | undefined;
   /** Tool calls the running turn has made. */
   private calls = 0;
+  private outside = false;
   private startedAt = 0;
   private model: string;
   private mode: ConversationMode;
@@ -183,7 +184,7 @@ export class ConversationRun {
       this.reader = new TurnReader(turn, this.cost, moved?.blocks ?? 0);
       this.startedAt = performance.now();
       this.before = moved ? (next.spent ?? undefined) : undefined;
-      this.calls = this.before?.calls ?? 0;
+      [this.calls, this.outside] = [this.before?.calls ?? 0, false];
       if (next.moves > MAX_MOVES) {
         ctx.metrics.sproutCut.add(1);
         await this.fail(TOO_MANY_MOVES, true);
@@ -376,7 +377,7 @@ export class ConversationRun {
       this.deps.ctx.metrics.sproutFirstWord.record((performance.now() - this.startedAt) / 1000);
     }
     for (const e of events) {
-      if (e.kind === 'tool.started') (this.calls++, noteSkillUse(this.deps.ctx, this.row, e));
+      if (e.kind === 'tool.started') (this.calls++, (this.outside ||= outsideTool(e.name)), noteSkillUse(this.deps.ctx, this.row, e));
       if (e.kind === 'tool.ended') this.deps.ctx.metrics.sproutTools.add(1, { outcome: e.error ? 'error' : 'ok' });
     }
     this.queue(events);
@@ -494,8 +495,8 @@ export class ConversationRun {
       this.busy = false;
       return;
     }
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, ...(limit ? { limit } : {}) });
-    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed });
+    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.outside, ...(limit ? { limit } : {}) });
+    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed, outside: this.outside });
     if (limit) ctx.metrics.sproutLimited.add(1, { limit });
     ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
     if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });

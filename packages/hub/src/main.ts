@@ -10,7 +10,7 @@ import { setTimeZone } from './day.ts';
 import { setHubDay } from './db/hub-day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeSpend, observeSprout } from './metrics.ts';
+import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
 import { createSproutEngine } from './sprout/engine.ts';
 import { sproutUpkeep } from './sprout/upkeep.ts';
 import { connectPostgres } from './db/postgres.ts';
@@ -74,6 +74,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   observeQueue(db, lanesOf(config));
   observeModels(db);
   observeSpend(db);
+  observeSproutMeasures(db);
   if (config.INDEX_TARGET) observeIndex(db);
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });

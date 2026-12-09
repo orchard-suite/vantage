@@ -4100,11 +4100,28 @@ limits:
 keep_days: 30
 ```
 
+Sprout is judged by six measures (VAN-5032): people who used it this
+week out of everyone who may, people still using it 30 days after their
+first turn, the share of turns that call an outside tool or the web,
+drafts held for Send that the person sent, cost for each active person in
+the month, and bought seats not renewed. The hub counts all but the last
+from its own records, never a conversation; the seat it is measured
+against, and the seats let go, are facts an admin writes under `seat`.
+
+```yaml
+seat:
+  name: Office Assistant
+  usd_month: 30
+  bought: 40
+  not_renewed: 6
+```
+
 An admin runs all of this on one page, `/admin/sprout`: what Sprout runs
 on, what it may and may not do, this text and the organization's
 instructions with their history, the skills and their sources, the tools,
 use and spend by day, month, person, workspace, model, and skill, with a
-CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), and its health. Every
+CSV (`/api/v1/admin/sprout-use.csv?month=YYYY-MM`), the six measures, and
+its health. Every
 number there is a count; none reads a conversation.
 
 ### Time and timesheets

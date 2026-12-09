@@ -20,6 +20,7 @@ import { sproutServer, SPROUT_SERVER } from './tool-asks.ts';
 import { conversationSkills } from './skills/session.ts';
 import { sproutSettings } from './settings.ts';
 import { webDoor, webRoute } from './web.ts';
+import { countAct } from './measures.ts';
 
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
@@ -49,6 +50,7 @@ export async function conversationTools(ctx: AppContext, p: Principal, conversat
     if (kept.fresh) {
       await held({ act: kept.id, tool: h.tool, body: h.body });
       ctx.metrics.sproutActs.add(1, { outcome: 'held', via: h.via });
+      await countAct(ctx.db, { orgId: p.orgId, userId: p.userId, via: h.via, outcome: 'held' });
       ctx.log.info('sprout.act.held', { conversationId, userId: p.userId, act: kept.id, tool: h.tool, via: h.via });
     }
     return HELD;

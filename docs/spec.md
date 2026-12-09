@@ -2112,6 +2112,14 @@ export interface IndexTarget {
   the workspace whose page its message came from. Every number comes from
   `sprout_turns`, the queue's states, the leases, and the skill uses, never
   a conversation, and every change is audited with what it was before.
+- Sprout's six measures (VAN-5032, `packages/hub/src/sprout/measures.ts`):
+  weekly use, use 30 days after the first turn, the share of turns that
+  call a tool outside the hub (each turn records it), drafts held for Send
+  and sent (counted in `sprout_act_counts`, apart from the conversation),
+  cost for each active person beside the bought seat's price, and seats
+  not renewed. The seat is written at `sprout` under `seat`. The hub emits
+  the counts as `vantage.sprout.measure.*` gauges by organization, and the
+  admin page shows the six with where the two outside facts come from.
 - Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
   Reword, Title, and Summary on a passage a person selected. Each is one
   call to the organization's model on the plain path Revise takes, with

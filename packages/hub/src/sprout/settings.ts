@@ -72,10 +72,21 @@ export const SproutSettingsSchema = z
       .strict()
       .optional()
       .describe("What the hub's model may spend, for Sprout, revisions, drawings, and small asks together; a person's own limits are set on the Model use page"),
+    seat: z
+      .object({
+        name: z.string().min(1).max(100).optional().describe('The bought assistant Sprout stands in for'),
+        usd_month: z.number().positive().optional().describe("One seat's price a month, in US dollars, shown beside Sprout's cost for each active person"),
+        bought: z.number().int().min(0).optional().describe('Seats the organization holds'),
+        not_renewed: z.number().int().min(0).optional().describe('Seats it let go instead of renewing'),
+      })
+      .strict()
+      .optional()
+      .describe("The bought seat Sprout is measured against (VAN-5032); the hub cannot see a vendor's seats, so an admin writes them here"),
     keep_days: z.number().int().min(1).max(3650).optional().describe('Days a conversation untouched is kept before it is deleted, with its history'),
   })
   .strict();
 export type WebSettings = z.output<typeof SproutSettingsSchema>['web'];
+export type SeatSettings = NonNullable<z.output<typeof SproutSettingsSchema>['seat']>;
 export type SproutSettings = z.output<typeof SproutSettingsSchema>;
 export type Marketplace = NonNullable<SproutSettings['skills']['marketplace']>;
 
@@ -95,6 +106,7 @@ export interface MarketplaceSync {
 interface Stored {
   readonly skills?: { readonly marketplace?: Marketplace; readonly workspaces?: readonly string[]; readonly chief?: string };
   readonly web?: WebSettings;
+  readonly seat?: SeatSettings;
 }
 
 export interface SproutConfig {
@@ -103,12 +115,13 @@ export interface SproutConfig {
   readonly workspaces: ReadonlySet<string>;
   readonly chief?: string;
   readonly web: WebSettings;
+  readonly seat?: SeatSettings;
 }
 
 export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;
   const m = s.skills?.marketplace;
-  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] } };
+  return { ...(m ? { marketplace: m } : {}), workspaces: new Set(s.skills?.workspaces ?? []), ...(s.skills?.chief ? { chief: s.skills.chief } : {}), web: s.web ?? { on: false, allow: [], block: [] }, ...(s.seat ? { seat: s.seat } : {}) };
 }
 
 export const marketplaceSync = async (db: Db, orgId: string): Promise<MarketplaceSync | undefined> => (await orgSetting(db, orgId, SYNC_KEY)) as MarketplaceSync | undefined;
@@ -156,7 +169,7 @@ async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSetting
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
   const [s, teams, sync, limits, keep] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId)]);
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, limits: limitsText(limits), keep_days: keep };
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, limits: limitsText(limits), ...(s.seat ? { seat: s.seat } : {}), keep_days: keep };
   const text = `${header(p.admin ? sync : undefined, p.admin ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
 }
@@ -185,7 +198,7 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   if (chief && !(await liveSkills(ctx.db, p.orgId)).some((r) => r.kind === 'skill' && !r.refused && r.workspace_id === null && `${r.namespace}:${r.name}` === chief)) throw badRequest(`skills.chief: ${chief} is not a skill every conversation loads; name the estate's or a marketplace plugin's, from the catalog at skills`);
   const noWeb = parsed.data.web.on ? webRoute(ctx.config) : undefined;
   if (noWeb) throw badRequest(`web.on: the web stays off on this hub: ${noWeb}`);
-  const next: Stored = { web: parsed.data.web, skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
+  const next: Stored = { web: parsed.data.web, ...(parsed.data.seat ? { seat: parsed.data.seat } : {}), skills: { ...(parsed.data.skills.marketplace ? { marketplace: parsed.data.skills.marketplace } : {}), workspaces: [...new Set(ids)], ...(parsed.data.skills.chief ? { chief: parsed.data.skills.chief } : {}) } };
   const before = ((await orgSetting(ctx.db, p.orgId, KEY)) ?? {}) as Stored;
   const same = JSON.stringify(before) === JSON.stringify(next);
   const moved = await writeSpendAndKeep(ctx, p, parsed.data);

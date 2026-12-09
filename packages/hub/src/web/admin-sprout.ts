@@ -79,6 +79,8 @@ export interface AdminSproutModel {
     readonly none: string;
   };
   readonly health: readonly SproutFact[];
+  /** The six measures Sprout is judged by (VAN-5032), each with where its number comes from when the hub cannot count it alone. */
+  readonly measures: readonly (SproutFact & { readonly source?: string })[];
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -141,6 +143,31 @@ function health(d: SproutAdminData): SproutFact[] {
   ];
 }
 
+const share = (v: number, of: number): string => (of ? `${Math.round((v / of) * 100)}%` : '');
+
+function measures(d: SproutAdminData): AdminSproutModel['measures'] {
+  const seat = d.seat;
+  const seatLine = seat?.usdMonth !== undefined ? `Beside ${seat.name ?? 'the bought seat'} at ${usd(seat.usdMonth)} a month.` : 'No seat price yet: an admin writes it at sprout, under seat.usd_month.';
+  return d.measures.map((m) => {
+    const of = m.of ?? 0;
+    const src = m.source ? { source: m.source } : {};
+    switch (m.key) {
+      case 'weekly':
+        return { label: 'Used it this week', value: `${m.value ?? 0} of ${plural(of, 'person', 'people')}`, note: `${share(m.value ?? 0, of) || '0%'} of everyone who may` };
+      case 'kept':
+        return { label: 'Still using it after 30 days', value: m.value === null ? 'Too soon' : `${m.value} of ${of}`, note: m.value === null ? "Nobody's first turn is 30 days old yet" : `${share(m.value, of)} of those whose first turn was 30 days ago or more` };
+      case 'outside':
+        return { label: 'Turns with an outside tool', value: m.value === null ? 'No turns' : share(m.value, of), note: m.value === null ? 'In 30 days' : `${m.value} of ${plural(of, 'turn')} in 30 days, mail, calendar, or the web` };
+      case 'sent':
+        return { label: 'Drafts sent', value: m.value === null ? 'None held' : `${m.value} of ${of}`, note: 'In 30 days', ...src };
+      case 'cost':
+        return { label: 'Cost for each active person', value: m.value === null ? 'No use' : `${usd(m.value)} this month`, note: seatLine, ...(m.value !== null && seat?.usdMonth !== undefined && m.value > seat.usdMonth ? { tone: 'bad' as const } : {}) };
+      case 'seats':
+        return { label: 'Seats not renewed', value: m.value === null ? 'Not written' : m.of !== undefined ? `${m.value} of ${m.of}` : String(m.value), ...src };
+    }
+  });
+}
+
 export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer: SproutText, now = Date.now()): AdminSproutModel {
   const month = parseMonth(d.month)!;
   const next = addMonths(month, 1);
@@ -178,5 +205,6 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
       none: `Sprout did no work in ${monthName(d.month)}.`,
     },
     health: health(d),
+    measures: measures(d),
   };
 }
