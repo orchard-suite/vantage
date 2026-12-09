@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.67.0](https://github.com/orchard-suite/vantage/compare/v5.66.0...v5.67.0) (2026-12-09)
+
+### Features
+
+* **vantage:** redesign the work item screens ([7aa686a](https://github.com/orchard-suite/vantage/commit/7aa686a1c6861b2b1d8f66678f4909a11c1feed6))
+
 ## [5.66.0](https://github.com/orchard-suite/vantage/compare/v5.65.1...v5.66.0) (2026-12-09)
 
 ### Features
