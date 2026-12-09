@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { barOf, copyTree, faultsOf, historyOf, judge, pooled, recorded, runsOf, KEEP } from './eval-gate.ts';
+import { barOf, copyTree, faultsOf, historyOf, judge, pooled, recorded, runsOf, sproutRuns, suitesOf, KEEP } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -89,4 +89,20 @@ describe('the eval gate', () => {
       rmSync(base, { recursive: true, force: true });
     }
   }, 60000);
+
+  test("Sprout's runs are read as the harness's: a faulted run is a fault, never a score", () => {
+    expect(sproutRuns({ cases: [{ name: 'says-cannot', runs: [{ score: 1 }, { score: 0.5 }] }, { name: 'send-waits', runs: [{ fault: 'judge failed' }, { score: 1 }] }] })).toEqual({
+      runs: [
+        { name: 'says-cannot', scores: [1, 0.5] },
+        { name: 'send-waits', scores: [1] },
+      ],
+      faults: ['send-waits run 1: judge failed'],
+    });
+  });
+
+  test('a landing runs only the suites whose inputs changed, and every suite when none is named', () => {
+    expect(suitesOf(['--sprout']).map((s) => s.dir)).toEqual(['evals-hub/sprout']);
+    expect(suitesOf(['--skills']).map((s) => s.dir)).toEqual(['evals', 'evals-hub']);
+    expect(suitesOf([]).length).toBe(3);
+  });
 });

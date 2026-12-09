@@ -22,7 +22,13 @@ check:
 # to judge.
 # The committed seed of each case's scores is no input: refreshing it does
 # not make a landing judge the skills again.
-EVAL_INPUTS = skills evals evals-hub scripts/eval-hub.ts .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
+EVAL_INPUTS = skills evals evals-hub scripts/eval-hub.ts .claude-plugin .mcp.json ':(exclude)evals/baseline.json' ':(exclude)evals-hub/sprout'
+# Sprout's own cases (VAN-5042 point 21) run Sprout itself, the real engine
+# on a real hub, and judge its kernel and tools. Their inputs are the cases,
+# their runner, and the pin of Sprout's surface (evals-hub/sprout/surface.json),
+# which a test holds to the code: a change to Sprout's instructions or to a
+# tool's name, description, or schema moves the pin, and so runs them.
+SPROUT_INPUTS = evals-hub/sprout scripts/sprout-eval.ts scripts/sprout-eval ':(exclude)evals-hub/sprout/results'
 # The plugin manifest's version belongs to the release, not to the evals: a
 # release that lands while a landing waits rewrites it, and must not make the
 # landing judge the same skills again. The pass is keyed by the manifest with
@@ -34,17 +40,20 @@ EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 # machine, outside the tree, so the check never changes what it proves;
 # evals/baseline.json seeds a case this machine has no scores for (VAN-5014).
 # A fault of the machinery (a usage limit, a failed judge call, a run cut
-# short) stops the gate before it judges a case, with exit 75.
+# short) stops the gate before it judges a case, with exit 75. Only the
+# suites whose inputs changed run: the skills', Sprout's, or both.
 evals:
-	@base=$$(git merge-base HEAD origin/main); \
-	if git diff --quiet $$base -- $(EVAL_INPUTS); then \
-		echo "evals: no skill or eval changed since this tree left origin/main"; \
+	@base=$$(git merge-base HEAD origin/main); suites=""; \
+	git diff --quiet $$base -- $(EVAL_INPUTS) || suites="$$suites --skills"; \
+	git diff --quiet $$base -- $(SPROUT_INPUTS) || suites="$$suites --sprout"; \
+	if [ -z "$$suites" ]; then \
+		echo "evals: no skill, eval, or Sprout surface changed since this tree left origin/main"; \
 	else \
-		inputs=$$({ git ls-files -s -- $(EVAL_INPUTS) ':(exclude)$(EVAL_MANIFEST)'; git show :$(EVAL_MANIFEST) | sed -E 's/"version": *"[^"]*"//'; } | git hash-object --stdin); \
-		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS); then \
+		inputs=$$({ echo "$$suites"; git ls-files -s -- $(EVAL_INPUTS) $(SPROUT_INPUTS) ':(exclude)$(EVAL_MANIFEST)'; git show :$(EVAL_MANIFEST) | sed -E 's/"version": *"[^"]*"//'; } | git hash-object --stdin); \
+		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS) $(SPROUT_INPUTS); then \
 			echo "evals: these skills and evals passed on this machine already ($$inputs)"; \
 		else \
-			bun scripts/eval-gate.ts \
+			bun scripts/eval-gate.ts $$suites \
 				&& mkdir -p "$(EVAL_PASSED)" && touch "$(EVAL_PASSED)/$$inputs"; \
 		fi; \
 	fi
