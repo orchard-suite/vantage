@@ -10,7 +10,7 @@ import { dayOf } from '../day.ts';
 import { notFound } from '../http.ts';
 import { reachOf } from './access.ts';
 import { releaseName } from './commit-target.ts';
-import { PIECES, SHOWCASE_DUE, showcaseHref } from './showcase-rules.ts';
+import { NEWEST_RELEASE, releaseUnder, SHOWCASE_DUE, showcaseHref } from './showcase-rules.ts';
 import type { Showcase, ShowcaseBy } from './showcase-shape.ts';
 import { itemWhere } from './where.ts';
 
@@ -39,15 +39,10 @@ export interface ShowcaseEntry {
   readonly item: string;
 }
 
-/** The newest release a proof link on the item (aliased `i`) or one of its pieces names, as `host/owner/name@tag`. */
-const NEWEST_RELEASE = `(select m[1] || '@' || m[2] from item_links rl cross join lateral regexp_match(rl.target, '^release:(.+)@([^@]+)@([^@]+)@[^@]+$') as m
-  where rl.rel = 'proof' and rl.target like 'release:%' and (rl.item_id = i.id or rl.item_id in (select ip.piece_id from ${PIECES} ip where ip.item_id = i.id)) order by m[3] desc limit 1)`;
-
 /** A release as a list says it: the repository's own name and the tag. */
 export function releaseWords(release: string | null): string | null {
-  if (!release) return null;
-  const at = release.lastIndexOf('@');
-  return releaseName({ repository: release.slice(0, at), tag: release.slice(at + 1) });
+  const r = releaseUnder(release);
+  return r ? releaseName(r) : null;
 }
 
 /** The showcases the reader may open, in one workspace or in every one, newest done first. */

@@ -6,6 +6,7 @@ import { linkCommits } from '../tracking/commits.ts';
 import { findItem } from '../tracking/access.ts';
 import { find, get } from '../tracking/read.ts';
 import { showcase } from '../tracking/showcase.ts';
+import { showcasesOf } from '../tracking/showcases.ts';
 import { tick } from '../tracking/tick.ts';
 import { itemPart } from '../text/items.ts';
 import { undoRun } from '../tracking/undo.ts';
@@ -162,6 +163,9 @@ describe('the showcase trigger', () => {
     await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Prices answer from a cache.' }, s.key());
     await linkCommits(s.t.ctx, s.p.orgId, [{ repository: REPO, branch: 'main', head: 'a'.repeat(40), commits: [{ sha: 'a'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'cache prices', files: [{ path: 'src/cache.ts' }], work: ['SW-2'], meets: [], release: { tag: 'v1.0.0', at: '2026-11-03T09:00:00Z' } }] }], new Date().toISOString());
     expect(await s.due()).toEqual(['SW-1']);
+    // The release is its piece's: the item's own card names it, as the list does, so a page written from the card names the list's release.
+    expect((await s.card('SW-1')).proof).toContain('1 item (1 done), newest release shop v1.0.0;');
+    expect((await showcasesOf(s.t.ctx, s.p)).rows.map((r) => `${r.key} ${r.release}`)).toEqual(['SW-1 shop v1.0.0']);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(120));
     expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'SW-1', version: '1.1' });
   });
