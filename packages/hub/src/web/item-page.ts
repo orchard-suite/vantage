@@ -26,6 +26,8 @@ export interface ItemPageModel {
   readonly timeline: readonly TimelineEntry[];
   readonly older: number;
   readonly files: readonly { id: string; name: string; size: number }[];
+  /** The file that is its showcase (VAN-3143), which opens inside Vantage rather than downloading. */
+  readonly showcaseFile?: string | undefined;
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
   /** Whether an agent will read a note sent now, said before it is sent (VAN-5039). */

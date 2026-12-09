@@ -28,6 +28,7 @@ import { StyleBuilder } from './style-builder.tsx';
 import { TimeView } from './time.tsx';
 import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
 import { ShowcasesView } from './showcases.tsx';
+import { ShowcaseView } from './showcase.tsx';
 import { AdminToolsView } from './tools.tsx';
 import { NotifyView, SettingsHomeView } from './settings-home.tsx';
 import { PrefsView } from './prefs.tsx';
@@ -84,6 +85,7 @@ const VIEWS: Views = {
   jobs: JobsView,
   'space-jobs': SpaceJobsView,
   showcases: ShowcasesView,
+  showcase: ShowcaseView,
   'admin-jobs': AdminJobsView,
   'admin-tools': AdminToolsView,
   'settings-home': SettingsHomeView,

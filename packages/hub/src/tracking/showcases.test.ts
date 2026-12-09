@@ -97,4 +97,39 @@ describe('the Showcases list', () => {
     const hub = await page('/showcases');
     expect([hub.space, hub.rows.map((r) => [r.key, r.space])]).toEqual([undefined, [[side, 'Back office'], [old, 'Shop floor']]]);
   });
+
+  test('a showcase opens inside Vantage, from its row, its item\'s file, and its item\'s button, and downloads from there', async () => {
+    const s = await world();
+    const old = await s.shipped('PLAN', 'Prices answer fast', '2026-11-03', 'Prices now answer from a cache.');
+    const plain = (await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'No page yet' }, s.key())).key!;
+    const draw = async (path: string, who = s.ada.headers): Promise<{ status: number; view?: View; actions?: { href: string }[]; location?: string | null }> => {
+      const r = await s.t.app.request(path, { headers: { ...who, [PAGE_HEADER]: '1' }, redirect: 'manual' });
+      if (r.status !== 200) return { status: r.status, location: r.headers.get('location') };
+      const body = (await r.json()) as { view: View; actions?: { href: string }[] };
+      return { status: 200, view: body.view, ...(body.actions ? { actions: body.actions } : {}) };
+    };
+
+    // The list's row opens it in Vantage.
+    const list = (await draw('/w/shop-floor/showcases')).view;
+    if (list?.kind !== 'showcases') throw new Error('no list');
+    expect(list.rows.map((r) => r.href)).toEqual([`/w/shop-floor/showcases/${old}`]);
+
+    // Its page: what it is about, the page in a frame, and its file to download.
+    const one = (await draw(`/w/shop-floor/showcases/${old}`)).view;
+    if (one?.kind !== 'showcase') throw new Error(`drew ${one?.kind}`);
+    expect([one.key, one.title, one.day, one.edition, one.by, one.item, one.list]).toEqual([old, 'Prices answer fast', 'Nov 3', 1, 'person', `/w/shop-floor/work/${old}`, '/w/shop-floor/showcases']);
+    expect(one.frame).toMatch(new RegExp(`^/api/v1/items/${old}/files/[^/]+/view$`));
+    expect(one.file).toBe(one.frame.replace(/\/view$/, ''));
+    const file = await s.t.app.request(one.file, { headers: s.ada.headers });
+    expect([file.status, file.headers.get('content-disposition')]).toEqual([200, 'attachment; filename="showcase.html"']);
+
+    // On the item, its file and its button open the same page.
+    const item = await draw(`/w/shop-floor/work/${old}`);
+    if (item.view?.kind !== 'item') throw new Error('no item');
+    expect(item.view.item.files.map((f) => [f.name, f.href])).toEqual([['showcase.html', `/w/shop-floor/showcases/${old}`]]);
+    expect(item.actions?.map((a) => a.href)).toEqual([`/w/shop-floor/showcases/${old}`]);
+
+    // An item with no page sends the reader to the item.
+    expect(await draw(`/w/shop-floor/showcases/${plain}`)).toEqual({ status: 302, location: `/w/shop-floor/work/${plain}` });
+  });
 });

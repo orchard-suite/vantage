@@ -43,6 +43,7 @@ import type { ItemPageModel } from './item-page.ts';
 import { goalModel, type GoalModel } from './goal-model.ts';
 import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
+import { showcasePath } from '../tracking/showcase-rules.ts';
 
 export interface KeyRef {
   readonly key: string;
@@ -364,7 +365,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       : {}),
     ...(unknown ? { unknown } : {}),
     ...(r.links.length || r.linksHidden ? { links: { groups: r.links, hidden: r.linksHidden } } : {}),
-    files: m.files.map((x) => ({ name: x.name, href: `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes` })),
+    // Its showcase opens inside Vantage, where it downloads too; every other file downloads.
+    files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes` })),
     timeline: timelineModel(entries, m.older, m.keys, m.me),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}), ...(c.outlook ? { when: whenOf(c, m.keys)! } : {}) },
   };

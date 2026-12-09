@@ -10,7 +10,7 @@ import { dayOf } from '../day.ts';
 import { notFound } from '../http.ts';
 import { reachOf } from './access.ts';
 import { releaseName } from './commit-target.ts';
-import { NEWEST_RELEASE, releaseUnder, SHOWCASE_DUE, showcaseHref } from './showcase-rules.ts';
+import { NEWEST_RELEASE, releaseUnder, SHOWCASE_DUE, showcaseFile, showcaseHref, showcasePath } from './showcase-rules.ts';
 import type { Showcase, ShowcaseBy } from './showcase-shape.ts';
 import { itemWhere } from './where.ts';
 
@@ -34,8 +34,10 @@ export interface ShowcaseEntry {
   readonly edition: number;
   /** A new edition is due: a piece finished or a release landed since this page. */
   readonly due: boolean;
-  /** Where the page opens, and where its item is. */
+  /** The page as the hub serves it alone, the file it downloads as, where a person reads it in Vantage, and where its item is. */
   readonly page: string;
+  readonly file: string;
+  readonly view: string;
   readonly item: string;
 }
 
@@ -46,7 +48,7 @@ export function releaseWords(release: string | null): string | null {
 }
 
 /** The showcases the reader may open, in one workspace or in every one, newest done first. */
-export async function showcasesOf(ctx: AppContext, p: Principal, opts: { readonly workspace?: string | undefined; readonly offset?: number | undefined; readonly limit?: number | undefined } = {}): Promise<{ rows: ShowcaseEntry[]; total: number }> {
+export async function showcasesOf(ctx: AppContext, p: Principal, opts: { readonly workspace?: string | undefined; readonly key?: string | undefined; readonly offset?: number | undefined; readonly limit?: number | undefined } = {}): Promise<{ rows: ShowcaseEntry[]; total: number }> {
   let workspaces: string[] | undefined;
   if (opts.workspace) {
     const ws = (await ctx.dbRead.query<{ id: string }>('select id from workspaces where org_id = $1 and slug = $2', [p.orgId, opts.workspace]))[0];
@@ -54,7 +56,9 @@ export async function showcasesOf(ctx: AppContext, p: Principal, opts: { readonl
     workspaces = [ws.id];
   }
   const { where, params } = await itemWhere(ctx, p, { showcase: 'made', ...(workspaces ? { workspaces } : {}) }, await reachOf(ctx, p));
-  const from = `from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where ${where.join(' and ')}`;
+  const keyed = opts.key ? [...where, `i.key = $${params.length + 1}`] : where;
+  if (opts.key) params.push(opts.key);
+  const from = `from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where ${keyed.join(' and ')}`;
   const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, params))[0]?.n ?? 0);
   const limit = Math.min(Math.max(1, opts.limit ?? SHOWCASES_PAGE), SHOWCASES_PAGE);
   const rows = await ctx.dbRead.query<{ key: string; title: string; slug: string; space: string; attested: string | null; since: Date; showcase: Showcase; release: string | null; due: boolean }>(
@@ -67,7 +71,7 @@ export async function showcasesOf(ctx: AppContext, p: Principal, opts: { readonl
     rows: rows.flatMap((r) => {
       const v = r.showcase;
       if (v.verdict !== 'made') return [];
-      return [{ key: r.key, title: r.title, workspace: r.slug, space: r.space, done: r.attested ?? dayOf(r.since), release: releaseWords(r.release), sentence: v.sentence, by: v.by, edition: v.edition ?? 1, due: r.due, page: showcaseHref(r.key, v.fileId), item: `/w/${encodeURIComponent(r.slug)}/work/${encodeURIComponent(r.key)}` }];
+      return [{ key: r.key, title: r.title, workspace: r.slug, space: r.space, done: r.attested ?? dayOf(r.since), release: releaseWords(r.release), sentence: v.sentence, by: v.by, edition: v.edition ?? 1, due: r.due, page: showcaseHref(r.key, v.fileId), file: showcaseFile(r.key, v.fileId), view: showcasePath(r.slug, r.key), item: `/w/${encodeURIComponent(r.slug)}/work/${encodeURIComponent(r.key)}` }];
     }),
   };
 }
