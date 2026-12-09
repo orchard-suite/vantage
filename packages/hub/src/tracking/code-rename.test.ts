@@ -58,7 +58,7 @@ describe("a space's key code", () => {
     expect((await send(ada, 'POST', '/api/v1/workspaces/depot/documents', { yaml: KIND.replace(/Shop work/g, 'Depot work') })).status).toBe(201);
     expect((await put(t.ctx, ada.principal, { kind: 'depot/depot-work', title: 'Sweep the floor' }, 'd1')).key).toBe('DEPO-1');
     expect((await send(ada, 'POST', '/api/v1/workspaces/shop/registries', { prefix: 'RULE', name: 'Rules' })).status).toBe(201);
-    // Depot gives DEPO up: it stays retired, and no other space may take it.
+    // Depot gives DEPO up: it stays retired, and no other space takes it without saying so.
     expect((await rename(ada, 'depot', 'YARD')).status).toBe(200);
     const refused = async (code: string) => {
       const r = await rename(ada, 'shop', code);
@@ -66,7 +66,8 @@ describe("a space's key code", () => {
     };
     expect(await refused('YARD')).toEqual([409, 'YARD is the code of other work in this organization; pick another code']);
     expect(await refused('RULE')).toEqual([409, 'RULE is the prefix of a registry of records; pick another code']);
-    expect(await refused('DEPO')).toEqual([409, 'DEPO named items once, and their old keys still open them; pick another code']);
+    expect(await refused('DEPO')).toEqual([409, "DEPO named items once, and 1 old key still open them. Taking it ends them: each then opens this space's item with that key, or none. Send release to take it."]);
+    expect((await rename(ada, 'shop', 'DEPO')).body['details']).toEqual({ code: 'DEPO', ends: 1 });
     expect((await refused('9X'))[0]).toBe(400);
     // Only its owner and org admins rename it; a person's own space keeps the code grown from their sign-in name.
     await send(ada, 'POST', '/api/v1/workspaces/shop/grants', { role: 'author', subjectKind: 'user', subjectId: bob.principal.userId });
@@ -74,6 +75,39 @@ describe("a space's key code", () => {
     const own = await rename(bob, 'bob', 'MINE');
     expect([own.status, String(own.body['error'])]).toEqual([400, "A personal space's code comes from its person's sign-in name."]);
     expect((await t.ctx.db.query<{ what: string; details: unknown }>("select what, details from audit where what = 'workspace.code'")).map((r) => r.details)).toEqual([{ from: 'DEPO', to: 'YARD' }]);
+  });
+
+  test('a retired code that named no item is free, and one that did is taken again only when the caller says so', async () => {
+    const { t, ada, send, rename } = await world();
+    // Depot takes DEPO and gives it up before it files anything: no key ever carried it.
+    expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Depot' })).status).toBe(201);
+    expect((await rename(ada, 'depot', 'YARD')).status).toBe(200);
+    expect((await t.ctx.db.query<{ code: string; retired: boolean }>("select code, retired_at is not null as retired from key_codes where code in ('DEPO', 'YARD') order by code"))).toEqual([{ code: 'DEPO', retired: true }, { code: 'YARD', retired: false }]);
+    // A new space grows it as if it were never used.
+    expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Depots' })).status).toBe(201);
+    expect((await send(ada, 'POST', '/api/v1/workspaces/depots/documents', { yaml: KIND.replace(/Shop work/g, 'Depot work') })).status).toBe(201);
+    expect((await put(t.ctx, ada.principal, { kind: 'depots/depot-work', title: 'Count the crates' }, 'd1')).key).toBe('DEPO-1');
+    // Shop gives SHOP up, and SHOP-1 and SHOP-2 still open its items.
+    expect((await rename(ada, 'shop', 'STORE')).status).toBe(200);
+    // Depots takes SHOP only with release: the two old keys end, and SHOP-1 opens Depots' item.
+    const refused = await rename(ada, 'depots', 'SHOP');
+    expect([refused.status, refused.body['details']]).toEqual([409, { code: 'SHOP', ends: 2 }]);
+    const taken = await send(ada, 'PUT', '/api/v1/workspaces/depots/code', { code: 'SHOP', release: true });
+    expect(taken.body).toEqual({ slug: 'depots', code: 'SHOP', from: 'DEPO', changed: true, ended: 2 });
+    expect((await findItem(t.ctx, ada.principal, 'SHOP-1')).item.title).toBe('Count the crates');
+    expect((await findItem(t.ctx, ada.principal, 'STORE-1')).item.title).toBe('Stock the shelves');
+    await expect(findItem(t.ctx, ada.principal, 'SHOP-2')).rejects.toThrow();
+    // DEPO-1 still opens the crates, under the code they carry now.
+    expect((await findItem(t.ctx, ada.principal, 'DEPO-1')).item.key).toBe('SHOP-1');
+    expect((await t.ctx.db.query<{ details: unknown }>("select details from audit where what = 'workspace.code' order by at")).map((r) => r.details)).toEqual([{ from: 'DEPO', to: 'YARD' }, { from: 'SHOP', to: 'STORE' }, { from: 'DEPO', to: 'SHOP', ended: 2 }]);
+  });
+
+  test("a space with a registry grows its registry's prefix plus W for its work", async () => {
+    const { t, ada, send } = await world();
+    expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Mill' })).status).toBe(201);
+    expect((await send(ada, 'POST', '/api/v1/workspaces/mill/registries', { prefix: 'GRAIN', name: 'Rules' })).status).toBe(201);
+    expect((await send(ada, 'POST', '/api/v1/workspaces/mill/documents', { yaml: KIND.replace(/Shop work/g, 'Mill work') })).status).toBe(201);
+    expect((await put(t.ctx, ada.principal, { kind: 'mill/mill-work', title: 'Grind the wheat' }, 'm1')).key).toBe('GRAINW-1');
   });
 
   test('an item becomes another kind of its space and keeps its key', async () => {

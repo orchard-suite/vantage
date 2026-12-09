@@ -5,7 +5,9 @@
  * keeps a series of its own only while it mirrors a tracker, whose tickets
  * bring their own numbers, or until its items move to their space's code
  * (`rekey.ts`). A code a series no longer carries is retired: it still
- * finds every item it named, and nothing else ever takes it.
+ * finds every item it named. A retired code that never named an item is
+ * free, and one that did is taken again only by a rename that confirms
+ * it, which ends its old keys (`code-rename.ts`).
  */
 import { PREFIX_PATTERN } from '@vantage/model';
 import type { Db } from '../db/db.ts';
@@ -87,11 +89,31 @@ export function teamCodes(name: string): string[] {
   return [...new Set(out.filter((c) => PREFIX_PATTERN.test(c)))];
 }
 
-/** What holds a code in the organization: a registry, a series now, or nothing since a series gave it up; undefined when it is free. */
+/** What holds a code in the organization: a registry, a series now, or old keys a series gave up; undefined when it is free. */
 export async function codeTaken(db: Db, orgId: string, code: string): Promise<'registry' | 'code' | 'retired' | undefined> {
   if (await maybe(db, 'select 1 as x from decision_registries where org_id = $1 and prefix = $2', [orgId, code])) return 'registry';
   const c = await maybe<{ retired_at: Date | null }>(db, 'select retired_at from key_codes where org_id = $1 and code = $2', [orgId, code]);
-  return c ? (c.retired_at ? 'retired' : 'code') : undefined;
+  if (!c) return undefined;
+  if (!c.retired_at) return 'code';
+  return (await keysUnder(db, orgId, code)) ? 'retired' : undefined;
+}
+
+/** How many keys items held under a code: the keys taking a retired code again would end. */
+export async function keysUnder(db: Db, orgId: string, code: string): Promise<number> {
+  return Number((await db.query<{ n: number }>("select count(*)::int as n from item_keys where org_id = $1 and key like $2 || '-%'", [orgId, code]))[0]!.n);
+}
+
+/**
+ * Puts a retired code back in the pool before a series takes it: its row
+ * goes, and so does every old key it still finds, which then names the
+ * new series' item, or none. Answers how many keys it ended. The caller
+ * holds the transaction, and has checked the code is retired and that
+ * ending its keys was asked for.
+ */
+export async function freeRetired(tx: Db, orgId: string, code: string): Promise<number> {
+  const gone = await tx.query<{ n: number }>("with gone as (delete from item_keys where org_id = $1 and key like $2 || '-%' returning 1) select count(*)::int as n from gone", [orgId, code]);
+  await tx.query('delete from key_codes where org_id = $1 and code = $2 and retired_at is not null', [orgId, code]);
+  return Number(gone[0]!.n);
 }
 
 /** A code as a person may set one, or a 400 that says what it must be. */
@@ -119,21 +141,28 @@ export interface SpaceRow {
   readonly series_id: string | null;
 }
 
-/** The codes a space may grow, by what it is: a person's from their sign-in name, any other from its own. */
-export async function grownCodes(db: Db, ws: Pick<SpaceRow, 'kind' | 'name' | 'slug' | 'owner_user_id'>): Promise<string[]> {
+/**
+ * The codes a space may grow, by what it is: a person's from their sign-in
+ * name, any other from its own. A team space with a registry of records
+ * tries its registry's prefix plus W first, so its work reads beside its
+ * records (`SHOP-2001`, `SHOPW-12`).
+ */
+export async function grownCodes(db: Db, ws: Pick<SpaceRow, 'id' | 'kind' | 'name' | 'slug' | 'owner_user_id'>): Promise<string[]> {
   if (ws.kind === 'personal' && ws.owner_user_id) {
     const u = await maybe<{ display_name: string | null; email: string | null }>(db, 'select display_name, email from users where id = $1', [ws.owner_user_id]);
     const named = personCodes(u?.display_name ?? '');
     return named.length ? named : personCodes((u?.email ?? ws.slug).split('@')[0]!.replace(/[._-]+/g, ' '));
   }
+  const records = (await db.query<{ prefix: string }>('select prefix from decision_registries where workspace_id = $1 order by created_at, id', [ws.id])).map((r) => `${r.prefix}W`).filter((c) => c.length <= CODE_MAX);
   const grown = teamCodes(ws.name);
-  return grown.length ? grown : teamCodes(ws.slug.replace(/-/g, ' '));
+  return [...new Set([...records, ...(grown.length ? grown : teamCodes(ws.slug.replace(/-/g, ' ')))])];
 }
 
 /** A new series under a code, in the caller's transaction. */
 export async function makeSeries(tx: Db, orgId: string, workspaceId: string, code: string, kindId: string | null = null): Promise<string> {
   const id = randomId();
   await tx.query('insert into key_series (id, org_id, workspace_id) values ($1, $2, $3)', [id, orgId, workspaceId]);
+  await freeRetired(tx, orgId, code);
   await tx.query('insert into key_codes (org_id, code, series_id, home_id, kind_id) values ($1, $2, $3, $3, $4)', [orgId, code, id, kindId]);
   return id;
 }

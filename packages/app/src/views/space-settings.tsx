@@ -13,7 +13,7 @@ import { Icon } from '../kit/icon.tsx';
 import { PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
-import { CallButton, CallForm, Note, Row, Sec, useCall } from '../kit/settings.tsx';
+import { CallButton, CallForm, Note, Row, Sec, useCall, type Again } from '../kit/settings.tsx';
 import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
 
 type Space = ViewOf<'space-settings'>;
@@ -23,16 +23,18 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** A field's value, or null for an empty one: a picker's first choice that names none. */
 const orNull = (v: FormDataEntryValue | null): string | null => (typeof v === 'string' && v !== '' ? v : null);
 const numOf = (v: FormDataEntryValue | null): number | null => (typeof v === 'string' && v !== '' ? Number(v) : null);
+/** A code that named items once is taken again only on the reader's yes, which ends its old keys (VAN-3144). */
+const takeRetired: Again = (r, body) => (r.status === 409 && typeof r.details?.['ends'] === 'number' ? { body: { ...(body as Record<string, unknown>), release: true } } : undefined);
 
 /** A row whose control is a one-field form, sent as JSON. */
-function FormRow({ label, small, method, url, body, confirm, button = 'Save', children }: { readonly label: string; readonly small: ReactNode; readonly method: string; readonly url: string; readonly body: (f: FormData) => unknown; readonly confirm?: string; readonly button?: string; readonly children: ReactNode }) {
+function FormRow({ label, small, method, url, body, confirm, again, button = 'Save', children }: { readonly label: string; readonly small: ReactNode; readonly method: string; readonly url: string; readonly body: (f: FormData) => unknown; readonly confirm?: string; readonly again?: Again; readonly button?: string; readonly children: ReactNode }) {
   return (
     <div className="st-row">
       <div className="st-lab">
         <b>{label}</b>
         <small>{small}</small>
       </div>
-      <CallForm method={method} url={url} body={body} button={button} {...(confirm ? { confirm } : {})}>
+      <CallForm method={method} url={url} body={body} button={button} {...(confirm ? { confirm } : {})} {...(again ? { again } : {})}>
         {children}
       </CallForm>
     </div>
@@ -193,7 +195,7 @@ function General({ m }: { readonly m: Space }) {
         </Row>
       )}
       {g.code?.edit ? (
-        <FormRow label="Key code" small={`Every item here is ${g.code.code} and a number. A new code renames them all at once, and each old key still opens its item.`} method="PUT" url={`${api}/code`} button="Rename" confirm={`Rename every ${g.code.code} key in ${g.name}?`} body={(f) => ({ code: f.get('code') })}>
+        <FormRow label="Key code" small={`Every item here is ${g.code.code} and a number. A new code renames them all at once, and each old key still opens its item.`} method="PUT" url={`${api}/code`} button="Rename" confirm={`Rename every ${g.code.code} key in ${g.name}?`} again={takeRetired} body={(f) => ({ code: f.get('code') })}>
           <label className="sr-only" htmlFor="sp-code">
             Key code
           </label>

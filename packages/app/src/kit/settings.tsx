@@ -4,7 +4,7 @@
  * admin, with the open page's own sections under its line.
  */
 import { Fragment, useState, type ReactNode } from 'react';
-import { send } from '../lib/api.ts';
+import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -153,14 +153,33 @@ export type Then = { readonly say: string } | { readonly go: string };
  * `confirm` when it has one. A refusal shows in the toast in the hub's
  * own words; `busy` holds while it runs.
  */
-export function useCall(): { readonly busy: boolean; readonly call: (method: string, url: string, body?: unknown, o?: { readonly confirm?: string; readonly then?: Then }) => Promise<boolean> } {
+/**
+ * A refusal the reader may override: the hub's words to confirm, and the
+ * body that sends the call again with their yes.
+ */
+export type Again = (refused: Refused, body: unknown) => { readonly body: unknown } | undefined;
+
+interface CallOptions {
+  readonly confirm?: string;
+  readonly then?: Then;
+  readonly again?: Again;
+}
+
+export function useCall(): { readonly busy: boolean; readonly call: (method: string, url: string, body?: unknown, o?: CallOptions) => Promise<boolean> } {
   const { say, refresh } = useActs();
   const [busy, setBusy] = useState(false);
-  const call = async (method: string, url: string, body?: unknown, o: { readonly confirm?: string; readonly then?: Then } = {}): Promise<boolean> => {
+  const call = async (method: string, url: string, body?: unknown, o: CallOptions = {}): Promise<boolean> => {
     if (o.confirm && !window.confirm(o.confirm)) return false;
     setBusy(true);
     try {
-      await send(method, url, body);
+      try {
+        await send(method, url, body);
+      } catch (e) {
+        const retry = e instanceof Refused && o.again ? o.again(e, body) : undefined;
+        if (!retry) throw e;
+        if (!window.confirm((e as Refused).message)) return false;
+        await send(method, url, retry.body);
+      }
       const t = o.then;
       if (t && 'say' in t) say(t.say);
       else if (t) navigate(t.go);
@@ -191,14 +210,14 @@ export function CallButton({ label, method, url, body, confirm, then, primary, d
  * call's body by `body`, sent when it submits. Its fields start from the
  * page's values, so a fresh read after the call shows what the hub kept.
  */
-export function CallForm({ method, url, body, confirm, button, className, children }: { readonly method: string; readonly url: string; readonly body: (f: FormData) => unknown; readonly confirm?: string; readonly button: string; readonly className?: string; readonly children: ReactNode }) {
+export function CallForm({ method, url, body, confirm, again, button, className, children }: { readonly method: string; readonly url: string; readonly body: (f: FormData) => unknown; readonly confirm?: string; readonly again?: Again; readonly button: string; readonly className?: string; readonly children: ReactNode }) {
   const { busy, call } = useCall();
   return (
     <form
       className={className ?? 'st-ctl'}
       onSubmit={(e) => {
         e.preventDefault();
-        void call(method, url, body(new FormData(e.currentTarget)), confirm ? { confirm } : {});
+        void call(method, url, body(new FormData(e.currentTarget)), { ...(confirm ? { confirm } : {}), ...(again ? { again } : {}) });
       }}
     >
       {children}

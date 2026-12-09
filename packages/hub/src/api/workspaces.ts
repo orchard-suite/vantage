@@ -132,11 +132,11 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json(await transferOwner(ctx, p, who(p), c.req.param('workspace'), input.owner));
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/code', summary: "Rename a team workspace's key code (VAN-3144): every key in it follows, and each key an item held still finds it. Its owner and org admins only. 409 for a code other work or a registry holds, or one that named items once; a personal space and a space that mirrors a tracker keep theirs", tag: 'workspaces', params: ['workspace'], body: { code: '2 to 12 letters and digits, starting with a letter' }, auth: 'author', responses: { '200': 'slug, code, from, changed' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/code', summary: "Rename a team workspace's key code (VAN-3144): every key in it follows, and each key an item held still finds it. Its owner and org admins only. 409 for a code other work or a registry holds. A retired code that never named an item is free; one that did answers 409 with details.ends, the old keys taking it would end, until release is true. A personal space and a space that mirrors a tracker keep theirs", tag: 'workspaces', params: ['workspace'], body: { code: '2 to 12 letters and digits, starting with a letter', release: 'true to take a retired code that named items, ending its old keys' }, auth: 'author', responses: { '200': 'slug, code, from, changed, and ended when old keys ended' } });
   app.put('/workspaces/:workspace/code', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ code: z.string().trim().min(1).max(40) }).strict());
-    return c.json(await renameCode(ctx, p, who(p), c.req.param('workspace'), input.code));
+    const input = await body(c, z.object({ code: z.string().trim().min(1).max(40), release: z.boolean().optional() }).strict());
+    return c.json(await renameCode(ctx, p, who(p), c.req.param('workspace'), input.code, input.release === true));
   });
 
   reg.add({ method: 'get', path: '/workspaces/:workspace/notifications', summary: 'Notifications sent for this workspace, newest first, with delivery outcomes', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });

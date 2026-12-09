@@ -2573,7 +2573,8 @@ says it.
   once a kind's prefix (`SW`) still names that kind.
 - A new space grows its code from its name: the first letters of one
   word (`Depot` is `DEPO`), or the initials of several (`Systems
-  Engineering` is `SE`), longer when that one is taken. A person's own
+  Engineering` is `SE`), longer when that one is taken. A space with a
+  registry of records first tries the registry's prefix plus W. A person's own
   space grows it from their sign-in name, and keeps it. A space that
   mirrors a tracker takes the tracker's project key, so a ticket keeps
   its key.
@@ -2582,9 +2583,18 @@ says it.
   `{"code": "STORE"}`. Every key in the space follows at once (`SHOP-2`
   becomes `STORE-2`), and the next item takes the new code. The code is
   2 to 12 letters and digits, starting with a letter. The hub refuses a
-  code other work in the organization holds, a registry's prefix, and a
-  code another space gave up; a space may take back one it gave up
-  itself. A person's space and a live mirror keep theirs.
+  code other work in the organization holds and a registry's prefix. A
+  person's space and a live mirror keep theirs.
+- A space with a registry of records holds two codes, since a record's
+  number carries its category digit: its records take the registry's
+  prefix (`SHOP-2001`), and its work takes the prefix plus W
+  (`SHOPW-12`).
+- A code a space gave up is retired. One that never named an item is
+  free to anyone. One that did can be taken again, as YouTrack allows:
+  the rename answers 409 with `details.ends`, the old keys it would end,
+  and goes through with `"release": true`. Those old keys then open the
+  new space's item with that key, or none; ask the person first. A space
+  takes back a code it gave up itself with no such cost.
 - Every key an item ever held still finds it: in a read, the API, the
   item's page (which sends the browser to the key it has now), a query's
   `key:`, a link in text, a commit, and a search for the key it has now,
