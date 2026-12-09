@@ -119,8 +119,12 @@ and files stay with the child's own readers.
   names the measure, the attestations, the owner's own work beside the
   children, the items toward it, and says so when the shares under one
   parent (its owner's `own` share among them) or the owner's review
-  weights for the year do not sum to 100. A share or a weight that
-  misses is never refused.
+  weights for the year do not sum to 100. Weights that sum to 100 never
+  warn. Goals with no weight are one fact, said once where the sum is:
+  `2 goals have no weight` in the header of a person's goals, `1 goal
+  under GOAL-3 has no weight` on GOAL-3's line. A list of goals says
+  each sum once, never again on every goal's line. A share or a weight
+  that misses is never refused.
 - `vantage_read GOAL-3#measure` opens with both parts now and their
   history (attributed + attested at each change in the goal's tree, on
   today's tree and shares), then lists each measure and attestation,

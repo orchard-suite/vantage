@@ -121,6 +121,8 @@ export interface GoalView {
   readonly toward: TowardView;
   /** The shares under its parents, and its owner's review weights for its year, where they do not sum to 100, in words (VAN-3108). */
   readonly weights?: string;
+  /** The shares under this goal alone, where they do not sum to 100 or some have none, in words: what a list says on this goal's line, and nowhere else (VANW-907). */
+  readonly shares?: string;
   /** Its category, when its kind lists categories and this is not one of them (VAN-3108). */
   readonly category?: string;
   readonly period?: { readonly start: string; readonly end: string };
@@ -141,14 +143,16 @@ export function yearOf(labels: Readonly<Record<string, LabelValue>>): number | u
   return p ? Number(p.end.slice(0, 4)) : undefined;
 }
 
-/** Shares or weights against 100: a warning in words, or undefined when they sum to 100 or none is set. */
-export function weightsText(weights: readonly (number | undefined)[], among: string): string | undefined {
+/** Shares or weights against 100, in words: their sum when it is not 100, and how many goals have none; undefined when they sum to 100 and every one is set, or none is. */
+export function weightsText(weights: readonly (number | undefined)[], among: string, under = ''): string | undefined {
   const set = weights.filter((w): w is number => w !== undefined);
+  const unset = weights.length - set.length;
+  // Goals with no weight are one fact, said once beside the sum (VANW-907).
+  const none = unset ? `${unset} goal${unset === 1 ? '' : 's'}${under} ha${unset === 1 ? 's' : 've'} no weight` : undefined;
   if (!set.length) return undefined;
   const sum = Math.round(set.reduce((s, w) => s + w, 0) * 100) / 100;
-  const unset = weights.length - set.length;
-  if (sum === 100 && !unset) return undefined;
-  return `${among} sum to ${sum}, not 100${unset ? `; ${unset} ha${unset === 1 ? 's' : 've'} no weight` : ''}`;
+  if (sum === 100) return none;
+  return `${among} sum to ${sum}, not 100${none ? `; ${none}` : ''}`;
 }
 
 /** The share done of what links toward a goal. */
@@ -269,8 +273,10 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Pr
   };
   const measures = count('measured');
   const attests = count('attested');
-  const weights = [...(await weightChecks(db, item)), ...(kids.length && hasOwnSlot(own) && own.weight !== undefined ? [{ weights: [own.weight, ...children.map((c) => c.share)], among: `the shares under ${item.key}, its owner's own work among them` }] : [])]
-    .map((s) => weightsText(s.weights, s.among))
+  const under = kids.length ? [{ weights: [...(hasOwnSlot(own) && own.weight !== undefined ? [own.weight] : []), ...children.map((c) => c.share)], among: `the shares under ${item.key}${hasOwnSlot(own) && own.weight !== undefined ? ", its owner's own work among them" : ''}`, under: ` under ${item.key}` }] : [];
+  const shares = under.map((s) => weightsText(s.weights, s.among, s.under)).find((x) => !!x);
+  const weights = [...(await weightChecks(db, item)).map((s) => ({ ...s, under: '' })), ...under]
+    .map((s) => weightsText(s.weights, s.among, s.under))
     .filter((x): x is string => !!x)
     .join('; ') || undefined;
   const parents = await parentsOf(db, item);
@@ -299,6 +305,7 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Pr
     parents,
     toward,
     ...(weights ? { weights } : {}),
+    ...(shares ? { shares } : {}),
     ...(category ? { category } : {}),
     ...(period ? { period } : {}),
   };
@@ -367,8 +374,8 @@ export function partsText(g: Pick<GoalView, 'progress' | 'attributed' | 'atteste
   return `${pct(g.progress)} (${by}, ${pct(g.attested)} attested)`;
 }
 
-/** A goal in one line, for its text and its outline. */
-export function goalText(g: GoalView): string {
+/** A goal in one line, for its text and its outline; on a line of a list, only the shares under it, since the list says the rest once (VANW-907). */
+export function goalText(g: GoalView, inList = false): string {
   const m = g.measure;
   const parts: string[] = [partsText(g)];
   if (m.target !== undefined) parts.push(`${m.current !== undefined ? valueText(m.current, m.unit) : 'no value yet'} toward ${valueText(m.target, m.unit)} from ${valueText(m.baseline ?? 0, m.unit)}${m.readings ? `, ${m.readings} measure${m.readings === 1 ? '' : 's'}, last ${m.last!.slice(0, 10)}` : ''}${m.how === 'source' ? `, read from ${m.reads ?? 'no source named'}` : ''}`);
@@ -376,7 +383,8 @@ export function goalText(g: GoalView): string {
   if (g.children.total) parts.push(`${g.children.total} child goal${g.children.total === 1 ? '' : 's'}${g.own ? `, its owner's own work ${g.own.progress !== undefined ? pct(g.own.progress) : 'not measured yet'}${g.own.share !== undefined ? ` at a share of ${g.own.share}` : ''}` : ''}${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} rolled up by share` : ''}`);
   if (g.toward.total) parts.push(`${g.toward.total} item${g.toward.total === 1 ? '' : 's'} toward it, ${g.toward.done} done`);
   if (g.parents.length) parts.push(`part of ${g.parents.map((x) => `${x.key}${x.share !== undefined ? ` (share ${x.share})` : ''}`).join(', ')}`);
-  if (g.weights) parts.push(`weights: ${g.weights}`);
+  const weights = inList ? g.shares : g.weights;
+  if (weights) parts.push(`weights: ${weights}`);
   if (g.category) parts.push(g.category);
   return parts.join('; ');
 }

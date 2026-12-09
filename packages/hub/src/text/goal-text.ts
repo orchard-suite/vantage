@@ -63,7 +63,7 @@ export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: st
   if (v.person) return personText(v.person, v.workspace, v.years);
   if (!v.kinds.length) return `${v.workspace} keeps no kind built on base: goal, so it has no goals; a kind block with base: goal makes one (guide#goals)`;
   const line = (g: GoalRow, depth: number): string[] => [
-    `${'  '.repeat(depth + 1)}${g.key}  ${g.state}  ${g.title}${g.weight !== undefined ? `  weight ${g.weight}` : ''}${g.owner ? `  owner ${g.owner}` : ''}  ${goalText(g.goal)}`,
+    `${'  '.repeat(depth + 1)}${g.key}  ${g.state}  ${g.title}${g.weight !== undefined ? `  weight ${g.weight}` : ''}${g.owner ? `  owner ${g.owner}` : ''}  ${goalText(g.goal, true)}`,
     ...g.children.flatMap((c) => line(c, depth + 1)),
   ];
   const kinds = v.kinds.map((k) => `${k.name} (${listAddress(k.address)})`).join(', ');
@@ -78,7 +78,7 @@ export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: st
 
 /** A person's goals for a year in text (VAN-3108): Department, Personal, then the dropped, with their review weights summed. */
 function personText(v: PersonGoals, workspace: string, years: readonly number[]): string {
-  const line = (g: PersonGoalRow): string => `  ${g.key}  ${g.state}  ${g.title}  in ${g.workspace}${g.weight !== undefined ? `  weight ${g.weight}` : '  no weight'}  ${goalText(g.goal)}`;
+  const line = (g: PersonGoalRow): string => `  ${g.key}  ${g.state}  ${g.title}  in ${g.workspace}${g.weight !== undefined ? `  weight ${g.weight}` : '  no weight'}  ${goalText(g.goal, true)}`;
   const group = (label: string, rows: readonly PersonGoalRow[]): string[] => [`${label} (${rows.length})${rows.length ? ':' : ': none'}`, ...rows.map(line)];
   return [
     `${v.readOnly ? `${v.person.name}'s goals` : 'my goals'} for ${v.year}, in every workspace: review weights ${v.weight} of 100${v.weights ? ` (${v.weights})` : ''}; ${reviewsText(v.reviews)}${v.readOnly ? '; you read them as their manager and change nothing' : ''}`,
