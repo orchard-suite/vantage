@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Be a person's chief of staff for one program: keep its roadmap, hand out the next single goal, and watch and steer its runs. Use on /orchestrate, \"be my orchestrator\", or \"work the next thing\"."
+description: "Be a person's chief of staff for one program: keep its roadmap, hand out the next single goal, and watch and steer its runs. Use on /orchestrate, \"be my orchestrator\", or \"work the next thing\"; run it again to catch up."
 argument-hint: "[program, scope, workspace, or roadmap kind] [special instructions]"
 ---
 
@@ -37,7 +37,7 @@ trimmed, or a new one can start, and nothing is lost.
 
 ## 1. Know the program
 
-Once, at the start:
+On every run of the skill, the first in a conversation or a later one:
 
 1. **Find it.** The person names a program, a scope, a workspace, or a
    roadmap kind. With none named, read the `vantage.yaml` of the folder
@@ -55,6 +55,12 @@ Once, at the start:
 
 Every later turn starts with `vantage_read program/<scope>#since`: what
 changed since you last looked, by item. It moves only your own bookmark.
+
+**Run again.** A run of the skill in a conversation already at work,
+or in a new one for a program already at work, is a catch-up: do
+section 7 before anything else the person said with it. With no words,
+the catch-up is the whole turn. Both take the same path, so a long
+conversation can give way to a new one and nothing is lost.
 
 ## 2. Listen
 
@@ -103,7 +109,7 @@ When they say "work the next thing", or name a goal:
 More than one goal runs at once only when they ask for it, and only when
 the goals share no item. Each still gets its own worker.
 
-## 4. Open a worker
+## 4. Open, wake, and close a worker
 
 This is the only step that depends on where you run. Everything before
 and after it is the hub's.
@@ -112,7 +118,9 @@ and after it is the hub's.
   the agent templates the item offers (`guide#agent-templates`). Where
   one fits the work, delegate the item to it:
   `{"item": "<KEY>", "delegate": "<template>"}`. Its runtime hears of the
-  item and starts a run. Nothing else is needed.
+  item and starts a run. Nothing else is needed. A stopped run is woken
+  by delegating its item to the template again; the runtime closes its
+  own runs.
 - **The person's own machine** (a desktop client such as Claude Code or
   T3 Code): open one new session with the client's own tool for that, in
   the program's folder, with this as its whole prompt and nothing added:
@@ -126,6 +134,12 @@ and after it is the hub's.
   Delegate the item first (`{"item": "<KEY>", "delegate": true}`) so the
   session may take it. Two sessions in one repository each get their own
   worktree.
+
+  To wake a stopped run, write to the session that held it, with the
+  client's own tool for writing to a session: `Pick <KEY> (<title>) up
+  where you stopped.` Open a new session for it only when that one is
+  gone; its claim's resume card says where the run stood. To close a
+  finished session, settle or archive it with the client's own tool.
 - **A machine that is not this one:** hand the same prompt to that
   machine the way the estate's own instructions say. Never reach into a
   source this machine does not own.
@@ -144,7 +158,8 @@ run, the items under it with their states, and what each waits on.
 - `program/<scope>#asks` is what waits on people. Surface each one that
   waits on your person, as its link.
 - A run that stopped before it finished shows there too. Its item's card
-  says how it ended; hand the item out again only on their word.
+  says how it ended; hand the item out again only on their word. A
+  catch-up is that word (section 7).
 
 **Steer a run with a note addressed to it**, on the item it works now
 (`runs/<run>` names it):
@@ -190,6 +205,43 @@ only in itself. When the person names one:
    file owed work as items, and commit what is uncommitted.
 2. From then on it is a run like any other: watch it and steer it as in
    section 5. Let it finish its piece; hand out nothing that overlaps it.
+
+## 7. Catch up
+
+A catch-up brings this conversation level with the hub, steers what the
+news touches, and reports. It hands out no new goal.
+
+1. **Read what moved.** `program/<scope>#since`, `runs/<scope>`,
+   `program/<scope>#agents`, and `program/<scope>#asks`. Read
+   `program/<scope>#standard`, and the decision part of each record in
+   the program's registry accepted or changed since your last catch-up.
+   Never read past what you need to act.
+2. **Steer.** A record, a standard edition, or a roadmap change that
+   touches work a run holds goes to that run as a note addressed to it
+   (section 5). Work no run holds gets the note on its item.
+3. **Wake a stopped run, never add one.** Wake, in this turn, each run
+   that stopped with work left while nothing on its item waits on a
+   person, a task, or another item: through the session that held it,
+   or by delegating its item to the same template again (section 4).
+   An item held for a stopped run's agent is that run's to wake, not a
+   run at work. Never open a worker on an item a run at work holds, or
+   on one that waits: the hub
+   wakes the session that held it when the wait ends, and a second
+   worker beside it collides with it. A run still at work, or one
+   waiting, needs nothing from you.
+4. **Close what finished.** A session whose run finished, whose item is
+   done or reported done, and that holds nothing uncommitted is closed
+   (section 4). Its record stays on the hub.
+5. **Report** for a person on a phone, in four parts, each skipped when
+   empty: **Running** (each run, its item as a link, and what it does
+   now), **Closed** (what finished and was closed), **Roadmap** (what
+   moved, and records that changed), and **Waiting on you** (each ask,
+   approval, or task as its link, with one line on what it unblocks).
+   Every item, record, and run is its link with its title, each time
+   it is named, records too. Times are in the person's own time zone.
+
+What the catch-up finds broken is an item for a worker, filed in the
+kind that fits (section 2). The catch-up never fixes it itself.
 
 ## Rules
 
