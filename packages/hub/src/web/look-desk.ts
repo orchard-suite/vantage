@@ -121,7 +121,7 @@ export const DESK_CSS = `
 .dq-told>summary>span{margin-left:auto;font-variant-numeric:tabular-nums}
 .dq-told ul{list-style:none;margin:6px 0 4px;padding:0;display:flex;flex-direction:column;gap:10px}
 .dq-told li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
-.dq-told-t{color:var(--ink2);overflow-wrap:anywhere}.dq-told-w{grid-column:1;overflow-wrap:anywhere}.dq-told time{grid-column:2;grid-row:1}
+.dq-told-t{color:var(--ink2);overflow-wrap:anywhere}.dq-told-w{grid-column:1;overflow-wrap:anywhere}.dq-told time{grid-column:2;grid-row:1}.dq-told li>.ib{grid-column:2;grid-row:2;justify-self:end}
 .dq-snoozed li{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}.dq-snoozed .dq-told-w{grid-column:2}.dq-snoozed li>.btn{grid-column:3;grid-row:1/span 2}
 .sg-end{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:var(--fs-s);line-height:1.45}
 .sg-end>span{color:var(--ink2)}.sg-end>svg{flex:none;margin-top:2px}

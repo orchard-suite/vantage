@@ -43,7 +43,7 @@ export function EndLine({ e }: { readonly e: Ends }) {
 }
 
 /** What Ask says it does, beside the acts. */
-export const ASK_SAYS = 'Opens Sprout with this card in the conversation. Asking moves nothing and wakes nothing.';
+export const ASK_SAYS = "Puts this card in Sprout's open conversation, for you to ask about. Asking moves nothing and wakes nothing.";
 
 /** What each act will cause, said before it is pressed, and each move the reader may expect and may not make. */
 export function Effects({ acts, closed, ask, step }: { readonly acts: readonly Act[]; readonly closed: Ends['closed']; readonly ask: boolean; readonly step?: string | undefined }) {

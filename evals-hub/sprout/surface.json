@@ -1,10 +1,10 @@
 {
   "kernel": {
-    "member": "9897bf96b118b1df",
-    "admin": "ca98f159b58f71a5",
-    "outside": "a1cd17af65022a1a",
-    "standing": "cd757174c18d463d",
-    "chief": "8bc8175a98878791"
+    "member": "7a812ee5962ad4c7",
+    "admin": "141fc87c6a1cdc4a",
+    "outside": "1305b498a564932a",
+    "standing": "cd9b208e688c85e0",
+    "chief": "35b3700bdac54b90"
   },
   "claudeCode": [
     "AskUserQuestion",
@@ -80,6 +80,7 @@
   "sprout": {
     "html_render": "d13635f6623293c2",
     "request_secret": "a9f23ac1b52e9cf5",
-    "send_to_user": "e4e0da41e6fc4f25"
+    "send_to_user": "e4e0da41e6fc4f25",
+    "show_on_page": "d64434f1de4c73fc"
   }
 }

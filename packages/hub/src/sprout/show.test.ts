@@ -14,10 +14,10 @@ async function connect(admin: boolean): Promise<Client> {
 
 const idOf = (name: string): string => `mcp__${SPROUT_SERVER}__${name}`;
 
-test('every conversation can show the person words and a page; only an org admin\'s can ask for a secret', async () => {
+test('every conversation can show the person words, a page, and a spot on their own page; only an org admin\'s can ask for a secret', async () => {
   const person = await connect(false);
   const names = (await person.listTools()).tools.map((t) => t.name);
-  expect(names.map(idOf).sort()).toEqual([SHOW_TOOLS.page, SHOW_TOOLS.message].sort());
+  expect(names.map(idOf).sort()).toEqual([SHOW_TOOLS.page, SHOW_TOOLS.message, SHOW_TOOLS.act].sort());
   expect((await (await connect(true)).listTools()).tools.map((t) => t.name)).toContain(SECRET_TOOL);
 
   const sent = await person.callTool({ name: 'send_to_user', arguments: { message: 'Reading the till first.' } });
@@ -27,4 +27,7 @@ test('every conversation can show the person words and a page; only an org admin
   // A page past its limit is refused, so the conversation never carries it.
   const big = await person.callTool({ name: 'html_render', arguments: { html: 'x'.repeat(SHOW_LIMITS.page + 1), title: 'Too big' } });
   expect(big.isError).toBe(true);
+  const marked = await person.callTool({ name: 'show_on_page', arguments: { act: 'mark', target: 'berth four' } });
+  expect(marked.content).toEqual([{ type: 'text', text: 'Asked the page to mark "berth four". It does when the page offers it.' }]);
+  expect((await person.callTool({ name: 'show_on_page', arguments: { act: 'delete', target: 'HAR-12' } })).isError).toBe(true);
 });

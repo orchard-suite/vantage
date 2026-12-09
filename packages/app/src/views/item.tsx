@@ -370,7 +370,7 @@ function Group({ id, title, rows, open }: { readonly id: string; readonly title:
 /** A fold at the foot: its title and count, opened to read. */
 function Fold({ id, title, n, children }: { readonly id: string; readonly title: string; readonly n?: number; readonly children: ReactNode }) {
   return (
-    <details className="it-fold" id={id}>
+    <details className="it-fold" id={id} data-sprout-panel={title}>
       <summary>
         <Icon name="chevron" size={12} />
         <b>{title}</b>

@@ -24,6 +24,7 @@ import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
+import { declare } from './frame/page-sprout.ts';
 import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
@@ -323,7 +324,7 @@ export function App() {
             </div>
           ) : null}
         </div>
-        {docks ? <SproutDock configured={frame.sprout.configured} page={model && drawn ? { href: drawn, title: model.title } : undefined} /> : null}
+        {docks ? <SproutDock configured={frame.sprout.configured} page={model && drawn ? { href: drawn, title: model.title, decl: declare(model.view, model.title) } : undefined} /> : null}
       </div>
       <TabBar on={here} inSpace={open !== undefined && !here} badges={frame.shell.badges} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />
