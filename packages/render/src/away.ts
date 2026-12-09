@@ -8,7 +8,7 @@
  * as a plain link; a folder leaves it for the hub to check.
  */
 import { computeVisible, figureOf, layoutView } from '@vantage/layout';
-import { splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
+import { elsewhereDocument, splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
 import type { Resources } from './hrefs.ts';
 import { renderSvg } from './render-svg.ts';
 import type { ThemeName } from './theme.ts';
@@ -29,14 +29,17 @@ export interface AwaySource {
 
 export { splitAway, type AwayRef };
 
-/** The viewer's address of another document, opened on a view and a box or heading in it. */
+/** The viewer's address of another document, opened on a view and a box or heading in it; one of another workspace (`workspace/document`) is reached from the workspace above. */
 export function awayHref(document: string, view?: string, target?: string): string {
   const at = view === undefined ? '' : `#${encodeURIComponent(view)}${target ? `/${encodeURIComponent(target)}` : ''}`;
-  return `${encodeURIComponent(document)}${at}`;
+  const path = elsewhereDocument(document) ? `../${document.split('/').map(encodeURIComponent).join('/')}` : encodeURIComponent(document);
+  return `${path}${at}`;
 }
 
 /** A box of another document as a page shows it: its name, its description, and the first picture that draws it. */
 export function awayBox(away: AwaySource, document: string, id: string): { name: string; description?: string; href: string } | undefined {
+  // What another workspace holds is only linked, never shown (VANW-910).
+  if (elsewhereDocument(document)) return undefined;
   const model = away.model(document);
   const node = model?.nodes.get(id);
   if (!model || !node) return undefined;
@@ -51,6 +54,7 @@ export function awayView(away: AwaySource, document: string, id: string): Resolv
 
 /** A picture view of another document drawn on its own, as a page or a slide embeds it. */
 export function awayPicture(away: AwaySource, document: string, id: string, theme: ThemeName): { svg: string; w: number; h: number } | undefined {
+  if (elsewhereDocument(document)) return undefined;
   const model = away.model(document);
   const view = model?.views.find((v) => v.id === id);
   if (!model || !view || view.kind === 'doc' || view.kind === 'deck' || view.kind === 'roadmap') return undefined;

@@ -241,3 +241,12 @@ one version and remembers where each went, so an old link that names one
 by `?view=` opens the other document at that view. Call it the same way
 for a split already done by hand: it only records the links then. A split
 needs author in both documents.
+
+A move or a split leaves a trail. A document moved to another workspace
+takes its links with it: each page that named it as `document>view` now
+names `workspace/document>view`, and its own links to its old neighbours
+name their workspace. The answer lists each document it rewrote, and each
+reference it could not: a box, a picture, or a `beside` cannot cross a
+workspace, so fix those by hand. A deleted document's address answers
+410 with where its views went (`details.went`), when a split recorded
+them.

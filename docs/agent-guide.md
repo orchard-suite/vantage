@@ -506,8 +506,16 @@ reference: `[[map>catalog]]`, `[the seam](view:map>seam)`,
 and `![The seam](view:map>seam)` to embed its picture. A reference with no
 `>` is the page's own document.
 
+- A link (`[words](view:...)`, never a box, a picture, or `beside`) may
+  name a document of another workspace as `workspace/document`:
+  `[the runbook](view:ops/runbook>runbook)`. It opens only for someone
+  who may open that document, so the save refuses one that names a
+  document of a restricted workspace, or one a restriction narrows.
 - The save checks each one against the other document's head and refuses
-  one that points at nothing, as it does inside a document.
+  one that points at nothing, as it does inside a document. It refuses
+  only the broken references the save adds: one that was already broken
+  before it is a warning in the answer (`doc-unknown-target-before`), so
+  an old break never blocks a fix to something else.
 - A save of the other document that takes a box, a view, or a heading
   away still saves. Its answer names each page elsewhere that now points
   at nothing; fix those pages next. The page shows the reference as
@@ -1888,6 +1896,15 @@ one version and remembers where each went, so an old link that names one
 by `?view=` opens the other document at that view. Call it the same way
 for a split already done by hand: it only records the links then. A split
 needs author in both documents.
+
+A move or a split leaves a trail. A document moved to another workspace
+takes its links with it: each page that named it as `document>view` now
+names `workspace/document>view`, and its own links to its old neighbours
+name their workspace. The answer lists each document it rewrote, and each
+reference it could not: a box, a picture, or a `beside` cannot cross a
+workspace, so fix those by hand. A deleted document's address answers
+410 with where its views went (`details.went`), when a split recorded
+them.
 
 ## Journal
 

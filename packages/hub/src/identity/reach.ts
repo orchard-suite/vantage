@@ -11,7 +11,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, notFound } from '../http.ts';
-import type { Thing } from './things.ts';
+import { addressesOf, thingsById, type Thing } from './things.ts';
 
 interface PlaceRow {
   readonly id: string;
@@ -58,10 +58,25 @@ export async function closedAnswer(db: Db, workspaceId: string | null, what: str
   return new HttpError(403, `${what} exists in ${ws.name} (${ws.slug}), which you cannot open; ${ask} for access`, { exists: true, workspace: ws.slug, grantors });
 }
 
-/** The answer for a thing that was deleted: it existed, and when it went; not found while its workspace is out of service, gone, or hides it. */
+/** The answer for a thing that was deleted: it existed, and when it went; a document also says where the views and pages it held went (VANW-910), and as what still exists, a browser shows those words. Not found while its workspace is out of service, gone, or hides it. */
 export async function goneAnswer(db: Db, thing: Thing, what: string): Promise<HttpError> {
   const ws = thing.workspace_id ? await maybe<PlaceRow>(db, 'select id, slug, name, level, disabled_at, owner_user_id from workspaces where id = $1', [thing.workspace_id]) : undefined;
   if (!ws || ws.disabled_at || hiddenFrom(ws, thing.id)) return notFound(what);
   const when = thing.deleted_at ?? new Date();
-  return new HttpError(410, `${what} was deleted on ${when.toISOString().slice(0, 10)}`, { deleted: when.toISOString() });
+  const went = thing.kind === 'document' ? await wentTo(db, thing) : [];
+  const where = went.length ? `; what it held is now at ${went.slice(0, WENT_LISTED).join(', ')}${went.length > WENT_LISTED ? `, and ${went.length - WENT_LISTED} more` : ''}` : '';
+  return new HttpError(410, `${what} was deleted on ${when.toISOString().slice(0, 10)}${where}`, { deleted: when.toISOString(), ...(went.length ? { went, exists: true } : {}) });
+}
+
+const WENT_LISTED = 10;
+
+/** Where the views and pages a deleted document held are now, each as workspace/document#view, when a split sent them on; a place hidden from everyone is left out. */
+async function wentTo(db: Db, doc: Thing): Promise<string[]> {
+  const ids = (await db.query<{ thing_id: string }>("select distinct a.thing_id from thing_aliases a join things t on t.id = a.thing_id where a.org_id = $1 and a.home_id = $2 and a.kind in ('view', 'page') and t.deleted_at is null", [doc.org_id, doc.id])).map((r) => r.thing_id);
+  if (!ids.length) return [];
+  const things = await thingsById(db, doc.org_id, ids);
+  const places = await db.query<{ id: string; level: string | null; disabled_at: Date | null; slug: string }>('select id, level, disabled_at, slug from workspaces where id = any($1::text[])', [[...new Set(things.flatMap((t) => (t.workspace_id ? [t.workspace_id] : [])))]]);
+  const open = new Set(places.filter((w) => !w.disabled_at && !hiddenFrom(w)).map((w) => w.id));
+  const addresses = await addressesOf(db, doc.org_id, things.filter((t) => t.workspace_id && open.has(t.workspace_id)));
+  return [...new Set(addresses.values())].sort();
 }

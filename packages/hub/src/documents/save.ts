@@ -35,7 +35,8 @@ import { brokenLinks, indexLinks, linkedDocuments, linkingDocuments, strandedIte
 import { registerKind } from '../tracking/register.ts';
 import { indexSeams, SPINE } from '../conflicts/seams.ts';
 import { rebuildFor } from '../standards/publish.ts';
-import { checkDocument, refuseErrors } from './check.ts';
+import { checkDocument, refuseErrors, spareEarlierBreaks } from './check.ts';
+import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
 import { recordAct } from '../desk/acts.ts';
@@ -72,7 +73,7 @@ export interface SaveInput {
 }
 
 export type SaveResult =
-  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[] }
+  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[]; /** Links its pages had broken before this save, which it kept (VANW-910). */ unmended?: readonly Finding[] }
   | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[]; stranded: readonly StrandedLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
@@ -146,7 +147,9 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (doc && head && input.writer) await refuseHiddenChange(tx, input.writer, doc, head, { yaml, attachments: offered });
     // The text as it would be stored, after any merge, checked and read once on a render thread: a version with errors is never written, whichever way it came. Its reads go through this transaction.
     const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered, self: doc?.slug, together: input.together };
-    const checked = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true }, (phase) => phases.lap(phase));
+    const first = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true }, (phase) => phases.lap(phase));
+    // A link broken before this save warns; only one it adds refuses it (VANW-910).
+    const { out: checked, unmended } = await spareEarlierBreaks({ ...ctx, db: tx }, { ...scope, attachments: head?.attachments ?? [] }, first, head ? { yaml: head.yaml, imports: head.imports } : undefined);
     const facts = checked.save!;
     const attachments = keptAttachments(offered, facts.files);
     // A file the caller brings that the version would not keep is a mistake to name, never one to drop in silence.
@@ -236,7 +239,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('draw');
     const version = (await versionById(tx, id))!;
     log.info('save.version.created', { documentId: doc.id, versionId: id, parent: head?.id ?? null, merged, renderJob: jobId, binds, files: attachments.length, });
-    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded } satisfies SaveResult;
+    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded, ...(unmended.length ? { unmended } : {}) } satisfies SaveResult;
   });
 }
 

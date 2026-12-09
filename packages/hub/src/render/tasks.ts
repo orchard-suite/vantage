@@ -177,6 +177,8 @@ export interface Finding {
   readonly column?: number;
   /** What to do about it. */
   readonly hint?: string;
+  /** Each thing it names that is not there: a save refuses only those the version before did not name (VANW-910). */
+  readonly targets?: readonly string[];
 }
 
 export interface CheckOutput {

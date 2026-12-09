@@ -13,6 +13,8 @@ export interface Diagnostic {
   readonly column?: number;
   /** What to do about it, written for an agent that will edit the file. */
   readonly hint?: string;
+  /** Each thing it names that is not there, for a check that compares one version with the one before (VANW-910). */
+  readonly targets?: readonly string[];
 }
 
 export class DiagnosticBag {
