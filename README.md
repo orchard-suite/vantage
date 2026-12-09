@@ -90,6 +90,7 @@ a set fresh, `decide` writes and migrates decision records,
 `vantage-program` runs a program for its owner under a standing delegation,
 `orchestrate` is a person's chief of staff for a program in a session they
 started (it keeps the roadmap, hands out one goal, and steers runs by note),
+`align` weighs a request or a plan against what its program wrote down,
 `roadmap` plans a roadmap at its level and the levels above and below, and
 `vantage-onboard` gives a repository living docs). A session hook says,
 in one line, when a repository has no `vantage.yaml` or nothing maps it

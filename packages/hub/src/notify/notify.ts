@@ -65,6 +65,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   refused: 'An agent tried something it needs your OK for',
   insight: 'Vantage noticed something in your area',
   proof: 'An item you follow shipped or reopened',
+  request: 'A request you filed is accepted, declined, or marked a duplicate',
   bundle: 'A bundle you follow changed',
   'bundle-ask': 'Someone asks to read a bundle you steward',
 };
@@ -99,6 +100,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   refused: 'inbox',
   insight: 'inbox',
   proof: 'inbox',
+  request: 'inbox',
   bundle: 'inbox',
   'bundle-ask': 'email',
 };

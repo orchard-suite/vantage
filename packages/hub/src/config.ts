@@ -185,6 +185,8 @@ export const ConfigSchema = z
     SPROUT_IDLE_SECONDS: int(5, 120),
     /** Seconds a stopping engine lets its running turns finish. A turn still running after that is handed to another engine copy, which goes on with it (VAN-5033 point 7). The pod's grace period must be longer by half a minute. */
     SPROUT_DRAIN_SECONDS: int(0, 60),
+    /** Where Sprout's Claude Code runs: `hub`, in the engine's own processes, or `graft`, in Graft's seats' engine through JOB_RUNNER's events port, with no credential of the hub's (ORC-0071). A turn already running finishes where it started. */
+    SPROUT_RUNS_IN: z.enum(['hub', 'graft']).default('hub'),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** The slide renderer beside the hub, which draws a deck's HTML slides (VAN-3033); absent, an HTML slide shows as an empty frame. */

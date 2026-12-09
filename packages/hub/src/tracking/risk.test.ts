@@ -8,6 +8,7 @@ import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
 import { link, move, put } from './write.ts';
+import { align } from './align.ts';
 import { ask } from './questions.ts';
 import { grantStanding, revokeStanding } from './standing-write.ts';
 import { openRisks, untriagedRequests } from './risk.ts';
@@ -84,6 +85,8 @@ describe('risks', () => {
     expect(risks.rows.map((r) => [r.key, r.exposure ?? null])).toEqual([['VRSK-1', 20], ['ADA-1', 2], ['ADA-2', null]]);
     for (const [i, title] of ['Export the ledger', 'A refund button', 'Old ask'].entries()) await put(t.ctx, carol.principal, { kind: 'REQ', title }, `q${i}`);
     await put(t.ctx, a, { item: 'ADA-7', owner: 'me', scope: 'payments', labels: { size: 'small' } }, 'q3');
+    // Its asker is outside the team, so it is weighed before it is accepted (VAN-3148).
+    await align(t.ctx, a, 'ADA-7', { verdict: 'fits', brief: 'The shop solves this problem.' }, 'q4a');
     await move(t.ctx, a, 'ADA-7', { to: 'accepted', note: 'It fits.' }, 'q4');
     await ask(t.ctx, a, 'ADA-6', 'Which orders?', 'q5', { header: 'A question', why: 'The work waits on it.', words: true });
     expect((await untriagedRequests(t.ctx, a, 'payments')).rows.map((r) => [r.key, r.state])).toEqual([['ADA-5', 'new'], ['ADA-6', 'new']]);
@@ -132,6 +135,9 @@ describe('requests', () => {
     await ask(t.ctx, bot, 'ADA-3', 'Refund to the card or to store credit?', 't5', { header: 'A question', why: 'The work waits on it.', words: true });
     const told = await t.ctx.db.query<{ kind: string }>("select kind from notifications where user_id = $1 and kind = 'question'", [carol.principal.userId]);
     expect(told.length).toBe(1);
+    // Its asker is outside the team, so accepting waits for an alignment, which the agent writes (VAN-3148).
+    expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6a'))).message).toContain('accept needs an alignment first');
+    await align(t.ctx, bot, 'ADA-1', { verdict: 'fits', brief: 'The shop solves a monthly ledger export.' }, 't6b');
     // Accepting it into a roadmap is filing, which this policy does not list; the work it became links came-from it.
     expect((await refusal(move(t.ctx, bot, 'ADA-1', { to: 'accepted', note: 'Planned.' }, 't6'))).message).toContain('does not let you file an item alone');
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Monthly ledger export' }, 'p1');

@@ -68,6 +68,11 @@ a clock (`guide#events-on-the-broker`).
   repeats and move it to `duplicate`. Ask the asker when it is unclear;
   never guess. Name its scope, owner, and size in one patch; its owner is
   the scope's steward unless the request or the data names another.
+  One asked from outside the team is aligned before it is accepted
+  (`guide#alignment`): weigh its problem against the program's lines
+  and write it with `align`; the hub refuses the accept until an
+  alignment that fits stands on it. One that goes against a line is a
+  question for the owner.
   Accepting it is filing work: with `file`, write the item `came-from`
   it, as `guide#writing-an-item` says, and move the request to
   `accepted` with a note; without, propose the item.

@@ -5,6 +5,7 @@
  * and a person who may not see it is answered as if it did not exist.
  */
 import { stepJob } from '../tracking/plan-ready.ts';
+import { alignmentOn } from '../tracking/align.ts';
 import { shownDocument } from '../access/narrowing.ts';
 import { snoozedFor } from '../desk/snooze.ts';
 import { programPartText, programThing } from '../program/thing.ts';
@@ -205,7 +206,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     // An item is read from the workspace that holds its kind, under the key it has now; an old or hand-made link is sent there (VAN-3144).
     if (ws && (ws.slug !== c.req.param('workspace') || f.item.key !== c.req.param('key'))) return c.redirect(itemUrl(ws.slug, f.item.key));
     // The page lists every part the reader may see, up to the most one page draws.
-    const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS);
+    const alignment = await alignmentOn(ctx.dbRead, f.item);
+    const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS, { alignment });
     // Plan this is for its owner, on an open item whose kind takes parts; once handed off to be charted, the page says it waits (VAN-0007).
     const chartable = !!f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked;
     const charting = chartable && f.item.delegate !== null && (await lastWord(ctx.db, f.item.id)).next === CHART_NOTE;
@@ -220,7 +222,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const moves = openMoves(f.kind.definition, f.item, f.caller, members);
     const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
     const ends = working.runs.rounds.flatMap((r) => (r.end ? [r.end] : []));
-    const keys = await linksFor(ctx, p, [...keysOf(body, ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : [])), working.runs.question?.text ?? ''), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
+    const keys = await linksFor(ctx, p, [...keysOf(body, alignment?.brief ?? '', alignment?.line?.ref ?? '', ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : [])), working.runs.question?.text ?? ''), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
     const page: ItemPageModel = {
       card,
       keys,
@@ -257,6 +259,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       insight,
       agents: working,
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
+      alignment,
       reader: p.userId,
       me: (await people(ctx, [p.userId])).get(p.userId),
       feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,

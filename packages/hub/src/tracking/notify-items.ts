@@ -22,6 +22,7 @@ import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
 import { kindById } from './kinds.ts';
+import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
 import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type Notice } from './notices.ts';
 import type { Actor } from './store.ts';
@@ -110,7 +111,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const selfOff = (await selfApprovalOffIn(ctx.db, [a.after.workspaceId])).has(a.after.workspaceId);
       const jobs = await jobActsFor(ctx.db, def, a.after.workspaceId);
       const steps = (await stepsIn(ctx.db, [a.after.workspaceId])).get(a.after.workspaceId);
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}) });
+      const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
+      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {

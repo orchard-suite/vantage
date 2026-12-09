@@ -47,6 +47,7 @@ import { measurePart, towardPart } from './goal-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
+import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
 import { sizesOf, sizesText } from '../tracking/sizes.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
@@ -70,14 +71,14 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier', 'criteria', 'steps', 'templates'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
 
 /** A part of an item that is not a run of its text: its notes, history, runs, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing|frontier|criteria|steps|templates)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing|frontier|criteria|steps|templates|alignment)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -115,6 +116,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return templatesText(ctx, p, f.item.key);
     case 'steps':
       return stepsText(f.item.key, await stepsOf(ctx, p, f));
+    case 'alignment':
+      return alignmentText(f.item.key, await alignmentOn(ctx.dbRead, f.item));
     case 'criteria':
       return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
     case 'files': {
@@ -162,6 +165,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   // What an agent names the list by: `<space>/work/<kind>`.
   const at = listAddress(kind.address);
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
+  if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
   const within = (await kindsFor(ctx, p)).filter((k) => k.id !== kind.id && takesPart(k, kind)).map((k) => listAddress(k.address));
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
   const goal = isGoal(def);
@@ -198,6 +202,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(goal ? [`years: ${at}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
     `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
     ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
+    ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
   ];
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map(rowLine));
@@ -221,6 +226,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.claim ? [`working now: ${c.claim}`] : []),
     ...(c.turn ? [`next turn: ${c.turn}`] : []),
     ...(c.suggested ? [`suggested: ${c.suggested}`] : []),
+    ...(c.aligned ? [`alignment: ${c.aligned}`] : []),
     `moves open to you: ${c.moves.join('; ') || 'none'}`,
     ...(c.span ? [`span: ${spanText(c.span)}`] : []),
     ...(c.due ? [`due: ${dueText(c.due)}`] : []),

@@ -175,16 +175,22 @@ function needWords(n: string, ground: Ground): { readonly why: string; readonly 
   if (n.startsWith('label:')) return { why: `label ${n.slice(6)} set first`, say: `Set ${n.slice(6)} first.` };
   if (n.startsWith('link:')) return { why: `a ${n.slice(5)} link first`, say: 'Add the link it needs first.' };
   if (n === 'answered') return { why: `every unknown it waits on answered or dropped first (${ground.unknowns.join(', ')})`, say: 'Answer what it waits on first.' };
+  if (n === 'aligned' && ground.alignment) return { why: "its alignment to change first: it was weighed against its program's lines and goes against one (VAN-3151, read <key>#alignment), so its owner rules, then it is weighed again as it then reads", say: 'It goes against a line. Its owner rules first.' };
   const words: Readonly<Record<string, { why: string; say: string }>> = {
     note: { why: 'a note', say: 'Add a note first.' },
     revision: { why: 'the content revision it is about', say: 'Add the version first.' },
     owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
     scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
     criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
+    aligned: { why: 'an alignment first (VAN-3148): its asker is outside this space\'s team, so it is weighed against what the program wrote down before this move; guide#alignment says how, and vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} writes it', say: 'Align it first.' },
+    cited: { why: 'an alignment against a quoted line first (VAN-3149): a decline an agent makes alone quotes the line and names its record, with align and line', say: 'Quote the line it goes against first.' },
     ticked: { why: `every line of its Done when ticked with its evidence first (VAN-3135); not yet: ${unticked(ground).join('; ')}`, say: 'Tick every line with its evidence first.' },
   };
   return words[n] ?? { why: n, say: `Add ${n} first.` };
 }
+
+/** A need's words with the item's key in the calls they name. */
+const keyed = (w: { readonly why: string; readonly say: string }, key: string): { readonly why: string; readonly say: string } => ({ why: w.why.replaceAll('<key>', key), say: w.say });
 
 /** Whether one need, never a choice of several, is met by the item and what the mover gives. */
 function met(n: string, item: ItemState, given: Given): boolean {
@@ -197,6 +203,9 @@ function met(n: string, item: ItemState, given: Given): boolean {
   if (n === 'criteria') return given.ground.criteria > 0;
   if (n === 'ticked') return unticked(given.ground).length === 0;
   if (n === 'answered') return given.ground.unknowns.length === 0;
+  // Weighed and it fits; unweighed, only an ask from inside the team passes (VAN-3148).
+  if (n === 'aligned') return given.ground.alignment ? given.ground.alignment.verdict === 'fits' : !given.ground.outside;
+  if (n === 'cited') return given.ground.alignment?.verdict === 'against' && given.ground.alignment.cited;
   return true;
 }
 
@@ -277,8 +286,21 @@ function needsOf(def: KindDef, move: LifecycleMove, item: ItemState, caller: Cal
  * given: each as the kind writes it (`label:size`, `owner`, `note|link:decision`).
  */
 export function unmetNeeds(def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members, ground: Ground): string[] {
-  return needsOf(def, move, item, caller, members).filter((n) => !n.split('|').some((x) => met(x, item, { ground })));
+  return weighed(def, move, needsOf(def, move, item, caller, members)).filter((n) => !n.split('|').some((x) => met(x, item, { ground })));
 }
+
+/**
+ * Whether the hub weighs a move (VAN-3148, VAN-3151), whatever its kind
+ * draws: an ask accepted, which is a request made work or an item taken
+ * out of its kind's inbox, and a plan approved.
+ */
+export function weighs(def: KindDef, move: LifecycleMove): boolean {
+  if (move.step === 'plan' || (move.approval === true && classOf(def, move.to) === 'not-started')) return true;
+  return rootOf(def) === 'request' ? classOf(def, move.to) === 'done' : isTriageMove(def, move);
+}
+
+/** A move's needs with the hub's own: a move it weighs needs the item aligned. An item asked from inside and never weighed meets it, so only a refusal and what a move still lacks name it. */
+export const weighed = (def: KindDef, move: LifecycleMove, needs: readonly string[] = move.needs ?? []): readonly string[] => (weighs(def, move) && !needs.includes('aligned') ? [...needs, 'aligned'] : needs);
 
 /** Whether a move a job must be installed for is open in the item's space: nothing of it shows where none is (VAN-3134). */
 export const jobHere = (move: Pick<LifecycleMove, 'job'>, caller: { readonly jobs?: readonly JobAct[] | undefined }): boolean => !move.job || (caller.jobs ?? []).includes(move.job);
@@ -330,9 +352,9 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.
-  const lacks = (move.needs ?? []).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
+  const lacks = weighed(def, move).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
     const choices = n.split('|');
-    if (choices.length === 1) return needWords(n, given.ground);
+    if (choices.length === 1) return keyed(needWords(n, given.ground), item.key);
     // A choice of needs reads as one: a note or a decision link first.
     const any = choices.map((x) => needWords(x, given.ground).why.replace(/ first\b.*$/, '')).join(' or ');
     return { why: `${any} first`, say: `Add ${any} first.` };
