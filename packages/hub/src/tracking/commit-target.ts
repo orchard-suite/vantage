@@ -84,6 +84,9 @@ export function parseReleaseTarget(target: string): ReleaseProof | undefined {
   return m ? { repository: m[1]!, tag: m[2]!, at: m[3]!, sha: m[4]! } : undefined;
 }
 
+/** A release as a card and a list name it: the repository's own name and the tag, as `shop v1.2.0`. */
+export const releaseName = (r: Pick<ReleaseProof, 'repository' | 'tag'>): string => `${r.repository.split('/').at(-1)} ${r.tag}`;
+
 /** A release in the words people use: repository@tag and the day it was cut. */
 export function releaseText(target: string): string {
   const r = parseReleaseTarget(target);

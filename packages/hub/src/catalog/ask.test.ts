@@ -193,6 +193,21 @@ describe('approvals from other systems', () => {
     expect(why).not.toContain('<li>');
   });
 
+  test('give each input as a fact and each thing a plan changes as a card, when the record says why part by part', async () => {
+    const s = await seeded();
+    const planned = { items: [{ act: 'add', kind: 'net', name: 'shop' }, { act: 'remove', kind: 'net', name: 'old' }] };
+    s.net.waiting.rows = [{ ...RUN, fields: { ...RUN.fields, reason_parts: [{ title: 'Environment', value: 'prod' }, { title: 'Planned', planned }, { title: 'The plan', text: '  + resource "net" "shop" {}' }] } }];
+    await readWaits(s.t.ctx, s.ada.principal.orgId, await s.reader(), 'event');
+    const m = (await pageModel(s.t, '/approval?key=orrery%2Frun%2Fr1', s.browser, 'approval')).view.approval;
+    if (!m.found) throw new Error('the approval was not found');
+    expect(m.facts.slice(0, 3)).toEqual([['Kind', 'action run'], ['Asked by', 'cy@example.com'], ['Environment', 'prod']]);
+    const why = m.reason?.html ?? '';
+    expect(why).toContain('Removes <b class="ap-t-gone">1</b> and adds <b class="ap-t-add">1</b>.');
+    expect(why.indexOf('− remove')).toBeLessThan(why.indexOf('+ add'));
+    expect(why).toContain('<p class="ap-block-t">The plan</p>');
+    expect(why).not.toContain('Puts the shop behind the gateway.');
+  });
+
   test('are decided by running the record\'s own action for the reader, read live, and kept again after', async () => {
     const s = await seeded();
     s.net.waiting.rows = [RUN];

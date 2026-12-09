@@ -9,6 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { notFound } from '../http.ts';
 import { reachOf } from './access.ts';
+import { releaseName } from './commit-target.ts';
 import { PIECES, SHOWCASE_DUE, showcaseHref } from './showcase-rules.ts';
 import type { Showcase, ShowcaseBy } from './showcase-shape.ts';
 import { itemWhere } from './where.ts';
@@ -46,7 +47,7 @@ const NEWEST_RELEASE = `(select m[1] || '@' || m[2] from item_links rl cross joi
 export function releaseWords(release: string | null): string | null {
   if (!release) return null;
   const at = release.lastIndexOf('@');
-  return `${release.slice(0, at).split('/').at(-1)} ${release.slice(at + 1)}`;
+  return releaseName({ repository: release.slice(0, at), tag: release.slice(at + 1) });
 }
 
 /** The showcases the reader may open, in one workspace or in every one, newest done first. */

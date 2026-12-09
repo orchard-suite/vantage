@@ -48,7 +48,7 @@ describe('a release ships what was reported done', () => {
     expect(plan.links.filter((l) => l.target.startsWith('release:')).map((l) => l.target)).toEqual([`release:${REPO}@v1.0.0@2026-11-01T12:00:00Z@${sha('a')}`]);
     const [card] = await get(t.ctx, p, ['AUTH-1']);
     if (!card || !('card' in card)) throw new Error('no card');
-    expect(card.card.proof).toContain('2 commits landed, 1 released');
+    expect(card.card.proof).toContain('2 commits landed, 1 released, newest release shop v1.0.0');
 
     // The next release carries both: it ships, on the day the release was cut. The item still building does not ship.
     const v11 = { tag: 'v1.1.0', at: '2026-11-03T09:00:00Z' };
@@ -57,7 +57,10 @@ describe('a release ships what was reported done', () => {
     expect(plan.state).toBe('shipped');
     expect(plan.stateSince).toBe('2026-11-03T09:00:00.000Z');
     expect((await findItem(t.ctx, p, 'AUTH-2')).item.state).toBe('building');
-
+    // Its card names the newest release that carries its commits, in the words the showcases list uses.
+    const [shipped] = await get(t.ctx, p, ['AUTH-1']);
+    if (!shipped || !('card' in shipped)) throw new Error('no card');
+    expect(shipped.card.proof).toContain('2 commits landed, all released, newest release shop v1.1.0');
 
     // Flow reads the cycle from the first commit to the release.
     const logs = await flowLogs(t.ctx.db, p.orgId, new Date('2026-11-10T00:00:00Z'));

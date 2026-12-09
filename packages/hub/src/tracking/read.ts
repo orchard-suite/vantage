@@ -55,6 +55,7 @@ export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
 import type { Criterion } from './criteria.ts';
 import { feedBound } from './feed.ts';
+import { releaseName } from './commit-target.ts';
 
 export interface Card {
   readonly key: string;
@@ -152,8 +153,10 @@ export function proofText(p: Proof): string {
   const seen = p.boxes.filter((b) => b.seen === true).length;
   const unread = p.boxes.filter((b) => b.seen === 'unread').length;
   const boxes = p.boxes.length ? `${p.boxes.length} box${p.boxes.length === 1 ? '' : 'es'} (${seen} seen${unread ? `, ${unread} bound to nothing a connector reads` : ''})` : '';
-  const released = p.commits.filter((c) => p.releases.some((r) => r.repository === c.repository && r.sha === c.sha)).length;
-  const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed${released ? `, ${released === p.commits.length ? 'all' : released} released` : ''}` : '';
+  const carried = p.releases.filter((r) => p.commits.some((c) => c.repository === r.repository && c.sha === r.sha));
+  const released = p.commits.filter((c) => carried.some((r) => r.repository === c.repository && r.sha === c.sha)).length;
+  const newest = carried.reduce<(typeof carried)[number] | undefined>((a, r) => (!a || r.at > a.at ? r : a), undefined);
+  const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed${newest ? `, ${released === p.commits.length ? 'all' : released} released, newest release ${releaseName(newest)}` : ''}` : '';
   const verified = p.verified.length ? `${p.verified.length} pipeline${p.verified.length === 1 ? '' : 's'} passed release-damnit verify` : '';
   return `${[parts, boxes, commits, verified].filter(Boolean).join(', ')}; newest ${p.at ? dayOf(p.at) : 'never'}`;
 }
