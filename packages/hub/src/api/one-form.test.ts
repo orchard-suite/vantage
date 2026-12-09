@@ -138,7 +138,7 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     // A new page under the same folder is its own document there.
     const empty = /Revision ([0-9a-f]{12})/.exec(await a.call('read_page', { path: 'projects/gamma.md' }))![1]!;
     await a.call('write_page', { path: 'projects/gamma.md', revision: empty, page: '# Gamma\n' });
-    expect((await t.ctx.db.query<{ slug: string; folder: string }>("select d.slug, f.name as folder from documents d join folders f on f.id = d.folder_id where d.slug = 'gamma'"))).toEqual([{ slug: 'gamma', folder: 'Projects' }]);
+    expect((await t.ctx.db.query<{ slug: string; folder: string }>("select d.slug, f.name as folder from documents d join folders f on f.id = d.folder_id where d.slug = 'projects-gamma'"))).toEqual([{ slug: 'projects-gamma', folder: 'Projects' }]);
     expect((await t.ctx.db.query('select 1 from documents')).length).toBe(4);
     await t.ctx.db.close();
   });

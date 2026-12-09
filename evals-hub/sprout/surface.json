@@ -19,7 +19,7 @@
     "vantage_read": "fe8e638b3be6cd7d",
     "vantage_render": "5023ce6c8552f922",
     "vantage_tool": "b2a7770d6afaa6c5",
-    "vantage_validate": "2b1cc9fd180ba6f7",
+    "vantage_validate": "18300e2f92f7dabf",
     "vantage_write": "d4a5315f6dee383f"
   },
   "hub": {
@@ -69,13 +69,13 @@
     "vantage_sources": "6f72275f2ff9db6a",
     "vantage_standard_publish": "9477eafd5fb589aa",
     "vantage_styles": "9acdc8e198578d0b",
-    "vantage_validate": "9458c3b46119c908",
+    "vantage_validate": "2480dcde0c10dfc1",
     "vantage_work_import": "5170e8f8a0a48f9e",
     "vantage_workspace_icons": "5b25b0b3a4b0c237",
     "vantage_workspaces": "9736f4791ef8273b",
     "vantage_write": "6645ba273d07d311",
     "write_journal": "3a223559c33bb35f",
-    "write_page": "7b4af1932fef078c"
+    "write_page": "6746aeaff2627d0e"
   },
   "sprout": {
     "html_render": "d13635f6623293c2",
