@@ -143,9 +143,10 @@ export type EventBody =
    * A message the person wrote, now taken into the conversation. `fresh`: its turn began a new session, which sees nothing said before it.
    * `resumes`: the person pressed Resume on the turn it names, which the hub had cut short, and wrote nothing; its text is that turn's message.
    */
-  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[] }
+  /** `hub`: the hub sent it, not the person, as it sends `/compact` to a quiet conversation (VAN-5042 point 8). */
+  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true }
   /** A message the person wrote while Sprout worked; it waits, and may be edited or dropped until taken. */
-  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[] }
+  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
   /** The person sent a waiting message now: it goes ahead of the rest that wait. */
@@ -268,6 +269,8 @@ export interface ConversationSummary {
   readonly forkedFrom?: string;
   /** A side chat: a question off to one side of `forkedFrom`, shown beside it and not in the list. */
   readonly side?: true;
+  /** Its person's conversation for this day (YYYY-MM-DD in their zone), where Sprout is their chief of staff; a one-off has none. */
+  readonly day?: string;
 }
 
 /**
@@ -479,7 +482,7 @@ function bodyFits(o: Fields): boolean {
   switch (o['kind']) {
     case 'sent':
     case 'queued':
-      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']);
+      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['hub'] === undefined || o['hub'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']);
     case 'queue.edited':
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':

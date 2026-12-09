@@ -2,13 +2,29 @@
  * Sprout's dock (VAN-5042 points 1 and 2): whether it is open and which
  * conversation it shows. The frame keeps one, so the dock stays as it was
  * while the person moves between pages, and the tab remembers it across a
- * reload. A conversation of none is the new chat.
+ * reload. A conversation of none is the person's conversation for today
+ * (VAN-5042 point 5); `NEW_CHAT` is a new one-off.
  */
 import { useSyncExternalStore } from 'react';
+import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
+
+/** The dock's new one-off conversation, apart from today's. */
+export const NEW_CHAT = 'new';
+
+/**
+ * The conversation that stands for today: the one the person's first
+ * message of the day made, or, until then, yesterday's while its turn is
+ * still at work or waits on them, so a new day never cuts a turn in half.
+ * None is the new chat whose first message makes today's.
+ */
+export function todayOf(list: readonly ConversationSummary[], day: string): ConversationSummary | undefined {
+  const days = list.filter((c) => c.day !== undefined && !c.side);
+  return days.find((c) => c.day === day) ?? days.filter((c) => c.day! < day && (c.state === 'working' || c.state === 'waiting')).sort((a, b) => b.day!.localeCompare(a.day!))[0];
+}
 
 export interface DockState {
   readonly open: boolean;
-  /** The conversation the dock shows; null is the new chat. */
+  /** The conversation the dock shows: null is today's, `NEW_CHAT` a new one-off. */
   readonly conversation: string | null;
   /** The page the dock went full screen from, where it comes back to. */
   readonly back?: string;

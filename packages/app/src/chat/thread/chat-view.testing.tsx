@@ -65,6 +65,10 @@ export function hub(): Hub {
       calls.push(model ? `start ${model}` : "start");
       return summary({ id: `c${++made}` });
     },
+    today: async () => {
+      calls.push("today");
+      return summary({ id: `c${++made}`, title: "Chief of staff, Monday, January 5", day: "2026-01-05" });
+    },
     send: async (id: string, what: Send) => {
       calls.push(
         `${what.type} ${id}${what.type === "rewind" ? ` ${what.message}` : ""}${what.type === "send" ? ` ${what.text}${what.now ? " now" : ""}${what.fresh ? " fresh" : ""}${what.attachments?.length ? ` +${what.attachments.map((a) => a.name).join(",")}` : ""}` : what.type === "effort" ? ` ${what.effort}` : ""}`,
@@ -122,6 +126,7 @@ export function mount(
     sideChat?: SideChat;
     embedded?: boolean;
     page?: PageRef;
+    today?: boolean;
   } = {},
 ) {
   const f = fakeConversations();
@@ -172,6 +177,7 @@ export function mount(
           {...(over.addressOf ? { addressOf: over.addressOf } : {})}
           {...(over.sideChat ? { sideChat: over.sideChat } : {})}
           {...(over.embedded ? { embedded: true } : {})}
+          {...(over.today ? { today: true } : {})}
           {...(over.page ? { page: over.page } : {})}
         />
       </ToastProvider>

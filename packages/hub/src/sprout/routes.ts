@@ -27,6 +27,7 @@ import { aboutOf, openedFrom } from './about.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
+import { today } from './day.ts';
 import { conversationTranscript } from './transcript.ts';
 import type { SproutEngine } from './engine.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
@@ -67,7 +68,9 @@ export const SendSchema = z.discriminatedUnion('type', [
 ]) satisfies z.ZodType<Send>;
 
 const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) })]);
-const NewSchema = z.object({ model: z.string().max(100).optional(), about: About.optional() });
+const NewSchema = z
+  .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional() })
+  .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] });
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
@@ -124,6 +127,15 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.post(SPROUT_API, async (c) => {
     const o = owner(c);
     const input = await body(c, NewSchema);
+    // The person's conversation for today: found, or made by their first message of the day (VAN-5042 point 5).
+    if (input.today) {
+      const { row, made } = await today(ctx, o, input.model ?? defaultModel(ctx), input.zone);
+      if (made) {
+        ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, day: row.day });
+        ctx.metrics.sproutOpened.add(1, { from: 'day' });
+      }
+      return c.json(summaryOf(row), made ? 201 : 200);
+    }
     // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
     const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
     const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));

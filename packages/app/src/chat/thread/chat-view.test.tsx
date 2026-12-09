@@ -92,6 +92,14 @@ describe('the chat page', () => {
     expect(h.pages).toEqual([{ href: '/w/harbor/work/HAR-12', title: 'Fix the dock lights' }]);
   });
 
+  test("the dock's new chat for today finds or makes the person's conversation for the day with its first message", async () => {
+    const { h } = mount({ embedded: true, today: true });
+    await type('Good morning. Start my day.');
+    fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
+    await settle();
+    expect(h.calls).toEqual(['today', 'send c1 Good morning. Start my day.']);
+  });
+
   test('a new chat set to plan first starts its conversation in plan mode, and a message sent now while Sprout answers says so', async () => {
     const { f, h } = mount();
     fireEvent.click(page().getByRole('button', { name: /Plan/ }));

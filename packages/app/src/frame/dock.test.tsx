@@ -3,7 +3,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { drawIn } from '../testing/frame.tsx';
 import { wire, withWire } from '../testing/wire.ts';
-import { DockStore, dock as shared } from './dock-store.ts';
+import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
+import { dayOf } from '../../../hub/src/day.ts';
+import { DockStore, NEW_CHAT, dock as shared, todayOf } from './dock-store.ts';
 import { DockButton, SproutDock, SproutPill, goFull } from './dock.tsx';
 import { faceOf, SproutFace } from './sprout-face.tsx';
 
@@ -59,7 +61,8 @@ describe("Sprout's dock", () => {
     expect(store.get().open).toBe(true);
     expect(v.queryByRole('button', { name: /^Ask Sprout/ })).toBeNull();
     const aside = v.getByRole('complementary', { name: 'Sprout' });
-    expect(aside.querySelector('.sdock-title b')?.textContent).toBe('New conversation');
+    // Before the first message of the day, the dock stands for today's conversation.
+    expect(aside.querySelector('.sdock-title b')?.textContent).toBe('Today: chief of staff');
     expect(v.getByRole('textbox', { name: 'Message Sprout' })).toBeTruthy();
     await act(async () => void fireEvent.click(v.getByRole('button', { name: 'Close Sprout' })));
     expect(store.get().open).toBe(false);
@@ -87,6 +90,39 @@ describe("Sprout's dock", () => {
     await act(async () => void fireEvent.click(v.getByRole('button', { name: 'Back to the dock' })));
     // A page that was Sprout's own is no page to go back to.
     expect(location.pathname).toBe('/');
+  });
+});
+
+const summary = (id: string, more: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: id, state: 'done', model: 'harbor-large', mode: 'default', createdAt: '2026-03-09T10:00:00.000Z', updatedAt: '2026-03-09T10:00:00.000Z', seq: 1, ...more });
+
+describe("the dock's conversation for today", () => {
+  test("is the day's own; until it is made, yesterday's while its turn still works; else none", () => {
+    const monday = summary('monday', { day: '2026-03-09' });
+    expect(todayOf([monday, summary('tuesday', { day: '2026-03-10' }), summary('once')], '2026-03-10')?.id).toBe('tuesday');
+    expect(todayOf([monday], '2026-03-10')).toBeUndefined();
+    expect(todayOf([{ ...monday, state: 'working' }], '2026-03-10')?.id).toBe('monday');
+    expect(todayOf([{ ...monday, state: 'waiting' }, summary('sunday', { day: '2026-03-08', state: 'working' })], '2026-03-10')?.id).toBe('monday');
+  });
+
+  test("opens on today's conversation once it is made, and a new one-off is apart from it", async () => {
+    const { store } = kept();
+    const made = summary('cnv_today', { title: 'Chief of staff, Monday, March 9', day: dayOf() });
+    wire((url) => (url.includes('/models') ? hubAnswers(url) : url.startsWith('/api/sprout/cnv_today') ? { ...made } : { configured: true, conversations: [made] }));
+    // A stream that stays quiet: the dock reads the conversation's summary from the list.
+    const real = Reflect.get(globalThis, 'EventSource');
+    Reflect.set(globalThis, 'EventSource', class { onopen = null; onerror = null; readyState = 0; addEventListener(): void {} close(): void {} });
+    store.open();
+    const v = drawIn(<SproutDock configured page={undefined} from={store} />);
+    await act(async () => new Promise<void>((r) => setTimeout(r, 20)));
+    Reflect.set(globalThis, 'EventSource', real);
+    const title = () => v.getByRole('complementary', { name: 'Sprout' }).querySelector('.sdock-title b')?.textContent;
+    expect(title()).toBe('Chief of staff, Monday, March 9');
+    // The dock stays on today's, so tomorrow it opens on tomorrow's.
+    expect(store.get().conversation).toBeNull();
+    await act(async () => void fireEvent.click(v.getByRole('button', { name: /open another conversation/ })));
+    await act(async () => void fireEvent.click(v.getByRole('menuitem', { name: 'New conversation' })));
+    expect(store.get().conversation).toBe(NEW_CHAT);
+    expect(title()).toBe('New conversation');
   });
 });
 
