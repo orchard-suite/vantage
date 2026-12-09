@@ -151,6 +151,25 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
   return { ...o, before: [becomes(def, s.key, e.to), ...who, aheadLine(def, s.key, ahead)].join(' ') };
 }
 
+/**
+ * Where an answer goes when no run holds the item (VAN-3146): back to the
+ * agent that asked. The session that asked wakes once its last question
+ * closes (ORC-1021); otherwise the item waits first in that agent's queue.
+ * When the hub asked, the owner's agents read it. A person who asked is
+ * told, and the answer reaches no agent.
+ */
+async function answerGoes(ctx: AppContext, s: ItemState, word: string): Promise<Outcome | undefined> {
+  const q = s.questions.at(-1);
+  if (!q) return undefined;
+  if (q.agent) {
+    const who = (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) ?? 'the agent that asked';
+    if (s.waiter?.run === q.run && s.questions.length === 1) return { reach: 'run', before: `${word} wakes the session of ${who} that asked, and it goes on with ${s.key}. If that session cannot resume, ${s.key} waits first in ${who}'s queue.`, after: `Sent. The session that asked wakes and goes on with ${s.key}.` };
+    return { reach: 'queue', before: `${word} goes back to ${who}, which asked. ${s.key} waits first in its queue, and its next session reads your answer.`, after: `Sent back to ${who}. ${s.key} waits first in its queue.` };
+  }
+  if (q.by === null && s.owner) return { reach: 'queue', before: `${word} goes to the owner's agents. ${s.key} waits first in their queue, and their next session reads your answer.`, after: `Sent to the owner's agents. ${s.key} waits first in their queue.` };
+  return undefined;
+}
+
 /** Where the act's words go and who works next; `done` when the move ends the item. */
 async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' | 'note' | 'move', now: number): Promise<Outcome & { readonly done?: true }> {
   const s = f.item;
@@ -163,6 +182,10 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   if (working(s.live)) return { reach: 'run', before: `${word} goes to the run on ${s.live.runtime} that works ${s.key}.`, after: `Sent to the run that works ${s.key}.`, href: runHref(s.live.run) };
   const fires = await routineFor(ctx, f, e);
   if (fires) return { reach: 'routine', before: `${word} starts a run: routine ${fires.r.number} (${fires.r.name}) hands ${s.key} to ${fires.agent}.`, after: `Routine ${fires.r.number} (${fires.r.name}) starts a run on ${s.key}. It shows on the Floor.`, href: '/floor' };
+  if (e.type === 'answered') {
+    const back = await answerGoes(ctx, s, word);
+    if (back) return back;
+  }
   const ends = e.type === 'moved' ? classOf(f.kind.definition, e.to) : undefined;
   if (ends === 'done' || ends === 'parked') {
     const to = stateOf(f.kind.definition, (e as Extract<ActEffect, { type: 'moved' }>).to)?.text ?? 'closed';

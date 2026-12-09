@@ -80,6 +80,8 @@ export interface QueueCard {
   readonly resume?: string;
   /** For work already started: how many lines of its Done when a commit or a check still has to meet (VAN-3129). */
   readonly open?: number;
+  /** A person answered a question asked on it, and no agent has read the answer yet (VAN-3146). */
+  readonly answered?: true;
 }
 
 /**
@@ -126,6 +128,8 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const limited = `(i.kind_id || ':' || i.state) = any($${params.length}::text[])`;
   // The caller is, or belongs to, the item's owner.
   const OWNED = "((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))";
+  // An answer goes back to whoever asked (VAN-3146): the agent that asked, any agent of its person, or, when the hub asked, the owner's agents.
+  const ANSWERED = `(i.answer is not null and ((i.answer ->> 'agentId') = $2 or (i.answer ->> 'userId') = $3 or ((i.answer ->> 'userId') is null and ${OWNED})))`;
   const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (case when i.resume_woke then not ${WAKE_HELD} else (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2) end) and i.waiter is null
@@ -134,15 +138,16 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
       and not ${STALE}
       and ((i.delegated_by is not null and ((i.delegated_agent is null and ${OWNED}) or i.delegated_agent = $2))
         or (${STARTED} and coalesce(i.open_work, 0) > 0 and not i.held_back and i.delegated_by is null and ${OWNED})
+        or ${ANSWERED}
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
   const where = `${open} and not ${limited}`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const waiting = full.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${limited}`, params))[0]?.n ?? 0) : 0;
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
   const steers = await anySteering(ctx.db, p.orgId);
-  const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; began: Date | null; address: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null }>(
-    `select i.open_work, i.began, i.id, i.key, i.title, i.state, i.class, k.address, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
-       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, i.updated_at asc, i.key limit ${steers ? CANDIDATES : limit}`,
+  const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; began: Date | null; address: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null; answered: boolean }>(
+    `select i.open_work, i.began, i.id, i.key, i.title, i.state, i.class, k.address, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until, i.answer is not null as answered
+       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, (i.answer is not null) desc, i.updated_at asc, i.key limit ${steers ? CANDIDATES : limit}`,
     params,
   );
   // Under steering the order is worked out over every row the agent may take, then cut to the limit.
@@ -163,7 +168,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const last = await lastWord(ctx.db, r.id);
     const handoff = last.handoff;
     const next = last.next ? (last.next.length > RUN_TEXT_MAX ? `${last.next.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.next) : undefined;
-    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}) });
+    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}), ...(r.answered ? { answered: true as const } : {}) });
   }
   return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}) };
 }
@@ -178,6 +183,7 @@ export function queueText(q: QueueAnswer): string {
   for (const c of q.cards) {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);
     if (c.open) lines.push(`  started; ${c.open} line${c.open === 1 ? '' : 's'} of its Done when still open for a commit or a check: meet them and tick each with its evidence (${c.key}#criteria)`);
+    if (c.answered) lines.push(`  answered: a person answered the question asked on it; read the answer in ${c.key}#history, and go on`);
     if (c.resume) lines.push(`  yours to resume first, until ${c.resume}: a run of yours stopped on it before it finished, and claiming it reads where it stood`);
     if (c.handoff) lines.push(`  last handoff: ${c.handoff}`);
     if (c.next) lines.push(`  for the next run: ${c.next}`);
