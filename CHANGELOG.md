@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.78.2](https://github.com/orchard-suite/vantage/compare/v5.78.1...v5.78.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** a wait wakes only the run that held it ([3d27738](https://github.com/orchard-suite/vantage/commit/3d27738c9d19fcb841b69caaf6d2b9c2f4afa5a1))
+* **vantage:** the list's day test reads in utc ([6c78f46](https://github.com/orchard-suite/vantage/commit/6c78f46e304c3f6c1a9e18b43d97384291802481))
+
 ## [5.78.1](https://github.com/orchard-suite/vantage/compare/v5.78.0...v5.78.1) (2026-12-09)
 
 ### Bug Fixes
