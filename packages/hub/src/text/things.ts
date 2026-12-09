@@ -26,6 +26,8 @@ import type { Decision } from '../decisions/types.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { HUB_VERSION } from '../version.ts';
 import { guideText, schemaText } from '@vantage/mcp';
+import { isDefault, writingSetting } from '../writing/settings.ts';
+import { guideWith } from '../writing/topic.ts';
 import { MINE, thingAddress, type Address } from './address.ts';
 import { PERSONAL, workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
@@ -117,8 +119,12 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
   switch (a.kind) {
     case 'item':
       return itemThing(ctx, p, a.key);
-    case 'guide':
-      return { address: 'guide', version: HUB_VERSION, text: guideText(), kind: 'markdown' };
+    case 'guide': {
+      // The writing topic is the organization's own (VAN-3150); its version moves when they change it.
+      const w = await writingSetting(ctx.dbRead, p.orgId);
+      const text = guideWith(guideText(), w);
+      return { address: 'guide', version: isDefault(w) ? HUB_VERSION : `${HUB_VERSION}+${(await sha256(text)).slice(0, 12)}`, text, kind: 'markdown' };
+    }
     case 'schema':
       return { address: 'schema', version: HUB_VERSION, text: schemaText(), kind: 'json' };
     case 'scopes': {

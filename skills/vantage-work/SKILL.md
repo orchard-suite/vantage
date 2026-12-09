@@ -83,7 +83,9 @@ tracked before its first change, not after it lands.
 2. **Find or file the item.** A program's work goes in the work kind of
    the workspace that serves it: `vantage_read scopes/<program>` names
    each one (`work:`). `vantage_find` the kind for the work. With
-   none, write one (`vantage_write` to the kind), under its roadmap item
+   none, write one (`vantage_write` to the kind), as `guide#writing-an-item`
+   says (read it once a session: it holds your organization's rules),
+   under its roadmap item
    (`part-of`), linked to the record that decided it (`decision`), with
    your person as its `owner` unless its scope's steward answers for it.
    Your person delegates it to you, or you delegate it for them when they

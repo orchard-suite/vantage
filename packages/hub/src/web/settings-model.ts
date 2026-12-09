@@ -9,7 +9,7 @@
 import type { IconName } from './icons.ts';
 
 export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
-export type AdminPage = 'overview' | 'people' | 'workspaces' | 'access' | 'governance' | 'revisions' | 'spend' | 'jobs' | 'sprout' | 'tools' | 'load' | 'flows' | 'hub';
+export type AdminPage = 'overview' | 'people' | 'workspaces' | 'access' | 'governance' | 'writing' | 'revisions' | 'spend' | 'jobs' | 'sprout' | 'tools' | 'load' | 'flows' | 'hub';
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
 export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
 
@@ -26,6 +26,7 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['workspaces', 'Workspaces', 'spaces', '/admin/workspaces'],
   ['access', 'Access', 'shield', '/admin/access'],
   ['governance', 'Governance', 'org', '/admin/governance'],
+  ['writing', 'Writing', 'pen', '/admin/writing'],
   ['revisions', 'Model use', 'chart', '/admin/revisions'],
   ['spend', 'Agent spend', 'coin', '/admin/spend'],
   ['jobs', 'Jobs', 'play', '/admin/jobs'],
@@ -51,6 +52,7 @@ export const ADMIN_LINE: Readonly<Record<AdminPage, string>> = {
   workspaces: 'Every workspace, by what it holds on disk',
   access: 'Who reads what, view as someone, guests',
   governance: 'Findings, who rules each workspace, records waiting',
+  writing: 'How work items are written, and what a writer is warned about',
   revisions: 'What the hub model spent, against its limits',
   spend: 'What agents\' work cost, by agent and by space',
   jobs: 'Install agent jobs into workspaces, and what each one spends',
