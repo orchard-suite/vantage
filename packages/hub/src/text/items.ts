@@ -187,19 +187,28 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     // A live mirror's items change only in their tracker (VAN-3076); each item's read gives its edit at link.
     ...(mirror?.live ? [`mirrored from ${trackerName(mirror.tracker)} project ${mirror.project} (${mirror.site}): read only in Vantage; each item's read gives its source and edit at link`] : []),
     `states: ${def.states.map((s) => `${s.id} (${s.class}) ${counts[s.id] ?? 0}`).join(', ')}`,
-    `moves: ${def.moves.map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}`,
-    ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}`] : []),
-    ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
-    ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
-    ...(within.length ? [`part of: ${within.join(', ')}`] : []),
+    // A part lists its items; the kind's moves, labels, and tools are on the kind's own read.
+    ...(part === undefined
+      ? [
+        `moves: ${def.moves.map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}`,
+        ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}`] : []),
+        ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
+        ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
+        ...(within.length ? [`part of: ${within.join(', ')}`] : []),
+        ]
+      : [`the kind's moves, labels, and tools: vantage_outline ${at}`]),
     `due: ${n((await findItems(ctx, p, { kinds: [kind.address], due: 'overdue', limit: 1 })).total)} overdue (${at}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.address], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${at}#due-soon)`,
     factsLine(at, def, await Promise.all(facts.map(async (f) => [f, (await findItems(ctx, p, { kinds: [kind.address], fact: f, limit: 1 })).total] as const))),
     `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.address)}`,
-    `query: vantage_outline "?kind: ${kind.address} owner: me state: open" names any set of its items; guide#queries`,
-    ...(goal ? [`years: ${at}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
-    `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
-    ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
-    ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
+    ...(part === undefined
+      ? [
+        `query: vantage_outline "?kind: ${kind.address} owner: me state: open" names any set of its items; guide#queries`,
+        ...(goal ? [`years: ${at}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
+        `flow and forecast: ${at}#flow (cycle time and throughput, by owner and agent), ${at}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
+        ...(def.labels.some((l) => l.name === 'size') ? [`sizes: ${at}#sizes (what each size took in runs, and open items past one run)`] : []),
+          ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
+        ]
+      : []),
   ];
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));
