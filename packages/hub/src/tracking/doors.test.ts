@@ -38,7 +38,7 @@ The price list answers from the cache.
 describe('items through the doors', () => {
   test('an agent makes an item by writing at a kind, reads its card, patches its body, and lists the kind', async () => {
     const { hub } = await seeded();
-    expect(await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] })).toContain('created AUTH-1: Cache the price list (Open)');
+    expect(await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] })).toContain('created [AUTH-1 (Cache the price list)](');
     const card = await hub.call('vantage_read', { addresses: ['AUTH-1'] });
     expect(card).toContain('state: open (Open, not started');
     expect(card).toContain('start → doing');
@@ -49,7 +49,7 @@ describe('items through the doors', () => {
     const outline = await hub.call('vantage_outline', { address: 'SW' });
     expect(outline).toContain('author/work/shop-work: Shop work  1 item');
     expect(outline).toContain('open (not-started) 1');
-    expect(outline).toContain('AUTH-1  open  Cache the price list');
+    expect(outline).toContain('[AUTH-1 (Cache the price list)](http://hub.test/w/author/work/AUTH-1)  open');
     expect(await hub.call('vantage_find', { query: '50 ms', in: 'SW' })).toContain('AUTH-1:');
   });
 
@@ -57,7 +57,7 @@ describe('items through the doors', () => {
     const { hub } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
     const r = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', move: 'doing' }, { item: 'AUTH-1', hold: 'me' }, { item: 'AUTH-1', move: 'done' }, { item: 'AUTH-1', note: 'Cached behind the API.' }] } });
-    expect(r.split('\n')).toEqual(['AUTH-1 (Cache the price list) moved open → doing (start); you hold it while you work it http://hub.test/w/author/work/AUTH-1', 'unchanged: you already hold AUTH-1', 'AUTH-1 moved doing → done (finish), done, attested', 'noted on AUTH-1']);
+    expect(r.split('\n')).toEqual(['[AUTH-1 (Cache the price list)](http://hub.test/w/author/work/AUTH-1) moved open → doing (start); you hold it while you work it', 'unchanged: you already hold AUTH-1', 'AUTH-1 moved doing → done (finish), done, attested', 'noted on AUTH-1']);
     const refusal = (await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', move: 'review' }] } })).text;
     expect(refusal).toContain('draws no move from done to review');
     expect(refusal).toContain('reopen → doing (needs note)');

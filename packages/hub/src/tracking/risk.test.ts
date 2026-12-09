@@ -54,7 +54,7 @@ describe('risks', () => {
     const [c] = await get(t.ctx, a, ['ADA-1']);
     expect(c && 'card' in c && c.card.exposure).toBe('12 (likelihood 3 × impact 4)');
     const rows = await outline(t.ctx, a, parseAddress('RSK'));
-    expect(rows).toContain('ADA-1  open  The card processor fails');
+    expect(rows).toContain('[ADA-1 (The card processor fails)](http://hub.test/w/ada/work/ADA-1)  open');
     expect(rows).toContain('exposure 12');
   });
 

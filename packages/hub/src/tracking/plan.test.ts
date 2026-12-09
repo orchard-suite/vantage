@@ -82,7 +82,7 @@ describe('items keep an order inside a horizon', () => {
     expect(await keys(s, 'RM')).toEqual(['AUTH-1', 'AUTH-3', 'AUTH-2', 'AUTH-4']);
     const outline = await kindOutline(t.ctx, p, 'RM', undefined);
     expect(outline).toContain('items, by horizon, then in their place, then newest first (4):');
-    expect(outline.indexOf('AUTH-3  planned')).toBeLessThan(outline.indexOf('AUTH-2  planned'));
+    expect(outline.indexOf('[AUTH-3 ')).toBeLessThan(outline.indexOf('[AUTH-2 '));
     expect(await kindOutline(t.ctx, p, 'SW', undefined)).toContain('items, in their place, then newest first (0):');
   });
 
@@ -106,7 +106,7 @@ describe('items keep an order inside a horizon', () => {
     await put(t.ctx, p, { kind: 'RM', title: 'One', labels: { horizon: 'now' } }, 'r1');
     await put(t.ctx, p, { kind: 'RM', title: 'Two', labels: { horizon: 'now' } }, 'r2');
     const hub = await agent(t, me.headers);
-    expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', place: 'first' }] } })).toBe('saved AUTH-1 (One) (placed first in now) http://hub.test/w/author/work/AUTH-1');
+    expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', place: 'first' }] } })).toBe('saved [AUTH-1 (One)](http://hub.test/w/author/work/AUTH-1) (placed first in now)');
     expect(await hub.call('vantage_read', { addresses: ['AUTH-1#history'] })).toContain(': moved it in the list');
     const http = await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ item: 'AUTH-2', place: { before: 'AUTH-1' } }) });
     expect(http.body['line']).toBe('saved AUTH-2 (placed before AUTH-1)');

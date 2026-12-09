@@ -156,6 +156,17 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
 }
 
 /**
+ * A thing named for a person as one ready link, `[KEY (Title)](url)`
+ * (VAN-0005): an agent copies it whole at every mention, never builds it
+ * from the key, title, and URL apart. Brackets in a title become
+ * parentheses, so the link stays one link.
+ */
+export function titledLink(key: string, title: string, url: string): string {
+  const t = title.trim().replace(/\[/g, '(').replace(/\]/g, ')');
+  return `[${key}${t ? ` (${t})` : ''}](${url})`;
+}
+
+/**
  * What an answer writes after a key it links: the discarded item's pointer,
  * or the thing's title, so a person reads what a key names without opening
  * it (VAN-0005). A title the rest of the line already says is not repeated.

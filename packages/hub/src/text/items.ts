@@ -35,7 +35,7 @@ import { listAddress, type Address } from './address.ts';
 import { permanentAddress } from '../identity/permanent.ts';
 import { COMPUTED, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
-import { boardLink, itemLink, workspaceSlug } from './links.ts';
+import { boardLink, itemLink, titledLink, workspaceSlug } from './links.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
 import { mergeRewrite } from './item-merge.ts';
 import { relatedOf } from '../tracking/related.ts';
@@ -66,7 +66,7 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   const f = await findItem(ctx, p, key);
   const card = await cardOf(ctx, p, f);
   const link = itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
-  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
+  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link, name: titledLink(card.key, card.title, link) };
 }
 
 const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier', 'criteria', 'steps', 'templates', 'alignment'] as const;
@@ -144,7 +144,7 @@ async function footingPart(ctx: AppContext, p: Principal, item: ItemState): Prom
   return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : []), ...diffs.map((d) => `\n${d}`)].join('\n');
 }
 
-export const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
+export const rowLine = (ctx: Pick<AppContext, 'config'>, r: Row): string => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
 
 /** The order a kind's rows come in, in words, as `find` sorts one kind. */
 function orderWords(def: KindDef): string {
@@ -202,7 +202,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(def.states.some((st) => st.class === 'parked') ? [`declines: ${at}#declines (its declined items by the line each quotes, most hit first)`] : []),
   ];
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
-  lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map(rowLine));
+  lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));
   if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${at}#<state>, or vantage_find with in: ${at}`);
   if (!part) lines.push('', `A new item: vantage_write to ${at} with this text, filled in:`, itemTemplate(def.labels, !def.owner));
   return lines.join('\n');
@@ -232,7 +232,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.goal ? [`goal: ${goalText(c.goal)}`] : []),
     ...(c.forecast ? [`forecast: ${c.forecast} (${c.key}#forecast)`] : []),
     ...(c.unreadable ?? []).map((u) => `held: ${u}`),
-    `link: ${itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), c.key)}`,
+    `link: ${titledLink(c.key, c.title, itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), c.key))}`,
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
     ...(c.related.chain.length ? [`parents: ${c.related.chain.map((x) => x.key).join(' > ')}`] : []),
     ...(c.related.partsTotal ? [`parts: ${c.related.partsTotal}, ${c.related.partsDone} done (${c.key}#parts)`] : []),
@@ -254,7 +254,7 @@ const CARD_LANES = 6;
  * sample. A kind past one page says which items were looked through and
  * the call that looks through the next.
  */
-export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string, part: string | undefined, regex: boolean): Promise<{ hays: { address: string; text: string; first: number; link?: string }[]; picked?: string; rest?: string }> {
+export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string, part: string | undefined, regex: boolean): Promise<{ hays: { address: string; text: string; first: number; link?: string; name?: string }[]; picked?: string; rest?: string }> {
   const m = part === undefined ? undefined : /^page-(\d{1,5})$/.exec(part);
   if (part !== undefined && !m) throw badRequest(`a find in a kind takes a page as its part, ${prefix}#page-2; to narrow by state or label, query it: vantage_outline "?kind: ${prefix} state: doing ${regex ? '' : query}"`);
   const page = Math.max(1, Number(m?.[1] ?? 1));
@@ -266,7 +266,9 @@ export async function itemHays(ctx: AppContext, p: Principal, prefix: string, qu
   const hays = [];
   for (let i = 0; i < rows.rows.length; i += CARD_LANES) {
     const cards = await Promise.all(rows.rows.slice(i, i + CARD_LANES).map((r) => itemThing(ctx, p, r.key)));
-    for (const t of cards) hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}) });
+    for (const t of cards) {
+      hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}), ...(t.name ? { name: t.name } : {}) });
+    }
   }
   if (rows.total <= FIND_PAGE && page === 1) return { hays };
   const from = (page - 1) * FIND_PAGE + 1;
@@ -304,7 +306,9 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
     const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner && next.owner !== 'none' ? { owner: next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
-    return { address: r.key, status: 'created', version: v.version, message: r.line, ...(v.link ? { link: v.link } : {}) };
+    const title = next.title?.trim();
+    const message = v.link && title ? r.line.replace(`${r.key}: ${title}`, titledLink(r.key, title, v.link)) : r.line;
+    return { address: r.key, status: 'created', version: v.version, message, ...(v.link ? { link: v.link } : {}) };
   }
   const current = await itemThing(ctx, p, target.key);
   const f = await findItem(ctx, p, current.address);

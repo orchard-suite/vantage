@@ -108,8 +108,8 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       if (taken === 0) taken = 1;
       const from = piece.range?.from ?? 1;
       const span = piece.range ? `  lines ${from}-${from + taken - 1} of ${piece.total}` : '';
-      // The thing's page on the hub, once: in the header unless the text already names it (VAN-0005).
-      const url = thing.link && !body.includes(thing.link) ? `  url ${thing.link}` : '';
+      // An item or a record as a ready link to copy whole; anything else's page, once: in the header unless the text already names it (VAN-0005).
+      const url = thing.name ? `  link ${thing.name}` : thing.link && !body.includes(thing.link) ? `  url ${thing.link}` : '';
       const leased = await leaseNote(ctx, p, a, piece.range ? { version: thing.version, from, to: from + taken - 1, total: piece.total } : undefined);
       out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url}${leased} ===\n${body}`);
       room -= body.length;

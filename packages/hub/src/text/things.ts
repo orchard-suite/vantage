@@ -32,7 +32,7 @@ import { MINE, thingAddress, type Address } from './address.ts';
 import { PERSONAL, workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
 import { itemThing, placeAddress } from './items.ts';
-import { documentLink, pageLink, recordLink } from './links.ts';
+import { documentLink, pageLink, recordLink, titledLink } from './links.ts';
 import { scopesState, scopesText, scopesVersion } from '../scopes/text.ts';
 import { settingsThing, standardThing } from '../standards/text.ts';
 import { policiesThing } from '../decisions/policy-text.ts';
@@ -70,6 +70,8 @@ export interface TextThing {
   readonly kind: 'yaml' | 'markdown' | 'json';
   /** The thing's page in the hub; the guide, the schema, the scope tree, and the standards have none. */
   readonly link?: string;
+  /** An item or a record as a person is told of it, `[KEY (Title)](url)` (VAN-0005): a read and a find name it so, outside its text. */
+  readonly name?: string;
 }
 
 export interface DocumentAt {
@@ -219,7 +221,7 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'record': {
       const { decision, version } = await recordAt(ctx, p, a.ref);
       const link = recordLink(ctx, decision.workspace, decision.ref);
-      return { address: decision.ref, version, text: recordText(decision, link), kind: 'markdown', link };
+      return { address: decision.ref, version, text: recordText(decision, link), kind: 'markdown', link, name: titledLink(decision.ref, decision.title, link) };
     }
     case 'time':
       return { ...(await timeThing(ctx, p)), kind: 'yaml' };

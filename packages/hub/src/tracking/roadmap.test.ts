@@ -112,7 +112,7 @@ describe('roadmap items work out their state from proof', () => {
     expect([item.state, item.class, item.grade, item.attested, item.began]).toEqual(['reported', 'done', 'attested', '2026-03-02', null]);
     const [card] = await get(t.ctx, p, ['AUTH-1']);
     expect(card && 'card' in card ? [card.card.attested, card.card.proof] : []).toEqual(['2026-03-02', expect.stringContaining('; done on 2026-03-02, attested')]);
-    expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('AUTH-1  reported  Done before the hub  done on 2026-03-02, attested');
+    expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('[AUTH-1 (Done before the hub)](http://hub.test/w/author/work/AUTH-1)  reported  done on 2026-03-02, attested');
     // Proof that lands moves it on, and the attested day goes with the state it came with.
     await put(t.ctx, p, { kind: 'SW', title: 'The work after all' }, 'w1');
     await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: 'AUTH-3' }, 'l1');

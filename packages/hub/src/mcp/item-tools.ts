@@ -220,10 +220,9 @@ async function linked(ctx: AppContext, p: Principal, answer: string): Promise<st
 }
 
 /**
- * One line per action, the item it acted on followed by its title, and the
- * line ending with its URL, the first time the answer names it, and every other thing it names linked
- * once (VAN-0005). A line still starts with its item's key, as the bridge
- * reads it.
+ * One line per action, starting with the item it acted on as a ready link,
+ * `[KEY (Title)](url)`, the first time the answer names it, and every other
+ * thing it names linked once (VAN-0005).
  */
 async function actionLines(ctx: AppContext, p: Principal, said: readonly { readonly line: string; readonly key?: string | undefined }[]): Promise<string> {
   const links = await linksFor(ctx, p, keysIn(...said.map((s) => s.line), ...said.flatMap((s) => (s.key ? [s.key] : []))));
@@ -234,10 +233,9 @@ async function actionLines(ctx: AppContext, p: Principal, said: readonly { reado
       if (!s.key) return linkKeys(s.line, links, seen);
       seen.add(s.key);
       const at = s.line.indexOf(s.key);
-      if (at < 0) return hit ? `${linkKeys(s.line, links, seen)} ${hit.url}` : linkKeys(s.line, links, seen);
-      const rest = s.line.slice(at + s.key.length);
-      const line = `${linkKeys(s.line.slice(0, at), links, seen)}${s.key}${hit ? noteOf(hit, rest) : ''}${linkKeys(rest, links, seen)}`;
-      return hit ? `${line} ${hit.url}` : line;
+      const named = hit ? `[${s.key}${noteOf(hit)}](${hit.url})` : s.key;
+      if (at < 0) return hit ? `${named}: ${linkKeys(s.line, links, seen)}` : linkKeys(s.line, links, seen);
+      return `${linkKeys(s.line.slice(0, at), links, seen)}${named}${linkKeys(s.line.slice(at + s.key.length), links, seen)}`;
     })
     .join('\n');
 }

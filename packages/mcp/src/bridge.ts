@@ -289,7 +289,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       const r = await callHub(ITEM.name, { actions });
       const lines = r.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n').split('\n');
       for (const a of args.actions) {
-        const said = lines.find((l) => l.startsWith(`${a.item} `)) ?? '';
+        const said = lines.find((l) => l.startsWith(`${a.item} `) || l.startsWith(`[${a.item} `) || l.startsWith(`[${a.item}]`)) ?? '';
         if (!a.item) continue;
         if (a.claim && said.includes('keeps its hand-out')) handout = undefined;
       }
