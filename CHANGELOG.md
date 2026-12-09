@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.93.2](https://github.com/orchard-suite/vantage/compare/v5.93.1...v5.93.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** run one eval gate per machine ([c25d81c](https://github.com/orchard-suite/vantage/commit/c25d81ca23863955bed9c6a1df68de18bea986e8))
+
 ## [5.93.1](https://github.com/orchard-suite/vantage/compare/v5.93.0...v5.93.1) (2026-12-09)
 
 ### Bug Fixes
