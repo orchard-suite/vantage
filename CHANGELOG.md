@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.84.2](https://github.com/orchard-suite/vantage/compare/v5.84.1...v5.84.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** mask secrets a connector brings in ([c931963](https://github.com/orchard-suite/vantage/commit/c931963b15024744e86e8a0fc36e310a8735be9f))
+
 ## [5.84.1](https://github.com/orchard-suite/vantage/compare/v5.84.0...v5.84.1) (2026-12-09)
 
 ### Bug Fixes
