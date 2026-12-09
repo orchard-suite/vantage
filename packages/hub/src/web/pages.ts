@@ -45,6 +45,8 @@ import { startExamples, starter, starterPicture } from './starters.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { kindAmong, kindsIn } from '../tracking/kinds.ts';
+import { isRequest } from '../tracking/risk.ts';
+import { declinesByLine } from '../tracking/align.ts';
 import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
 import { floorRoutes } from './floor-routes.ts';
@@ -170,7 +172,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const crumbs = kind ? [...spaceCrumbs, ...workCrumbs(workspace, kind, 'Analytics')] : partCrumbs('Analytics');
       return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'part:analytics', crumbs, view: { kind: 'analytics', head, ...(work ? { work } : {}), ...(analytics ? { analytics } : {}) } });
     }
-    const work = await workTabModel(ctx, p, kinds, c.req.query(), workspace);
+    const tab0 = await workTabModel(ctx, p, kinds, c.req.query(), workspace);
+    // A request kind's owner sees which lines its declines quote (VAN-3149).
+    const declines = tab0.current && isRequest(tab0.current.definition) && workspace.role === 'author' ? await declinesByLine(ctx.dbRead, [workspace.id], tab0.current.id) : [];
+    const work = declines.length ? { ...tab0, declines } : tab0;
     const kind = work.current;
     const here = work.all?.lineup ? 'Lineup' : work.display ? VIEW_TEXT[work.display.view] : 'Work';
     return sendPage(ctx, c, { ...partBase, node: kind ? `work:${kind.address}` : 'work', crumbs: [...spaceCrumbs, ...workCrumbs(workspace, kind && { address: kind.address, name: kind.name }, here)], view: { kind: 'work', head, work: workView(workspace, work) } });

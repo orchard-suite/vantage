@@ -53,6 +53,7 @@ import { eventWhat } from './event-text.ts';
 import { actingText, bodyOf, itemTurn, people, type Working } from './item-turn.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
+import { alignedLine, alignmentOn, type Alignment } from './align.ts';
 import type { Criterion } from './criteria.ts';
 import { planOfItem, type PlanReady } from './plan-ready.ts';
 import { feedBound } from './feed.ts';
@@ -119,6 +120,8 @@ export interface Card {
   readonly turn?: string;
   /** For an item with a suggestion that stands: the values proposed for a move, in one line (VANR-391). */
   readonly suggested?: string;
+  /** For an item weighed against its program's lines: the verdict, who wrote it, and whether it still stands (VAN-3151). */
+  readonly aligned?: string;
   /** The same run for its page: who works it, the instant the claim ends, and, for a run whose bridge beats (VAN-3080), when it was last heard. */
   readonly working?: Working;
   /** After a run ended unfinished: the agent it is held for, and until when (VAN-3080). */
@@ -194,8 +197,8 @@ async function staleOf(ctx: AppContext, p: Principal, item: ItemState): Promise<
   return m.moved.length || m.hidden ? { stale: staleCard(m) } : {};
 }
 
-/** One item's card; `parts` caps the parts it lists, a page by default. */
-export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
+/** One item's card; `parts` caps the parts it lists, a page by default, and `known` carries what its caller already read of the item, so it is read once. */
+export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE, known?: { readonly alignment: Alignment | undefined }): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
   const who = await people(ctx, item.watchers);
@@ -253,6 +256,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...claim,
     ...(turn ? { turn: turn.text } : {}),
     ...(await suggestedOf(ctx.dbRead, item)),
+    ...alignedLine(item.key, known ? known.alignment : await alignmentOn(ctx.dbRead, item)),
     ...(await resumeOf(ctx, item)),
     runs: item.runs,
     ...(span ? { span } : {}),

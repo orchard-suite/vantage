@@ -5,6 +5,7 @@
  */
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
+import type { Aligned } from './align-shape.ts';
 import type { Grade } from './grade.ts';
 import { clockOf } from '../day.ts';
 import { plainText } from '../decisions/lead.ts';
@@ -17,6 +18,12 @@ export const maskedWords = (count: number): string => `masked ${count === 1 ? 'a
 
 /** The first line of a text, short enough for one line of history. */
 const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
+
+/** An alignment in one line: its verdict, the line it goes against, and how its brief opens (VAN-3151). */
+export function alignedText(d: Pick<Aligned, 'verdict' | 'brief' | 'line'>): string {
+  const head = d.verdict === 'fits' ? 'it fits' : d.line ? `it goes against ${d.line.ref}, "${d.line.quote}"` : 'it goes against them';
+  return d.brief ? `${head}. ${line(d.brief)}` : head;
+}
 
 /** A suggestion in one line: each value, then the repeat, then what it could not tell (VANR-391). */
 export function suggestionText(d: { readonly values: Readonly<Record<string, string | number>>; readonly duplicate?: string | undefined; readonly unsure?: string | undefined }): string {
@@ -103,6 +110,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `edited note ${d.note}: ${line(d.text)} (it said: ${line(d.was)})`;
     case 'suggested':
       return `suggested for the move to ${stateWords(d.to)}: ${line(suggestionText(d))}`;
+    case 'aligned':
+      return `weighed it against the program's lines: ${alignedText(d)}`;
     case 'note-retracted':
       return `retracted note ${d.note}${d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'run-started':

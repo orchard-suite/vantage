@@ -3751,6 +3751,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   with what it needs. A person sees only the decision, as one card with
   the agent's pick and analysis (VANR-391). Turning the install off or
   removing it brings its requests back to new.
+  A request is aligned twice (VAN-3151): its problem is weighed against
+  what its program wrote down when it arrives, and its fix is weighed in
+  Shaping. An alignment is an `aligned` event a writer of the item's
+  space writes with the `align` action: a verdict (`fits` or `against`),
+  a brief of at most 1600 characters, and with `against` the line it
+  goes against, quoted from an accepted record or from the seam of its
+  spine that cites the record; the hub refuses a quote that is not
+  there. It changes nothing on the item and stands until the item's
+  title or body changes. The gate adds the need `aligned` to every move
+  that accepts an ask (a request into a done state, an item out of
+  triage) or approves a plan, in any kind: an ask from outside the team
+  of its space (its asker is no member, read now, or it came from an
+  item whose asker is none) passes only with an alignment that fits,
+  inside work passes with none, and an alignment against holds the move
+  for anyone (VAN-3148). The hub sends each new request asked from
+  outside to the space's triage agent, even where a person presses
+  Triage for the rest. The triage agent declines a request alone only
+  when its alignment quotes the line (the need `cited`, VAN-3149); the
+  asker is told what became of their request, with the line, and may
+  answer back, which returns it to new for its owner and not to the
+  agent. A kind's `#declines` part counts its declined items by the
+  line each quotes.
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
   has a year or a period, a weight (its owner's review weight, in
   percent, VAN-3108), a category, a
@@ -4439,7 +4461,9 @@ Required additions, in order:
   (a person's chief of staff for one program, VAN-5041: it keeps the
   roadmap from what they say, hands out the next single goal and lets
   the hub build the hand-out, reads the runs at work, and steers one
-  with a note addressed to it), and `roadmap`
+  with a note addressed to it), `align` (weigh a request's problem, or
+  a plan's fix, against what its program wrote down, VAN-3151, and write
+  the answer on the item), and `roadmap`
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
 - Eval cases per skill under `evals/`, each against a stand-in hub, and

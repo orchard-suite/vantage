@@ -1,6 +1,6 @@
 vantage: 1
 title: Request
-description: The kind of request the hub ships (VAN-3029), a program's front door. The space's members and the filers it names file one, from the hub, a module, or the verbs (VAN-2027). Where the space has a triage agent installed (VAN-3134), a request goes to it, by itself or with one press, and the agent names its scope, its owner, and its size, or the request it duplicates; elsewhere a person accepts, declines, or marks it a duplicate straight from new. The work it became links came-from it. A workspace builds on it with a kind block of its own (prefix, name, base request).
+description: The kind of request the hub ships (VAN-3029), a program's front door. The space's members and the filers it names file one, from the hub, a module, or the verbs (VAN-2027). Where the space has a triage agent installed (VAN-3134), a request goes to it, by itself or with one press, and the agent names its scope, its owner, and its size, or the request it duplicates; elsewhere a person accepts, declines, or marks it a duplicate straight from new. A request from outside the space's team is weighed against what the program wrote down before anyone accepts it (VAN-3148). The triage agent takes it by itself, and declines it alone only when it quotes the line it goes against (VAN-3149). Its asker may answer a decline, which brings it back to new for its owner. The work it became links came-from it. A workspace builds on it with a kind block of its own (prefix, name, base request).
 kind:
   prefix: REQUEST
   name: Request
@@ -16,9 +16,9 @@ views:
     question: Who triages a request, and what does each answer need?
     direction: down
     states:
-      - { id: new, text: New, class: not-started, description: "Filed, and not yet worked out" }
+      - { id: new, text: New, class: not-started, sprout: Align it with Sprout, guide: 'guide#alignment', description: "Filed, and not yet worked out. A request from outside the space's team is weighed against what the program wrote down before anyone accepts it: its problem, never its fix" }
       - { id: triaging, text: With the triage agent, class: not-started, job: triage, description: "The space's triage agent works it out; it waits on no person" }
-      - { id: triaged, text: Triaged, class: in-progress, description: "The triage agent named its scope, owner, and size" }
+      - { id: triaged, text: Triaged, class: in-progress, sprout: Align it with Sprout, guide: 'guide#alignment', description: "The triage agent named its scope, owner, and size, and weighed its problem against what the program wrote down" }
       - { id: accepted, text: Accepted, class: done, description: "It became work, which links came-from it" }
       - { id: declined, text: Declined, class: parked }
       - { id: duplicate, text: Duplicate, class: parked, description: "It links to the request it duplicates" }
@@ -27,9 +27,11 @@ views:
       - { from: triaging, to: triaged, label: triage, who: [job], needs: [owner, scope, label:size], job: triage }
       - { from: triaging, to: duplicate, label: duplicate, who: [job], needs: [link:duplicates], job: triage }
       - { from: triaging, to: new, label: hand back, who: [job], needs: [note], job: triage }
+      - { from: triaging, to: declined, label: decline, who: [job], needs: [note, cited], job: triage }
       - { from: new, to: duplicate, label: duplicate, who: [author, owner], needs: [link:duplicates] }
       - { from: triaged, to: duplicate, label: duplicate, who: [author, owner], needs: [link:duplicates] }
       - { from: new, to: declined, label: decline, who: [author, owner], needs: [note] }
       - { from: triaged, to: declined, label: decline, who: [author, owner], needs: [note] }
       - { from: new, to: accepted, label: accept, who: [author, owner], needs: [note] }
       - { from: triaged, to: accepted, label: accept, who: [author, owner], needs: [note] }
+      - { from: declined, to: new, label: answer back, who: [asker], needs: [note] }

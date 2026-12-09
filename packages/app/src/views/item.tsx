@@ -20,7 +20,7 @@ import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, YourMove } from './item-runs.tsx';
-import { Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
+import { Alignment, Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
@@ -465,6 +465,11 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         <Fold id="activity" title="Activity" n={m.timeline.total}>
           <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
         </Fold>
+        {m.alignment ? (
+          <Fold id="alignment" title={m.alignment.stands ? 'Alignment' : 'Alignment, out of date'}>
+            <Alignment a={m.alignment} />
+          </Fold>
+        ) : null}
         {m.links ? (
           <Fold id="links" title="Links" n={links}>
             <Links l={m.links} />

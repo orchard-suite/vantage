@@ -286,6 +286,19 @@
   },
   {
     "method": "post",
+    "path": "/items/:item/align",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "verdict",
+      "brief",
+      "line"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/runs",
     "params": [
       "item"

@@ -422,7 +422,7 @@ export const LifecycleStateSchema = z
   .strict();
 
 /** One need a move names, or several joined by `|`, any one of which meets it. */
-const NEED_ATOM = '(note|revision|owner|scope|criteria|ticked|answered|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
+const NEED_ATOM = '(note|revision|owner|scope|criteria|ticked|answered|aligned|cited|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
 const NEED = new RegExp(`^${NEED_ATOM}(\\|${NEED_ATOM})*$`);
 
 export const LifecycleMoveSchema = z
@@ -431,7 +431,7 @@ export const LifecycleMoveSchema = z
     to: z.string(),
     label: text.optional().describe('The move as people say it: approve, send back'),
     who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), job (the agent of a job installed in the item\'s space), or a role the kind names. Default author'),
-    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, ticked, answered, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every line of it ticked with its evidence or marked (person) (ticked, VAN-3135), every unknown it waits on answered or dropped (answered), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
+    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, ticked, answered, aligned, cited, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every line of it ticked with its evidence or marked (person) (ticked, VAN-3135), every unknown it waits on answered or dropped (answered), an alignment that stands and fits, or an asker inside the team of its space (aligned, VAN-3148; the hub asks it of every ask accepted and every plan approved), an alignment against a quoted line (cited, VAN-3149), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
     approval: z.boolean().optional().describe('An approval (VAN-2031): never made by a job or a background run; a person makes it on their own submission and their agents\', and an agent in their session for them, unless self_approve is false or the workspace turns self approval off'),
     self_approve: z.boolean().optional().describe('On an approval or an independent review: false keeps a person from approving or reviewing their own work here; unset, they may (VAN-2031)'),
     people: z.union([z.boolean(), z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.array(z.string().min(1)).min(1))]).optional().describe('For people only: an agent never makes it, so a person makes it themselves. true always, or a label and the values that make it so: { by: [talk, prototype] }'),

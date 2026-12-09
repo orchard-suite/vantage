@@ -2676,8 +2676,13 @@ views:
   that must be set first), `link:<rel>` (a link the item must have,
   such as `link:duplicates`), `criteria` (a `## Done when` list in its
   body), `ticked` (every line of that list ticked with its evidence; a
-  refusal names the lines still open), or
-  `answered` (no open unknown it waits on). Needs joined by `|`
+  refusal names the lines still open),
+  `answered` (no open unknown it waits on), `aligned` (an alignment
+  that fits stands on it, or it was asked from inside the team and none
+  stands against it), or `cited` (the alignment that stands goes
+  against a quoted line). The hub adds `aligned` itself to every move
+  that accepts an ask or approves a plan, in any kind (VAN-3148,
+  guide#alignment); a lifecycle need not name it. Needs joined by `|`
   ask for any one of them: `note|link:decision` is met by a note or by a
   decision link. A refusal names every need the move lacks at once.
 - `approval: true`: an approval (VAN-2031). A job's agent and a
@@ -2736,8 +2741,8 @@ on:
 
 | State | Class | Who moves it on |
 |---|---|---|
-| `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
-| `shaping` | not started | an agent drafts; the plan step approves it into `ready` once it has a Done when, a `size`, and no open unknown it waits on |
+| `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`); an ask from outside the team is aligned first |
+| `shaping` | not started | an agent drafts the fix and weighs it; the plan step approves it into `ready` once it has a Done when, a `size`, no open unknown it waits on, and no line against it |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
@@ -2777,8 +2782,17 @@ its proof:
   their agent in a session they start.
 - A person judges after it ships: the Desk shows what shipped lately,
   each line with its evidence.
+- The two moves ask two things (VAN-3151, guide#alignment). Accepting
+  out of `triage` says the problem is the program's and worth solving;
+  it approves no fix. The move into `ready` says this is the right fix.
+  In `shaping`, write the design (the one general way, what changes,
+  what is reworked, what retires, the records it owes), then weigh the
+  fix against the program's lines when it was asked from outside the
+  team or trips one of the four wires, and write that with `align`.
 - The hub knows when a plan is ready (VAN-5043): its body has a Done
-  when list, it has a `size`, and no unknown it waits on is open. An
+  when list, it has a `size`, no unknown it waits on is open, and its
+  fix goes against no line (weighed and it fits, where the ask came
+  from outside the team). An
   item read in `shaping` says `plan: ready`, or `plan: not ready: it
   needs ...` with what is missing and who wrote it, and the move into
   `ready` is refused, for people and agents alike, until it is. Nobody
@@ -5005,20 +5019,28 @@ kind: { name: Payments risks, base: risk }
 - A request's card says how its asker stands, worked out when it is
   read: `asker stands: member`, `filer`, or `neither` (their way in was
   taken away after they filed). A member's request may go straight to
-  work; shape a filer's against the space's standards and records
-  first. Its lifecycle: `new`, `triaging` (with the triage agent),
-  `triaged`, `accepted`, `declined`, and `duplicate`. A question on a
+  work. One from anyone else is aligned first (VAN-3148,
+  guide#alignment): the hub refuses to accept it until an alignment
+  that fits stands on it. Its lifecycle: `new`, `triaging` (with the
+  triage agent), `triaged`, `accepted`, `declined`, and `duplicate`.
+  Its asker hears when it is accepted, declined, or marked a duplicate,
+  and may answer a decline back to `new` with a note. A question on a
   request goes to the person who filed it, in whatever state it stands
   (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
   there. A person sets the request's owner, scope, and `size` as on any
   item, and accepts it (note), declines it (note), marks it a duplicate
-  (`link:duplicates`), or asks the asker, straight from `new`.
+  (`link:duplicates`), or asks the asker, straight from `new`. A
+  request from outside the team is aligned first, by the person's own
+  agent or with Align it with Sprout on its page.
 - Where a triage agent is installed (VAN-3134, guide#the-triage-job), a
   request goes to it: by itself when the install says so, or with one
-  press of Triage, which needs nothing from the person. In `triaging`
+  press of Triage, which needs nothing from the person; one asked from
+  outside the team goes to it by itself either way. In `triaging`
   only the agent moves it: to `triaged` (owner, scope, and size set), to
-  `duplicate`, or back to `new` with what it tried and what it needs. It
+  `duplicate`, to `declined` when it quotes the line the request goes
+  against (VAN-3149), or back to `new` with what it tried and what it
+  needs. It
   may ask the asker and stop; their answer sends the request to it
   again. A person then makes only the decision, accept or
   decline, from the agent's pick. The work a request becomes links
@@ -5731,6 +5753,120 @@ the run has:
 An HTTP write sends an `Idempotency-Key` header.
 
 
+### Alignment
+
+Alignment is weighing a thing against what its program wrote down
+(VAN-3151): its spine, its accepted records, the standard that reaches
+it, and its roadmap. A request is weighed twice. When it arrives, its
+problem is weighed. In Shaping, its fix is weighed. This topic is the
+one method: the triage agent, an agent in a person's session, and
+Sprout all follow it.
+
+**When the hub asks for one** (VAN-3148):
+
+- An ask from outside the team of its space waits for one. Outside
+  means its asker is no member of the space, read now, or it links
+  `came-from` an item whose asker is none of that item's space. Until
+  an alignment that says `fits` stands on it, the hub refuses the move
+  that accepts it (a request into `accepted`, an item out of `triage`)
+  and the move that approves its plan. The refusal says `Align it
+  first`.
+- Work asked from inside the team is weighed only when it is hard. The
+  hub does not ask. Weigh it in Shaping when its fix trips one of the
+  four wires below.
+- An alignment that says `against` holds those two moves for anyone,
+  inside or out. Its owner rules: they change the item and it is
+  weighed again, they write an alignment of their own, or they decline
+  it.
+- An alignment stands until the item's title or body changes. A plan
+  drafted in Shaping changes the body, so the weighing at the door
+  never passes for the weighing of the fix.
+
+**At the door, weigh the problem.** Read the request, then the
+program's lines: its spine (`vantage_read <space>/spine`), the records
+that govern what it touches (`vantage_find` in the program's registry),
+the standard for its scope, and its roadmap. Answer six things:
+
+1. **Who asked,** and how they stand: `asker stands:` on the card.
+2. **Is what it claims true?** Check each claim it rests on against the
+   code, the records, or the data. Say which you checked.
+3. **What is the problem under the ask?** A request often names a fix.
+   Say the problem that fix answers, and who else has it.
+4. **Is that problem this program's to solve?** Name the line that says
+   so, or the line that says it is not.
+5. **Where does it sit on the roadmap?** The item it widens, or the gap
+   it shows.
+6. **One line of direction,** if you have one. Never a design: the fix
+   is Shaping's work, and accepting a request approves no fix.
+
+**In Shaping, design the fix, then weigh it.** The design in the item's
+body says:
+
+1. The one general way that solves the class of problem, not this ask
+   alone.
+2. What changes.
+3. What is reworked.
+4. What retires.
+5. The records it owes.
+
+Then check the fix against the program's lines. A fix that goes against
+a line is never built around it: write the alignment `against` with the
+line, and ask the owner on the item (`ask`) whether the line changes or
+the fix does.
+
+**The four wires** tell hard inside work from easy. Weigh the fix when
+it does any of these:
+
+- It changes a building block or a seam of the spine, or adds one.
+- It owes a decision record.
+- It touches a path the program marks as protected.
+- It changes something another program owns.
+
+Size alone is no wire: a large job that fits a seam skips the check.
+
+**Write it** with the `align` action. It changes nothing on the item,
+so any policy allows it; a writer of the item's space may.
+
+```json
+{"actions": [{"item": "REQ-12", "align": {
+  "verdict": "fits",
+  "brief": "**Asked by** a filer. **Claims:** checked the two it rests on; both hold. **Problem:** prices on the board go stale for an hour, and every shop that reads the board has it. **Ours:** yes, SHOP-2001 puts the price list with this program. **Roadmap:** widens SW-12. **Direction:** fix the cache, not the board."
+}}]}
+```
+
+- `verdict` is `fits` or `against`. `against` means it goes against a
+  line, or it is not the program's to solve.
+- `brief` is what a person reads in two minutes, at most 1600
+  characters: the six answers at the door, or the five parts and the
+  check in Shaping. Bold the name of each part.
+- `line` goes with `against` when a written line says so:
+  `"line": {"record": "SHOP-2001", "quote": "The price list is read through the API, never from the database."}`.
+  A written line is a line of the program's spine, an accepted record,
+  or a line of the standard that reaches it. `record` is the accepted
+  record that decided it. `quote` is its own words, 12 to 300
+  characters, from the record's title, position, context, decision, or
+  consequences, or from the seam of its spine that cites the record.
+  The hub checks the quote is there and refuses one that is not.
+
+**Read it.** An item's card says `alignment:` with the verdict, who
+wrote it, and whether it still stands. `REQ-12#alignment` gives the
+brief and the line. Over HTTP: `POST /items/REQ-12/align` with the same
+body as the action.
+
+**A decline on a line** (VAN-3149). The triage agent declines a request
+alone only when its alignment quotes the line it goes against
+(guide#the-triage-job). The asker is told, with the line, and may
+answer back: the move `answer back` takes a note and returns the
+request to `new`, where its owner reads it. The agent is not sent it
+again. `REQ#declines` counts a kind's declined items by the line each
+quotes, the most hit first. A line that is hit often may be a line to
+change.
+
+Where a space has no triage agent, a person weighs an outside request:
+with their own agent, or with Align it with Sprout on the request's
+page.
+
+
 ### The triage job
 
 The triage job is the space's triage agent (VAN-3134): a workspace job
@@ -5738,7 +5874,9 @@ The triage job is the space's triage agent (VAN-3134): a workspace job
 by hand. It is never on by default; where it is not installed, nothing
 of triage shows (guide#risks-and-requests). Its trigger is
 `{"on": "triage", "itself": true}`: with `itself`, the hub sends it each
-new request; without, a person presses Triage on one. Either way the
+new request; without, a person presses Triage on one, and the hub still
+sends it each new request asked from outside the space's team, to be
+aligned before anyone accepts it (VAN-3148). Either way the
 request moves to `triaging`, waits on the agent and on no person, and
 fires the job 5 minutes later. An estate's runtime runs it from a short
 template that points here, so this topic is the job's whole instruction.
@@ -5764,7 +5902,20 @@ It acts as its template's own agent, in its install's workspace alone.
 5. When its words do not say what it asks for, ask the asker
    (`{"item": "REQ-12", "ask": "..."}`) and stop. It stays in
    `triaging`, and their answer sends it to you again.
-6. Set its values with a `vantage_patch`, never a guess you cannot say
+6. Align it: weigh its problem against what the program wrote down, as
+   guide#alignment says for the door, and write the result with
+   `align`. Never design its fix.
+   - It fits: go on.
+   - It goes against a line you can quote: write the alignment with
+     `"verdict": "against"` and the `line`, then decline it alone
+     (VAN-3149): move it to `declined` with a note that quotes the
+     line, names its record, and says what would change the answer. The
+     hub refuses the move with no quoted line. The asker is told and
+     may answer back; an answer goes to the owner, never to you.
+   - It is not the program's, but no written line says so: write the
+     alignment `against` with no `line`, go on, and suggest `decline`
+     in step 9. Its owner decides.
+7. Set its values with a `vantage_patch`, never a guess you cannot say
    why:
    - **size**: small (one sitting), medium (a few), or large (needs
      splitting).
@@ -5772,11 +5923,11 @@ It acts as its template's own agent, in its install's workspace alone.
      the workspace's own when nothing names another.
    - **owner**: the steward of that scope (`scopes/<id>`), unless the
      request names who answers for it.
-7. Fit it into the roadmap: the roadmap item it widens, or the new item
+8. Fit it into the roadmap: the roadmap item it widens, or the new item
    it would become; where in the order it goes; what it waits on. Write
    that, and why for each value, in one note, then move it to
    `triaged`.
-8. Then the decision. With `acts: suggest`, suggest it for the person:
+9. Then the decision. With `acts: suggest`, suggest it for the person:
    `vantage_item {"actions":[{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"<the analysis and your pick>"},"why":{"note":"<one line>"}}}]}`,
    or `"move": "decline"` the same way. The request's card on its
    owner's Desk shows your pick with the note filled in, and one press
@@ -5787,16 +5938,19 @@ It acts as its template's own agent, in its install's workspace alone.
    "REQ-9"`. Its card names REQ-9, and its owner compares the two side
    by side and keeps one in one press; with no suggestion the card names
    the open item of the kind whose title is most alike.
-9. When you cannot work one out, hand it back: move it to `new` with a
-   note of what you tried and what you would need. A person works it
-   from there.
-10. End with a summary: how many it read, triaged, asked, handed back,
-    and sent to a person to decide.
+10. When you cannot work one out, hand it back: move it to `new` with a
+    note of what you tried and what you would need. A person works it
+    from there.
+11. End with a summary: how many it read, aligned, triaged, declined on
+    a line, asked, handed back, and sent to a person to decide.
 
 **Its rules.**
 
 - **Only you move it on.** In `triaging` no person may; a person sees
   only the decision.
+- **Decline alone only on a quoted line.** Every other decline is the
+  owner's. Accepting is never yours unless the install's `acts` is
+  `do`, and then only with an alignment that fits.
 - **Why for every value.** A suggestion with no reason is refused.
 - **One card per request.** Suggest one decision, never several; a newer
   suggestion replaces the last.
@@ -5814,6 +5968,8 @@ the run has:
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_patch` the labels, owner, and scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
+| Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |
+| Decline on a line | `vantage_item` with `align` and its `line`, then `move` | `POST /items/REQ-12/align` `{"verdict": "against", "brief": "...", "line": {"record": "SHOP-2001", "quote": "..."}}`, then `POST /items/REQ-12/move` `{"to": "declined", "note": "..."}` |
 | Suggest the decision | `vantage_item` with `suggest` | `POST /items/REQ-12/suggest` `{"move": "accept", "values": {"note": "..."}, "why": {"note": "..."}}` |
 
 An HTTP write sends an `Idempotency-Key` header.

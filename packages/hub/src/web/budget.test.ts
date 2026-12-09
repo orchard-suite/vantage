@@ -8,11 +8,13 @@ import { SAMPLE_YAML, settleModels, testApp } from '../testing.ts';
  * snoozes on every page, one statement (VAN-3141); the item page reads its own.
  * The frame reads which agent starts on each kind the reader writes, so New
  * offers a hand-over only where one will, one statement (VAN-5043).
+ * The item page reads how the item weighs against its program's lines, one
+ * statement (VAN-3151).
  */
 const BUDGETS: Record<string, number> = {
   '/': 29,
   '/w/beacon': 41,
-  '/w/beacon/work/BCN-1': 60,
+  '/w/beacon/work/BCN-1': 61,
   '/w/beacon/beacon-map': 27,
 };
 

@@ -5,7 +5,9 @@ The triage job is the space's triage agent (VAN-3134): a workspace job
 by hand. It is never on by default; where it is not installed, nothing
 of triage shows (guide#risks-and-requests). Its trigger is
 `{"on": "triage", "itself": true}`: with `itself`, the hub sends it each
-new request; without, a person presses Triage on one. Either way the
+new request; without, a person presses Triage on one, and the hub still
+sends it each new request asked from outside the space's team, to be
+aligned before anyone accepts it (VAN-3148). Either way the
 request moves to `triaging`, waits on the agent and on no person, and
 fires the job 5 minutes later. An estate's runtime runs it from a short
 template that points here, so this topic is the job's whole instruction.
@@ -31,7 +33,20 @@ It acts as its template's own agent, in its install's workspace alone.
 5. When its words do not say what it asks for, ask the asker
    (`{"item": "REQ-12", "ask": "..."}`) and stop. It stays in
    `triaging`, and their answer sends it to you again.
-6. Set its values with a `vantage_patch`, never a guess you cannot say
+6. Align it: weigh its problem against what the program wrote down, as
+   guide#alignment says for the door, and write the result with
+   `align`. Never design its fix.
+   - It fits: go on.
+   - It goes against a line you can quote: write the alignment with
+     `"verdict": "against"` and the `line`, then decline it alone
+     (VAN-3149): move it to `declined` with a note that quotes the
+     line, names its record, and says what would change the answer. The
+     hub refuses the move with no quoted line. The asker is told and
+     may answer back; an answer goes to the owner, never to you.
+   - It is not the program's, but no written line says so: write the
+     alignment `against` with no `line`, go on, and suggest `decline`
+     in step 9. Its owner decides.
+7. Set its values with a `vantage_patch`, never a guess you cannot say
    why:
    - **size**: small (one sitting), medium (a few), or large (needs
      splitting).
@@ -39,11 +54,11 @@ It acts as its template's own agent, in its install's workspace alone.
      the workspace's own when nothing names another.
    - **owner**: the steward of that scope (`scopes/<id>`), unless the
      request names who answers for it.
-7. Fit it into the roadmap: the roadmap item it widens, or the new item
+8. Fit it into the roadmap: the roadmap item it widens, or the new item
    it would become; where in the order it goes; what it waits on. Write
    that, and why for each value, in one note, then move it to
    `triaged`.
-8. Then the decision. With `acts: suggest`, suggest it for the person:
+9. Then the decision. With `acts: suggest`, suggest it for the person:
    `vantage_item {"actions":[{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"<the analysis and your pick>"},"why":{"note":"<one line>"}}}]}`,
    or `"move": "decline"` the same way. The request's card on its
    owner's Desk shows your pick with the note filled in, and one press
@@ -54,16 +69,19 @@ It acts as its template's own agent, in its install's workspace alone.
    "REQ-9"`. Its card names REQ-9, and its owner compares the two side
    by side and keeps one in one press; with no suggestion the card names
    the open item of the kind whose title is most alike.
-9. When you cannot work one out, hand it back: move it to `new` with a
-   note of what you tried and what you would need. A person works it
-   from there.
-10. End with a summary: how many it read, triaged, asked, handed back,
-    and sent to a person to decide.
+10. When you cannot work one out, hand it back: move it to `new` with a
+    note of what you tried and what you would need. A person works it
+    from there.
+11. End with a summary: how many it read, aligned, triaged, declined on
+    a line, asked, handed back, and sent to a person to decide.
 
 **Its rules.**
 
 - **Only you move it on.** In `triaging` no person may; a person sees
   only the decision.
+- **Decline alone only on a quoted line.** Every other decline is the
+  owner's. Accepting is never yours unless the install's `acts` is
+  `do`, and then only with an alignment that fits.
 - **Why for every value.** A suggestion with no reason is refused.
 - **One card per request.** Suggest one decision, never several; a newer
   suggestion replaces the last.
@@ -81,6 +99,8 @@ the run has:
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_patch` the labels, owner, and scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
+| Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |
+| Decline on a line | `vantage_item` with `align` and its `line`, then `move` | `POST /items/REQ-12/align` `{"verdict": "against", "brief": "...", "line": {"record": "SHOP-2001", "quote": "..."}}`, then `POST /items/REQ-12/move` `{"to": "declined", "note": "..."}` |
 | Suggest the decision | `vantage_item` with `suggest` | `POST /items/REQ-12/suggest` `{"move": "accept", "values": {"note": "..."}, "why": {"note": "..."}}` |
 
 An HTTP write sends an `Idempotency-Key` header.

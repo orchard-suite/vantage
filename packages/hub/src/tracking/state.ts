@@ -13,6 +13,7 @@ import type { ActorKind } from './store.ts';
 import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts';
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
+import type { Aligned } from './align-shape.ts';
 export type { Choice, QuestionShape };
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
@@ -268,6 +269,8 @@ export type EventData =
   | ({ readonly type: 'woke' } & Woke)
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
   | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
+  /** The item weighed against what its program wrote down (VAN-3151); it changes nothing. */
+  | ({ readonly type: 'aligned' } & Aligned)
   /** A piece an item split into (VAN-0007): its source, by id and key, and the links the splitter chose for it. */
   | { readonly type: 'split'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[] }
   /** An item took another in (VAN-0007): the other, by id and key, the links it carried over, and how many notes. */
@@ -515,6 +518,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'note-edited':
     case 'waited':
     case 'suggested':
+    case 'aligned':
       return s;
     case 'note-retracted':
       return { ...s, notes: Math.max(0, before.notes - 1) };

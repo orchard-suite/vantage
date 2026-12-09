@@ -50,6 +50,8 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
   ticked: 'every line of its Done when ticked with its evidence',
   answered: 'every unknown it waits on answered or dropped',
   revision: 'the version of the content it is about',
+  aligned: "an alignment: it is weighed against what the program wrote down first",
+  cited: 'the line it goes against, quoted',
 };
 
 /** What a link need asks for, in a person's words: the item, never its key. */

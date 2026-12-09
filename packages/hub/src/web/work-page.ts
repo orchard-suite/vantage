@@ -14,6 +14,7 @@ import { bulkBar, filterBar, type BulkBar, type FilterBar, type FilterMenu, type
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { allOf } from '../tracking/query.ts';
 import { isRequest } from '../tracking/risk.ts';
+import type { LinePressure } from '../tracking/align.ts';
 import { displayWords, type Display, type Source, type ViewId } from './list/display.ts';
 import type { ListSource, RoadmapMount } from './list/model.ts';
 import { viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
@@ -59,6 +60,8 @@ export interface WorkTabModel {
   readonly dueCounts?: { readonly overdue: number; readonly soon: number };
   readonly fact?: Fact | undefined;
   readonly factCounts: Readonly<Partial<Record<Fact, number>>>;
+  /** For a request kind its reader writes: its declined items by the line each quotes (VAN-3149). */
+  readonly declines?: readonly LinePressure[];
   readonly counts: Readonly<Record<string, number>>;
   /** The people and agents the Owner and Holder menus offer. */
   readonly who?: Who;
@@ -99,7 +102,7 @@ export interface WorkView {
   readonly narrowed: number;
   readonly pop?: WorkPop;
   /** A request kind's front door, by its space (VAN-3029). */
-  readonly door?: { readonly slug: string };
+  readonly door?: { readonly slug: string; /** The lines its declines quote, the most hit first, each with the declined requests that quote it. */ readonly declines?: readonly { readonly ref: string; readonly quote: string; readonly n: number; readonly keys: readonly { readonly key: string; readonly href: string }[] }[] };
   /** The Lineup look: the scope it orders, or the department that has none. */
   readonly lineup?: { readonly steer?: string; readonly dept?: string; readonly mount?: RoadmapMount };
   readonly list?: { readonly source: ListSource; readonly display: Display };
@@ -173,7 +176,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
     ...base,
     pop: { place: m.place, display: d, sharedWords: m.sharedWords, ...(m.sharedApi ? { sharedApi: m.sharedApi } : {}) },
     // A space's request kind has a front door its members and filers file through, named for the space (VAN-3029, VAN-3103, VAN-2027).
-    ...(cur && isRequest(cur.definition) ? { door: { slug: ws.slug } } : {}),
+    ...(cur && isRequest(cur.definition) ? { door: { slug: ws.slug, ...(m.declines?.length ? { declines: m.declines.slice(0, 5).map((d) => ({ ref: d.ref, quote: d.quote, n: d.declines, keys: d.keys.slice(0, 6).map((key) => ({ key, href: `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}` })) })) } : {}) } } : {}),
     list: { source: src, display: d },
     ...(board ? { board } : {}),
     ...(bulk ? { bulk } : {}),
