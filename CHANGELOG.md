@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.72.0](https://github.com/orchard-suite/vantage/compare/v5.71.0...v5.72.0) (2026-12-09)
+
+### Features
+
+* **vantage:** every page speaks in plain words ([c683167](https://github.com/orchard-suite/vantage/commit/c683167d4c3f1d924357f51189e4ee37f66aca8b))
+
 ## [5.71.0](https://github.com/orchard-suite/vantage/compare/v5.70.0...v5.71.0) (2026-12-09)
 
 ### Features
