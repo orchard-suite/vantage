@@ -13,7 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
-import { DONE, RELEASED, RUN_ACTED, RUN_ENDED } from '../tracking/event-text.ts';
+import { DONE, RELEASED, RUN_ACTED, RUN_ENDED, maskedWords } from '../tracking/event-text.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
@@ -285,6 +285,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'erased':
         push('erased part of its history', [], { text: d.reason });
+        break;
+      case 'masked':
+        push(maskedWords(d.count));
         break;
       case 'discarded':
         push('discarded it', [], { text: d.note });

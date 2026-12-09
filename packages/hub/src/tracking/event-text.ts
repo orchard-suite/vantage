@@ -12,6 +12,9 @@ import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
 import { tookText } from './took.ts';
 
+/** What a `masked` event says (VANW-909): the item is flagged until the values are rotated where they came from. */
+export const maskedWords = (count: number): string => `masked ${count === 1 ? 'a value' : `${count} values`} shaped like a secret that its source brought in; rotate ${count === 1 ? 'it' : 'them'} where ${count === 1 ? 'it' : 'they'} came from`;
+
 /** The first line of a text, short enough for one line of history. */
 const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
 
@@ -151,6 +154,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `reported: ${line(d.run.summary)}`;
     case 'erased':
       return `erased part of its history: ${line(d.reason)}`;
+    case 'masked':
+      return maskedWords(d.count);
     case 'discarded':
       return `discarded it: ${line(d.note)}`;
     case 'restored':

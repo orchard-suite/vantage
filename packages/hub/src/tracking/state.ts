@@ -220,6 +220,8 @@ export type EventData =
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
   | { readonly type: 'erased'; readonly reason: string }
+  /** Values shaped like a secret that a source brought in, masked where the item keeps them (VANW-909); the item is flagged so its owner has them rotated at the source. */
+  | { readonly type: 'masked'; readonly count: number }
   // A discard and its undo (VAN-3109); `to` is the id of the item that replaced it.
   | { readonly type: 'discarded'; readonly by: string; readonly note: string; readonly to?: string }
   | { readonly type: 'restored'; readonly by: string; readonly note?: string }
@@ -561,6 +563,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'against':
     case 'tracked':
     case 'timed':
+    case 'masked':
       return s;
   }
 }

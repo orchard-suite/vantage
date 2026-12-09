@@ -5,7 +5,7 @@
  * runs here and never holds the web's event loop.
  */
 import { z } from 'zod';
-import { BatchSchema, convertBackstage, type Batch } from '@vantage/connectors';
+import { BatchSchema, convertBackstage, maskBatch, type Batch } from '@vantage/connectors';
 
 /** The push shape with `source` and `observed` optional: the token names the source and the hub stamps the time. */
 const PushBatchSchema = BatchSchema.extend({ source: z.string().min(1).optional(), observed: z.string().datetime({ offset: true }).optional() });
@@ -44,7 +44,10 @@ function looksBackstage(raw: unknown): boolean {
 export function checkPush(input: PushInput): PushOutput {
   const checked = check(input);
   if (!checked.ok) return checked;
-  const { batch, warnings, shape } = checked;
+  // Every text a source brings in passes the secret guard before it is stored at all (VANW-909).
+  const { batch, tally } = maskBatch(checked.batch);
+  const warnings = tally.count ? [...checked.warnings, `masked ${tally.count} values shaped like a secret; rotate them where they came from${tally.tickets.size ? ` (tickets ${[...tally.tickets.keys()].slice(0, 10).join(', ')})` : ''}`] : checked.warnings;
+  const { shape } = checked;
   const stored: StoredPush = { batch, warnings, startedAt: input.receivedAt, who: input.who };
   return { ok: true, shape, stored: JSON.stringify(stored), entities: batch.entities.length, relations: batch.relations.length, partial: batch.partial ?? false, observed: batch.observed, warnings };
 }

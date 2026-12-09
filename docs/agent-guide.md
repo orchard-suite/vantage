@@ -6651,7 +6651,19 @@ to that link.
   in Jira, since the mirror's space takes the project key as its code: its title, body,
   state, owner, asker (its reporter), labels, parent and links, comments
   as notes by their authors, Jira's history of who changed what and when,
-  and its attachments as files the hub keeps. While the mirror is live each item's
+  and its attachments as files the hub keeps. An attachment the connector
+  has not carried yet is named under `## Attachments not here yet` in the
+  item's body until it arrives.
+- **Secrets never come across.** Every text a connector brings in (a
+  ticket's title, body, fields, comments, and history; an entity's
+  facts; a commit's diff) passes the secret guard before the hub stores
+  it: a token with a known prefix, a value a label names as a password,
+  key, or token, and a long random run read `[masked secret]`. An item
+  whose ticket held one is flagged once: its read says `secrets: flagged:
+  masked N values`, and its history says so. The run's warnings count
+  them. A mirror's first run on a newer guard masks what earlier runs
+  copied. The values still live in the tracker: rotate them there.
+- While the mirror is live each item's
   read carries `source: jira SHOP-7`, `read only in Vantage: true`, and
   `edit at: <its Jira link>`, and its kind's outline says it is mirrored;
   after cutover the item keeps `source` and says `came from: <url>`. After the first run,

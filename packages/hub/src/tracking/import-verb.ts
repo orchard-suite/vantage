@@ -7,7 +7,7 @@
  * sends the tickets.
  */
 import { z } from 'zod';
-import { TRACKER_READERS, TicketSchema } from '@vantage/connectors';
+import { TRACKER_READERS, TicketSchema, maskTickets } from '@vantage/connectors';
 import type { ImportAnswer } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -46,5 +46,7 @@ export async function runImport(ctx: AppContext, p: Principal, r: ImportRequest)
   // A first dry run with no mapping yet places nothing and answers every value there is to map.
   const mapping = r.mapping !== undefined ? parseMapping(r.mapping) : r.dryRun ? checkMapping({ ...reader.fields, states: {} }) : undefined;
   if (!mapping) throw badRequest('a real run needs its mapping file; dry-run without one to see what to map');
-  return importTickets(ctx, p, { kind: r.kind, from: r.from ?? reader.id, mapping, tickets: r.tickets, known: r.known, phase: r.phase, dryRun: r.dryRun });
+  // A ticket's text passes the secret guard before anything reads it (VANW-909).
+  const { tickets } = maskTickets(r.tickets);
+  return importTickets(ctx, p, { kind: r.kind, from: r.from ?? reader.id, mapping, tickets, known: r.known, phase: r.phase, dryRun: r.dryRun });
 }
