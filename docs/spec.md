@@ -1822,7 +1822,10 @@ export interface IndexTarget {
   what follows it fills the view. A conversation opens where the reader
   left it, with the folds they had opened. Page Up and Page Down in the
   message box move the conversation once the box has nowhere to scroll.
-  The message box is T3 Code's (VAN-5026): a draft is kept for each
+  The chat began as T3 Code's (VAN-5026) and its feature list is
+  Sprout's own (VAN-5042 point 20): T3 Code is read for fixes to the
+  features Sprout has and for ideas, and nothing holds the chat to it.
+  The message box: a draft is kept for each
   conversation in the browser, across tabs and a reload; Enter sends,
   and while Sprout answers it queues, with Command or Control and Enter
   to send now; Arrow Up on the first line brings back earlier messages;

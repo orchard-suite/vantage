@@ -1,10 +1,13 @@
 /**
- * The sync report as Markdown: parity by feature, the upstream changes to
- * judge, what moved since the last run, and where the feature list itself
- * has fallen out of step with upstream.
+ * The sync report as Markdown: the upstream changes to features Sprout has,
+ * sorted three ways (VAN-5042 point 20), what moved since the last run,
+ * where chat interfaces are going, and where the feature list itself has
+ * fallen out of step with upstream. It holds Sprout to no score.
  */
 import { CASE_SKIPS } from './case-skips.ts';
 import { tally, type Commit, type Comparison, type FeatureStatus, type FileStatus, type Moved, type Pin } from './compare.ts';
+import { OUTLOOK } from './outlook.ts';
+import { changesOf, guessSort, SORTS, type Change, type Sort } from './sort.ts';
 
 export interface ReportInput {
   readonly comparison: Comparison;
@@ -17,7 +20,6 @@ export interface ReportInput {
 const SHOWN = 30;
 
 const short = (sha: string) => sha.slice(0, 8);
-const pct = (n: number) => `${Math.round(n * 100)}%`;
 const code = (s: string) => `\`${s}\``;
 const cell = (s: string) => s.replace(/\|/g, '\\|');
 const base = (path: string) => path.slice(path.lastIndexOf('/') + 1);
@@ -40,14 +42,45 @@ function diffFolds(files: readonly string[], diffs?: ReadonlyMap<string, string>
   return out;
 }
 
-function judgeSection(features: readonly FeatureStatus[], diffs?: ReadonlyMap<string, string>): string {
-  const behind = features.filter((f) => f.state === 'have' && f.changes.length);
-  if (!features.some((f) => f.state === 'have')) return '## To judge\n\nNothing yet: no file here claims a feature.';
-  if (!behind.length) return '## To judge\n\nNothing. Upstream has not changed a feature we have since we matched it.';
-  const parts = ['## To judge', '', 'Upstream changed these features since we matched them. Judge each commit: a feature to build, a fix that applies here, or not ours. Then move the header to the new commit.'];
-  for (const f of behind) {
-    parts.push('', `### ${f.name}`, '', `${code(f.id)}, in ${pinned(f.ours)}. ${f.changes.length} commits.`, '', commitTable(f.changes));
-    parts.push(...diffFolds(f.changes.flatMap((c) => c.files ?? []), diffs));
+const ORDER: readonly Sort[] = ['fix', 'every-user', 'not-ours'];
+
+function changeTable(changes: readonly Change[], judged: boolean): string {
+  const head = judged ? '| Commit | Date | Subject | Features | Why | Work |\n|---|---|---|---|---|---|' : '| Commit | Date | Subject | Features |\n|---|---|---|---|';
+  const row = (x: Change): string => {
+    const base = `| ${short(x.commit.sha)} | ${x.commit.date} | ${cell(x.commit.subject)} | ${x.features.map((f) => code(f.id)).join('<br>') || 'ported files only'} |`;
+    return judged ? `${base} ${cell(x.judged?.why ?? '')} | ${x.judged?.work ?? ''} |` : base;
+  };
+  return [head, ...changes.map(row)].join('\n');
+}
+
+/** The changes of one kind, sorted three ways, with the not-ours folded away. */
+function sorted(changes: readonly Change[], judged: boolean, diffs?: ReadonlyMap<string, string>): string[] {
+  const parts: string[] = [];
+  for (const sort of ORDER) {
+    const list = changes.filter((x) => x.sort === sort);
+    if (!list.length) continue;
+    const table = changeTable(list, judged);
+    if (sort === 'not-ours') parts.push('', fold(`${SORTS[sort]} (${list.length})`, table));
+    else parts.push('', `### ${SORTS[sort]} (${list.length})`, '', table);
+    if (sort === 'fix' && !judged) parts.push(...diffFolds(list.flatMap((x) => x.commit.files ?? []), diffs));
+  }
+  return parts;
+}
+
+function judgeSection(c: Comparison, diffs?: ReadonlyMap<string, string>): string {
+  if (!c.features.some((f) => f.state === 'have')) return '## To judge\n\nNothing yet: no file here claims a feature.';
+  const changes = changesOf(c);
+  const waiting = changes.filter((x) => !x.judged);
+  const judged = changes.filter((x) => x.judged);
+  const parts = ['## To judge'];
+  if (!waiting.length) parts.push('', 'Nothing. Every upstream change to a feature Sprout has is judged.');
+  else {
+    parts.push('', `${waiting.length} upstream commits changed a feature Sprout has since a file here matched it. Each is sorted by a first guess from its subject and the features it touched. Judge each once in \`scripts/t3-sync/judged.ts\`: a fix that applies gets a work item, a change for every user is an idea to weigh, and the rest is not ours.`);
+    parts.push(...sorted(waiting, false, diffs));
+  }
+  if (judged.length) {
+    parts.push('', '## Judged, not yet past', '', 'Port each fix, then move the header of each file it touched past it, and it leaves this list.');
+    parts.push(...sorted(judged, true));
   }
   return parts.join('\n');
 }
@@ -55,9 +88,10 @@ function judgeSection(features: readonly FeatureStatus[], diffs?: ReadonlyMap<st
 function movedSection(moved: Moved, features: readonly FeatureStatus[]): string {
   const title = '## Upstream since the last run';
   if (!moved.commits.length) return `${title}\n\nNothing in the chat moved since ${code(short(moved.from))}.`;
-  const state = new Map(features.map((f) => [f.id, f.state]));
+  const by = new Map(features.map((f) => [f.id, f]));
+  const sortOf = (c: Moved['commits'][number]) => SORTS[guessSort(c.subject, c.features.flatMap((id) => by.get(id) ?? []))];
   const table = (commits: Moved['commits']) =>
-    ['| Commit | Date | Subject | Features |', '|---|---|---|---|', ...commits.map((c) => `| ${short(c.sha)} | ${c.date} | ${cell(c.subject)} | ${c.features.map((id) => `${code(id)} (${state.get(id) ?? 'unknown'})`).join('<br>') || 'none in the list'} |`)].join('\n');
+    ['| Commit | Date | Subject | Features | Sort |', '|---|---|---|---|---|', ...commits.map((c) => `| ${short(c.sha)} | ${c.date} | ${cell(c.subject)} | ${c.features.map((id) => `${code(id)} (${by.get(id)?.state ?? 'unknown'})`).join('<br>') || 'none in the list'} | ${sortOf(c)} |`)].join('\n');
   const parts = [title, '', `${moved.commits.length} commits touched the chat since ${code(short(moved.from))}.`, '', table(moved.commits.slice(0, SHOWN))];
   if (moved.commits.length > SHOWN) parts.push('', fold(`Older (${moved.commits.length - SHOWN})`, table(moved.commits.slice(SHOWN))));
   if (moved.added.length) parts.push('', '### New upstream files', '', 'A new file is often a new feature.', '', ...moved.added.map((f) => `- ${code(f)}`));
@@ -76,7 +110,7 @@ function featureSection(features: readonly FeatureStatus[]): string {
     const rows = features.filter((f) => f.area === area && f.state !== 'skipped');
     if (!rows.length) continue;
     parts.push('', `### ${area}`, '', '| Feature | Id | State | Upstream files | Ours |', '|---|---|---|---|---|');
-    for (const f of rows) parts.push(`| ${cell(f.name)} | ${code(f.id)} | ${f.state}${f.state === 'have' && f.changes.length ? `, ${f.changes.length} to judge` : ''} | ${f.files.length} | ${pinned(f.ours)} |`);
+    for (const f of rows) parts.push(`| ${cell(f.name)} | ${code(f.id)} | ${f.state}${f.coders ? ', for people who write code' : ''}${f.state === 'have' && f.changes.length ? `, ${f.changes.length} changed upstream` : ''} | ${f.files.length} | ${pinned(f.ours)} |`);
   }
   return parts.join('\n');
 }
@@ -129,12 +163,16 @@ function caseSection(): string {
 export function renderReport(input: ReportInput): string {
   const c = input.comparison;
   const t = tally(c.features);
+  const waiting = changesOf(c).filter((x) => !x.judged);
+  const count = (sort: Sort) => waiting.filter((x) => x.sort === sort).length;
   const head = [
-    '# Sprout chat against T3 Code',
+    "# Sprout's chat, read beside T3 Code",
     '',
-    `Upstream ${code(short(c.head))}, ${c.headDate}. Parity ${pct(t.parity)}: ${t.have} features here, ${t.started} started, ${t.missing} missing, ${t.skipped} skipped. ${t.toJudge} to judge.`,
+    'The feature list is Sprout\'s own. T3 Code is read for fixes to the features Sprout has and for ideas, never held to (VAN-5042 point 20).',
+    '',
+    `Upstream ${code(short(c.head))}, ${c.headDate}. ${t.have} features here, ${t.started} started, ${t.missing} not built, ${t.skipped} skipped, ${t.coders} for people who write code. ${waiting.length} upstream changes to judge: ${count('fix')} fixes, ${count('every-user')} for every user, ${count('not-ours')} not ours.`,
   ].join('\n');
-  return [head, judgeSection(c.features, input.diffs), input.moved ? movedSection(input.moved, c.features) : '', featureSection(c.features), registrySection(c), careSection(c), portSection(c.ports, input.diffs), skippedSection(c.features), caseSection()]
+  return [head, judgeSection(c, input.diffs), input.moved ? movedSection(input.moved, c.features) : '', OUTLOOK, featureSection(c.features), registrySection(c), careSection(c), portSection(c.ports, input.diffs), skippedSection(c.features), caseSection()]
     .filter(Boolean)
     .join('\n\n') + '\n';
 }
