@@ -126,6 +126,7 @@ describe('an item', () => {
     expect(container.querySelector('.iq-because')?.textContent).toBe('Why Redis: Every server reads the same prices.');
     expect(container.querySelector('.ym-left')).toBeNull();
     expect(container.querySelector('.it-band .btn.primary')).toBeNull();
+    expect([...container.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).not.toContain('Submit');
     expect(container.querySelector('.it-band b')?.textContent ?? '').not.toBe('Your move.');
     expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Mark done']);
     fireEvent.keyDown(document.body, { key: '1' });
