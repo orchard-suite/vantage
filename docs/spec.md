@@ -3196,6 +3196,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   check's pass, or a move into done that proof does not make) needs a
   note, and its event keeps the criteria that were open. The Desk's
   check shows each criterion with what met it.
+- **How an item is written** (VAN-3150). An item reads for any person
+  at its top and for its worker at its end: an opening that says what
+  changes and for whom, then `Why`, `Done when` (a plain line each, its
+  exact check nested under it), `Not in this`, and `For the agent` last.
+  The guide's topic `writing-an-item` holds the shape, the rules, the
+  limits, and worked examples. They are the organization's own: an org
+  admin changes them on the admin console's Writing page
+  (`/api/v1/admin/writing`), with no new build, and every agent of the
+  organization reads that topic in the guide. A new item, or a change to
+  its title or body, answers with what reads hard (a long title or
+  opening, code in the opening, a long or coded Done when line, a bare
+  key a person cannot read); the write is never refused, and the org may
+  turn the warning off. Mirrored items and copies are not warned on.
 - **Reshaping.** Work changes shape in one act each, through the gate
   (VAN-0007): an open criterion becomes a part under its item, and a
   part with no work of its own becomes its parent's last criterion and is

@@ -99,6 +99,8 @@ export interface JobSettings {
 export interface JobRow {
   readonly id: string;
   readonly template: string;
+  /** The person, by address, an org admin's switch, picks, and Run now act for; none when they act for the reader or the workspace. */
+  readonly person?: string;
   /** What it does, and whether it is on. */
   readonly lines: readonly string[];
   readonly last: JobLastRun | null;
@@ -113,20 +115,24 @@ export interface JobRow {
   readonly state?: string;
 }
 
-/** A personal job as its person sees it: their own switch, their picks, and what they spent. */
-export function personalRow(i: MeteredInstall, me: string, catalog: boolean, scale: number, last?: LastRun): JobRow {
-  const mine = i.people.find((x) => x.address === me)!;
-  const who = mine.on ? (mine.by && mine.by !== me ? `Turned on for you by ${mine.by}` : 'On') : mine.by && mine.by !== me ? `Turned off for you by ${mine.by}` : 'Off';
-  const own = i.meter?.people.get(me);
+/** A personal job for one person it serves: as that person sees it, or as an org admin who acts for them sees it, with their switch, their picks, and what they spent. */
+export function personalRow(i: MeteredInstall, person: string, reader: string, catalog: boolean, scale: number, last?: LastRun): JobRow {
+  const theirs = i.people.find((x) => x.address === person)!;
+  const you = person === reader;
+  const whom = you ? 'you' : person;
+  const by = theirs.by && theirs.by !== person ? ` for ${you ? 'you' : 'them'} by ${theirs.by === reader ? 'you' : theirs.by}` : '';
+  const who = `${theirs.on ? (by ? 'Turned on' : 'On') : by ? 'Turned off' : 'Off'}${by}`;
+  const own = i.meter?.people.get(person);
   return {
     id: i.id,
     template: i.template,
-    lines: [`Works for you in ${i.workspace}; ${triggerWords(i.trigger)}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the workspace stopped its jobs' : ''}${mine.waits ? '; it starts after your next visit to the hub' : ''}.`],
+    ...(you ? {} : { person }),
+    lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you)}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the workspace stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`],
     last: lastRunOf(last),
-    pills: pillsOf(i, mine.values),
+    pills: pillsOf(i, theirs.values),
     meter: meterOf({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, catalog, scale),
-    toggle: { on: mine.on, label: `${i.template} for you` },
-    runs: mine.on && !i.stopped,
+    toggle: { on: theirs.on, label: `${i.template} for ${whom}` },
+    runs: theirs.on && !i.stopped,
   };
 }
 

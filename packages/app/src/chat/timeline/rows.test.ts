@@ -36,6 +36,15 @@ describe('the rows of a conversation', () => {
     expect(rows[3]).toMatchObject({ role: 'assistant', text: 'Here is the ', streaming: true, showMeta: false });
   });
 
+  test("a settled turn folds its steps but keeps the card for what they made", () => {
+    const save: EventBody[] = [
+      { kind: 'tool.started', turn: 't1', call: 'c1', name: 'mcp__vantage__vantage_write', input: {} },
+      { kind: 'tool.ended', call: 'c1', output: 'saved harbor/berth-lights version v2. https://hub.example.com/w/harbor/berth-lights', error: false },
+    ];
+    const rows = rowsOf([...sent('m1', 'Make the deck'), ...save, text('t1', 1, 'Made it.'), ...ended('t1', 9_000)]);
+    expect(ids(rows)).toEqual(['m1', 'turn-fold:t1', 'made:c1:harbor/berth-lights', 't1:1']);
+  });
+
   test('folds settled-turn commentary and work behind a Worked-for row', () => {
     const bodies = [...sent('m1', 'Build it'), text('t1', 0, 'Looking around first.'), ...tool('t1', 'c1'), text('t1', 1, 'Done'), ...ended('t1', 22_000)];
     const collapsed = rowsOf(bodies);

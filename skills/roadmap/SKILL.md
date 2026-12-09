@@ -95,7 +95,10 @@ Each step is a proposal the person can change, never a silent choice.
    does done look like? Who notices when it lands? What breaks if it
    never does? Write it as a `## Done when` list: on an agentic work
    kind, approval into ready needs one, a `size`, and every unknown the
-   item waits on answered (VAN-0007).
+   item waits on answered (VAN-0007). Write the whole item as
+   `guide#writing-an-item` says, read once a session: an opening that
+   says what changes and for whom, why, then Done when in plain lines
+   with each exact check nested under its line.
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
    duplicates. Cut scope the outcome does not need. Name an item larger
    than its outcome. Flag one that boils the ocean.

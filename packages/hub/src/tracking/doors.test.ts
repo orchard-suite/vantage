@@ -28,6 +28,8 @@ labels:
   area: api
 ---
 
+Checkout reads prices from one cache.
+
 ## Done when
 
 The price list answers from the cache.

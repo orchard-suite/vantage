@@ -558,10 +558,11 @@ function missing(address: string, part: string): never {
   throw badRequest(`${address} has no part ${part}; vantage_outline it for its parts`);
 }
 
-/** What a change answers an agent: one line per thing, ending with the thing's page on the hub when it has one (VAN-0005). */
+/** What a change answers an agent: one line per thing, its first line ending with the thing's page on the hub when it has one (VAN-0005), and any lines that line carries below it. */
 export function changeText(results: readonly ChangeResult[]): { text: string; isError: boolean } {
   const lines = results.map((r) => {
-    const line = r.link && !r.message.includes(r.link) ? `${r.message} ${r.link}` : r.message;
+    const [head = '', ...rest] = r.message.split('\n');
+    const line = r.link && !r.message.includes(r.link) ? [`${head} ${r.link}`, ...rest].join('\n') : r.message;
     return r.status === 'conflict' && r.preview ? `${line}\n${r.preview.split('\n').slice(0, 60).join('\n')}` : line;
   });
   return { text: lines.join('\n'), isError: results.some((r) => r.status === 'refused' || r.status === 'conflict') };

@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.87.1](https://github.com/orchard-suite/vantage/compare/v5.87.0...v5.87.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** made cards stay when a turn folds ([5fee09d](https://github.com/orchard-suite/vantage/commit/5fee09d1bcaf9d2f37552977f392f368996178b5))
+
+## [5.87.0](https://github.com/orchard-suite/vantage/compare/v5.86.4...v5.87.0) (2026-12-09)
+
+### Features
+
+* **vantage:** org-set rules for writing items ([8b004d7](https://github.com/orchard-suite/vantage/commit/8b004d74752f03b3400c5188eae04c5dd9b507af))
+
+### Bug Fixes
+
+* **vantage:** item evals grade the written item ([ffab332](https://github.com/orchard-suite/vantage/commit/ffab332cb095899096881eeedb749d091efc4600))
+
+## [5.86.4](https://github.com/orchard-suite/vantage/compare/v5.86.3...v5.86.4) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** show admins every personal job in a space ([d586b69](https://github.com/orchard-suite/vantage/commit/d586b69190849109b480789aca3d812c46c803c6))
+
+## [5.86.3](https://github.com/orchard-suite/vantage/compare/v5.86.2...v5.86.3) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** keep restricted areas out of catalog ([15e940d](https://github.com/orchard-suite/vantage/commit/15e940d3769847884e14c21079a4c1d2250ebc04))
+
 ## [5.86.2](https://github.com/orchard-suite/vantage/compare/v5.86.1...v5.86.2) (2026-12-09)
 
 ### Bug Fixes

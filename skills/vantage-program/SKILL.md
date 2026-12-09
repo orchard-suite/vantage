@@ -69,8 +69,8 @@ a clock (`guide#events-on-the-broker`).
   never guess. Name its scope, owner, and size in one patch; its owner is
   the scope's steward unless the request or the data names another.
   Accepting it is filing work: with `file`, write the item `came-from`
-  it and move the request to `accepted` with a note; without, propose
-  the item.
+  it, as `guide#writing-an-item` says, and move the request to
+  `accepted` with a note; without, propose the item.
 - **Work each insight to an act or a dismissal** (`#insights`;
   `guide#insights`). Read its evidence first. File what it calls for (an
   item, a risk, or a proposal) linked `came-from` it, or link it `became`

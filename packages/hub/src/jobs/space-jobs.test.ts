@@ -9,7 +9,7 @@ const PAGE = { accept: 'text/html', 'sec-fetch-dest': 'document' };
 const row = (rows: readonly JobRow[], id: string): JobRow | undefined => rows.find((r) => r.id === id);
 
 describe("a space's jobs", () => {
-  test('its owner holds a workspace job, a member reads it, and each person sees the personal jobs that serve them', async () => {
+  test('its owner holds a workspace job, a member reads it, each person sees the personal jobs that serve them, and an admin sees every one', async () => {
     const { t, ada, bob, cy } = await seeded();
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
     await switchInstall(t.ctx, ada.principal, tidy.id, true);
@@ -22,7 +22,7 @@ describe("a space's jobs", () => {
     expect(row(member.space, tidy.id)?.toggle).toBeUndefined();
     // Bob's own job shows with his switch; it is off, so it offers no run.
     expect(row(member.mine, coach.id)).toMatchObject({ toggle: { on: false }, runs: false });
-    expect([member.admin, member.stop]).toEqual([false, undefined]);
+    expect([member.admin, member.stop, member.people]).toEqual([false, undefined, []]);
     // The panel's Jobs line counts what is on for him: the workspace job, not his own that is off.
     const boot = bootOf(await (await t.app.request('/w/shop-floor/jobs', { headers: { ...PAGE, ...bob.headers } })).text());
     expect(boot.frame.shell.spaces['shop-floor']?.jobs?.on).toBe(1);
@@ -30,8 +30,21 @@ describe("a space's jobs", () => {
     const owner = await page(ada.headers);
     expect(row(owner.space, tidy.id)).toMatchObject({ toggle: { on: true }, runs: true, last: null });
     expect([owner.admin, owner.stop?.stopped]).toEqual([true, false]);
-    // A personal job that does not name the reader is not theirs to see here.
+    // A personal job that does not name the reader is not theirs: the admin sees it for the person it serves, and acts for them.
     expect(row(owner.mine, coach.id)).toBeUndefined();
+    expect(row(owner.people, coach.id)).toMatchObject({ person: 'bob@example.com', toggle: { on: false, label: 'goal-coach for bob@example.com' }, runs: false, last: null });
+    expect(row(owner.people, coach.id)?.lines[0]).toStartWith('Works for bob@example.com in shop-floor;');
+    expect(owner.summary).toStartWith('1 of 2 jobs on');
+    const act = (path: string, body: unknown) => t.json(`/api/v1/installs/${coach.id}${path}`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
+    expect((await act('/switch', { on: true, person: 'bob@example.com' })).status).toBe(200);
+    expect((await act('/run', { person: 'bob@example.com' })).status).toBe(202);
+    const after = row((await page(ada.headers)).people, coach.id);
+    expect(after).toMatchObject({ toggle: { on: true }, runs: true });
+    expect(after?.lines[1]).toBe('Turned on for them by you.');
+    expect(after?.last?.at).toBeString();
+    // Bob reads the switch the admin turned, and the run made for him, as his own.
+    const his = row((await page(bob.headers)).mine, coach.id);
+    expect([his?.lines[1], his?.last?.at]).toEqual(['Turned on for you by ada@example.com.', after?.last?.at]);
 
     expect((await t.app.request('/w/shop-floor/jobs', { headers: { ...PAGE, ...cy.headers } })).status).toBe(403);
 
