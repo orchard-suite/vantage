@@ -2818,10 +2818,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refused where a person made, ruled out, or removed the page, and
   undoing a job's run removes its page as that person's act. A
   workspace job on `{"on": "showcase"}` is fired by a pass every item
-  event queues: one fire for each due item whose work has been at rest
-  thirty minutes, keyed by the install, the item, and the version; a
-  fire a budget held is no try; a run that ends with no verdict is
-  fired once more after an hour and never a third time. A picture on
+  event queues, and turning the job on queues one: one fire for a due
+  item whose work has been at rest thirty minutes, keyed by the
+  install, the item, and the version. An install has one run out at a
+  time, the item longest at rest first; the next fires when that run
+  gives its verdict, ends, or has had an hour. A fire a budget held is
+  no try; a run that ends with no verdict is fired once more and never
+  a third time. A picture on
   an item may say what it shows (`shot`: the screen, before or after,
   and the data), kept on the file and listed in `#files`. Every
   showcase the reader may open is one list, read from the items and

@@ -16,6 +16,7 @@ import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { installInto, removeInstall, SettingsSchema, templateOf, triggerOf, type SettingsInput } from './install-write.ts';
 import { isFit, workspaceFits, type Fit } from './fit.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
+import { treeOf } from '../steering/rules.ts';
 
 export const RuleSchema = SettingsSchema.extend({ template: z.string().min(1), fit: z.string().min(1).max(120) }).strict();
 export type RuleInput = z.output<typeof RuleSchema>;
@@ -94,7 +95,8 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   const rule = (await liveRules(ctx.db, p.orgId)).find((r) => r.id === id)!;
   const spaces = await ctx.db.query<WorkspaceRow>('select * from workspaces where org_id = $1 and disabled_at is null order by slug', [p.orgId]);
   const applied: Applied[] = [];
-  for (const ws of spaces.filter((w) => workspaceFits(fit, w))) applied.push(await applyTo(ctx, p, rule, template, ws));
+  const tree = await treeOf(ctx.db, p.orgId);
+  for (const ws of spaces.filter((w) => workspaceFits(fit, w, tree))) applied.push(await applyTo(ctx, p, rule, template, ws));
   ctx.log.info('jobs.rule.made', { rule: id, template: template.name, fit, installed: applied.filter((a) => a.install).length });
   return { rule, applied };
 }
@@ -119,7 +121,8 @@ export async function applyRules(ctx: AppContext, orgId: string, workspaceId: st
   const ws = await maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1 and disabled_at is null', [workspaceId]);
   if (!ws) return [];
   const out: Applied[] = [];
-  for (const rule of (await liveRules(ctx.db, orgId)).filter((r) => workspaceFits(r.fit, ws))) {
+  const tree = await treeOf(ctx.db, orgId);
+  for (const rule of (await liveRules(ctx.db, orgId)).filter((r) => workspaceFits(r.fit, ws, tree))) {
     const p = await maker(ctx.db, orgId, rule.madeBy);
     if (!p) {
       ctx.log.warn('jobs.rule.maker', { rule: rule.id, maker: rule.madeBy });
