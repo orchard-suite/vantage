@@ -1980,6 +1980,13 @@ a mention reads `@Name` in the text, and the line names each one with its
 id (`mentions=Reviewer <@u_1>`). `vantage_mentions` lists where the person you
 act for was mentioned.
 
+A person who writes `@Sprout` in a comment calls Sprout: the hub opens a
+conversation for them about the comment, and Sprout answers as a reply
+under it, as that person, ending with links to what it read. A comment
+an agent writes carries the agent beside its person (`(sprout for them)`
+on its line in `vantage_comments`, `agent` in the API), and never calls
+Sprout itself.
+
 In a review, people react to boxes: thumbs up (`up`), looks wrong
 (`wrong`), and a question (`question`). `vantage_reactions` with
 `action: list` shows each box with its counts and who, most flagged first.

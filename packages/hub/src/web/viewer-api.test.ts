@@ -168,7 +168,7 @@ describe('viewer api by document id', () => {
 
 describe('openCounts', () => {
   test('counts only unresolved comments', () => {
-    const row = (over: Partial<CommentRow>): CommentRow => ({ id: 'c', org_id: 'o', document_id: 'd', decision_id: null, reply_to: null, view_id: 'v', targets: [], text: 't', author_user_id: 'u', resolved_by: null, resolved_at: null, created_at: new Date(), ...over });
+    const row = (over: Partial<CommentRow>): CommentRow => ({ id: 'c', org_id: 'o', document_id: 'd', decision_id: null, reply_to: null, view_id: 'v', targets: [], text: 't', author_user_id: 'u', agent: null, resolved_by: null, resolved_at: null, created_at: new Date(), ...over });
     const counts = openCounts([row({}), row({ targets: ['n', 'm'] }), row({ targets: ['n'], resolved_at: new Date(), resolved_by: 'u' })]);
     expect(counts).toEqual({ total: 2, byView: { v: 2 }, byNode: { n: 1, m: 1 } });
   });

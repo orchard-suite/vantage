@@ -106,14 +106,18 @@ function answerOf(e: Extract<ConversationEvent, { kind: 'ask' }>, reply: string)
 /** Runs the case's messages through the real engine, and answers what the conversation kept. */
 async function converse(hub: CaseHub, ada: Caller, c: SproutCase): Promise<ConversationEvent[]> {
   const { ctx } = hub;
-  const conversation = await createConversation(ctx.db, { orgId: DEFAULT_ORG, userId: ada.userId }, '');
+  // A case with no messages runs the conversation its seed opened through the hub, as a comment that calls Sprout opens one.
+  const opened = c.messages.length ? undefined : (await ctx.db.query<{ id: string }>('select id from sprout_conversations where user_id = $1 order by created_at desc limit 1', [ada.userId]))[0];
+  if (!c.messages.length && !opened) throw new Fault('the case sends no messages and its seed opened no conversation');
+  const conversation = opened ?? (await createConversation(ctx.db, { orgId: DEFAULT_ORG, userId: ada.userId }, ''));
   const engine = createSproutEngine(ctx, { runner: 'eval', slots: 1 });
   await engine.start();
   const events = (): Promise<ConversationEvent[]> => eventsAfter(ctx.db, conversation.id, 0, 5000);
   const answered = new Set<string>();
   try {
-    for (const [i, text] of c.messages.entries()) {
-      await enqueue(ctx.db, conversation.id, text, c.page ? { page: c.page } : {});
+    const turns: readonly (string | undefined)[] = c.messages.length ? c.messages : [undefined];
+    for (const [i, text] of turns.entries()) {
+      if (text !== undefined) await enqueue(ctx.db, conversation.id, text, c.page ? { page: c.page } : {});
       await engine.wake(conversation.id);
       const deadline = Date.now() + TURN_MS;
       for (;;) {

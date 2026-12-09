@@ -1662,7 +1662,12 @@ export interface IndexTarget {
   naming a document or a record. A record's comments are under
   `/api/v1/decisions/:ref/comments` (list, add, edit, resolve, delete) and
   `.../people`, with the same mentions; a mention of one links to the
-  record's page.
+  record's page. A comment an agent writes for a person keeps the agent
+  beside them (`agent`, VAN-2009). `@Sprout` in a person's comment
+  (VAN-5042 point 1) opens a Sprout conversation for its author about the
+  comment, with its words sent; Sprout answers with a reply under it, as
+  that person, naming what it read with links. An agent's comment never
+  calls Sprout.
 - Mentions: typing `@` in the comment box offers the people who can read
   the document (the workspace's owner, its grants with teams expanded, the
   organization when it is granted, and org admins). A mention is stored in
