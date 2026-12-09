@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.68.0](https://github.com/orchard-suite/vantage/compare/v5.67.1...v5.68.0) (2026-12-09)
+
+### Features
+
+* **vantage:** take retired key codes again ([5fd245f](https://github.com/orchard-suite/vantage/commit/5fd245fcd1af22bcfeaa9f425dd140f18bfbacde))
+
 ## [5.67.1](https://github.com/orchard-suite/vantage/compare/v5.67.0...v5.67.1) (2026-12-09)
 
 ### Bug Fixes
