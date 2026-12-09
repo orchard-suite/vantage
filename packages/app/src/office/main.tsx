@@ -26,6 +26,7 @@ const draw = (door: DoorHost | undefined): void =>
 
 const teams = teamsApi();
 const office = officeApi();
-if (teams) void teams.app.initialize().then(() => draw(teamsDoor(teams)));
-else if (office) void office.onReady().then((r) => draw(officeDoor(office, r.host)));
+// Teams frames the tab; a page no one frames is a plain tab, where Teams never answers.
+if (teams && window.parent !== window) teams.app.initialize().then(() => draw(teamsDoor(teams)), () => draw(undefined));
+else if (office && !teams) void office.onReady().then((r) => draw(officeDoor(office, r.host)));
 else draw(undefined);

@@ -55,7 +55,8 @@ describe("the Office pane's routes", () => {
 
     const tab = await t.app.request('/teams/tab');
     expect(tab.status).toBe(200);
-    expect(tab.headers.get('content-security-policy')).toContain('https://res.cdn.office.net');
+    // Teams' script reads its list of Teams' own domains from where it came.
+    expect(tab.headers.get('content-security-policy')).toContain("connect-src 'self' https://res.cdn.office.net");
     expect(tab.headers.get('content-security-policy')).toContain('https://teams.microsoft.com');
     expect(await tab.text()).toContain('teams-js/2.60.0/js/MicrosoftTeams.min.js');
 
