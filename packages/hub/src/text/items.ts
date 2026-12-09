@@ -7,6 +7,8 @@
  */
 import { codeRow } from '../tracking/codes.ts';
 import { stepsOf, stepsText } from '../forecast/steps.ts';
+import { checkedBy as stepsLine, levelOf, stepsIn } from '../tracking/steps.ts';
+import { gatesLine } from '../tracking/gates.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
 import { footingDiffs } from '../tracking/footing-diff.ts';
@@ -184,6 +186,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(mirror?.live ? [`mirrored from ${trackerName(mirror.tracker)} project ${mirror.project} (${mirror.site}): read only in Vantage; each item's read gives its source and edit at link`] : []),
     `states: ${def.states.map((s) => `${s.id} (${s.class}) ${counts[s.id] ?? 0}`).join(', ')}`,
     `moves: ${def.moves.map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}`,
+    `${stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))}${gatesLine(def) ? `; ${gatesLine(def)}` : ''}`,
     ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}`] : []),
     ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
     ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),

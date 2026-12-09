@@ -83,6 +83,9 @@ const LEVEL_WORDS: { readonly [S in Step]: Readonly<Record<StepLevel<S>, string>
   check: { proof: 'proof: every line ticked with evidence, the commits landed, the pipeline green', agent: 'a second agent that never held the item', person: 'a person who did not work it' },
 };
 
+/** Who checks built work at a level, as a line of a kind's outline reads it. */
+export const checkedBy = (level: StepLevel<'check'>): string => `checked by: ${LEVEL_WORDS.check[level]}`;
+
 /** Who does each step in a space, one line each, triage first: what a space's profile and its settings say. */
 export function stepsText(levels: StepLevels, jobs: readonly JobAct[]): string[] {
   return [

@@ -4,6 +4,7 @@
  * the one part it needs.
  */
 import { levelsOf, spaceSteps, stepsText } from '../tracking/steps.ts';
+import { gatesLine } from '../tracking/gates.ts';
 import { jobActsIn } from '../jobs/triage.ts';
 import { bundlesRead } from '../bundles/repo.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
@@ -154,7 +155,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   if (keepsJournal(ws)) tail.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) tail.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
   const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
-  for (const k of kinds) tail.push(`  kind ${k.name}  (outline ${listAddress(k.address)} for its items)`);
+  for (const k of kinds) tail.push(`  kind ${k.name}  (outline ${listAddress(k.address)} for its items)${gatesLine(k.definition) ? `; ${gatesLine(k.definition)}` : ''}`);
   if (kinds.some((k) => isGoal(k.definition))) tail.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
   // Its documents fill the room the rest leaves, and a page that stops names the call for the next.
   const room = BUDGET.outlineChars - [...lines, ...tail].join('\n').length - 200;

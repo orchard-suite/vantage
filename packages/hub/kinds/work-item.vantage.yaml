@@ -27,7 +27,8 @@ views:
       - { from: doing, to: open, label: work stops, who: [proof] }
       - { from: open, to: done, label: finish, who: [holder] }
       - { from: doing, to: review, label: ask for review, who: [holder], needs: [note] }
-      - { from: review, to: done, label: approve, who: [author, owner], approval: true, independent: true }
+      # The check (VAN-3152): the space's check level says who makes it, proof by default.
+      - { from: review, to: done, label: approve, who: [author, owner], approval: true, step: check }
       - { from: review, to: doing, label: send back, who: [author], needs: [note] }
       - { from: doing, to: done, label: finish, who: [holder] }
       - { from: open, to: dropped, label: drop, who: [author], needs: [note] }

@@ -2515,7 +2515,10 @@ views: []
   Build a program's work kind on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
   `due` and `size`, and adds `horizon`. `work-item` stays for the kinds
-  already on it.
+  already on it. Its review (`approve`, In review to Done) is the check
+  step, so the space's check level says who passes it, as on
+  `agentic-work` (VAN-3152): at `proof` the hub passes it once every line
+  is ticked and a release carries every commit that names the item.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: shop/shop-work` takes its labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -2774,7 +2777,7 @@ on:
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
-| `shipping` | in progress | proof: a release tag carries every commit |
+| `shipping` | in progress | proof: a release tag carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153) |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
 | `done` | done | reached by proof; a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
@@ -2866,7 +2869,19 @@ the least friction to the most (VAN-3134, VAN-3135):
 - At `agent`, each agent that claims an item is a worker of it by its
   own identity, so the checker is a second agent, never one that held
   the item.
-- The space's outline says who does each step, one line each.
+- The space's outline says who does each step, one line each. A kind
+  may still draw its own gate, a move only a person makes with no step
+  (an approval, a review by someone who did not work it); it keeps it,
+  and no setting reaches it. The space's outline and the kind's outline
+  name each such gate, and saving a kind that draws one in a space that
+  checks by proof answers a warning naming the move (VAN-3152).
+- At the check, an item with no Done when passes on the word of
+  whoever asked for the check, graded attested.
+- An item that waits on a person's gate names them as its next turn,
+  shows under Waits on you, and they are told once when the hub's own
+  move brought it there. An approval or a review is never a task: when
+  your move is refused because it is a person's, name the item in your
+  reply as waiting on them, with its link; the Stop hook lets go of it.
 - When the hub started passing the check on proof, it judged every item
   that waited at the check: one whose every line was ticked passed on its
   proof, and one with a line short of evidence went back to `building`
@@ -2984,7 +2999,7 @@ the item that replaced it.
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
   whose turn it is: no open line of its Done when, no item it waits on, no
-  question waiting, VAN-3129; `unreported`, its old name, reads the same
+  question waiting, no gate out of its state, VAN-3129, VAN-3152; `unreported`, its old name, reads the same
   set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
@@ -3631,7 +3646,9 @@ note you may change has Edit or retract under it.
   its holder; the items it waits on; the catalog runs it waits
   on, with who decides each;
   for work under way with a line a commit or a check meets, the agents
-  acting for its owner; for approved work not started that is
+  acting for its owner; at the check, whoever the space's check level
+  names (the hub, a second agent, or the people the move names, who did
+  not work it, VAN-3152); for approved work not started that is
   delegated, the agents it is delegated to; else its owner. Shipped work
   with none of these is an orphan (`SW#orphan`), and its card says so.
   A person's Desk holds an item only when its next turn is theirs, read

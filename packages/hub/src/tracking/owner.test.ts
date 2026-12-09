@@ -78,7 +78,9 @@ describe('owner, delegation, and scope', () => {
   });
 
   test("an item made in a person's own space with no owner named is theirs, whoever made it (VANW-913)", async () => {
-    const { t, ada, bob } = await seeded();
+    const { t, ada, bob, wsId } = await seeded();
+    // The review is the check step (VAN-3152): this space has a person make it.
+    await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{steps}', '{"check": "person"}'::jsonb) where id = $1`, [wsId]);
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
     const c = await card(t, ada.principal, 'ADA-1');
     expect(c.owner).toBe('ada@example.com');
@@ -138,7 +140,9 @@ describe('owner, delegation, and scope', () => {
   });
 
   test('review is by someone other than the worker: the shipped approve refuses agents acting for whoever held the item, and the worker too where self approval is off (VAN-2031)', async () => {
-    const { t, ada, bob } = await seeded();
+    const { t, ada, bob, wsId } = await seeded();
+    // The review is the check step (VAN-3152): this space has a person make it.
+    await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{steps}', '{"check": "person"}'::jsonb) where id = $1`, [wsId]);
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the stock' }, 'p2');
     for (const key of ['ADA-1', 'ADA-2']) {

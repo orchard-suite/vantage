@@ -10,7 +10,8 @@
  * (VAN-3135), saying so when no agent may approve it alone; for work under way
  * with a line a commit or a check meets, the agents acting for its owner
  * (unless the owner held it back); a state that only proof moves on, the
- * hub, once that proof arrives; work not started that is delegated, the
+ * hub, once that proof arrives; a check, by whoever the space's check step
+ * names (VAN-3152); work not started that is delegated, the
  * agents it is delegated to; and otherwise its owner. Shipped work with none
  * of these is an orphan, and says so. The card and the Desk read it from
  * here alone, so they never disagree on whose turn it is (VANR-398).
@@ -80,6 +81,8 @@ export interface Turn {
   readonly text: string;
   readonly waits?: readonly string[];
   readonly person?: TurnPerson;
+  /** The turn is a checker's, never the worker's: a second agent's check (VAN-3152). */
+  readonly checker?: true;
 }
 
 /** What the reader is to an item: whether they own it, answer its question, or make an approval out of its state, and their address. */
@@ -123,6 +126,22 @@ async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<T
   return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner' } };
 }
 
+/**
+ * Whose turn the check is, where its state draws one (VAN-3152): the hub's
+ * where the space checks by proof, a second agent's at agent, and at
+ * person the people the move names, who did not work it. Never an orphan.
+ */
+async function checkTurn(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
+  const { item } = t;
+  const move = t.def.moves.find((m) => m.from === item.state && m.step === 'check');
+  if (!move) return undefined;
+  const label = move.label ?? `move it to ${move.to}`;
+  const level = levelOf('check', t.def.steps, (await stepsIn(ctx.dbRead, [item.workspaceId])).get(item.workspaceId));
+  if (level === 'proof') return { whose: 'proof', text: `the hub, to ${label} once every line is ticked and its commits are released: this space checks by proof` };
+  if (level === 'agent') return { whose: 'agents', text: `a second agent that never held it, to ${label}: this space has an agent check`, checker: true };
+  return { whose: 'person', text: `${approverWords(t, (move.who ?? []).filter((r) => r !== 'holder' && r !== 'proof'))}, to ${label}: this space has a person check`, person: { as: 'approver' } };
+}
+
 /** The day a not-started item starts, when that day has not come in the estate's zone (VAN-3140). */
 export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>, today = dayOf()): string | undefined {
   const start = item.labels['start'];
@@ -137,6 +156,9 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   if (item.class === 'done' || item.class === 'parked') return undefined;
   // Work handed in for approval waits on the approver the same way.
   const approvals = approvalsOut(t);
+  // A person's check waits on them the same way, even while its worker still holds it (VAN-3152).
+  const check = await checkTurn(ctx, t);
+  if (check?.whose === 'person') return check;
   if (approvals.length) return { whose: 'person', text: `${approverWords(t, [...new Set(approvals.flatMap((a) => a.who))].filter((r) => r !== 'holder'))}, to ${[...new Set(approvals.map((a) => a.label))].join(' or ')}`, person: { as: 'approver' } };
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
@@ -158,6 +180,7 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   // Started work keeps its turn when nobody is on it and it went back to where it starts (VAN-3136).
   const started = item.class === 'in-progress' || (item.class === 'not-started' && item.began !== null);
   if (started && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open`, person: { as: 'owner' } } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
+  if (check) return check;
   const proof = proofOnly(t);
   if (proof.length) return { whose: 'proof', text: `the hub, to ${[...new Set(proof)].join(' or ')} once its proof arrives: no person or agent moves it on` };
   if (started && (await hasFact(ctx.dbRead, item.id, 'orphan'))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };

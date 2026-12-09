@@ -2807,7 +2807,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   can do is their task under the item, and the item waits on it
   (VAN-3139). A task under an item is never proof of it. The move out of
   verifying is the check step; shipping, releasing, and done move by
-  proof.
+  proof, or at once when there is nothing to prove: an item past its
+  check that no commit names, with no open part or proof item, no proof
+  box, and no live claim, goes to done, attested, with the note "nothing
+  to ship: no commit names it"; a commit that lands later links as proof
+  and never reopens it (VAN-3153).
 - **Each step shows whether its work is done (VAN-5043).** The hub works
   out on each read whether a plan is ready, from the needs its approval
   names, and says what is missing and who wrote it; the item's text, its
@@ -2836,7 +2840,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   green (a release carries it, or a pipeline passed verify; a repository
   with no release seen ships on landing); the every-line-met finish never
   makes the check. At agent an agent's claim adds the agent itself to who
-  worked the item, so the checker differs by identity. The worker, as it
+  worked the item, so the checker differs by identity. The root kind's
+  review is the check step too, so the setting reaches every shipped
+  kind (VAN-3152); an item with no Done when passes the check on the
+  word of whoever asked for it. A kind may still draw its own gate, a
+  move only a person makes with no step: both outlines name it, a save of
+  such a kind in a space at proof warns, and an item there names the
+  people the move names as its next turn and is never an orphan. An
+  approval is never filed as a task, and the Stop hook lets go of an
+  item at a person's gate. The worker, as it
   starts, rewrites every saved kind built on a shipped kind from the
   shipped definition, and then judges each item that waits at a check
   proof makes: fully ticked ones pass on their proof, and the rest go
