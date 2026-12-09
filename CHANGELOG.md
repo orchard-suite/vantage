@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.74.0](https://github.com/orchard-suite/vantage/compare/v5.73.2...v5.74.0) (2026-12-09)
+
+### Features
+
+* **vantage:** end an idle sprout session in minutes ([d55c0dc](https://github.com/orchard-suite/vantage/commit/d55c0dc4b3a88bb365aa1f5a1826f3b3960c354e))
+
 ## [5.73.2](https://github.com/orchard-suite/vantage/compare/v5.73.1...v5.73.2) (2026-12-09)
 
 ### Bug Fixes
