@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.93.0](https://github.com/orchard-suite/vantage/compare/v5.92.0...v5.93.0) (2026-12-09)
+
+### Features
+
+* **vantage:** send sprout's cost per turn ([aa64385](https://github.com/orchard-suite/vantage/commit/aa64385492963abdc7ce03a07df8a6bb819b88f4))
+
 ## [5.92.0](https://github.com/orchard-suite/vantage/compare/v5.91.0...v5.92.0) (2026-12-09)
 
 ### Features
