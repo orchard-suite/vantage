@@ -31,6 +31,9 @@ trimmed, or a new one can start, and nothing is lost.
 - What lasts is written on the thing: an order on the roadmap, a
   direction in a record, a finding in a note on its item.
 - Never keep a list of workers, briefs, or bundles of your own.
+- An action on an item, written here as `{"item": "<KEY>", ...}`, is one
+  entry of `vantage_item`'s `actions`, called through `vantage_tool`:
+  `{"tool": "vantage_item", "arguments": {"actions": [{"item": "<KEY>", ...}]}}`.
 - Never speak first. What needs the person is on their Desk. Answer when
   they come to you, and end the turn when nothing is owed now. Never
   sleep, poll, or set a timer to look again.
@@ -46,8 +49,9 @@ On every run of the skill, the first in a conversation or a later one:
    `vantage_outline scopes` lists the programs and the workspace of each.
    Ask only when none of these says.
 2. **Read its card.** `vantage_outline program/<scope>` is one bounded
-   card, where `<scope>` is the scope's whole id as `scopes` lists it,
-   kind and all (`program/program:shop`): the outcome, the roadmap by
+   card, where `<scope>` is the scope's id exactly as `scopes` lists it,
+   with its kind when the id carries one (`program:shop` reads at
+   `program/program:shop`, `shop` at `program/shop`): the outcome, the roadmap by
    horizon, what is late, what waits on people, and the agents at work (`guide#running-a-program`). Read a part
    (`program/<scope>#roadmap`) only when the card says it holds more.
 3. **Carry their instructions.** A tempo, a model, or a limit they give
@@ -217,19 +221,23 @@ news touches, and reports. It hands out no new goal.
 
 1. **Read what moved.** `program/<scope>#since`, `runs/<scope>`,
    `program/<scope>#agents`, and `program/<scope>#asks`. Read
-   `program/<scope>#standard`, and the decision part of each record in
-   the program's registry accepted or changed since your last catch-up.
-   Never read past what you need to act.
+   `program/<scope>#standard`, and the decision part of each record
+   `#since` names (`- record <KEY> ...`). Each run's line in
+   `runs/<scope>` ends with where its items stand: at work, stopped with
+   work left, or stopped on work that waits. Each `#asks` row says its
+   question whole. Never read past what you need to act.
 2. **Steer.** A record, a standard edition, or a roadmap change that
    touches work a run holds goes to that run as a note addressed to it
    (section 5). Work no run holds gets the note on its item.
 3. **Wake a stopped run, never add one.** Wake, in this turn, each run
-   that stopped with work left while nothing on its item waits on a
-   person, a task, or another item: through the session that held it,
+   whose line says it stopped with work left and nobody holds the item,
+   while nothing on the item waits on a person, a task, or another
+   item: through the session that held it,
    or by delegating its item to the same template again (section 4).
    An item held for a stopped run's agent is that run's to wake, not a
-   run at work. So is an item left in a working state that nobody
-   holds: wake the session that held it, and when none is left, open a
+   run at work. So is work a session of this conversation started and
+   let go, which the hub sends back to ready with its met lines kept:
+   wake the session that held it, and when none is left, open a
    worker on it (section 4). Never open a worker on an item a run at
    work holds, or on one that waits: the hub wakes the session that held it when the wait ends, and a second
    worker beside it collides with it. A run still at work, or one

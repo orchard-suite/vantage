@@ -35,7 +35,7 @@ import { runsPart } from '../tracking/item-runs.ts';
 import { put } from '../tracking/write.ts';
 import { listAddress, type Address } from './address.ts';
 import { permanentAddress } from '../identity/permanent.ts';
-import { COMPUTED, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
+import { COMPUTED, WRITING_TOPIC, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
 import { boardLink, itemLink, titledLink, workspaceSlug } from './links.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
@@ -52,10 +52,25 @@ import { sizesOf, sizesText } from '../tracking/sizes.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
+/** A space's key code is in every key of its work and names no place (VAN-3144): the refusal says so, with the kinds that hold the work and the query that reads across them. */
+async function refuseSpaceCode(ctx: AppContext, p: Principal, code: string): Promise<void> {
+  const row = await codeRow(ctx.db, p.orgId, code);
+  if (!row || row.kind_id || row.retired_at) return;
+  const [own] = await ctx.db.query<{ id: string }>('select id from workspaces where org_id = $1 and series_id = $2', [p.orgId, row.series_id]);
+  const space = own && (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === own.id);
+  if (!space) return;
+  const lists = (await kindsFor(ctx, p)).filter((k) => k.workspace_id === space.id).map((k) => listAddress(k.address));
+  const kinds = lists.length ? `its work is in ${lists.join(', ')}` : 'it holds no kind of work yet';
+  throw new HttpError(404, `${row.code} is the key code of the space ${space.slug}, not a place: ${kinds}; vantage_outline "?workspace: ${space.slug} state: open" names its open items across them (guide#keys-a-spaces-code)`);
+}
+
 /** Turns a prefix or a key the hub knows as a kind's into a kind or an item address. */
 export async function placeAddress(ctx: AppContext, p: Principal, a: Address): Promise<Address> {
   if (a.kind === 'permanent') return placeAddress(ctx, p, await permanentAddress(ctx, p, a.id, a.part));
-  if (a.kind === 'registry' && (await kindNamed(ctx.db, p.orgId, a.prefix))) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
+  if (a.kind === 'registry') {
+    if (await kindNamed(ctx.db, p.orgId, a.prefix)) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
+    await refuseSpaceCode(ctx, p, a.prefix);
+  }
   if (a.kind === 'record' && !a.ref.startsWith('adr:')) {
     const prefix = a.ref.slice(0, a.ref.lastIndexOf('-'));
     if (await codeRow(ctx.db, p.orgId, prefix)) return { kind: 'item', key: a.ref, ...(a.part !== undefined ? { part: a.part } : {}) };
@@ -218,7 +233,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));
   if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${at}#<state>, or vantage_find with in: ${at}`);
-  if (!part) lines.push('', `A new item: vantage_write to ${at} with this text, filled in:`, itemTemplate(def.labels, !def.owner));
+  if (!part) lines.push('', `A new item: vantage_write to ${at} with this text, filled in${def.owner ? '' : ` as ${WRITING_TOPIC} says (read it once a session)`}:`, itemTemplate(def.labels, !def.owner));
   return lines.join('\n');
 }
 
@@ -262,13 +277,44 @@ export const FIND_PAGE = 60;
 /** Cards drawn at once for a find; each reads a few rows. */
 const CARD_LANES = 6;
 
+interface ItemHay {
+  readonly address: string;
+  readonly text: string;
+  readonly first: number;
+  readonly link?: string;
+  readonly name?: string;
+}
+
+/** Each item as a thing a find looks through: its text, a few read at a time. */
+async function haysOf(ctx: AppContext, p: Principal, rows: readonly { readonly key: string }[]): Promise<ItemHay[]> {
+  const hays: ItemHay[] = [];
+  for (let i = 0; i < rows.length; i += CARD_LANES) {
+    const cards = await Promise.all(rows.slice(i, i + CARD_LANES).map((r) => itemThing(ctx, p, r.key)));
+    for (const t of cards) hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}), ...(t.name ? { name: t.name } : {}) });
+  }
+  return hays;
+}
+
+/**
+ * The items a find across a workspace, or across the hub, looks through:
+ * the few the search index says hold every word, among those the caller
+ * may see. A place that wide may hold thousands of items, so it is never
+ * read whole; `total` says how many hold the words. With no words (a
+ * pattern, which no index serves) they are the first few in their order,
+ * and `total` is all of them.
+ */
+export async function indexedItemHays(ctx: AppContext, p: Principal, query: string | undefined, limit: number, workspaces?: readonly string[]): Promise<{ hays: ItemHay[]; total: number }> {
+  const found = await findItems(ctx, p, { ...(query === undefined ? {} : { q: query }), limit, ...(workspaces ? { workspaces } : {}) });
+  return { hays: await haysOf(ctx, p, found.rows), total: found.total };
+}
+
 /**
  * The things a find looks through in a kind: every item the caller may see,
  * a page at a time in the kind's order (`SW#page-2`), never a silent
  * sample. A kind past one page says which items were looked through and
  * the call that looks through the next.
  */
-export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string, part: string | undefined, regex: boolean): Promise<{ hays: { address: string; text: string; first: number; link?: string; name?: string }[]; picked?: string; rest?: string }> {
+export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string, part: string | undefined, regex: boolean): Promise<{ hays: ItemHay[]; picked?: string; rest?: string }> {
   const m = part === undefined ? undefined : /^page-(\d{1,5})$/.exec(part);
   if (part !== undefined && !m) throw badRequest(`a find in a kind takes a page as its part, ${listAddress(prefix)}#page-2; to narrow by state or label, query it: vantage_outline "?kind: ${prefix} state: doing ${regex ? '' : query}"`);
   const page = Math.max(1, Number(m?.[1] ?? 1));
@@ -277,13 +323,9 @@ export async function itemHays(ctx: AppContext, p: Principal, prefix: string, qu
   const indexed = regex ? undefined : await findItems(ctx, p, { ...at, q: query });
   const byIndex = indexed !== undefined && indexed.total > 0;
   const rows = byIndex ? indexed : await findItems(ctx, p, at);
-  const hays = [];
-  for (let i = 0; i < rows.rows.length; i += CARD_LANES) {
-    const cards = await Promise.all(rows.rows.slice(i, i + CARD_LANES).map((r) => itemThing(ctx, p, r.key)));
-    for (const t of cards) {
-      hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}), ...(t.name ? { name: t.name } : {}) });
-    }
-  }
+  // No item at all is an empty kind or no kind: a kind that is not there is refused as its outline refuses it, never answered as a search that found nothing.
+  if (!rows.total) await describeKind(ctx, p, prefix);
+  const hays = await haysOf(ctx, p, rows.rows);
   if (rows.total <= FIND_PAGE && page === 1) return { hays };
   const from = (page - 1) * FIND_PAGE + 1;
   const to = from + rows.rows.length - 1;

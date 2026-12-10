@@ -15,12 +15,14 @@ check:
 # scripts/eval-run.ts.
 #
 # A run judges only the cases a change touches (scripts/eval-pick.ts): a
-# changed case, the cases that load a changed skill, or every case when what
-# they share changed. The inputs are the skills, the evals, the plugin's
-# manifest and server config, and, for Sprout's own cases (VAN-5042 point
-# 21), the cases, their runner, and the pin of Sprout's surface. The
-# manifest's version is the release's and no input, and neither is the
-# committed seed of each case's scores. By hand the change is read against
+# changed case, the cases that load a changed skill, the cases whose seed
+# imports a changed world, or every case when what they share changed. The
+# inputs are the skills, the hooks, the evals and the eval hub that seeds
+# each run a real hub, the plugin's manifest and server config, and, for
+# Sprout's own cases (VAN-5042 point 21), the cases, their runner, and the
+# pin of Sprout's surface. The manifest's version is the release's and no
+# input, and neither is the committed seed of each case's scores, the hub's
+# own code, or the guide. By hand the change is read against
 # where this tree left main (the merge base); after a landing, against the
 # last commit that passed on this machine.
 #
@@ -28,7 +30,7 @@ check:
 # again before it fails it (VAN-5014). On a pass it keeps the scores on this
 # machine, outside the tree; evals/baseline.json seeds a case this machine
 # has no scores for. A run the machinery broke (a usage limit, a failed
-# judge call) counts as none and its case runs again; a fault on that second
+# judge call, a hub that could not be seeded) counts as none and its case runs again; a fault on that second
 # look, or a suite cut short, stops the run before it judges a case, with
 # exit 75. One run works on a machine at a time: a second waits for the
 # first to end, so no case is scored under another run's load.

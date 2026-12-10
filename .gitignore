@@ -4,10 +4,9 @@ dist/
 *.tsbuildinfo
 .DS_Store
 out/
-# What a run of the evals writes: its report, results, and mock recordings.
+# What a run of the evals writes: its report and results, and the port its eval hub answers on.
 evals/results/
-evals-hub/results/
-evals-hub/.port
+evals/.port
 
 # The global gitignore hides NuGet packages/ folders; this repo uses packages/ for source.
 !packages/

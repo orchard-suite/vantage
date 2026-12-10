@@ -8,6 +8,7 @@ import { grantStanding } from '../tracking/standing-write.ts';
 import { makeRoutine } from '../tracking/routine-write.ts';
 import { fireRoutines } from '../tracking/routine-fire.ts';
 import { findItem } from '../tracking/access.ts';
+import { endRun } from '../tracking/liveness.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { itemPart } from '../text/items.ts';
 
@@ -104,6 +105,25 @@ describe('agent templates on an item', () => {
     expect(out.length).toBe(1);
     expect(out[0]!.data.agents).toEqual([`agent:${s.agents['brief-writer']}`]);
     expect((await fireRoutines(s.t.ctx, s.ada.principal.orgId)).fired.map((f) => [f.routine, f.items])).toEqual([[1, ['ACOM-1']]]);
+  });
+
+  test('handing a stopped item to the same template again is a new hand-over its runtime hears; one a run holds, or none took, is unchanged', async () => {
+    const s = await seeded();
+    const handed = async () => (await s.t.ctx.db.query("select 1 from event_outbox where type = 'vantage.item.delegated'")).length;
+    const again = () => runAction(s.t.ctx, s.bob.principal, { item: 'ACOM-1', delegate: 'brief-writer' });
+    expect((await again()).line).toContain('delegated');
+    // No run took it yet: its runtime already heard, so a second hand-over says nothing new.
+    expect((await again()).line).toContain('unchanged');
+    const run = { ...s.bob.principal, surface: 'mcp' as const, agent: { id: s.agents['brief-writer']!, label: 'brief-writer' }, run: 'run-1' };
+    await runAction(s.t.ctx, run, { item: 'ACOM-1', claim: true });
+    // A run holds it: a second worker would collide with it.
+    expect((await again()).line).toContain('unchanged');
+    expect(await handed()).toBe(1);
+    await endRun(s.t.ctx, run);
+    const woke = await again();
+    expect(woke.line).toContain('handed to the same agent again');
+    expect(await handed()).toBe(2);
+    expect((await findItem(s.t.ctx, s.bob.principal, 'ACOM-1')).item.delegate).toMatchObject({ agentId: s.agents['brief-writer']! });
   });
 
   test('a held template, another kind, a non-owner, no catalog, and a catalog that is down are each refused', async () => {

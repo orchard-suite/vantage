@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { BUDGET } from '@vantage/mcp';
 import { pageModel, testApp } from '../testing.ts';
-import { replaceScopes } from '../scopes/repo.ts';
+import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { move, put } from '../tracking/write.ts';
@@ -138,6 +138,26 @@ describe('the program read', () => {
     expect(await text(t, bot, 'program/checkout#since')).toContain('ADA-1 Cache the prices (now doing): created, moved to doing');
     // A department's bookmark is its own, and covers its programs.
     expect(await text(t, a, 'program/shop#since')).toContain('2 items');
+  });
+
+  test('#since names the decision records written or changed since, in the registries of the program\'s own spaces', async () => {
+    const { t, a } = await seeded();
+    const ada = await t.bearer('ada');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await setWorkspaceScope(t.ctx.db, a.orgId, (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id, 'checkout');
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Shop decisions' }) })).status).toBe(201);
+    expect(await text(t, a, 'program/checkout#since')).toContain('Nothing changed.');
+    const record = '---\ntitle: Prices read from the cache\nstatus: accepted\ncategory: 3\ndecided: 2026-01-31\ndeciders: [ada@example.com]\n---\n\n## Context\n\nPrices were slow.\n\n## Decision\n\nEvery price reads from the cache.\n\n## Consequences\n\n### Benefits\n\nFast.\n\n### Costs\n\nA cache to keep.\n\n## Alternatives considered\n\n### Ask the database\n\nToo slow.\n';
+    const [wrote] = await write(t.ctx, a, [{ address: 'SHOP', text: record }], undefined, { surface: 'mcp', message: 'Decided today' });
+    expect(wrote).toMatchObject({ status: 'created' });
+    // The card counts it, the read names it with the call that reads what it decides, and the next read is quiet again.
+    expect(await text(t, a, 'program/checkout')).toContain('1 decision record written or changed since you last read it');
+    const since = await text(t, a, 'program/checkout#since');
+    expect(since).toContain('- record SHOP-3001 Prices read from the cache (now accepted)');
+    expect(since).toContain('more: vantage_read SHOP-3001#decision');
+    expect(await text(t, a, 'program/checkout#since')).toContain('Nothing changed.');
+    // A program whose spaces hold no such registry hears nothing of it.
+    expect(await text(t, a, 'program/search#since')).toContain('Nothing changed.');
   });
 
   test('a program is read, never written, and a part it does not have is refused with the parts it has', async () => {

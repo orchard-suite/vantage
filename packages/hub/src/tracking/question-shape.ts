@@ -23,3 +23,11 @@ export interface QuestionShape {
 
 /** The shape's fields an event carries, with none it leaves out. */
 export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}) });
+
+/** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
+export function questionLine(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {
+  const asks = (q.text.split('\n').find((l) => l.trim()) ?? '').replace(/\*\*/g, '').trim();
+  const labels = q.choices?.map((c) => c.label) ?? q.options ?? [];
+  const pick = q.choices?.find((c) => c.pick);
+  return `${asks}${labels.length ? ` (${labels.join(' / ')})` : ''}${pick ? `; the asker's pick: ${pick.label}${pick.because ? `, because: ${pick.because}` : ''}` : ''}`;
+}

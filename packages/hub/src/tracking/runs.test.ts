@@ -1,5 +1,6 @@
 /** A run is something you can read (VAN-3074): every agent event names its run, a run keeps its hand-out, and runs read the same as text, over HTTP, and on the Runs tab. */
 import { describe, expect, test } from 'bun:test';
+import { endRun } from './liveness.ts';
 import { pageModel, testApp } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -79,7 +80,8 @@ describe('runs', () => {
     expect(lines[1]).toContain(`earlier: vantage_read runs/${ws.slug}#day:`);
     expect(lines[2]).toStartWith('- runs/run-bbbb2222 "claude-code run-bbbb", claude-code on laptop-1 for author@example.com');
     expect(lines[3]).toStartWith('- runs/run-aaaa1111 "Cache bundle"');
-    expect(lines[3]).toEndWith(': AUTH-1, AUTH-2');
+    // Each run's line says where its items stand now: this one still holds both.
+    expect(lines[3]).toEndWith(': AUTH-1, AUTH-2; at work on AUTH-1, AUTH-2');
     // A window with nothing in it says so, and a part that names no window is refused.
     expect(await runsThing(t.ctx, me.principal, ws.slug, 'day:2020-01-01')).toContain('No agent run acted on items you can see in this window.');
     expect((await refusal(runsThing(t.ctx, me.principal, ws.slug, 'yesterday'))).status).toBe(400);
@@ -90,6 +92,10 @@ describe('runs', () => {
     const page = await runsIn(t.ctx, me.principal, await whereOf(t.ctx, me.principal, ws.slug), windowOf(`day:${today}`));
     expect(page.lanes.map((l) => l.bars.map((x) => x.key))).toEqual([['AUTH-3'], ['AUTH-1', 'AUTH-2']]);
     expect(page.more).toBeUndefined();
+    // A run that ended with open work says so in its line, so a reader sees it without opening the run.
+    await endRun(t.ctx, a);
+    const ended = (await runsThing(t.ctx, me.principal, ws.slug, undefined)).split('\n').find((l) => l.startsWith('- runs/run-aaaa1111'));
+    expect(ended).toEndWith('; stopped with work left, and nobody holds AUTH-1, AUTH-2');
   });
 
   test('runs/<run> answers the run whole: hand-out, items with size, time taken, and proof, items filed, events with renewals folded, and the runs beside it', async () => {

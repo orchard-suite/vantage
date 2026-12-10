@@ -21,6 +21,9 @@ import type { PathStep } from '../forecast/simulate.ts';
 import { scopeName } from '../standards/model.ts';
 import { acts } from '../models/agent-acts.ts';
 import { ASKED, factWhere } from '../tracking/facts.ts';
+import { clip } from '../tracking/notices.ts';
+import { questionLine } from '../tracking/question-shape.ts';
+import type { Question } from '../tracking/state.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 
@@ -268,8 +271,9 @@ async function unproven(ctx: AppContext, w: Where, today: string): Promise<Page<
 async function asks(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
   const question = ASKED;
   const review = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') m where m ->> 'from' = i.state and (coalesce((m ->> 'approval')::boolean, false) or coalesce((m ->> 'independent')::boolean, false)))";
-  const r = await page(ctx, w, ITEMS, `${ROOT} not in ('proposal', 'request') and i.class <> 'done' and (${question} or ${review})`, 'i.state_since, i.key', `${BASIC}, i.state_since, ${question} as question, (i.questions -> 0 ->> 'at')::timestamptz as asked_at`);
-  return { rows: r.rows.map((x) => line(x, `${x['question'] ? 'a question' : 'a review'} waiting ${days(x['question'] ? x['asked_at'] : x['state_since'], today)} days`)), total: r.total };
+  const r = await page(ctx, w, ITEMS, `${ROOT} not in ('proposal', 'request') and i.class <> 'done' and (${question} or ${review})`, 'i.state_since, i.key', `${BASIC}, i.state_since, ${question} as question, (i.questions -> 0 ->> 'at')::timestamptz as asked_at, i.questions -> 0 as asked`);
+  // The oldest open question is said whole, so a reader tells its person what is asked without opening the item.
+  return { rows: r.rows.map((x) => line(x, `${x['question'] ? 'a question' : 'a review'} waiting ${days(x['question'] ? x['asked_at'] : x['state_since'], today)} days${x['question'] && x['asked'] ? `: ${clip(questionLine(x['asked'] as Question), 240)}` : ''}`)), total: r.total };
 }
 
 async function proposals(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {

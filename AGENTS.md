@@ -51,10 +51,7 @@ same pass.
 - Golden layouts: `packages/layout/goldens/*.json` hold a signature per
   example view. A layout change that moves anything fails `bun run test` until
   you look at the pictures and run `bun run goldens`. Refresh goldens in the
-  same commit as the engine change. The same command rewrites the eval
-  fixtures (`scripts/eval-fixtures.ts`): the lint and guide topics a
-  stand-in hub quotes, which `scripts/eval-fixtures.test.ts` holds to
-  what the engine says today.
+  same commit as the engine change.
 - `docs/spec.md` is the plan of record for the platform. A requirement that
   changes lands with its spec change.
 - The agent is the first consumer (VAN-0002). A tool, an
@@ -139,8 +136,12 @@ the runner's Claude credential, which CI does not hold. It picks only the
 cases the change touches since the last commit that passed
 (`scripts/eval-pick.ts`): a changed case, the cases that load a changed
 skill (a case names its skill in a `tool_used` grader on the `Skill`
-tool), or every case when what they share changed. No case picked is a
-pass with no model call. Agents load the branch `evaluated`: after a pass
+tool), the cases whose seed imports a changed world, or every case when
+what they share changed (a hook, the plugin's manifest or server config,
+the eval hub). The hub's own code and the guide are no input: they change
+many times a day, and a case would run on each. A hub change is judged
+with the next input that changes, or by hand. No case picked is a pass
+with no model call. Agents load the branch `evaluated`: after a pass
 it moves, forward only, to the newest release whose eval inputs passed. A
 case that stays low holds the branch and files one work item on the
 roadmap; the next change to an eval input is judged again. The run keeps
@@ -152,20 +153,32 @@ moves nothing; `make evals CASES="<case> ..."` judges the cases named, and
 waits for the first to end. The judge (`scripts/eval-gate.ts`) fails a
 case only when it stays below its own recent scores (VAN-5014). A fault of
 the machinery (the Claude usage limit, a failed API or judge call, a
-mocked answer changed on its way) is never a score: the run counts as none
+hub the eval hub could not seed) is never a score: the run counts as none
 and its case runs again. A fault on that second look, or a suite cut
 short, stops the run before it judges a case; it keeps no score, moves
 nothing, and exits 75, and the next run judges the same change
 (`bun scripts/eval-run.ts --landed` starts one). The judge keeps each
 case's scores on the runner's machine, in
 `~/.cache/vantage/eval-scores.json`, and never writes the
-tree; `evals/baseline.json` is only the seed for a case that file lacks. The program evals (`evals/program-*`) share
-the stand-in hub in `evals/mocks/`; every other case brings its own
-under `<case>/mocks/`, built from `evals/worlds/`. A run has no disk
-and no shell, so a case acts through the hub's tools. A case that reads more
-than a stand-in can copy (a whole registry's sweep) lives in `evals-hub/`
-instead: the judge starts `scripts/eval-hub.ts`, and each run's scaffold
-asks it for a real hub of its own, seeded from the case's `seed.json`. A new program job
+tree; `evals/baseline.json` is only the seed for a case that file lacks. Every case in
+`evals/` runs on a real hub, never a stand-in: the judge starts the eval
+hub (`scripts/eval-hub.ts`), and each run's scaffold asks it for a hub of
+its own, in memory, seeded by the `seed.ts` beside the case. A seed
+builds its world from `evals/worlds/` (the shop, its floor of agents at
+work, its payments program), through the hub's own tools, so a world
+cannot say what a hub would not. The plugin's own MCP server talks to
+that hub, so a tool call costs no model call. A run has no disk and no
+shell, and starts no helper agent, so a case acts through the hub's
+tools; a case that must write a file lists `Write`. The eval hub keeps
+the run's calls (`.hub/calls.md`), and the plugin's stop hook keeps each
+reply the person would read (`.hub/reply.md`), for the graders. A run's
+hub is let go when its session closes. A grader
+names the keys the seed's items take, and the seed fails when the hub
+files another. An exact rule (no dash in a reply, a call that was made)
+is a `regex` or `tool_used` grader; a judge reads only what needs
+judgment, and fails a reply only on something it says it did. `bun scripts/eval-hub-try.ts <case> '<tool> <json>'`
+seeds a case's hub and shows what it answers, before a model reads it.
+A new program job
 adds its eval, tagged `program`, with a call budget in its graders.
 Sprout's own cases live in `packages/hub/src/sprout/evals/cases/`, one
 file each, listed in its `index.ts` (VAN-5042 point 21). The runner beside

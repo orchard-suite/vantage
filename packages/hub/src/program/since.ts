@@ -3,11 +3,13 @@
  * hub keeps a bookmark per person, per agent acting for them, and per
  * scope: a position in the change feed. `program/<scope>#since` answers the
  * item events after it in the scope's tree, by item, with the status
- * editions published since, and moves the bookmark to what it answered.
- * The card only counts them, and moves nothing.
+ * editions published and the decision records written or changed since,
+ * and moves the bookmark to what it answered. The card only counts them,
+ * and moves nothing.
  */
 import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
-import { readerOf } from '../authz.ts';
+import { qualifiedRef } from '@vantage/model';
+import { accessibleWorkspaces, readerOf } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -64,6 +66,27 @@ async function changedAfter(ctx: AppContext, p: Principal, scope: string, from: 
 }
 
 
+/** The scope and every scope beneath it; `$1` holds the organization and `$2` the scope. */
+const UNDER = 'with recursive under(id) as (select id from scopes where org_id = $1 and id = $2 union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under';
+
+interface RecordRow {
+  readonly prefix: string;
+  readonly number: number;
+  readonly title: string;
+  readonly status: string;
+  readonly updated_at: Date;
+}
+
+/** The decision records written or changed after `since`, in the registries of the scope's tree's workspaces the caller may open, oldest first. */
+async function recordsAfter(ctx: AppContext, p: Principal, scope: string, since: Date): Promise<RecordRow[]> {
+  const open = (await accessibleWorkspaces(ctx.db, p)).map((w) => w.id);
+  return ctx.dbRead.query<RecordRow>(
+    `select r.prefix, d.number, d.title, d.status, d.updated_at from decisions d join decision_registries r on r.id = d.registry_id join workspaces w on w.id = r.workspace_id
+      where d.org_id = $1 and d.updated_at > $3 and w.id = any($4::text[]) and w.scope in (${UNDER}) order by d.updated_at limit ${SINCE_ITEMS + 1}`,
+    [p.orgId, scope, since, open],
+  );
+}
+
 /** How much changed since the bookmark, for the card's line; it moves nothing. */
 export async function sinceLine(ctx: AppContext, p: Principal, scope: string): Promise<string> {
   const mark = await bookmarkOf(ctx, p, scope);
@@ -71,7 +94,10 @@ export async function sinceLine(ctx: AppContext, p: Principal, scope: string): P
   const items = new Set(rows.map((r) => r.key)).size;
   const n = rows.length > SINCE_EVENTS ? `more than ${SINCE_EVENTS}` : String(rows.length);
   const when = mark ? `since you last read it ${dayOf(mark.readAt)}` : `in the last ${FIRST_LOOK_DAYS} days (you have not read it yet)`;
-  return rows.length ? `${n} change${rows.length === 1 ? '' : 's'} on ${items} item${items === 1 ? '' : 's'} ${when}.` : `Nothing changed ${when}.`;
+  const records = (await recordsAfter(ctx, p, scope, mark?.readAt ?? new Date(Date.now() - FIRST_LOOK_DAYS * 86_400_000))).length;
+  const recorded = records ? `${records > SINCE_ITEMS ? `more than ${SINCE_ITEMS}` : records} decision record${records === 1 ? '' : 's'} written or changed` : '';
+  if (!rows.length) return recorded ? `${recorded} ${when}.` : `Nothing changed ${when}.`;
+  return `${n} change${rows.length === 1 ? '' : 's'} on ${items} item${items === 1 ? '' : 's'}${recorded ? `, and ${recorded},` : ''} ${when}.`;
 }
 
 /** One event in a few words. */
@@ -109,12 +135,13 @@ export async function readSince(ctx: AppContext, p: Principal, scope: string, no
   const items = [...byItem].reverse();
   for (const [key, x] of items.slice(0, SINCE_ITEMS)) lines.push(`- ${key} ${clip(x.title, 80)} (now ${x.state}): ${clip(x.said.join(', '), 120)}`);
   if (items.length > SINCE_ITEMS) lines.push(`${items.length - SINCE_ITEMS} more items changed. more: vantage_read <KEY>#history for one of them`);
-  const editions = await ctx.dbRead.query<{ scope: string; number: number; published_at: Date }>(
-    `select scope, number, published_at from status_editions where org_id = $1 and state = 'published' and published_at > $3 and scope in (with recursive under(id) as (select id from scopes where org_id = $1 and id = $2 union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under) order by published_at`,
-    [p.orgId, scope, mark?.readAt ?? new Date(now.getTime() - FIRST_LOOK_DAYS * 86_400_000)],
-  );
+  const from = mark?.readAt ?? new Date(now.getTime() - FIRST_LOOK_DAYS * 86_400_000);
+  const editions = await ctx.dbRead.query<{ scope: string; number: number; published_at: Date }>(`select scope, number, published_at from status_editions where org_id = $1 and state = 'published' and published_at > $3 and scope in (${UNDER}) order by published_at`, [p.orgId, scope, from]);
   for (const e of editions) lines.push(`- status/${e.scope}@${e.number} published ${dayOf(e.published_at)}`);
-  if (!rows.length && !editions.length) lines.push('Nothing changed.');
+  const records = await recordsAfter(ctx, p, scope, from);
+  for (const d of records.slice(0, SINCE_ITEMS)) lines.push(`- record ${qualifiedRef(d.prefix, d.number)} ${clip(d.title, 80)} (now ${d.status}): written or changed ${dayOf(d.updated_at)}. more: vantage_read ${qualifiedRef(d.prefix, d.number)}#decision`);
+  if (records.length > SINCE_ITEMS) lines.push(`More records changed. more: vantage_outline ${records[0]!.prefix}`);
+  if (!rows.length && !editions.length && !records.length) lines.push('Nothing changed.');
   if (full) lines.push(`More changed than one read takes. The bookmark stops at feed ${to}; read program/${scope}#since again for the rest.`);
   else lines.push(`Your bookmark is now at feed ${to}; the next read of #since answers only what changes after it.`);
   await setBookmark(ctx, p, scope, to, now);

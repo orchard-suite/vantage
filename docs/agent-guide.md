@@ -1694,9 +1694,14 @@ Climb, and stop as soon as you can act:
 2. `vantage_find` answers the lines that hold every word, as
    `address:line: text`, under a line that names each thing and its
    link. With no `in` it searches the whole hub: records come first, then
-   documents and their pages, then your own personal workspace's; other
-   people's personal workspaces are left out (name one in `in` to look
-   there). Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
+   tracked items, then documents and their pages, then your own personal
+   workspace's; other people's personal workspaces are left out (name one
+   in `in` to look there). Across the hub or a workspace, items are the
+   few the search index finds every word in, and the answer says how many
+   more hold them; a pattern across a workspace reads its first 60 items,
+   and names the lists that hold the rest. Words with a bar between them
+   (`cart|basket`) that match nothing as words are read as the pattern
+   they are, where `in` names a place. Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
    that reads more; it never answers loose lines. In a kind, words look
    first among the items the search index finds them in, sixty at a time
@@ -2624,6 +2629,10 @@ says it.
   (`shop/bugs`). Its list, as an agent reads and writes it, is
   `shop/work/bugs`; `~/work/bugs` is your own space's. A code that was
   once a kind's prefix (`SW`) still names that kind.
+- The code itself names no place: `vantage_outline SHOP` and a find
+  `in: SHOP` are refused with the space's kinds. Read one kind by its
+  list, or every kind of the space with a query
+  (`vantage_outline "?workspace: shop state: open"`).
 - A new space grows its code from its name: the first letters of one
   word (`Depot` is `DEPO`), or the initials of several (`Systems
   Engineering` is `SE`), longer when that one is taken. A space with a
@@ -3173,7 +3182,8 @@ the item that replaced it.
   `under: SW-12`; `look=path` opens its path.
 - A new item is a `vantage_write` to the kind's list (`shop/work/shop-work`),
   written as `guide#writing-an-item` says: its top for any person, the
-  worker's detail last.
+  worker's detail last. The kind's outline ends with a blank one that
+  holds the kind's labels.
 
   ```markdown
   ---
@@ -4053,7 +4063,11 @@ runs.
   claim.
 - `vantage_read runs/<scope>` lists the runs that acted on a scope's
   items today, newest first: each with its name, agent, machine, person,
-  times, events, items, and the releases that carried them. `<scope>` is
+  times, events, items, and the releases that carried them. Each line
+  ends with where the open items the run claimed stand now: `at work on` the ones
+  it holds, `stopped with work left, and nobody holds` the ones it let
+  go, `stopped on work that waits on a person or other work`, and
+  `another run now holds` the ones a later run took. `<scope>` is
   a scope id (`program:payments`) or a workspace slug. Name a window with
   `#day:2026-11-29` or `#week:2026-11-23`; the answer names the earlier
   and later windows, and past twenty runs, the read that goes on.
@@ -4968,6 +4982,12 @@ it.
   delegation goes onto the broker as every item event does, and fires
   each routine `on: delegated` of that agent. The hub starts no sandbox
   and calls no runtime: the runtime hears of the item and starts on it.
+- Handing an item to the template it is delegated to already answers
+  `unchanged` while a run holds it, and before any run took it: the
+  runtime has heard. Once a run of that agent took the item and stopped
+  with work left, the same hand-over is a new one. It goes onto the
+  broker and fires the routine again, and the run it starts picks the
+  item up from its resume card.
 
 ### Jobs
 
@@ -6105,8 +6125,10 @@ the standard for its scope, and its roadmap. Answer six things:
    so, or the line that says it is not.
 5. **Where does it sit on the roadmap?** Search the program's work for
    the problem, never for the fix the ask names (`vantage_find` in its
-   work and roadmap kinds). Name the item that already serves it, or
-   the item it widens. Call it a gap only when that search finds none.
+   work and roadmap kinds, each by its list, `shop/work/<kind>`; a find
+   in the space itself reads documents and records, never items). Name
+   the item that already serves it, or the item it widens. Call it a
+   gap only when that search finds none.
 6. **One line of direction,** if you have one. Never a design: the fix
    is Shaping's work, and accepting a request approves no fix.
 
@@ -6208,9 +6230,11 @@ It acts as its template's own agent, in its install's workspace alone.
 3. Read each request (`REQ-12`), then what it touches: the code it
    names, the records that govern it (`vantage_find` in the program's
    registry), and the roadmap (`program/<scope>`, its roadmap kind).
-4. Find repeats: `vantage_find` its key words in the same kind, open
-   ones first. A true repeat links `duplicates` and moves to
-   `duplicate`, with a note that says why.
+4. Find repeats: `vantage_find` its key words in the same kind, by the
+   kind's list (`in: shop/work/requests`; the request's card names its
+   kind), open ones first. A key's code names no place to look
+   (guide#keys-a-spaces-code). A true repeat links `duplicates` and
+   moves to `duplicate`, with a note that says why.
 5. When its words do not say what it asks for, ask the asker
    (`{"item": "REQ-12", "ask": "..."}`) and stop. It stays in
    `triaging`, and their answer sends it to you again.
@@ -6277,7 +6301,7 @@ the run has:
 |---|---|---|
 | List the work | `vantage_outline ?state: triaging` | `GET /items?query=state%3A%20triaging` |
 | Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
-| Find a repeat | `vantage_find` with `in: REQ` | `GET /items?query=kind%3A%20REQ%20state%3A%20open`, compared by title |
+| Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the kind its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
 | Set its values | `vantage_patch` the labels, owner, and scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
@@ -7000,11 +7024,17 @@ A program is a scope in the tree. Start from one read, at
   change its limits.
 - **What changed.** The card's first line counts what changed since you
   last read the program. `vantage_read program/<scope>#since` answers
-  those changes by item, with the status editions published since, and
+  those changes by item, with the status editions published since and
+  the decision records written or changed since in the registries of the
+  program's own spaces (`- record SHOP-2001 ...`, each with the call
+  that reads what it decides), and
   moves your bookmark, so the next read answers only what changes after
   it. Each agent keeps its own bookmark for each scope, apart from its
   person's. A first read looks back 7 days. Reading the card moves
   nothing.
+- **What waits on people.** Each `#asks` row with a question says it
+  whole: what it asks, its choices, and the asker's pick with its
+  reason. Tell your person that, never only that a question waits.
 - **Then act.** Each row names its item. Triage, replan, ask, and write
   status through the verbs, under your standing delegation
   (guide#delegations-and-proposals). The skill `vantage-program` walks

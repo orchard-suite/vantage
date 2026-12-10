@@ -1,1 +1,0 @@
-../../../../worlds/authoring/hub.md

@@ -34,6 +34,8 @@ const LINE = 200;
 const one = (s: string): string => clip(s, LINE);
 const plural = (n: number, w: string, many = `${w}s`): string => `${n} ${n === 1 ? w : many}`;
 const itemRow = (r: ItemLine): string => one(`- ${r.key} ${r.title} (${r.state})${r.note ? `: ${r.note}` : ''}`);
+/** A row of what waits on people: its question is said whole, so it is held to no row length of its own. */
+const askRow = (r: ItemLine): string => `- ${r.key} ${clip(r.title, LINE)} (${r.state})${r.note ? `: ${r.note}` : ''}`;
 const msRow = (m: MilestoneLine): string => one(`- ${m.key} ${m.title}: ${m.status}${m.date ? `, due ${m.date}` : ', no date'}${m.p85 ? `, forecast 50% by ${m.p50}, 85% by ${m.p85}` : ', no forecast'}`);
 const pathRow = (m: MilestoneLine): string => one(`- to ${m.key}: ${m.path.length ? m.path.map((s) => `${s.key} (slack ${s.slack}d)`).join(' > ') : 'no chain of waits; nothing sets its date'}`);
 
@@ -73,7 +75,7 @@ function sections(v: ProgramView): Section[] {
     { part: 'orphan', title: 'Orphans', head: f.orphan.total ? `${plural(f.orphan.total, 'item')} whose commits all shipped, and nothing says whose turn it is, so nothing will move them` : 'none', rows: f.orphan.rows.map(itemRow), total: f.orphan.total, deeper: 'vantage_read <KEY>' },
     { part: 'closing', title: 'Closing lag', head: f.closing.length ? `from the release that carried an item's last commit to its done move, over ${CLOSING_DAYS} days: ${f.closing.map((c) => `${c.kind} ${c.median} days in the middle`).join(', ')}` : `nothing released closed in ${CLOSING_DAYS} days`, rows: f.closing.map((c) => one(`- ${c.kind}: ${plural(c.items, 'item')}, ${c.median} days in the middle, ${c.worst} at most`)), total: f.closing.length, deeper: `vantage_read program/${id}#orphan` },
     { part: 'unproven', title: 'Done, awaiting proof', head: f.unproven.total ? `${plural(f.unproven.total, 'item')} done on someone's word whose named proof has not certified them; check the proof, or unlink what will never come` : 'none', rows: f.unproven.rows.map(itemRow), total: f.unproven.total, deeper: 'vantage_read <KEY>' },
-    { part: 'asks', title: 'Questions and reviews waiting on people', head: pageHead(f.asks, 'item'), rows: f.asks.rows.map(itemRow), total: f.asks.total, deeper: 'vantage_read <KEY>#notes' },
+    { part: 'asks', title: 'Questions and reviews waiting on people', head: pageHead(f.asks, 'item'), rows: f.asks.rows.map(askRow), total: f.asks.total, deeper: 'vantage_read <KEY>#history' },
     { part: 'risks', title: 'Open risks by exposure', head: pageHead(f.risks, 'open risk'), rows: f.risks.rows.map((r) => one(`- ${r.key} ${r.title} (${r.state})${r.exposure !== undefined ? `, exposure ${r.exposure}` : ', not rated'}${r.trigger ? `, look again ${r.trigger}` : ''}${r.threatens.length ? `, threatens ${r.threatens.join(', ')}` : ''}`)), total: f.risks.total, deeper: 'vantage_read <KEY>' },
     { part: 'requests', title: 'Requests not triaged', head: pageHead(f.requests, 'request'), rows: f.requests.rows.map((r) => one(`- ${r.key} ${r.title} (${r.state}), asked ${r.asked}`)), total: f.requests.total, deeper: 'vantage_read <KEY>' },
     { part: 'proposals', title: 'Proposals waiting', head: pageHead(f.proposals, 'proposal'), rows: f.proposals.rows.map(itemRow), total: f.proposals.total, deeper: 'vantage_read <KEY>#diff' },

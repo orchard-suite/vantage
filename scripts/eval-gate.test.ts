@@ -14,7 +14,7 @@ describe('the eval gate', () => {
   });
 
   test('a run the harness threw out counts as none', () => {
-    const runs = runsOf({ cases: [{ name: 'a', arms: { with: [{ score: 1 }, { score: 0, error: 'altered after the stand-in returned it' }, { score: 0.8, error: null }] } }] });
+    const runs = runsOf({ cases: [{ name: 'a', arms: { with: [{ score: 1 }, { score: 0, error: 'exit 1: Reached maximum number of turns (20)' }, { score: 0.8, error: null }] } }] });
     expect(runs).toEqual([{ name: 'a', scores: [1, 0.8] }]);
     expect(judge(runs, { a: [0.9] })).toEqual([{ name: 'a', score: 0.9, runs: 2, bar: 0.7, ok: true }]);
   });
@@ -32,9 +32,9 @@ describe('the eval gate', () => {
     expect(runsOf(result).map((c) => [c.name, c.scores])).toEqual([['limited', []], ['unjudged', []], ['judged', [0.4]]]);
   });
 
-  test('a suite cut short, or a mocked answer changed on its way to the run, is a fault; a judged run is not', () => {
+  test('a suite cut short, or a hub the eval hub could not seed, is a fault; a judged run is not', () => {
     expect(cutShort({ partial: true, partialReason: 'interrupted', cases: [] })).toBe('the eval run stopped before it finished (interrupted)');
-    const altered = 'mocks: vantage/vantage_patch: a result in the trace is not one the harness gave';
+    const altered = 'scaffold failed (exit 22): ';
     const result = { partial: false, cases: [{ name: 'a', arms: { with: [{ score: 0.2, error: null }, { score: 0, error: altered }, { score: 0.5, error: 'exit 1: Reached maximum number of turns (20)' }] } }] };
     expect(faultsOf(result)).toEqual([{ name: 'a', why: `run 2: ${altered}` }]);
   });
@@ -45,7 +45,7 @@ describe('the eval gate', () => {
   });
 
   test('a case the machinery broke a run of runs again, and its finished runs pool with the new ones', () => {
-    const altered = 'run 3: mocks: vantage/vantage_read: a result in the trace is not one the harness gave';
+    const altered = 'run 3: scaffold failed (exit 7): ';
     const first: Outcome = { runs: [{ name: 'recheck', scores: [0.8, 1] }, { name: 'clean', scores: [1, 1, 1] }], faults: [{ name: 'recheck', why: altered }] };
     const asked: string[] = [];
     const again = (name: string): Outcome => (asked.push(name), { runs: [{ name, scores: [0.9, 0.9, 0.9] }], faults: [] });
@@ -86,10 +86,10 @@ describe('the eval gate', () => {
     expect(historyOf({ a: [0.9] }, undefined)).toEqual({ a: [0.9] });
   });
 
-  test('the committed seed names every case in both suites', () => {
+  test('the committed seed names every case the harness runs', () => {
     const root = join(import.meta.dir, '..');
     const baseline = JSON.parse(readFileSync(join(root, 'evals', 'baseline.json'), 'utf8')) as Record<string, number[]>;
-    const cases = [...[...new Bun.Glob('*/prompt.md').scanSync(join(root, 'evals'))], ...[...new Bun.Glob('*/case.yaml').scanSync(join(root, 'evals-hub'))]].map((p) => p.split('/')[0]!).sort();
+    const cases = [...new Bun.Glob('*/case.yaml').scanSync(join(root, 'evals'))].map((p) => p.split('/')[0]!).sort();
     expect(Object.keys(baseline).sort()).toEqual(cases);
     for (const scores of Object.values(baseline)) expect(scores.length).toBeLessThanOrEqual(KEEP);
   });
@@ -131,7 +131,7 @@ describe('the eval gate', () => {
         writeFileSync(join(tree, 'evals', name, 'prompt.md'), 'Do the thing.\n');
       }
       mkdirSync(join(tree, 'evals', 'worlds'), { recursive: true });
-      writeFileSync(join(tree, 'evals', 'worlds', 'shop.md'), 'A shop.\n');
+      writeFileSync(join(tree, 'evals', 'worlds', 'shop.ts'), 'export {};\n');
       keepOnly(tree, suiteIn('evals'), ['kept']);
       expect(readdirSync(join(tree, 'evals')).sort()).toEqual(['kept', 'worlds']);
     } finally {

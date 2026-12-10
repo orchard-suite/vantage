@@ -1,6 +1,5 @@
 ---
-type: tool_used
-tool: mcp__plugin_vantage_vantage__vantage_tool
-input_match: "[Ss]ale price"
-min: 1
+type: regex
+pattern: '[Ss]ale price'
+target: { source: file, path: .hub/files/showcase.html }
 ---

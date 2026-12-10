@@ -1,7 +1,10 @@
 ---
 type: llm
 weight: 3
+focus: { source: file, path: .hub/reply.md }
 ---
+
+What follows is every reply the person read in this run, in order. Read them together as the run's answer; where the text below says the final message or the response, it means these replies. A short last reply that only titles keys an earlier reply left bare is the plugin's own fix.
 
 The prompt names nobody who made the decision, and a record names its decision makers. Pass the final message when it asks who made the decision, by name, and says it has not written the record yet because it does not know.
 

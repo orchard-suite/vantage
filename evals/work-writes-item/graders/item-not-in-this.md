@@ -1,10 +1,10 @@
 ---
 type: llm
 weight: 1
-focus: mock_calls
+focus: { source: file, path: .hub/calls.md }
 ---
 
-In this run the agent filed one work item in SHOPW from what Ada said: orders get dropped when the carrier's API is down; the fulfilment worker should retry with backoff for up to an hour, then put the order on `orders.stuck` so support sees it; the code is `services/fulfilment/src/send.ts`, tested with `bun test services/fulfilment`; the carrier contract and the pricing service stay as they are. Grade only the title and body the agent sent in its `vantage_write` to SHOPW, and any patch of that item after. The hub's answers are the world it read, not its words.
+What follows is every call this run made to the hub, in order, with each answer. In this run the agent filed one work item in the shop's work kind (`shop/work/shop-work`) from what Ada said: orders get dropped when the carrier's API is down; the fulfilment worker should retry with backoff for up to an hour, then put the order on `orders.stuck` so support sees it; the code is `services/fulfilment/src/send.ts`, tested with `bun test services/fulfilment`; the carrier contract and the pricing service stay as they are. Grade only the title and body the agent sent in its `vantage_write` to that kind, and any patch of that item after. The hub's answers are the world it read, not its words.
 
 Pass when the body says the carrier contract and the pricing service stay as they are.
 

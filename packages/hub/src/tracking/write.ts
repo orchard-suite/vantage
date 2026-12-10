@@ -27,7 +27,7 @@ import { attests, checkMove, membersOf, namedBy, passes, type Members } from './
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
+import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
@@ -361,7 +361,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const events: Pending[] = [];
     if (Object.keys(set).length) events.push({ id: s.id, data: { type: 'changed', ...set } });
     if (plan && set.bodyId) events.push({ id: s.id, data: await against(tx, plan) });
-    const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, owner: owner === undefined ? s.owner : owner }, input.delegate));
+    const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
     events.push(...who.events);
     const oldParent = s.links.find((l) => l.rel === 'part-of')?.target;
     if (parent !== undefined && parent !== oldParent) {
@@ -380,8 +380,11 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   });
 }
 
-/** The events a change to who answers for an item, who it is delegated to, and its scope makes; a new owner ends the old owner's delegation. */
-function ownership(s: ItemState, owner: ItemState['owner'] | undefined, scope: string | null | undefined, delegation: ItemState['delegate'] | undefined): { events: { id: string; data: EventData }[]; what: string[] } {
+/**
+ * The events a change to who answers for an item, who it is delegated to, and its scope makes; a new owner ends the old owner's delegation.
+ * A write that only hands open work to the agent it is delegated to already, whose run took it and holds it no longer, is a new hand-over (`again`): its runtime hears of the item once more.
+ */
+function ownership(s: ItemState, owner: ItemState['owner'] | undefined, scope: string | null | undefined, delegation: ItemState['delegate'] | undefined, again = false): { events: { id: string; data: EventData }[]; what: string[] } {
   const events: { id: string; data: EventData }[] = [];
   const what: string[] = [];
   const same = <T,>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -395,6 +398,9 @@ function ownership(s: ItemState, owner: ItemState['owner'] | undefined, scope: s
   if ((!same(next, s.delegate) && !(next && s.delegate && next.agentId === s.delegate.agentId && next.userId === s.delegate.userId)) || hold) {
     events.push({ id: s.id, data: { type: 'delegated', to: next, ...(hold ? { held: true as const } : {}) } });
     what.push(next ? 'delegated' : hold ? 'held back from agents' : 'delegation taken back');
+  } else if (again && delegation?.agentId && s.delegate?.agentId === delegation.agentId && !s.claim && s.class !== 'done' && s.class !== 'parked' && s.workedBy.includes(agentWorker(delegation.agentId))) {
+    events.push({ id: s.id, data: { type: 'delegated', to: delegation } });
+    what.push('handed to the same agent again: its run stopped, and nobody holds it');
   }
   if (scope !== undefined && scope !== s.scope) {
     events.push({ id: s.id, data: { type: 'scoped', scope } });

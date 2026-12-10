@@ -7,6 +7,7 @@
  * for Send, and the answers.
  */
 import type { AppContext } from '../../context.ts';
+import type { Caller, CaseHub } from '../../evals/case-hub.ts';
 import type { EventBody, PageRef } from '../contract.ts';
 
 /**
@@ -15,22 +16,9 @@ import type { EventBody, PageRef } from '../contract.ts';
  * start, a run cut short. The eval gate reads its harness's errors with it
  * too (VAN-5014).
  */
-export const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave|point the case at a smaller plugin directory/i;
+export const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|point the case at a smaller plugin directory/i;
 
-/** A person of the case's hub, calling the hub's own tools as an agent would for them. */
-export interface Caller {
-  readonly userId: string;
-  readonly email: string;
-  /** Calls one of the hub's tools as this person, and answers its text; a tool error throws. */
-  call(tool: string, args: Record<string, unknown>): Promise<string>;
-}
-
-/** The case's hub while it is seeded and checked. */
-export interface CaseHub {
-  readonly ctx: AppContext;
-  /** A person of the hub, made on first use: `ada` is ada@example.com. */
-  as(subject: string, opts?: { readonly admin?: boolean }): Promise<Caller>;
-}
+export type { Caller, CaseHub } from '../../evals/case-hub.ts';
 
 /** What a run did, as the conversation kept it. */
 export interface Transcript {

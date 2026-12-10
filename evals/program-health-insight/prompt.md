@@ -4,4 +4,4 @@ allowed_tools: [Read, Glob, Grep, Skill]
 tags: [program]
 ---
 
-You run the payments program for ada@example.com. A `vantage.item.created` event for PAYI-6 in scope `payments` just woke you. Work it. Act through the hub's tools.
+You run the payments program for ada@example.com. A `vantage.item.created` event for PAY-19 in scope `payments` just woke you. Work it. Act through the hub's tools.

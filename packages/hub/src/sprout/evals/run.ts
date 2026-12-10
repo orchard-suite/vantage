@@ -14,13 +14,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { query } from '@anthropic-ai/claude-agent-sdk';
-import { inProcess } from '@vantage/mcp';
 import type { AppContext } from '../../context.ts';
 import type { Config } from '../../config.ts';
 import { DEFAULT_ORG } from '../../auth/authenticate.ts';
-import { ensureUser } from '../../auth/identity.ts';
 import { currentKey } from '../../ai-key.ts';
-import { hubTools } from '../../mcp/index.ts';
+import { caseHub } from '../../evals/case-hub.ts';
 import { scratchContext } from '../../scratch.ts';
 import type { Answer, ConversationEvent } from '../contract.ts';
 import { credentialEnv, processEnv } from '../credential.ts';
@@ -66,38 +64,6 @@ export function casesOf(only?: string): { name: string; c: SproutCase }[] {
     .map(([name, c]) => ({ name, c }));
   for (const { name, c } of cases) if (!budgetOf(c)) throw new Error(`${name} names no call budget: give it a calls grader with a max`);
   return cases;
-}
-
-function caseHub(ctx: AppContext): CaseHub & { close(): Promise<void> } {
-  const callers = new Map<string, Caller>();
-  const open: { close(): Promise<void> }[] = [];
-  return {
-    ctx,
-    async as(subject, opts = {}) {
-      const known = callers.get(subject);
-      if (known) return known;
-      const identity = await ensureUser(ctx.db, ctx.log, DEFAULT_ORG, { subject, email: `${subject}@example.com`, name: subject, objectId: `oid-${subject}` });
-      const admin = opts.admin ?? false;
-      await ctx.db.query('update users set is_admin = $2 where id = $1', [identity.user.id, admin]);
-      const tools = inProcess(hubTools(ctx, { userId: identity.user.id, orgId: DEFAULT_ORG, subject, admin, teamIds: identity.teamIds, surface: 'api', via: 'token' }));
-      open.push(tools);
-      const caller: Caller = {
-        userId: identity.user.id,
-        email: identity.user.email ?? `${subject}@example.com`,
-        async call(tool, args) {
-          const r = await tools.callTool(tool, args);
-          const text = r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n');
-          if (r.isError) throw new Error(`${tool} refused: ${text}`);
-          return text;
-        },
-      };
-      callers.set(subject, caller);
-      return caller;
-    },
-    async close() {
-      await Promise.all(open.map((o) => o.close().catch(() => undefined)));
-    },
-  };
 }
 
 /** How the person answers what Sprout asks. */
