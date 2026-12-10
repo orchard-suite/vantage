@@ -118,7 +118,7 @@ function hubDoes(f: HubFacts): MapBox[] {
       status: lost ? `${plural(lost, 'lease')} lost today` : 'Every job ran in its lease',
       lead: `The workers ran ${n(ran)} jobs in 24 hours.${lost ? ` ${plural(lost, 'lease')} ran out before its job ended.` : ''}`,
       lines: [...jobs].sort((a, b) => b.lost - a.lost || b.calls - a.calls).slice(0, 5).map((j) => ({ text: j.name, note: `${n(j.calls)} ran${j.lost ? `, ${n(j.lost)} lost their lease` : ''}${j.due ? `, ${n(j.due)} due` : ''}`, ...(j.lost ? { tone: 'warn' as const } : {}) })),
-      rooms: [ROOMS.load],
+      rooms: [ROOMS.health],
     },
     {
       id: 'door',
@@ -128,10 +128,10 @@ function hubDoes(f: HubFacts): MapBox[] {
       small: `MCP and the API: ${n(calls)} tool calls, ${n(all)} calls in all`,
       tone: calls >= 50 && share >= 5 ? 'bad' : 'ok',
       status: worstTool && worstTool.errors ? `${worstTool.name} fails ${pct(worstTool.errors, worstTool.calls)}%` : 'Tool calls answer',
-      ...(calls >= 50 && share >= 5 ? { issue: { link: 'the agent door', rest: ` fails ${share}% of tool calls`, detail: worstTool ? `${worstTool.name} fails ${pct(worstTool.errors, worstTool.calls)}% of its calls.` : 'Tool calls are refused or fail.', act: ROOMS.load, result: 'Each failing tool shows why it fails and who calls it' } } : {}),
+      ...(calls >= 50 && share >= 5 ? { issue: { link: 'the agent door', rest: ` fails ${share}% of tool calls`, detail: worstTool ? `${worstTool.name} fails ${pct(worstTool.errors, worstTool.calls)}% of its calls.` : 'Tool calls are refused or fail.', act: ROOMS.health, result: 'Each failing tool shows why it fails and who calls it' } } : {}),
       lead: `Agents called ${n(calls)} tools in 24 hours; ${share}% failed or were refused.`,
       lines: [...f.load.tools].filter((t) => t.errors).sort((a, b) => b.errors - a.errors).slice(0, 5).map((t) => ({ text: t.name, note: `${n(t.errors)} of ${n(t.calls)} failed`, tone: 'warn' as const })),
-      rooms: [ROOMS.load],
+      rooms: [ROOMS.health],
     },
     {
       id: 'index',
@@ -143,7 +143,7 @@ function hubDoes(f: HubFacts): MapBox[] {
       status: h.indexLag === null ? 'This hub keeps no index feed' : h.indexLag ? 'behind' : 'current',
       lead: h.indexLag === null ? 'This hub searches without an index feed.' : `The index is ${h.indexLag ? `${span(h.indexLag)} behind` : 'current'}.`,
       lines: [],
-      rooms: [ROOMS.load],
+      rooms: [ROOMS.health],
     },
     {
       id: 'database',
@@ -153,10 +153,10 @@ function hubDoes(f: HubFacts): MapBox[] {
       small: census ? `${bytes(census.database)}, counted ${census.day}` : 'Not counted yet',
       tone: h.dbMs === null ? 'bad' : h.dbMs > 250 ? 'warn' : 'ok',
       status: `up ${span(h.upSeconds)}`,
-      ...(h.dbMs === null ? { issue: { link: 'the database', rest: ' does not answer', detail: 'Nothing the hub keeps can be read or written.', act: ROOMS.load, result: "The database's health shows when it last answered" } } : {}),
+      ...(h.dbMs === null ? { issue: { link: 'the database', rest: ' does not answer', detail: 'Nothing the hub keeps can be read or written.', act: ROOMS.health, result: "The database's health shows when it last answered" } } : {}),
       lead: h.dbMs === null ? 'The database does not answer.' : `The database answers in ${h.dbMs} ms.`,
       lines: census ? [...census.tables].sort((a, b) => b.bytes - a.bytes).slice(0, 5).map((t) => ({ text: t.name, note: `${bytes(t.bytes)}, ${n(t.rows)} rows` })) : [],
-      rooms: [ROOMS.load],
+      rooms: [ROOMS.health],
     },
     {
       id: 'files',

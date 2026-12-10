@@ -14,7 +14,7 @@ test('a reason is the first clause of a refusal, with what it named put as a pla
   expect(reasonOf('')).toBe('no reason given');
 });
 
-test("each refused agent call counts by its tool and reason, beside the tool's calls, on the Load page and in its text", async () => {
+test("each refused agent call counts by its tool and reason, beside the tool's calls, in the Health room and in its text", async () => {
   const t = await testApp();
   const ada = await t.bearer('ada', { admin: true });
   const a = await agent(t, ada.headers);

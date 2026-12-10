@@ -40,7 +40,7 @@ import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminPersonModel } from './admin-person.ts';
 import type { AdminSpendModel } from './admin-spend.ts';
-import type { AdminLoadModel } from './admin-load.ts';
+import type { HealthRoomModel } from './admin-load.ts';
 import type { Writing } from '../writing/settings.ts';
 import type { AdminGovernanceModel } from './admin-governance.ts';
 import type { AdminAccessModel } from './admin-access.ts';
@@ -106,7 +106,7 @@ export type View =
   | ({ readonly kind: 'admin-flows' } & AdminFlowsModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | ({ readonly kind: 'admin-spend' } & AdminSpendModel)
-  | ({ readonly kind: 'admin-load' } & AdminLoadModel)
+  | ({ readonly kind: 'admin-health' } & HealthRoomModel)
   | { readonly kind: 'admin-writing'; readonly writing: Writing; readonly custom: boolean }
   | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)

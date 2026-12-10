@@ -13,7 +13,8 @@ import { requireAdmin } from '../authz.ts';
 import { deleteWorkspace, restoreWorkspace } from '../workspace-lifecycle.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
-import { badRequest, notFound } from '../http.ts';
+import { badRequest, conflict, notFound } from '../http.ts';
+import { queueReconcile } from '../indexing/reconcile.ts';
 import { maybe } from '../db/db.ts';
 import { enqueue, listJobs } from '../worker/jobs.ts';
 import { blockedReason, orgPublications, publicationById, setApproval } from '../publishing/repo.ts';
@@ -219,14 +220,23 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ jobs: await listJobs(ctx.db, p.orgId, Number(c.req.query('limit') ?? 100)) });
   });
 
-  reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with what needs a look (VAN-3107); the Load page reads the same', tag: 'admin', query: ['hours'], auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with what needs a look (VAN-3107); the Health room reads the same', tag: 'admin', query: ['hours'], auth: 'admin' });
   app.get('/admin/load', async (c) => {
     const p = principal(c);
     const [view, models] = await Promise.all([loadView(ctx, p.orgId, windowOf(c.req.query('hours'))), lags(ctx.db, MODELS)]);
     return c.json({ view, signals: loadSignals(view), models });
   });
 
-  reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a workspace holds, each by name or * for every name, with a warn and a limit. Past warn the Load page raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });
+  reg.add({ method: 'post', path: '/admin/index/reconcile', summary: 'Queue the pass over the search index now (VAN-3084): it counts what the index holds against the database and pushes what is missing or gone. A pass that already waits stands for this one', tag: 'admin', auth: 'admin', responses: { '202': 'the job queued, or null when a pass already waits', '409': 'this hub keeps no search index' } });
+  app.post('/admin/index/reconcile', async (c) => {
+    const p = principal(c);
+    if (!ctx.config.INDEX_TARGET) throw conflict('this hub keeps no search index (INDEX_TARGET is not set)');
+    const jobId = await queueReconcile(ctx, p.orgId, { who: who(p) });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'index.reconcile.queue', surface: p.surface, target: `org:${p.orgId}`, details: { jobId: jobId ?? null } });
+    return c.json({ job: jobId ?? null }, 202);
+  });
+
+  reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a workspace holds, each by name or * for every name, with a warn and a limit. Past warn the Health room raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });
   app.put('/admin/load/budgets', async (c) => {
     const p = principal(c);
     const set = await ctx.load.budgets.save(p.orgId, await c.req.json().catch(() => null));
@@ -246,7 +256,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await writeWriting(ctx, p, await c.req.json().catch(() => null), p.surface));
   });
 
-  reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by workspace and source, the file store, and cleanup; the Load page reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
+  reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by workspace and source, the file store, and cleanup; the Health room reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
   app.post('/admin/load/census', async (c) => {
     const p = principal(c);
     const job = await queueCensus(ctx, `now:${new Date().toISOString().slice(0, 16)}`);

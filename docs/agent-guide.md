@@ -4610,13 +4610,13 @@ from the time system is the plan the timesheet shows beside it.
 ### Load and budgets
 
 The hub counts what it spends its time on, once a minute, and what it
-holds, once a night (VAN-3107). An org admin reads both on the Load page
-and at `load`; anyone else is refused.
+holds, once a night (VAN-3107). An org admin reads both in the Health
+room (`/admin/health`) and at `load`; anyone else is refused.
 
 - `vantage_outline load` lists the sections and how much each holds;
   `vantage_read load#jobs` reads one. `load` is the last 24 hours,
   `load/7d` and `load/30d` longer. A section lists its 15 heaviest rows
-  and says how many more the Load page shows.
+  and says how many more the Health room shows.
 - `#needs-a-look` comes first: each line is what we see, why it costs,
   and what you can do, worst first. A budget passed or neared leads.
 - The time sections: `#routes` and `#agent-tools` (calls, p50, p95, p99,

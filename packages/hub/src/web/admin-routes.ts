@@ -2,7 +2,7 @@
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a room the Control room's boxes open (hub-map.ts): People and one person,
  * Workspaces (or a search) and one workspace, Access, Governance, Writing, Model
- * use, Agent spend, Jobs, Sprout, Sprout's tools, Load, Connectors and publications, Changes, and Hub
+ * use, Agent spend, Jobs, Sprout, Sprout's tools, Health, Connectors and publications, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
 import { Hono, type Context } from 'hono';
@@ -22,6 +22,8 @@ import { spendView } from './admin-spend-data.ts';
 import { adminJobsPage } from './jobs.ts';
 import { sendAdmin } from './settings-send.ts';
 import { adminLoadModel } from './admin-load.ts';
+import { healthFacts } from './health-data.ts';
+import { healthModel } from './health.ts';
 import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
 import { adminJobsData } from './jobs-data.ts';
@@ -106,10 +108,18 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'spend', 'Agent spend', { kind: 'admin-spend', ...adminSpendModel(spend, range) });
   });
 
-  app.get('/load', async (c) => {
+  app.get('/health', async (c) => {
     const p = admin(c);
-    const view = await loadView(ctx, p.orgId, windowOf(c.req.query('hours')));
-    return sendAdmin(ctx, c, p, 'load', 'Load', { kind: 'admin-load', ...adminLoadModel(view, loadSignals(view), ctx.config.TIME_ZONE) });
+    const hours = windowOf(c.req.query('hours'));
+    const [view, facts] = await Promise.all([loadView(ctx, p.orgId, hours), healthFacts(ctx, p.orgId, hours)]);
+    return sendAdmin(ctx, c, p, 'health', 'Health', { kind: 'admin-health', ...adminLoadModel(view, loadSignals(view), ctx.config.TIME_ZONE), health: healthModel(facts, view.census, ctx.config.TIME_ZONE) });
+  });
+
+  // Load became the Health room; its old address and window still open it.
+  app.get('/load', (c) => {
+    admin(c);
+    const hours = c.req.query('hours');
+    return c.redirect(`/admin/health${hours ? `?hours=${encodeURIComponent(hours)}` : ''}`, 301);
   });
 
   app.get('/jobs', async (c) => {

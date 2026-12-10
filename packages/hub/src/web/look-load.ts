@@ -1,6 +1,6 @@
 /**
- * The Load page's look (VAN-3107): the hour bars stacked by area, the key,
- * Needs a look, the folds, the split of a work's time by part, and the
+ * The Health room's look (VAN-3107, VAN-5048): its part tiles (`hl-`) and
+ * rows, the hour bars stacked by area, the key, Needs a look ranked, the folds, the split of a work's time by part, and the
  * small day bars. Areas and parts take the path colors from the tokens.
  */
 export const LOAD_CSS = `
@@ -39,6 +39,28 @@ export const LOAD_CSS = `
 .ld-sig dt{color:var(--muted)}
 .ld-sig dd{margin:0}
 .ld-sig ul{margin:0;padding-left:18px}
+.ld-rank{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:var(--sunken);font:var(--w-strong) var(--fs-xs)/1 var(--font);color:var(--ink2);font-variant-numeric:tabular-nums}
+.ld-sig.warn .ld-rank{background:var(--warn-line);color:var(--warn-ink)}
+.ld-sig.bad .ld-rank{background:var(--bad-line);color:var(--bad-ink)}
+.ld-more{display:flex;flex-direction:column;gap:10px}
+.ld-more>summary{cursor:pointer;padding:6px 0;color:var(--ink2);font-size:var(--fs-s)}
+.ld-more[open]>summary{margin-bottom:2px}
+.hl-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:4px 0 6px}
+.hl-tile{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;align-items:center;padding:12px 14px;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);color:var(--ink);text-decoration:none}
+.hl-tile:hover{background:var(--raise)}
+.hl-tile.warn{box-shadow:inset 3px 0 0 var(--warn-ink),var(--shadow)}
+.hl-tile.bad{box-shadow:inset 3px 0 0 var(--bad-ink),var(--shadow)}
+.hl-tile small{grid-column:1/-1;font-size:var(--fs-s);color:var(--muted);line-height:1.4}
+.hl-dot{width:8px;height:8px;border-radius:50%;background:var(--ok-ink)}
+.hl-tile.warn .hl-dot{background:var(--warn-ink)}
+.hl-tile.bad .hl-dot{background:var(--bad-ink)}
+.hl-rows{list-style:none;margin:0;padding:0 16px 8px}
+.hl-rows li{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr) auto;gap:4px 16px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:var(--fs-s);overflow-wrap:anywhere}
+.hl-rows li.warn>b{color:var(--warn-ink)}
+.hl-rows li.bad>b{color:var(--bad-ink)}
+.hl-num{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.hl-err{font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink2)}
+.hl-pad{padding:0 16px 14px}
 .ld-fold>summary{cursor:pointer;list-style:none}
 .ld-fold>summary::-webkit-details-marker{display:none}
 .ld-fold>summary h2::before{content:"";display:inline-block;width:0;height:0;border-left:5px solid var(--muted);border-top:4px solid transparent;border-bottom:4px solid transparent;margin-right:8px;vertical-align:middle}
@@ -60,5 +82,6 @@ export const LOAD_CSS = `
 .ld-bk h3 small{color:var(--muted);font-weight:400;font-size:var(--fs-s)}
 .ld-bk .field{width:100%}
 .ld-new{background:var(--sunken)}
-@media (max-width:720px){.ld-sig dl{grid-template-columns:1fr}.ld-mem{grid-template-columns:1fr}}
+@media (max-width:900px){.hl-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.ld-sig dl{grid-template-columns:1fr}.ld-mem{grid-template-columns:1fr}.hl-rows li{grid-template-columns:1fr}.hl-num{text-align:left}}
 `;

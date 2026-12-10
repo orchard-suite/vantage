@@ -1,5 +1,5 @@
 /**
- * Load as text (VAN-3107, VAN-5002): `load` is what the Load page shows,
+ * Load as text (VAN-3107, VAN-5002): `load` is what the Health room shows,
  * as markdown an admin's agent reads a section at a time (`load#jobs`);
  * `load/7d` and `load/30d` widen the window from a day. `load/budgets` is
  * the budgets as YAML, written or patched like any setting. Admins only,
@@ -22,7 +22,7 @@ import { who } from '../api/common.ts';
 const ROWS = 15;
 
 function own(p: Principal): void {
-  if (!p.admin) throw forbidden('load is for admins, as the Load page is');
+  if (!p.admin) throw forbidden('load is for admins, as the Health room is');
 }
 
 const t = (n: number | null): string => (n === null ? '-' : took(n));
@@ -31,7 +31,7 @@ const pct = (part: number, of: number): string => (of ? `${((part / of) * 100).t
 function table(head: readonly string[], rows: readonly (readonly string[])[], more: number): string[] {
   if (!rows.length) return ['none'];
   const esc = (s: string) => s.replace(/\|/g, '\\|').replace(/\t/g, ' ');
-  return [`| ${head.join(' | ')} |`, `|${head.map(() => ' --- ').join('|')}|`, ...rows.map((r) => `| ${r.map(esc).join(' | ')} |`), ...(more > 0 ? [`${more} more on the Load page`] : [])];
+  return [`| ${head.join(' | ')} |`, `|${head.map(() => ' --- ').join('|')}|`, ...rows.map((r) => `| ${r.map(esc).join(' | ')} |`), ...(more > 0 ? [`${more} more in the Health room`] : [])];
 }
 
 const timedRows = (list: readonly Timed[], size: (x: Timed) => string): string[][] => list.slice(0, ROWS).map((x) => [x.name, count(x.calls), t(x.p50), t(x.p95), t(x.p99), took(x.max), took(x.ms), pct(x.errors, x.calls), size(x)]);
@@ -86,7 +86,7 @@ export async function loadOutline(ctx: AppContext, p: Principal, w: Window | und
   const at = loadAddress(w);
   const n = (k: string, x: number) => `${at}#${k}  ${x}`;
   return [
-    `${at}  the hub's load over the last ${v.hours} hours, as the Load page shows it; vantage_read ${at}#<section>; load/7d and load/30d widen it`,
+    `${at}  the hub's load over the last ${v.hours} hours, as the Health room shows it; vantage_read ${at}#<section>; load/7d and load/30d widen it`,
     n('needs-a-look', loadSignals(v).length),
     n('routes', v.routes.length),
     n('agent-tools', v.tools.length),

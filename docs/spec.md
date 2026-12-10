@@ -1374,6 +1374,19 @@ export interface IndexTarget {
     open.
   - Connectors and publications (`/admin/flows`): every connector coming
     in and publication going out (approve or stop each).
+  - Health (`/admin/health`, VAN-5048 point 4): why the hub is slow or
+    failing, and what to do. Four tiles lead, each with its state:
+    workers, failed jobs, the search index, and the stores. Below them,
+    each lane with its kinds, slots, jobs due, and how long its oldest
+    has waited; each worker holding jobs; the leases a worker lost; the
+    jobs that ran out of attempts in the window, by kind, with the
+    newest error; the index's counts against the database for each
+    collection, the changes waiting, and the last pass, with Reindex
+    (`POST /api/v1/admin/index/reconcile`); and the database and the
+    file store with their growth since the census a week before. The
+    load follows: hub time, Needs a look ranked worst first with what
+    to do first (five open, the rest folded), the budgets, and every
+    list. `/admin/load` redirects here.
   - Changes (`/admin/changes`, VAN-5048 point 4): the organization's audit
     log as sentences by day, people apart from machines. An act by a
     person is one line: who, what, to what, and the agent or token they
@@ -4578,7 +4591,8 @@ same anchors the page draws).
   reason: the first clause of what the refusal said, with each address,
   key, quoted value, and number in it a placeholder, so one kind of
   refusal is one reason whatever it named. A nightly census counts what the hub holds. An
-  admin reads both on the Load page and at `load`, and sets budgets on
+  admin reads both in the Health room (`/admin/health`; `/admin/load`
+  redirects there) and at `load`, and sets budgets on
   calls per caller, item events per source, and items per workspace: past
   a warning a look is raised, at a limit the hub answers 429 until the hour
   turns. A person is never refused.

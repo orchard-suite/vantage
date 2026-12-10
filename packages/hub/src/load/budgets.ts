@@ -1,14 +1,14 @@
 /**
  * Budgets (VAN-3107): how many calls a caller may make and how many item
  * events a source may write in an hour, and how many items a workspace may
- * hold, before the Load page says so and before the hub refuses. The hub
- * ships none: an admin sets them from what the Load page shows. Past `warn`
+ * hold, before the Health room says so and before the hub refuses. The hub
+ * ships none: an admin sets them from what the Health room shows. Past `warn`
  * the page raises it; past `limit` the hub refuses, with the reason and when
  * to ask again: a caller's calls and a source's writes until the hour turns,
  * a workspace's new items until it holds fewer. A person is never refused a
  * call, and the hub's own sources (people, agents, the hub) are held only by
  * a budget of their own name. What is counted is the ledger's own count, so
- * a budget and the Load page always agree.
+ * a budget and the Health room always agree.
  */
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
@@ -150,8 +150,8 @@ export class Budgets {
     const left = Math.max(1, Math.ceil((HOUR_MS - (Date.now() % HOUR_MS)) / 1000));
     throw overBudget(
       kind === 'calls'
-        ? `${name} made ${count(used)} API calls this hour; its budget is ${count(limit)}. The hub answers it again when the hour turns. Ask less often, or have an admin raise the budget on the Load page.`
-        : `Source ${name} wrote ${count(used)} item events this hour; its budget is ${count(limit)}. The hub takes its writes again when the hour turns. Send only what changed, or have an admin raise the budget on the Load page.`,
+        ? `${name} made ${count(used)} API calls this hour; its budget is ${count(limit)}. The hub answers it again when the hour turns. Ask less often, or have an admin raise the budget in the Health room.`
+        : `Source ${name} wrote ${count(used)} item events this hour; its budget is ${count(limit)}. The hub takes its writes again when the hour turns. Send only what changed, or have an admin raise the budget in the Health room.`,
       left,
     );
   }
@@ -166,7 +166,7 @@ export class Budgets {
     const limit = budgetFor(set, 'items', space?.slug ?? '')?.limit;
     if (limit === undefined) return;
     const holds = space?.n ?? 0;
-    if (holds >= limit) throw overBudget(`This workspace holds ${count(holds)} items; its budget is ${count(limit)}. It takes no new item until it holds fewer, or an admin raises the budget on the Load page.`, null);
+    if (holds >= limit) throw overBudget(`This workspace holds ${count(holds)} items; its budget is ${count(limit)}. It takes no new item until it holds fewer, or an admin raises the budget in the Health room.`, null);
   }
 
   private usedThisHour(kind: 'calls' | 'changes', name: string): number {

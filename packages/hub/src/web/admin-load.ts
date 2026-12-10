@@ -1,5 +1,5 @@
 /**
- * The Load page at /admin/load (VAN-3107), as a model the app draws: what
+ * The load in the Health room at /admin/health (VAN-3107, VAN-5048), as a model the app draws: what
  * the hub spends its time on and what it holds, over a window. The hub's
  * time each hour by area, the fullest hour and what filled it, Needs a
  * look (what we see, why it costs, what you can do), the budgets that warn
@@ -11,6 +11,7 @@ import { AREA_WORDS, WINDOWS, type LoadView, type Window } from '../load/view.ts
 import { count, said, took, type LoadSignal } from '../load/signals.ts';
 import { BUDGET_ADVICE, BUDGET_KINDS, budgetState, EVERY, type BudgetKind } from '../load/budgets.ts';
 import { everyList, whenSaid, type LoadFold } from './admin-load-lists.ts';
+import type { HealthModel } from './health.ts';
 
 const WINDOW_WORDS: Record<Window, string> = { 24: '24 hours', 168: '7 days', 720: '30 days' };
 const LEVEL_WORDS: Record<LoadSignal['level'], string> = { limit: 'At its limit', warn: 'Past its warning', near: 'Near its warning', watch: 'Worth a look' };
@@ -46,6 +47,9 @@ export interface AdminLoadModel {
   };
   readonly lists: readonly LoadFold[];
 }
+
+/** The Health room: the load, beneath the workers, failed jobs, the index, and the stores. */
+export type HealthRoomModel = AdminLoadModel & { readonly health: HealthModel };
 
 function bars(v: LoadView, zone: string): AdminLoadModel['bars'] {
   const byDay = v.hours > 168;
