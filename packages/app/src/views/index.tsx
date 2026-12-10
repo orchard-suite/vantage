@@ -38,6 +38,7 @@ import { TokensView } from './tokens.tsx';
 import { SpaceSettingsView } from './space-settings.tsx';
 import { AdminFlows, AdminHub, AdminWorkspaces } from './admin-console.tsx';
 import { AdminPeople } from './admin-people.tsx';
+import { AdminKeys } from './admin-keys.tsx';
 import { HubView } from './hub.tsx';
 import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
 import { AdminMoney } from './admin-money.tsx';
@@ -106,6 +107,7 @@ const VIEWS: Views = {
   hub: HubView,
   'admin-workspaces': AdminWorkspaces,
   'admin-people': AdminPeople,
+  'admin-keys': AdminKeys,
   'admin-flows': AdminFlows,
   'admin-hub': AdminHub,
   'admin-money': AdminMoney,

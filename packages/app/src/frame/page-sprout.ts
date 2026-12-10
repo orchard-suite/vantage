@@ -80,6 +80,7 @@ export const DECLARATIONS: Declarations = {
   hub: page('admin'),
   'admin-hub': page('admin'),
   'admin-people': page('admin'),
+  'admin-keys': page('admin'),
   'admin-workspaces': page('admin'),
   'admin-flows': page('admin'),
   'admin-person': page('admin'),

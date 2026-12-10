@@ -43,6 +43,7 @@ import { LOAD_CSS } from './look-load.ts';
 import { MONEY_CSS } from './look-money.ts';
 import { ORG_CSS } from './look-org.ts';
 import { PEOPLE_CSS } from './look-people.ts';
+import { KEYS_CSS } from './look-keys.ts';
 import { HUB_CSS } from './look-hub.ts';
 import { STYLE_BUILDER_CSS } from './style-builder.ts';
 import { FRAME_CSS } from './look-shell.ts';
@@ -82,7 +83,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ROWS_CSS}${DESK_CSS}${INBOX_CSS}${TODAY_CSS}${MINE_CSS}${FEEDBACK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${HUB_CSS}${LOAD_CSS}${MONEY_CSS}${ORG_CSS}${PEOPLE_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${CONFLICT_CSS}${FILES_CSS}${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_SAVED_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}${WORK_CSS}${ITEM_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${RAIL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${RUNS_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}${SPROUT_CSS}${DOCK_CSS}${KIT_CSS}
+${APP_CSS}${ROWS_CSS}${DESK_CSS}${INBOX_CSS}${TODAY_CSS}${MINE_CSS}${FEEDBACK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${HUB_CSS}${LOAD_CSS}${MONEY_CSS}${ORG_CSS}${PEOPLE_CSS}${KEYS_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${CONFLICT_CSS}${FILES_CSS}${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_SAVED_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}${WORK_CSS}${ITEM_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${RAIL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${RUNS_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}${SPROUT_CSS}${DOCK_CSS}${KIT_CSS}
 `;
   return shell;
 }

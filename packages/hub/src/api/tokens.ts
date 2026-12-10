@@ -11,6 +11,8 @@ import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
 import { agentLabel, createAgent, listAgents, renameAgent, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
+import { requireAdmin } from '../authz.ts';
+import { endsPlan, setTokenEnd, setTokenEnds, tokenEnds } from '../auth/token-ends.ts';
 import type { Principal, TokenScope } from '../auth/principal.ts';
 import { areaOf } from '../areas/area.ts';
 import { READER_THEMES, readerTheme, setReaderTheme } from '../theme.ts';
@@ -76,7 +78,8 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');
     const input = await body(c, z.object({ name: z.string().min(1).max(100), kind: z.enum(['personal', 'automation']).default('personal'), workspace: z.string().optional(), workspaces: z.array(z.string().min(1)).min(1).max(MAX_WORKSPACES).optional(), role: z.enum(['viewer', 'author']).optional(), agent: z.string().min(1).max(120).optional(), expiresInDays: z.number().int().min(1).max(3650).optional() }));
-    const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000) : null;
+    // No end named takes the hub's default end, when it has one.
+    const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000) : undefined;
     let scope: TokenScope = {};
     if (input.kind === 'automation') {
       if (!input.role || (input.workspace === undefined) === (input.workspaces === undefined)) throw forbidden('automation tokens need a role and either workspace (a slug, or * for every workspace you are a member of) or workspaces');
@@ -108,7 +111,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     // An agent is signed in only by an automation token, so a service's own agent reaches no further than the workspaces and role its job names.
     if (input.agent !== undefined && input.kind !== 'automation') throw forbidden('only an automation token signs in an agent; name its workspace and role');
     const agent = input.agent !== undefined ? await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: input.agent, client: 'token' }) : undefined;
-    const { row, plaintext } = await createToken(ctx.db, { orgId: p.orgId, userId: p.userId, kind: input.kind, scope, name: input.name, expiresAt, agentId: agent?.id ?? null });
+    const { row, plaintext } = await createToken(ctx.db, { orgId: p.orgId, userId: p.userId, kind: input.kind, scope, name: input.name, ...(expiresAt ? { expiresAt } : {}), agentId: agent?.id ?? null });
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'token.create', surface: p.surface, target: `user:${p.userId}`, details: { tokenId: row.id, kind: input.kind, scope, ...(agent ? { agentId: agent.id } : {}) } });
     return c.json({ ...publicToken(row), token: plaintext }, 201);
   });
@@ -120,6 +123,25 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     if (!ok) throw notFound('token');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'token.revoke', surface: p.surface, target: `user:${p.userId}`, details: { tokenId: c.req.param('token') } });
     return c.body(null, 204);
+  });
+
+  reg.add({ method: 'patch', path: '/tokens/:token', summary: "Set or clear a token's end date; its maker, or an admin, whose change the maker is told of", tag: 'tokens', params: ['token'], body: { ends: 'YYYY-MM-DD, or null for never' }, responses: { '200': '{ id, name, ends, told }' } });
+  app.patch('/tokens/:token', async (c) => {
+    const input = await body(c, z.object({ ends: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }));
+    const r = await setTokenEnd(ctx, principal(c), c.req.param('token'), input.ends);
+    if (!r) throw notFound('token');
+    return c.json(r);
+  });
+
+  reg.add({ method: 'get', path: '/admin/token-ends', summary: 'How long a new token lives on this hub, in days (null for never), and whether job tokens keep no end', tag: 'tokens', auth: 'admin' });
+  app.get('/admin/token-ends', async (c) => c.json(await tokenEnds(ctx.db, requireAdmin(principal(c)).orgId)));
+
+  reg.add({ method: 'post', path: '/admin/token-ends', summary: "Set how long a new token lives; every live token that never ends takes that end too, and each maker is told. A dry run (the default) answers which tokens take the date and which makers are told, and changes nothing", tag: 'tokens', body: { days: 'days, or null for never', keepJobs: "true to leave a job's tokens with no end", dryRun: 'default true' }, auth: 'admin', responses: { '200': '{ days, ends, tokens, makers, kept }' } });
+  app.post('/admin/token-ends', async (c) => {
+    const p = requireAdmin(principal(c));
+    const input = await body(c, z.object({ days: z.number().int().min(1).max(3650).nullable(), keepJobs: z.boolean().default(false), dryRun: z.boolean().default(true) }));
+    const ask = { days: input.days, keepJobs: input.keepJobs };
+    return c.json({ dryRun: input.dryRun, ...(input.dryRun ? await endsPlan(ctx.db, p.orgId, p.userId, ask) : await setTokenEnds(ctx, p, ask)) });
   });
 
   reg.add({ method: 'get', path: '/connections', summary: 'Apps the caller connected by signing in through the hub (an agent such as Claude), with when each was last used', tag: 'tokens' });

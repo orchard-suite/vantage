@@ -12,7 +12,7 @@ describe('the Admin lane (VAN-5048 point 5)', () => {
     expect(before.tab).toBe('admin');
     const tokens = before.admin?.find((a) => a.id === 'tokens');
     expect(tokens?.title).toBe('2 tokens never expire');
-    expect([tokens?.act.href, tokens?.result.length ? 'said' : 'silent']).toEqual(['/admin/people-and-agents', 'said']);
+    expect([tokens?.act.href, tokens?.result.length ? 'said' : 'silent']).toEqual(['/admin/keys', 'said']);
     await t.ctx.db.query('update tokens set expires_at = $1', [new Date(Date.now() + 90 * 86_400_000)]);
     // With nothing else waiting the Inbox would open on Today, so read the lane itself.
     expect((await adminAsks(t.ctx, admin.principal))?.find((a) => a.id === 'tokens')).toBeUndefined();

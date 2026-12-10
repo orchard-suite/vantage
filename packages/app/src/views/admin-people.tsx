@@ -12,6 +12,7 @@ import { Time } from '../kit/time.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 import { AdmSec, AdminAct, Pill } from '../kit/admin.tsx';
 import { useWrite } from '../lib/write.ts';
+import { useActs } from '../lib/acts.tsx';
 
 const when = (at: string): string => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -66,6 +67,7 @@ function People({ m }: { readonly m: NonNullable<PeopleModel['people']> }) {
 
 function Rename({ a }: { readonly a: AgentLine }) {
   const w = useWrite();
+  const { refresh } = useActs();
   const [open, setOpen] = useState(false);
   if (!open)
     return (
@@ -76,7 +78,11 @@ function Rename({ a }: { readonly a: AgentLine }) {
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const name = String(new FormData(e.currentTarget).get('name') ?? '').trim();
-    if (name) void w.run('PATCH', `/api/v1/agents/${encodeURIComponent(a.id)}`, { name });
+    if (name)
+      void w.run('PATCH', `/api/v1/agents/${encodeURIComponent(a.id)}`, { name }, async () => {
+        setOpen(false);
+        await refresh();
+      });
   };
   return (
     <form className="pa-rename" onSubmit={submit}>

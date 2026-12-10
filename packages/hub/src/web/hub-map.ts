@@ -90,10 +90,10 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       small: f.tokens.idle ? `${n(f.tokens.idle)} unused for 30 days` : 'Every one used lately',
       tone: f.tokens.forever ? 'warn' : f.tokens.total ? 'ok' : 'idle',
       status: f.tokens.forever ? `${n(f.tokens.forever)} never expire` : 'Each has an end date',
-      ...(f.tokens.forever ? { issue: { link: plural(f.tokens.forever, 'token'), rest: ' never expire', detail: 'Give each an end date, or keep it on purpose.', act: ROOMS.people, result: 'Each token shows when it was last used' } } : {}),
+      ...(f.tokens.forever ? { issue: { link: plural(f.tokens.forever, 'token'), rest: ' never expire', detail: 'Give each an end date, or keep it on purpose.', act: ROOMS.keys, result: 'Each token shows when it was last used, and takes an end date there' } } : {}),
       lead: `${plural(f.tokens.total, 'token')} can call the hub. ${f.tokens.forever ? `${n(f.tokens.forever)} never expire.` : 'Each ends on a date.'}`,
       lines: [],
-      rooms: [ROOMS.people],
+      rooms: [ROOMS.keys],
     },
   ];
 }

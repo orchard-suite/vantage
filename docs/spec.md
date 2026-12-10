@@ -1381,6 +1381,20 @@ export interface IndexTarget {
     renames an agent (`PATCH /api/v1/agents/:agent`) and revokes a token
     or a delegation in place. Teams: make a team, and add or remove its
     members; a team mirrored from a sign-in group keeps its members there.
+  - Keys and secrets (`/admin/keys`, VAN-5048 point 4): every credential
+    the hub holds or gave out, and when each ends. Tokens: each live token
+    with its maker, what signs in with it, its reach, its last use, and its
+    end, the ones with no end first; an admin sets or clears one token's
+    end (`PATCH /api/v1/tokens/:token`), and its maker is told. The hub's
+    default end (`/api/v1/admin/token-ends`): a new token a maker gives no
+    end takes it, and setting it previews, then dates, every live token
+    with no end and tells each maker; a job's tokens may keep no end. An
+    app's own sign-in keeps its short life. Secrets and apps: each secret
+    with the connectors and publications that name it, the model key's
+    state (never its value), and the modules' apps. Guest links: each live
+    link with its document, maker, opens, and end, revoked in place. Space
+    key codes: the check of the move to space codes (VAN-3144), each space
+    still to move with what it will touch, and the move itself.
   - Connectors and publications (`/admin/flows`): every connector coming
     in and publication going out (approve or stop each).
   - Health (`/admin/health`, VAN-5048 point 4): why the hub is slow or

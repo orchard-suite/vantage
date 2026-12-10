@@ -10,7 +10,7 @@
 import type { IconName } from './icons.ts';
 
 export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
-export type AdminPage = 'people' | 'workspaces' | 'organization' | 'writing' | 'money' | 'jobs' | 'sprout' | 'tools' | 'health' | 'flows' | 'changes' | 'hub';
+export type AdminPage = 'people' | 'keys' | 'workspaces' | 'organization' | 'writing' | 'money' | 'jobs' | 'sprout' | 'tools' | 'health' | 'flows' | 'changes' | 'hub';
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
 export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
 
@@ -24,6 +24,7 @@ export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu'>, st
 /** The Hub's rooms, each a page an admin opens from the Control room's boxes. */
 export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, string])[] = [
   ['people', 'People and agents', 'users', '/admin/people-and-agents'],
+  ['keys', 'Keys and secrets', 'key', '/admin/keys'],
   ['workspaces', 'Workspaces', 'spaces', '/admin/workspaces'],
   ['organization', 'Organization', 'org', '/admin/organization'],
   ['writing', 'Writing', 'pen', '/admin/writing'],

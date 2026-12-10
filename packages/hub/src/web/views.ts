@@ -37,6 +37,7 @@ import type { TokensModel } from './settings-tokens.ts';
 import type { SpaceSettingsModel } from './space-settings.ts';
 import type { AdminFlowsModel, AdminHubModel, AdminWorkspacesModel } from './admin.ts';
 import type { PeopleModel } from './people-room.ts';
+import type { KeysModel } from './keys-room.ts';
 import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminPersonModel } from './admin-person.ts';
@@ -103,6 +104,7 @@ export type View =
   | ({ readonly kind: 'hub' } & HubMapModel)
   | ({ readonly kind: 'admin-workspaces' } & AdminWorkspacesModel)
   | ({ readonly kind: 'admin-people' } & PeopleModel)
+  | ({ readonly kind: 'admin-keys' } & KeysModel)
   | ({ readonly kind: 'admin-flows' } & AdminFlowsModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | { readonly kind: 'admin-money'; readonly money: MoneyModel; readonly spend: AdminSpendModel; readonly use: AdminRevisionsModel }
