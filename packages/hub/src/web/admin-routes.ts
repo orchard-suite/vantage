@@ -55,9 +55,11 @@ import { sproutConfigured } from '../sprout/credential.ts';
 import { deploymentsBySource } from './admin-work.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { reachOf } from '../governance/access.ts';
-import { adminGovernanceModel } from './admin-governance.ts';
 import { adminAccessModel } from './admin-access.ts';
 import { orgFacts } from './organization-data.ts';
+import { recordsFacts } from './records-room-data.ts';
+import { recordsRoomModel } from './records-room.ts';
+import { RECORDS_ROOM, RECORDS_TABS } from './records-paths.ts';
 import { orgCore, orgMove } from './organization.ts';
 import { orgHref, ORG_SHOWS, ORG_TABS } from './organization-paths.ts';
 import { governanceModel } from './governance-page.ts';
@@ -272,32 +274,44 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const f = await orgFacts(ctx, p);
     const q = (n: string): string | undefined => c.req.query(n);
-    const tab = ORG_TABS.find((t) => t === q('tab') && (p.admin || (t !== 'approvals' && t !== 'access'))) ?? 'scope';
+    // Approvals moved to Records and standards (VAN-5048 point 7).
+    if (q('tab') === 'approvals') return c.redirect(RECORDS_ROOM, 301);
+    const tab = ORG_TABS.find((t) => t === q('tab') && (p.admin || t !== 'access')) ?? 'scope';
     const show = ORG_SHOWS.find((s) => s === q('show')) ?? 'all';
     const person = tab === 'access' ? q('person') : undefined;
     const reach = person ? await reachOf(ctx.dbRead, p.orgId, f.access, person) : undefined;
     if (person && !reach) throw notFound('user');
-    if (tab === 'approvals') for (const x of f.governance.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
     const view: View = {
       kind: 'admin-organization',
       org: orgCore(f, { tab, show, scope: q('scope'), me: p.userId, admin: p.admin }),
       ...(tab === 'rules' ? { rules: governanceModel(f.view) } : {}),
       ...(tab === 'move' ? { move: orgMove(f) } : {}),
-      ...(tab === 'approvals' ? { approvals: adminGovernanceModel(f.governance, f.access.deputies) } : {}),
       ...(tab === 'access' ? { access: adminAccessModel(f.access, reach, p.userId) } : {}),
     };
     if (p.admin) return sendAdmin(ctx, c, p, 'organization', 'Organization', view);
     return sendPage(ctx, c, { title: 'Organization', place: { kind: 'home' }, view });
   });
 
-  // Access and Governance are the Organization room's tabs now.
+  // The Records and standards room (VAN-5048 point 7): admins and org readers, and stewards narrowed to the scopes they lead.
+  app.get('/records', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const tab = RECORDS_TABS.find((t) => t === c.req.query('tab')) ?? 'rulers';
+    const f = await recordsFacts(ctx, p);
+    if (tab === 'rulers') for (const x of f.governance.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
+    const view: View = { kind: 'admin-records', ...recordsRoomModel(f, tab) };
+    if (p.admin) return sendAdmin(ctx, c, p, 'records', 'Records and standards', view);
+    return sendPage(ctx, c, { title: 'Records and standards', place: { kind: 'home' }, view });
+  });
+
+  // Access is the Organization room's tab, and Governance is Records and standards now.
   app.get('/access', (c) => {
     admin(c);
     return c.redirect(orgHref({ tab: 'access', person: c.req.query('person') }), 301);
   });
   app.get('/governance', (c) => {
     admin(c);
-    return c.redirect(orgHref({ tab: 'approvals' }), 301);
+    return c.redirect(RECORDS_ROOM, 301);
   });
 
   app.get('/changes', async (c) => {

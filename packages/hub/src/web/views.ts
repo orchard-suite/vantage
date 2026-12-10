@@ -36,6 +36,7 @@ import type { TokensModel } from './settings-tokens.ts';
 import type { SpaceSettingsModel } from './space-settings.ts';
 import type { AdminWorkspacesModel } from './admin.ts';
 import type { AdminHubModel } from './hub-settings-room.ts';
+import type { RecordsRoomModel } from './records-room.ts';
 import type { ConnectorsModel } from './connectors-room.ts';
 import type { PeopleModel } from './people-room.ts';
 import type { KeysModel } from './keys-room.ts';
@@ -113,6 +114,7 @@ export type View =
   | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
   | ({ readonly kind: 'admin-organization' } & OrgModel)
+  | ({ readonly kind: 'admin-records' } & RecordsRoomModel)
   | ({ readonly kind: 'admin-changes' } & ChangesModel)
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)

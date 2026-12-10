@@ -91,11 +91,11 @@ describe('governance', () => {
   });
 
   test('the admin pages are for admins, show the same, and the workspace Settings tab shows its own authority to its owner', async () => {
-    // A steward opens the room, never its Approvals or Access tab.
-    const asSteward = (await pageModel(t, '/admin/organization?tab=approvals', bob.headers, 'admin-organization')).view;
-    expect([asSteward.org.tab, asSteward.approvals, asSteward.org.tabs.map((x) => x.id)]).toEqual(['scope', undefined, ['scope', 'rules', 'move']]);
+    // A steward opens the room, never its Access tab; approvals live in Records and standards.
+    const asSteward = (await pageModel(t, '/admin/organization?tab=access', bob.headers, 'admin-organization')).view;
+    expect([asSteward.org.tab, asSteward.org.tabs.map((x) => x.id)]).toEqual(['scope', ['scope', 'rules', 'move']]);
     expect((await t.app.request('/admin/access', { headers: bob.headers, redirect: 'manual' })).status).toBe(403);
-    const gov = (await pageModel(t, '/admin/organization?tab=approvals', ada.headers, 'admin-organization')).view.approvals!;
+    const gov = (await pageModel(t, '/admin/records', ada.headers, 'admin-records')).view.rulers!;
     expect(gov.workspaces.map((w) => w.slug)).toContain('games');
     expect(gov.layers.map((l) => l.api)).toContain('scope:shop');
     const acc = (await pageModel(t, `/admin/organization?tab=access&person=${encodeURIComponent(bob.principal.userId)}`, ada.headers, 'admin-organization')).view.access!;

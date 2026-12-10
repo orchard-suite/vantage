@@ -7,14 +7,13 @@
  * Its tabs hold the rest of what Access and Governance held: who sets the
  * rules, with a preview and Undo (VAN-3091); moving things between spaces
  * and registries, with a preview of what it reaches and Undo (VAN-3045);
- * approvals; and access. A steward reads the scopes they may change.
+ * and access. Who rules records lives in Records and standards. A steward reads the scopes they may change.
  */
 import type { Scope } from '../scopes/repo.ts';
 import { depthFirst } from '../scopes/repo.ts';
 import { subtree } from '../scopes/homes.ts';
 import type { OrgFacts } from './organization-data.ts';
 import type { GovModel } from './governance-page.ts';
-import type { AdminGovernanceModel } from './admin-governance.ts';
 import type { AdminAccessModel } from './admin-access.ts';
 import { usd } from '../revise/prices.ts';
 import { plural } from './library.ts';
@@ -124,8 +123,8 @@ export function orgCore(f: OrgFacts, o: { readonly tab: OrgTab; readonly show: O
     { id: 'nospace', label: 'Programs with no space', n: rows.filter((r) => r.noSpace).length, href: orgHref({ ...(pick ? { scope: pick } : {}), tab: o.tab, show: 'nospace' }), on: o.show === 'nospace' },
     { id: 'nosteward', label: 'No steward', n: rows.filter((r) => !r.steward).length, href: orgHref({ ...(pick ? { scope: pick } : {}), tab: o.tab, show: 'nosteward' }), on: o.show === 'nosteward' },
   ];
-  const TAB_WORDS: Readonly<Record<OrgTab, string>> = { scope: 'This area', rules: 'Who sets the rules', move: 'Move things', approvals: 'Approvals', access: 'Access' };
-  const tabs = ORG_TABS.filter((t) => o.admin || (t !== 'approvals' && t !== 'access')).map((t) => ({ id: t, label: TAB_WORDS[t], href: orgHref({ ...(pick ? { scope: pick } : {}), tab: t, show: o.show }), current: t === o.tab }));
+  const TAB_WORDS: Readonly<Record<OrgTab, string>> = { scope: 'This area', rules: 'Who sets the rules', move: 'Move things', access: 'Access' };
+  const tabs = ORG_TABS.filter((t) => o.admin || t !== 'access').map((t) => ({ id: t, label: TAB_WORDS[t], href: orgHref({ ...(pick ? { scope: pick } : {}), tab: t, show: o.show }), current: t === o.tab }));
   return {
     tab: o.tab,
     tabs,
@@ -245,6 +244,5 @@ export interface OrgModel {
   readonly org: OrgCore;
   readonly rules?: GovModel;
   readonly move?: OrgMove;
-  readonly approvals?: AdminGovernanceModel;
   readonly access?: AdminAccessModel;
 }

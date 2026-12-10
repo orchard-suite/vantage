@@ -1,8 +1,8 @@
 /**
- * The Organization room's Approvals and Access tabs (VAN-2017). Approvals shows
- * findings, who rules each workspace's records, the tree of layers with
- * the policy each sets and its editor, deputies, proposals waiting,
- * recent policy changes, and the standard's settings. Access answers what
+ * Records and standards' Rulers tab and the Organization room's Access tab
+ * (VAN-2017). Rulers shows findings, who rules each workspace's records,
+ * the tree of layers with the policy each sets and its editor, deputies,
+ * proposals waiting, recent policy changes, and the standard's settings. Access answers what
  * one person reaches, then people, teams, grants, tokens, delegations, and
  * deputies.
  */

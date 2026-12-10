@@ -1509,10 +1509,10 @@ export interface IndexTarget {
     and the findings in its spaces. Its tabs: Who sets the rules
     (VAN-3091), Move things (VAN-3045: a document to another space or a
     record to another registry, previewed with every source it rewrites
-    before it applies, with recent moves and Undo), Approvals, and Access.
-    Admins and org readers read every scope; a steward reads the scopes
-    they lead, with no Approvals or Access tab. `/admin/access`,
-    `/admin/governance`, and `/governance` open its tabs.
+    before it applies, with recent moves and Undo), and Access. Admins
+    and org readers read every scope; a steward reads the scopes they
+    lead, with no Access tab. `/admin/access` and `/governance` open its
+    tabs.
   - Access, in Organization (VAN-2017): people and their rights, teams
     with their members and where each came from, every workspace's
     grants, live tokens and their reach, standing delegations in force
@@ -1529,14 +1529,26 @@ export interface IndexTarget {
     the person, a switcher, and Exit. A start or switch is audited as
     `view_as.start` in the admin's name; request logs carry `viewAsBy`
     and spans `vantage.view_as.by`. Signing out ends the view.
-  - Approvals, in Organization (VAN-2017): findings by severity, who
+  - Records and standards (`/admin/records`, VAN-5048 point 7, VAN-2017),
+    by tab. Rulers and proposals: governance findings by severity, who
     rules each workspace's records now with its policy, the tree of
     layers with the policy each sets, its lock, and an editor that
     previews who gains and loses before it saves, deputies, proposals
     waiting oldest first, recent policy changes, and the standard's
-    settings. Both read the functions the gate and the sign-in use;
-    findings count in `vantage.governance.findings` by kind. Agents read
-    the same at `governance` (admins only).
+    settings. Findings: the open insights across the organization, the
+    most severe first, then the oldest, each assigned to a person from
+    its row, or dismissed with a note by its owner. Standards: each
+    scope's published edition, the next one waiting with its problems,
+    and every exception, asked ones first. Kinds of work: every kind,
+    grouped by the shipped kind it ends at, with its workspace, its
+    stages, and the stages and gates it adds or drops against what it
+    builds on. Admins and org readers read the whole organization; a
+    steward opens it narrowed to the scopes they lead, with no estate or
+    kind layer, policy history, or deputies. `/admin/governance` and
+    `/admin/organization?tab=approvals` send here. Access and Rulers
+    read the functions the gate and the sign-in use; findings count in
+    `vantage.governance.findings` by kind. Agents read the same at
+    `governance` (admins only).
   - Model use, in Money: the hub model's money by month against its
     limits, each person's use, and the limits.
 - A team space's settings carry its Authority: the ruling policy

@@ -2,7 +2,7 @@
 
 export const ORGANIZATION = '/admin/organization';
 
-export const ORG_TABS = ['scope', 'rules', 'move', 'approvals', 'access'] as const;
+export const ORG_TABS = ['scope', 'rules', 'move', 'access'] as const;
 export type OrgTab = (typeof ORG_TABS)[number];
 export const ORG_SHOWS = ['all', 'look', 'nospace', 'nosteward'] as const;
 export type OrgShow = (typeof ORG_SHOWS)[number];
