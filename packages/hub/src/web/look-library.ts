@@ -23,7 +23,7 @@ export const LIBRARY_CSS = `${BUNDLE_CSS}
 
 .lgroup{display:flex;flex-direction:column;gap:12px;min-width:0}
 .lg-head{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);min-width:0}
-.lg-head h2{margin:0;font:600 var(--fs-l)/1.3 var(--display);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-head h2{margin:0;font:600 var(--fs-l)/1.3 var(--font);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg-head h2 a{text-decoration:none;color:var(--ink);display:inline-block;min-height:24px;line-height:24px}
 .lg-head h2 a:hover{text-decoration:underline;text-underline-offset:3px}
 .lg-path{color:var(--muted);font-size:var(--fs-s);display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:hidden;white-space:nowrap}

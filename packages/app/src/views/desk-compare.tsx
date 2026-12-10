@@ -32,7 +32,7 @@ export function RepeatLine({ r, onCompare }: { readonly r: Repeat; readonly onCo
 
 function Side({ t, words, first }: { readonly t: Twin; readonly words: readonly Word[]; readonly first: boolean }) {
   return (
-    <section className={`cmp-side${first ? ' first' : ''}`} aria-label={`${t.key}${first ? ', filed first' : ''}`}>
+    <section className={`cmp-side${first ? ' cmp-first' : ''}`} aria-label={`${t.key}${first ? ', filed first' : ''}`}>
       <header>
         <KeyChip k={t.key} href={t.href} />
         <span>{first ? 'First' : 'Second'}</span>

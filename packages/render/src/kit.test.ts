@@ -35,30 +35,37 @@ describe('interface kit', () => {
 });
 
 describe('tokens', () => {
-  test('carry the brand faces, the grid tile, and the shared radii', () => {
+  test('carry the Survey faces, the grid tile, and the shared radii', () => {
     const css = tokenCss('system');
-    expect(css).toContain('--display:"Bricolage Grotesque"');
+    expect(css).toContain('--display:"Instrument Serif"');
+    expect(css).toContain('--font:Geist');
     expect(css).toContain('--mono:"JetBrains Mono"');
     expect(css).toContain('--plus:url("data:image/svg+xml,');
     expect(css).toContain('--r-node:10px');
     expect(css).toContain('--blueprint:#16264a');
   });
 
-  test('faint clears 4.5:1 on the light sunken well', () => {
-    expect(contrast(LIGHT.faint, LIGHT.sunken)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(DARK.faint, DARK.panel)).toBeGreaterThanOrEqual(4.5);
+  test('every text color clears 4.5:1 on every surface a person reads it on, in both themes', () => {
+    for (const t of [LIGHT, DARK]) {
+      const grounds = [t.bg, t.panel, t.raise, t.sunken, t.hover];
+      const inks = [t.ink, t.ink2, t.muted, t.faint, t.accentInk, ...Object.values(t.lane), ...Object.values(t.change), ...Object.values(t.health)];
+      const low = grounds.flatMap((g) => inks.filter((i) => contrast(i, g) < 4.5).map((i) => `${i} on ${g}`));
+      expect(low).toEqual([]);
+      expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5);
+      for (const tone of [t.warn, t.bad, t.ok]) expect(contrast(tone.ink, tone.bg)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 
 describe('served files', () => {
   test('fonts and brand files are served by known name only', () => {
     expect(fontAsset('JetBrainsMono-Variable.woff2')?.length).toBeGreaterThan(10_000);
-    expect(fontAsset('BricolageGrotesque-Variable.woff2')?.length).toBeGreaterThan(10_000);
+    expect(fontAsset('InstrumentSerif-Regular.woff2')?.length).toBeGreaterThan(10_000);
     expect(fontAsset('Inter-Regular.ttf')).toBeUndefined();
     expect(fontAsset('../fonts.ts')).toBeUndefined();
     expect(new TextDecoder().decode(brandAsset('vantage-mark-color.svg'))).toContain('<svg');
     expect(brandAsset('../../package.json')).toBeUndefined();
-    expect(chromeFontCss('/assets/fonts/')).toContain('url(/assets/fonts/BricolageGrotesque-Variable.woff2)');
+    expect(chromeFontCss('/assets/fonts/')).toContain('url(/assets/fonts/InstrumentSerif-Regular.woff2)');
   });
 });
 

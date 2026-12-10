@@ -28,7 +28,7 @@ export const DECISIONS_CSS = `
 .rec-kick>span+span:not(.ib-key)::before{content:"·";margin-right:10px;color:var(--faint)}
 .rec-kick>.ib-key+span::before{content:none!important}
 .rec-kick>.seal,.rec-kick>.ring{transform:scale(1.35);margin-right:4px}
-.rec-head h1,.ib-head h1,.sp-words h1,.part-head h1,.item-head h1,.tab-intro>h2:first-child{font-family:var(--display);font-weight:650;letter-spacing:-.015em}
+.rec-head h1,.ib-head h1,.sp-words h1,.part-head h1,.item-head h1,.tab-intro>h2:first-child{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .ib-head h1,.sp-words h1,.part-head h1,.tab-intro>h2:first-child{font-size:28px;line-height:1.2}
 .rec-head h1{margin:0;font-size:30px;line-height:1.18}
 .rec-jumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -36,7 +36,7 @@ export const DECISIONS_CSS = `
 .rec-jumps a:hover{background:var(--hover);border-color:var(--line2)}
 .rec-jumps a span{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
 .rl-sec{scroll-margin-top:64px}
-.rec-lead{margin:4px 0 0;padding-left:16px;border-left:3px solid var(--accent);font:500 19px/1.45 var(--display);letter-spacing:-.008em;color:var(--ink2);text-wrap:pretty}
+.rec-lead{margin:4px 0 0;padding-left:16px;border-left:3px solid var(--accent);font:400 22px/1.35 var(--display);letter-spacing:-.005em;color:var(--ink2);text-wrap:pretty}
 .rec-decision{color:var(--ink)}
 .rec-decision p,.rec-decision ul,.rec-decision ol{margin:0 0 10px}
 .rec-decision h3{margin:18px 0 4px;font:var(--w-strong) 15px/1.4 var(--font);color:var(--ink)}
@@ -48,6 +48,8 @@ export const DECISIONS_CSS = `
 .rec-decision code,.rec-body code{overflow-wrap:anywhere;font:510 .9em var(--mono);font-variant-ligatures:none;font-feature-settings:"calt" 0,"liga" 0;padding:1px 4px;border-radius:var(--r-xs);background:var(--sunken)}
 .peek-b .rec-rule{top:8px}
 .rec-body{font-size:15px;line-height:1.65;color:var(--ink2)}
+.rec-decision pre,.rec-body pre{max-width:100%;overflow-x:auto;overflow-wrap:normal;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken)}
+.rec-decision pre code,.rec-body pre code{padding:0;background:none;overflow-wrap:normal}
 .rec-body h2,.rec-around h2{margin:28px 0 8px;font:var(--w-strong) var(--fs-l) var(--font);color:var(--ink);letter-spacing:var(--tight)}
 .rec-body>h2:first-child{margin-top:0}
 .rec-around{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:6px}

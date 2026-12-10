@@ -12,9 +12,9 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .phead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start}
 .ptile{width:28px;height:28px;border-radius:var(--r-m);display:grid;place-items:center;background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);margin-top:2px}
 .ptile .ring{width:16px;height:16px}
-.ptile.space{background:var(--f-fill);color:var(--f-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke) 35%,transparent);font:600 14px/1 var(--font)}
+.ptile.ptile-space{background:var(--f-fill);color:var(--f-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke) 35%,transparent);font:600 14px/1 var(--font)}
 .ptile.face{background:none;box-shadow:none}
-.phead h1{margin:0;font:650 var(--fs-2xl)/1.25 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere}
+.phead h1{margin:0;font:400 var(--fs-3xl)/1.1 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere}
 .phead h1.l{font-size:var(--fs-3xl);line-height:1.15}
 .psub{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;color:var(--muted);font-size:var(--fs-s)}
 .psub>span{display:inline-flex;align-items:center;gap:6px}

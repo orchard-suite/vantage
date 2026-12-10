@@ -7,7 +7,7 @@
 export const API_CSS = `
 .api-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:24px;margin-bottom:-8px}
 .api-words{flex:1 1 min(420px,100%);min-width:0;display:flex;flex-direction:column;gap:8px}
-.api-words h1{margin:0;font:700 32px/36px var(--display);letter-spacing:-.02em}
+.api-words h1{margin:0;font:400 40px/42px var(--display);letter-spacing:-.015em}
 .api-words p{margin:0;max-width:620px;font-size:var(--fs-l);line-height:21px;color:var(--muted)}
 .api-ver{font-size:var(--fs-xs);color:var(--faint)}
 .api-links{flex:1 1 min(380px,100%);min-width:0;max-width:520px;display:flex;flex-direction:column;gap:10px}

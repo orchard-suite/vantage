@@ -82,8 +82,8 @@ export const CASE_CSS = `
 .tl-fix .work-note{margin:0 0 8px}
 .tl-what{color:var(--ink2);overflow-wrap:anywhere}
 .tl-tag{padding:0 6px;border-radius:var(--r-xs);font:var(--fs-xs)/18px var(--font);background:var(--sunken);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
-.tl-tag.agent{background:var(--accent-soft);color:var(--accent-ink);box-shadow:none}
-.tl-tag.proof{background:var(--ok-bg);color:var(--ok-ink);box-shadow:none}
+.tl-tag.tl-by-agent{background:var(--sunken);color:var(--ink2);box-shadow:none}
+.tl-tag.tl-by-proof{background:var(--ok-bg);color:var(--ok-ink);box-shadow:none}
 .tl-ch{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:0;font-size:var(--fs-s)}
 .tl-ch dt{color:var(--muted)}
 .tl-ch dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}

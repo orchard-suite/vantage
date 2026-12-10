@@ -124,7 +124,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
           <details>
             <summary className="tl-h">
               <b>{r.who}</b>
-              <span className="tl-tag agent">agent</span>
+              <span className="tl-tag tl-by-agent">agent</span>
               <span className="tl-what">{`${r.steps.length} steps`}</span>
               <Time at={r.last}>{span}</Time>
             </summary>
@@ -157,7 +157,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
         <p className="tl-h">
           <b>{r.name}</b>
           {r.forWhom ? <span className="tl-for">for {r.forWhom}</span> : null}
-          {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag ${r.by}`}>{r.by}</span> : null}
+          {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
           <Keyed className="tl-what" html={r.what.html} />
           {r.edited ? <span className="tl-ed">edited</span> : null}
           <Time at={r.at}>{whenText(r.at)}</Time>

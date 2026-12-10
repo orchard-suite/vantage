@@ -132,7 +132,7 @@ a.a-row:hover{background:var(--hover)}
 .a-who .avatar{margin:0}
 .a-who>span{display:flex;flex-direction:column}
 .can{font-size:var(--fs-s);font-weight:590}
-.can.yes{color:var(--ok-ink)}.can.no{color:var(--faint);font-weight:400}.can.own{color:var(--warn-ink)}
+.can.can-yes{color:var(--ok-ink)}.can.can-no{color:var(--faint);font-weight:400}.can.can-own{color:var(--warn-ink)}
 .recent,.found{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
 .recent>li,.found>li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:4px 16px;padding:10px 16px;font-size:var(--fs-m);align-items:baseline}
 .found>li{grid-template-columns:minmax(0,1fr);gap:2px}

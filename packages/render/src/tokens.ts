@@ -1,14 +1,15 @@
 /**
  * The design tokens: one palette for the chrome and the picture, in light
  * and dark, so the viewer, the hub pages, and the rendered SVG read as one
- * surface (VAN-5010).
+ * surface (VAN-5010), in the Survey look (VAN-5045).
  *
- * Dark is a near-black ladder: each surface one small step above the one
- * under it, edges drawn as hairlines rather than shadows, and a white wash
- * for hover. Light is the same ladder on a soft grey shell with white
- * panels. One indigo accent, for focus, links, the selected thing, and the
- * primary action, and nowhere else. Keys and technical values set in
- * monospace. Motion short and eased.
+ * Paper and ink: dark is a warm graphite, light a warm paper, never a
+ * neutral gray. Hairlines and space group things; only what a person acts
+ * on is raised. One vermilion accent, from the logo, for the primary act
+ * and focus. Color carries a field's meaning or stays neutral: the lanes a
+ * person acts in, add, change, and remove, and health. A display serif for
+ * what matters, a sans for the interface, mono for what a person copies.
+ * Motion short and eased.
  */
 
 export interface Surfaces {
@@ -54,7 +55,15 @@ export interface Surfaces {
   readonly scrim: string;
   /** Open item severities, worst first: the badge on a box and the dot beside an item in the panel. */
   readonly severity: Readonly<Record<'critical' | 'high' | 'medium' | 'low' | 'info', string>>;
+  /** What a person must do with an ask, as the diamond beside it and its word: approve, answer, decide, do, and upkeep (`tidy`). */
+  readonly lane: Readonly<Record<Lane, string>>;
+  /** A change, each always beside its sign so color is never alone: add, change, remove, replace. */
+  readonly change: Readonly<Record<'add' | 'chg' | 'del' | 'rep', string>>;
+  /** How a program, a goal, or a run is going. */
+  readonly health: Readonly<Record<'ok' | 'risk' | 'off', string>>;
 }
+
+export type Lane = 'approve' | 'answer' | 'decide' | 'do' | 'tidy';
 
 export interface Tone {
   readonly bg: string;
@@ -63,69 +72,75 @@ export interface Tone {
 }
 
 export const LIGHT: Surfaces = {
-  bg: '#f4f4f5',
-  panel: '#ffffff',
+  bg: '#f4f1ea',
+  panel: '#fffdf8',
   raise: '#ffffff',
-  sunken: '#f4f4f6',
-  well: '#ececef',
-  message: '#f4f4f6',
-  hover: '#f0f0f2',
-  press: '#e7e7ea',
-  ink: '#16171a',
-  ink2: '#3b3d44',
-  muted: '#575a63',
-  faint: '#696c74',
-  line: '#e6e6e9',
-  line2: '#d4d4d9',
-  grid: '#d9d9de',
-  accent: '#4a5fd8',
-  accentHover: '#3e51c4',
-  accentInk: '#3a4dbd',
-  accentSoft: '#eceefc',
-  onAccent: '#ffffff',
-  hi: '#4a5fd8',
-  warn: { bg: '#fbf1dc', ink: '#5e4208', line: '#e8cf95' },
-  bad: { bg: '#fbe7e4', ink: '#7f2218', line: '#efb3ab' },
-  ok: { bg: '#e4f3ea', ink: '#1b5636', line: '#a8d8bb' },
-  lift: '0 1px 2px rgba(16,17,20,.04)',
-  shadow1: '0 0 0 1px rgba(16,17,20,.06), 0 1px 2px rgba(16,17,20,.05)',
-  shadow2: '0 0 0 1px rgba(16,17,20,.07), 0 4px 12px rgba(16,17,20,.06), 0 12px 32px rgba(16,17,20,.08)',
-  shadow3: '0 0 0 1px rgba(16,17,20,.08), 0 8px 20px rgba(16,17,20,.08), 0 28px 64px rgba(16,17,20,.16)',
-  scrim: 'rgba(16,17,20,.42)',
-  severity: { critical: '#c62828', high: '#d35400', medium: '#a16207', low: '#3a56c8', info: '#6b6e77' },
+  sunken: '#ece8de',
+  well: '#e6e1d5',
+  message: '#f1ede4',
+  hover: '#efebe2',
+  press: '#e6e1d5',
+  ink: '#1d1b17',
+  ink2: '#3b3832',
+  muted: '#5c574d',
+  faint: '#66615a',
+  line: '#e3ddd0',
+  line2: '#d3ccbc',
+  grid: '#dcd5c6',
+  accent: '#d4552a',
+  accentHover: '#c24a22',
+  accentInk: '#a83f1b',
+  accentSoft: '#f8e6dc',
+  onAccent: '#1a0f0a',
+  hi: '#d4552a',
+  warn: { bg: '#f7ecd4', ink: '#5e4208', line: '#e3cc98' },
+  bad: { bg: '#f8e3de', ink: '#7f2218', line: '#ebb4aa' },
+  ok: { bg: '#e2efe3', ink: '#1b5636', line: '#a9d3b4' },
+  lift: '0 1px 2px rgba(60,50,30,.05)',
+  shadow1: '0 0 0 1px rgba(60,50,30,.07), 0 1px 2px rgba(60,50,30,.05)',
+  shadow2: '0 0 0 1px rgba(60,50,30,.08), 0 4px 12px rgba(60,50,30,.06), 0 18px 40px -22px rgba(60,50,30,.25)',
+  shadow3: '0 0 0 1px rgba(60,50,30,.09), 0 8px 20px rgba(60,50,30,.08), 0 28px 64px rgba(60,50,30,.18)',
+  scrim: 'rgba(29,27,23,.42)',
+  severity: { critical: '#b3352b', high: '#c2471f', medium: '#8a5d00', low: '#1f6a9e', info: '#66615a' },
+  lane: { approve: '#8a5d00', answer: '#1f6a9e', decide: '#6a45c0', do: '#23733f', tidy: '#67625a' },
+  change: { add: '#23733f', chg: '#8a5d00', del: '#b3352b', rep: '#963c7f' },
+  health: { ok: '#23733f', risk: '#8a5d00', off: '#b3352b' },
 };
 
 export const DARK: Surfaces = {
-  bg: '#08090a',
-  panel: '#0f1011',
-  raise: '#17181a',
-  sunken: '#0b0c0d',
-  well: '#08090a',
-  message: '#17181a',
-  hover: '#17181a',
-  press: '#1e1f22',
-  ink: '#f7f8f8',
-  ink2: '#d0d6e0',
-  muted: '#8a8f98',
-  faint: '#7b7f88',
-  line: '#1c1d20',
-  line2: '#2a2b2f',
-  grid: '#1b1c1f',
-  accent: '#5e6ad2',
-  accentHover: '#6c78e0',
-  accentInk: '#a9b2f5',
-  accentSoft: '#1a1c33',
-  onAccent: '#ffffff',
-  hi: '#9aa6f7',
-  warn: { bg: '#2d2410', ink: '#f4dfb0', line: '#6a5020' },
-  bad: { bg: '#33191a', ink: '#f6c9c2', line: '#7a3632' },
-  ok: { bg: '#12291b', ink: '#bfe6cc', line: '#2a5e3d' },
-  lift: '0 1px 0 rgba(255,255,255,.02)',
-  shadow1: '0 0 0 1px rgba(0,0,0,.6), 0 1px 2px rgba(0,0,0,.4)',
-  shadow2: '0 0 0 1px rgba(255,255,255,.06), 0 4px 24px rgba(0,0,0,.45)',
-  shadow3: '0 0 0 1px rgba(255,255,255,.08), 0 8px 13px #08090a, 0 0 68px #08090a',
+  bg: '#0f1012',
+  panel: '#16171a',
+  raise: '#1c1d21',
+  sunken: '#121315',
+  well: '#0b0c0d',
+  message: '#1c1d21',
+  hover: '#1f2024',
+  press: '#26262a',
+  ink: '#eeece6',
+  ink2: '#c9c6bd',
+  muted: '#a29e94',
+  faint: '#8e8a81',
+  line: '#26262a',
+  line2: '#34343a',
+  grid: '#222226',
+  accent: '#f0764a',
+  accentHover: '#f48a62',
+  accentInk: '#ffa27e',
+  accentSoft: '#2b1d17',
+  onAccent: '#1a0f0a',
+  hi: '#ffa27e',
+  warn: { bg: '#2b2213', ink: '#f2dcae', line: '#66502a' },
+  bad: { bg: '#311b19', ink: '#f6c9c2', line: '#7a3a33' },
+  ok: { bg: '#15261b', ink: '#bfe6cc', line: '#2f5c3e' },
+  lift: '0 1px 0 rgba(255,255,255,.03)',
+  shadow1: '0 0 0 1px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.4)',
+  shadow2: '0 1px 0 rgba(255,255,255,.04) inset, 0 0 0 1px #26262a, 0 18px 40px -18px rgba(0,0,0,.6)',
+  shadow3: '0 0 0 1px rgba(255,255,255,.07), 0 8px 13px #0f1012, 0 0 68px #0f1012',
   scrim: 'rgba(0,0,0,.6)',
-  severity: { critical: '#eb5757', high: '#f2774a', medium: '#e0a42a', low: '#7180f0', info: '#8a8f98' },
+  severity: { critical: '#f07067', high: '#f0764a', medium: '#e8b04a', low: '#6cb6e8', info: '#a29e94' },
+  lane: { approve: '#e8b04a', answer: '#6cb6e8', decide: '#b79cf0', do: '#6fcf8e', tidy: '#8f8b81' },
+  change: { add: '#6fcf8e', chg: '#e8b04a', del: '#f07067', rep: '#e98fd0' },
+  health: { ok: '#6fcf8e', risk: '#e8b04a', off: '#f07067' },
 };
 
 /** The path and family stroke colors the chrome reuses for chips, badges, and diff stories. */
@@ -140,10 +155,14 @@ export const CODE_COLORS = {
   dark: { key: '#b7cbf5', string: '#9bd8b4', number: '#f2c08a', atom: '#d6b4f0', comment: '#8d8b83', meta: '#f0a27a', punct: '#aba9a1' },
 } as const;
 
+/** The picture's face: embedded in every picture and measured by the layout package. */
 export const FONT = 'Inter, "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+/** The interface's face: every control, row, and paragraph of the chrome. */
+export const UI_FONT = 'Geist, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+/** Only what a person copies: keys, paths, hashes. */
 export const MONO = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-/** The brand voice: site, onboarding, empty states, and the hub's page titles. Never in a diagram, a button or a menu. */
-export const DISPLAY = '"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif';
+/** What matters on a page: headlines, big numbers, a program's name. One weight; never in a diagram, a button, or a menu. */
+export const DISPLAY = '"Instrument Serif", "Iowan Old Style", Georgia, serif';
 
 /** Brand only: the cover, sign in, social cards and the logo's own colors. Never in the app chrome or a diagram. */
 export const BRAND = {
@@ -191,7 +210,7 @@ export function plusTile(color: string): string {
 
 /** The theme-independent tokens: type, radius, motion. */
 const STATIC = [
-  `--font:${FONT}`,
+  `--font:${UI_FONT}`,
   `--mono:${MONO}`,
   `--display:${DISPLAY}`,
   '--fs-xs:11px', '--fs-s:12px', '--fs-m:13px', '--fs-l:14px', '--fs-xl:16px', '--fs-2xl:22px', '--fs-3xl:28px',
@@ -232,6 +251,9 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`,
     `--lift:${s.lift}`, `--shadow:${s.shadow1}`, `--shadow2:${s.shadow2}`, `--shadow3:${s.shadow3}`, `--scrim:${s.scrim}`,
     ...Object.entries(s.severity).map(([k, v]) => `--sev-${k}:${v}`),
+    ...Object.entries(s.lane).map(([k, v]) => `--lane-${k}:${v}`),
+    ...Object.entries(s.change).map(([k, v]) => `--${k}:${v}`),
+    ...Object.entries(s.health).map(([k, v]) => `--health-${k}:${v}`),
     ...Object.entries(paths).map(([k, v]) => `--path-${k}:${v}`),
     ...Object.entries(code).map(([k, v]) => `--code-${k}:${v}`),
   ].join(';');

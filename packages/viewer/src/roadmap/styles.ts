@@ -102,7 +102,7 @@ button.rm-tl-head{cursor:pointer}button.rm-tl-head:hover{background:var(--hover)
 .rm-span-window{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--hue) 45%,transparent) 0 3px,transparent 3px 7px)}
 .rm-span-wait{position:relative;flex:0 0 8px;height:8px;border-radius:var(--r-pill);background:var(--bad-ink)}
 .rm-span-agent{position:relative;flex:0 0 auto;width:14px;height:14px;border-radius:var(--r-xs);background:var(--accent);box-shadow:inset 0 0 0 3px var(--accent),inset 0 0 0 5px var(--on-accent)}
-.rm-span-you{position:relative;flex:0 0 auto;padding:0 6px;border-radius:var(--r-pill);background:var(--warn-ink);color:var(--on-accent);font-style:normal;font-size:var(--fs-xs);font-weight:700;line-height:16px}
+.rm-span-you{position:relative;flex:0 0 auto;padding:0 6px;border-radius:var(--r-pill);background:var(--warn-ink);color:var(--warn-bg);font-style:normal;font-size:var(--fs-xs);font-weight:700;line-height:16px}
 .rm-span-grade{position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:var(--r-pill)}
 .rm-span-grade.proven{background:var(--ok-ink)}.rm-span-grade.approved{background:var(--accent)}.rm-span-grade.attested{box-shadow:inset 0 0 0 1.5px var(--muted)}
 .no-waits .rm-tl-waits,.no-milestones .rm-tl-ms,.no-milestones .rm-tl-stone,.no-milestones .rm-tl-foot.ms,.no-agents .rm-span-agent,.no-yours .rm-span-you,.no-done .rm-span.done,.no-gaps .rm-gap{display:none}

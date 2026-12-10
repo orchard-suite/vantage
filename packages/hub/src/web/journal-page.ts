@@ -168,7 +168,7 @@ export function journalModel(v: JournalView): JournalModel {
 export const JOURNAL_CSS = `
 .jr{display:flex;flex-direction:column;gap:18px}
 .jr-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.jr-nav h2{margin:0;font:650 var(--fs-xl)/1.2 var(--display);letter-spacing:-.01em}
+.jr-nav h2{margin:0;font:400 var(--fs-2xl)/1.15 var(--display);letter-spacing:-.01em}
 .jr-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,280px);gap:32px;align-items:start}
 .jr-day{min-width:0;display:flex;flex-direction:column;gap:12px}
 .jr-meta,.jr-hint,.jr-cal-key{margin:0;color:var(--muted);font-size:var(--fs-s)}

@@ -39,7 +39,7 @@ const FAMILY_HELPERS = FAMILIES.map((f) => `.fam-${f}{--f-fill:var(--${f}-fill);
 const PARTS = `
 .caps{font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint)}
 .mono{font-family:var(--mono)}
-.display{font-family:var(--display);letter-spacing:-.02em;font-weight:700}
+.display{font-family:var(--display);letter-spacing:-.01em;font-weight:400}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .plus{background-color:var(--bg);background-image:var(--plus);background-size:var(--grid-pitch) var(--grid-pitch)}
 
@@ -197,7 +197,7 @@ select.field{appearance:none;padding-right:30px;cursor:pointer;background-image:
 .tile{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:var(--r-l);border:1px solid var(--line);background:var(--panel);box-shadow:var(--lift);color:var(--ink);text-decoration:none;text-align:left;cursor:pointer;transition:border-color var(--d-2) var(--ease),box-shadow var(--d-2) var(--ease),transform var(--d-2) var(--ease)}
 .tile:hover{border-color:var(--line2);box-shadow:var(--shadow2);transform:translateY(-2px)}
 .empty-state{display:flex;align-items:center;gap:18px;padding:24px;border:1.5px dashed var(--line2);border-radius:var(--r-l)}
-.empty-state .title{font:700 18px/22px var(--display);letter-spacing:-.01em}
+.empty-state .title{font:400 24px/28px var(--display);letter-spacing:-.01em}
 .empty-state p{margin:4px 0 0;font-size:var(--fs-m);color:var(--muted)}
 .shapes{position:relative;width:70px;height:52px;flex:none}
 .shapes i{position:absolute;display:block}

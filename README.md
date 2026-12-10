@@ -293,8 +293,9 @@ cited as `VAN-NNNN`.
 ## Fonts and icons
 
 Inter (SIL OFL 1.1) is embedded for measurement and rendering. The chrome
-adds Bricolage Grotesque for the brand voice and JetBrains Mono for ids and
-code (both SIL OFL 1.1, in `packages/render/assets/fonts`); the hub serves
+adds Geist for the interface, Instrument Serif for headlines and big
+numbers, and JetBrains Mono for ids and code (all SIL OFL 1.1, in
+`packages/render/assets/fonts`); the hub serves
 them under `/assets/fonts/`, and they never appear inside a picture. The
 shared interface kit (buttons, fields, menus and the rest) lives in
 `packages/render/src/kit.ts`; a signed in hub reader sees every part at

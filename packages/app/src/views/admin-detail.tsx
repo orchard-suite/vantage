@@ -14,7 +14,7 @@ import { AdminAct, AdmSec, DiskBar, DiskWhole, Flows, Named, Pill, Pills, Treema
 
 type Ws = ViewOf<'admin-workspace'>;
 
-const MARK = { yes: ['yes', 'Yes'], no: ['no', 'No'], own: ['own', 'Their own'] } as const;
+const MARK = { yes: ['can-yes', 'Yes'], no: ['can-no', 'No'], own: ['can-own', 'Their own'] } as const;
 
 function AccessGrid({ m }: { readonly m: Ws }) {
   return (

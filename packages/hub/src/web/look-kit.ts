@@ -5,8 +5,8 @@
 export const KIT_CSS = `
 .k-page{max-width:1280px;margin:0 auto;padding:48px 40px 72px;display:flex;flex-direction:column;gap:28px}
 .k-head{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
-.k-head h1{margin:8px 0 8px;font:700 40px/44px var(--display);letter-spacing:-.02em}
-.k-head p{margin:0;font:510 18px/26px var(--display);color:var(--ink2);max-width:620px}
+.k-head h1{margin:8px 0 8px;font:400 48px/50px var(--display);letter-spacing:-.015em}
+.k-head p{margin:0;font:400 18px/26px var(--font);color:var(--ink2);max-width:620px}
 .k-chips{margin-left:auto;display:flex;gap:8px}.k-chips span{width:28px;height:28px;border-radius:var(--r-m);border:1px solid var(--line2)}
 .k-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(560px,100%),1fr));gap:20px}
 .k-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
