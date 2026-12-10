@@ -38,6 +38,7 @@ import type { AdminHubModel, AdminWorkspacesModel } from './admin.ts';
 import type { ConnectorsModel } from './connectors-room.ts';
 import type { PeopleModel } from './people-room.ts';
 import type { KeysModel } from './keys-room.ts';
+import type { LifecycleModel } from './lifecycle-room.ts';
 import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminPersonModel } from './admin-person.ts';
@@ -105,6 +106,7 @@ export type View =
   | ({ readonly kind: 'admin-people' } & PeopleModel)
   | ({ readonly kind: 'admin-keys' } & KeysModel)
   | ({ readonly kind: 'admin-connectors' } & ConnectorsModel)
+  | ({ readonly kind: 'admin-data' } & LifecycleModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | { readonly kind: 'admin-money'; readonly money: MoneyModel; readonly spend: AdminSpendModel; readonly use: AdminRevisionsModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)

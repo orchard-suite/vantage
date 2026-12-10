@@ -1407,6 +1407,18 @@ export interface IndexTarget {
     and the hub's links to the catalog (inventory sent, approvals read
     back, diagrams bound). Publications: each with its last send,
     approve or stop each.
+  - Data lifecycle (`/admin/data`, VAN-5048 point 4): what the hub keeps
+    and for how long, each kind of data with what lets it go (versions
+    past each document's count, run history past `HISTORY_DAYS`, Sprout
+    conversations past their days, a journal turn's words, archived and
+    deleted workspaces, and the audit log, kept for good). Every archived
+    or deleted workspace, largest first, with its size, what it holds,
+    and its purge date: an archived one has none and offers Restore and
+    Delete, which starts its grace; a deleted one offers Restore. The
+    cleanup and the purge each say what they would free now before their
+    button (`POST /api/v1/admin/retention/run` with `what: cleanup` or
+    `purge`; both when absent). Every restore from a backup follows, with
+    whether the database held the same rows once loaded.
   - Health (`/admin/health`, VAN-5048 point 4): why the hub is slow or
     failing, and what to do. Four tiles lead, each with its state:
     workers, failed jobs, the search index, and the stores. Below them,

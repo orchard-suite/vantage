@@ -24,6 +24,8 @@ import { peopleModel } from './people-room.ts';
 import { PEOPLE_ROOM, PEOPLE_SHOWS, PEOPLE_TABS } from './people-paths.ts';
 import { keysFacts } from './keys-data.ts';
 import { keysModel } from './keys-room.ts';
+import { lifecycleFacts } from './lifecycle-data.ts';
+import { lifecycleModel } from './lifecycle-room.ts';
 import { KEYS_TABS } from './keys-paths.ts';
 import { HUB } from './hub-routes.ts';
 import { adminSpendModel } from './admin-spend.ts';
@@ -112,6 +114,11 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = admin(c);
     const tab = KEYS_TABS.find((t) => t === c.req.query('tab')) ?? 'tokens';
     return sendAdmin(ctx, c, p, 'keys', 'Keys and secrets', { kind: 'admin-keys', ...keysModel(await keysFacts(ctx, p.orgId, tab), tab) });
+  });
+  // Data lifecycle (VAN-5048 point 4): what the hub keeps and for how long, archived spaces, the cleanup and the purge, and restores.
+  app.get('/data', async (c) => {
+    const p = admin(c);
+    return sendAdmin(ctx, c, p, 'data', 'Data lifecycle', { kind: 'admin-data', ...lifecycleModel(await lifecycleFacts(ctx, p.orgId)) });
   });
   app.get('/people', (c) => {
     admin(c);

@@ -197,11 +197,12 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ defaults: { retentionVersions: ctx.config.RETENTION_VERSIONS, purgeGraceDays: ctx.config.PURGE_GRACE_DAYS, freshnessDays: ctx.config.FRESHNESS_DAYS }, workspaces: rows.map((r) => ({ slug: r.slug, retentionVersions: r.settings['retentionVersions'] ?? null })) });
   });
 
-  reg.add({ method: 'post', path: '/admin/retention/run', summary: 'Queue the gc and purge jobs now', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
+  reg.add({ method: 'post', path: '/admin/retention/run', summary: 'Queue the cleanup (gc) and the purge now, or only one of them; the Data lifecycle room shows what each would free first', tag: 'admin', body: { what: 'optional: cleanup or purge; both when absent' }, auth: 'admin', responses: { '202': 'queued' } });
   app.post('/admin/retention/run', async (c) => {
     const p = principal(c);
-    const gc = await enqueue(ctx.db, { orgId: p.orgId, kind: 'gc', payload: {} });
-    const purge = await enqueue(ctx.db, { orgId: p.orgId, kind: 'purge', payload: {} });
+    const { what } = await body(c, z.object({ what: z.enum(['cleanup', 'purge']).optional() }).default({}));
+    const gc = what !== 'purge' ? await enqueue(ctx.db, { orgId: p.orgId, kind: 'gc', payload: {} }) : null;
+    const purge = what !== 'cleanup' ? await enqueue(ctx.db, { orgId: p.orgId, kind: 'purge', payload: {} }) : null;
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'retention.run', surface: p.surface, target: `org:${p.orgId}`, details: { gc, purge } });
     return c.json({ jobs: { gc, purge } }, 202);
   });

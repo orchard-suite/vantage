@@ -39,6 +39,7 @@ import { AdminHub, AdminWorkspaces } from './admin-console.tsx';
 import { AdminPeople } from './admin-people.tsx';
 import { AdminKeys } from './admin-keys.tsx';
 import { AdminConnectors } from './admin-connectors.tsx';
+import { AdminData } from './admin-lifecycle.tsx';
 import { HubView } from './hub.tsx';
 import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
 import { AdminMoney } from './admin-money.tsx';
@@ -108,6 +109,7 @@ const VIEWS: Views = {
   'admin-people': AdminPeople,
   'admin-keys': AdminKeys,
   'admin-connectors': AdminConnectors,
+  'admin-data': AdminData,
   'admin-hub': AdminHub,
   'admin-money': AdminMoney,
   'admin-health': AdminHealth,

@@ -172,10 +172,10 @@ function hubDoes(f: HubFacts): MapBox[] {
       small: census ? `${plural(census.spaces.length, 'workspace')} keep files` : 'Not counted yet',
       tone: off.length ? 'warn' : census ? 'ok' : 'idle',
       status: off.length ? `${plural(off.length, 'archived space')} keep ${bytes(offBytes)}, no purge date` : 'Nothing kept past its time',
-      ...(off.length ? { issue: { link: plural(off.length, 'archived space'), rest: ` keep ${bytes(offBytes)} with no purge date`, detail: 'Purge what nobody restores, or keep it on purpose.', act: ROOMS.workspaces, result: 'Each archived space shows its size' } } : {}),
+      ...(off.length ? { issue: { link: plural(off.length, 'archived space'), rest: ` keep ${bytes(offBytes)} with no purge date`, detail: 'Purge what nobody restores, or keep it on purpose.', act: ROOMS.data, result: 'Each archived space shows its size and its purge date, with Restore and Delete' } } : {}),
       lead: census ? `The hub keeps ${bytes(disk)} across its workspaces.` : 'The census has not counted the store yet.',
       lines: off.slice(0, 5).map((w) => ({ text: w.name, note: `${bytes(w.disk)}, archived ${w.disabledAt?.slice(0, 10) ?? ''}`, tone: 'warn' as const })),
-      rooms: [ROOMS.workspaces],
+      rooms: [ROOMS.data, ROOMS.workspaces],
     },
   ];
 }
