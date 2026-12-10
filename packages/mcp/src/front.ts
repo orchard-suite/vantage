@@ -110,10 +110,13 @@ export function unknownArguments(t: Tool, args: Record<string, unknown>): CallTo
   if (!extra.length) return undefined;
   const [only] = names;
   const [wrong] = extra;
+  const one = only && names.length === 1 && args[only] === undefined ? (s.properties![only] as { type?: unknown; items?: { type?: unknown } }) : undefined;
+  // One entry of the list the tool takes, sent bare with its fields as the arguments: name the call that holds it.
+  if (one?.type === 'array' && one.items?.type === 'object') return text(`${t.name} takes ${only}, a list, and got one entry of it bare: ${t.name} ${JSON.stringify({ [only!]: [args] })}`, true);
   // One argument given in place of the one the tool takes: name the call it meant, with the value in the shape that argument takes.
-  if (only && wrong && names.length === 1 && extra.length === 1 && args[only] === undefined) {
-    const meant = shaped((s.properties![only] as { type?: unknown }).type, args[wrong]);
-    if (meant !== undefined) return text(`${t.name} takes ${only}, not ${wrong}: ${t.name} ${JSON.stringify({ [only]: meant })}`, true);
+  if (one && wrong && extra.length === 1) {
+    const meant = shaped(one.type, args[wrong]);
+    if (meant !== undefined) return text(`${t.name} takes ${only}, not ${wrong}: ${t.name} ${JSON.stringify({ [only!]: meant })}`, true);
   }
   return text(`${t.name} takes ${names.length ? names.join(', ') : 'no arguments'}; ${extra.join(', ')} ${extra.length === 1 ? 'is not one of them' : 'are not among them'}`, true);
 }

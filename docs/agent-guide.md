@@ -1694,9 +1694,12 @@ Climb, and stop as soon as you can act:
 2. `vantage_find` answers the lines that hold every word, as
    `address:line: text`, under a line that names each thing and its
    link. With no `in` it searches the whole hub: records come first, then
-   documents and their pages, then your own personal workspace's; other
-   people's personal workspaces are left out (name one in `in` to look
-   there). Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
+   tracked items, then documents and their pages, then your own personal
+   workspace's; other people's personal workspaces are left out (name one
+   in `in` to look there). Across the hub or a workspace, items are the
+   few the search index finds every word in, and the answer says how many
+   more hold them; a pattern across a workspace reads no item, and names
+   the lists to look in. Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
    that reads more; it never answers loose lines. In a kind, words look
    first among the items the search index finds them in, sixty at a time
@@ -3177,7 +3180,8 @@ the item that replaced it.
   `under: SW-12`; `look=path` opens its path.
 - A new item is a `vantage_write` to the kind's list (`shop/work/shop-work`),
   written as `guide#writing-an-item` says: its top for any person, the
-  worker's detail last.
+  worker's detail last. The kind's outline ends with a blank one that
+  holds the kind's labels.
 
   ```markdown
   ---

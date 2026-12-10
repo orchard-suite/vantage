@@ -9,6 +9,34 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
+describe('find across a workspace or the hub', () => {
+  test('words find tracked items by the search index, a few at a time; a pattern reads none and names the lists', async () => {
+    const t = await testApp();
+    const me = await t.bearer('reader', { admin: true });
+    const ws = String((await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team' }) })).body['slug']);
+    expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Let shoppers save a cart' }, 'k1');
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Refund page' }, 'k2');
+    const a = await agent(t, me.headers);
+    for (const where of [{ in: ws }, {}]) {
+      const found = await a.call('vantage_find', { query: 'save cart', ...where });
+      expect(found).toContain('[SW-1 (Let shoppers save a cart)]');
+      expect(found).toContain('SW-1:');
+      expect(found).not.toContain('SW-2');
+    }
+    for (let i = 0; i < 14; i++) await put(t.ctx, me.principal, { kind: 'SW', title: `Cart chore ${i}` }, `c${i}`);
+    expect(await a.call('vantage_find', { query: 'cart', in: ws })).toContain('3 more items hold those words and were not looked through');
+    const pattern = await a.call('vantage_find', { query: 'cart|refund', regex: true, in: ws });
+    expect(pattern).not.toContain('SW-1');
+    expect(pattern).toContain(`a pattern does not look through the items kept here. more: vantage_find in: one of ${ws}/work/shop-work`);
+    // Words that read as a pattern and find nothing say how a pattern is sent.
+    expect(await a.call('vantage_find', { query: 'basket|refund', in: `${ws}/work/shop-work` })).toContain('it looks like a pattern: send regex: true to match one');
+    // A kind that is not there is refused, never answered as a search that found nothing.
+    expect((await a.attempt('vantage_find', { query: 'cart', in: `${ws}/work/requests` })).text).toContain(`no kind ${ws}/requests`);
+    await t.ctx.db.close();
+  }, 60_000);
+});
+
 describe("find's paging hint and its case (VANW-908)", () => {
   test('the hint for the next page of a kind opens as given, (?i) is taken, and matchCase matches case', async () => {
     const t = await testApp();

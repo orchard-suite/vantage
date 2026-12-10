@@ -133,15 +133,18 @@ export function itemText(c: Card, body: string, url?: string): string {
   return c.hasBody ? `${text}\n${body.trim()}\n` : text;
 }
 
-/** A blank item an agent fills in, for a kind's outline. */
+/** The guide topic that holds an item's shape and the organization's rules for writing one. */
+export const WRITING_TOPIC = 'guide#writing-an-item';
+
+/** A blank item an agent fills in, for a kind's outline. Its body is the guide's to shape (`WRITING_TOPIC`). */
 export function itemTemplate(labels: readonly { readonly name: string; readonly type: string; readonly choices?: readonly string[] | undefined }[], hasBody: boolean): string {
-  const lines = ['---', 'title: What the work is, as a short sentence'];
+  const lines = ['---', 'title: What is true when it is done, as a short sentence'];
   if (labels.length) {
     lines.push('labels:');
     for (const l of labels) lines.push(`  ${l.name}: ${l.type === 'choice' ? l.choices![0] : l.type === 'date' ? '2026-01-31' : l.type === 'text' ? 'a short value' : 1}`);
   }
   lines.push('---');
-  if (hasBody) lines.push('', 'What done looks like, and anything the next person must know.');
+  if (hasBody) lines.push('', `One or two sentences: what changes, and for whom. Then the sections ${WRITING_TOPIC} names.`);
   return lines.join('\n');
 }
 

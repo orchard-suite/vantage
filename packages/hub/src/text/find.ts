@@ -3,10 +3,12 @@
  * agent can read around one or patch it, grouped under the link of the
  * thing they sit in. Inside one thing every line is looked at. Across a
  * workspace or the whole hub the search index picks the things first, and
- * only those are looked through. Across the whole hub records come before
- * documents and their pages, the shared ones before the caller's own
- * personal workspace; other people's personal workspaces are left out, and
- * naming one in "in" looks there (VAN-5008).
+ * only those are looked through. Tracked items are among them: the few the
+ * index says hold every word, since a place that wide may hold thousands.
+ * Across the whole hub records come first, then items, then documents and
+ * their pages, the shared ones before the caller's own personal workspace;
+ * other people's personal workspaces are left out, and naming one in "in"
+ * looks there (VAN-5008).
  */
 import { heldKeys, KEY_SHAPE } from '../tracking/keys.ts';
 import { asReadThrough, workspaceForDocument } from '../bundles/door.ts';
@@ -22,18 +24,19 @@ import { listDecisions, listRegistries, searchDecisions } from '../decisions/rea
 import { searchDocuments } from '../search.ts';
 import { badRequest } from '../http.ts';
 import { BUDGET, guideText } from '@vantage/mcp';
-import { parseAddress, partOf, type Address } from './address.ts';
+import { listAddress, parseAddress, partOf, type Address } from './address.ts';
 import { partOfThing } from './parts.ts';
 import { pagePaths, readThing, requireDocumentAt, type TextThing } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
-import { blankUrl, itemHays, placeAddress } from './items.ts';
+import { blankUrl, indexedItemHays, itemHays, placeAddress } from './items.ts';
+import { kindsIn } from '../tracking/kinds.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
 
-/** Where a thing stands in an answer across many: records first, then documents and their pages, then the caller's own personal ones. */
-const TIER = { record: 0, document: 1, mine: 2 } as const;
+/** Where a thing stands in an answer across many: records first, then tracked items, then documents and their pages, then the caller's own personal ones. */
+const TIER = { record: 0, item: 1, document: 2, mine: 3 } as const;
 type Tier = (typeof TIER)[keyof typeof TIER];
 
 interface Hay {
@@ -55,6 +58,16 @@ const SHORTLIST = 12;
 const JOURNAL_SCAN = 400;
 
 const hay = (address: string, text: string, o: { first?: number; link?: string | undefined; name?: string | undefined; tier?: Tier } = {}): Hay => ({ address, text, first: o.first ?? 1, link: o.link, name: o.name, tier: o.tier ?? TIER.document });
+
+/** The items the search index finds every word in, across the hub or in the workspaces named, and how many more hold them. */
+async function itemsByIndex(ctx: AppContext, p: Principal, query: string, workspaces?: readonly string[]): Promise<{ hays: Hay[]; more?: string }> {
+  const found = await indexedItemHays(ctx, p, query, SHORTLIST, workspaces);
+  const left = found.total - found.hays.length;
+  return {
+    hays: found.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, tier: TIER.item })),
+    ...(left > 0 ? { more: `${left} more items hold those words and were not looked through. more: vantage_outline "?${query}" lists every one` } : {}),
+  };
+}
 
 /** One part of one thing, read as the caller may see it. */
 async function thingHay(ctx: AppContext, p: Principal, a: Address): Promise<Hay> {
@@ -149,21 +162,27 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       const docs = await listDocuments(ctx.db, ws.id, p);
       const hays: Hay[] = [];
       for (const r of await listRegistries(ctx, p, ws.slug)) hays.push(...(await registryHays(ctx, p, r.prefix)));
+      if (docs.length > SCAN_ALL && regex) throw badRequest(`${ws.slug} holds ${docs.length} documents; a pattern needs one document or registry in "in"`);
+      // The space's items: words by the search index, and a pattern says which lists it did not read.
+      const items = regex ? undefined : await itemsByIndex(ctx, p, query, [ws.id]);
+      const lists = regex ? (await kindsIn(ctx.db, p.orgId, [ws.id])).map((k) => listAddress(k.address)) : [];
+      const rest = items?.more ?? (lists.length ? `a pattern does not look through the items kept here. more: vantage_find in: one of ${lists.slice(0, 6).join(', ')}` : undefined);
+      hays.push(...(items?.hays ?? []));
       if (docs.length <= SCAN_ALL) {
         for (const d of docs) hays.push(...(await documentHays(ctx, p, { workspace: ws.slug, document: d.slug })));
-        return { hays };
+        return { hays, ...(rest ? { rest } : {}) };
       }
-      if (regex) throw badRequest(`${ws.slug} holds ${docs.length} documents; a pattern needs one document or registry in "in"`);
       const hits = (await searchDocuments(ctx.dbRead, p, query, 100)).filter((h) => h.workspaceSlug === ws.slug).slice(0, SHORTLIST);
       for (const h of hits) hays.push(...(await documentHays(ctx, p, { workspace: ws.slug, document: h.documentSlug })));
-      return { hays, picked: `the ${hits.length} best matching of ${docs.length} documents` };
+      return { hays, picked: `the ${hits.length} best matching of ${docs.length} documents`, ...(rest ? { rest } : {}) };
     }
     case 'root': {
       if (regex) throw badRequest('a pattern needs a place to look: name a workspace, a document, a registry, or a record in "in"');
       const scope = { personal: 'own' } as const;
-      const [records, docs] = await Promise.all([searchDecisions(ctx, p, query, SHORTLIST, scope), searchDocuments(ctx.dbRead, p, query, SHORTLIST, scope)]);
+      const [records, docs, items] = await Promise.all([searchDecisions(ctx, p, query, SHORTLIST, scope), searchDocuments(ctx.dbRead, p, query, SHORTLIST, scope), itemsByIndex(ctx, p, query)]);
       const hays: Hay[] = [];
       for (const r of records) hays.push(await thingHay(ctx, p, { kind: 'record', ref: r.ref }));
+      hays.push(...items.hays);
       const mine: Hay[] = [];
       for (const h of docs) {
         // A hit in a bundle the reader joined comes in through the bundle door, at its last passed version.
@@ -179,7 +198,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
         into.push(hay(`${ws.slug}/${doc.slug}`, narrowYaml(n, head.yaml), { link, tier }));
         for (const path of shownPages(n, pagePaths(head))) into.push(hay(`${ws.slug}/${doc.slug}/${path}`, narrowPage(n, path, (await readPage(ctx, head, path)) ?? '') ?? '', { link, tier }));
       }
-      return { hays: [...hays, ...mine], picked: 'best matches, yours last' };
+      return { hays: [...hays, ...mine], picked: 'best matches, yours last', ...(items.more ? { rest: items.more } : {}) };
     }
   }
 }
@@ -253,6 +272,9 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
 /** A thing as a hit names it: an item or a record as its ready link, anything else by its address with its page after. */
 const named = (address: string, h: Hay | undefined): { readonly lead: string; readonly tail: string } => (h?.name ? { lead: h.name, tail: '' } : { lead: address, tail: h?.link ? `  ${h.link}` : '' });
 
+/** Words that read as a pattern (an alternation, a wildcard, a class): what a caller meant to send with `regex: true`. */
+const PATTERN_SHAPE = /\w\|\w|\.\*|\\[bdsw]|\[[^\]]+\]/;
+
 export interface FindInput {
   readonly query: string;
   readonly in?: string | undefined;
@@ -279,7 +301,8 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   const matches = scan(hays, m.all);
   if (!matches.length) {
     const held = some(hays, m.words, m.fold);
-    if (!held.length) return [`no line matches in ${scope}${input.in ? '' : '; name a place in "in" to look through every line of it'}`, ...tail].join('\n');
+    const meant = !regex && PATTERN_SHAPE.test(input.query) ? '; the query was read as words, and it looks like a pattern: send regex: true to match one' : '';
+    if (!held.length) return [`no line matches in ${scope}${input.in ? '' : '; name a place in "in" to look through every line of it'}${meant}`, ...tail].join('\n');
     const shown = held.slice(0, BUDGET.listRows);
     const best = shown[0]!.hay.address;
     return [

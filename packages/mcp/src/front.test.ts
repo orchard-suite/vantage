@@ -14,4 +14,10 @@ describe('an argument a tool does not take', () => {
     // Several addresses cannot be one: the refusal names what the tool takes, and no call that would fail.
     expect(said(tool('outline', 'string'), { addresses: ['scopes', 'guide'] })).toBe('outline takes address; addresses is not one of them');
   });
+
+  test('names the call that holds an entry sent bare', () => {
+    const item: Tool = { name: 'item', inputSchema: { type: 'object', properties: { actions: { type: 'array', items: { type: 'object' } } }, additionalProperties: false } };
+    expect(said(item, { item: 'SW-12', move: 'doing' })).toBe('item takes actions, a list, and got one entry of it bare: item {"actions":[{"item":"SW-12","move":"doing"}]}');
+    expect(unknownArguments(item, { actions: [{ item: 'SW-12', move: 'doing' }] })).toBeUndefined();
+  });
 });
