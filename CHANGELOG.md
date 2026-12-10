@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.106.0](https://github.com/orchard-suite/vantage/compare/v5.105.1...v5.106.0) (2026-12-10)
+
+### Features
+
+* **vantage:** the control room maps the hub ([ffd6867](https://github.com/orchard-suite/vantage/commit/ffd6867ddf1fc7b440f9f1d26522065820541b1d))
+* **vantage:** admin asks land in the inbox ([d5340fd](https://github.com/orchard-suite/vantage/commit/d5340fd2f0839f6a5061170fe6aaf9c646db458a))
+* **vantage:** the changes room reads the audit log ([b698128](https://github.com/orchard-suite/vantage/commit/b698128a58cb07e2e716069aa930a99e01fc68b7))
+* **vantage:** load becomes the health room ([ef41e32](https://github.com/orchard-suite/vantage/commit/ef41e32830a61fa10150011be30fb0a103512d1c))
+* **vantage:** money room with one total and meters ([673337f](https://github.com/orchard-suite/vantage/commit/673337f37b6bb5a83c03a67a89c55d7ad5a313de))
+* **vantage:** the organization room ([b60f4a2](https://github.com/orchard-suite/vantage/commit/b60f4a24c9fd1b4c8c43429764e2d5e1775eeabd))
+* **vantage:** the people and agents room ([736297b](https://github.com/orchard-suite/vantage/commit/736297b6019622d13239db2bf315ad1bf855ff44))
+* **vantage:** the keys and secrets room ([3273c3c](https://github.com/orchard-suite/vantage/commit/3273c3c43e12d9e2afb372393fe5ea91baccf7cd))
+* **vantage:** the connectors and drift room ([3158763](https://github.com/orchard-suite/vantage/commit/31587636b027ccd623662127cf545aff81a78a54))
+* **vantage:** the jobs room ([278e00e](https://github.com/orchard-suite/vantage/commit/278e00e6ac678ada4c99e23ab654f5ed689b4f59))
+* **vantage:** the sprout room ([f94385a](https://github.com/orchard-suite/vantage/commit/f94385ac35498a8439d5bef4b3377327a8385935))
+* **vantage:** the data lifecycle room ([247bd3c](https://github.com/orchard-suite/vantage/commit/247bd3cb9425628523d0a8a7c122b71599c2b306))
+* **vantage:** the hub settings room ([d2a3256](https://github.com/orchard-suite/vantage/commit/d2a32563adf524a3416f5626b0e8108457ee8565))
+
+### Bug Fixes
+
+* **vantage:** prove a reorganization's undo in changes ([5790582](https://github.com/orchard-suite/vantage/commit/579058285f25efa7e18a0ace0ac8142caea2160d))
+* **vantage:** open sprout tools at its tab in test ([639c1a2](https://github.com/orchard-suite/vantage/commit/639c1a21c977b00e2ca179b91d06963dce8912af))
+* **vantage:** count control room test days from facts ([3e4847f](https://github.com/orchard-suite/vantage/commit/3e4847f0a134139414fb8a84410ab26afb73a821))
+
 ## [5.105.1](https://github.com/orchard-suite/vantage/compare/v5.105.0...v5.105.1) (2026-12-10)
 
 ### Bug Fixes
