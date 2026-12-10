@@ -75,7 +75,7 @@ export function turnDetail(conversation: Pick<Conversation, 'entries' | 'turns'>
     const entry = entries[index]!;
     if (entry.kind === 'message' || entry.kind === 'about' || entry.kind === 'forked') break;
     if (entry.id === knownTailId) fresh = false;
-    if (entry.kind === 'compacted' || entry.kind === 'moved') {
+    if (entry.kind === 'compacted' || entry.kind === 'moved' || entry.kind === 'persona') {
       // A compaction, or a move to another copy of the engine, is over by the time the conversation shows it.
       activity ??= null;
       continue;

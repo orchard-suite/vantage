@@ -18,6 +18,7 @@ import { composerSubmissionIntentForKey, type ComposerSubmissionIntent } from '.
 import type { ShortcutContext } from '../keys/shortcut.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
 import type { ModelPickerProps } from '../model/model-picker.tsx';
+import type { PersonaPickerProps } from './persona-picker.tsx';
 import { ComposerControlsBar } from './controls-bar.tsx';
 import { useRestingComposerControlsLayout } from './use-resting-layout.ts';
 import { useComposerRestingTransition } from './use-resting-transition.ts';
@@ -88,6 +89,7 @@ export interface ChatComposerProps {
   readonly onMode: (mode: ConversationMode) => void;
   /** The model and its level, picked under the box; none shows no picker. */
   readonly modelPicker?: ModelPickerProps;
+  readonly personaPicker?: PersonaPickerProps;
   /**
    * Sends the words; `now` stops the answer under way and sends them next, and `intent` says
    * where the page goes after: it stays, starts in the background, or moves on. The owner clears
@@ -137,7 +139,7 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, personaPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -227,6 +229,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const controls = (
     <ComposerControlsBar
       modelPicker={modelPicker}
+      personaPicker={personaPicker}
       pickerOpen={pickerOpen}
       onPickerOpenChange={setPickerOpen}
       mode={mode}

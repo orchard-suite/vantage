@@ -36,6 +36,11 @@ export function MovedRow({ label }: { readonly label: string }) {
   return <TimelineSystemDivider label={label} icon={RefreshIcon} />;
 }
 
+/** Marks where the conversation began to follow another persona (VAN-5046). */
+export function PersonaRow({ label }: { readonly label: string }) {
+  return <TimelineSystemDivider label={label} icon={RefreshIcon} />;
+}
+
 /** Marks where a fork begins: everything above it was copied from the conversation it names. */
 export function ForkedRow({ title }: { readonly title: string }) {
   return <TimelineSystemDivider label={`Forked from ${title}`} icon={ForkIcon} />;

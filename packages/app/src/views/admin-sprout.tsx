@@ -11,6 +11,7 @@ import type { SproutBar, SproutFact, SproutText, SproutUseRow } from '../../../h
 import { PageHeader } from '../kit/marks.tsx';
 import { useCall } from '../kit/settings.tsx';
 import { AdmSec, GovTable } from '../kit/admin.tsx';
+import { Personas } from './admin-sprout-personas.tsx';
 
 type Model = ViewOf<'admin-sprout'>;
 
@@ -30,7 +31,7 @@ function Facts({ list }: { readonly list: readonly (SproutFact & { readonly sour
 }
 
 /** A text at its address, edited whole and saved through the text API. */
-function TextEditor({ t, label, rows, hint }: { readonly t: SproutText; readonly label: string; readonly rows: number; readonly hint: string }) {
+export function TextEditor({ t, label, rows, hint }: { readonly t: SproutText; readonly label: string; readonly rows: number; readonly hint: string }) {
   const [text, setText] = useState(t.text);
   const { busy, call } = useCall();
   const save = (): void => void call('POST', '/api/v1/text/write', { writes: [{ address: t.address, text }], message: `${label}, from the admin page` });
@@ -53,10 +54,11 @@ function TextEditor({ t, label, rows, hint }: { readonly t: SproutText; readonly
   );
 }
 
-function Restore({ version }: { readonly version: number }) {
+/** Goes back to an earlier version of the layer at `address`, in one act. */
+export function Restore({ address, version, what }: { readonly address: string; readonly version: number; readonly what: string }) {
   const { busy, call } = useCall();
   return (
-    <button className="btn sm ghost" type="button" disabled={busy} onClick={() => void call('POST', '/api/v1/text/write', { writes: [{ address: 'instructions', text: `---\nrestore: ${version}\n---\n` }], message: `Go back to version ${version}` }, { confirm: `Make version ${version} the estate's instructions again?` })}>
+    <button className="btn sm ghost" type="button" disabled={busy} onClick={() => void call('POST', '/api/v1/text/write', { writes: [{ address, text: `---\nrestore: ${version}\n---\n` }], message: `Go back to version ${version}` }, { confirm: `Make version ${version} ${what} again?` })}>
       Go back to it
     </button>
   );
@@ -208,9 +210,9 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
       <AdmSec id="h-layer" title="The organization's instructions" note="What every conversation follows, below Sprout's own rules and above each workspace's and person's. A new text goes live when Sprout's evals pass on it.">
         <TextEditor key={l.version} t={l} label="The organization's instructions" rows={10} hint="Plain words. Empty is none." />
         <GovTable
-          head={['Version', 'State', 'Saved', 'By', '']}
+          head={['Version', 'State', 'Saved', 'By', 'Its check', '']}
           none="No version yet."
-          rows={l.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.live ? '' : <Restore key="r" version={h.version} />])}
+          rows={l.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.said, h.live ? '' : <Restore key="r" address="instructions" version={h.version} what="the estate's instructions" />])}
         />
         {l.workspaces.length ? (
           <GovTable head={['Workspace', 'Its own instructions']} none="" rows={l.workspaces.map((w) => [<b key="n">{w.name}</b>, w.line])} />
@@ -218,6 +220,7 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
           <p className="st-note">No workspace has instructions of its own.</p>
         )}
       </AdmSec>
+      <Personas m={m} />
       <AdmSec id="h-skills" title="Skills" count={m.skills.rows.length} note={`${m.skills.source} ${m.skills.chief}`}>
         <GovTable
           head={['Skill', 'Where from', 'Last 30 days']}
