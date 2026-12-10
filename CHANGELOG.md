@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.106.1](https://github.com/orchard-suite/vantage/compare/v5.106.0...v5.106.1) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** prove the inbox card rules a record ([d1af1ce](https://github.com/orchard-suite/vantage/commit/d1af1cea57464965afc06222da393c704b99b588))
+
 ## [5.106.0](https://github.com/orchard-suite/vantage/compare/v5.105.1...v5.106.0) (2026-12-10)
 
 ### Features
