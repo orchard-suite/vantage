@@ -38,7 +38,7 @@ export const SiteOptionsSchema = z
 
 export type SiteOptions = z.output<typeof SiteOptionsSchema>;
 
-export const DOCUMENT_FORMATS = ['html', 'png', 'svg', 'pdf', 'drawio', 'vsdx'] as const;
+export const DOCUMENT_FORMATS = ['html', 'png', 'svg', 'pdf', 'drawio', 'vsdx', 'pptx'] as const;
 
 export const PublicationSchema = z
   .object({
@@ -82,6 +82,7 @@ export const CONTENT_TYPES: Record<ArtifactKind, string> = {
   pdf: 'application/pdf',
   drawio: 'application/xml',
   vsdx: 'application/vnd.ms-visio.drawing.main+xml',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   bundle: 'application/json',
   site: 'application/octet-stream',
 };

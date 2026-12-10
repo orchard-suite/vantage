@@ -3,21 +3,26 @@
  * How files come into the box: a paste of files or pictures, files dropped
  * on it, and the attach button's picker. A paste of words too long for the
  * message comes in as a text file. A file the box cannot send is named in a
- * notice, and the rest come in. T3's question attachments and its image
+ * notice, and the rest come in. A Word, Excel, or PowerPoint file goes to
+ * the person's own store instead, and comes into the box as its mention, so
+ * Sprout reads and changes it where it lives (VAN-5028 point 9). T3's
+ * question attachments and its image
  * compression have no form here: a question takes words, and the hub takes
  * a picture up to the model's own limit.
  */
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react';
 import { ATTACHMENT_IMAGE_TYPES, MESSAGE_MAX_CHARS } from '../../../../hub/src/sprout/contract.ts';
+import { sendBytes } from '../../lib/api.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
+import { mentionSource } from './menu-items.ts';
 import { toastManager } from '../ui/toast.tsx';
 import { clipboardHtmlImageContent, clipboardImageNotReady, imagesToAttachBesidePastedText, shouldHandleComposerAttachmentPaste } from './attachment-files.ts';
 import { draftFiles, type AttachmentStore } from './attachment-store.ts';
 import { isMac } from './dispatch.ts';
 import { isPasteAsTextShortcut, nextPastedTextFileName, pastedTextDisposition, wouldTextPasteExceedLimit } from './text-paste.ts';
 
-/** What the picker offers: pictures the model sees, PDFs, and text. */
-export const ATTACH_ACCEPT = [...ATTACHMENT_IMAGE_TYPES, 'application/pdf', 'text/*', '.md', '.csv', '.json', '.yaml', '.yml', '.toml', '.xml', '.log', '.ts', '.tsx', '.js', '.py', '.go', '.rs', '.sql', '.sh', '.tf'].join(',');
+/** What the picker offers: pictures the model sees, PDFs, text, and office files for the person's own store. */
+export const ATTACH_ACCEPT = [...ATTACHMENT_IMAGE_TYPES, 'application/pdf', 'text/*', '.docx', '.xlsx', '.pptx', '.md', '.csv', '.json', '.yaml', '.yml', '.toml', '.xml', '.log', '.ts', '.tsx', '.js', '.py', '.go', '.rs', '.sql', '.sh', '.tf'].join(',');
 
 export interface AttachmentIntakeInput {
   readonly draftKey: string;
@@ -26,18 +31,36 @@ export interface AttachmentIntakeInput {
   /** The box takes no files now: it answers a question. */
   readonly disabled: boolean;
   readonly store?: AttachmentStore;
+  /** Puts a mention at the end of the box; false when the box takes none now. */
+  readonly mention?: (text: string) => boolean;
+}
+
+/** An office file goes to the person's own store, never into the message. */
+export const isOfficeFile = (f: File): boolean => /\.(docx|xlsx|pptx)$/i.test(f.name);
+
+/** Saves an office file to the top of the person's own store, and answers the words that mention it. */
+export async function storeOfficeFile(f: File): Promise<string> {
+  const r = await sendBytes<{ file: { address: string } }>(`/api/v1/files?name=${encodeURIComponent(f.name)}`, f);
+  return mentionSource(r.file.address);
 }
 
 /** A drag carries files: the browser names them by type, or by its items' kind. */
 const hasFiles = (data: DataTransfer): boolean => Array.from(data.types).includes('Files') || Array.from(data.items).some((item) => item.kind === 'file');
 
-export function useComposerAttachmentIntake({ draftKey, promptLength, disabled, store = draftFiles }: AttachmentIntakeInput) {
+export function useComposerAttachmentIntake({ draftKey, promptLength, disabled, store = draftFiles, mention }: AttachmentIntakeInput) {
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   // Mod+Shift+V says the next paste is words, whatever else the clipboard holds.
   const pasteAsText = useRef(false);
 
-  const add = useStableCallback((files: readonly File[]): void => {
+  const add = useStableCallback((all: readonly File[]): void => {
+    const files = mention ? all.filter((f) => !isOfficeFile(f)) : all;
+    for (const f of mention ? all.filter(isOfficeFile) : []) {
+      storeOfficeFile(f).then(
+        (words) => void (mention?.(`${words} `) || toastManager.add({ type: 'info', title: `${f.name} is in your files`, description: `Mention it as ${words}.` })),
+        (e: unknown) => toastManager.add({ type: 'warning', title: `${f.name} was not saved to your files`, description: e instanceof Error && e.message ? e.message : 'That did not work.' }),
+      );
+    }
     if (files.length === 0) return;
     const { refused } = store.add(draftKey, files);
     if (refused.length) toastManager.add({ type: 'warning', title: refused.length === 1 ? 'A file was left out' : `${refused.length} files were left out`, description: refused.join('\n') });

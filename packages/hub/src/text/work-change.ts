@@ -18,11 +18,13 @@ import { writeTimesheet } from '../time/text.ts';
 import { LOAD_BUDGETS } from './address.ts';
 import { writeLoadBudgetsText } from '../load/text.ts';
 import { writeSproutThing } from '../sprout/text.ts';
+import { NEW, writeFileThing } from '../files/files.ts';
+import { writeNewFile } from '../files/make.ts';
 
 /** The addresses these writes take. */
-export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'sprout' }>;
+export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'sprout' | 'file' }>;
 
-export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'sprout';
+export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'sprout' || a.kind === 'file';
 
 export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, text: string): Promise<ChangeResult> {
   if (a.kind === 'time') {
@@ -30,6 +32,7 @@ export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, 
     return { address: TIME, status: r.status, version: r.version, message: r.message };
   }
   if (a.kind === 'sprout') return writeSproutThing(ctx, p, a.path, text);
+  if (a.kind === 'file') return a.id.startsWith(NEW) ? writeNewFile(ctx, p, a.id.slice(NEW.length), text) : writeFileThing(ctx, p, a.id, text);
   if (a.kind === 'timesheet') return writeTimesheet(ctx, p, a.period, a.person, text);
   if (a.kind === 'load-budgets') {
     const r = await writeLoadBudgetsText(ctx, p, text, p.surface);

@@ -11,6 +11,7 @@ import { timeThing } from '../time/settings.ts';
 import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { glossaryThing } from '../glossary/text.ts';
 import { sproutThing } from '../sprout/text.ts';
+import { fileThing } from '../files/files.ts';
 import { STALE, staleOf } from './stale.ts';
 import { mineText } from '../tracking/mine.ts';
 import { openWork } from '../desk/held.ts';
@@ -237,6 +238,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await glossaryThing(ctx, p, a.workspace)), kind: 'markdown' };
     case 'sprout':
       return { ...(await sproutThing(ctx, p, a.path)), kind: 'markdown' };
+    case 'file':
+      return { ...(await fileThing(ctx, p, a.id)), kind: 'markdown' };
     default:
       throw badRequest(`${thingAddress(a) || 'that'} has no text of its own; vantage_outline it for what is inside`);
   }

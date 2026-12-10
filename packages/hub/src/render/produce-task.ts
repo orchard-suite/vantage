@@ -4,9 +4,9 @@
  * pictures the hub passes in. The hub adds the stamp and the delivery.
  */
 import { CONTENT_TYPES, filenameFor, type Artifact, type Stamp } from '@vantage/publish';
-import { renderDrawio, renderPdf, renderVsdx } from '@vantage/export';
+import { renderDrawio, renderPdf, renderPptx, renderVsdx } from '@vantage/export';
 import { layoutRoadmap, layoutView, type Layout, type RoadmapData } from '@vantage/layout';
-import { pictureViews, type ResolvedRoadmapView } from '@vantage/model';
+import { pictureViews, type ResolvedDeckView, type ResolvedRoadmapView } from '@vantage/model';
 import { declaredSize, drawRoadmap, linkSvgText, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
 import type { ObservedModel } from '@vantage/connectors';
 import { bundleFor, loadOverlaid, type ImportMap } from '../documents/model.ts';
@@ -96,6 +96,18 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
     if (format === 'html') {
       const bundle = { ...bundleFor(model, { theme, diagnostics, ...res }), stamp };
       files.push(make('html', undefined, enc.encode(standaloneHtml(bundle, { refresh: { url: input.refreshUrl, version: stamp.version } }))));
+      rendered++;
+      continue;
+    }
+    if (format === 'pptx') {
+      // A deck leaves as PowerPoint (VAN-5009): the deck named, or the first one.
+      const decks = model.views.filter((v): v is ResolvedDeckView => v.kind === 'deck');
+      const deck = decks.find((v) => input.views?.includes(v.id)) ?? decks[0];
+      if (!deck) {
+        warnings.push('pptx skipped: the document has no deck');
+        continue;
+      }
+      files.push(make('pptx', deck.id, renderPptx(model, deck, { ...res, theme })));
       rendered++;
       continue;
     }

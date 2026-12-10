@@ -191,6 +191,8 @@ export const ConfigSchema = z
     SPROUT_DRAIN_SECONDS: int(0, 60),
     /** Where Sprout's Claude Code runs: `hub`, in the engine's own processes, or `graft`, in Graft's seats' engine through JOB_RUNNER's events port, with no credential of the hub's (ORC-0071). A turn already running finishes where it started. */
     SPROUT_RUNS_IN: z.enum(['hub', 'graft']).default('hub'),
+    /** The personal template that reaches a person's file store at the runtime's gate, by its name there: its `read` and `save` tools carry a file's bytes, so `files/<id>` reads and writes a Word or Excel file as text (VAN-5028). */
+    SPROUT_FILES_TEMPLATE: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/).default('files'),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** The slide renderer beside the hub, which draws a deck's HTML slides (VAN-3033); absent, an HTML slide shows as an empty frame. */
