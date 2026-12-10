@@ -3,6 +3,7 @@ import { countLines, lineRange, markdownRange, schemaPart, type Range } from '@v
 import { pathLines } from '../documents/edit.ts';
 import { badRequest } from '../http.ts';
 import type { TextThing } from './things.ts';
+import { declaredViews } from './yaml-outline.ts';
 
 export interface PartText {
   readonly text: string;
@@ -20,7 +21,15 @@ export function partOfThing(thing: TextThing, part: string | undefined): PartTex
     if (text === undefined) throw badRequest(`schema has no part ${part}; vantage_outline schema lists them`);
     return { text, total };
   }
-  const range = thing.kind === 'yaml' ? (lineRange(part, total) ?? pathLines(thing.text, part)) : markdownRange(thing.text, part);
+  const range = thing.kind === 'yaml' ? (lineRange(part, total) ?? pathLines(thing.text, part) ?? declaredLines(thing.text, part)) : markdownRange(thing.text, part);
   if (!range) throw badRequest(`${thing.address} has no part ${part}; vantage_outline ${thing.address} lists its parts`);
   return { text: thing.text.split('\n').slice(range.from - 1, range.to).join('\n'), range, total };
+}
+
+/** A view an `observe` block adds is read as the lines of the block that add it. */
+function declaredLines(yaml: string, part: string): Range | undefined {
+  if (!part.startsWith('views.')) return undefined;
+  const id = part.slice('views.'.length);
+  const v = declaredViews(yaml).find((d) => d.id === id);
+  return v ? { from: v.from, to: v.to } : undefined;
 }

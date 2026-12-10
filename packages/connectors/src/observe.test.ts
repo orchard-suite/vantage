@@ -244,6 +244,18 @@ describe('expandObserved relation arrows', () => {
     if (view?.kind !== 'relation') throw new Error('no placement view');
     expect(view.relations.map((r) => r.label)).toEqual(['consumes']);
   });
+
+  test('a block on a box with no written id names its views by the id the box takes from its name', () => {
+    const out = expandObserved(
+      DocumentSchema.parse({ title: 'Web', nodes: [{ id: 'all', name: 'All', children: [{ name: 'The Web', observe: { source: 'cat', types: ['pillar', 'product'], view: {} } }] }] }),
+      emptyObserved(),
+    );
+    const model = resolveModel(out);
+    expect(model.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const view = model.views.find((v) => v.id === 'the-web-placement');
+    if (view?.kind !== 'relation') throw new Error('no placement view');
+    expect(view.title).toBe('The Web: placement');
+  });
 });
 
 describe('observe nest', () => {

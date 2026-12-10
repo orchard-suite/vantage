@@ -5,6 +5,7 @@
  * without reading the file.
  */
 import { isMap, isScalar, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from 'yaml';
+import { DECLARED_VIEWS } from '@vantage/connectors';
 import { slug } from '@vantage/model';
 
 const n = (x: number): string => x.toLocaleString('en-US');
@@ -44,6 +45,46 @@ function descendants(seq: YAMLSeq): number {
   return count;
 }
 
+/** A view an `observe` block adds from its text alone: its id, its title, the box, and the lines of the key that adds it. */
+export interface DeclaredView {
+  readonly id: string;
+  readonly title: string;
+  readonly node: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The views the document's `observe` blocks declare, in the order the hub adds them, at any depth of boxes. */
+export function declaredViews(yaml: string): DeclaredView[] {
+  const doc = parseDocument(yaml);
+  const top = doc.contents;
+  if (doc.errors.length || !isMap(top)) return [];
+  const line = liner(yaml);
+  const out: DeclaredView[] = [];
+  const walk = (seq: unknown): void => {
+    if (!isSeq(seq)) return;
+    for (const item of seq.items) {
+      if (!isMap(item)) continue;
+      const observe = item.get('observe', true);
+      if (isMap(observe)) {
+        const node = idOf(item);
+        for (const d of DECLARED_VIEWS) {
+          const pair = observe.items.find((p) => isScalar(p.key) && p.key.value === d.key);
+          if (!pair || !isScalar(pair.key) || !pair.key.range || pair.value === null || pair.value === undefined) continue;
+          const value = pair.value;
+          const title = isMap(value) ? str(value, 'title') : undefined;
+          const range = (value as Ranged).range;
+          const end = range ? Math.max(range[0], range[1] - 1) : pair.key.range[1];
+          out.push({ id: `${node}-${d.suffix}`, title: title ?? `${str(item, 'name') ?? node}: ${d.suffix}`, node, from: line(pair.key.range[0]), to: line(end) });
+        }
+      }
+      walk(item.get('children', true));
+    }
+  };
+  walk(top.get('nodes', true));
+  return out;
+}
+
 /** The outline's lines. `room` is how many characters the boxes may take; past it the tree stops and says how much is left. */
 export function yamlOutline(yaml: string, room: number): string[] {
   const doc = parseDocument(yaml);
@@ -76,6 +117,11 @@ export function yamlOutline(yaml: string, room: number): string[] {
       const file = str(v, 'file');
       out.push(`  ${idOf(v)}  ${str(v, 'kind') ?? 'relation'}  ${str(v, 'title') ?? ''}  ${span(v as Ranged)}${file ? `  page ${file}` : ''}`);
     }
+  }
+  const declared = declaredViews(yaml);
+  if (declared.length) {
+    out.push('', `views observe blocks add (${declared.length}); link one like any view, and read #views.<id> for the lines that add it:`);
+    for (const v of declared) out.push(`  ${v.id}  relation  ${v.title}  L${v.from}-${v.to}  observe on ${v.node}`);
   }
 
   const nodes = top.get('nodes', true);
