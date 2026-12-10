@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.107.0](https://github.com/orchard-suite/vantage/compare/v5.106.1...v5.107.0) (2026-12-10)
+
+### Features
+
+* **vantage:** the records and standards room ([20dfd1c](https://github.com/orchard-suite/vantage/commit/20dfd1cf67261b71ff819a7e788f8da333ec985e))
+
 ## [5.106.1](https://github.com/orchard-suite/vantage/compare/v5.106.0...v5.106.1) (2026-12-10)
 
 ### Bug Fixes
