@@ -27,11 +27,11 @@ const page =
   (kind: string, acts: readonly PageActKind[] = READS) =>
   (_view: View, title: string): PageDecl => ({ things: [{ kind, title }], acts });
 
-/** The work list's filters: each menu's choices and the saved views, by their words, to the address each opens. */
+/** The work list's filters: each menu's choices and the views, by their words, to the address each opens. */
 function workFilters(view: ViewOf<'work'>): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const m of view.work.filter.menus) for (const i of m.items) out[`${m.label}: ${i.label}`] = i.href;
-  for (const s of view.work.filter.saved) out[`Saved: ${s.label}`] = s.href;
+  for (const s of [...view.work.views.built, ...view.work.views.saved]) out[`View: ${s.text}`] = s.href;
   if (view.work.filter.clear) out['Clear filters'] = view.work.filter.clear;
   return out;
 }

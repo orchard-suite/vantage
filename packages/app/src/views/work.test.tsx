@@ -35,11 +35,17 @@ function work(o: Partial<WorkModel> = {}): WorkModel {
       action: '/w/shop',
       keep: { tab: 'work', kind: 'SW', view: 'board' },
       query: '',
+      tokens: [],
+      hint: 'Add a filter: size:, holder:, state:',
       menus: [{ label: 'Any owner', items: [{ label: 'Any owner', href: '/w/shop?tab=work&kind=SW', checked: true }] }],
-      saved: [{ label: 'Web work', href: '/w/shop?tab=work&kind=SW&query=saved%3A+web-work' }],
-      folded: true,
     },
-    narrowed: 1,
+    views: {
+      built: [
+        { text: 'Moving now', href: '/w/shop?tab=work&kind=SW&query=class%3A+in-progress', on: false, n: 3 },
+        { text: 'Everything', href: '/w/shop?tab=work&kind=SW', on: true, n: 9 },
+      ],
+      saved: [{ text: 'Web work', href: '/w/shop?tab=work&kind=SW&query=saved%3A+web-work', on: false, shared: true }],
+    },
     pop: { place: 'shop/SW', display: { ...d, source: 'builtin' }, sharedWords: 'board by state' },
     list: { source: source(), display: d },
     bulk: { states: [{ label: 'Doing', value: 'doing' }], labels: [{ label: 'Size', value: 'size' }], numeric: [], hand: { agent: 'agt_1', name: 'runner on box-1' } },
@@ -62,40 +68,69 @@ function draw(m: WorkModel) {
 }
 
 describe('the Work tab', () => {
-  test('wears its facts as chips, the pressed one marked, and the filter folded until Filter opens it', () => {
+  test('wears its facts as chips, the views down the left with their counts, and the filter bar open', () => {
     const { container } = draw(work());
     expect([...container.querySelectorAll('.work-facts .chip')].map((c) => [c.textContent, c.getAttribute('aria-pressed')])).toEqual([
       ['2 overdue', null],
       ['1 backlog', 'true'],
     ]);
     expect(container.querySelector('.facts-sum')?.textContent).toBe('2 overdue, 1 backlog');
-    const bar = container.querySelector('#work-bar') as HTMLElement;
-    expect(bar.hidden).toBe(true);
-    const filter = container.querySelector('[aria-controls="work-bar"]')!;
-    expect(filter.querySelector('.n')?.textContent).toBe('1');
-    fireEvent.click(filter);
-    expect(bar.hidden).toBe(false);
+    expect((container.querySelector('#work-bar') as HTMLElement).hidden).toBe(false);
+    expect((container.querySelector('#wq') as HTMLInputElement).placeholder).toBe('Add a filter: size:, holder:, state:');
+    const views = [...container.querySelectorAll('.wk-views a')].map((a) => [a.textContent, a.getAttribute('aria-current')]);
+    expect(views).toEqual([
+      ['Moving now3', null],
+      ['Everything9', 'page'],
+      ['Web workshared', null],
+    ]);
     expect(container.querySelector('.ls.ls-board')).not.toBeNull();
   });
 
-  test('a query sent from the bar moves to the address that narrows by it, keeping the view', () => {
-    const { container } = draw(work({ filter: { ...work().filter, folded: false } }));
+  test('a query sent from the bar keeps its chips, adds what was typed, and keeps the view', () => {
+    const f = { ...work().filter, query: 'owner: me', tokens: [{ field: 'owner', value: 'me', text: 'owner: me', drop: '/w/shop?tab=work&kind=SW&view=board' }] };
+    const { container } = draw(work({ filter: f }));
+    expect(container.querySelector('.wq-chip')?.textContent).toBe('owner me');
+    expect(container.querySelector('.wq-x')?.getAttribute('href')).toBe('/w/shop?tab=work&kind=SW&view=board');
     const form = container.querySelector('form[aria-label="Filter the items"]')!;
-    fireEvent.change(form.querySelector('input[name=query]')!, { target: { value: 'owner: me' } });
+    fireEvent.change(form.querySelector('input[name=query]')!, { target: { value: 'label: size=L' } });
     fireEvent.submit(form);
     const at = new URL(location.href);
     expect(at.pathname).toBe('/w/shop');
-    expect(Object.fromEntries(at.searchParams)).toEqual({ tab: 'work', kind: 'SW', view: 'board', query: 'owner: me' });
+    expect(Object.fromEntries(at.searchParams)).toEqual({ tab: 'work', kind: 'SW', view: 'board', query: 'owner: me label: size=L' });
   });
 
-  test("the bar's error and its save form show only when the hub sends them", () => {
-    const plain = draw(work({ filter: { ...work().filter, folded: false } })).container;
+  test('a click on a chip takes it back into the input to change it', () => {
+    const f = { ...work().filter, query: 'owner: me', tokens: [{ field: 'owner', value: 'me', text: 'owner: me', drop: '/w/shop?tab=work&kind=SW' }] };
+    const { container } = draw(work({ filter: f }));
+    fireEvent.click(container.querySelector('.wq-t')!);
+    expect(container.querySelector('.wq-chip')).toBeNull();
+    expect((container.querySelector('#wq') as HTMLInputElement).value).toBe('owner: me');
+  });
+
+  test("the bar's error and Save view show only when the hub sends them, and Save view offers the space", () => {
+    const plain = draw(work()).container;
     expect(plain.querySelector('.wq-err')).toBeNull();
-    expect(plain.querySelector('.wq-save')).toBeNull();
+    expect(plain.querySelector('.wk-meta')).toBeNull();
     plain.remove();
-    const { container } = draw(work({ filter: { ...work().filter, folded: false, query: 'colour: red', save: 'colour: red', error: 'colour is not a field a query names' } }));
+    const { container } = draw(work({ filter: { ...work().filter, query: 'colour: red', error: 'colour is not a field a query names' }, views: { ...work().views, save: { query: 'colour: red', space: { slug: 'shop', name: 'Shop' } } } }));
     expect(container.querySelector('.wq-err')?.textContent).toBe('colour is not a field a query names');
-    expect(container.querySelector('.wq-save')).not.toBeNull();
+    const open = [...container.querySelectorAll('.wk-meta button')].find((b) => b.textContent === 'Save view')!;
+    fireEvent.click(open);
+    expect([...container.querySelectorAll('.wk-save option')].map((o) => o.textContent)).toEqual(['Just me', 'Share with Shop']);
+  });
+
+  test('Save view shares the query with the space and opens it', async () => {
+    const calls = wire();
+    const { container } = draw(work({ views: { ...work().views, save: { query: 'label: size=L', space: { slug: 'shop', name: 'Shop' } } } }));
+    fireEvent.click([...container.querySelectorAll('.wk-meta button')].find((b) => b.textContent === 'Save view')!);
+    const form = container.querySelector('form.wk-save')!;
+    fireEvent.change(form.querySelector('input[name=name]')!, { target: { value: 'Big ones' } });
+    fireEvent.change(form.querySelector('select[name=share]')!, { target: { value: 'space' } });
+    fireEvent.submit(form);
+    await settle();
+    const call = calls.find((c) => c.url.includes('/api/v1/queries/'));
+    expect(call?.url).toBe('/api/v1/queries/big-ones');
+    expect(call?.body).toEqual({ name: 'Big ones', query: 'label: size=L', space: 'shop' });
   });
 
   test("the Display popover fixes a board's columns to the lifecycle, and offers Set default only to an author", () => {

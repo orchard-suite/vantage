@@ -81,6 +81,7 @@ export const LIST_CSS = `
 .cell.warn{color:var(--warn-ink)}
 .cell.bad{color:var(--bad-ink)}
 .cell.tag{border:1px solid var(--line);border-radius:var(--r-pill);padding:0 8px;height:22px}
+.cell.late{color:var(--bad-ink);font-weight:var(--w-medium)}
 .cell.bad.tag{background:var(--bad-bg);border-color:var(--bad-line)}
 .cell.warn.tag{background:var(--warn-bg);border-color:var(--warn-line)}
 [data-drag]{cursor:grab}

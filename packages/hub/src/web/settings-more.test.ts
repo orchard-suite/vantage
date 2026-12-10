@@ -41,7 +41,7 @@ describe("Sprout's standing instructions", () => {
     expect((await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada, body: JSON.stringify({ 'sprout.instructions': 'Answer in French.' }) })).status).toBe(200);
     const page = await pageModel(t, '/settings/preferences', ada, 'prefs');
     expect([page.view.sprout, page.view.prefs['sprout.instructions'], page.view.sources['sprout.instructions']]).toEqual([{ max: 4000, deskRead: false, personas: { open: ['default'], org: 'default' } }, 'Answer in French.', 'yours']);
-    expect(page.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'sprout', 'away']);
+    expect(page.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'sprout', 'views', 'away']);
     const org = await pageModel(t, '/settings/preferences?tier=organization', ada, 'prefs');
     expect([org.view.tier, org.view.sprout, org.view.prefs['sprout.instructions']]).toEqual(['organization', undefined, '']);
     expect(org.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys']);
@@ -51,7 +51,7 @@ describe("Sprout's standing instructions", () => {
     const me = await bare.bearer('ada');
     const none = await pageModel(bare, '/settings/preferences', me.headers, 'prefs');
     expect(none.view.sprout).toBeUndefined();
-    expect(none.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'away']);
+    expect(none.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'views', 'away']);
   });
 });
 

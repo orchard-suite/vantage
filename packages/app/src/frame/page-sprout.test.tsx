@@ -42,9 +42,9 @@ describe("a page's declaration", () => {
     expect(declare(as('text', { ref: 'harbor/berths/pages/runbook.md', title: 'Runbook' }), 'Runbook').things[0]?.address).toBe('harbor/berths/pages/runbook.md');
     expect(declare(as('record', { ref: 'HAR-2001', title: 'Berths open at dawn' }), 'x').things[0]).toEqual({ kind: 'record', title: 'Berths open at dawn', address: 'HAR-2001' });
     expect(declare(as('item', { item: { key: 'HAR-12', title: 'Fix the dock lights' } }), 'x').things[0]).toEqual({ kind: 'item', title: 'Fix the dock lights', address: 'HAR-12' });
-    const work = declare(as('work', { head: { slug: 'harbor' }, work: { head: { title: 'Harbor work' }, filter: { menus: [{ label: 'State', items: [{ label: 'Doing', href: '/w/harbor/work?state=doing', checked: false }] }], saved: [], clear: '/w/harbor/work' } } }), 'Harbor work');
+    const work = declare(as('work', { head: { slug: 'harbor' }, work: { head: { title: 'Harbor work' }, filter: { menus: [{ label: 'State', items: [{ label: 'Doing', href: '/w/harbor/work?state=doing', checked: false }] }], clear: '/w/harbor/work' }, views: { built: [{ text: 'Moving now', href: '/w/harbor/work?query=class%3A+in-progress', on: false }], saved: [] } } }), 'Harbor work');
     expect(work.acts).toContain('filter');
-    expect(work.filters).toEqual({ 'State: Doing': '/w/harbor/work?state=doing', 'Clear filters': '/w/harbor/work' });
+    expect(work.filters).toEqual({ 'State: Doing': '/w/harbor/work?state=doing', 'View: Moving now': '/w/harbor/work?query=class%3A+in-progress', 'Clear filters': '/w/harbor/work' });
   });
 
   test('the chat holds no code that names a page', () => {

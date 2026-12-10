@@ -326,6 +326,39 @@ function Sprout({ m, s, max, busy }: { readonly m: Prefs; readonly s: Saver; rea
   );
 }
 
+/** The reader's saved views: each by name, where it shows, and a way to remove it. */
+function Views({ views }: { readonly views: NonNullable<Prefs['views']> }) {
+  const w = useWrite();
+  return (
+    <Sec id="views" title="Saved views" count={views.length} lead="Views you saved from a Work tab. A shared one shows on its space's Work tab for everyone.">
+      <WriteError text={w.error} />
+      {views.length ? (
+        <div className="st-tbl" style={cols('minmax(0,1fr) 200px 90px')}>
+          {views.map((v) => (
+            <div key={v.api} className="st-tr">
+              <div className="st-td">
+                <a className="link" href={v.href}>
+                  {v.name}
+                </a>
+              </div>
+              <div className="st-td" data-l="Shows">
+                {v.where}
+              </div>
+              <div className="st-td end">
+                <button type="button" className="btn ghost sm" disabled={w.busy} onClick={() => void w.run('PUT', v.api, { query: '' })}>
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Note>No saved views. Save one from a Work tab with Save view.</Note>
+      )}
+    </Sec>
+  );
+}
+
 function Away({ m }: { readonly m: Prefs }) {
   const w = useWrite();
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -410,6 +443,7 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
       <Dates m={m} s={s} />
       <Keys m={m} s={s} />
       {m.sprout ? <Sprout key={m.prefs['sprout.instructions']} m={m} s={s} max={m.sprout.max} busy={w.busy} /> : null}
+      {m.views ? <Views views={m.views} /> : null}
       {org ? null : <Away m={m} />}
     </>
   );

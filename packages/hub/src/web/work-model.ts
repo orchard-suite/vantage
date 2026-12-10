@@ -24,7 +24,8 @@ import { allOf, parseQuery } from '../tracking/query.ts';
 import { columnsFor, forecastsFor, runQuery } from '../tracking/query-read.ts';
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { factNamed, factsOf } from '../tracking/facts.ts';
-import { listSaved } from '../tracking/saved-query.ts';
+import { viewsIn } from '../tracking/saved-query.ts';
+import { BUILT_VIEWS } from './work-saved.ts';
 import type { Sort } from '../tracking/query.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
@@ -102,7 +103,7 @@ async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefi
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Readonly<Record<string, string>>, ws: AccessibleWorkspace): Promise<WorkTabModel> {
   const filters = filtersOf(q);
-  const saved = (await listSaved(ctx, p, 20)).queries;
+  const saved = await viewsIn(ctx, p, ws.id);
   const { dept, steer } = await scopesOf(ctx, p.orgId, ws.slug);
   const empty: WorkTabModel = { kinds, place: placeOf(ws.slug, undefined), sharedWords: '', all_items: 0, matched: 0, factCounts: {}, counts: {}, author: ws.role === 'author', filters, saved };
   if (!kinds.length && !dept && !steer) return empty;
@@ -158,6 +159,10 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const factCounts = current ? Object.fromEntries(await Promise.all(facts.map(async (f) => [f, (await find(ctx, p, { kinds: [current.address], fact: f, limit: 1 })).total] as const))) : {};
   const dueCounts = current ? { overdue: (await find(ctx, p, { kinds: [current.address], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.address], due: 'soon', limit: 1 })).total } : undefined;
   const matched = (await read({}, 1)).total;
+  // How many each view the hub keeps holds, in the kind or the space, before the filter in force.
+  const kindWithin: FindQuery = current ? { kinds: [current.address] } : {};
+  const viewCounts: Record<string, number> = { all: allItems };
+  for (const b of BUILT_VIEWS) if (b.count && b.query) viewCounts[b.id] = (await runQuery(ctx, p, allOf(base, b.query), { within: kindWithin, limit: 1 }).catch(() => ({ total: 0 }))).total;
 
   // The rows the display draws.
   const today = dayOf();
@@ -187,7 +192,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     for (const b of below) for (const c of b.rows) if (!have.has(c.key)) { have.add(c.key); rows.push(c); parts.set(c.key, b.parent); }
   }
   const keys = rows.map((r) => r.key);
-  const [cols, forecasts] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'parts', 'waits-on']), forecastsFor(ctx, p, keys)]);
+  const [cols, forecasts] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys)]);
   // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
   const working = new Map<string, NonNullable<ItemRow['working']>>();
   if (rows.some((r) => r.run)) {
@@ -264,6 +269,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(starts ? { starts } : {}),
     filters,
     saved,
+    viewCounts,
     ...(error ? { error } : {}),
   };
 }

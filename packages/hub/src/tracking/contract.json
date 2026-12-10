@@ -47,7 +47,8 @@
     "query": [],
     "body": [
       "name",
-      "query"
+      "query",
+      "space"
     ]
   },
   {

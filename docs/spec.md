@@ -4180,7 +4180,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   link as a column. A saved query has a name, an owner, and a link
   (`/queries/<slug>`, `queries/<slug>` in the text space); anyone in the
   organization opens it as themselves, only its owner changes it, and a
-  roadmap view names it as its items. A query, `|`, and a change is a
+  roadmap view names it as its items. It is its owner's own view, or
+  shared in a space its owner writes (`space:` in its header, VAN-5044),
+  whose Work tab lists it for everyone; Settings lists a person's own.
+  A query, `|`, and a change is a
   command: each change an event through the gate, fifty items a call in
   key order, never a report of done on a kind its proof moves. An agent
   tool refuses an argument it does not take, so a query sent under the

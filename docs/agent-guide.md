@@ -3096,7 +3096,12 @@ the item that replaced it.
   tab has a chip for each. Nobody sets them; move, label, or link
   the item and the fact follows.
 - The Work tab narrows a kind with the item query (see Queries below),
-  typed in its bar, and lists the saved queries as chips. A person who
+  typed in its bar, where each clause stands as a chip a person changes
+  or removes (VAN-5044). Its views sit on its left: Moving now, Next,
+  Mine, and Everything, then the reader's own saved views and the ones
+  shared in the space; the bar saves what is typed as either. Each row
+  sits in one group, says how long since it last moved (late past a
+  week), and a list groups by any of its fields. A person who
   writes the workspace selects many cards and assigns, delegates, moves,
   or labels them at once: each card is its own call through the same
   gate, and a refusal stays with its card.
@@ -3455,8 +3460,10 @@ name; a patch changes it, and an empty query removes it. `queries` lists
 them, yours first. `vantage_read queries/<slug>` is its text and
 `vantage_outline queries/<slug>` its items. Anyone in the organization
 opens it, at `/queries/<slug>` or as `saved: <slug>`, and reads it as
-themselves; only its owner changes it. Over HTTP: `GET /queries`,
-`GET` and `PUT /queries/<slug>`.
+themselves; only its owner changes it. A saved query is its owner's
+own view, or shared in a space they write with `space: <slug>` in its
+header: that space's Work tab then lists it as a view for everyone who
+opens it. Over HTTP: `GET /queries`, `GET` and `PUT /queries/<slug>`.
 
 ```markdown
 ---

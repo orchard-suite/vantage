@@ -137,6 +137,22 @@ describe('Preferences', () => {
     expect(sent[0]).toMatchObject({ url: '/api/v1/me/prefs/look.density', method: 'DELETE' });
   });
 
+  test('lists the reader\'s saved views with where each shows, and Remove sends an empty query', async () => {
+    const sent = wire();
+    const views = [
+      { name: 'Web work', where: 'Shared in Harbor', href: '/queries/web-work', api: '/api/v1/queries/web-work' },
+      { name: 'Big ones', where: 'Yours', href: '/queries/big-ones', api: '/api/v1/queries/big-ones' },
+    ];
+    const c = drawIn(<PrefsView view={view({ views })} />).container;
+    expect([...c.querySelectorAll('#views .st-tr')].map((r) => [r.querySelector('a')?.textContent, r.querySelector('[data-l=Shows]')?.textContent])).toEqual([
+      ['Web work', 'Shared in Harbor'],
+      ['Big ones', 'Yours'],
+    ]);
+    fireEvent.click(c.querySelector('#views .st-tr button')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/queries/web-work', method: 'PUT', body: { query: '' } });
+  });
+
   test('a pick saves to the tier the page edits, and the organization tier has no theme or deputy', async () => {
     const sent = wire();
     const c = drawIn(<PrefsView view={view({ tier: 'organization', admin: true, api: '/api/v1/admin/prefs' })} />).container;

@@ -1,19 +1,19 @@
 /**
- * A space's Work tab (VAN-5017), as work-page.ts lays it out: the work head
- * with the facts as chips, Filter and Display at its right; the filter bar,
- * folded until opened or in force; then the rows in the view the display
- * names, beside the peek, or the roadmap surface for the timeline, the
- * path, and the Lineup. A board wears its shared views above it; picked
- * rows raise the bar of acts on many.
+ * A space's Work tab (VAN-5017, VAN-5044), as work-page.ts lays it out:
+ * the work head with the facts as chips and Display at its right; the
+ * views down the left; the filter bar, its query as chips, and Save view;
+ * then the rows in the view the display names, beside the peek, or the
+ * roadmap surface for the timeline, the path, and the Lineup. A board
+ * wears its shared views above it; picked rows raise the bar of acts on
+ * many.
  */
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WorkView as WorkModel } from '../../../hub/src/web/work-page.ts';
-import { Icon } from '../kit/icon.tsx';
 import { Roadmap } from '../kit/roadmap.tsx';
 import { SpaceAbove } from './space-head.tsx';
 import { WorkHeader } from './work-head.tsx';
-import { BoardBarView, BulkBarView, FilterBarView } from './work-bars.tsx';
+import { BoardBarView, BulkBarView, FilterBarView, SaveView, ViewsAside } from './work-bars.tsx';
 import { DisplayPopover, useRememberBoard, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
 
@@ -100,23 +100,13 @@ export function WorkView({ view: v }: { readonly view: ViewOf<'work'> }) {
 
 function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
   const w = v.work;
-  const [open, setOpen] = useState(!w.filter.folded);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState<string | null>(null);
   const pick = useCallback((key: string, on: boolean) => setPicked((s) => (on ? new Set([...s, key]) : new Set([...s].filter((k) => k !== key)))), []);
   const clear = useCallback(() => setPicked(new Set()), []);
   useRememberView(w.pop, w.remember);
   useRememberBoard(w.pop?.place, w.board?.remember);
-  const actions = (
-    <>
-      <button type="button" className="btn sm" aria-controls="work-bar" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon name="filter" size={14} />
-        Filter
-        {w.narrowed ? <span className="n">{w.narrowed}</span> : null}
-      </button>
-      {w.pop && w.list && !w.lineup ? <DisplayPopover o={w.list.source.options} pop={w.pop} /> : null}
-    </>
-  );
+  const actions = w.pop && w.list && !w.lineup ? <DisplayPopover o={w.list.source.options} pop={w.pop} /> : undefined;
   return (
     <>
       <SpaceAbove h={v.head} />
@@ -126,11 +116,22 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
         </section>
       ) : (
         <WorkHeader h={w.head} facts={w.facts.length ? <Facts w={w} /> : undefined} factWords={w.factWords} actions={actions}>
-          <FilterBarView f={w.filter} open={open} />
-          <p className="ls-say" role="alert" hidden={!said}>
-            {said}
-          </p>
-          <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
+          <div className="wk">
+            <ViewsAside v={w.views} />
+            <div className="wk-main">
+              <FilterBarView key={w.filter.query} f={w.filter} />
+              {w.views.save ? (
+                <div className="wk-meta">
+                  <span className="sp" />
+                  <SaveView key={w.views.save.query} s={w.views.save} />
+                </div>
+              ) : null}
+              <p className="ls-say" role="alert" hidden={!said}>
+                {said}
+              </p>
+              <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
+            </div>
+          </div>
           {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} /> : null}
         </WorkHeader>
       )}

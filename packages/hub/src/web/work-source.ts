@@ -16,6 +16,7 @@ import { itemUrl } from './work-views.ts';
 import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
 import type { Cell, Group, Grouping, ListRow, Mark, Prop, RowSub } from './list/model.ts';
 import { tookText } from '../tracking/runs-text.ts';
+import { dayOf } from '../day.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
@@ -23,6 +24,17 @@ export interface ItemRow extends Row {
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The agent run that works it now, as the Floor reads it: its last step, how long it has run, and what it has cost. */
   readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string };
+}
+
+/** Past this many days in one state an open item reads as late. */
+export const LATE_DAYS = 7;
+
+/** How long since an item last moved, as a dense cell says it: today, 1d, 12d; late past a week while it is open. */
+export function ageCell(moved: string | undefined, cls: Row['class'], today: string): Cell | undefined {
+  if (!moved || !/^\d{4}-\d{2}-\d{2}$/.test(moved)) return undefined;
+  const days = Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${moved}T00:00:00Z`)) / 86_400_000));
+  const late = days > LATE_DAYS && (cls === 'in-progress' || cls === 'not-started');
+  return text(days ? `${days}d` : 'today', { title: `In this state since ${moved}${late ? ', over a week' : ''}`, ...(late ? { tone: 'late' as const } : {}) });
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -58,6 +70,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
     { id: 'parts', text: 'Parts', track: 'minmax(80px,auto)' },
     { id: 'waits', text: 'Blocked', track: 'minmax(110px,auto)' },
     { id: 'updated', text: 'Updated', track: 'minmax(80px,auto)' },
+    { id: 'age', text: 'Since it moved', track: 'minmax(56px,auto)' },
   ];
 }
 
@@ -65,6 +78,13 @@ export function itemProps(k: KindDef | undefined): Prop[] {
 export function itemOrders(k: KindDef | undefined): Choice[] {
   return [...(k ? [{ id: 'rank', text: 'By hand' }] : []), { id: 'updated', text: 'Updated' }, { id: 'created', text: 'Created' }, { id: 'age', text: 'Longest in its state' }, { id: 'forecast', text: 'Forecast' }, { id: 'key', text: 'Key' }];
 }
+
+/** A label's title as a heading says it. */
+const titleOf = (l: { readonly name: string; readonly title?: string | undefined }): string => l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1);
+/** A label's value as a group's id: empty when it has none. */
+const labelText = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
+/** The item a row is part of, from the column the page read; none when it is not part of one. */
+const parentOf = (r: ItemRow): string | undefined => (r.columns?.['parent'] && r.columns['parent'] !== 'none' ? r.columns['parent'] : undefined);
 
 /** Every choice label a drop can set. */
 const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
@@ -88,21 +108,26 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   };
   const classes: Grouping = { id: 'class', text: 'State', groups: CLASSES.map((c) => ({ id: c.id, text: c.text, mark: ring(c.id), ...(c.id === 'parked' ? { folded: true } : {}) })) };
   const labels: Grouping[] = choiceLabels(k).map((l) => ({ id: `l-${l.name}`, text: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), groups: [...l.choices!.map((v) => ({ id: v, text: v.charAt(0).toUpperCase() + v.slice(1), drop: { label: l.name, value: v } })), { id: '', text: `No ${(l.title ?? l.name).toLowerCase()}`, drop: { label: l.name, value: '' } }] }));
+  // Every other label groups by the values the rows hold, and the parent by its key (VAN-5044): any field the list reads groups it.
+  const open: Grouping[] = labelsOf(k)
+    .filter((l) => !(l.type === 'choice' && l.choices?.length) && l.name !== 'due')
+    .map((l) => ({ id: `l-${l.name}`, text: titleOf(l), groups: [...seen((r) => labelText(r.labels[l.name])), { id: '', text: `No ${titleOf(l).toLowerCase()}` }] }));
+  const parents: Grouping = { id: 'parent', text: 'Parent', groups: [...seen((r) => parentOf(r) ?? ''), { id: '', text: 'No parent' }] };
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
-  return [states ?? classes, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Holder', groups: [...holders, nobodyGroup] }, ...labels, ...(k ? [] : [{ id: 'kind', text: 'Kind', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
+  return [states ?? classes, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Holder', groups: [...holders, nobodyGroup] }, ...labels, ...open, parents, ...(k ? [] : [{ id: 'kind', text: 'Kind', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
 /** A pill for an item overdue or due soon; none for one that is neither. */
 export const duePillOf = (r: Pick<Row, 'due'>): Cell | undefined => (r.due?.overdue ? { kind: 'pill', tone: 'bad', text: 'Overdue', title: `Due ${r.due.date}` } : r.due?.soon ? { kind: 'pill', tone: 'warn', text: 'Due soon', title: `Due ${r.due.date}` } : undefined);
 
 /** What the list shows of an item: its mark, key, title, the line under it, and a cell per property. */
-export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly KindRow[] = []): ListRow {
+export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly KindRow[] = [], today: string = dayOf()): ListRow {
   const href = itemUrl(r.workspace, r.key);
   // Across kinds, each row reads its state in its own kind's words.
   const own = k ?? kinds.find((x) => x.address === r.kind)?.definition;
   const stateText = own?.states.find((s) => s.id === r.state)?.text ?? r.state;
   const cols = r.columns ?? {};
-  const parent = cols['parent'] && cols['parent'] !== 'none' ? cols['parent'] : undefined;
+  const parent = parentOf(r);
   const waits = cols['waits-on'] && cols['waits-on'] !== 'none' ? cols['waits-on'].split(', ') : [];
   const holder: Cell = r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : face(r.holders[0]);
   const cells: Record<string, Cell> = {
@@ -117,6 +142,8 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     ...(waits.length ? { waits: { kind: 'waits', keys: waits } } : {}),
     kind: text(r.kindName),
   };
+  const age = ageCell(cols['moved'], r.class, today);
+  if (age) cells['age'] = age;
   const faceOf = (who: string | undefined): Cell => ({ kind: 'face', mark: who ? { kind: 'person', who } : { kind: 'nobody' } });
   const brief: Record<string, Cell> = { holder: r.agent ? { kind: 'face', mark: { kind: 'agent', who: r.agent, live: r.beats === true } } : faceOf(r.holders[0]), owner: faceOf(r.owner) };
   for (const l of labelsOf(k)) {
@@ -125,7 +152,8 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     cells[`l-${l.name}`] = text(String(v), { tone: l.name === 'size' ? 'size' : 'tag', title: `${l.title ?? l.name}: ${String(v)}` });
   }
   const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.kind };
-  for (const l of choiceLabels(k)) groups[`l-${l.name}`] = r.labels[l.name] === undefined || r.labels[l.name] === null ? '' : String(r.labels[l.name]);
+  for (const l of labelsOf(k)) if (l.name !== 'due') groups[`l-${l.name}`] = labelText(r.labels[l.name]);
+  groups['parent'] = parent ?? '';
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017).
   const w = r.working;
   const sub: RowSub | undefined = w ? { kind: 'working', step: w.step ?? 'Working', took: tookText(w.ms), ...(w.spend ? { spend: w.spend } : {}) } : r.run ? { kind: 'run', text: r.run } : r.resume ? { kind: 'text', text: r.resume } : undefined;
@@ -159,12 +187,12 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
     columns: def ? 'state' : 'class',
     fallback: {
       view: views.includes('focus') ? 'focus' : (views[0] ?? 'list'),
-      base: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'holder']), density: 'comfortable' },
+      base: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'holder', 'age']), density: 'comfortable' },
       views: {
         // A roadmap's horizons ride across its lifecycle as swimlanes (VAN-3101).
         board: { group: def ? 'state' : 'class', ...(horizon ? { lanes: 'l-horizon' } : {}) },
-        backlog: { group: horizon ? 'l-horizon' : 'none', order: 'rank', props: base(['l-size', 'l-priority', 'waits']) },
-        table: { order: def ? 'rank' : 'updated', props: base(['state', 'owner', 'holder', 'l-size', 'l-priority', 'l-horizon', 'kind', 'due', 'forecast', 'waits', 'updated']) },
+        backlog: { group: horizon ? 'l-horizon' : 'none', order: 'rank', props: base(['l-size', 'l-priority', 'waits', 'age']) },
+        table: { order: def ? 'rank' : 'updated', props: base(['state', 'owner', 'holder', 'l-size', 'l-priority', 'l-horizon', 'kind', 'due', 'forecast', 'waits', 'updated', 'age']) },
         tree: { props: base(['kind', 'state', 'parts', 'holder', 'forecast']) },
       },
     },
