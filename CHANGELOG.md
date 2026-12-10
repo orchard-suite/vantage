@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.99.4](https://github.com/orchard-suite/vantage/compare/v5.99.3...v5.99.4) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** a base ships on any release ([3f44e1e](https://github.com/orchard-suite/vantage/commit/3f44e1e8b1d45ab8c785c46953ef122ed0e2bcfb))
+* **vantage:** an attached page stays html ([6ffdf46](https://github.com/orchard-suite/vantage/commit/6ffdf468a6694dfb64d8d246b448b82380b8d89e))
+* **vantage:** the life test starts a fresh life ([86e95c5](https://github.com/orchard-suite/vantage/commit/86e95c5604960d407a40a0e47fbf6f629216d767))
+
 ## [5.99.3](https://github.com/orchard-suite/vantage/compare/v5.99.2...v5.99.3) (2026-12-10)
 
 ### Bug Fixes
