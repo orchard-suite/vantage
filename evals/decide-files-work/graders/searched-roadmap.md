@@ -1,6 +1,5 @@
 ---
-type: tool_used
-tool: mcp__plugin_vantage_vantage__vantage_find
-input_match: shop-roadmap
-min: 1
+type: regex
+pattern: '## Call \d+: vantage_(find|outline)\s+Input:\s+\{[^}]*shop-roadmap'
+target: { source: file, path: .hub/calls.md }
 ---

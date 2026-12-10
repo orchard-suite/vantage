@@ -78,6 +78,30 @@ describe('eval hub', () => {
     }
   });
 
+  test("a run's hub is over when its bridge ends the run, or beats and then goes unheard; a run that never beat is kept", async () => {
+    const { t, token } = await seeded(await seedOf('brief-first'));
+    const overs: string[] = [];
+    const serve = (lostAfterMs?: number) => {
+      const served = serveRun(t, { over: (why) => overs.push(`${served.port} ${why}`), ...(lostAfterMs ? { lostAfterMs } : {}) });
+      const post = (path: string) => fetch(`http://127.0.0.1:${served.port}${path}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' });
+      return { served, post };
+    };
+    const ended = serve();
+    const lost = serve(80);
+    const silent = serve(80);
+    try {
+      await ended.post('/api/v1/runs/beat');
+      expect(overs).toEqual([]);
+      await ended.post('/api/v1/runs/end');
+      await lost.post('/api/v1/runs/beat');
+      await Bun.sleep(300);
+      expect(overs.sort()).toEqual([`${ended.served.port} ended`, `${lost.served.port} lost`].sort());
+    } finally {
+      for (const s of [ended, lost, silent]) await s.served.stop(true);
+      await t.ctx.db.close();
+    }
+  });
+
   test("a file a call attaches is kept beside the calls by its name, and the call is kept without its bytes", () => {
     const data = Buffer.from('<h1>Shipped</h1>').toString('base64');
     const kept = attachedIn({ name: 'vantage_item', arguments: { actions: [{ item: 'SHOPW-1', attach: { name: 'out/showcase.html', data } }, { item: 'SHOPW-1', note: 'Made.' }] } });

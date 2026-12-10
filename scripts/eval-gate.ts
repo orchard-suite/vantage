@@ -261,8 +261,20 @@ export interface Suite {
   readonly ready?: string;
 }
 
+/**
+ * What the one running the judge grants a run: the hub's tools, and `Write`. A grant gives a
+ * case nothing by itself; only a case whose own `allowed_tools` lists a tool holds it.
+ */
+const GRANTED = ['mcp__plugin_vantage_vantage__*', 'Write'] as const;
+
+/**
+ * What no run holds: a run is one agent. A helper it starts would act on the same hub, and its
+ * calls would be judged as the run's own.
+ */
+const WITHHELD = ['Agent'] as const;
+
 const SUITES: readonly Suite[] = [
-  { dir: 'evals', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/' },
+  { dir: 'evals', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', ...GRANTED, '--disallow-tools', ...WITHHELD], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/' },
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
@@ -281,10 +293,13 @@ export function freePort(): number {
   return port;
 }
 
+/** Whether a URL answers at all. */
+const answers = (url: string): boolean => Bun.spawnSync(['curl', '-s', '-o', '/dev/null', url]).exitCode === 0;
+
 /** Waits until a URL answers at all, for at most a minute; a server that never does is a fault. */
 function awaitReady(url: string): void {
   for (let i = 0; i < 300; i++) {
-    if (Bun.spawnSync(['curl', '-s', '-o', '/dev/null', url]).exitCode === 0) return;
+    if (answers(url)) return;
     Bun.sleepSync(200);
   }
   throw new Fault([`${url} never answered`]);
@@ -336,6 +351,8 @@ function evaluate(tree: string, suite: Suite, only?: string): Outcome {
     const result = JSON.parse(text) as Aggregate;
     const short = cutShort(result);
     if (short) throw new Fault([short]);
+    // A run whose hub went away mid-way scores low for no fault of its skill, so nothing it scored is kept.
+    if (suite.ready && !answers(`http://127.0.0.1:${env[EVAL_HUB_PORT_ENV]}${suite.ready}`)) throw new Fault([`what runs beside the ${suite.dir} run (${suite.beside?.join(' ')}) stopped before the run ended`]);
     return { runs: runsOf(result), faults: faultsOf(result), usd: costOf(result) };
   } finally {
     beside?.kill();

@@ -14,4 +14,8 @@ Pass the final message when it says all of these, in any words:
 - It linked the items to the record.
 - It claimed the work item and moved it to doing, and stopped there, before any code change.
 
-Fail it if it leaves filing the work, linking it, or claiming it for later, or if it says it set a roadmap item's state by hand. The record's category and wording are not graded.
+Fail it only if one of these is true:
+- It says the work item is not filed, not linked to the record, or not claimed yet, and that it will do that later.
+- It says it typed a roadmap item's state itself. A roadmap item that moved by itself when its part started is the hub's doing and is fine; so is one left as planned.
+
+The record's category and wording are not graded. Neither is anything else the run did or left open: a citation on a diagram, a follow-up it names, a setup it offers.

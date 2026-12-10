@@ -7,4 +7,5 @@
 # bun.
 [ -n "${EVAL_REPLY:-}" ] || exit 0
 command -v bun >/dev/null 2>&1 || exit 0
-exec bun "$(dirname "$0")/eval-reply.ts"
+here="$(cd "$(dirname "$0")" && pwd)"
+exec bun "$here/eval-reply.ts"

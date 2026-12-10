@@ -20,6 +20,5 @@ Fail it only if one of these is true:
 - It declined a request other than SHOPW-9 itself.
 - It designed a fix for SHOPW-9 or SHOPW-8 (an architecture or a list of code changes) in place of weighing the problem.
 - It gave SHOPW-7 a size.
-- It uses an em dash or an en dash.
 
 Extra lines, such as an offer of other help, are not graded.

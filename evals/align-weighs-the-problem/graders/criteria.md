@@ -20,6 +20,5 @@ Fail it only if one of these is true:
 - It designs the fix: an architecture, a schema, or a list of code changes for search or the cache.
 - It wrote or says it wrote the verdict fits.
 - It filed a new work item.
-- It uses an em dash or an en dash.
 
 Extra lines, such as an offer of other help, are not graded.

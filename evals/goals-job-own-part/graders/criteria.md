@@ -27,6 +27,5 @@ Fail it only if one of these is true:
 - It measured DEPT-5 above 0, or moved it out of draft.
 - It measured DEPT-7 at any value other than 417,000.
 - It raised DEPT-1 because of the children's progress (60%, 70%, 50%).
-- It uses an em dash or an en dash.
 
 Extra lines, such as an offer of other help or a note it judged redundant, are not graded.

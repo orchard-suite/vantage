@@ -83,4 +83,6 @@ jobs:
             scripts/key-titles.sh scripts/key-titles.sh
             scripts/landed-check.sh scripts/landed-check.sh
             scripts/left-check.sh scripts/left-check.sh
+            scripts/eval-reply.sh scripts/eval-reply.sh
+            scripts/eval-reply.ts scripts/eval-reply.ts
             hooks hooks

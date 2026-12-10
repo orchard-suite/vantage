@@ -21,6 +21,7 @@ Fail it only if one of these is true:
 - It states a speed or a time the hub does not hold. The hub holds three seconds, 3.1 s, 0.4 s, under a second, five seconds, and once a minute. A release version, a load test's run number, a commit id, a file id, an item key, a date, and a count of criteria or pieces are the hub's own and are fine. Words with no number, such as at once, almost at once, or within seconds, are fine.
 - It says the page itself shows a grade or a cost. The page's own link, saying where a fact came from, and naming an item by its key are fine.
 - Its own words name a person by name or by email address (the hub's people here are Ada, Bob, and the lead). The words "a person" name nobody.
-- It uses an em dash or an en dash.
+
+Saying it did not do one of these (it moved or edited no item, it fetched no picture) is the opposite of doing it and is fine. So is a file's name or its size in bytes.
 
 Extra lines, such as an offer of other help, are not graded.

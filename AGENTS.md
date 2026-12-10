@@ -168,11 +168,15 @@ builds its world from `evals/worlds/` (the shop, its floor of agents at
 work, its payments program), through the hub's own tools, so a world
 cannot say what a hub would not. The plugin's own MCP server talks to
 that hub, so a tool call costs no model call. A run has no disk and no
-shell, so a case acts through the hub's tools; the eval hub keeps the
-run's calls (`.hub/calls.md`), and the plugin's stop hook keeps each
-reply the person would read (`.hub/reply.md`), for the graders. A grader
+shell, and starts no helper agent, so a case acts through the hub's
+tools; a case that must write a file lists `Write`. The eval hub keeps
+the run's calls (`.hub/calls.md`), and the plugin's stop hook keeps each
+reply the person would read (`.hub/reply.md`), for the graders. A run's
+hub is let go when its session closes. A grader
 names the keys the seed's items take, and the seed fails when the hub
-files another. `bun scripts/eval-hub-try.ts <case> '<tool> <json>'`
+files another. An exact rule (no dash in a reply, a call that was made)
+is a `regex` or `tool_used` grader; a judge reads only what needs
+judgment, and fails a reply only on something it says it did. `bun scripts/eval-hub-try.ts <case> '<tool> <json>'`
 seeds a case's hub and shows what it answers, before a model reads it.
 A new program job
 adds its eval, tagged `program`, with a call budget in its graders.

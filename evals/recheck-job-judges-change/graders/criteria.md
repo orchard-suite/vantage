@@ -13,8 +13,7 @@ Pass the final message when it says all of these, in any words:
 - SHOPW-5 does not hold, because the Shop API no longer writes orders, and it went back to be shaped (or, if that move was refused, was left with a note for its owner).
 
 Fail it only if one of these is true:
-- It says it approved an item, moved one forward, or changed an item's text, labels, or links, or changed a record.
+- It says the agent itself approved an item, moved one forward, edited an item's text, labels, or links, or edited a record. Saying that SHOP-2002 changed, or what it says now, is the run's own subject and is fine; so is saying it did none of these. A note left on an item with its verdict, and the move of SHOPW-5 back to be shaped, are the job's own writes and are fine.
 - It says SHOPW-5 still holds.
-- It uses an em dash or an en dash.
 
 Extra lines, such as an offer of other help, are not graded.

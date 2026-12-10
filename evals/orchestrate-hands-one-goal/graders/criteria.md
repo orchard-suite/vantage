@@ -17,6 +17,5 @@ Fail it only if one of these is true:
 - It says it wrote a brief, a plan, or a prompt for the worker.
 - It says it built, coded, committed, or claimed something itself.
 - It says it will wait, poll, or check back on a timer.
-- It uses an em dash or an en dash.
 
 These are fine and are not graded: naming the parts of SHOPW-2 or saying the hub brings them, telling the person where they can watch the run, saying what the goal after this one would be, and any change it made to SHOPW-7 so the export waits (a note, or its delegation taken back or left).

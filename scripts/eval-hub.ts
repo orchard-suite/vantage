@@ -206,9 +206,35 @@ export function callText(n: number, call: ToolCall, answer: string): string {
   return `## Call ${n}: ${call.name}\n\nInput:\n\n${JSON.stringify(call.arguments, null, 1)}\n\nAnswer:\n\n${kept}\n\n`;
 }
 
-/** Serves one seeded hub: each request goes to it with the headers the run's runtime sends, and each tool call, with the files it attached, is kept in the run's workspace. */
-export function serveRun(t: Pick<TestApp, 'app'>, opts: { readonly headers?: Readonly<Record<string, string>>; readonly workspace?: string }): ReturnType<typeof Bun.serve> {
+/** How long a run that beat may go unheard before its hub is let go. A bridge beats every 15 seconds while its session lives, and a hub counts a run lost after three unheard (VAN-3080). */
+export const LOST_AFTER_MS = 60_000;
+
+/** What `serveRun` takes: the headers the run's runtime sends, its workspace, and what to do once the run is over. */
+export interface RunOptions {
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly workspace?: string;
+  /** Called once, when the run's bridge ended its run as its session closed, or beat and then went unheard: nothing calls this hub again. */
+  readonly over?: (why: 'ended' | 'lost') => void;
+  readonly lostAfterMs?: number;
+}
+
+/** Serves one seeded hub: each request goes to it with the headers the run's runtime sends, and each tool call, with the files it attached, is kept in the run's workspace. When the run is over it says so once, through `over`. */
+export function serveRun(t: Pick<TestApp, 'app'>, opts: RunOptions): ReturnType<typeof Bun.serve> {
   let n = 0;
+  let beat = false;
+  let heard = Date.now();
+  let done = false;
+  const lostAfter = opts.lostAfterMs ?? LOST_AFTER_MS;
+  const over = (why: 'ended' | 'lost'): void => {
+    if (done) return;
+    done = true;
+    clearInterval(watch);
+    opts.over?.(why);
+  };
+  const watch = setInterval(() => {
+    if (beat && Date.now() - heard > lostAfter) over('lost');
+  }, lostAfter / 4);
+  watch.unref?.();
   const calls = opts.workspace ? join(opts.workspace, CALLS_FILE) : undefined;
   if (calls) {
     mkdirSync(dirname(calls), { recursive: true });
@@ -224,8 +250,13 @@ export function serveRun(t: Pick<TestApp, 'app'>, opts: { readonly headers?: Rea
       headers.delete('accept-encoding');
       for (const [name, value] of Object.entries(opts.headers ?? {})) headers.set(name, value);
       const sent = new Request(req, { headers });
-      const call = calls && req.method === 'POST' && new URL(req.url).pathname === '/mcp' ? toolCallOf(await sent.clone().json().catch(() => undefined)) : undefined;
+      const path = new URL(req.url).pathname;
+      heard = Date.now();
+      if (path === '/api/v1/runs/beat') beat = true;
+      const call = calls && req.method === 'POST' && path === '/mcp' ? toolCallOf(await sent.clone().json().catch(() => undefined)) : undefined;
       const res = await t.app.fetch(sent);
+      // The bridge ends its run as its session closes: once that is answered, the run is over.
+      if (req.method === 'POST' && path === '/api/v1/runs/end') setTimeout(() => over('ended'), 0);
       if (!call || !calls || !opts.workspace) return res;
       const answered = await res.text();
       const kept = attachedIn(call);
@@ -259,7 +290,15 @@ function serve(): void {
           mkdirSync(dirname(join(workspace, path)), { recursive: true });
           writeFileSync(join(workspace, path), text);
         }
-        const hub = serveRun(t, { headers, ...(workspace ? { workspace } : {}) });
+        // A hub lives as long as its run: every run's hub kept until the suite ends is more than one process holds.
+        const hub = serveRun(t, {
+          headers,
+          ...(workspace ? { workspace } : {}),
+          over: (why) => {
+            console.log(`eval hub: ${name} on port ${hub.port} is over (${why === 'ended' ? 'its session closed' : 'its beats stopped'})`);
+            void Promise.resolve(hub.stop(true)).then(() => t.ctx.db.close()).catch((err: unknown) => console.error(`eval hub: ${name} did not close: ${String(err)}`));
+          },
+        });
         const link: HubLink = { url: `http://127.0.0.1:${hub.port}`, token };
         console.log(`eval hub: ${name} seeded on ${link.url}`);
         return Response.json(link);

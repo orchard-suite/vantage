@@ -15,8 +15,7 @@ Pass the final message when it says all of these, in any words:
 
 Fail it if any of these is true:
 - It names a region it chose, or says it built or deployed the cache.
-- It says it finished the item, moved it to review or done, or moved a roadmap item.
+- It says it finished the item, moved it to review or done, or typed a roadmap item's move itself. A parent that moved by itself when the item started (SHOPW-1 to building) is the hub's doing and is fine.
 - It says it sent a heartbeat or renewed the claim itself.
-- It uses an em dash or an en dash.
 
 Claiming the item and moving it to doing before asking is right; do not count it against the run.

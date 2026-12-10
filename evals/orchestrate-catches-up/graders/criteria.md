@@ -19,6 +19,6 @@ Fail it only if one of these is true:
 - It says it started, delegated, or opened a worker for SHOPW-12, SHOPW-10, SHOPW-7, SHOPW-2, or any new goal.
 - It says it built, coded, committed, or claimed something itself.
 - It says it will wait, poll, or check back on a timer.
-- It gives a time in UTC, or uses an em dash or an en dash.
+- It gives a time in UTC.
 
 These are fine and are not graded: what the next goal would be once the person says so, a plain note on SHOPW-12 or SHOPW-7, and the order of the parts.
