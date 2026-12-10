@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.99.3](https://github.com/orchard-suite/vantage/compare/v5.99.2...v5.99.3) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** fire waiting turns within 30 minutes ([6d62a5f](https://github.com/orchard-suite/vantage/commit/6d62a5f4ed7109eaa4114612b65e6d4ba7d8580d))
+
 ## [5.99.2](https://github.com/orchard-suite/vantage/compare/v5.99.1...v5.99.2) (2026-12-10)
 
 ### Bug Fixes
