@@ -28,6 +28,18 @@ export const stepPartSql = (parentSql: string): string =>
 /** SQL for whether the catalog run an `item_links` row (aliased `l`) names has not ended, as the hub last read it (ORC-1019). */
 export const RUN_NOT_ENDED = `(l.target like 'run:%' and not exists (select 1 from catalog_runs cr where cr.run_id = split_part(l.target, '#', 2) and cr.ended_at is not null and cr.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
 
+/** SQL for whether the record an `item_links` row (aliased `l`) names is still proposed: a ruling ends the wait, however it went (VAN-3156). */
+export const RECORD_UNRULED = `(l.target like 'record:%' and exists (select 1 from decisions d where d.id = substr(l.target, 8) and d.status = 'proposed'))`;
+
+/**
+ * SQL for whether what an `item_links` row (aliased `l`) names is still open: an item not done or parked, a ticket not closed, a
+ * catalog run not ended, or a record not ruled. Every reader of an open wait composes this one rule (VAN-3156).
+ */
+export const OPEN_WAIT = `((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or ${RECORD_UNRULED} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))`;
+
+/** SQL for what an `item_links` row (aliased `l`) waits on, in the words people use: an item's key, a record's citation, or the ticket or run as linked. */
+export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), l.target)`;
+
 /** SQL for whether the ticket an `item_links` row (aliased `l`) names is one its connector last reported it cannot read. */
 export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@${UNREADABLE_TICKET_FACT}=') > 0)`;
 

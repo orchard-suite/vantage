@@ -94,7 +94,7 @@ export function planAfter(plan: Plan, changes: readonly Resolved[]): Plan {
   };
   for (const r of changes) {
     const c = r.change;
-    if (c.do === 'create' && r.kind) items.push({ id: `new:${c.id}`, key: `${c.id} (new)`, kind: r.kind.address, owner: null, class: 'not-started', waits: [], tickets: [], parts: [] });
+    if (c.do === 'create' && r.kind) items.push({ id: `new:${c.id}`, key: `${c.id} (new)`, kind: r.kind.address, owner: null, class: 'not-started', waits: [], outside: [], parts: [] });
     const s = r.target?.item;
     if (!s) continue;
     if (closes(c)) {

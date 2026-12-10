@@ -6,7 +6,7 @@ import { criticalPath, simulate, type PlanItem } from './simulate.ts';
 const group = (samples: number[], done = samples.length): Group => ({ done, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b), sized: [...samples].sort((a, b) => a - b).map((cycle) => ({ cycle })) });
 const sizedGroup = (sized: { cycle: number; size: string; weight: number }[]): Group => ({ ...group(sized.map((s) => s.cycle)), sized: [...sized].sort((a, b) => a.cycle - b.cycle) });
 const flowOf = (all: number[], owners: Record<string, number[]> = {}, days = 90): Flow => ({ from: '', to: '', days, weeks: 12, all: group(all), kind: new Map(), owner: new Map(Object.entries(owners).map(([k, v]) => [k, group(v, 90)])), agent: new Map() });
-const item = (id: string, x: Partial<PlanItem> = {}): PlanItem => ({ id, key: id.toUpperCase(), kind: 'SW', owner: null, class: 'not-started', waits: [], tickets: [], parts: [], ...x });
+const item = (id: string, x: Partial<PlanItem> = {}): PlanItem => ({ id, key: id.toUpperCase(), kind: 'SW', owner: null, class: 'not-started', waits: [], outside: [], parts: [], ...x });
 const TODAY = '2026-12-01';
 // Five days every time, and a lane per owner wide enough that nothing queues unless a test says so.
 const FIVE = flowOf([5, 5, 5, 5, 5]);
@@ -20,8 +20,8 @@ describe('forecasts', () => {
     expect(chained.items['b']).toMatchObject({ p50: '2026-12-11', waits: ['A'] });
     expect(chained.items['c']!.p85).toBe('2026-12-16');
     // A wait on something no longer open, or on an outside ticket, holds nothing back; the ticket is named.
-    const done = simulate({ today: TODAY, items: [item('b', { waits: ['gone'], tickets: ['ticket:jira#OPS-1'] })], milestones: [] }, FIVE, { capacity: wide });
-    expect(done.items['b']).toMatchObject({ p50: '2026-12-06', tickets: ['ticket:jira#OPS-1'], waits: [] });
+    const done = simulate({ today: TODAY, items: [item('b', { waits: ['gone'], outside: ['OPS-1'] })], milestones: [] }, FIVE, { capacity: wide });
+    expect(done.items['b']).toMatchObject({ p50: '2026-12-06', outside: ['OPS-1'], waits: [] });
   });
 
   test('an item that waits on the day it starts begins that day, and the items after it move out with it (VAN-3140)', () => {
