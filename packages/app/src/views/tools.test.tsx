@@ -1,18 +1,17 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
-import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { ToolsPage } from '../../../hub/src/web/tools.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { AdminToolsView } from './tools.tsx';
+import { ToolsBody } from './tools.tsx';
 
 withDom();
 withWire();
 
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 
-const view = (o: Partial<ViewOf<'admin-tools'>> = {}): ViewOf<'admin-tools'> => ({
-  kind: 'admin-tools',
+const view = (o: Partial<ToolsPage> = {}): ToolsPage => ({
   summary: '1 of 2 personal templates on for everyone; 0 of 1 workspace install on.',
   notes: [],
   personal: [
@@ -37,7 +36,7 @@ describe("Sprout's tools, for an admin", () => {
     const sent = wire();
     const q = asking([false, true]);
     try {
-      const c = drawIn(<AdminToolsView view={view()} />).container;
+      const c = drawIn(<ToolsBody m={view()} />).container;
       const [mail, files] = [...c.querySelectorAll('#personal .st-tr')];
       expect(texts(mail!, '.st-who > small')).toEqual(['The catalog offers version 3.', 'Never turned on.']);
       fireEvent.click(mail!.querySelector('[role=switch]')!);
@@ -60,7 +59,7 @@ describe("Sprout's tools, for an admin", () => {
     const q = asking([true]);
     try {
       const gone = { template: 'notes', title: 'Notes', lines: ['The catalog offers no version of it now.', 'Never turned on.'], on: false, offers: null, behind: false };
-      const c = drawIn(<AdminToolsView view={view({ personal: [...view().personal, gone] })} />).container;
+      const c = drawIn(<ToolsBody m={view({ personal: [...view().personal, gone] })} />).container;
       const [mail, files, notes] = [...c.querySelectorAll('#personal .st-tr')];
       expect(texts(mail!, 'button.btn')).toEqual([]);
       fireEvent.click([...files!.querySelectorAll('button.btn')].find((b) => b.textContent === 'Turn on version 5')!);
@@ -76,7 +75,7 @@ describe("Sprout's tools, for an admin", () => {
     const sent = wire();
     const q = asking([true]);
     try {
-      const c = drawIn(<AdminToolsView view={view()} />).container;
+      const c = drawIn(<ToolsBody m={view()} />).container;
       const form = c.querySelector('#workspaces form') as HTMLFormElement;
       fireEvent.change(form.querySelector('[name=workspace]')!, { target: { value: 'quay' } });
       fireEvent.submit(form);
@@ -97,7 +96,7 @@ describe("Sprout's tools, for an admin", () => {
 
   test('says why nothing is held yet, and what is missing', () => {
     const { offer: _, ...bare } = view({ notes: ["This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here."], personal: [], installs: [] });
-    const c = drawIn(<AdminToolsView view={bare} />).container;
+    const c = drawIn(<ToolsBody m={bare} />).container;
     expect(texts(c, '.st-note')).toEqual(["This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here.", 'The catalog offers no personal template.', 'No workspace template is installed.', 'The catalog offers no workspace template to install.']);
   });
 });

@@ -42,6 +42,8 @@ import { grantsThing } from '../analytics/grants.ts';
 import { governanceThing } from '../governance/text.ts';
 import { favoritesThing } from '../favorites/text.ts';
 import { loadBudgetsThing, loadThing } from '../load/text.ts';
+import { hubSettingsThing } from '../hub-settings-text.ts';
+import { hubThing } from '../web/hub-text.ts';
 import { conflictsThing, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsThing } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -230,6 +232,10 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await loadThing(ctx, p, a.hours)), kind: 'markdown' };
     case 'load-budgets':
       return { ...(await loadBudgetsThing(ctx, p)), kind: 'yaml' };
+    case 'hub':
+      return { ...(await hubThing(ctx, p)), kind: 'markdown' };
+    case 'hub-settings':
+      return { ...(await hubSettingsThing(ctx, p)), kind: 'yaml' };
     case 'timesheet': {
       const t = await timesheetThing(ctx, p, a.period, a.person);
       return { address: t.address, version: t.version, text: t.text, kind: 'yaml', link: timesheetLink(ctx, t.period, a.person) };

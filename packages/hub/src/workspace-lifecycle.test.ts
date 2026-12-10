@@ -166,7 +166,7 @@ describe('what else an archived workspace holds (VAN-3077)', () => {
       record: !(await hub.attempt('vantage_read', { addresses: ['OLDR-2001#decision'] })).isError,
       request: (await ask()).status,
       push: (await t.json('/api/v1/connector/old-push/batches', { method: 'POST', headers: await t.connector('old-client'), body: JSON.stringify({ entities: [] }) })).status,
-      scheduled: (await scheduledPublications(t.ctx.db, false)).some((r) => r.id === 'old-pub'),
+      scheduled: (await scheduledPublications(t.ctx.db)).some((r) => r.id === 'old-pub'),
     });
     expect(await reach()).toEqual({ record: true, request: 201, push: 202, scheduled: true });
     await t.json(`/api/v1/workspaces/${ws.slug}/archive`, { method: 'POST', headers: owner.headers });

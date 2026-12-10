@@ -1,6 +1,6 @@
 /** The move from a prefix for each kind to a code for each space (VAN-3144): a dry run, the pass, and its check. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { pageModel, testApp, type TestApp } from '../testing.ts';
 import type { Db } from '../db/db.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
@@ -129,5 +129,19 @@ describe("the move to a space's key code", () => {
     const shop = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
     expect(await rekeySpace(t.ctx, shop)).toBeUndefined();
     expect((await keys()).slice(0, 4)).toEqual(['PLAN-1 Open the shop', 'SW-1 Stock the shelves', 'SW-2 Price the stock', 'SW-3 Paint the sign']);
+  });
+
+  test('the Keys and secrets room lists each space still to move with what it will touch, and moves them from there', async () => {
+    const { t, ada, keys } = await world();
+    const r = (await pageModel(t, '/admin/keys?tab=rekey', ada.headers, 'admin-keys')).view.rekey!;
+    expect([r.pending, r.say]).toEqual([2, "2 spaces still keep the old keys. Moving gives each item its space's code; every old key still finds its item."]);
+    expect(r.spaces.map((x) => [x.workspace, x.line, x.sample])).toEqual([
+      ['ada', '2 items move to ADA, 0 keep their keys; TD retires', ['TD-1 becomes ADA-1', 'TD-2 becomes ADA-2']],
+      ['shop', '1 item moves to SW, 3 keep their keys; PLAN retires', ['PLAN-1 becomes SW-4']],
+    ]);
+    expect((await t.json('/api/v1/admin/rekey', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ dryRun: false }) })).body).toEqual({ dryRun: false, queued: 2 });
+    await createWorker(t.ctx).drain();
+    expect((await keys()).at(-1)).toBe('ADA-2 Sort the mail');
+    expect((await pageModel(t, '/admin/keys?tab=rekey', ada.headers, 'admin-keys')).view.rekey!.pending).toBe(0);
   });
 });

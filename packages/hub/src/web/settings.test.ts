@@ -13,32 +13,32 @@ const page = async (t: Awaited<ReturnType<typeof testApp>>, path: string, header
 };
 
 describe('settings', () => {
-  test('every settings and admin page answers under the one nav', async () => {
+  test('every settings page answers under the one nav, and every admin room under the rooms', async () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
-    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin', '/admin/people', '/admin/workspaces', '/admin/access', '/admin/governance', '/admin/revisions', '/admin/spend', '/admin/flows', '/admin/settings']) {
+    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin/people-and-agents', '/admin/keys', '/admin/workspaces', '/admin/organization', '/admin/money', '/admin/connectors', '/admin/settings']) {
       const r = await page(t, path, { ...me.headers, [PAGE_HEADER]: '1' });
       expect(r.status, path).toBe(200);
       if (r.html.startsWith('{')) {
         // A page the app draws carries the nav in its model.
         const nav = (JSON.parse(r.html) as PageModel).settings;
-        expect([path, nav?.admin, nav?.spaces.map((s) => s.slug)]).toEqual([path, true, ['beacon']]);
+        expect([path, path.startsWith('/admin') ? 'admin' in (nav?.on ?? {}) : nav?.spaces.map((s) => s.slug)]).toEqual([path, path.startsWith('/admin') ? true : ['beacon']]);
         continue;
       }
       expect(r.html, path).toContain('<nav class="st-nav" aria-label="Settings">');
       expect(r.html, path).toContain('Spaces you own');
-      expect(r.html, path).toContain('href="/admin/spend"');
+      expect(r.html, path).toContain('href="/admin/money"');
     }
   });
 
-  test('a person who is not an admin sees no Admin in the nav and is refused its pages', async () => {
+  test('a person who is not an admin is refused the rooms and the Control room', async () => {
     const t = await testApp();
     await t.bearer('ada', { admin: true });
     const me = await t.bearer('sam');
-    const home = await pageModel(t, '/settings', me.headers, 'settings-home');
-    expect([home.view.admin, home.settings?.admin]).toEqual([false, false]);
-    expect((await page(t, '/admin/spend', me.headers)).status).toBe(403);
+    expect((await page(t, '/admin/money', me.headers)).status).toBe(403);
+    expect((await page(t, '/hub', me.headers)).status).toBe(403);
+    expect((await page(t, '/admin', me.headers)).status).toBe(403);
   });
 
   test('old addresses redirect: the account, the console search, and the workspace tabs that are settings now', async () => {
@@ -46,8 +46,10 @@ describe('settings', () => {
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
     expect((await page(t, '/account', me.headers)).location).toBe('/settings/tokens');
-    // Governance is its own screen now (VAN-3091), no longer a way into the admin page.
-    expect((await page(t, '/governance', me.headers)).status).toBe(200);
+    // Governance and Access are the Organization room's tabs now.
+    expect((await page(t, '/governance', me.headers)).location).toBe('/admin/organization?tab=rules');
+    expect((await page(t, '/admin/governance', me.headers)).location).toBe('/admin/organization?tab=approvals');
+    expect((await page(t, '/admin/access?person=u1', me.headers)).location).toBe('/admin/organization?tab=access&person=u1');
     expect((await page(t, '/admin?q=bea', me.headers)).location).toBe('/admin/workspaces?q=bea');
     for (const [tab, at] of [['members', 'sp-members'], ['connectors', 'sp-connectors'], ['publications', 'sp-pubs'], ['settings', 'sp-general'], ['activity', 'sp-activity']]) {
       const r = await page(t, `/w/beacon?tab=${tab}`, me.headers);
@@ -81,7 +83,7 @@ describe('settings', () => {
     await t.json(`/api/v1/items/${item.key}/hold`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k2' }, body: JSON.stringify({ claim: 60 }) });
     await t.json(`/api/v1/items/${item.key}/release`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k3' }, body: JSON.stringify({ run: { summary: 'Done.', proof: [], cost: { amount: 2.5, currency: 'USD' } } }) });
     await putBudget(t.ctx.db, me.principal.orgId, { subject: { agent: agent.id }, measure: 'money', amount: 20, currency: 'USD', span: 'month', setBy: me.principal.userId });
-    const spend = (await pageModel(t, '/admin/spend', me.headers, 'admin-spend')).view;
+    const spend = (await pageModel(t, '/admin/money', me.headers, 'admin-money')).view.spend;
     expect(spend.byAgent[0]).toMatchObject({ name: 'beacon on laptop', spent: '$2.50', budgets: [{ text: 'Budget 20 USD this month, and 2.50 USD is used', reached: false }] });
     expect(spend.bySpace.map((l) => [l.name, l.spent])).toEqual([['Beacon', '$2.50']]);
   });

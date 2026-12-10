@@ -13,6 +13,9 @@ import { usd } from '../revise/prices.ts';
 import { addMonths, monthKey, parseMonth } from '../day.ts';
 import { plural } from './library.ts';
 import { tokens } from './admin-revisions.ts';
+import { sproutForm, type SproutForm } from './sprout-form.ts';
+import { SPROUT_TABS, sproutHref, type SproutTab } from './sprout-paths.ts';
+import type { ToolsPage } from './tools.ts';
 
 /** A fact in a line: what it is, what it says, and a note under it. */
 export interface SproutFact {
@@ -72,8 +75,29 @@ export interface PersonaRowModel {
   readonly history: readonly LayerHistoryRow[];
 }
 
+/** One layer of the instructions every conversation follows, top to bottom (VAN-5048 point 4). */
+export interface StackLayer {
+  readonly id: string;
+  readonly title: string;
+  /** Who writes it, and how it goes live. */
+  readonly who: string;
+  /** Its live version and when, or that it has none. */
+  readonly version: string;
+  /** What its check said, or why it has none. */
+  readonly check: string;
+  readonly tone: 'good' | 'bad' | 'info' | '';
+  /** Where it is edited. */
+  readonly href?: string;
+}
+
 export interface AdminSproutModel {
+  readonly tab: SproutTab;
+  readonly tabs: readonly { readonly id: SproutTab; readonly label: string; readonly href: string; readonly current: boolean }[];
   readonly intro: string;
+  readonly form: SproutForm;
+  readonly stack: readonly StackLayer[];
+  /** Sprout's tools: each personal template's switch for everyone, and the workspace templates; read on the tools tab only. */
+  readonly toolsPage?: ToolsPage;
   readonly runs: readonly SproutFact[];
   readonly powers: { readonly has: readonly string[]; readonly lacks: readonly string[] };
   /** The estate's settings: skills' sources, the web and its lists, limits, and how long conversations are kept. */
@@ -207,10 +231,35 @@ function measures(d: SproutAdminData): AdminSproutModel['measures'] {
   });
 }
 
-export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer: SproutText, now = Date.now()): AdminSproutModel {
+const TAB_WORDS: Readonly<Record<SproutTab, string>> = { overview: 'Overview', settings: 'Settings', instructions: 'Instructions', personas: 'Personas', tools: 'Tools and skills', use: 'Use' };
+
+/** The layers top to bottom: Sprout's own rules, the organization's, each persona, each workspace's, and each person's own. */
+function stackOf(d: SproutAdminData, history: (v: SproutAdminData['layers']['estate']) => LayerHistoryRow[]): StackLayer[] {
+  const liveOf = (rows: LayerHistoryRow[]) => rows.find((h) => h.live);
+  const waiting = (rows: LayerHistoryRow[]) => rows.find((h) => h.state === 'checking');
+  const checked = (rows: LayerHistoryRow[]): Pick<StackLayer, 'version' | 'check' | 'tone'> => {
+    const on = liveOf(rows);
+    const next = waiting(rows);
+    const failed = rows[0]?.state === 'failed' ? rows[0] : undefined;
+    return {
+      version: on ? `Version ${on.version}, live since ${on.at}` : 'No text yet',
+      check: next ? `Version ${next.version} waits for its check` : failed ? `Version ${failed.version} failed its check: ${failed.said}` : on?.said || (on ? 'Live' : 'Nothing to check'),
+      tone: failed ? 'bad' : next ? 'info' : on ? 'good' : '',
+    };
+  };
+  return [
+    { id: 'kernel', title: "Sprout's own rules", who: 'Ship with Vantage; nobody edits them here', version: 'This hub’s release', check: 'Checked before each release', tone: 'good' },
+    { id: 'estate', title: "The organization's", who: 'An admin writes it; a new version goes live when Sprout’s evals pass', ...checked(history(d.layers.estate)), href: sproutHref('instructions') },
+    ...d.personas.rows.map((p) => ({ id: `persona-${p.name}`, title: `Persona: ${p.name}${p.name === d.personas.default ? ' (the default)' : ''}`, who: `${p.on ? 'On' : 'Off'}, for ${p.teams.length ? p.teams.join(', ') : 'everyone'}; checked as the organization's is`, ...checked(history(p.versions)), href: sproutHref('personas') })),
+    ...d.layers.workspaces.map((w) => ({ id: `ws-${w.slug}`, title: `Workspace: ${w.name}`, who: 'Its owner writes it; it is live as saved', version: `Version ${w.version}, ${day(w.at)}`, check: 'No check: a workspace’s words reach only its own conversations', tone: 'info' as const, href: `/w/${w.slug}` })),
+    { id: 'person', title: "Each person's own", who: 'Each person writes theirs in their settings', version: 'Read at the start of each of their conversations', check: 'No check: their words reach only them', tone: '' },
+  ];
+}
+
+export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer: SproutText, tab: SproutTab = 'overview', toolsPage?: ToolsPage, now = Date.now()): AdminSproutModel {
   const month = parseMonth(d.month)!;
   const next = addMonths(month, 1);
-  const link = (m: Date): string => `/admin/sprout?month=${monthKey(m)}`;
+  const link = (m: Date): string => sproutHref('use', monthKey(m));
   const total = d.days.reduce((s, x) => s + x.usd, 0);
   const turns = d.days.reduce((s, x) => s + x.turns, 0);
   const dayMax = Math.max(0.01, ...d.days.map((x) => x.usd));
@@ -220,6 +269,11 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
   const history = (versions: SproutAdminData['layers']['estate']): LayerHistoryRow[] => versions.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.state === 'live', said: l.said }));
   const teamName = new Map(d.personas.teams.map((t) => [t.slug, t.name]));
   return {
+    tab,
+    tabs: SPROUT_TABS.map((id) => ({ id, label: TAB_WORDS[id], href: sproutHref(id), current: id === tab })),
+    form: sproutForm(settings, { refused: d.web.refused, personas: d.personas.rows.map((p) => p.name), teams: d.personas.teams, chiefs: d.skills.chiefs }),
+    stack: stackOf(d, history),
+    ...(toolsPage ? { toolsPage } : {}),
     intro: 'Sprout is the agent inside the hub. Everything here is counts and settings: no number reads a conversation. Each change below is saved as text, the same text an agent reads and writes at its address, and goes in the audit log with what it was before.',
     runs: runsOn(d),
     powers: powers(d),
@@ -254,7 +308,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
       csv: `/api/v1/admin/sprout-use.csv?month=${d.month}`,
       total: `${usd(total)} for ${plural(turns, 'turn')} in ${monthName(d.month)}. Conversations are kept ${plural(d.keepDays, 'day')} untouched.`,
       days: d.days.map((x) => ({ label: x.day.slice(8), pct: pct(x.usd, dayMax), title: `${x.day}: ${usd(x.usd)}, ${plural(x.turns, 'turn')}` })),
-      months: d.months.map((x) => ({ label: monthName(x.month, true), pct: pct(x.usd, monthMax), title: `${monthName(x.month)}: ${usd(x.usd)}, ${plural(x.turns, 'turn')}`, current: x.month === d.month, href: `/admin/sprout?month=${x.month}` })),
+      months: d.months.map((x) => ({ label: monthName(x.month, true), pct: pct(x.usd, monthMax), title: `${monthName(x.month)}: ${usd(x.usd)}, ${plural(x.turns, 'turn')}`, current: x.month === d.month, href: sproutHref('use', x.month) })),
       byPerson: rows(d.byPerson, total),
       byWorkspace: rows(d.byWorkspace, total),
       byModel: rows(d.byModel, total),

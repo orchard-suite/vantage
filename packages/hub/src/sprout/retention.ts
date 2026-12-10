@@ -2,7 +2,7 @@
 import type { AppContext } from '../context.ts';
 import { orgSetting } from '../org-settings.ts';
 import { forgetAttachments } from './attachments.ts';
-import { deleteOlderThan } from './store.ts';
+import { countOlderThan, deleteOlderThan } from './store.ts';
 import { recordsSettings } from './records.ts';
 
 /** The org setting an admin keeps it under. */
@@ -21,4 +21,10 @@ export async function sweepConversations(ctx: Pick<AppContext, 'db' | 'blob'>, o
   const gone = await deleteOlderThan(ctx.db, orgId, await retentionDays(ctx, orgId), { floorDays: r.floor_days, holds: r.holds });
   await forgetAttachments(ctx.blob, gone);
   return gone.length;
+}
+
+/** How many conversations the next sweep would delete. */
+export async function conversationsPast(ctx: Pick<AppContext, 'db'>, orgId: string): Promise<number> {
+  const r = await recordsSettings(ctx.db, orgId);
+  return countOlderThan(ctx.db, orgId, await retentionDays(ctx, orgId), { floorDays: r.floor_days, holds: r.holds });
 }

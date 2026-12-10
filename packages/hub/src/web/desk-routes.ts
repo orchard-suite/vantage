@@ -28,6 +28,7 @@ import { personNotifications, type NotificationRow } from '../notify/notify.ts';
 import { floorGroups, floorRuns } from '../floor/read.ts';
 import { forWhom, noticeParts, spoken } from './marks.ts';
 import { loadText } from '../people/load.ts';
+import { adminAsks } from '../desk/admin-asks.ts';
 import { stageView } from './desk-stage.ts';
 import { INBOX_TABS, INBOX_VIEWS, rowsOf, type DeskModel, type InboxTab, type InboxView, type Told } from './desk-model.ts';
 import type { StageAt } from './desk-stage-model.ts';
@@ -111,17 +112,18 @@ export function inboxAsk(c: Context<HubEnv>, workspaces: readonly AccessibleWork
 
 /** The Desk, or undefined on a first run: nothing waits, no agent works, and the reader has no document yet. */
 export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskModel | undefined> {
-  const { desk, mine } = await deskOf(ctx, p, namesOf(i.workspaces, p.userId));
-  if (!desk.rows.length && !desk.mentioned.length && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && i.documents.every((d) => d.form === 'kind')) return undefined;
+  const [{ desk, mine }, admin] = await Promise.all([deskOf(ctx, p, namesOf(i.workspaces, p.userId)), adminAsks(ctx, p)]);
+  if (!admin?.length && !desk.rows.length && !desk.mentioned.length && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && i.documents.every((d) => d.form === 'kind')) return undefined;
   // A job's notice opens its delivery, which Updates holds.
   const named = tabOf(i.tab ?? (i.part ? 'updates' : undefined));
-  const tab = named.tab;
+  // Only an admin has the Admin lane; anyone else who asks for it reads their asks.
+  const tab = named.tab === 'admin' && !admin ? 'needs' : named.tab;
   const lane = named.lane ?? (tab === 'needs' ? LANES.find((l) => l !== 'check' && l === i.lane) : undefined);
   const list = rowsOf(desk, tab, lane);
   // An open row that left the queue still asks for its stage, which says it no longer waits.
   const asked = i.open ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
   // Updates and Snoozed open no card of their own: what happened shows until the reader opens a mention.
-  const row = asked ?? (i.open || tab === 'updates' || tab === 'snoozed' ? undefined : list[0]);
+  const row = asked ?? (i.open || tab === 'updates' || tab === 'snoozed' || tab === 'admin' ? undefined : list[0]);
   const among = asked?.plain ? rowsOf(desk, 'updates') : asked ? rowsOf(desk, asked.lane === 'check' ? 'upkeep' : 'needs') : list;
   const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row, i.workspaces), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
   const delivered = await deliveriesOf(ctx, p, jobRuns);
@@ -134,6 +136,7 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     ...(lane ? { lane } : {}),
     view: INBOX_VIEWS.find((v) => v === i.asView) ?? i.view,
     upkeep: upkeepBatches(desk.rows),
+    ...(admin ? { admin } : {}),
     ahead: aheadOf(desk, mine),
     ...(row ? { open: row.id } : {}),
     stage,

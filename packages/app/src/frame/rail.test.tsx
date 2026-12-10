@@ -34,7 +34,8 @@ describe('the rail', () => {
     expect(railOf({ kind: 'library' }, false)).toBe('library');
     expect(railOf({ kind: 'workspace', slug: 'harbor' }, false)).toBeUndefined();
     expect(railOf({ kind: 'account' }, false)).toBe('settings');
-    expect(railOf({ kind: 'admin' }, false)).toBe('settings');
+    expect(railOf({ kind: 'hub' }, false)).toBe('hub');
+    expect(railOf({ kind: 'admin' }, false)).toBe('hub');
     expect(railOf({ kind: 'other' }, false, '/sprout')).toBe('sprout');
     expect(railOf({ kind: 'other' }, false, '/sprout/cnv_1')).toBe('sprout');
     expect(railOf({ kind: 'other' }, false, '/sprouts')).toBeUndefined();
@@ -54,6 +55,15 @@ describe('the rail', () => {
     expect(busy.querySelector('[data-rail=agents] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
     expect(busy.querySelector('[data-rail=inbox] .rb-badge')?.getAttribute('aria-label')).toBe('4 wait on you');
   });
+
+  test('Hub sits after Sprout for an admin or an org reader, and for nobody else', () => {
+    const places = (hub: boolean): string[] => {
+      const frame = testFrame({ user: { ...testFrame().user, hub } });
+      return [...drawIn(<Rail frame={frame} on={undefined} sprout={SPROUT} />, frame).container.querySelectorAll('[data-rail]')].map((e) => e.getAttribute('data-rail')!);
+    };
+    expect(places(true)).toEqual(['today', 'inbox', 'mine', 'programs', 'agents', 'library', 'sprout', 'hub', 'settings']);
+    expect(places(false)).not.toContain('hub');
+  });
 });
 
 describe("the reader's menu", () => {
@@ -68,7 +78,7 @@ describe("the reader's menu", () => {
     expect(links).toContain('/settings');
     expect(links).toContain('/settings/tokens');
     expect(links).toContain('/auth/logout');
-    expect(links).not.toContain('/admin');
+    expect(links).not.toContain('/hub');
     expect(menu.querySelector('.release')?.textContent).toBe('Vantage 9.9.9');
     fireEvent.click([...menu.querySelectorAll('.theme-pick button')].find((b) => b.getAttribute('title') === 'Always dark')!);
     await settle();
@@ -76,13 +86,13 @@ describe("the reader's menu", () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  test('an admin also reaches Admin and view as', () => {
-    const frame = testFrame({ user: { ...testFrame().user, admin: true } });
+  test('an admin also reaches the Control room and view as', () => {
+    const frame = testFrame({ user: { ...testFrame().user, admin: true, hub: true } });
     const c = drawIn(<Rail frame={frame} on={undefined} sprout={SPROUT} />, frame).container;
     fireEvent.click(c.querySelector('.me-menu > button')!);
     const links = [...c.querySelectorAll('.me-pop a[role=menuitem]')].map((x) => x.getAttribute('href'));
-    expect(links).toContain('/admin');
-    expect(links).toContain('/admin/access');
+    expect(links).toContain('/hub');
+    expect(links).toContain('/admin/organization?tab=access');
   });
 });
 
@@ -110,7 +120,7 @@ describe('viewing as someone', () => {
 
 describe('the phone bar', () => {
   test('holds Today, Inbox, My work, Programs, Sprout, and More, the same on every page', () => {
-    const { container } = drawIn(<TabBar on="today" badges={{ inbox: 3, agents: 0 }} sprout={SPROUT} creates onPanel={() => undefined} onCreate={() => undefined} />);
+    const { container } = drawIn(<TabBar on="today" badges={{ inbox: 3, agents: 0 }} sprout={SPROUT} hub={false} creates onPanel={() => undefined} onCreate={() => undefined} />);
     const bar = container.querySelector('nav.tabbar')!;
     expect([...bar.querySelectorAll(':scope > a > span:not(.rb-badge), :scope > a > .lbl, .tb-more > button > span:not(.rb-badge)')].map((s) => s.textContent)).toEqual(['Today', 'Inbox', 'My work', 'Programs', 'Sprout', 'More']);
     expect(bar.querySelector('a[href="/"]')?.getAttribute('aria-current')).toBe('page');
@@ -119,7 +129,7 @@ describe('the phone bar', () => {
 
   test('More opens Agents, Library, and Settings, then the Spaces sheet and New, and is lit on its own places', () => {
     const asked: string[] = [];
-    const { container, getByText } = drawIn(<TabBar on="library" badges={{ inbox: 0, agents: 2 }} sprout={SPROUT} creates onPanel={() => void asked.push('panel')} onCreate={() => void asked.push('create')} />);
+    const { container, getByText } = drawIn(<TabBar on="library" badges={{ inbox: 0, agents: 2 }} sprout={SPROUT} hub={false} creates onPanel={() => void asked.push('panel')} onCreate={() => void asked.push('create')} />);
     const more = container.querySelector('.tb-more > button')!;
     expect(more.getAttribute('aria-current')).toBe('page');
     expect(more.querySelector('.rb-badge')?.textContent).toBe('2');
@@ -132,7 +142,15 @@ describe('the phone bar', () => {
     fireEvent.click(more);
     fireEvent.click(getByText('New'));
     expect(asked).toEqual(['panel', 'create']);
-    const today = drawIn(<TabBar on="today" badges={{ inbox: 0, agents: 0 }} sprout={SPROUT} creates={false} onPanel={() => undefined} onCreate={() => undefined} />).container;
+    const today = drawIn(<TabBar on="today" badges={{ inbox: 0, agents: 0 }} sprout={SPROUT} hub={false} creates={false} onPanel={() => undefined} onCreate={() => undefined} />).container;
     expect(today.querySelector('.tb-more > button')?.getAttribute('aria-current')).toBeNull();
+  });
+  test("More holds Hub on a phone for those who open it, and is lit in the Control room and its rooms", () => {
+    const { container } = drawIn(<TabBar on="hub" badges={{ inbox: 0, agents: 0 }} sprout={SPROUT} hub creates={false} onPanel={() => undefined} onCreate={() => undefined} />);
+    const more = container.querySelector('.tb-more > button')!;
+    expect(more.getAttribute('aria-current')).toBe('page');
+    fireEvent.click(more);
+    expect([...container.querySelectorAll('.tb-sheet [role=menuitem]')].map((e) => e.textContent)).toEqual(['Agents', 'Library', 'Hub', 'Settings', 'Spaces']);
+    expect(container.querySelector('.tb-sheet a[href="/hub"]')?.getAttribute('aria-current')).toBe('page');
   });
 });

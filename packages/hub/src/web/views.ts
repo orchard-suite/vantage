@@ -28,23 +28,27 @@ import type { StyleBuilderModel } from './style-builder.ts';
 import type { TimeModel } from './time-model.ts';
 import type { AdminJobsPage, JobsPage, SpaceJobsPage } from './jobs.ts';
 import type { ShowcasePage, ShowcasesPage } from './showcases-page.ts';
-import type { ToolsPage } from './tools.ts';
 import type { FilesView, FileView } from './files-routes.ts';
 import type { SettingsHomeModel } from './settings-model.ts';
 import type { PrefsModel } from './settings-prefs.ts';
 import type { NotifyModel } from './settings-notify.ts';
 import type { TokensModel } from './settings-tokens.ts';
 import type { SpaceSettingsModel } from './space-settings.ts';
-import type { AdminFlowsModel, AdminHubModel, AdminPeopleModel, AdminWorkspacesModel } from './admin.ts';
-import type { AdminOverviewModel } from './admin-overview.ts';
+import type { AdminWorkspacesModel } from './admin.ts';
+import type { AdminHubModel } from './hub-settings-room.ts';
+import type { ConnectorsModel } from './connectors-room.ts';
+import type { PeopleModel } from './people-room.ts';
+import type { KeysModel } from './keys-room.ts';
+import type { LifecycleModel } from './lifecycle-room.ts';
+import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminPersonModel } from './admin-person.ts';
 import type { AdminSpendModel } from './admin-spend.ts';
-import type { AdminLoadModel } from './admin-load.ts';
-import type { Writing } from '../writing/settings.ts';
-import type { AdminGovernanceModel } from './admin-governance.ts';
-import type { AdminAccessModel } from './admin-access.ts';
+import type { MoneyModel } from './money.ts';
+import type { HealthRoomModel } from './admin-load.ts';
+import type { OrgModel } from './organization.ts';
 import type { AdminRevisionsModel } from './admin-revisions.ts';
+import type { ChangesModel } from './changes-shape.ts';
 import type { AdminSproutModel } from './admin-sprout.ts';
 import type { SproutRecordsView } from '../sprout/record-routes.ts';
 import type { RecordsView } from './records-page.ts';
@@ -54,7 +58,6 @@ import type { NewView } from './new-page.ts';
 import type { StandardView } from './standard-page.ts';
 import type { ExceptionView } from './exception-page.ts';
 import type { FrontView, LibraryView } from './standards-library-page.ts';
-import type { GovModel } from './governance-page.ts';
 import type { ConflictPage } from './conflict-page.ts';
 import type { FlowView, NewKindView } from './flow-page.ts';
 import type { ImportView } from './import-page.ts';
@@ -93,25 +96,24 @@ export type View =
   | ({ readonly kind: 'showcases' } & ShowcasesPage)
   | ({ readonly kind: 'showcase' } & ShowcasePage)
   | ({ readonly kind: 'admin-jobs' } & AdminJobsPage)
-  | ({ readonly kind: 'admin-tools' } & ToolsPage)
   | ({ readonly kind: 'settings-home' } & SettingsHomeModel)
   | ({ readonly kind: 'prefs' } & PrefsModel)
   | ({ readonly kind: 'notify' } & NotifyModel)
   | ({ readonly kind: 'tokens' } & TokensModel)
   | ({ readonly kind: 'space-settings' } & SpaceSettingsModel)
-  | ({ readonly kind: 'admin-overview' } & AdminOverviewModel)
+  | ({ readonly kind: 'hub' } & HubMapModel)
   | ({ readonly kind: 'admin-workspaces' } & AdminWorkspacesModel)
-  | ({ readonly kind: 'admin-people' } & AdminPeopleModel)
-  | ({ readonly kind: 'admin-flows' } & AdminFlowsModel)
+  | ({ readonly kind: 'admin-people' } & PeopleModel)
+  | ({ readonly kind: 'admin-keys' } & KeysModel)
+  | ({ readonly kind: 'admin-connectors' } & ConnectorsModel)
+  | ({ readonly kind: 'admin-data' } & LifecycleModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
-  | ({ readonly kind: 'admin-spend' } & AdminSpendModel)
-  | ({ readonly kind: 'admin-load' } & AdminLoadModel)
-  | { readonly kind: 'admin-writing'; readonly writing: Writing; readonly custom: boolean }
+  | { readonly kind: 'admin-money'; readonly money: MoneyModel; readonly spend: AdminSpendModel; readonly use: AdminRevisionsModel }
+  | ({ readonly kind: 'admin-health' } & HealthRoomModel)
   | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
-  | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
-  | ({ readonly kind: 'admin-access' } & AdminAccessModel)
-  | ({ readonly kind: 'admin-revisions' } & AdminRevisionsModel)
+  | ({ readonly kind: 'admin-organization' } & OrgModel)
+  | ({ readonly kind: 'admin-changes' } & ChangesModel)
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)
   | ({ readonly kind: 'record' } & RecordView)
@@ -121,7 +123,6 @@ export type View =
   | ({ readonly kind: 'exception' } & ExceptionView)
   | ({ readonly kind: 'standards' } & LibraryView)
   | ({ readonly kind: 'scope-front' } & FrontView)
-  | ({ readonly kind: 'governance' } & GovModel)
   | ({ readonly kind: 'conflict' } & ConflictPage)
   | ({ readonly kind: 'flow' } & FlowView)
   | ({ readonly kind: 'new-kind' } & NewKindView)

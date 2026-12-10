@@ -107,7 +107,7 @@ export function wroteAt(position: number): void {
  * (or `agent-of:<user id>` for an agent that names none), `token:<id>` for
  * an automation token, `client:<id>` for a connector's own client,
  * `pool:<id>` for the connector pool, `module:<id>` for a module's app, or
- * `anonymous`. The Load page turns each into a name a person reads.
+ * `anonymous`. The Health room turns each into a name a person reads.
  */
 export function callerOf(p: Principal | undefined): string {
   if (!p) return 'anonymous';

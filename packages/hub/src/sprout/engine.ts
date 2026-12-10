@@ -45,6 +45,7 @@ import { claimTurn, endTurnMark, tellWaiting } from './slots.ts';
 import { conversationById, dropWaiting, releaseLease, renewLeases, SPROUT_WORK_CHANNEL } from './store.ts';
 import { transcriptStore } from './transcripts.ts';
 import { startSeat } from './seats.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 /** Tokens a conversation reaches before it is compacted (VAN-5042 point 8). */
 export const COMPACT_AT = 333_000;
@@ -177,8 +178,9 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
           // A turn never spends more than its person, or the organization, has left.
           const room = left(a);
           // A turn sent to the background takes its card's budget in place of every turn's own (ORC-0071 point 6).
-          const cap = card ? card.usd : ctx.config.SPROUT_TURN_USD;
-          return { steps: card ? card.steps : ctx.config.SPROUT_TURN_STEPS, ...(room < cap ? { usd: room, from: 'allowance' as const } : { usd: cap, from: 'cost' as const }) };
+          const caps = await hubPolicy(ctx, row.org_id);
+          const cap = card ? card.usd : caps.SPROUT_TURN_USD;
+          return { steps: card ? card.steps : caps.SPROUT_TURN_STEPS, ...(room < cap ? { usd: room, from: 'allowance' as const } : { usd: cap, from: 'cost' as const }) };
         },
         closed,
         ended,

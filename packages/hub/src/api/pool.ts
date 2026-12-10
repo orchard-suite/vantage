@@ -28,7 +28,7 @@ import { noteProcess } from '../load/measure.ts';
 export const LEASE_WAIT_MAX_SECONDS = 25;
 
 const Worker = z.string().trim().min(1).max(120);
-/** How the pool process is, which it sends with each lease and renewal for the Load page (VAN-3107). */
+/** How the pool process is, which it sends with each lease and renewal for the Health room (VAN-3107). */
 const Sample = z.object({ rss: z.number().nonnegative(), cpuMs: z.number().nonnegative(), limit: z.number().positive().optional() }).strict();
 const SAMPLE_DOC = 'how the pool process is: rss bytes, cpuMs since its last sample, and its container memory limit';
 
@@ -86,7 +86,7 @@ export function poolRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
       ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job, lane: 'pool' });
       if (job) {
         const source = await sourceById(ctx.db, String(job.payload['sourceId'] ?? ''));
-        const refused = source ? runRefusal(source, ctx) : 'the connector is gone';
+        const refused = source ? await runRefusal(source, ctx) : 'the connector is gone';
         if (!source || refused) {
           await finish(ctx.db, job, [line('info', 'not run', { reason: refused })]);
           log.info('pool.run.dropped', { jobId: job.id, connectorId: job.payload['sourceId'], reason: refused });

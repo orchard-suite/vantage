@@ -8,12 +8,13 @@
  */
 import type { Desk, DeskRow } from '../desk/queue.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
+import type { AdminAsk } from '../desk/admin-asks.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { Lane } from '../desk/words.ts';
 import type { StageAt } from './desk-stage-model.ts';
 
-/** The Inbox's tabs (VAN-5044 point 2): the asks, upkeep, news, and what is snoozed. */
-export const INBOX_TABS = ['needs', 'upkeep', 'updates', 'snoozed'] as const;
+/** The Inbox's tabs (VAN-5044 point 2): the asks, an admin's own (VAN-5048 point 5), upkeep, news, and what is snoozed. */
+export const INBOX_TABS = ['needs', 'admin', 'upkeep', 'updates', 'snoozed'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /** How the Inbox shows, kept for each person (`inbox.view`): the list beside the card, the card alone, or the list alone. */
@@ -38,7 +39,7 @@ export function deskHref(tab: InboxTab, open?: string, o: { readonly lane?: Lane
 export function rowsOf(desk: Desk, tab: InboxTab, lane?: Lane): readonly DeskRow[] {
   if (tab === 'upkeep') return desk.rows.filter((r) => r.lane === 'check');
   if (tab === 'updates') return desk.mentioned;
-  if (tab === 'snoozed') return [];
+  if (tab === 'snoozed' || tab === 'admin') return [];
   return desk.rows.filter((r) => r.lane !== 'check' && (!lane || r.lane === lane));
 }
 
@@ -210,6 +211,8 @@ export interface DeskModel {
   readonly view: InboxView;
   /** Upkeep as batches, each cleared by one act (VAN-5044 point 3). */
   readonly upkeep: readonly UpkeepBatch[];
+  /** What waits on an admin, worst first, for an admin alone (VAN-5048 point 5). */
+  readonly admin?: readonly AdminAsk[];
   /** What is ahead, one quiet line above the list. */
   readonly ahead: readonly AheadFact[];
   /** The open row's id. */

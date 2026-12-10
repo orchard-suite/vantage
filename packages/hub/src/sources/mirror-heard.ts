@@ -61,7 +61,7 @@ export async function hearTickets(ctx: AppContext, orgId: string, site: string, 
     );
     tickets += named.length;
     const s = await sourceById(ctx.db, m.source_id);
-    const refused = s ? runRefusal(s, ctx) : 'its connector is gone';
+    const refused = s ? await runRefusal(s, ctx) : 'its connector is gone';
     if (s && refused === undefined) await queueConnectorRun(ctx, s, { trigger: 'event', who: 'event' });
     else ctx.log.info('mirror.heard.waits', { workspaceId: m.workspace_id, reason: refused });
   }

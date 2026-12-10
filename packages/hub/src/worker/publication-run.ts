@@ -27,6 +27,7 @@ import { notifyBundle } from '../bundles/notify.ts';
 import type { Producer, Stamp } from '@vantage/publish';
 import { secretResolver } from '../secrets.ts';
 import type { JobLog, JobRow } from './jobs.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 export interface PublicationOutcome {
   readonly publicationId: string;
@@ -44,7 +45,7 @@ export async function runPublicationJob(ctx: AppContext, job: JobRow, jlog: JobL
   if (!pub) throw new Error(`publication ${publicationId} not found`);
   const act = siteActOf(job.payload['act']);
   // A steward takes a site down, or a thing off it, even while an admin has it stopped; nothing new goes out.
-  const blocked = act === 'pull' || act === 'dark' ? undefined : blockedReason(pub, ctx.config.PUBLICATION_APPROVAL);
+  const blocked = act === 'pull' || act === 'dark' ? undefined : blockedReason(pub, (await hubPolicy(ctx, pub.org_id)).PUBLICATION_APPROVAL);
   if (blocked) {
     ctx.log.warn('publication.blocked', { publicationId: pub.id, approval: pub.approval, trigger });
     throw new Error(blocked);

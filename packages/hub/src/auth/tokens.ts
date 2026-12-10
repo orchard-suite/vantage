@@ -6,6 +6,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { newToken, randomId, sha256 } from '../crypto.ts';
 import type { TokenKind, TokenScope } from './principal.ts';
+import { defaultEnd } from './token-ends.ts';
 
 export interface TokenRow {
   readonly id: string;
@@ -30,6 +31,7 @@ export interface NewToken {
   readonly kind: TokenKind;
   readonly scope?: TokenScope;
   readonly name: string;
+  /** When it ends; null for never, and absent for the hub's default end (auth/token-ends.ts). */
   readonly expiresAt?: Date | null;
   readonly grantId?: string;
   readonly agentId?: string | null;
@@ -40,6 +42,7 @@ const PREFIX: Record<TokenKind, string> = { personal: 'vpt', automation: 'vat' }
 export async function createToken(db: Db, t: NewToken): Promise<{ row: TokenRow; plaintext: string }> {
   const plaintext = newToken(PREFIX[t.kind]);
   const id = randomId();
+  const expiresAt = t.expiresAt !== undefined ? t.expiresAt : t.grantId ? null : await defaultEnd(db, t.orgId);
   await db.query('insert into tokens (id, org_id, user_id, hash, kind, scope, name, expires_at, grant_id, agent_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
     id,
     t.orgId,
@@ -48,7 +51,7 @@ export async function createToken(db: Db, t: NewToken): Promise<{ row: TokenRow;
     t.kind,
     JSON.stringify(t.scope ?? {}),
     t.name,
-    t.expiresAt ?? null,
+    expiresAt,
     t.grantId ?? null,
     t.agentId ?? null,
   ]);

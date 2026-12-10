@@ -23,13 +23,15 @@ import { badRequest } from '../http.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
 export const LOAD_WINDOWS = { '24h': 24, '7d': 168, '30d': 720 } as const;
 export type LoadHours = (typeof LOAD_WINDOWS)[keyof typeof LOAD_WINDOWS];
 export const LOAD_BUDGETS = 'load/budgets';
+/** The hub's own settings: approvals, keeping, and Sprout's caps (guide#hub-settings). */
+export const HUB_SETTINGS = 'hub/settings';
 export const loadAddress = (h: LoadHours | undefined): string => (h && h !== 24 ? `load/${Object.entries(LOAD_WINDOWS).find(([, n]) => n === h)![0]}` : 'load');
 import { JOURNAL, requireDay } from '../journal/day.ts';
 
@@ -92,6 +94,9 @@ export type Address =
   | { readonly kind: 'load'; readonly hours?: LoadHours; readonly part?: string }
   /** The load budgets (VAN-3107): calls, changes, and items, each by name with warn and limit. */
   | { readonly kind: 'load-budgets'; readonly part?: string }
+  /** The Control room (VAN-5048): the hub as a map, its needs, and the week's changes by people; admins and org readers. */
+  | { readonly kind: 'hub'; readonly part?: string }
+  | { readonly kind: 'hub-settings'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
   /** A timesheet (VAN-3095): `timesheet` the caller's week now, `timesheet/<YYYY-MM-DD>` the week holding a day, `timesheet/<YYYY-MM>` a month; `/<person>` after it reads another person's, for whoever may. */
@@ -168,6 +173,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
   if (head === 'time') return { kind: 'time', ...withPart };
   if (head === 'load') return { kind: 'load', ...withPart };
+  if (head === HUB_SETTINGS) return { kind: 'hub-settings', ...withPart };
+  if (head === 'hub') return { kind: 'hub', ...withPart };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
   if (head.startsWith('load/')) {
     const hours = LOAD_WINDOWS[head.slice('load/'.length) as keyof typeof LOAD_WINDOWS];
@@ -309,6 +316,10 @@ export function thingAddress(a: Address): string {
       return loadAddress(a.hours);
     case 'load-budgets':
       return LOAD_BUDGETS;
+    case 'hub':
+      return 'hub';
+    case 'hub-settings':
+      return HUB_SETTINGS;
     case 'timesheet':
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
     case 'glossary':

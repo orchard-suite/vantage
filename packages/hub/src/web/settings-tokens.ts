@@ -35,7 +35,7 @@ export interface TokensModel {
 }
 
 /** What an automation token reaches, in a few words (VAN-2014). */
-function reachOf(s: TokenScope): string {
+export function reachOf(s: TokenScope): string {
   const where = s.reach === 'estate' ? 'The whole organization' : s.reach === 'installs' ? 'Where its job is installed' : s.reach === 'maker' ? 'Every workspace' : s.workspaceIds ? plural(s.workspaceIds.length, 'workspace') : 'One workspace';
   return `${where}, ${s.role === 'author' ? 'author' : 'viewer'}`;
 }

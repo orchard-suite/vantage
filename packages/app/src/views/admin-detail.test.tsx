@@ -121,7 +121,7 @@ describe('one person in the admin console', () => {
 
   test('draws their rights, what they can open, View as, and the reach link', () => {
     const c = drawIn(<AdminPerson view={person()} />).container;
-    expect(c.querySelector('.phead .psub a')?.getAttribute('href')).toBe('/admin/access?person=u2');
+    expect(c.querySelector('.phead .psub a')?.getAttribute('href')).toBe('/admin/organization?tab=access&person=u2');
     expect(c.querySelector('.phead form')).not.toBeNull();
     expect(c.querySelector('#s-member')?.parentElement?.querySelector('.pill.info')?.textContent).toBe('Author');
     expect(c.querySelector('.m-cols')?.getAttribute('href')).toBe('/admin/w/harbor');

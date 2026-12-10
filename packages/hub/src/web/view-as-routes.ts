@@ -6,6 +6,7 @@
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
+import { orgHref } from './organization-paths.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, notFound, unauthorized } from '../http.ts';
 import { safeReturn } from '../auth/oidc.ts';
@@ -55,7 +56,7 @@ export function viewAsRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!real) throw unauthorized();
     const f = await fields(c);
     ctx.log.info('view_as.end', { requestId: c.get('requestId'), userId: real.userId });
-    const headers = new Headers({ location: back(c, ctx.config.PUBLIC_URL, f['back'], '/admin/access') });
+    const headers = new Headers({ location: back(c, ctx.config.PUBLIC_URL, f['back'], orgHref({ tab: 'access' })) });
     headers.append('set-cookie', clearViewAs(secure));
     return new Response(null, { status: 303, headers });
   });

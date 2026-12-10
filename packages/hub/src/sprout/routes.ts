@@ -41,6 +41,7 @@ import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
 import { putSecret } from '../secrets.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 /** Events one read of the history sends at most before it reads again. */
 const PAGE = 500;
@@ -290,7 +291,8 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     switch (s.type) {
       case 'send': {
         if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
-        if (s.background && (s.background.usd > ctx.config.SPROUT_BACKGROUND_USD || s.background.steps > ctx.config.SPROUT_BACKGROUND_STEPS)) throw new HttpError(400, `a turn in the background may cost up to ${usd(ctx.config.SPROUT_BACKGROUND_USD)} and take up to ${ctx.config.SPROUT_BACKGROUND_STEPS} steps`);
+        const caps = await hubPolicy(ctx, o.orgId);
+        if (s.background && (s.background.usd > caps.SPROUT_BACKGROUND_USD || s.background.steps > caps.SPROUT_BACKGROUND_STEPS)) throw new HttpError(400, `a turn in the background may cost up to ${usd(caps.SPROUT_BACKGROUND_USD)} and take up to ${caps.SPROUT_BACKGROUND_STEPS} steps`);
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
         // A zone the hub does not know is left out, never a reason to refuse the message.
         const id = await enqueue(ctx.db, row.id, s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, background: s.background });

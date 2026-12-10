@@ -26,6 +26,9 @@ import { forbidden, notFound, unauthorized } from './http.ts';
 import { liveWorkspace } from './in-service.ts';
 import { auditRow } from './audit.ts';
 import { randomId } from './crypto.ts';
+
+/** Whether a reader opens the Control room (VAN-5048): an org admin, who acts, or an org reader, who reads. */
+export const opensHub = (p: Pick<Principal, 'admin' | 'reader'>): boolean => p.admin || p.reader === true;
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
 import { jobFence } from './jobs/fence.ts';
 

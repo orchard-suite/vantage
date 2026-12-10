@@ -86,6 +86,16 @@ export async function revokeAgent(db: Db, orgId: string, id: string, userId: str
   });
 }
 
+/** Gives an agent a name people read; its person or an admin (`userId` null). The name it was made with is gone. */
+export async function renameAgent(db: Db, orgId: string, id: string, name: string, userId: string | null): Promise<AgentRow | undefined> {
+  const clear = clean(name, 120);
+  if (!clear) return undefined;
+  const rows = userId === null
+    ? await db.query<{ id: string }>('update agents set name = $3 where org_id = $1 and id = $2 and revoked_at is null returning id', [orgId, id, clear])
+    : await db.query<{ id: string }>('update agents set name = $3 where org_id = $1 and id = $2 and user_id = $4 and revoked_at is null returning id', [orgId, id, clear, userId]);
+  return rows.length ? agentById(db, id) : undefined;
+}
+
 /** Each agent's label by id, for history and cards. */
 export async function agentLabels(db: Db, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];

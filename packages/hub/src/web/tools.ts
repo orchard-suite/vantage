@@ -1,5 +1,5 @@
 /**
- * Sprout's tools, at /admin/tools (ORC-0067): the outside tools Sprout
+ * Sprout's tools, the tools tab of the Sprout room (ORC-0067, VAN-5048): the outside tools Sprout
  * holds for a person, which the runtime serves at its gate. A personal
  * template (a person's mail, calendar, files) has one switch for the
  * whole organization, at one version. A workspace template (a system a

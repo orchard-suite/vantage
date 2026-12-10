@@ -94,11 +94,11 @@ export async function workspaceSources(ctx: Pick<AppContext, 'db' | 'connectors'
   const docs = await ctx.db.query<{ bind_sources: string[] | null }>('select bind_sources from documents where workspace_id = $1', [ws.id]);
   const pending = await pendingRuns(ctx.db, sources.map((s) => s.id));
   const read = await deploymentsBySource(ctx.db, ws.org_id);
-  return sources.map((source) => {
+  return Promise.all(sources.map(async (source) => {
     const p = pending.get(source.id);
-    const refused = runRefusal(source, ctx);
+    const refused = await runRefusal(source, ctx);
     return { source, bound: docs.filter((d) => (d.bind_sources ?? []).includes(source.slug)).length, next: nextRunAt(source, now), ...(p ? { pending: p } : {}), ...(refused ? { runRefused: refused } : {}), ...(read.get(source.id) ? { deployments: read.get(source.id)! } : {}) };
-  });
+  }));
 }
 
 export async function workspacePublications(db: Db, ws: AccessibleWorkspace): Promise<WorkspacePublication[]> {

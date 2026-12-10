@@ -194,7 +194,7 @@ describe('job queue', () => {
     expect(await ctx.db.query('select id from jobs where id = $1', [id])).toEqual([]);
     expect(await ctx.db.query('select id, state from job_history where id = $1', [id])).toEqual([{ id, state: 'done' }]);
     expect((await jobById(ctx.db, id))?.state).toBe('done');
-    // The Load page's recent jobs read live and finished jobs alike, each with its log.
+    // The Health room's recent jobs read live and finished jobs alike, each with its log.
     expect((await listJobs(ctx.db, ORG)).find((j) => j.id === id)).toMatchObject({ state: 'done', log: [{ message: 'replaced render files removed' }] });
 
     const heard: string[] = [];

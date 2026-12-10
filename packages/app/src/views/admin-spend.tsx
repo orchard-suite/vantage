@@ -1,21 +1,20 @@
 /**
- * Agent spend and Model use in the admin console. Spend shows what agent
- * runs cost month by month, one month by agent, by space, and by person,
- * and the limits an admin keeps. Model use shows what the hub's model cost
- * month by month against its cap, each person's use, and the limits, each
- * a form that calls the admin API.
+ * Agent spend and Model use, two parts of the Money room. Spend shows what
+ * agent runs cost month by month, one month by agent, by space, and by
+ * person, and the limits an admin keeps. Model use shows what the hub's
+ * model cost month by month against its cap, each person's use, and the
+ * limits, each a form that calls the admin API.
  */
 import { useState, type ReactNode } from 'react';
-import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { SpendRow } from '../../../hub/src/web/admin-spend.ts';
-import type { UseRow } from '../../../hub/src/web/admin-revisions.ts';
-import { AgentFace, PageHeader, PersonFace, SpaceTile } from '../kit/marks.tsx';
+import type { AdminSpendModel, SpendRow } from '../../../hub/src/web/admin-spend.ts';
+import type { AdminRevisionsModel, UseRow } from '../../../hub/src/web/admin-revisions.ts';
+import { AgentFace, PersonFace, SpaceTile } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { CallForm, useCall } from '../kit/settings.tsx';
 import { nameOf } from '../lib/people.ts';
 import { cols, Named, Pills } from '../kit/admin.tsx';
 
-type Spend = ViewOf<'admin-spend'>;
+type Spend = AdminSpendModel;
 
 function SpendTable({ title, head, rows, none, face, named }: { readonly title: string; readonly head: string; readonly rows: readonly SpendRow[]; readonly none: string; readonly face: (r: SpendRow) => ReactNode; readonly named?: boolean }) {
   return (
@@ -128,21 +127,17 @@ function Limits({ m }: { readonly m: Spend }) {
   );
 }
 
-export function AdminSpend({ view: m }: { readonly view: Spend }) {
-  const range = <Segmented label="Range" options={[6, 12].map((n) => ({ label: `${n} months`, href: `?months=${n}`, pressed: m.range === n }))} />;
+/** Agent spend: what agents' work cost, as each agent reported it when it ended. */
+export function SpendPart({ m }: { readonly m: Spend }) {
+  const range = <Segmented label="Range" options={[6, 12].map((n) => ({ label: `${n} months`, href: `?months=${n}#spend`, pressed: m.range === n }))} />;
   return (
-    <div className="adm">
-      <PageHeader
-        tile={{ form: 'icon', icon: 'coin' }}
-        title="Agent spend"
-        sub={[
-          'What agents\' work cost, as each agent reported it when it ended.',
-          <a key="r" className="link" href="/admin/revisions">
-            The hub model's own use
-          </a>,
-        ]}
-        actions={range}
-      />
+    <section className="st-sec st-anchor mn-part" id="spend" aria-labelledby="h-spend">
+      <div className="st-h">
+        <h2 id="h-spend">Agent spend</h2>
+        <span className="sp" />
+        {range}
+        <p>What agents' work cost, as each agent reported it when it ended.</p>
+      </div>
       <div className="st-panel">
         <h3>
           By month<small>{m.months.total}</small>
@@ -174,11 +169,11 @@ export function AdminSpend({ view: m }: { readonly view: Spend }) {
       </div>
       <SpendTable title="By person" head="Person" rows={m.byPerson} none={m.none} face={(l) => <PersonFace who={l.name} size="lg" />} named />
       <Limits m={m} />
-    </div>
+    </section>
   );
 }
 
-type Use = NonNullable<ViewOf<'admin-revisions'>['use']>;
+type Use = NonNullable<AdminRevisionsModel['use']>;
 
 /** A field for a limit in US dollars: empty is no limit, or the default where `fallback` says what that is. */
 const Cap = ({ name, label, value, fallback }: { readonly name: string; readonly label: string; readonly value: number | null | undefined; readonly fallback: string }) => (
@@ -344,16 +339,15 @@ function Usage({ u }: { readonly u: Use }) {
   );
 }
 
-export function AdminRevisions({ view: m }: { readonly view: ViewOf<'admin-revisions'> }) {
+/** Model use: what the hub model spent on revisions, drawings, and Sprout, against its limits. */
+export function UsePart({ m }: { readonly m: AdminRevisionsModel }) {
   return (
-    <div className="adm">
-      <section aria-labelledby="t-head">
-        <PageHeader tile={{ form: 'icon', icon: 'chart' }} title="Model use" sub={['What the hub model spent on revisions, drawings, and Sprout, against its limits.']} />
-        <div className="tab-intro" id="t-head">
-          <p>{m.intro}</p>
-        </div>
-        {m.use ? <Usage u={m.use} /> : null}
-      </section>
-    </div>
+    <section className="st-sec st-anchor mn-part" id="mu" aria-labelledby="h-mu">
+      <div className="st-h">
+        <h2 id="h-mu">Model use</h2>
+        <p>{m.intro}</p>
+      </div>
+      {m.use ? <Usage u={m.use} /> : null}
+    </section>
   );
 }

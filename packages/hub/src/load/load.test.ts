@@ -1,7 +1,7 @@
 /**
  * The load ledger end to end (VAN-3107): requests, agent tools, item writes,
  * and jobs are counted; budgets warn and refuse, never a person; the census
- * counts what the hub holds; the Load page and the `load` text read it.
+ * counts what the hub holds; the Health room and the `load` text read it.
  */
 import { beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { pageModel, testApp, type TestApp } from '../testing.ts';
@@ -141,8 +141,8 @@ describe('the load ledger', () => {
     expect(v.census?.sources.find((s) => s.source === 'Native')?.items).toBeGreaterThanOrEqual(2);
   });
 
-  test('the Load page is an admin\'s', async () => {
-    const load = (await pageModel(t, '/admin/load?hours=168', admin.headers, 'admin-load')).view;
+  test('the Health room is an admin\'s', async () => {
+    const load = (await pageModel(t, '/admin/health?hours=168', admin.headers, 'admin-health')).view;
     expect(load.hours).toBe(168);
     expect(load.bars.byDay).toBe(false);
     expect(load.budgets.kinds.map((k) => k.kind)).toEqual(['calls', 'changes', 'items']);

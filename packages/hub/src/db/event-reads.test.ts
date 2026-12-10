@@ -16,6 +16,7 @@ describe('reads of the event log', () => {
     expect(await searches("select id from item_events where org_id = $1 and type = 'ran' and at > now() - interval '7 days'", ['default'])).not.toEqual([]);
     expect(await searches('select id from item_events where item_id = $1 order by position', ['i1'])).toEqual([]);
     expect(await searches('select id from item_events where org_id = $1 and position > $2 order by position limit 10', ['default', 5])).toEqual([]);
+    expect(searchesOf({ 'Node Type': 'Seq Scan', 'Relation Name': 'item_events_202612', Filter: "((\"position\" > COALESCE((InitPlan 2).col1, '0'::bigint)) AND (type = 'ran'::text))" })).toEqual([]);
     expect(await searches(`select e.id from ${keyed('$1', "'run:run-a'")} k ${eventOf('k', 'e')}`, ['default'])).toEqual([]);
   });
 });

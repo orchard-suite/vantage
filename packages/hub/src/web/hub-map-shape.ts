@@ -1,0 +1,102 @@
+/**
+ * The Control room's shape (VAN-5048): its boxes, columns, and the model the
+ * page and the text address read. It imports only shapes that import
+ * nothing, so the app's bundle reads it without the hub's server code.
+ */
+import type { Undo } from './changes-shape.ts';
+
+export const BOX_IDS = ['connectors', 'agents', 'people', 'tokens', 'workers', 'door', 'index', 'database', 'files', 'jobs', 'notices', 'publications', 'sprout', 'organization', 'workspaces', 'records', 'budgets'] as const;
+export type BoxId = (typeof BOX_IDS)[number];
+
+export const COLUMNS = ['in', 'hub', 'out', 'band'] as const;
+export type Column = (typeof COLUMNS)[number];
+
+/** Each column's name, as the map and the text address say it. */
+export const COLUMN_WORD: Readonly<Record<Column, string>> = { in: 'What comes in', hub: 'What the hub does', out: 'What goes out', band: 'Who runs it' };
+
+/** A box's health: answering, worth a look, broken, or not set up. */
+export type Tone = 'ok' | 'warn' | 'bad' | 'idle';
+
+/** A page an admin opens from a box's drawer. */
+export interface Room {
+  readonly label: string;
+  readonly href: string;
+}
+
+/** What a box says is wrong, as the headline and Needs an admin say it: the number as a link, and the rest of the sentence. */
+export interface Issue {
+  readonly link: string;
+  readonly rest: string;
+  /** What Needs an admin says under it, and the act that fixes it. */
+  readonly detail: string;
+  readonly act: Room;
+  /** What the act leads to, said before it runs. */
+  readonly result: string;
+  /** A wait the Inbox already holds one ask each for (an approval), so the Admin lane leaves it out. */
+  readonly gated?: true;
+}
+
+export interface MapBox {
+  readonly id: BoxId;
+  readonly col: Column;
+  readonly title: string;
+  /** The one number. */
+  readonly n: string;
+  readonly small: string;
+  readonly tone: Tone;
+  readonly status: string;
+  readonly issue?: Issue;
+  /** The drawer: a sentence, the lines under it, and the rooms it opens. */
+  readonly lead: string;
+  readonly lines: readonly { readonly text: string; readonly note?: string; readonly tone?: Tone }[];
+  readonly rooms: readonly Room[];
+}
+
+/** A wire from a box to the next column's box, as thick as the traffic it carries (1.5 to 9). */
+export interface Wire {
+  readonly from: BoxId;
+  readonly to: BoxId;
+  readonly weight: number;
+  readonly says: string;
+}
+
+export interface Need {
+  /** What it is about, steady while its cause lasts: a box's id, or a governance finding's kind and subject. */
+  readonly id: string;
+  readonly tone: 'bad' | 'warn';
+  readonly title: string;
+  readonly detail: string;
+  /** The page that fixes it; an org reader, who reads and never acts, gets none. */
+  readonly act?: Room;
+  /** What the act leads to, said before it runs. */
+  readonly result: string;
+  readonly gated?: true;
+}
+
+export interface Change {
+  readonly at: string;
+  readonly when: string;
+  readonly who: string;
+  readonly what: string;
+  readonly target?: string;
+  /** The act that puts it back, for an act whose inverse holds. */
+  readonly undo?: Undo;
+}
+
+/** A headline's part: plain words, or a number that links to its box. */
+export type Said = { readonly text: string } | { readonly text: string; readonly box: BoxId; readonly tone: 'bad' | 'warn' };
+
+export interface HubMapModel {
+  readonly at: string;
+  readonly headline: readonly Said[];
+  readonly boxes: readonly MapBox[];
+  readonly wires: readonly Wire[];
+  readonly needs: readonly Need[];
+  readonly changes: readonly Change[];
+  /** The week's acts by machines, kept apart from people's. */
+  readonly apart: string;
+  /** Whether the reader may act (an admin), or only read (an org reader). */
+  readonly acts: boolean;
+  /** The rooms the map's head opens: those no box holds; none for an org reader. */
+  readonly head: readonly Room[];
+}

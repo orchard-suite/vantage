@@ -1,5 +1,5 @@
 /**
- * The admin Governance page, at /admin/governance (VAN-2017), as a model
+ * The Organization room's Approvals tab (VAN-2017), as a model
  * the app draws: findings first, then who rules each workspace's records,
  * the tree of layers with the policy each sets and an editor for it,
  * deputies, proposals waiting oldest first, recent policy changes, and the

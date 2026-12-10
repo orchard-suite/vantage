@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import type { UpkeepBatch } from '../../../hub/src/desk/upkeep.ts';
+import type { AdminAsk } from '../../../hub/src/desk/admin-asks.ts';
 import { LANES, LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
 import { HINT, INBOX_VIEWS, deskHref, detailOf, foldAt, lookOf, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
 import { MINE } from '../../../hub/src/web/inbox-ahead.ts';
@@ -167,6 +168,34 @@ export function Upkeep({ batches, here, head = true }: { readonly batches: reado
   );
 }
 
+/** What waits on an admin (VAN-5048 point 5), worst first: each kind one ask, its act, and what the act leads to, said before it runs; the Admin tab lists them under its own heading. */
+export function AdminAsks({ asks, here, head = true }: { readonly asks: readonly AdminAsk[]; readonly here: Here; readonly head?: boolean }) {
+  if (!asks.length) return null;
+  return (
+    <section className="ib-up ib-adm" aria-label="Admin">
+      {head ? (
+        <h2 className="dq-gh">
+          {here.tab === 'admin' ? <span className="dq-gn">Admin</span> : <a className="dq-gn" href={hrefOf({ tab: 'admin', view: here.view })}>Admin</a>}
+          <span className="dq-gc">{asks.length}</span>
+          <span className="dq-gs">Only an admin can clear these</span>
+        </h2>
+      ) : null}
+      <ul className="ib-batches">
+        {asks.map((a) => (
+          <li key={a.id} className={`ib-batch ${a.tone}`} data-ask={a.id}>
+            <span className="ib-bt">{a.title}</span>
+            <span className="ib-bl">{a.detail}</span>
+            <span className="ib-bl ib-res">{a.result}.</span>
+            <a className="btn sm" href={a.act.href} title={a.result}>
+              {a.act.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** What the hub told the reader this week: news, never an act. */
 function Told({ m }: { readonly m: DeskModel }) {
   if (!m.told.length) return null;
@@ -215,17 +244,17 @@ function SnoozedList({ m }: { readonly m: DeskModel }) {
 
 /** How many each tab holds. */
 function tabCounts(m: DeskModel): Readonly<Record<InboxTab, number>> {
-  return { needs: m.desk.counts.all, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length };
+  return { needs: m.desk.counts.all, admin: m.admin?.length ?? 0, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length };
 }
 
-const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed' };
+const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', admin: 'Admin', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed' };
 
 /** The tabs, each with its count. */
 function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
   const n = tabCounts(m);
   return (
     <nav className="ib-tabs" aria-label="Inbox">
-      {(Object.keys(TAB_WORD) as InboxTab[]).map((t) => (
+      {(Object.keys(TAB_WORD) as InboxTab[]).filter((t) => t !== 'admin' || m.admin).map((t) => (
         <a key={t} href={hrefOf({ tab: t, view: here.view })} aria-current={m.tab === t ? 'page' : undefined}>
           {TAB_WORD[t]}
           <span>{n[t]}</span>
@@ -250,11 +279,17 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
               </a>
             </p>
           ) : null}
+          {m.lane || !m.admin ? null : <AdminAsks asks={m.admin} here={here} />}
           {LANES.filter((l) => l !== 'check').map((l) => (
             <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} here={here} open={m.open} />
           ))}
           {list.length ? null : <p className="dq-none">Nothing asks you for anything.</p>}
           {m.lane ? null : <Upkeep batches={m.upkeep} here={here} />}
+        </>
+      ) : m.tab === 'admin' ? (
+        <>
+          <AdminAsks asks={m.admin ?? []} here={here} head={false} />
+          {m.admin?.length ? <p className="dq-none">Cleared asks leave on their own once their cause is gone.</p> : <p className="dq-none">Nothing waits on an admin.</p>}
         </>
       ) : m.tab === 'upkeep' ? (
         <>
@@ -419,6 +454,8 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
             <DeskSide m={m} part={part} onPart={setPart} />
           ) : m.tab === 'snoozed' ? (
             <p className="dq-none">Each comes back to your Inbox on its day.</p>
+          ) : m.tab === 'admin' ? (
+            <p className="dq-none">Each ask opens the room that fixes it. Only an admin sees these.</p>
           ) : (
             <div className="ds-card" id="desk-stage" aria-live="polite">
               {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}

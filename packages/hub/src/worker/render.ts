@@ -12,6 +12,7 @@ import { documentById, headVersion, versionById, type VersionRow } from '../docu
 import { onSavePublications } from '../publishing/repo.ts';
 import { enqueue, type JobLog, type JobRow } from './jobs.ts';
 import { notifyDocument, renderVersion, type RenderOutcome } from './artifacts.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 export { DOC_CHANNEL_PREFIX } from './artifacts.ts';
 
@@ -38,7 +39,7 @@ export async function runRender(ctx: AppContext, job: JobRow, jlog: JobLog): Pro
     outcome = await renderVersion(ctx, version, { replace: false, jlog, trigger: 'save' });
   }
   if (job.payload['head'] !== true) return outcome;
-  const pubs = await onSavePublications(ctx.db, version.document_id, ctx.config.PUBLICATION_APPROVAL);
+  const pubs = await onSavePublications(ctx.db, version.document_id, (await hubPolicy(ctx, version.org_id)).PUBLICATION_APPROVAL);
   for (const pub of pubs) {
     const jobId = await enqueue(ctx.db, { orgId: version.org_id, kind: 'publication-run', payload: { publicationId: pub.id, trigger: 'on-save' } });
     jlog.add('info', `queued on-save publication ${pub.name}`, { publicationId: pub.id, jobId });

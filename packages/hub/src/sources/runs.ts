@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { connectorBlocked, type SourceRow } from './repo.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 /** What queued a run in the pool. */
 export type PoolTrigger = 'schedule' | 'manual' | 'event';
@@ -30,9 +31,9 @@ export function poolRefusal(kind: string, registry: ConnectorRegistry): string |
 }
 
 /** Why the hub cannot queue a run of this connector now, or undefined when it can. */
-export function runRefusal(s: SourceRow, ctx: Pick<AppContext, 'connectors' | 'config'>): string | undefined {
+export async function runRefusal(s: SourceRow, ctx: Pick<AppContext, 'connectors' | 'config' | 'db'>): Promise<string | undefined> {
   if (s.every_minutes === null) return 'this connector runs on a runner of its own; give it an interval to run it from the hub';
-  return poolRefusal(s.connector, ctx.connectors) ?? connectorBlocked(s, ctx.config.CONNECTOR_APPROVAL);
+  return poolRefusal(s.connector, ctx.connectors) ?? connectorBlocked(s, (await hubPolicy(ctx, s.org_id)).CONNECTOR_APPROVAL);
 }
 
 /** A stable spread of a connector's due minutes over its interval. */

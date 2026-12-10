@@ -24,6 +24,7 @@ import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
+import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 
 const port = Number(process.argv[2] ?? 4400);
@@ -241,19 +242,23 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, bob.headers, 'POST', map, { text: `<@${ada.email}> I renamed the worker box to match the code.` });
   await call(t, ada.headers, 'PUT', '/me/favorites', { mine: [beacon.slug, comet.slug] });
 
-  // Settings: more runs that report a cost (Agent spend), a token of Ada's own, and an empty team space she owns.
+  // Settings: more runs that report a cost (Money), a token of Ada's own, and an empty team space she owns.
   await call(t, triage('run-priced'), 'POST', `/items/${keys[3]}/hold`, { claim: 60 });
   await call(t, triage('run-priced'), 'POST', `/items/${keys[3]}/release`, { run: { summary: 'Sorted the new tickets.', proof: [], seconds: 600, cost: { amount: 0.62, currency: 'USD' } } });
   await call(t, vantage('run-priced'), 'POST', `/items/${keys[5]}/hold`, { claim: 60 });
   await call(t, vantage('run-priced'), 'POST', `/items/${keys[5]}/release`, { run: { summary: 'Drafted the Floor card.', proof: ['commit 77ab01c'], seconds: 2400, cost: { amount: 3.15, currency: 'USD' } } });
+  // A run that says nothing of its cost (Money's runs with no cost).
+  await call(t, vantage('run-unpriced'), 'POST', `/items/${keys[5]}/hold`, { claim: 60 });
+  await call(t, vantage('run-unpriced'), 'POST', `/items/${keys[5]}/release`, { run: { summary: 'Checked the Floor card again.', proof: [], seconds: 900 } });
   await call(t, ada.headers, 'POST', '/tokens', { name: 'Release pipeline', kind: 'personal', expiresInDays: 90 });
-  // A house cap and a limit on one person's agents (Agent spend), and a default for everyone (Preferences).
+  // A house cap and a limit on one person's agents (Money), and a default for everyone (Preferences).
   await call(t, ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' }, people: [{ person: sam.id, amount: 50, currency: 'USD' }] });
   await call(t, ada.headers, 'PUT', '/admin/prefs', { 'dates.clock': '24' });
   await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
   await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await seedJobs(t, (h, m, path, b) => call(t, h, m, path, b), ada, bob);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
+  await seedConnectors(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example');
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
@@ -268,6 +273,7 @@ async function seed(t: TestApp): Promise<void> {
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await createWorker(t.ctx).drain();
+  await seedDrift(t);
 }
 
 const started = performance.now();

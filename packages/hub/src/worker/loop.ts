@@ -349,7 +349,7 @@ export function createWorker(ctx: AppContext): Worker {
       log.info('worker.start', { lane: lane.name, kinds: lane.kinds, slots: lane.slots, poll: ctx.config.WORKER_POLL_SECONDS, leaseSeconds: ctx.config.JOB_LEASE_SECONDS });
       unlisten = await ctx.db.listen(JOBS_CHANNEL, wakeUp);
       await scheduleMaintenance();
-      // A hub with no census from the last day counts itself now, so the Load page never waits for the night (VAN-3107).
+      // A hub with no census from the last day counts itself now, so the Health room never waits for the night (VAN-3107).
       if (!(await ctx.db.query('select 1 from load_census where day >= current_date - 1 limit 1')).length) await queueCensus(ctx, `start:${new Date().toISOString().slice(0, 10)}`);
       // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });

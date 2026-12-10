@@ -1,8 +1,9 @@
 /**
- * Sprout in the admin console (VAN-5042 point 19): what it runs on, what it
- * may and may not do, the estate's settings and instructions as the text an
- * agent reads and writes, its skills and tools, what it did and cost, and
- * its health. Each editor saves through the text API, so a change from here
+ * The Sprout room (VAN-5042 point 19, VAN-5048 point 4), by tab: what it
+ * runs on, may do, and how it is doing; its settings as a form with the text
+ * one fold away; the instruction layers as one stack with the
+ * organization's versions and checks; personas; tools and skills; and what
+ * it did and cost. Each editor saves through the text API, so a change from here
  * is audited the same as an agent's.
  */
 import { useState } from 'react';
@@ -12,6 +13,9 @@ import { PageHeader } from '../kit/marks.tsx';
 import { useCall } from '../kit/settings.tsx';
 import { AdmSec, GovTable } from '../kit/admin.tsx';
 import { Personas } from './admin-sprout-personas.tsx';
+import { SettingsForm } from './admin-sprout-form.tsx';
+import { ToolsBody } from './tools.tsx';
+import { ViewTabs } from '../kit/view-tabs.tsx';
 
 type Model = ViewOf<'admin-sprout'>;
 
@@ -170,11 +174,26 @@ function Use({ u }: { readonly u: Model['use'] }) {
   );
 }
 
-export function AdminSprout({ view: m }: { readonly view: Model }) {
-  const l = m.layer;
+function Stack({ list }: { readonly list: Model['stack'] }) {
   return (
-    <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Sprout" sub={[m.intro]} />
+    <ol className="spr-stack">
+      {list.map((l) => (
+        <li key={l.id} className={`spr-layer${l.tone ? ` ${l.tone}` : ''}`}>
+          <span className="spr-layer-name">
+            <b>{l.href ? <a href={l.href}>{l.title}</a> : l.title}</b>
+            <small>{l.who}</small>
+          </span>
+          <span className="spr-layer-ver">{l.version}</span>
+          <span className="spr-layer-check">{l.check}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Overview({ m }: { readonly m: Model }) {
+  return (
+    <>
       <AdmSec id="h-measures" title="Measures" note="The six numbers Sprout is judged by. Each is counted from the hub's own records; none reads a conversation.">
         <Facts list={m.measures} />
       </AdmSec>
@@ -204,38 +223,59 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
           </div>
         </div>
       </AdmSec>
-      <AdmSec id="h-settings" title="Settings" note="Where skills come from, the chief of staff, the web and its lists, what the model may spend, and how long conversations are kept.">
-        <TextEditor key={m.settings.version} t={m.settings} label="Sprout's settings" rows={18} hint="YAML. A line that starts with # is the hub's note and is kept as it is." />
+    </>
+  );
+}
+
+function Instructions({ m }: { readonly m: Model }) {
+  const l = m.layer;
+  return (
+    <>
+      <AdmSec id="h-stack" title="What every conversation follows" note="Top to bottom: a layer below adds to the ones above it and never lifts their rules.">
+        <Stack list={m.stack} />
       </AdmSec>
-      <AdmSec id="h-layer" title="The organization's instructions" note="What every conversation follows, below Sprout's own rules and above each workspace's and person's. A new text goes live when Sprout's evals pass on it.">
+      <AdmSec id="h-layer" title="The organization's instructions" note="Below Sprout's own rules and above each persona's, workspace's, and person's. A new text goes live when Sprout's evals pass on it.">
         <TextEditor key={l.version} t={l} label="The organization's instructions" rows={10} hint="Plain words. Empty is none." />
         <GovTable
           head={['Version', 'State', 'Saved', 'By', 'Its check', '']}
           none="No version yet."
           rows={l.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.said, h.live ? '' : <Restore key="r" address="instructions" version={h.version} what="the estate's instructions" />])}
         />
-        {l.workspaces.length ? (
-          <GovTable head={['Workspace', 'Its own instructions']} none="" rows={l.workspaces.map((w) => [<b key="n">{w.name}</b>, w.line])} />
-        ) : (
-          <p className="st-note">No workspace has instructions of its own.</p>
-        )}
       </AdmSec>
-      <Personas m={m} />
-      <AdmSec id="h-skills" title="Skills" count={m.skills.rows.length} note={`${m.skills.source} ${m.skills.chief}`}>
-        <GovTable
-          head={['Skill', 'Where from', 'Last 30 days']}
-          none={m.skills.none}
-          rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.refused ? <span key="w" className="st-over">Refused: {r.refused}</span> : r.line, r.uses])}
-        />
-      </AdmSec>
-      <AdmSec id="h-tools" title="Tools" note={m.tools}>
-        <p>
-          <a className="link" href="/admin/tools">
-            Sprout's tools
-          </a>
-        </p>
-      </AdmSec>
-      <Use u={m.use} />
+    </>
+  );
+}
+
+export function AdminSprout({ view: m }: { readonly view: Model }) {
+  return (
+    <div className="adm spr">
+      <PageHeader tile={{ form: 'icon', icon: 'bot' }} title="Sprout" sub={[m.intro]} />
+      <ViewTabs label="Sprout" tabs={m.tabs} />
+      {m.tab === 'overview' ? <Overview m={m} /> : null}
+      {m.tab === 'settings' ? (
+        <AdmSec id="h-settings" title="Settings" note="Saved into the text an agent reads at sprout, with what it was before in the audit log.">
+          <SettingsForm key={m.form.version} f={m.form} />
+          <details className="spr-raw">
+            <summary>Edit as text</summary>
+            <TextEditor key={m.settings.version} t={m.settings} label="Sprout's settings" rows={18} hint="YAML. A line that starts with # is the hub's note and is kept as it is." />
+          </details>
+        </AdmSec>
+      ) : null}
+      {m.tab === 'instructions' ? <Instructions m={m} /> : null}
+      {m.tab === 'personas' ? <Personas m={m} /> : null}
+      {m.tab === 'tools' ? (
+        <>
+          {m.toolsPage ? <ToolsBody m={m.toolsPage} /> : null}
+          <AdmSec id="h-skills" title="Skills" count={m.skills.rows.length} note={`${m.skills.source} ${m.skills.chief}`}>
+            <GovTable
+              head={['Skill', 'Where from', 'Last 30 days']}
+              none={m.skills.none}
+              rows={m.skills.rows.map((r) => [<code key="n">{r.name}</code>, r.refused ? <span key="w" className="st-over">Refused: {r.refused}</span> : r.line, r.uses])}
+            />
+          </AdmSec>
+        </>
+      ) : null}
+      {m.tab === 'use' ? <Use u={m.use} /> : null}
     </div>
   );
 }

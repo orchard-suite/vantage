@@ -18,14 +18,15 @@ import { named } from '../lib/people.ts';
 import { send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
 import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 
 /** Where each rail place opens. */
-export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', programs: '/map', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, search: '/search', settings: '/settings' } as const;
+export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', programs: '/map', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
 
 export type RailPlace = keyof typeof RAIL;
 
 /** The places the phone's More holds; More is lit on each. */
-const IN_MORE: readonly RailPlace[] = ['agents', 'library', 'settings'];
+const IN_MORE: readonly RailPlace[] = ['agents', 'library', 'hub', 'settings'];
 
 /** Whether an address is Sprout's full-screen view or one of its conversations. */
 export const atSprout = (path: string): boolean => path === SPROUT_PAGE || path.startsWith(`${SPROUT_PAGE}/`) || path.startsWith(`${SPROUT_PAGE}?`);
@@ -50,8 +51,10 @@ export function railOf(place: FramePlace, searching: boolean, path = ''): RailPl
     case 'shared':
     case 'starred':
       return 'library';
-    case 'account':
+    case 'hub':
     case 'admin':
+      return 'hub';
+    case 'account':
       return 'settings';
     default:
       return undefined;
@@ -150,11 +153,11 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
           </a>
           {u.admin ? (
             <>
-              <a role="menuitem" href="/admin" onClick={go}>
-                <Icon name="layers" size={15} />
-                Admin
+              <a role="menuitem" href={RAIL.hub} onClick={go}>
+                <Icon name="overview" size={15} />
+                Control room
               </a>
-              <a role="menuitem" href="/admin/access" title="See the hub as someone else sees it, read-only" onClick={go}>
+              <a role="menuitem" href={orgHref({ tab: 'access' })} title="See the hub as someone else sees it, read-only" onClick={go}>
                 <Icon name="users" size={15} />
                 View as someone
               </a>
@@ -202,6 +205,7 @@ export function Rail({ frame, on, sprout }: { readonly frame: FrameModel; readon
       {shown('agents') ? <RailLink place="agents" icon="floor" label="Agents" on={on} badge={badges.agents} says="of your agents at work" /> : null}
       {shown('library') ? <RailLink place="library" icon="book" label="Library" on={on} /> : null}
       {sprout}
+      {frame.user.hub ? <RailLink place="hub" icon="overview" label="Hub" on={on} /> : null}
       <div className="foot">
         <a className="rb" href={RAIL.settings} data-rail="settings" {...(on === 'settings' ? { 'aria-current': 'page' as const } : {})} title="Settings" aria-label="Settings">
           <span className="ri">
@@ -221,8 +225,8 @@ const tabBadge = (n: number) =>
     </span>
   ) : null;
 
-/** More on the phone's bar: Agents, Library, and Settings, then the Spaces sheet and New. */
-function More({ on, agents, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly agents: number; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+/** More on the phone's bar: Agents, Library, Hub for those who open it, and Settings, then the Spaces sheet and New. */
+function More({ on, agents, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly agents: number; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), at);
@@ -249,6 +253,7 @@ function More({ on, agents, creates, onPanel, onCreate }: { readonly on: RailPla
         <div className="menu tb-sheet open" role="menu" aria-label="More">
           {link('agents', 'floor', 'Agents', agents)}
           {link('library', 'book', 'Library')}
+          {hub ? link('hub', 'overview', 'Hub') : null}
           {link('settings', 'gear', 'Settings')}
           <div role="separator" />
           <button type="button" role="menuitem" aria-controls="spaces" onClick={go(onPanel)}>
@@ -268,7 +273,7 @@ function More({ on, agents, creates, onPanel, onCreate }: { readonly on: RailPla
 }
 
 /** The phone's bottom bar, the same on every page: Today, Inbox, My work, Programs, Sprout, and More. */
-export function TabBar({ on, badges, sprout, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly badges: RailBadges; readonly sprout: ReactNode; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+export function TabBar({ on, badges, sprout, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly badges: RailBadges; readonly sprout: ReactNode; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const tab = (place: RailPlace, icon: IconName, label: string, badge = 0) => (
     <a href={RAIL[place]} {...(on === place ? { 'aria-current': 'page' as const } : {})}>
       <Icon name={icon} size={20} />
@@ -283,7 +288,7 @@ export function TabBar({ on, badges, sprout, creates, onPanel, onCreate }: { rea
       {tab('mine', 'clock', 'My work')}
       {tab('programs', 'road', 'Programs')}
       {sprout}
-      <More on={on} agents={badges.agents} creates={creates} onPanel={onPanel} onCreate={onCreate} />
+      <More on={on} agents={badges.agents} hub={hub} creates={creates} onPanel={onPanel} onCreate={onCreate} />
     </nav>
   );
 }

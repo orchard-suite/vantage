@@ -64,7 +64,7 @@ export async function askCommitCheck(ctx: AppContext, p: Principal, f: Found, c:
   const source = await readerOf(ctx, p.orgId, c.repository);
   if (!source) throw badRequest(`no git connector reads ${c.repository}, so nothing can check commit ${c.sha.slice(0, 8)}; connect it first (a git connector whose repositories name it), then name the commit again`);
   await ctx.db.query('insert into commit_checks (item_id, org_id, source_id, repository, sha, asked_by, pipeline) values ($1, $2, $3, $4, $5, $6, $7) on conflict (item_id, repository, sha) do update set pipeline = commit_checks.pipeline or excluded.pipeline', [f.item.id, p.orgId, source.id, c.repository, c.sha, p.userId, c.pipeline]);
-  const queued = runRefusal(source, ctx) === undefined ? await queueConnectorRun(ctx, source, { trigger: 'manual', who: p.userId }) : undefined;
+  const queued = await runRefusal(source, ctx) === undefined ? await queueConnectorRun(ctx, source, { trigger: 'manual', who: p.userId }) : undefined;
   ctx.log.info('commit.check.asked', { item: key, repository: c.repository, sha: c.sha, pipeline: c.pipeline, connectorId: source.id, queued: queued !== undefined });
   const then = c.pipeline
     ? `on its branch and verified by release-damnit in a green pipeline, it is linked as proof, it is asked again while the pipeline runs, and otherwise a note on ${key} says why`

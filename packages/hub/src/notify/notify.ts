@@ -43,7 +43,7 @@ export const TargetSchema = z.union([
 export type Target = z.output<typeof TargetSchema>;
 
 /** Every kind of notification: a workspace's own, then an item's. */
-export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask'] as const;
+export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', 'job', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask', 'token'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
@@ -68,6 +68,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   request: 'A request you filed is accepted, declined, or marked a duplicate',
   bundle: 'A bundle you follow changed',
   'bundle-ask': 'Someone asks to read a bundle you steward',
+  token: 'An admin gives a token of yours an end date',
 };
 
 /** Where a kind reaches a person: email (and the inbox), the inbox alone, or nowhere. */
@@ -103,6 +104,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   request: 'inbox',
   bundle: 'inbox',
   'bundle-ask': 'email',
+  token: 'inbox',
 };
 
 /** A person's changes from the default channels, as stored on them; a kind they never changed is absent. */

@@ -31,7 +31,7 @@ import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
 import { badRequest } from '../http.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
-import { DOCUMENTS_PART, LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
+import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
@@ -49,6 +49,8 @@ import { grantsDoc, grantsOutline } from '../analytics/grants.ts';
 import { governanceThing } from '../governance/text.ts';
 import { favoritesOutline } from '../favorites/text.ts';
 import { loadBudgetsThing, loadOutline } from '../load/text.ts';
+import { hubSettingsThing } from '../hub-settings-text.ts';
+import { hubOutline } from '../web/hub-text.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsOutline } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -135,7 +137,7 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
     lines.push('', 'bundles shared with you (vantage_bundle show one for its members):');
     for (const b of bundles) lines.push(`  ${b.slug}  ${b.name}${b.summary ? `  ${b.summary}` : ''}`);
   }
-  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', 'timesheet  your week of time by charge line, with what Vantage suggests; timesheet/<YYYY-MM-DD> another week, timesheet/<YYYY-MM> a month; time is the organization\'s expected hours, categories, and charge lines', 'glossary/<workspace>  the estate\'s own words that reach a workspace, nearest scope first; #<word> reads one (glossary alone: every term you may see)', "standard  the estate's standard settings, and each scope's built standard", 'favorites  the workspaces at the top of your sidebar: your own and the ones the organization pins', 'policies  who rules records in each layer of the tree, and the deputies in force', 'steering  how each scope steers work across the programs under it: caps, floors, shares, and one lineup across kinds', 'analytics-grants  who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables', 'governance  who reaches what, every ruling policy, and findings (admins)', 'load  what the hub spends its time on and holds, what needs a look, and its budgets at load/budgets (admins)', 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'routines  routines: a delegation with a trigger, so its agent starts on its own, and the runs each fired', 'budgets  what each agent and routine may spend in a day, a week, or a month, and what it used', "showcases  one page for each finished outcome you may open, newest first; showcases/<workspace> one workspace's", 'installs  the agent jobs installed in workspaces you see: whether each is on, what fires it, and what it spent; and the tools Sprout holds there', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'program/<scope>  how a program is doing and what waits, in one bounded card; at a department or the organization, the programs under it worst first', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
+  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', 'timesheet  your week of time by charge line, with what Vantage suggests; timesheet/<YYYY-MM-DD> another week, timesheet/<YYYY-MM> a month; time is the organization\'s expected hours, categories, and charge lines', 'glossary/<workspace>  the estate\'s own words that reach a workspace, nearest scope first; #<word> reads one (glossary alone: every term you may see)', "standard  the estate's standard settings, and each scope's built standard", 'favorites  the workspaces at the top of your sidebar: your own and the ones the organization pins', 'policies  who rules records in each layer of the tree, and the deputies in force', 'steering  how each scope steers work across the programs under it: caps, floors, shares, and one lineup across kinds', 'analytics-grants  who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables', 'governance  who reaches what, every ruling policy, and findings (admins)', 'hub  the Control room: the hub as a map of what comes in, what it does, what goes out, and who runs it, with what needs an admin and the week\'s changes by people (admins and org readers)', 'load  what the hub spends its time on and holds, what needs a look, and its budgets at load/budgets (admins)', 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'routines  routines: a delegation with a trigger, so its agent starts on its own, and the runs each fired', 'budgets  what each agent and routine may spend in a day, a week, or a month, and what it used', "showcases  one page for each finished outcome you may open, newest first; showcases/<workspace> one workspace's", 'installs  the agent jobs installed in workspaces you see: whether each is on, what fires it, and what it spent; and the tools Sprout holds there', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'program/<scope>  how a program is doing and what waits, in one bounded card; at a department or the organization, the programs under it worst first', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
   return fit(lines, 'vantage_outline one workspace or registry');
 }
 
@@ -318,6 +320,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(await loadOutline(ctx, p, a.hours), `vantage_read ${loadAddress(a.hours)}#<section>`);
     case 'load-budgets':
       return fit((await loadBudgetsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${LOAD_BUDGETS}`);
+    case 'hub':
+      return fit(await hubOutline(ctx, p), 'vantage_read hub#<section>');
+    case 'hub-settings':
+      return fit((await hubSettingsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${HUB_SETTINGS}`);
     case 'timesheet': {
       const t = await timesheetThing(ctx, p, a.period, a.person);
       return fit(sheetOutline(t), `vantage_read ${t.address}`);

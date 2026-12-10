@@ -1,5 +1,5 @@
 /**
- * The load over a window (VAN-3107), as the Load page and the `load` text
+ * The load over a window (VAN-3107), as the Health room and the `load` text
  * both read it: the hub's time each hour by area, and each kind of work by
  * name with its timings, beside the census (view-census.ts) and the budgets.
  * What this process noted is stored first; another process's last minute

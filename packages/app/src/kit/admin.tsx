@@ -314,7 +314,7 @@ export function PeopleList({ rows }: { readonly rows: readonly PersonRow[] }) {
   );
 }
 
-function Flow({ f }: { readonly f: FlowLine }) {
+export function Flow({ f }: { readonly f: FlowLine }) {
   return (
     <li className="flow">
       <span className={`src-badge fam-${familyFor(f.system)}`} aria-hidden="true">

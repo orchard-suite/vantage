@@ -35,6 +35,10 @@ export const INBOX_CSS = `
 .ib-bt b{margin-right:6px;font:400 22px/1 var(--display);color:var(--ink);font-variant-numeric:lining-nums}
 .ib-bl{grid-column:1;font-size:var(--fs-s);color:var(--muted);overflow-wrap:anywhere}
 .ib-batch>.btn{grid-column:2;grid-row:1/span 2;white-space:nowrap}
+.ib-adm .ib-batch{box-shadow:inset 3px 0 0 var(--warn-ink)}
+.ib-adm .ib-batch.bad{box-shadow:inset 3px 0 0 var(--bad-ink)}
+.ib-adm .ib-batch>.btn{grid-row:1/span 3}
+.ib-res{color:var(--ink2)}
 .inbox[data-view=focus] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"tabs" "pane" "list";overflow:auto}
 .inbox[data-view=list] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-areas:"tabs" "list"}
 .inbox[data-view=list] .ib-pane{display:none}

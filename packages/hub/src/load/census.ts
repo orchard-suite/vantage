@@ -1,6 +1,6 @@
 /**
  * The census (VAN-3107): what the hub holds, counted once a day by a job and
- * kept in `load_census`, so the Load page reads it without counting a
+ * kept in `load_census`, so the Health room reads it without counting a
  * million rows while a person waits, and growth is read from day to day.
  * The census also lets go of what the ledger keeps past its days.
  *

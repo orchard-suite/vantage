@@ -7,6 +7,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { inService } from '../in-service.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 export type GateKind = 'connector' | 'publication';
 
@@ -31,7 +32,7 @@ export const gateId = (g: Pick<Gate, 'kind' | 'id'>): string => `gate:${g.kind}:
 export const gateApi = (g: Pick<Gate, 'kind' | 'id'>, act: 'approve' | 'stop'): string => `/api/v1/admin/${g.kind}s/${encodeURIComponent(g.id)}/${act}`;
 
 /** Where an admin sees every connector and publication. */
-export const GATES_HREF = '/admin/flows';
+export const GATES_HREF = '/admin/connectors';
 
 interface GateRow {
   readonly kind: GateKind;
@@ -52,7 +53,8 @@ const part = (table: 'sources' | 'publications', kind: GateKind, what: string): 
 /** What waits on an org admin's approval, the longest waiting first; nothing for anyone else. */
 export async function waitingGates(ctx: Pick<AppContext, 'dbRead' | 'config'>, p: Pick<Principal, 'admin' | 'orgId'>): Promise<Gate[]> {
   if (!p.admin) return [];
-  const parts = [...(ctx.config.CONNECTOR_APPROVAL ? [part('sources', 'connector', 't.connector')] : []), ...(ctx.config.PUBLICATION_APPROVAL ? [part('publications', 'publication', 't.target')] : [])];
+  const pol = await hubPolicy({ db: ctx.dbRead, config: ctx.config }, p.orgId);
+  const parts = [...(pol.CONNECTOR_APPROVAL ? [part('sources', 'connector', 't.connector')] : []), ...(pol.PUBLICATION_APPROVAL ? [part('publications', 'publication', 't.target')] : [])];
   if (!parts.length) return [];
   const rows = await ctx.dbRead.query<GateRow>(`${parts.join(' union all ')} order by at`, [p.orgId]);
   return rows.map((r) => ({ kind: r.kind, id: r.id, name: r.name, what: r.what, workspace: r.workspace, workspaceName: r.workspace_name, by: r.by, at: r.at.toISOString() }));

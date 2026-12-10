@@ -1,11 +1,9 @@
 /**
- * Sprout's tools, the admin's page (ORC-0067): each personal template's
+ * Sprout's tools, a tab of the Sprout room (ORC-0067, VAN-5048): each personal template's
  * switch for the whole organization, at one version, and the workspace
  * templates installed into workspaces.
  */
-import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { SwitchRow } from '../../../hub/src/web/tools.ts';
-import { PageHeader } from '../kit/marks.tsx';
+import type { SwitchRow, ToolsPage } from '../../../hub/src/web/tools.ts';
 import { ToolTable } from '../kit/jobs.tsx';
 import { AdminAct, cols } from '../kit/admin.tsx';
 import { Switch } from '../kit/controls.tsx';
@@ -25,10 +23,11 @@ function SwitchActs({ r }: { readonly r: SwitchRow }) {
   );
 }
 
-export function AdminToolsView({ view: m }: { readonly view: ViewOf<'admin-tools'> }) {
+/** Sprout's tools, the tools tab of the Sprout room: what is on, then each personal template's switch and the workspace templates. */
+export function ToolsBody({ m }: { readonly m: ToolsPage }) {
   return (
-    <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'wrench' }} title="Sprout's tools" sub={["The outside tools Sprout has for a person. Every call is made as that person, never past what they may do.", m.summary]} />
+    <>
+      <p className="sec-note">The outside tools Sprout has for a person. Every call is made as that person, never past what they may do. {m.summary}</p>
       {m.notes.map((n, i) => (
         <p key={i} className="st-note st-over">
           {n}
@@ -90,6 +89,6 @@ export function AdminToolsView({ view: m }: { readonly view: ViewOf<'admin-tools
           <Note>The catalog offers no workspace template to install.</Note>
         )}
       </Sec>
-    </div>
+    </>
   );
 }

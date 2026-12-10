@@ -16,14 +16,11 @@ withWire();
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 
 describe('the Settings home', () => {
-  test('lists the account pages, every space the reader owns, and Admin only for an admin', () => {
-    const c = drawIn(<SettingsHomeView view={{ kind: 'settings-home', admin: false, owned: [{ slug: 'harbor', name: 'Harbor' }] }} />).container;
+  test("lists the account pages and every space the reader owns; the hub's rooms open from the Control room", () => {
+    const c = drawIn(<SettingsHomeView view={{ kind: 'settings-home', owned: [{ slug: 'harbor', name: 'Harbor' }] }} />).container;
     expect(texts(c, '.st-hsec')).toEqual(['Your account', 'Spaces you own 1']);
     expect(c.querySelector('a.st-mi[href="/settings/spaces/harbor"] b')?.textContent).toBe('Harbor');
-    expect(c.querySelector('a[href="/admin"]')).toBeNull();
-    const admin = drawIn(<SettingsHomeView view={{ kind: 'settings-home', admin: true, owned: [] }} />).container;
-    expect(texts(admin, '.st-hsec')).toEqual(['Your account', 'Admin']);
-    expect(admin.querySelector('a.st-mi[href="/admin/spend"]')).not.toBeNull();
+    expect(c.querySelector('a[href^="/admin"]')).toBeNull();
   });
 });
 

@@ -112,12 +112,12 @@ describe('governance the hub keeps', () => {
     expect((await post('changes', tess, { changes: [{ what: 'rules_from', scope: 'finance', from: 'platform' }], dry_run: true })).status).toBe(403);
     expect((await post('changes', sam, change)).status).toBe(403);
     expect((await post('changes', rita, change)).status).toBe(403);
-    const reader = (await pageModel(t, '/governance', rita, 'governance')).view;
+    const reader = (await pageModel(t, '/admin/organization?tab=rules', rita, 'admin-organization')).view.rules!;
     expect(reader.scopes.flatMap((s) => s.hands.map((h) => h.applies))).toContain('Applies when you build on or change the cloud platform');
     expect(reader.scopes.filter((s) => s.governs)).toEqual([]);
     expect(reader.readOnly).toBe(true);
-    expect((await pageModel(t, '/governance', ada, 'governance')).view.scopes.find((s) => s.id === 'technology')?.governs).toBe(true);
-    expect((await t.app.request('/governance', { headers: sam })).status).toBe(403);
+    expect((await pageModel(t, '/admin/organization?tab=rules', ada, 'admin-organization')).view.rules!.scopes.find((s) => s.id === 'technology')?.governs).toBe(true);
+    expect((await t.app.request('/admin/organization', { headers: sam })).status).toBe(403);
   });
 
   test('a loop of rules_from and parents is refused before anything moves', async () => {

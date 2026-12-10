@@ -1670,7 +1670,9 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
+| `hub` | the Control room for admins and org readers: the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
+| `hub/settings` | the hub's own settings for admins: whether connectors and publications wait for an admin, how many versions each document keeps, how long a deleted workspace waits for its purge, and what one Sprout turn may spend (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
 | `guide`, `schema` | this guide and the JSON Schema |
@@ -4371,7 +4373,7 @@ person's default a day (`daily_usd`) and a month (`monthly_usd`), and the
 organization's a month (`org_monthly_usd`). With an organization limit,
 the monthly default is set and below it. They hold for Sprout,
 revisions, drawings, and small asks together; a person's own limits are
-on the Model use page. `keep_days` is how long a conversation untouched
+set in the Money room's Model use. `keep_days` is how long a conversation untouched
 is kept before it is deleted, with its history (90 unless set). Leave
 either out and it stays as it is. Every change to this text goes in the
 audit log with what it was before.
@@ -4611,13 +4613,13 @@ from the time system is the plan the timesheet shows beside it.
 ### Load and budgets
 
 The hub counts what it spends its time on, once a minute, and what it
-holds, once a night (VAN-3107). An org admin reads both on the Load page
-and at `load`; anyone else is refused.
+holds, once a night (VAN-3107). An org admin reads both in the Health
+room (`/admin/health`) and at `load`; anyone else is refused.
 
 - `vantage_outline load` lists the sections and how much each holds;
   `vantage_read load#jobs` reads one. `load` is the last 24 hours,
   `load/7d` and `load/30d` longer. A section lists its 15 heaviest rows
-  and says how many more the Load page shows.
+  and says how many more the Health room shows.
 - `#needs-a-look` comes first: each line is what we see, why it costs,
   and what you can do, worst first. A budget passed or neared leads.
 - The time sections: `#routes` and `#agent-tools` (calls, p50, p95, p99,
@@ -4656,6 +4658,33 @@ and at `load`; anyone else is refused.
   raised. At `limit` the hub answers 429 with `retry-after`, the seconds
   until the hour turns; a workspace at its items limit takes no new item.
   A person in the browser is never refused.
+
+### Hub settings
+
+`hub/settings` is YAML an admin reads, writes, or patches. It holds the
+settings the deployment once set, so a change needs no redeploy; the Hub
+settings room in Admin sets the same values:
+
+```yaml
+approvals:
+  connectors: false     # a new or changed connector sends nothing until an admin approves it
+  publications: false   # the same for a publication
+keeping:
+  versions: 50          # versions each document keeps, the newest; a workspace may keep its own count
+  purge_grace_days: 30  # days a deleted workspace waits before the purge; it may be restored until then
+sprout:
+  turn_usd: 2           # what one Sprout turn may cost, in US dollars
+  turn_steps: 40
+  background_usd: 20    # the most a turn sent to the background may cost
+  background_steps: 400
+```
+
+Every value is in place in a write. A value the same as the deployment's
+follows the deployment; the answer names the ones that do. A change is
+audited with what each value was before. Turning approvals on stops
+every connector or publication no admin approved yet; turning them off
+lets those start at their next run. A new grace applies to workspaces
+deleted from then on.
 
 ### Delegations and proposals
 
@@ -7656,7 +7685,8 @@ team's own scope (VAN-3075).
   the topic with a capital first letter. A topic key is lower case
   letters, digits, and dashes. Topics are the hub's
   governance for a tree from the catalog too (VAN-3091): name them under
-  the scope in `scopes`, or change them on the Governance screen.
+  the scope in `scopes`, or change them in the Organization room's Who
+  sets the rules tab.
 - **Domain lines and house lines** (VAN-3092). A line that names its topic
   is a domain line: it binds everyone in the domain, every scope under
   the one that handed it out, above or beside its owner. A line with no
@@ -7675,7 +7705,8 @@ team's own scope (VAN-3075).
 - A proposed record's outline says whom its line would bind, `reach if
   accepted: binds all of acme, by the platform domain` or `binds payments
   and every scope below it, as a house line`, and its page says the same.
-- **The Governance screen**, `/governance`, draws the tree with each
+- **Who sets the rules**, a tab of the Organization room
+  (`/admin/organization?tab=rules`; `/governance` opens it), draws the tree with each
   domain handed out and each `rules_from`. An admin changes any of it;
   a steward changes their scope and those under it; org readers read it.
   Preview names the lines that would come into or leave each scope and
@@ -7954,7 +7985,7 @@ web, the API, and these tools answer the same.
 - **A department's home** (VAN-3093). `homes:` in `scopes` names the kinds
   of scope that get a home workspace. An admin binds one the scope owns
   with `home: <slug>` under the scope, or the hub makes one for a scope
-  that has none (Make its home on the Governance screen, or `POST
+  that has none (Make its home in the Organization room, or `POST
   /api/v1/governance/domains/homes`). Its people reach it from the tree
   as any workspace's do. `scopes/<id>` names its `home` and `front`.
 - **The front page**, `/scopes/<scope>` (`GET /api/v1/scopes/<scope>/front`),

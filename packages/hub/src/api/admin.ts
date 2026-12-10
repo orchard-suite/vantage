@@ -13,7 +13,8 @@ import { requireAdmin } from '../authz.ts';
 import { deleteWorkspace, restoreWorkspace } from '../workspace-lifecycle.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
-import { badRequest, notFound } from '../http.ts';
+import { badRequest, conflict, notFound } from '../http.ts';
+import { queueReconcile } from '../indexing/reconcile.ts';
 import { maybe } from '../db/db.ts';
 import { enqueue, listJobs } from '../worker/jobs.ts';
 import { blockedReason, orgPublications, publicationById, setApproval } from '../publishing/repo.ts';
@@ -32,6 +33,9 @@ import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../noti
 import { inSession, setArea } from '../areas/area.ts';
 import { rekeyCheck, rekeyDryRun, rekeyPending } from '../tracking/rekey.ts';
 import { DEFAULT_WRITING, isDefault, writeWriting, writingSetting } from '../writing/settings.ts';
+import { followsDeployment, hubPolicy, HubSettingsSchema, POLICY_KEYS, policyOf, settingsOf } from '../hub-settings.ts';
+import { hubSettingsTouches } from '../hub-settings-touches.ts';
+import { saveHubSettingsAs } from '../hub-settings-text.ts';
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -149,10 +153,10 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/admin/publications', summary: 'Every publication in the org, waiting ones first, with its workspace, document, who set it up, and whether it may run', tag: 'admin', auth: 'admin' });
   app.get('/admin/publications', async (c) => {
     const p = principal(c);
-    const rows = await orgPublications(ctx.db, p.orgId);
+    const [rows, pol] = await Promise.all([orgPublications(ctx.db, p.orgId), hubPolicy(ctx, p.orgId)]);
     return c.json({
-      approvalRequired: ctx.config.PUBLICATION_APPROVAL,
-      publications: rows.map((r) => ({ ...publicationJson(r, r.source_slug), workspace: r.workspace_slug, workspaceName: r.workspace_name, documentName: r.source_name, createdByName: r.created_by_name, approvalBy: r.approval_by, blocked: blockedReason(r, ctx.config.PUBLICATION_APPROVAL) ?? null })),
+      approvalRequired: pol.PUBLICATION_APPROVAL,
+      publications: rows.map((r) => ({ ...publicationJson(r, r.source_slug), workspace: r.workspace_slug, workspaceName: r.workspace_name, documentName: r.source_name, createdByName: r.created_by_name, approvalBy: r.approval_by, blocked: blockedReason(r, pol.PUBLICATION_APPROVAL) ?? null })),
     });
   });
 
@@ -173,7 +177,8 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/admin/connectors', async (c) => {
     const p = principal(c);
     const rows = await orgConnectors(ctx.db, p.orgId);
-    return c.json({ approvalRequired: ctx.config.CONNECTOR_APPROVAL, connectors: rows.map((r) => ({ ...sourceJson(r, ctx.config.CONNECTOR_APPROVAL), workspace: r.workspace_slug, workspaceName: r.workspace_name, createdByName: r.created_by_name, approvalBy: r.approval_by })) });
+    const on = (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL;
+    return c.json({ approvalRequired: on, connectors: rows.map((r) => ({ ...sourceJson(r, on), workspace: r.workspace_slug, workspaceName: r.workspace_name, createdByName: r.created_by_name, approvalBy: r.approval_by })) });
   });
 
   for (const [action, approval] of [['approve', 'approved'], ['stop', 'stopped']] as const) {
@@ -185,7 +190,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       await setConnectorApproval(ctx.db, s.id, approval, p.userId);
       await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: `connector.${action}`, surface: p.surface, target: `connector:${s.id}`, details: { before: s.approval, connector: s.connector, clientId: s.client_id, workspaceId: s.workspace_id } });
       ctx.log.info(`admin.connector.${approval}`, { connectorId: s.id, before: s.approval });
-      return c.json(sourceJson((await sourceById(ctx.db, s.id))!, ctx.config.CONNECTOR_APPROVAL));
+      return c.json(sourceJson((await sourceById(ctx.db, s.id))!, (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL));
     });
   }
 
@@ -193,14 +198,16 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/admin/retention', async (c) => {
     const p = principal(c);
     const rows = await ctx.db.query<{ slug: string; settings: Record<string, unknown> }>('select slug, settings from workspaces where org_id = $1 order by slug', [p.orgId]);
-    return c.json({ defaults: { retentionVersions: ctx.config.RETENTION_VERSIONS, purgeGraceDays: ctx.config.PURGE_GRACE_DAYS, freshnessDays: ctx.config.FRESHNESS_DAYS }, workspaces: rows.map((r) => ({ slug: r.slug, retentionVersions: r.settings['retentionVersions'] ?? null })) });
+    const pol = await hubPolicy(ctx, p.orgId);
+    return c.json({ defaults: { retentionVersions: pol.RETENTION_VERSIONS, purgeGraceDays: pol.PURGE_GRACE_DAYS, freshnessDays: ctx.config.FRESHNESS_DAYS }, workspaces: rows.map((r) => ({ slug: r.slug, retentionVersions: r.settings['retentionVersions'] ?? null })) });
   });
 
-  reg.add({ method: 'post', path: '/admin/retention/run', summary: 'Queue the gc and purge jobs now', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
+  reg.add({ method: 'post', path: '/admin/retention/run', summary: 'Queue the cleanup (gc) and the purge now, or only one of them; the Data lifecycle room shows what each would free first', tag: 'admin', body: { what: 'optional: cleanup or purge; both when absent' }, auth: 'admin', responses: { '202': 'queued' } });
   app.post('/admin/retention/run', async (c) => {
     const p = principal(c);
-    const gc = await enqueue(ctx.db, { orgId: p.orgId, kind: 'gc', payload: {} });
-    const purge = await enqueue(ctx.db, { orgId: p.orgId, kind: 'purge', payload: {} });
+    const { what } = await body(c, z.object({ what: z.enum(['cleanup', 'purge']).optional() }).default({}));
+    const gc = what !== 'purge' ? await enqueue(ctx.db, { orgId: p.orgId, kind: 'gc', payload: {} }) : null;
+    const purge = what !== 'cleanup' ? await enqueue(ctx.db, { orgId: p.orgId, kind: 'purge', payload: {} }) : null;
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'retention.run', surface: p.surface, target: `org:${p.orgId}`, details: { gc, purge } });
     return c.json({ jobs: { gc, purge } }, 202);
   });
@@ -219,19 +226,47 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ jobs: await listJobs(ctx.db, p.orgId, Number(c.req.query('limit') ?? 100)) });
   });
 
-  reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with what needs a look (VAN-3107); the Load page reads the same', tag: 'admin', query: ['hours'], auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with what needs a look (VAN-3107); the Health room reads the same', tag: 'admin', query: ['hours'], auth: 'admin' });
   app.get('/admin/load', async (c) => {
     const p = principal(c);
     const [view, models] = await Promise.all([loadView(ctx, p.orgId, windowOf(c.req.query('hours'))), lags(ctx.db, MODELS)]);
     return c.json({ view, signals: loadSignals(view), models });
   });
 
-  reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a workspace holds, each by name or * for every name, with a warn and a limit. Past warn the Load page raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });
+  reg.add({ method: 'post', path: '/admin/index/reconcile', summary: 'Queue the pass over the search index now (VAN-3084): it counts what the index holds against the database and pushes what is missing or gone. A pass that already waits stands for this one', tag: 'admin', auth: 'admin', responses: { '202': 'the job queued, or null when a pass already waits', '409': 'this hub keeps no search index' } });
+  app.post('/admin/index/reconcile', async (c) => {
+    const p = principal(c);
+    if (!ctx.config.INDEX_TARGET) throw conflict('this hub keeps no search index (INDEX_TARGET is not set)');
+    const jobId = await queueReconcile(ctx, p.orgId, { who: who(p) });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'index.reconcile.queue', surface: p.surface, target: `org:${p.orgId}`, details: { jobId: jobId ?? null } });
+    return c.json({ job: jobId ?? null }, 202);
+  });
+
+  reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a workspace holds, each by name or * for every name, with a warn and a limit. Past warn the Health room raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });
   app.put('/admin/load/budgets', async (c) => {
     const p = principal(c);
     const set = await ctx.load.budgets.save(p.orgId, await c.req.json().catch(() => null));
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'load.budgets', surface: p.surface, target: `org:${p.orgId}`, details: { budgets: set } });
     return c.json({ budgets: set });
+  });
+
+  reg.add({ method: 'get', path: '/admin/hub-settings', summary: "The hub's own settings (VAN-5048 point 4): whether connectors and publications wait for an admin, how many versions each document keeps, a deleted workspace's purge grace, and Sprout's caps per turn; follows names the values that still follow the deployment", tag: 'admin', auth: 'admin', responses: { '200': '{ settings, follows }' } });
+  app.get('/admin/hub-settings', async (c) => {
+    const p = principal(c);
+    const [pol, follows] = await Promise.all([hubPolicy(ctx, p.orgId), followsDeployment(ctx.dbRead, p.orgId)]);
+    return c.json({ settings: settingsOf(pol), follows });
+  });
+
+  reg.add({ method: 'put', path: '/admin/hub-settings', summary: "Set the hub's own settings, every value in place. dry: true saves nothing and answers who the change touches: connectors and publications that stop or start, versions the next cleanup lets go, people Sprout's caps reach. Audited with each value before", tag: 'admin', body: { settings: '{"approvals": {...}, "keeping": {...}, "sprout": {...}} as hub/settings holds it', dry: 'true to see what it touches and save nothing' }, auth: 'admin', responses: { '200': '{ touches: [{ what, line }], changed, message? }' } });
+  app.put('/admin/hub-settings', async (c) => {
+    const p = principal(c);
+    const input = await body(c, z.object({ settings: HubSettingsSchema, dry: z.boolean().optional() }).strict());
+    const before = await hubPolicy(ctx, p.orgId);
+    const after = policyOf(input.settings);
+    const touches = await hubSettingsTouches(ctx.dbRead, p.orgId, before, after);
+    if (input.dry) return c.json({ touches, changed: POLICY_KEYS.filter((k) => before[k] !== after[k]) });
+    const r = await saveHubSettingsAs(ctx, p, input.settings);
+    return c.json({ touches, changed: r.changed, message: r.message });
   });
 
   reg.add({ method: 'get', path: '/admin/writing', summary: "How the organization's work items are written (VAN-3150): the section names, the limits a write is warned past, the rules, and the examples; the guide topic writing-an-item is drawn from them. The house defaults until an admin changes them", tag: 'admin', auth: 'admin' });
@@ -246,7 +281,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await writeWriting(ctx, p, await c.req.json().catch(() => null), p.surface));
   });
 
-  reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by workspace and source, the file store, and cleanup; the Load page reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
+  reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by workspace and source, the file store, and cleanup; the Health room reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
   app.post('/admin/load/census', async (c) => {
     const p = principal(c);
     const job = await queueCensus(ctx, `now:${new Date().toISOString().slice(0, 16)}`);

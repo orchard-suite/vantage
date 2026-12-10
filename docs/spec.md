@@ -798,8 +798,8 @@ export interface IndexTarget {
   when, a batch per act, the batch an undo undid) and folded by
   `packages/hub/src/scopes/governance.ts`; `listScopes` lays them over
   the chart. `catalog.topics` is retired, and the topics a tree held moved
-  in as the first batch. A change comes from the Governance screen
-  (`/governance`), its API (`/api/v1/governance/domains`, with a dry run
+  in as the first batch. A change comes from the Organization room's
+  Who sets the rules tab (`/admin/organization?tab=rules`), its API (`/api/v1/governance/domains`, with a dry run
   that makes the change and builds every standard in a transaction it
   then rolls back, answering the lines that move per scope and the
   editions built), or a write of `scopes`. An admin changes any of it, a
@@ -1054,7 +1054,8 @@ export interface IndexTarget {
 - The Inbox (`/inbox`, VAN-5044) holds only what asks the person for
   something: Approve, Answer, Decide, and Do, each lane under its colored
   diamond, beside the open row's card. Its tabs are Needs you, Upkeep,
-  Updates, and Snoozed, each with its count. Upkeep (what the hub found to
+  Updates, and Snoozed, each with its count; an admin also has Admin.
+  Upkeep (what the hub found to
   tidy: work free to start, shipped and unclosed, runs that stopped, old
   links, what Vantage noticed, done but unproven, and due soon) shows as
   one batch per kind, each a sentence that counts it and one act that
@@ -1063,7 +1064,12 @@ export interface IndexTarget {
   never counts toward the asks or the page title, nor toward the badge
   unless the person chose a badge that counts it (`badge.counts`). Updates
   holds the week's notices, the mentions that ask nothing, and the parts
-  below. Each person keeps how it shows (`inbox.view`): the list beside the
+  below. Admin (VAN-5048) holds the Control room's Needs an admin, one ask
+  per kind (every token that never expires is one ask), each with the
+  room that fixes it and a line saying what that act opens. Asks are read
+  live from the hub, so one leaves on its own once its cause is gone; a
+  connector that waits on approval stays in Approve. The asks also lead
+  Needs you, and their count is the tab's own, apart from the badge. Each person keeps how it shows (`inbox.view`): the list beside the
   card, the card alone (Focus, the list under it), or the list alone, where
   a row opens as Focus for that visit; with too little room every view is
   Focus, so a phone opens on the card. One quiet line above the list says
@@ -1259,7 +1265,7 @@ export interface IndexTarget {
 - Sign-in: `SIGN_IN_GROUPS` admits only people in one of the named groups,
   for an issuer that also signs in outsiders (an organization's invited
   guests).
-- Publications: with `PUBLICATION_APPROVAL` a publication runs only once an
+- Publications: with approvals on (Hub settings, from `PUBLICATION_APPROVAL`) a publication runs only once an
   admin approves it, and a change to what it sends or where takes the
   approval back, unless an org admin made the change (VAN-2028). An admin may stop any publication; a stopped one never
   runs until an admin approves it again. Every run path (manual, MCP,
@@ -1269,7 +1275,7 @@ export interface IndexTarget {
   remove it; its readers see it and what it observed; nobody else does. A
   second workspace that wants the same data adds its own connector, which
   may use the same name and the same OAuth app; the two never share an
-  observed model. With `CONNECTOR_APPROVAL` a connector's pushes are
+  observed model. With approvals on (Hub settings, from `CONNECTOR_APPROVAL`) a connector's pushes are
   refused until an admin approves it, and a change to its kind, client, or
   settings takes the approval back, unless an org admin made the change
   (VAN-2028). One that waits is a row on every org admin's Desk, under
@@ -1333,21 +1339,29 @@ export interface IndexTarget {
     Welcome (the mission and three starting moves) until they skip it,
     and a space that holds nothing yet opens on what it can hold, each
     with its next move.
-- Admin console at `/admin`, sections under the Settings nav, built on
-  what the hub keeps on disk (the version YAML with its imports and pins,
-  the rendered pictures of every version kept, what connectors observed,
-  voice walkthroughs, and workspace icons, summed per diagram, workspace,
-  and owner) and what it records.
-  - Overview (`/admin`): how the hub answers, as the process measures it
-    (a database round trip, jobs due and not taken, the search index's
-    lag, memory, uptime; request times go to the telemetry collector and
-    are not kept in the process); counts of workspaces, people, agents, records,
-    diagrams, and bytes; acts on work items per day for 30 days by people,
-    agents, and tokens, each counted by what its credential proves
-    (VAN-3102), from the day the log starts, with imports, connectors, and
-    the hub's own acts counted beside; the disk by kind; what needs an admin first (the
-    governance findings, approvals waiting, failed runs, purges coming);
-    and the latest admin acts from the audit log.
+- Hub, the Control room (`/hub`, VAN-5048): a rail place after Sprout for
+  org admins and org readers, under More on a phone. A headline names what
+  is wrong, each number a link that opens its box. The map holds boxes in
+  three columns (what comes in: connectors, agents, people, tokens; what
+  the hub does: workers, the agent door, the search index, the database,
+  the file store; what goes out: jobs, notices, publications, Sprout) and
+  a band under them (who runs it: the organization, workspaces, records
+  and rulers, budgets). Each box shows one number and a health dot; wires
+  between columns are as thick as the traffic they carry. A box opens a
+  drawer: what it holds and the rooms that change it. Under the map,
+  Needs an admin lists the boxes' issues and the governance findings,
+  worst first, each with what its act opens (the same asks lead an
+  admin's Inbox), and Changed by people lists the week's admin acts from the
+  audit log, with acts by machines counted apart and a restore for an
+  archive or a delete that still holds. An org reader reads it all with
+  no rooms and no acts. Agents read the same map at the text address
+  `hub`. `/admin` redirects here, and `/admin?q=` to Workspaces.
+- The Hub's rooms, built on what the hub keeps on disk (the version YAML
+  with its imports and pins, the rendered pictures of every version kept,
+  what connectors observed, voice walkthroughs, and workspace icons,
+  summed per diagram, workspace, and owner) and what it records. Each
+  room carries a nav of every room under a way back to the Control room;
+  Settings holds only the reader's own account and spaces.
   - Workspaces (`/admin/workspaces`): a map of every workspace sized by
     its bytes and colored by kind (team, personal, archived or deleted),
     every workspace in service ranked by bytes with its owner, diagrams,
@@ -1355,14 +1369,118 @@ export interface IndexTarget {
     apart, each with its bytes, including its work items and their
     files. Its search (`?q=`) finds workspaces, people, and diagrams by
     name; `/admin?q=` redirects there.
-  - People (`/admin/people`): every person with what they own on disk,
-    the diagrams they own and made, and the other workspaces they can
-    open.
-  - Connectors and publications (`/admin/flows`): every connector coming
-    in and publication going out (approve or stop each).
-  - Hub settings (`/admin/settings`): the organization's pins and the
-    deployment's rules.
-  - Agent spend (`/admin/spend`): what agent runs cost as each run
+  - People and agents (`/admin/people-and-agents`, VAN-5048 point 4;
+    `/admin/people` redirects there). Three tabs. People: everyone,
+    signed in or named and not yet in, with their roles, the other
+    addresses they are known by, their teams, their deputy, and whether
+    the runtime has their grant; each opens their own page
+    (`/admin/people/:id`) with what they own on disk. Agents: every agent
+    that is not disconnected, with its person, its tokens, what it may do
+    alone and the routines on it, and when it last called the hub; one
+    named only by its app's id is flagged and listed first. An admin
+    renames an agent (`PATCH /api/v1/agents/:agent`) and revokes a token
+    or a delegation in place. Teams: make a team, and add or remove its
+    members; a team mirrored from a sign-in group keeps its members there.
+  - Keys and secrets (`/admin/keys`, VAN-5048 point 4): every credential
+    the hub holds or gave out, and when each ends. Tokens: each live token
+    with its maker, what signs in with it, its reach, its last use, and its
+    end, the ones with no end first; an admin sets or clears one token's
+    end (`PATCH /api/v1/tokens/:token`), and its maker is told. The hub's
+    default end (`/api/v1/admin/token-ends`): a new token a maker gives no
+    end takes it, and setting it previews, then dates, every live token
+    with no end and tells each maker; a job's tokens may keep no end. An
+    app's own sign-in keeps its short life. Secrets and apps: each secret
+    with the connectors and publications that name it, the model key's
+    state (never its value), and the modules' apps. Guest links: each live
+    link with its document, maker, opens, and end, revoked in place. Space
+    key codes: the check of the move to space codes (VAN-3144), each space
+    still to move with what it will touch, and the move itself.
+  - Connectors and drift (`/admin/connectors`, VAN-5048 point 4; the old
+    `/admin/flows` opens it). Connectors: every connector as one square,
+    colored by its last read (read, failed, waits for approval, never
+    read, stopped) and grouped by kind. One opens below the squares: the
+    one asked for, else the one that has failed longest. It says since
+    when its reads failed and what that stopped, lists its recent reads
+    with each error, and offers Open what failed, Read now, and Stop.
+    Connectors that wait for approval follow. Drift: every document,
+    across the organization, whose boxes disagree with what was read,
+    and the hub's links to the catalog (inventory sent, approvals read
+    back, diagrams bound). Publications: each with its last send,
+    approve or stop each.
+  - Data lifecycle (`/admin/data`, VAN-5048 point 4): what the hub keeps
+    and for how long, each kind of data with what lets it go (versions
+    past each document's count, run history past `HISTORY_DAYS`, Sprout
+    conversations past their days, a journal turn's words, archived and
+    deleted workspaces, and the audit log, kept for good). Every archived
+    or deleted workspace, largest first, with its size, what it holds,
+    and its purge date: an archived one has none and offers Restore and
+    Delete, which starts its grace; a deleted one offers Restore. The
+    cleanup and the purge each say what they would free now before their
+    button (`POST /api/v1/admin/retention/run` with `what: cleanup` or
+    `purge`; both when absent). Every restore from a backup follows, with
+    whether the database held the same rows once loaded.
+  - Health (`/admin/health`, VAN-5048 point 4): why the hub is slow or
+    failing, and what to do. Four tiles lead, each with its state:
+    workers, failed jobs, the search index, and the stores. Below them,
+    each lane with its kinds, slots, jobs due, and how long its oldest
+    has waited; each worker holding jobs; the leases a worker lost; the
+    jobs that ran out of attempts in the window, by kind, with the
+    newest error; the index's counts against the database for each
+    collection, the changes waiting, and the last pass, with Reindex
+    (`POST /api/v1/admin/index/reconcile`); and the database and the
+    file store with their growth since the census a week before. The
+    load follows: hub time, Needs a look ranked worst first with what
+    to do first (five open, the rest folded), the budgets, and every
+    list. `/admin/load` redirects here.
+  - Changes (`/admin/changes`, VAN-5048 point 4): the organization's audit
+    log as sentences by day, people apart from machines. An act by a
+    person is one line: who, what, to what, and the agent or token they
+    acted through. What machines do (a connector reading in, a
+    publication sending, a worker's sweep, and any act from a worker or
+    the hub itself) folds into one line per source and hour, with how
+    many failed. Filters by who, kind of act, workspace, and day go to
+    the address; with no day it shows the last 7 days, 200 acts at most.
+    An act whose inverse still holds has Undo, which says what it puts
+    back before it runs: an archive or a delete while the workspace is
+    off restores it, a reorganization nobody undid moves back, and a
+    team member added or removed is taken out or put back. Only the
+    newest act on a thing offers one. The Control room's Changed by
+    people reads the same log and offers the same Undo.
+  - Hub settings (`/admin/settings`, VAN-5048 point 4), by tab.
+    Approvals and limits holds the hub's own settings that the
+    deployment once fixed: whether connectors and publications wait for
+    an admin, how many versions each document keeps, how many days a
+    deleted workspace waits for its purge, and what one Sprout turn, and
+    one sent to the background, may cost and how many steps it may take.
+    The deployment's values are the defaults; what an admin sets wins,
+    with no redeploy, and every reader asks the hub, never the
+    deployment. Save first shows who the change touches and saves
+    nothing: the connectors and publications that stop or start
+    sending, by name, the versions the next cleanup would let go, the
+    deleted workspaces a new grace leaves on their dates, and the people
+    who used Sprout this month with the turns a lower cap would have
+    stopped. Only a second press saves, audited with each value before.
+    The same settings are YAML at `hub/settings` for an admin's agent.
+    What only the deployment sets is listed under them, read only.
+    Pinned for everyone holds the organization's pins (VAN-5012).
+    Notices names who the organization's notices reach while it rolls
+    out (VAN-6004). Defaults for everyone sets the preferences each
+    person starts with until they pick their own. Writing holds how
+    work items are written (VAN-3150). `/admin/writing` answers 301 to
+    its tab.
+  - Money (`/admin/money`, VAN-5048): one total for the month, in US
+    dollars, across agent runs, job runs (the catalog's meter), Sprout's
+    turns, and the hub model's other use, each with its share and a link
+    to where it is read. Every budget the hub keeps shows as a meter of
+    what is used of it now, by the system that keeps it: the model's
+    monthly limits (the organization and each person), the house's,
+    each person's, and each agent's caps, the job cap and each install's
+    budget, load budgets, and outcome budgets. Each agent whose runs
+    ended this month with no cost shows as a defect, with how many, for
+    whom, and the item it worked last, because a budget cannot hold what
+    is not priced. Agent spend and Model use follow in the same room;
+    `/admin/spend` and `/admin/revisions` open it at their part.
+  - Agent spend, in Money: what agent runs cost as each run
     reported it, by month for 6 or 12 months, then one month by agent,
     by space, and by person; runs that report no cost are counted apart.
     Each agent with budgets (VAN-3054) shows them with what is used now.
@@ -1382,13 +1500,26 @@ export interface IndexTarget {
   - A person (`/admin/people/:id`): what they own, the workspaces a grant
     lets them into with the role and the grant, and their rights (admin,
     team workspaces, disabled), with a link to everything they reach.
-  - Access (`/admin/access`, VAN-2017): people and their rights, teams
+  - Organization (`/admin/organization`, VAN-5048 point 7): the scope
+    tree, each row with its steward, the spaces under it, its spend this
+    month (agents' priced work and job runs), and its health, filtered to
+    All, Needs a look, Programs with no space, or No steward. A scope
+    opens beside it: who may open each of its spaces as a grid of people
+    and teams by spaces, with View as on each person; its jobs and spend;
+    and the findings in its spaces. Its tabs: Who sets the rules
+    (VAN-3091), Move things (VAN-3045: a document to another space or a
+    record to another registry, previewed with every source it rewrites
+    before it applies, with recent moves and Undo), Approvals, and Access.
+    Admins and org readers read every scope; a steward reads the scopes
+    they lead, with no Approvals or Access tab. `/admin/access`,
+    `/admin/governance`, and `/governance` open its tabs.
+  - Access, in Organization (VAN-2017): people and their rights, teams
     with their members and where each came from, every workspace's
     grants, live tokens and their reach, standing delegations in force
     with their acts, deputies, and a person lookup that answers what one
     person opens, where they rule records, and what they hold.
   - View as (VAN-2019): an org admin signed in through the browser picks
-    a person on Access, on the person's admin page, or in the banner's
+    a person on Access or in a scope's grid in Organization, on the person's admin page, or in the banner's
     switcher, and sees the whole hub as that person: the principal their
     own sign-in would make, so every check runs unchanged. A sealed
     cookie bound to the admin carries it; a token, an agent, and MCP
@@ -1398,7 +1529,7 @@ export interface IndexTarget {
     the person, a switcher, and Exit. A start or switch is audited as
     `view_as.start` in the admin's name; request logs carry `viewAsBy`
     and spans `vantage.view_as.by`. Signing out ends the view.
-  - Governance (`/admin/governance`, VAN-2017; `/governance` redirects): findings by severity, who
+  - Approvals, in Organization (VAN-2017): findings by severity, who
     rules each workspace's records now with its policy, the tree of
     layers with the policy each sets, its lock, and an editor that
     previews who gains and loses before it saves, deputies, proposals
@@ -1406,7 +1537,8 @@ export interface IndexTarget {
     settings. Both read the functions the gate and the sign-in use;
     findings count in `vantage.governance.findings` by kind. Agents read
     the same at `governance` (admins only).
-  - Model use (`/admin/revisions`).
+  - Model use, in Money: the hub model's money by month against its
+    limits, each person's use, and the limits.
 - A team space's settings carry its Authority: the ruling policy
   that applies, each field with the layer it comes from, who rules its
   records now, who reads and authors it, and, for its owner or an admin
@@ -2091,7 +2223,8 @@ export interface IndexTarget {
   in the catalog (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,
   calendar, files) is never installed: an org admin turns it on for the
-  whole organization at `/admin/tools` or `PUT
+  whole organization on the Tools tab of the Sprout room
+  (`/admin/sprout?tab=tools`; `/admin/tools` answers 301 there) or `PUT
   /api/v1/switches/<template>`, naming the version they read, and the
   switch is every person's consent. A newer version serves nobody until
   it is switched on. A workspace one is installed into a workspace like
@@ -2189,7 +2322,8 @@ export interface IndexTarget {
   who is gone or switched off is dropped, never left in the line.
 - A limit on every Sprout turn (VAN-5033 point 6). A turn has a step
   limit (`SPROUT_TURN_STEPS`; a step is one answer of the model, with the
-  tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`). It
+  tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`); an
+  admin sets both in Hub settings, and the deployment's are the defaults. It
   also never spends more than its person, or the organization, has left
   under the limits below, when that is less. The hub works the cost out
   as the turn runs, from the tokens each answer reports and its prices,
@@ -2317,7 +2451,8 @@ export interface IndexTarget {
   `graft`, Graft's seats hold it. An act that reaches other people waits on
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
-  `packages/hub/src/web/admin-sprout.ts`): the credential and model, the
+  `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,
+  Settings, Instructions, Personas, Tools, Use; `?tab=`): the credential and model, the
   powers it has and lacks, the `sprout` settings (skills' sources, the
   chief of staff, the web lists, the model's limits, and how long
   conversations are kept) and the organization's instruction layer with
@@ -2328,6 +2463,13 @@ export interface IndexTarget {
   the workspace whose page its message came from. Every number comes from
   `sprout_turns`, the queue's states, the leases, and the skill uses, never
   a conversation, and every change is audited with what it was before.
+  The Settings tab is a form over the same `sprout` text (`PUT
+  /api/v1/admin/sprout-settings`, `packages/hub/src/web/sprout-form.ts`):
+  it sends the version it read, is refused with 409 when the text moved
+  since, and merges its fields into the text, keeping every other line.
+  The text stays open beneath it. The Instructions tab shows the layers
+  as one stack, the kernel, the estate, each persona, each workspace, and
+  a person's own, each with its version and its check.
 - Sprout's six measures (VAN-5032, `packages/hub/src/sprout/measures.ts`):
   weekly use, use 30 days after the first turn, the share of turns that
   call a tool outside the hub (each turn records it), drafts held for Send
@@ -3351,7 +3493,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   exact check nested under it), `Not in this`, and `For the agent` last.
   The guide's topic `writing-an-item` holds the shape, the rules, the
   limits, and worked examples. They are the organization's own: an org
-  admin changes them on the admin console's Writing page
+  admin changes them on the Writing tab of Hub settings
   (`/api/v1/admin/writing`), with no new build, and every agent of the
   organization reads that topic in the guide. A new item, or a change to
   its title or body, answers with what reads hard (a long title or
@@ -3845,7 +3987,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   where it put them. Every space's panel has a Jobs line, with how many
   are on, that opens the space's jobs at `/w/<slug>/jobs`; Your jobs
   rolls up a person's switches across spaces from the same card. An
-  admin sees every workspace's and job's spend. A template's agent token made with
+  admin sees every workspace's and job's spend in the Jobs room at
+  `/admin/jobs` (VAN-5048 point 4): Installs lists every install by
+  workspace on the same card, each with its switch, Run now, last run,
+  spend, and Remove, a personal job once for each person it serves, beside
+  the stop on every job in that space; Install and rules installs a
+  template and keeps the rules that install by kind (the old
+  `/admin/jobs?workspace=<slug>` link opens it); Spend and limits holds
+  spend by workspace, what people undid, and the models and cap. A template's agent token made with
   `workspace: installs` reaches only the workspaces its template is
   installed in, and only the install's own workspace on a call that names
   the install in `x-vantage-install`. The in-hub loop of VAN-3082 is not built.
@@ -3862,7 +4011,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   changed since its last run; its trigger names the person's `day` there.
   A job that is on also runs once by hand, with no schedule and
   no check for work (`POST /api/v1/installs/<id>/run` with `{person,
-  ask}`, or Run now on a space's Jobs page or Your jobs): its person for themselves, an admin
+  ask}`, or Run now on a space's Jobs page, Your jobs, or the Jobs room): its person for themselves, an admin
   for a person it serves, a workspace job's owner or an admin; never a
   background run. The fire keeps who asked, its event's trigger is
   `{on: hand, ask}` (with its person's `day` today, for a personal job), and a budget still holds it back. A template with `fence: own` is fenced (VAN-2024): the hub lets
@@ -4550,7 +4699,8 @@ same anchors the page draws).
   reason: the first clause of what the refusal said, with each address,
   key, quoted value, and number in it a placeholder, so one kind of
   refusal is one reason whatever it named. A nightly census counts what the hub holds. An
-  admin reads both on the Load page and at `load`, and sets budgets on
+  admin reads both in the Health room (`/admin/health`; `/admin/load`
+  redirects there) and at `load`, and sets budgets on
   calls per caller, item events per source, and items per workspace: past
   a warning a look is raised, at a limit the hub answers 429 until the hour
   turns. A person is never refused.

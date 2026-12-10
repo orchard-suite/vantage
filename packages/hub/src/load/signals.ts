@@ -2,7 +2,7 @@
  * Needs a look (VAN-3107): what in a window of load is worth a person's
  * look, each with what we see, why it costs, and what you can do, worst
  * first. A budget passed or neared comes first; then patterns no budget
- * counts, each set where it was seen to cost a hub. The Load page and the
+ * counts, each set where it was seen to cost a hub. The Health room and the
  * `load` text both say these.
  */
 import { BUDGET_ADVICE, budgetFor, budgetState, type Budget, type BudgetKind } from './budgets.ts';

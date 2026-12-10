@@ -27,6 +27,7 @@ import { cronProblem } from '../worker/cron.ts';
 import { blockedReason, destinationChanged, listPublicationRuns, listPublications, publicationById, type PublicationRow } from '../publishing/repo.ts';
 import { bundleBySlug, stewards } from '../bundles/repo.ts';
 import { approvalAfterEdit } from '../auth/edit-approval.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 const PublicationBody = z
   .object({
@@ -150,7 +151,7 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   reg.add({ method: 'post', path: `${base}/:publication/run`, summary: 'Queue a publication run now', tag: 'publications', params: ['workspace', 'publication'], auth: 'author', responses: { '202': 'queued with jobId', '403': 'waiting for approval or stopped by an admin' } });
   app.post(`${base}/:publication/run`, async (c) => {
     const { p, pub } = await scoped(c, 'author');
-    const blocked = blockedReason(pub, ctx.config.PUBLICATION_APPROVAL);
+    const blocked = blockedReason(pub, (await hubPolicy(ctx, p.orgId)).PUBLICATION_APPROVAL);
     if (blocked) throw forbidden(blocked);
     const jobId = await enqueue(ctx.db, { orgId: p.orgId, kind: 'publication-run', payload: { publicationId: pub.id, trigger: 'manual', who: who(p) } });
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'publication.run.queue', surface: p.surface, target: `publication:${pub.id}`, details: { jobId } });

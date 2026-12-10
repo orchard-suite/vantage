@@ -48,12 +48,22 @@ describe("a space's jobs", () => {
 
     expect((await t.app.request('/w/shop-floor/jobs', { headers: { ...PAGE, ...cy.headers } })).status).toBe(403);
 
-    // The admin's Jobs lists every install, under Admin, with the install form on the space that sent them.
-    const admin = await pageModel(t, '/admin/jobs?workspace=shop-floor', ada.headers, 'admin-jobs');
-    expect(admin.view.installs.map((i) => i.template).sort()).toEqual(['goal-coach', 'tidy-up']);
-    expect(admin.crumbs?.map((c) => c.label)).toEqual(['Settings', 'Admin', 'Jobs']);
+    // The admin's Jobs room lists every install by workspace: each row its switch, Run now, last run, and Remove, a personal job once for each person, beside the space's stop.
+    const admin = await pageModel(t, '/admin/jobs', ada.headers, 'admin-jobs');
+    const [floor] = admin.view.installs!.groups;
+    expect(floor!.rows.map((r) => [r.template, r.person ?? '', r.toggle?.on, r.runs, r.remove !== undefined, r.last !== null]).sort()).toEqual([
+      ['goal-coach', 'bob@example.com', true, true, true, true],
+      ['tidy-up', '', true, true, true, false],
+    ]);
+    expect([floor!.slug, floor!.stop.stopped]).toEqual(['shop-floor', false]);
+    expect(admin.view.summary).toStartWith('2 of 2 installs on.');
+    expect(admin.crumbs?.map((c) => c.label)).toEqual(['Hub', 'Jobs']);
     expect([admin.place, admin.settings?.on, admin.settings?.wide]).toEqual([{ kind: 'admin' }, { admin: 'jobs' }, true]);
-    if (admin.view.offer.kind === 'offer') expect(admin.view.offer.into).toBe('shop-floor');
+    // The old install link opens the tab that installs, into the space that sent the admin.
+    const old = await t.app.request('/admin/jobs?workspace=shop-floor', { headers: { ...PAGE, ...ada.headers } });
+    expect([old.status, old.headers.get('location')]).toEqual([301, '/admin/jobs?tab=add&workspace=shop-floor']);
+    const add = (await pageModel(t, '/admin/jobs?tab=add&workspace=shop-floor', ada.headers, 'admin-jobs')).view.add!;
+    if (add.offer.kind === 'offer') expect(add.offer.into).toBe('shop-floor');
   });
 
   test('a job shows its last run, with the run page and the items it made', async () => {

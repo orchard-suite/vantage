@@ -1,5 +1,5 @@
 /**
- * Governance and Access in the admin console (VAN-2017). Governance shows
+ * The Organization room's Approvals and Access tabs (VAN-2017). Approvals shows
  * findings, who rules each workspace's records, the tree of layers with
  * the policy each sets and its editor, deputies, proposals waiting,
  * recent policy changes, and the standard's settings. Access answers what
@@ -7,9 +7,10 @@
  * deputies.
  */
 import type { CSSProperties } from 'react';
-import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { AdminGovernanceModel } from '../../../hub/src/web/admin-governance.ts';
+import type { AdminAccessModel } from '../../../hub/src/web/admin-access.ts';
 import type { DeputyRow } from '../../../hub/src/governance/access.ts';
-import { PageHeader } from '../kit/marks.tsx';
+import { ORGANIZATION } from '../../../hub/src/web/organization-paths.ts';
 import { Time } from '../kit/time.tsx';
 import { navigate } from '../lib/router.ts';
 import { VIEW_AS_PATH } from '../../../hub/src/auth/view-as-paths.ts';
@@ -24,23 +25,9 @@ const Deputies = ({ list, none }: { readonly list: readonly DeputyRow[]; readonl
   <GovTable head={['Rules for', 'Deputy', 'Until']} rows={list.map((d) => [<Named key="r" who={d.ruler} />, <Named key="d" who={d.deputy} />, d.until])} none={none} />
 );
 
-export function AdminGovernance({ view: g }: { readonly view: ViewOf<'admin-governance'> }) {
+export function ApprovalsPart({ g }: { readonly g: AdminGovernanceModel }) {
   return (
     <div className="adm">
-      <PageHeader
-        tile={{ form: 'icon', icon: 'org' }}
-        title="Governance"
-        sub={[
-          'Problems, who approves decisions in each space, and what is waiting.',
-          <span key="g">
-            Which area sets which rules is on{' '}
-            <a className="link" href="/governance">
-              Governance
-            </a>
-            .
-          </span>,
-        ]}
-      />
       <p className="adm-sum">{g.sum}</p>
       <AdmSec id="s-find" title="Findings" count={g.findings.length}>
         {g.findings.length ? (
@@ -152,7 +139,7 @@ export function AdminGovernance({ view: g }: { readonly view: ViewOf<'admin-gove
   );
 }
 
-type Access = ViewOf<'admin-access'>;
+type Access = AdminAccessModel;
 
 /** Picks a person and reads what they reach, or starts looking through their eyes. */
 function Lookup({ m }: { readonly m: Access }) {
@@ -164,7 +151,7 @@ function Lookup({ m }: { readonly m: Access }) {
         // View as posts to the hub, which draws the page again as that person.
         if ((e.nativeEvent as SubmitEvent).submitter?.hasAttribute('formaction')) return;
         e.preventDefault();
-        navigate(`/admin/access?person=${encodeURIComponent(String(new FormData(e.currentTarget).get('person') ?? ''))}`);
+        navigate(`${ORGANIZATION}?tab=access&person=${encodeURIComponent(String(new FormData(e.currentTarget).get('person') ?? ''))}`);
       }}
     >
       <label className="sr-only" htmlFor="acc-person">
@@ -243,10 +230,10 @@ function Reach({ r }: { readonly r: NonNullable<Access['reach']> }) {
   );
 }
 
-export function AdminAccess({ view: m }: { readonly view: Access }) {
+export function AccessPart({ m }: { readonly m: Access }) {
   return (
     <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'shield' }} title="Access" actions={<Lookup m={m} />} />
+      <Lookup m={m} />
       <p className="adm-sum">{m.sum}</p>
       {m.reach ? <Reach r={m.reach} /> : null}
       <AdmSec id="s-people" title="People" count={m.people.length}>

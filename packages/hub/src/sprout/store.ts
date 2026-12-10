@@ -443,6 +443,17 @@ export interface Keeping {
   readonly holds: readonly Hold[];
 }
 
+/** The conversations the sweep lets go of: $1 the organization, $2 the days kept, $3 the floor, $4 the holds. */
+const PAST_KEEPING = `c.org_id = $1 and c.state <> 'working' and (
+  (not c.kept and c.updated_at < now() - make_interval(days => $2))
+  or (c.kept and (c.hidden_at is not null or c.updated_at < now() - make_interval(days => $2)) and c.updated_at < now() - make_interval(days => $3) and ${NOT_HELD(4)}))`;
+
+/** How many conversations the next sweep would delete, without deleting them. */
+export async function countOlderThan(db: Db, orgId: string, days: number, keeping: Keeping = { floorDays: 0, holds: [] }): Promise<number> {
+  const [r] = await db.query<{ n: number }>(`select count(*)::int as n from sprout_conversation_rows c where ${PAST_KEEPING}`, [orgId, days, keeping.floorDays, JSON.stringify(keeping.holds)]);
+  return Number(r?.n ?? 0);
+}
+
 /**
  * Deletes the organization's conversations untouched for `days`, and the
  * kept ones hidden or untouched once the floor has passed and no hold covers
@@ -450,13 +461,7 @@ export interface Keeping {
  */
 export async function deleteOlderThan(db: Db, orgId: string, days: number, keeping: Keeping = { floorDays: 0, holds: [] }): Promise<string[]> {
   return db.transaction(async (tx) => {
-    const gone = await tx.query<{ id: string; session_id: string | null }>(
-      `delete from sprout_conversation_rows c where c.org_id = $1 and c.state <> 'working' and (
-         (not c.kept and c.updated_at < now() - make_interval(days => $2))
-         or (c.kept and (c.hidden_at is not null or c.updated_at < now() - make_interval(days => $2)) and c.updated_at < now() - make_interval(days => $3) and ${NOT_HELD(4)}))
-       returning id, session_id`,
-      [orgId, days, keeping.floorDays, JSON.stringify(keeping.holds)],
-    );
+    const gone = await tx.query<{ id: string; session_id: string | null }>(`delete from sprout_conversation_rows c where ${PAST_KEEPING} returning id, session_id`, [orgId, days, keeping.floorDays, JSON.stringify(keeping.holds)]);
     await forgetSessions(tx, gone);
     return gone.map((g) => g.id);
   });

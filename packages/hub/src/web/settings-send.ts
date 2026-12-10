@@ -37,7 +37,7 @@ export function settingsNavModel(workspaces: readonly AccessibleWorkspace[], p: 
     const w = owned.find((x) => x.slug === open) ?? o.space;
     if (w) shown.push({ slug: w.slug, name: w.name });
   }
-  return { on: o.on, sections: o.sections ?? [], spaces: shown, more: owned.length - Math.min(owned.length, NAV_SPACES), admin: p.admin, wide: o.wide ?? false };
+  return { on: o.on, sections: o.sections ?? [], spaces: shown, more: owned.length - Math.min(owned.length, NAV_SPACES), wide: o.wide ?? false };
 }
 
 export interface SettingsPage extends SettingsPlace {
@@ -51,15 +51,18 @@ export interface SettingsPage extends SettingsPlace {
 export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage, desk?: DeskCount): Promise<Response> {
   const settings = settingsNavModel(await memberWorkspaces(ctx.db, p), p, o);
   const menu = 'account' in o.on && o.on.account === 'menu';
-  const crumbs: Crumb[] = menu ? [{ label: 'Settings' }] : [{ label: 'Settings', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
+  // An admin room's trail starts at the Control room (adminCrumbs); every other page's at Settings.
+  const crumbs: Crumb[] = menu ? [{ label: 'Settings' }] : 'admin' in o.on ? [...(o.crumbs ?? [HUB_CRUMB, { label: o.title }])] : [{ label: 'Settings', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
   return sendPage(ctx, c, { title: o.title, place: { kind: 'admin' in o.on ? 'admin' : 'account' }, crumbs, ...(o.actions ? { actions: o.actions } : {}), settings, view: o.view }, desk);
 }
 
-/** An admin page's breadcrumb: Admin, its section, then the steps past it, such as a person. */
+/** The first step of every admin room's breadcrumb: the Control room. */
+export const HUB_CRUMB: Crumb = { label: 'Hub', href: '/hub' };
+
+/** An admin room's breadcrumb: Hub, its room, then the steps past it, such as a person. */
 export function adminCrumbs(on: AdminPage, past: readonly Crumb[] = []): Crumb[] {
-  if (on === 'overview' && !past.length) return [{ label: 'Admin', href: '/admin' }, { label: 'Overview' }];
   const section = ADMIN_LINKS.find(([page]) => page === on)!;
-  return [{ label: 'Admin', href: '/admin' }, { label: section[1], href: section[3] }, ...past];
+  return [HUB_CRUMB, past.length ? { label: section[1], href: section[3] } : { label: section[1] }, ...past];
 }
 
 /** Answers an admin page under its section, wide. */

@@ -14,7 +14,7 @@
 import type { AppContext } from '../context.ts';
 import { cronMatches, cronProblem, minuteKey, parseCron } from './cron.ts';
 import { enqueue } from './jobs.ts';
-import { scheduledPublications } from '../publishing/repo.ts';
+import { blockedReason, scheduledPublications } from '../publishing/repo.ts';
 import { scheduledConnectors } from '../sources/repo.ts';
 import { dueAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { restsOnEvents } from '../sources/mirror-heard.ts';
@@ -27,6 +27,7 @@ import { untoldOrgs } from '../jobs/ends.ts';
 import { queueReconcile } from '../indexing/reconcile.ts';
 import { keptOrgs } from '../catalog/waits.ts';
 import { waitingOrgs } from '../catalog/runs.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
@@ -53,7 +54,10 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   const log = ctx.log.child({ task: 'schedule', minute });
   log.debug('schedule.start', {});
   let publications = 0, reviews = 0, connectors = 0, notices = 0, duplicates = 0, invalid = 0;
-  for (const p of await scheduledPublications(ctx.db, ctx.config.PUBLICATION_APPROVAL)) {
+  const rule = new Map<string, boolean>();
+  const approval = async (orgId: string): Promise<boolean> => rule.get(orgId) ?? rule.set(orgId, (await hubPolicy(ctx, orgId)).PUBLICATION_APPROVAL).get(orgId)!;
+  for (const p of await scheduledPublications(ctx.db)) {
+    if (blockedReason(p, await approval(p.org_id))) continue;
     const cron = p.trigger.kind === 'schedule' ? p.trigger.cron : '';
     const problem = cronProblem(cron);
     if (problem) {
@@ -111,7 +115,7 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await untoldOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-ends', payload: {}, dedupeKey: `job-ends:${orgId}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
-    const refused = runRefusal(s, ctx);
+    const refused = await runRefusal(s, ctx);
     if (refused) {
       log.debug('schedule.connector.skipped', { connectorId: s.id, reason: refused });
       continue;

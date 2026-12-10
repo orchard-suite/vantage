@@ -173,7 +173,8 @@ const DISK_SQL: Record<DiskPart, string> = {
   files: 'select i.workspace_id as id, sum(f.size)::bigint as bytes from item_files f join items i on i.id = f.item_id where i.org_id = $1 group by i.workspace_id',
 };
 
-async function diskByWorkspace(db: Db, orgId: string): Promise<Map<string, Disk>> {
+/** Each workspace's bytes, by kind of thing kept. */
+export async function diskByWorkspace(db: Db, orgId: string): Promise<Map<string, Disk>> {
   const parts = await Promise.all(DISK_PARTS.map(async (k) => [k, await db.query<{ id: string; bytes: string | number }>(DISK_SQL[k], [orgId])] as const));
   const out = new Map<string, Disk>();
   for (const [k, rows] of parts) for (const r of rows) out.set(r.id, { ...(out.get(r.id) ?? ZERO), [k]: Number(r.bytes) });

@@ -33,6 +33,12 @@ export interface AdminJobsData extends Metered {
   readonly rules: readonly Rule[];
   /** What became of each template's moves for people (VAN-5022). */
   readonly acts: ReadonlyMap<string, ActCount>;
+  /** The admin, by address: the reader a personal job's row acts for. */
+  readonly me: string;
+  /** Each install's last run, for each person a personal job serves. */
+  readonly last: ReadonlyMap<string, LastRun>;
+  /** The workspaces whose owner stopped every job, by slug. */
+  readonly stopped: ReadonlySet<string>;
 }
 
 export interface SpaceJobsData extends Metered {
@@ -62,18 +68,22 @@ export async function jobsData(ctx: AppContext, p: Principal): Promise<JobsData>
   return { last, installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', owns: new Set(owned.map((w) => w.slug)), stopped: new Set(stopped.map((r) => r.slug)), settings };
 }
 
-/** Jobs for the admin: every install with its meter, the templates to install, and the workspaces to install into. */
+/** Jobs for the admin: every install with its meter and last runs, the templates to install, the workspaces to install into, and which stopped their jobs. */
 export async function adminJobsData(ctx: AppContext, p: Principal): Promise<AdminJobsData> {
-  const [read, templates, settings, targets, rules, acts] = await Promise.all([
-    // A live template is no job: the admin installs and reads one from Sprout's tools.
-    metered(ctx, p.orgId, (await liveInstalls(ctx.db, p.orgId)).filter((i) => i.mode !== 'live')),
+  // A live template is no job: the admin installs and reads one from Sprout's tools.
+  const all = (await liveInstalls(ctx.db, p.orgId)).filter((i) => i.mode !== 'live');
+  const [read, templates, settings, targets, rules, acts, me, last, stopped] = await Promise.all([
+    metered(ctx, p.orgId, all),
     jobTemplates(ctx, p),
     jobSettings(ctx.db, p.orgId),
     ctx.db.query<{ slug: string; name: string }>('select slug, name from workspaces where org_id = $1 and disabled_at is null order by kind desc, name', [p.orgId]),
     liveRules(ctx.db, p.orgId),
     actCounts(ctx.db, p.orgId),
+    addressesOf(ctx, [p.userId]),
+    lastRuns(ctx, p.orgId, all, null),
+    ctx.db.query<{ slug: string }>('select w.slug from job_holds h join workspaces w on w.id = h.workspace_id where w.org_id = $1', [p.orgId]),
   ]);
-  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), ...(templates ? { templates } : {}), settings, targets, rules, acts };
+  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), ...(templates ? { templates } : {}), settings, targets, rules, acts, me: me.get(p.userId) ?? '', last, stopped: new Set(stopped.map((r) => r.slug)) };
 }
 
 /** One space's jobs: its workspace jobs, its live templates, and its personal jobs that serve the reader, or every one for an org admin, each with its last run. */

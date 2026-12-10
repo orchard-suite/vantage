@@ -15,6 +15,7 @@ import { rebuildNow } from './standards/publish.ts';
 import { workspaceStatus } from './in-service.ts';
 import { indexWorkspaceItems } from './tracking/store.ts';
 import type { Db } from './db/db.ts';
+import { hubPolicy } from './hub-settings.ts';
 
 export interface Lifecycle {
   readonly id: string;
@@ -62,7 +63,7 @@ export async function deleteWorkspace(ctx: AppContext, p: Principal, by: string,
   if (!p.admin) throw forbidden('only an org admin deletes a workspace');
   const ws = await workspaceBySlug(ctx.db, p.orgId, slug);
   if (!ws) throw notFound('workspace');
-  const purgeAfter = new Date(Date.now() + ctx.config.PURGE_GRACE_DAYS * 86_400_000);
+  const purgeAfter = new Date(Date.now() + (await hubPolicy(ctx, p.orgId)).PURGE_GRACE_DAYS * 86_400_000);
   await ctx.db.transaction(async (tx) => {
     await tx.query('update workspaces set disabled_at = coalesce(disabled_at, now()), purge_after = $2 where id = $1', [ws.id, purgeAfter]);
     await indexWorkspaceItems(tx, ws.id, false);

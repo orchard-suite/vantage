@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
-import { actsByDay } from './admin-overview-data.ts';
+import { actsByDay } from './hub-health.ts';
 
-describe('the Overview counts who acted by what each credential proves (VAN-3102)', () => {
+describe('the Control room counts who acted by what each credential proves (VAN-3102)', () => {
   test('people, agents, and tokens by day, the other kinds apart, and the day the log starts', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');

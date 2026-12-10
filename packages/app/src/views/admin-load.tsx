@@ -1,8 +1,10 @@
 /**
- * The Load page in the admin console (VAN-3107): the hub's time each hour
- * by area, the fullest hour, Needs a look, the budgets that warn and
- * refuse (saved together), and every list, each a fold. The hub's model
- * holds every number and word; this draws it.
+ * The Health room in the admin console (VAN-5048, VAN-3107): the hub's
+ * parts (admin-health.tsx), then its time each hour by area, the fullest
+ * hour, Needs a look ranked worst first (the first few open, the rest
+ * folded), the budgets that warn and refuse (saved together), and every
+ * list, each a fold. The hub's model holds every number and word; this
+ * draws it.
  */
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -12,8 +14,9 @@ import { PageHeader } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { CallButton, useCall } from '../kit/settings.tsx';
 import { cols } from '../kit/admin.tsx';
+import { HealthParts } from './admin-health.tsx';
 
-type Load = ViewOf<'admin-load'>;
+type Load = ViewOf<'admin-health'>;
 
 function Cell({ c }: { readonly c: LoadCell }) {
   if (typeof c === 'string') return <>{c}</>;
@@ -269,20 +272,62 @@ function Budgets({ m }: { readonly m: Load }) {
   );
 }
 
-export function AdminLoad({ view: m }: { readonly view: Load }) {
+/** How many looks show open; the rest fold under them. */
+const LOOKS_OPEN = 5;
+
+function Look({ s, rank }: { readonly s: Load['signals'][number]; readonly rank: number }) {
+  return (
+    <article className={`ld-sig${s.tone ? ` ${s.tone}` : ''}`}>
+      <header>
+        <span className="ld-rank">{rank}</span>
+        <span className="ld-lvl">{s.level}</span>
+        <b>{s.title}</b>
+        <span className="ld-sub">{s.subject}</span>
+        <span className="sp" />
+        <span className="ld-val">
+          {s.value}
+          {s.budget ? (
+            <>
+              {' '}
+              <small>{s.budget}</small>
+            </>
+          ) : null}
+        </span>
+      </header>
+      <dl>
+        <dt>What you can do</dt>
+        <dd>
+          <ul>
+            {s.fixes.map((f, j) => (
+              <li key={j}>{f}</li>
+            ))}
+          </ul>
+        </dd>
+        <dt>What we see</dt>
+        <dd>{s.seen}</dd>
+        <dt>Why it costs</dt>
+        <dd>{s.why}</dd>
+      </dl>
+    </article>
+  );
+}
+
+export function AdminHealth({ view: m }: { readonly view: Load }) {
   return (
     <div className="adm">
       <PageHeader
         tile={{ form: 'icon', icon: 'monitor' }}
-        title="Load"
+        title="Health"
         sub={[
-          'What the hub spends its time on and what it holds, counted each minute.',
+          'Why the hub is slow or failing, and what to do: its parts, then its time and what it holds, counted each minute.',
           <span key="c">
             {m.counted}. <CallButton label="Count now" method="POST" url="/api/v1/admin/load/census" />
           </span>,
         ]}
         actions={<Segmented label="Window" options={m.windows.map((w) => ({ label: w.label, href: `?hours=${w.hours}`, pressed: m.hours === w.hours }))} />}
       />
+      <HealthParts h={m.health} />
+      <h2 className="st-hsec">Load</h2>
       <p className="st-stats">
         {m.stats.map(([n, t]) => (
           <span key={t}>
@@ -296,43 +341,23 @@ export function AdminLoad({ view: m }: { readonly view: Load }) {
         <div className="st-h">
           <h2 id="h-look">Needs a look</h2>
           <span className="n">{m.signals.length || ''}</span>
-          <p>What in this window costs the hub most, or is near a budget, worst first.</p>
+          <p>What in this window costs the hub most, or is near a budget, ranked worst first, each with what you can do.</p>
         </div>
         <div className="ld-sigs">
           {m.signals.length ? (
-            m.signals.map((s, i) => (
-              <article key={i} className={`ld-sig${s.tone ? ` ${s.tone}` : ''}`}>
-                <header>
-                  <span className="ld-lvl">{s.level}</span>
-                  <b>{s.title}</b>
-                  <span className="ld-sub">{s.subject}</span>
-                  <span className="sp" />
-                  <span className="ld-val">
-                    {s.value}
-                    {s.budget ? (
-                      <>
-                        {' '}
-                        <small>{s.budget}</small>
-                      </>
-                    ) : null}
-                  </span>
-                </header>
-                <dl>
-                  <dt>What we see</dt>
-                  <dd>{s.seen}</dd>
-                  <dt>Why it costs</dt>
-                  <dd>{s.why}</dd>
-                  <dt>What you can do</dt>
-                  <dd>
-                    <ul>
-                      {s.fixes.map((f, j) => (
-                        <li key={j}>{f}</li>
-                      ))}
-                    </ul>
-                  </dd>
-                </dl>
-              </article>
-            ))
+            <>
+              {m.signals.slice(0, LOOKS_OPEN).map((s, i) => (
+                <Look key={i} s={s} rank={i + 1} />
+              ))}
+              {m.signals.length > LOOKS_OPEN ? (
+                <details className="ld-more">
+                  <summary>{m.signals.length - LOOKS_OPEN} more, each costing less</summary>
+                  {m.signals.slice(LOOKS_OPEN).map((s, i) => (
+                    <Look key={i} s={s} rank={i + LOOKS_OPEN + 1} />
+                  ))}
+                </details>
+              ) : null}
+            </>
           ) : (
             <p className="st-note">Nothing in this window needs a look.</p>
           )}

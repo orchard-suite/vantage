@@ -91,11 +91,14 @@ describe('governance', () => {
   });
 
   test('the admin pages are for admins, show the same, and the workspace Settings tab shows its own authority to its owner', async () => {
-    expect((await t.app.request('/admin/governance', { headers: bob.headers })).status).toBe(403);
-    const gov = (await pageModel(t, '/admin/governance', ada.headers, 'admin-governance')).view;
+    // A steward opens the room, never its Approvals or Access tab.
+    const asSteward = (await pageModel(t, '/admin/organization?tab=approvals', bob.headers, 'admin-organization')).view;
+    expect([asSteward.org.tab, asSteward.approvals, asSteward.org.tabs.map((x) => x.id)]).toEqual(['scope', undefined, ['scope', 'rules', 'move']]);
+    expect((await t.app.request('/admin/access', { headers: bob.headers, redirect: 'manual' })).status).toBe(403);
+    const gov = (await pageModel(t, '/admin/organization?tab=approvals', ada.headers, 'admin-organization')).view.approvals!;
     expect(gov.workspaces.map((w) => w.slug)).toContain('games');
     expect(gov.layers.map((l) => l.api)).toContain('scope:shop');
-    const acc = (await pageModel(t, `/admin/access?person=${encodeURIComponent(bob.principal.userId)}`, ada.headers, 'admin-access')).view;
+    const acc = (await pageModel(t, `/admin/organization?tab=access&person=${encodeURIComponent(bob.principal.userId)}`, ada.headers, 'admin-organization')).view.access!;
     expect(acc.reach).toMatchObject({ id: bob.principal.userId, name: 'bob', viewAs: true });
     const settings = (await spaceSettings(t, 'games', ada.headers)).authority!;
     expect(settings).toMatchObject({ layer: 'workspace:games', canEdit: true });

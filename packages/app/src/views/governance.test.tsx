@@ -1,18 +1,17 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
-import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { GovModel } from '../../../hub/src/web/governance-page.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { GovernanceView, said } from './governance.tsx';
+import { RulesPart, said } from './governance.tsx';
 
 withDom();
 withWire();
 
 const SCOPE = { id: 'dock', name: 'Dock', kind: 'department', depth: 1, open: true, rulesFromId: '', parent: 'Harbor Co', topics: 'hands out 1 topic', hands: [{ topic: 'Platform (platform)', to: 'to Dock, lead nina', applies: 'Applies when you build on the platform' }], makeHome: false, governs: true };
 
-const VIEW: ViewOf<'governance'> = {
-  kind: 'governance',
+const VIEW: GovModel = {
   readOnly: false,
   scopes: [{ id: 'harbor', name: 'Harbor Co', kind: 'organization', depth: 0, open: false, rulesFromId: '', hands: [], makeHome: true, governs: false }, SCOPE],
   options: [
@@ -27,7 +26,7 @@ const ANSWER = { status: 'dry run', changes: ['dock takes house lines from harbo
 
 describe('governance', () => {
   test('draws the tree with each topic handed out, an editor where the reader governs, and the history', () => {
-    const c = drawIn(<GovernanceView view={VIEW} />).container;
+    const c = drawIn(<RulesPart m={VIEW} />).container;
     expect([...c.querySelectorAll('.gov-tree > li')].map((l) => l.getAttribute('style'))).toEqual(['--d: 0;', '--d: 1;']);
     expect(c.querySelector('.gov-hand')?.textContent).toBe('Platform (platform) to Dock, lead ninaApplies when you build on the platform');
     expect(c.querySelectorAll('form.gov-edit')).toHaveLength(1);
@@ -38,7 +37,7 @@ describe('governance', () => {
 
   test('Preview sends the change as a dry run and says what it would move', async () => {
     const sent = wire(() => ANSWER);
-    const c = drawIn(<GovernanceView view={VIEW} />).container;
+    const c = drawIn(<RulesPart m={VIEW} />).container;
     const form = c.querySelector<HTMLFormElement>('form.gov-edit')!;
     fireEvent.change(form.querySelector('[name=rules_from]')!, { target: { value: 'harbor' } });
     fireEvent.submit(form, { submitter: form.querySelector('[value=preview]') });
@@ -49,7 +48,7 @@ describe('governance', () => {
 
   test('a form with nothing changed says so and sends nothing', async () => {
     const sent = wire();
-    const c = drawIn(<GovernanceView view={VIEW} />).container;
+    const c = drawIn(<RulesPart m={VIEW} />).container;
     fireEvent.submit(c.querySelector('form.gov-edit')!);
     await settle();
     expect(sent).toEqual([]);
@@ -58,7 +57,7 @@ describe('governance', () => {
 
   test('Undo previews first, then undoes on the second press', async () => {
     const sent = wire(() => ANSWER);
-    const c = drawIn(<GovernanceView view={VIEW} />).container;
+    const c = drawIn(<RulesPart m={VIEW} />).container;
     const undo = (): HTMLButtonElement => c.querySelector<HTMLButtonElement>('.gov-table button')!;
     fireEvent.click(undo());
     await settle();
@@ -69,10 +68,10 @@ describe('governance', () => {
   });
 
   test('a read-only reader sees no editor and no undo', () => {
-    const c = drawIn(<GovernanceView view={{ ...VIEW, readOnly: true, undo: false, scopes: VIEW.scopes.map((s) => ({ ...s, governs: false, makeHome: false })) }} />).container;
+    const c = drawIn(<RulesPart m={{ ...VIEW, readOnly: true, undo: false, scopes: VIEW.scopes.map((s) => ({ ...s, governs: false, makeHome: false })) }} />).container;
     expect(c.querySelector('form')).toBeNull();
     expect(c.querySelector('.gov-table button')).toBeNull();
-    expect(c.querySelector('.psub')?.textContent).toContain('Admins and area leads can change it.');
+    expect(c.querySelector('.sec-note')?.textContent).toContain('Admins and area leads can change it.');
   });
 
   test('says a change that moves nothing in words', () => {

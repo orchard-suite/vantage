@@ -1,5 +1,5 @@
 /**
- * Every list on the Load page (VAN-3107), each in a fold: routes and agent
+ * Every list in the Health room (VAN-3107), each in a fold: routes and agent
  * tools with their timings, callers, where the time of each kind of work
  * goes, the slowest single calls, jobs, calls out, the file store, item
  * events by source, processes, and what the hub holds from the census, with
@@ -204,7 +204,7 @@ function cleanup(c: CensusView): LoadBlock[] {
   ];
 }
 
-/** Every list on the Load page, each a fold. */
+/** Every list in the Health room, each a fold. */
 export function everyList(v: LoadView, zone: string): LoadFold[] {
   const c = v.census;
   const none: LoadBlock[] = [{ note: 'Not counted yet. The hub counts what it holds each night, or press Count now.' }];

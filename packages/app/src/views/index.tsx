@@ -31,19 +31,24 @@ import { TimeView } from './time.tsx';
 import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
 import { ShowcasesView } from './showcases.tsx';
 import { ShowcaseView } from './showcase.tsx';
-import { AdminToolsView } from './tools.tsx';
 import { NotifyView, SettingsHomeView } from './settings-home.tsx';
 import { PrefsView } from './prefs.tsx';
 import { TokensView } from './tokens.tsx';
 import { SpaceSettingsView } from './space-settings.tsx';
-import { AdminFlows, AdminHub, AdminOverview, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
+import { AdminWorkspaces } from './admin-console.tsx';
+import { AdminHub } from './admin-hub-settings.tsx';
+import { AdminPeople } from './admin-people.tsx';
+import { AdminKeys } from './admin-keys.tsx';
+import { AdminConnectors } from './admin-connectors.tsx';
+import { AdminData } from './admin-lifecycle.tsx';
+import { HubView } from './hub.tsx';
 import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
-import { AdminRevisions, AdminSpend } from './admin-spend.tsx';
+import { AdminMoney } from './admin-money.tsx';
+import { AdminChanges } from './admin-changes.tsx';
 import { AdminSprout } from './admin-sprout.tsx';
 import { SproutRecords } from './sprout-records.tsx';
-import { AdminLoad } from './admin-load.tsx';
-import { AdminWriting } from './admin-writing.tsx';
-import { AdminAccess, AdminGovernance } from './admin-govern.tsx';
+import { AdminHealth } from './admin-load.tsx';
+import { AdminOrganization } from './admin-organization.tsx';
 import { RecordsView } from './records.tsx';
 import { RecordView } from './record.tsx';
 import { DocView } from './doc.tsx';
@@ -51,7 +56,6 @@ import { NewView } from './new.tsx';
 import { StandardView } from './standard.tsx';
 import { ExceptionView } from './exception.tsx';
 import { ScopeFrontView, StandardsView } from './standards.tsx';
-import { GovernanceView } from './governance.tsx';
 import { ConflictView } from './conflict.tsx';
 import { FlowView, NewKindView } from './flow.tsx';
 import { ImportView } from './import.tsx';
@@ -95,25 +99,24 @@ const VIEWS: Views = {
   showcases: ShowcasesView,
   showcase: ShowcaseView,
   'admin-jobs': AdminJobsView,
-  'admin-tools': AdminToolsView,
   'settings-home': SettingsHomeView,
   prefs: PrefsView,
   notify: NotifyView,
   tokens: TokensView,
   'space-settings': SpaceSettingsView,
-  'admin-overview': AdminOverview,
+  hub: HubView,
   'admin-workspaces': AdminWorkspaces,
   'admin-people': AdminPeople,
-  'admin-flows': AdminFlows,
+  'admin-keys': AdminKeys,
+  'admin-connectors': AdminConnectors,
+  'admin-data': AdminData,
   'admin-hub': AdminHub,
-  'admin-spend': AdminSpend,
-  'admin-load': AdminLoad,
-  'admin-writing': AdminWriting,
+  'admin-money': AdminMoney,
+  'admin-health': AdminHealth,
   'admin-workspace': AdminWorkspace,
   'admin-person': AdminPerson,
-  'admin-governance': AdminGovernance,
-  'admin-access': AdminAccess,
-  'admin-revisions': AdminRevisions,
+  'admin-organization': AdminOrganization,
+  'admin-changes': AdminChanges,
   'admin-sprout': AdminSprout,
   'sprout-records': SproutRecords,
   records: RecordsView,
@@ -124,7 +127,6 @@ const VIEWS: Views = {
   exception: ExceptionView,
   standards: StandardsView,
   'scope-front': ScopeFrontView,
-  governance: GovernanceView,
   conflict: ConflictView,
   flow: FlowView,
   'new-kind': NewKindView,

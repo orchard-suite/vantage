@@ -1,5 +1,5 @@
 /**
- * The Governance screen (VAN-3091): the scope tree with each topic a scope
+ * Who sets the rules, the Organization room's tab (VAN-3091): the scope tree with each topic a scope
  * hands out and where it takes its house lines from. Who may change a
  * scope previews a change, which names the lines it moves and the
  * versions it updates, then saves it; each batch in the history undoes in
@@ -7,14 +7,12 @@
  * home (VAN-3093).
  */
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import type { GovScope } from '../../../hub/src/web/governance-page.ts';
-import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { PageHeader } from '../kit/marks.tsx';
+import type { GovModel, GovScope } from '../../../hub/src/web/governance-page.ts';
 import { Time } from '../kit/time.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 
-type Gov = ViewOf<'governance'>;
+type Gov = GovModel;
 type Options = Gov['options'];
 
 /** What a change answers: whether it saved, what it changed, the lines it moves in each scope, and how many versions update. */
@@ -225,15 +223,14 @@ function History({ m }: { readonly m: Gov }) {
   );
 }
 
-export function GovernanceView({ view: m }: { readonly view: Gov }) {
+export function RulesPart({ m }: { readonly m: Gov }) {
   return (
     <div className="governance">
-      <PageHeader tile={{ form: 'icon', icon: 'org' }} title="Governance" sub={['Which area sets the rules for each topic.', m.readOnly ? 'Admins and area leads can change it.' : '']} />
       <section className="adm-sec" aria-labelledby="g-tree">
         <h2 className="sec" id="g-tree">
-          The org chart
+          Who sets the rules
         </h2>
-        <p className="sec-note">A rule applies to its area and every area below it. Preview a change to see what it moves before you save.</p>
+        <p className="sec-note">{m.readOnly ? 'Admins and area leads can change it. ' : ''}A rule applies to its area and every area below it. Preview a change to see what it moves before you save.</p>
         {m.scopes.length ? (
           <ul className="gov-tree">
             {m.scopes.map((s) => (

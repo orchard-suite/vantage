@@ -1,7 +1,8 @@
 /**
- * The Settings nav beside every settings and admin page (VAN-5017): Back to
- * the Desk, Your account, the spaces the reader owns, and Admin for an
- * admin, with the open page's own sections under its line.
+ * The Settings nav beside every settings page (VAN-5017): Back to the Desk,
+ * Your account, and the spaces the reader owns, with the open page's own
+ * sections under its line. An admin room carries the Hub's rooms in its
+ * place, under a way back to the Control room (VAN-5048).
  */
 import { Fragment, useState, type ReactNode } from 'react';
 import { Refused, send } from '../lib/api.ts';
@@ -33,9 +34,29 @@ function Sections({ nav }: { readonly nav: SettingsNavModel }) {
   ) : null;
 }
 
+/** The nav beside an admin room: back to the Control room, then every room. */
+function RoomsNav({ nav }: { readonly nav: SettingsNavModel }) {
+  return (
+    <nav className="st-nav" aria-label="Hub rooms">
+      <a className="st-back" href="/hub">
+        <Icon name="left" size={14} />
+        Back to the Control room
+      </a>
+      <div className="st-sg">Rooms</div>
+      {ADMIN_LINKS.map(([page, label, icon, href]) => (
+        <Fragment key={page}>
+          <Line href={href} lead={<Icon name={icon} size={14} />} label={label} on={sameOn({ admin: page }, nav.on)} />
+          {sameOn({ admin: page }, nav.on) ? <Sections nav={nav} /> : null}
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
 export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
   const here = (x: SettingsOn): boolean => sameOn(x, nav.on);
   const open = 'space' in nav.on ? nav.on.space : undefined;
+  if ('admin' in nav.on) return <RoomsNav nav={nav} />;
   return (
     <nav className="st-nav" aria-label="Settings">
       <a className="st-back" href="/">
@@ -59,14 +80,6 @@ export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
             </Fragment>
           ))}
           {nav.more > 0 ? <Line href="/settings#spaces" lead={<Icon name="more" size={14} />} label={`${nav.more} more ${nav.more === 1 ? 'space' : 'spaces'}`} on={false} /> : null}
-        </>
-      ) : null}
-      {nav.admin ? (
-        <>
-          <div className="st-sg">Admin</div>
-          {ADMIN_LINKS.map(([page, label, icon, href]) => (
-            <Line key={page} href={href} lead={<Icon name={icon} size={14} />} label={label} on={here({ admin: page })} />
-          ))}
         </>
       ) : null}
     </nav>

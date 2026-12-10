@@ -1,17 +1,14 @@
 /**
- * The Writing page in the admin console (VAN-3150): how the organization's
+ * The Writing tab of the Hub settings room (VAN-3150): how the organization's
  * work items are written. The limits a writer is warned past, the names of
  * the item's sections, the rules, and the worked examples, saved together.
  * The guide agents read is drawn from what this page keeps.
  */
 import { useState } from 'react';
-import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Writing } from '../../../hub/src/writing/settings.ts';
-import { PageHeader } from '../kit/marks.tsx';
 import { Switch } from '../kit/controls.tsx';
 import { CallButton, Row, Sec, useCall } from '../kit/settings.tsx';
 
-type Model = ViewOf<'admin-writing'>;
 type Limit = keyof Writing['limits'];
 type Section = keyof Writing['sections'];
 
@@ -33,10 +30,10 @@ interface Draft {
   readonly text: string;
 }
 
-export function AdminWriting({ view: m }: { readonly view: Model }) {
-  const [w, setW] = useState<Writing>(m.writing);
-  const [rules, setRules] = useState(m.writing.rules.join('\n'));
-  const [examples, setExamples] = useState<readonly Draft[]>(() => m.writing.examples.map((e, key) => ({ key, ...e })));
+export function WritingForm({ writing, custom }: { readonly writing: Writing; readonly custom: boolean }) {
+  const [w, setW] = useState<Writing>(writing);
+  const [rules, setRules] = useState(writing.rules.join('\n'));
+  const [examples, setExamples] = useState<readonly Draft[]>(() => writing.examples.map((e, key) => ({ key, ...e })));
   const { busy, call } = useCall();
   const limit = (k: Limit, v: string): void => setW((x) => ({ ...x, limits: { ...x.limits, [k]: Number(v) } }));
   const section = (k: Section, v: string): void => setW((x) => ({ ...x, sections: { ...x.sections, [k]: v } }));
@@ -46,13 +43,11 @@ export function AdminWriting({ view: m }: { readonly view: Model }) {
     void call('PUT', '/api/v1/admin/writing', { ...w, rules: rules.split('\n').map((r) => r.trim()).filter(Boolean), examples: kept });
   };
   return (
-    <div className="adm">
-      <PageHeader
-        tile={{ form: 'icon', icon: 'pen' }}
-        title="Writing"
-        sub={['How work items are written here. Agents read these rules before they write one.', m.custom ? 'Changed from the defaults.' : 'The defaults.']}
-        actions={m.custom ? <CallButton label="Use the defaults" method="PUT" url="/api/v1/admin/writing" body={{ reset: true }} confirm="Go back to the default rules? Your changes here are lost." /> : undefined}
-      />
+    <>
+      <div className="hs-state">
+        <p>How work items are written here. Agents read these rules before they write one. {custom ? 'Changed from the defaults.' : 'The defaults.'}</p>
+        {custom ? <CallButton label="Use the defaults" method="PUT" url="/api/v1/admin/writing" body={{ reset: true }} confirm="Go back to the default rules? Your changes here are lost." /> : null}
+      </div>
       <Sec id="limits" title="Limits" lead="Past a limit, the writer is told what reads hard. Nothing is refused.">
         <Row label="Tell writers what reads hard">
           <Switch on={w.warn} label="Tell writers what reads hard" onFlip={(on) => setW((x) => ({ ...x, warn: on }))} />
@@ -93,6 +88,6 @@ export function AdminWriting({ view: m }: { readonly view: Model }) {
           Save
         </button>
       </div>
-    </div>
+    </>
   );
 }
