@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.103.0](https://github.com/orchard-suite/vantage/compare/v5.102.0...v5.103.0) (2026-12-10)
+
+### Features
+
+* **vantage:** run every skill eval on a real hub ([f0628c1](https://github.com/orchard-suite/vantage/commit/f0628c194529c6cc8f8d3f1cb1f04eb2a281794d))
+* **vantage:** judge evals in range on a real hub ([12c02e3](https://github.com/orchard-suite/vantage/commit/12c02e30b41819e82dc7f8b3b829350c6a6299c0))
+
+### Bug Fixes
+
+* **vantage:** say what a program catch-up needs ([5e13076](https://github.com/orchard-suite/vantage/commit/5e13076542bf8ebc421006f30192ca3cac4b2a9a))
+* **vantage:** close gaps the real-hub evals found ([5ebf156](https://github.com/orchard-suite/vantage/commit/5ebf1561c428237773e4d49a000f9f4eff8f28a5))
+* **vantage:** read a space's items for a pattern ([3963192](https://github.com/orchard-suite/vantage/commit/396319268651d34b1b28df569103d6374c9a7339))
+
 ## [5.102.0](https://github.com/orchard-suite/vantage/compare/v5.101.0...v5.102.0) (2026-12-10)
 
 ### Features
