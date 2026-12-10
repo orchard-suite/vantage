@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.94.0](https://github.com/orchard-suite/vantage/compare/v5.93.2...v5.94.0) (2026-12-10)
+
+### Features
+
+* **vantage:** send a sprout turn to the background ([5be0dae](https://github.com/orchard-suite/vantage/commit/5be0daee0a8bfc04bfe4713864daf4caa17e8a7f))
+
 ## [5.93.2](https://github.com/orchard-suite/vantage/compare/v5.93.1...v5.93.2) (2026-12-09)
 
 ### Bug Fixes
