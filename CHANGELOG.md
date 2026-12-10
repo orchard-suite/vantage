@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.97.0](https://github.com/orchard-suite/vantage/compare/v5.96.1...v5.97.0) (2026-12-10)
+
+### Features
+
+* **vantage:** new pages that link each other save once ([9f8b63d](https://github.com/orchard-suite/vantage/commit/9f8b63dca8f61903a4ce6efc848a4c93a0a4c41d))
+* **vantage:** list and check a whole workspace ([9c74005](https://github.com/orchard-suite/vantage/commit/9c740059d4c8723bae94efb62f92f47d254cb5f1))
+* **vantage:** an item in a person's space is theirs ([43b6e5f](https://github.com/orchard-suite/vantage/commit/43b6e5f90f41a33796b92b97cc744e2e21e72b1f))
+* **vantage:** the root review is the check step ([c898239](https://github.com/orchard-suite/vantage/commit/c898239830e404702f2d8be90047657a8e4e5c74))
+* **vantage:** a base for people's work ([19235a0](https://github.com/orchard-suite/vantage/commit/19235a0ada09654606877b2cf8c64a57839e0a66))
+* **vantage:** a plain import places its labels ([350114a](https://github.com/orchard-suite/vantage/commit/350114af0c04d18179a2b5faada2a2b31e032fe7))
+
+### Bug Fixes
+
+* **vantage:** moved documents keep their links ([ad54e59](https://github.com/orchard-suite/vantage/commit/ad54e59875429e256481b6106d77f5a835aee0d5))
+* **vantage:** teach the earlier-break warning's topic ([8babd59](https://github.com/orchard-suite/vantage/commit/8babd593a4cc6c6a188207bbcc2a3c8916e4e18d))
+* **vantage:** fit the tool list, move sprout's pin ([19e8c80](https://github.com/orchard-suite/vantage/commit/19e8c80727c4ef2ab3a1ab388c463e41560bb0fd))
+* **vantage:** goal weights warn once, never at 100 ([d3e457b](https://github.com/orchard-suite/vantage/commit/d3e457b933eec7babaee2bfb424f6d5c9dee3c94))
+* **vantage:** owner none keeps a new item ownerless ([7924532](https://github.com/orchard-suite/vantage/commit/7924532c06ef7e47ba066f4b1d9c9e44b0b48180))
+* **vantage:** find hints open, regex says its case ([880eb33](https://github.com/orchard-suite/vantage/commit/880eb33df9c30fa2166d679d41cb9a85897cc1bb))
+* **vantage:** a mark's refusal names its read ([0d2f421](https://github.com/orchard-suite/vantage/commit/0d2f4218c83ac3bb2bbf48b0456969e7e57e3d21))
+* **vantage:** a scope's own steward wins over a person ([40a17d6](https://github.com/orchard-suite/vantage/commit/40a17d63f9d05e065c1c570f2dc7fde21fb06382))
+* **vantage:** tests for the root review as check ([ff66398](https://github.com/orchard-suite/vantage/commit/ff66398903977b908b27ef81ddfa135ea1c69f42))
+* **vantage:** say who checks only where one does ([4bd7d0a](https://github.com/orchard-suite/vantage/commit/4bd7d0a3b8958100b04a10165b544601b646bdd6))
+* **vantage:** a cased find's miss keeps its case ([3587afa](https://github.com/orchard-suite/vantage/commit/3587afaafecba635f2b8ca53fef376d268010cc1))
+
 ## [5.96.1](https://github.com/orchard-suite/vantage/compare/v5.96.0...v5.96.1) (2026-12-10)
 
 ### Bug Fixes
