@@ -86,7 +86,7 @@ export function poolRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
       ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job, lane: 'pool' });
       if (job) {
         const source = await sourceById(ctx.db, String(job.payload['sourceId'] ?? ''));
-        const refused = source ? runRefusal(source, ctx) : 'the connector is gone';
+        const refused = source ? await runRefusal(source, ctx) : 'the connector is gone';
         if (!source || refused) {
           await finish(ctx.db, job, [line('info', 'not run', { reason: refused })]);
           log.info('pool.run.dropped', { jobId: job.id, connectorId: job.payload['sourceId'], reason: refused });

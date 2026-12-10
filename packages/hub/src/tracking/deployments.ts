@@ -73,7 +73,7 @@ export async function readNewDeployments(ctx: AppContext, orgId: string, reposit
     if (!kind?.withDelivery || !kind.readsRepository) continue;
     const parsed = kind.configSchema.safeParse(s.config);
     if (!parsed.success || !repositories.some((r) => kind.readsRepository!(parsed.data, r))) continue;
-    if (runRefusal(s, ctx) === undefined && (await queueConnectorRun(ctx, s, { trigger: 'manual', who: 'hub' }))) queued++;
+    if (await runRefusal(s, ctx) === undefined && (await queueConnectorRun(ctx, s, { trigger: 'manual', who: 'hub' }))) queued++;
   }
   return queued;
 }

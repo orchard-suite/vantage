@@ -6,22 +6,14 @@
  * workspace ranked by bytes, and a search of workspaces, people, and
  * diagrams. People ranks everyone who signed in. Connectors and
  * publications holds what comes in and goes out (approve or stop each).
- * Hub settings holds the organization's pins and the rules the deployment
- * set. A workspace opens its own page (admin-workspace.ts), a person
+ * A workspace opens its own page (admin-workspace.ts), a person
  * theirs (admin-person.ts). Every button calls the admin API under the
  * same checks as any client.
  */
-import { APPROVAL_RULE } from './admin-work.ts';
-import type { Config } from '../config.ts';
 import { sumDisk, type AdminWorkspace, type FoundDiagram, type Footprint } from './admin-data.ts';
 import { flowsModel, type AdminConnector, type AdminPublication, type FlowsModel } from './admin-flows.ts';
 import { plural, when } from './library.ts';
 import { bytes, diskWhole, personRows, wsAdminHref, wsMarks, wsRows, wsTone, type DiskWhole, type MapTile, type PersonRow, type WsRow } from './admin-view.ts';
-import type { FavoritesSetting } from '../favorites/model.ts';
-import { clockOf } from '../day.ts';
-import { nextFire } from '../worker/cron.ts';
-
-export type AdminPolicy = Pick<Config, 'TEAM_WORKSPACES' | 'PUBLICATION_APPROVAL' | 'CONNECTOR_APPROVAL' | 'GUEST_LINKS' | 'SIGN_IN_GROUPS' | 'AI_BASE_URL' | 'AI_MODEL' | 'TIME_ZONE' | 'REVIEW_CRON'>;
 
 /** A workspace takes a block on the map once it holds at least this share of the deployment; smaller ones are only in the list. */
 const MAP_SHARE = 0.01;
@@ -102,40 +94,5 @@ export function adminWorkspacesModel(fp: Footprint, search: { readonly query: st
     map: deploymentMap(fp.workspaces, all),
     live: wsRows(fp.workspaces.filter((w) => !w.disabledAt), now),
     off: wsRows(off, now),
-  };
-}
-
-/** Hub settings at /admin/settings: the organization's pins (VAN-5012), and how the deployment is set. */
-export interface AdminHubModel {
-  readonly favorites: FavoritesSetting;
-  /** Every workspace a pin may name: enabled ones, team workspaces first, by name. */
-  readonly targets: readonly { readonly slug: string; readonly name: string }[];
-  readonly rules: readonly (readonly [string, string])[];
-}
-
-/** When the nightly review runs, as the cron reads it in the hub's zone, and its next run. */
-function reviewRule(p: AdminPolicy, now: number): string {
-  const next = nextFire(p.REVIEW_CRON, new Date(now));
-  return `${p.REVIEW_CRON}, ${next ? `next ${clockOf(next)}` : 'never in the next four years'}`;
-}
-
-export function adminHubModel(fp: Footprint, p: AdminPolicy, favorites: FavoritesSetting, now = Date.now()): AdminHubModel {
-  return {
-    favorites,
-    targets: fp.workspaces
-      .filter((w) => !w.disabledAt)
-      .sort((a, b) => Number(a.kind === 'personal') - Number(b.kind === 'personal') || a.name.localeCompare(b.name))
-      .map((w) => ({ slug: w.slug, name: w.name })),
-    rules: [
-      ['Team workspaces', p.TEAM_WORKSPACES === 'everyone' ? 'Anyone signed in may make one' : 'Admins and the people you let'],
-      ['Publications', p.PUBLICATION_APPROVAL ? 'Run once an admin approves' : 'Run without approval'],
-      ['Connectors', p.CONNECTOR_APPROVAL ? 'Send once an admin approves' : 'Send without approval'],
-      ['Approving work', APPROVAL_RULE],
-      ['Guest links', p.GUEST_LINKS ? 'Allowed' : 'Off on this hub'],
-      ['AI revisions from comments', p.AI_BASE_URL ? `On, with ${p.AI_MODEL ?? 'the default model'}` : 'Off on this hub'],
-      ['Time zone', `${p.TIME_ZONE}: days, months, and schedules count in it`],
-      ['Nightly review', reviewRule(p, now)],
-      ['Who signs in', p.SIGN_IN_GROUPS.length ? p.SIGN_IN_GROUPS.join(', ') : 'Anyone the identity provider signs in'],
-    ],
   };
 }

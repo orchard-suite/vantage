@@ -34,7 +34,8 @@ import type { PrefsModel } from './settings-prefs.ts';
 import type { NotifyModel } from './settings-notify.ts';
 import type { TokensModel } from './settings-tokens.ts';
 import type { SpaceSettingsModel } from './space-settings.ts';
-import type { AdminHubModel, AdminWorkspacesModel } from './admin.ts';
+import type { AdminWorkspacesModel } from './admin.ts';
+import type { AdminHubModel } from './hub-settings-room.ts';
 import type { ConnectorsModel } from './connectors-room.ts';
 import type { PeopleModel } from './people-room.ts';
 import type { KeysModel } from './keys-room.ts';
@@ -45,7 +46,6 @@ import type { AdminPersonModel } from './admin-person.ts';
 import type { AdminSpendModel } from './admin-spend.ts';
 import type { MoneyModel } from './money.ts';
 import type { HealthRoomModel } from './admin-load.ts';
-import type { Writing } from '../writing/settings.ts';
 import type { OrgModel } from './organization.ts';
 import type { AdminRevisionsModel } from './admin-revisions.ts';
 import type { ChangesModel } from './changes-shape.ts';
@@ -110,7 +110,6 @@ export type View =
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
   | { readonly kind: 'admin-money'; readonly money: MoneyModel; readonly spend: AdminSpendModel; readonly use: AdminRevisionsModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)
-  | { readonly kind: 'admin-writing'; readonly writing: Writing; readonly custom: boolean }
   | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
   | ({ readonly kind: 'admin-organization' } & OrgModel)

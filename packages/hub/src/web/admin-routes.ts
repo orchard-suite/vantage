@@ -15,7 +15,11 @@ import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminRevisions, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
-import { adminHubModel, adminWorkspacesModel } from './admin.ts';
+import { adminWorkspacesModel } from './admin.ts';
+import { adminHubModel, HUB_SETTINGS_TABS, hubSettingsHref } from './hub-settings-room.ts';
+import { noticesSetting } from '../notify/reach.ts';
+import { readOrgPrefs } from '../prefs/repo.ts';
+import { defaultPrefs } from '../prefs/model.ts';
 import { connectorsModel, openedConnector } from './connectors-room.ts';
 import { driftFacts, failingSince, openRuns } from './connectors-data.ts';
 import { CONNECTORS_ROOM, CONNECTORS_TABS } from './connectors-paths.ts';
@@ -65,6 +69,7 @@ import { sproutAdminData } from './admin-sprout-data.ts';
 import { sproutThing } from '../sprout/text.ts';
 import { ESTATE, layerVersions } from '../sprout/layers.ts';
 import { isDefault, writingSetting } from '../writing/settings.ts';
+import { followsDeployment, hubPolicy } from '../hub-settings.ts';
 
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -77,10 +82,10 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   /** Every connector and publication; `off` holds the ids of disabled workspaces. */
   const edges = async (orgId: string, off: ReadonlySet<string>): Promise<{ connectors: AdminConnector[]; publications: AdminPublication[] }> => {
-    const [pubs, conns, read] = await Promise.all([orgPublications(ctx.db, orgId), orgConnectors(ctx.db, orgId), deploymentsBySource(ctx.db, orgId)]);
+    const [pubs, conns, read, pol] = await Promise.all([orgPublications(ctx.db, orgId), orgConnectors(ctx.db, orgId), deploymentsBySource(ctx.db, orgId), hubPolicy(ctx, orgId)]);
     return {
-      publications: pubs.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, sourceName: r.source_name, createdByName: r.created_by_name, blocked: blockedReason(r, ctx.config.PUBLICATION_APPROVAL), workspaceOff: off.has(r.workspace_id) })),
-      connectors: conns.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, createdByName: r.created_by_name, blocked: connectorBlocked(r, ctx.config.CONNECTOR_APPROVAL), workspaceOff: off.has(r.workspace_id), deployments: read.get(r.id) })),
+      publications: pubs.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, sourceName: r.source_name, createdByName: r.created_by_name, blocked: blockedReason(r, pol.PUBLICATION_APPROVAL), workspaceOff: off.has(r.workspace_id) })),
+      connectors: conns.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, createdByName: r.created_by_name, blocked: connectorBlocked(r, pol.CONNECTOR_APPROVAL), workspaceOff: off.has(r.workspace_id), deployments: read.get(r.id) })),
     };
   };
 
@@ -134,7 +139,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const [e, since] = await Promise.all([edges(p.orgId, disabled(footprint)), failingSince(ctx.dbRead, p.orgId)]);
     const opened = tab === 'connectors' ? openedConnector(e.connectors, since, open) : undefined;
     const [reads, drift] = await Promise.all([opened ? openRuns(ctx.dbRead, opened.row.id) : Promise.resolve(undefined), tab === 'drift' ? driftFacts(ctx.dbRead, p.orgId, ctx.config) : Promise.resolve(undefined)]);
-    const model = connectorsModel({ tab, open, since, connectors: e.connectors, publications: e.publications, policy: ctx.config, ...(reads ? { reads } : {}), ...(drift ? { drift } : {}) });
+    const model = connectorsModel({ tab, open, since, connectors: e.connectors, publications: e.publications, policy: await hubPolicy(ctx, p.orgId), ...(reads ? { reads } : {}), ...(drift ? { drift } : {}) });
     return sendAdmin(ctx, c, p, 'connectors', 'Connectors and drift', { kind: 'admin-connectors', ...model });
   });
   app.get('/flows', (c) => {
@@ -144,8 +149,18 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   app.get('/settings', async (c) => {
     const p = admin(c);
-    const [footprint, favorites] = await Promise.all([adminFootprint(ctx.dbRead, p.orgId), favoritesSetting(ctx.db, p.orgId)]);
-    return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...adminHubModel(footprint, ctx.config, favorites) });
+    const tab = HUB_SETTINGS_TABS.find((t) => t === c.req.query('tab')) ?? 'policy';
+    const [footprint, favorites, policy, follows, notices, orgPrefs, writing] = await Promise.all([
+      adminFootprint(ctx.dbRead, p.orgId),
+      favoritesSetting(ctx.db, p.orgId),
+      hubPolicy(ctx, p.orgId),
+      followsDeployment(ctx.db, p.orgId),
+      noticesSetting(ctx.db, p.orgId),
+      readOrgPrefs(ctx.db, p.orgId),
+      writingSetting(ctx.dbRead, p.orgId),
+    ]);
+    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), writing, custom: !isDefault(writing) });
+    return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...model });
   });
 
   app.get('/money', async (c) => {
@@ -225,7 +240,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const e = await edges(p.orgId, disabled(footprint));
     const id = detail.workspace.id;
     const model = adminWorkspaceModel({
-      policy: ctx.config,
+      policy: { ...ctx.config, ...(await hubPolicy(ctx, p.orgId)) },
       detail,
       deploymentBytes: footprint.workspaces.reduce((s, w) => s + w.bytes, 0),
       connectors: e.connectors.filter((x) => x.row.workspace_id === id),
@@ -245,10 +260,10 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'people', model.name, { kind: 'admin-person', ...model }, [{ label: model.name }]);
   });
 
+  // Writing is a tab of the Hub settings room now (VAN-5048 point 4).
   app.get('/writing', async (c) => {
-    const p = admin(c);
-    const writing = await writingSetting(ctx.dbRead, p.orgId);
-    return sendAdmin(ctx, c, p, 'writing', 'Writing', { kind: 'admin-writing', writing, custom: !isDefault(writing) });
+    admin(c);
+    return c.redirect(hubSettingsHref('writing'), 301);
   });
 
   // The Organization room (VAN-5048 point 7): admins, org readers, and stewards, each a steward to their own scopes.

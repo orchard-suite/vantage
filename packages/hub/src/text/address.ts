@@ -30,6 +30,8 @@ const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => h
 export const LOAD_WINDOWS = { '24h': 24, '7d': 168, '30d': 720 } as const;
 export type LoadHours = (typeof LOAD_WINDOWS)[keyof typeof LOAD_WINDOWS];
 export const LOAD_BUDGETS = 'load/budgets';
+/** The hub's own settings: approvals, keeping, and Sprout's caps (guide#hub-settings). */
+export const HUB_SETTINGS = 'hub/settings';
 export const loadAddress = (h: LoadHours | undefined): string => (h && h !== 24 ? `load/${Object.entries(LOAD_WINDOWS).find(([, n]) => n === h)![0]}` : 'load');
 import { JOURNAL, requireDay } from '../journal/day.ts';
 
@@ -94,6 +96,7 @@ export type Address =
   | { readonly kind: 'load-budgets'; readonly part?: string }
   /** The Control room (VAN-5048): the hub as a map, its needs, and the week's changes by people; admins and org readers. */
   | { readonly kind: 'hub'; readonly part?: string }
+  | { readonly kind: 'hub-settings'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
   /** A timesheet (VAN-3095): `timesheet` the caller's week now, `timesheet/<YYYY-MM-DD>` the week holding a day, `timesheet/<YYYY-MM>` a month; `/<person>` after it reads another person's, for whoever may. */
@@ -170,6 +173,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
   if (head === 'time') return { kind: 'time', ...withPart };
   if (head === 'load') return { kind: 'load', ...withPart };
+  if (head === HUB_SETTINGS) return { kind: 'hub-settings', ...withPart };
   if (head === 'hub') return { kind: 'hub', ...withPart };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
   if (head.startsWith('load/')) {
@@ -314,6 +318,8 @@ export function thingAddress(a: Address): string {
       return LOAD_BUDGETS;
     case 'hub':
       return 'hub';
+    case 'hub-settings':
+      return HUB_SETTINGS;
     case 'timesheet':
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
     case 'glossary':

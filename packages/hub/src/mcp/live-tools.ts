@@ -22,6 +22,7 @@ import { ConnectorInput, createConnector, inputOf, PUSH_CONNECTOR, updateConnect
 import { nextRunAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { clockOf } from '../day.ts';
 import { steeredMirrorConnector, steerOnly } from '../workspace-mirror.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 type ToolResult = { content: Content[]; isError?: boolean };
@@ -56,7 +57,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
     { description: "A workspace's connectors with kind, OAuth client, interval, approval, and last run; with a connector slug, its settings and recent runs. Readers of the workspace only.", inputSchema: { workspace: z.string().describe('Workspace slug'), connector: z.string().optional().describe('Connector slug or id for run history') } },
     guarded<{ workspace: string; connector?: string | undefined }>('vantage_sources', async ({ workspace, connector }) => {
       const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
-      const required = ctx.config.CONNECTOR_APPROVAL;
+      const required = (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL;
       if (connector) {
         const s = await connectorIn(ctx.db, ws.id, connector);
         if (!s) return text(`connector ${connector} not found in ${workspace}`, true);
@@ -113,7 +114,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
       const own = await steeredMirrorConnector(ctx, p, workspace, connector);
       const s = own?.s ?? (await connectorIn(ctx.db, (await requireWorkspace(ctx.db, p, workspace, 'author')).id, connector));
       if (!s) return text(`connector ${connector} not found in ${workspace}`, true);
-      const refused = runRefusal(s, ctx);
+      const refused = await runRefusal(s, ctx);
       if (refused) return text(refused, true);
       const queued = await queueConnectorRun(ctx, s, { trigger: 'manual', who });
       if (!queued) return text('the run could not be queued; try again', true);
@@ -186,7 +187,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
       const ws = await requireWorkspace(ctx.db, p, workspace, 'author');
       const pub = await publicationById(ctx.db, publication);
       if (!pub || pub.workspace_id !== ws.id) return text(`publication ${publication} not found`, true);
-      const blocked = blockedReason(pub, ctx.config.PUBLICATION_APPROVAL);
+      const blocked = blockedReason(pub, (await hubPolicy(ctx, p.orgId)).PUBLICATION_APPROVAL);
       if (blocked) return text(blocked, true);
       const jobId = await enqueue(ctx.db, { orgId: p.orgId, kind: 'publication-run', payload: { publicationId: pub.id, trigger: 'manual', who } });
       await audit(ctx.db, log, { orgId: p.orgId, who, what: 'publication.run.queue', surface: 'mcp', target: `publication:${pub.id}`, details: { jobId } });

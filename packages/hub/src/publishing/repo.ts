@@ -108,8 +108,9 @@ export async function onSavePublications(db: Db, documentId: string, approvalReq
   return db.query<PublicationRow>(`${PUB} where (document_id = $1 or bundle_id = any($2::text[])) and ${live(approvalRequired)} and trigger->>'kind' = 'on-save' order by name`, [documentId, bundles]);
 }
 
-export async function scheduledPublications(db: Db, approvalRequired: boolean): Promise<PublicationRow[]> {
-  return db.query<PublicationRow>(`${PUB} where ${live(approvalRequired)} and trigger->>'kind' = 'schedule' order by org_id, name`);
+/** Every scheduled publication not stopped, in every organization; each organization's approval rule is the caller's to apply (blockedReason). */
+export async function scheduledPublications(db: Db): Promise<PublicationRow[]> {
+  return db.query<PublicationRow>(`${PUB} where ${live(false)} and trigger->>'kind' = 'schedule' order by org_id, name`);
 }
 
 /** Every publication in the organization, for admins: waiting ones first, then by workspace and name. */

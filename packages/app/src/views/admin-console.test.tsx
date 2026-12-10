@@ -5,7 +5,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WsRow } from '../../../hub/src/web/admin-view.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { AdminHub, AdminWorkspaces } from './admin-console.tsx';
+import { AdminWorkspaces } from './admin-console.tsx';
 
 withDom();
 withWire();
@@ -44,24 +44,5 @@ describe('admin Workspaces', () => {
     expect(texts(c, '.tally')).toEqual(['1', '0', '1']);
     expect(c.querySelector('.found a')?.getAttribute('href')).toBe('/w/harbor/port-map');
     expect((c.querySelector('#adm-q') as HTMLInputElement).value).toBe('map');
-  });
-});
-
-describe('admin Hub settings', () => {
-  test('pins a workspace, moves it, lets people hide pins, and saves the whole setting', async () => {
-    const sent = wire();
-    const m: ViewOf<'admin-hub'> = { kind: 'admin-hub', favorites: { pinned: [{ workspace: 'harbor', at: 1 }], hideable: false }, targets: [{ slug: 'harbor', name: 'Harbor' }, { slug: 'dock', name: 'Dock' }], rules: [['Guest links', 'Allowed']] };
-    const c = drawIn(<AdminHub view={m} />).container;
-    expect(texts(c, '.rules dt')).toEqual(['Guest links']);
-    fireEvent.click(button(c, 'Pin a workspace'));
-    const pins = c.querySelectorAll('.fav-pin');
-    expect(pins).toHaveLength(2);
-    fireEvent.change(pins[1]!.querySelector('select')!, { target: { value: 'dock' } });
-    fireEvent.change(pins[1]!.querySelector('input')!, { target: { value: '0' } });
-    fireEvent.click(c.querySelector('.fav-hide input')!);
-    fireEvent.click(button(pins[0]!, 'Remove'));
-    fireEvent.submit(c.querySelector('.fav-form')!);
-    await settle();
-    expect(sent).toEqual([{ url: '/api/v1/favorites', method: 'PUT', body: { pinned: [{ workspace: 'dock', at: 0 }], hideable: true } }]);
   });
 });

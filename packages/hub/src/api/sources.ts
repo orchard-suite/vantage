@@ -29,6 +29,7 @@ import { connectorBlocked, connectorIn, listRuns, observedModel, workspaceConnec
 import { nextRunAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { ConnectorInput, createConnector, PUSH_CONNECTOR, updateConnector } from '../sources/save.ts';
 import { steeredMirrorConnector, steerOnly } from '../workspace-mirror.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 export function sourceJson(s: SourceRow, approvalRequired: boolean): Record<string, unknown> {
   return {
@@ -55,7 +56,7 @@ export function sourceJson(s: SourceRow, approvalRequired: boolean): Record<stri
 export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const base = '/workspaces/:workspace/connectors';
-  const required = ctx.config.CONNECTOR_APPROVAL;
+  const required = async (orgId: string): Promise<boolean> => (await hubPolicy(ctx, orgId)).CONNECTOR_APPROVAL;
 
   const scoped = async (c: Context<HubEnv>, role: Role): Promise<{ p: Principal; ws: AccessibleWorkspace; s: SourceRow }> => {
     const p = principal(c);
@@ -87,7 +88,8 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   reg.add({ method: 'get', path: base, summary: 'Connectors of a workspace with their last run', tag: 'connectors', params: ['workspace'], auth: 'viewer' });
   app.get(base, async (c) => {
     const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'viewer');
-    return c.json({ approvalRequired: required, connectors: (await workspaceConnectors(ctx.db, ws.id)).map((s) => sourceJson(s, required)) });
+    const on = await required(principal(c).orgId);
+    return c.json({ approvalRequired: on, connectors: (await workspaceConnectors(ctx.db, ws.id)).map((s) => sourceJson(s, on)) });
   });
 
   reg.add({ method: 'post', path: base, summary: 'Add a connector to a workspace; it pushes once an admin approves it when CONNECTOR_APPROVAL is on', tag: 'connectors', params: ['workspace'], body: { name: 'label', slug: 'prefix of every observed key, unique in the workspace; defaults from the name', connector: 'connector kind, or push', config: 'settings the runner reads; no secrets', clientId: 'the OAuth client id the connector signs in as', enabled: 'default true' }, auth: 'author', responses: { '201': 'created', '400': 'invalid kind, settings, or slug taken' } });
@@ -95,13 +97,13 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, ConnectorInput);
-    return c.json(sourceJson(await createConnector(ctx, p, p.surface, ws.id, input), required), 201);
+    return c.json(sourceJson(await createConnector(ctx, p, p.surface, ws.id, input), await required(p.orgId)), 201);
   });
 
   reg.add({ method: 'get', path: `${base}/:connector`, summary: 'One connector (by id or slug) with its last run', tag: 'connectors', params: ['workspace', 'connector'], auth: 'viewer' });
   app.get(`${base}/:connector`, async (c) => {
     const { s } = await scoped(c, 'viewer');
-    return c.json(sourceJson(s, required));
+    return c.json(sourceJson(s, await required(s.org_id)));
   });
 
   reg.add({ method: 'put', path: `${base}/:connector`, summary: "Replace a connector; the slug stays. A change of kind, client, or settings takes back an approval. On a live mirror (VAN-3076) its owner or an org admin may change only its own connector's enabled and every", tag: 'connectors', params: ['workspace', 'connector'], body: { name: 'label', connector: 'connector kind', config: 'object', clientId: 'OAuth client id', every: 'minutes between runs in the shared pool, or null for a runner of its own', enabled: 'boolean' }, auth: 'author', responses: { '403': 'not an author, or a live mirror whose lock stops this change' } });
@@ -109,7 +111,7 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const { p, ws, s, mirror } = await steered(c);
     const input = await body(c, ConnectorInput);
     if (mirror) await steerOnly(ctx, ws, s, input);
-    return c.json(sourceJson(await updateConnector(ctx, p, p.surface, s, input), required));
+    return c.json(sourceJson(await updateConnector(ctx, p, p.surface, s, input), await required(p.orgId)));
   });
 
   reg.add({ method: 'delete', path: `${base}/:connector`, summary: 'Remove a connector with its observed model, runs, and mappings', tag: 'connectors', params: ['workspace', 'connector'], auth: 'author', responses: { '204': 'deleted' } });
@@ -124,7 +126,7 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   reg.add({ method: 'post', path: `${base}/:connector/run`, summary: "Run a connector in the shared pool now; a run that already waits stands for this one. On a live mirror (VAN-3076) its owner or an org admin runs its own connector", tag: 'connectors', params: ['workspace', 'connector'], auth: 'author', responses: { '202': 'queued with jobId', '200': 'a run already waited; its jobId', '409': 'runs on a runner of its own, waits for an admin, or is paused' } });
   app.post(`${base}/:connector/run`, async (c) => {
     const { p, s } = await steered(c);
-    const refused = runRefusal(s, ctx);
+    const refused = await runRefusal(s, ctx);
     if (refused) throw conflict(refused);
     const queued = await queueConnectorRun(ctx, s, { trigger: 'manual', who: who(p) });
     if (!queued) throw conflict('the run could not be queued; try again');

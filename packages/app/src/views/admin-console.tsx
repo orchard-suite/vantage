@@ -1,7 +1,6 @@
 /**
  * The admin console's sections that span the deployment, each a room the
- * Control room opens: Workspaces (or what a search found), People, Connectors and
- * publications, and Hub settings with the organization's pins (VAN-5012).
+ * Control room opens: Workspaces (or what a search found).
  * The hub's models carry every number; each button calls the admin API.
  */
 import { useState } from 'react';
@@ -130,87 +129,6 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
           <WsList rows={m.off} />
         </AdmSec>
       ) : null}
-    </div>
-  );
-}
-
-type Pin = { readonly key: number; readonly workspace: string; readonly at: number };
-
-/** The organization's pins: each workspace at its position among a person's own favorites, and whether a person may hide one. */
-function FavoritesForm({ m }: { readonly m: ViewOf<'admin-hub'> }) {
-  const first = m.targets[0]?.slug ?? '';
-  const [pins, setPins] = useState<Pin[]>(() => m.favorites.pinned.map((p, i) => ({ key: i, workspace: p.workspace, at: p.at })));
-  const [hideable, setHideable] = useState(m.favorites.hideable);
-  const [next, setNext] = useState(m.favorites.pinned.length);
-  const { busy, call } = useCall();
-  const set = (key: number, change: Partial<Pin>): void => setPins((list) => list.map((p) => (p.key === key ? { ...p, ...change } : p)));
-  return (
-    <form
-      className="fav-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void call('PUT', '/api/v1/favorites', { pinned: pins.map((p) => ({ workspace: p.workspace, at: p.at })), hideable });
-      }}
-    >
-      <ol className="fav-pins">
-        {pins.map((p) => (
-          <li key={p.key} className="fav-pin">
-            <select className="field" aria-label="Pinned workspace" value={p.workspace} onChange={(e) => set(p.key, { workspace: e.target.value })}>
-              {m.targets.map((t) => (
-                <option key={t.slug} value={t.slug}>
-                  {t.name} ({t.slug})
-                </option>
-              ))}
-            </select>
-            <label className="fav-at">
-              Position <input className="field" type="number" min={0} max={1000} step={1} value={p.at} onChange={(e) => set(p.key, { at: Number(e.target.value) || 0 })} />
-            </label>
-            <button type="button" className="btn ghost sm" onClick={() => setPins((list) => list.filter((x) => x.key !== p.key))}>
-              Remove
-            </button>
-          </li>
-        ))}
-      </ol>
-      {pins.length ? null : <p className="none-line">Nothing pinned.</p>}
-      <div className="fav-foot">
-        <button
-          type="button"
-          className="btn sm"
-          onClick={() => {
-            setPins((list) => [...list, { key: next, workspace: first, at: 0 }]);
-            setNext(next + 1);
-          }}
-        >
-          Pin a workspace
-        </button>
-        <label className="fav-hide">
-          <input type="checkbox" checked={hideable} onChange={(e) => setHideable(e.target.checked)} /> People may hide a pinned workspace
-        </label>
-        <button className="btn primary sm" disabled={busy}>
-          Save
-        </button>
-      </div>
-    </form>
-  );
-}
-
-export function AdminHub({ view: m }: { readonly view: ViewOf<'admin-hub'> }) {
-  return (
-    <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'sliders' }} title="Hub settings" sub={['What the organization pins for everyone, and how this deployment is set.']} />
-      <AdmSec id="s-favorites" title="Favorites for everyone" note="A pinned workspace sits in the Favorites of everyone who may open it, at the position you set: 0 is first, before a person's own favorites. People cannot remove a pin unless you let them hide one. It stays in their Spaces list too.">
-        <FavoritesForm m={m} />
-      </AdmSec>
-      <AdmSec id="s-rules" title="How this hub is set" note="The deployment sets these in its settings, not here.">
-        <dl className="rules">
-          {m.rules.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </AdmSec>
     </div>
   );
 }

@@ -28,6 +28,7 @@ import { randomId } from '../crypto.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { capped, through, TooLarge } from '../blob/blob.ts';
 import { FILE_MAX } from '../tracking/write.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 export const PUSH_LIMIT = { requests: 60, windowMs: 60_000 };
 export const PUSH_MAX_BYTES = 20_000_000;
@@ -48,7 +49,7 @@ async function settingsJson(ctx: AppContext, s: SourceRow, blocked: string | und
 export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const limiter = createRateLimiter(PUSH_LIMIT.requests, PUSH_LIMIT.windowMs);
-  const required = ctx.config.CONNECTOR_APPROVAL;
+  const required = async (s: SourceRow): Promise<boolean> => (await hubPolicy(ctx, s.org_id)).CONNECTOR_APPROVAL;
 
   /** The connector at :connector, which the calling client is registered for. */
   const mine = async (c: Context<HubEnv>): Promise<{ clientId: string; source: SourceRow }> => {
@@ -69,19 +70,19 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!p) throw unauthorized();
     if (!p.connector || p.connector.pool) throw forbidden("a connector's own client token is required");
     const rows = await connectorsForClient(ctx.db, p.connector.clientId);
-    return c.json({ clientId: p.connector.clientId, connectors: await Promise.all(rows.map((s) => settingsJson(ctx, s, connectorBlocked(s, required)))) });
+    return c.json({ clientId: p.connector.clientId, connectors: await Promise.all(rows.map(async (s) => settingsJson(ctx, s, connectorBlocked(s, await required(s))))) });
   });
 
   reg.add({ method: 'get', path: '/connector/:connector', summary: "One connector's settings, for its own client", tag: 'push', params: ['connector'], auth: 'source' });
   app.get('/connector/:connector', async (c) => {
     const { source } = await mine(c);
-    return c.json(await settingsJson(ctx, source, connectorBlocked(source, required)));
+    return c.json(await settingsJson(ctx, source, connectorBlocked(source, await required(source))));
   });
 
   reg.add({ method: 'post', path: '/connector/:connector/batches', summary: 'Push a batch (the push shape, source and observed optional) or a Backstage catalog document; checked, then merged, stored, audited, and bound documents re-rendered by the worker', tag: 'push', params: ['connector'], body: { entities: 'array', relations: 'array', partial: 'true when this is one slice', observed: 'ISO time, default now' }, auth: 'source', responses: { '202': 'checked and queued; the worker merges it, and the connector runs list its counts', '400': 'invalid body', '403': 'not approved, stopped, or paused', '404': 'no such connector for this client', '413': 'body too large', '429': 'rate limited' } });
   app.post('/connector/:connector/batches', async (c) => {
     const { clientId, source } = await mine(c);
-    const blocked = connectorBlocked(source, required);
+    const blocked = connectorBlocked(source, await required(source));
     if (blocked) {
       ctx.log.info('push.blocked', { connectorId: source.id, reason: blocked });
       throw forbidden(blocked);

@@ -1670,6 +1670,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `hub` | the Control room for admins and org readers: the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
+| `hub/settings` | the hub's own settings for admins: whether connectors and publications wait for an admin, how many versions each document keeps, how long a deleted workspace waits for its purge, and what one Sprout turn may spend (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
 | `guide`, `schema` | this guide and the JSON Schema |
@@ -4655,6 +4656,33 @@ room (`/admin/health`) and at `load`; anyone else is refused.
   raised. At `limit` the hub answers 429 with `retry-after`, the seconds
   until the hour turns; a workspace at its items limit takes no new item.
   A person in the browser is never refused.
+
+### Hub settings
+
+`hub/settings` is YAML an admin reads, writes, or patches. It holds the
+settings the deployment once set, so a change needs no redeploy; the Hub
+settings room in Admin sets the same values:
+
+```yaml
+approvals:
+  connectors: false     # a new or changed connector sends nothing until an admin approves it
+  publications: false   # the same for a publication
+keeping:
+  versions: 50          # versions each document keeps, the newest; a workspace may keep its own count
+  purge_grace_days: 30  # days a deleted workspace waits before the purge; it may be restored until then
+sprout:
+  turn_usd: 2           # what one Sprout turn may cost, in US dollars
+  turn_steps: 40
+  background_usd: 20    # the most a turn sent to the background may cost
+  background_steps: 400
+```
+
+Every value is in place in a write. A value the same as the deployment's
+follows the deployment; the answer names the ones that do. A change is
+audited with what each value was before. Turning approvals on stops
+every connector or publication no admin approved yet; turning them off
+lets those start at their next run. A new grace applies to workspaces
+deleted from then on.
 
 ### Delegations and proposals
 

@@ -44,6 +44,7 @@ import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 import { sproutSettings } from '../sprout/settings.ts';
 import { openPersonas } from '../sprout/persona-follow.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
 export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general', activity: 'sp-activity' };
@@ -154,8 +155,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       workspaces,
       sources,
       publications,
-      approvalRequired: ctx.config.PUBLICATION_APPROVAL,
-      connectorApproval: ctx.config.CONNECTOR_APPROVAL,
+      approvalRequired: (await hubPolicy(ctx, p.orgId)).PUBLICATION_APPROVAL,
+      connectorApproval: (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL,
       activity,
       setup,
       source,

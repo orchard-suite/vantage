@@ -1265,7 +1265,7 @@ export interface IndexTarget {
 - Sign-in: `SIGN_IN_GROUPS` admits only people in one of the named groups,
   for an issuer that also signs in outsiders (an organization's invited
   guests).
-- Publications: with `PUBLICATION_APPROVAL` a publication runs only once an
+- Publications: with approvals on (Hub settings, from `PUBLICATION_APPROVAL`) a publication runs only once an
   admin approves it, and a change to what it sends or where takes the
   approval back, unless an org admin made the change (VAN-2028). An admin may stop any publication; a stopped one never
   runs until an admin approves it again. Every run path (manual, MCP,
@@ -1275,7 +1275,7 @@ export interface IndexTarget {
   remove it; its readers see it and what it observed; nobody else does. A
   second workspace that wants the same data adds its own connector, which
   may use the same name and the same OAuth app; the two never share an
-  observed model. With `CONNECTOR_APPROVAL` a connector's pushes are
+  observed model. With approvals on (Hub settings, from `CONNECTOR_APPROVAL`) a connector's pushes are
   refused until an admin approves it, and a change to its kind, client, or
   settings takes the approval back, unless an org admin made the change
   (VAN-2028). One that waits is a row on every org admin's Desk, under
@@ -1446,8 +1446,28 @@ export interface IndexTarget {
     team member added or removed is taken out or put back. Only the
     newest act on a thing offers one. The Control room's Changed by
     people reads the same log and offers the same Undo.
-  - Hub settings (`/admin/settings`): the organization's pins and the
-    deployment's rules.
+  - Hub settings (`/admin/settings`, VAN-5048 point 4), by tab.
+    Approvals and limits holds the hub's own settings that the
+    deployment once fixed: whether connectors and publications wait for
+    an admin, how many versions each document keeps, how many days a
+    deleted workspace waits for its purge, and what one Sprout turn, and
+    one sent to the background, may cost and how many steps it may take.
+    The deployment's values are the defaults; what an admin sets wins,
+    with no redeploy, and every reader asks the hub, never the
+    deployment. Save first shows who the change touches and saves
+    nothing: the connectors and publications that stop or start
+    sending, by name, the versions the next cleanup would let go, the
+    deleted workspaces a new grace leaves on their dates, and the people
+    who used Sprout this month with the turns a lower cap would have
+    stopped. Only a second press saves, audited with each value before.
+    The same settings are YAML at `hub/settings` for an admin's agent.
+    What only the deployment sets is listed under them, read only.
+    Pinned for everyone holds the organization's pins (VAN-5012).
+    Notices names who the organization's notices reach while it rolls
+    out (VAN-6004). Defaults for everyone sets the preferences each
+    person starts with until they pick their own. Writing holds how
+    work items are written (VAN-3150). `/admin/writing` answers 301 to
+    its tab.
   - Money (`/admin/money`, VAN-5048): one total for the month, in US
     dollars, across agent runs, job runs (the catalog's meter), Sprout's
     turns, and the hub model's other use, each with its share and a link
@@ -2302,7 +2322,8 @@ export interface IndexTarget {
   who is gone or switched off is dropped, never left in the line.
 - A limit on every Sprout turn (VAN-5033 point 6). A turn has a step
   limit (`SPROUT_TURN_STEPS`; a step is one answer of the model, with the
-  tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`). It
+  tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`); an
+  admin sets both in Hub settings, and the deployment's are the defaults. It
   also never spends more than its person, or the organization, has left
   under the limits below, when that is less. The hub works the cost out
   as the turn runs, from the tokens each answer reports and its prices,
@@ -3472,7 +3493,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   exact check nested under it), `Not in this`, and `For the agent` last.
   The guide's topic `writing-an-item` holds the shape, the rules, the
   limits, and worked examples. They are the organization's own: an org
-  admin changes them on the admin console's Writing page
+  admin changes them on the Writing tab of Hub settings
   (`/api/v1/admin/writing`), with no new build, and every agent of the
   organization reads that topic in the guide. A new item, or a change to
   its title or body, answers with what reads hard (a long title or

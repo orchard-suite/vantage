@@ -15,16 +15,17 @@ import { writeRoutine } from '../tracking/routine-text.ts';
 import { BUDGETS, writeBudgets } from '../tracking/budget-text.ts';
 import { TIME, writeTime } from '../time/settings.ts';
 import { writeTimesheet } from '../time/text.ts';
-import { LOAD_BUDGETS } from './address.ts';
+import { HUB_SETTINGS, LOAD_BUDGETS } from './address.ts';
+import { writeHubSettingsText } from '../hub-settings-text.ts';
 import { writeLoadBudgetsText } from '../load/text.ts';
 import { writeSproutThing } from '../sprout/text.ts';
 import { NEW, writeFileThing } from '../files/files.ts';
 import { writeNewFile } from '../files/make.ts';
 
 /** The addresses these writes take. */
-export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'sprout' | 'file' }>;
+export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'sprout' | 'file' }>;
 
-export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'sprout' || a.kind === 'file';
+export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file';
 
 export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, text: string): Promise<ChangeResult> {
   if (a.kind === 'time') {
@@ -37,6 +38,10 @@ export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, 
   if (a.kind === 'load-budgets') {
     const r = await writeLoadBudgetsText(ctx, p, text, p.surface);
     return { address: LOAD_BUDGETS, status: 'saved', version: r.version, message: r.message };
+  }
+  if (a.kind === 'hub-settings') {
+    const r = await writeHubSettingsText(ctx, p, text);
+    return { address: HUB_SETTINGS, status: r.status, version: r.version, message: r.message };
   }
   if (a.kind === 'budgets') {
     const r = await writeBudgets(ctx, p, text);

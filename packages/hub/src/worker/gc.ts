@@ -21,6 +21,7 @@ import { iconKey } from '../workspace-icons.ts';
 import { dropOrphanRecordings } from '../recordings.ts';
 import { sweepConversations } from '../sprout/retention.ts';
 import { sweepLive } from '../live/session.ts';
+import { hubPolicy } from '../hub-settings.ts';
 
 export interface GcOutcome {
   readonly versionsRemoved: number;
@@ -36,7 +37,8 @@ export interface GcOutcome {
 
 export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promise<GcOutcome> {
   const log = ctx.log.child({ task: 'gc', orgId });
-  log.info('gc.start', { defaultRetention: ctx.config.RETENTION_VERSIONS });
+  const { RETENTION_VERSIONS } = await hubPolicy(ctx, orgId);
+  log.info('gc.start', { defaultRetention: RETENTION_VERSIONS });
   const docs = await ctx.db.query<{ id: string; head_version_id: string | null; retention: number | null }>(
     `select d.id, d.head_version_id, (w.settings->>'retentionVersions')::int as retention from documents d join workspaces w on w.id = d.workspace_id where d.org_id = $1`,
     [orgId],
@@ -44,7 +46,7 @@ export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promi
   let versionsRemoved = 0;
   const released = new Set<string>();
   for (const d of docs) {
-    const keep = Math.max(1, d.retention ?? ctx.config.RETENTION_VERSIONS);
+    const keep = Math.max(1, d.retention ?? RETENTION_VERSIONS);
     const gone = await ctx.db.query<{ id: string; attachments: readonly Attachment[] }>(
       `delete from versions where document_id = $1 and id <> coalesce($2, '') and id in (
          select id from versions where document_id = $1 order by created_at desc offset $3

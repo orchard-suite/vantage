@@ -14,6 +14,7 @@ import { orgHref } from './organization-paths.ts';
 import type { HubFacts } from './hub-map-data.ts';
 import { bytes } from './admin-view.ts';
 import { plural, when } from './library.ts';
+import { hubSettingsHref } from './hub-settings-room.ts';
 import { BOX_IDS, type BoxId, type Change, type Issue, type MapBox, type Need, type Room, type Said, type Tone, type Wire, type HubMapModel } from './hub-map-shape.ts';
 
 /** How many lines Needs an admin holds. */
@@ -31,6 +32,7 @@ const ROOMS = Object.fromEntries(ADMIN_LINKS.map(([page, label, , href]) => [pag
 
 /** The Organization room's Approvals and Access tabs, which boxes link by name. */
 const APPROVALS: Room = { label: 'Approvals', href: orgHref({ tab: 'approvals' }) };
+const WRITING: Room = { label: 'Writing', href: hubSettingsHref('writing') };
 const ACCESS: Room = { label: 'Access', href: orgHref({ tab: 'access' }) };
 
 /** The rooms an admin reaches from the map's head: those no box holds. */
@@ -277,7 +279,7 @@ function runsIt(f: HubFacts): MapBox[] {
       ...(ruling.length ? { issue: { link: plural(g.waiting.length, 'proposal'), rest: ` wait on their rulers, the oldest ${oldest} days`, detail: ruling[0]!.title, act: APPROVALS, result: 'Each waiting registry shows its rulers. Name another ruler or a deputy' } } : {}),
       lead: `${plural(f.registries, 'registry', 'registries')} keep records. ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'} on a ruler.`,
       lines: [...g.waiting].sort((a, b) => b.days - a.days).slice(0, 5).map((w) => ({ text: `${w.ref} ${w.title}`, note: `${w.days} days, on ${w.rulers.join(', ') || 'nobody'}`, ...(w.days > 14 ? { tone: 'warn' as const } : {}) })),
-      rooms: [APPROVALS, ROOMS.writing],
+      rooms: [APPROVALS, WRITING],
     },
     {
       id: 'budgets',

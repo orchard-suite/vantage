@@ -31,7 +31,7 @@ import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
 import { badRequest } from '../http.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
-import { DOCUMENTS_PART, LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
+import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
@@ -49,6 +49,7 @@ import { grantsDoc, grantsOutline } from '../analytics/grants.ts';
 import { governanceThing } from '../governance/text.ts';
 import { favoritesOutline } from '../favorites/text.ts';
 import { loadBudgetsThing, loadOutline } from '../load/text.ts';
+import { hubSettingsThing } from '../hub-settings-text.ts';
 import { hubOutline } from '../web/hub-text.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsOutline } from '../standards/exception-text.ts';
@@ -321,6 +322,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await loadBudgetsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${LOAD_BUDGETS}`);
     case 'hub':
       return fit(await hubOutline(ctx, p), 'vantage_read hub#<section>');
+    case 'hub-settings':
+      return fit((await hubSettingsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${HUB_SETTINGS}`);
     case 'timesheet': {
       const t = await timesheetThing(ctx, p, a.period, a.person);
       return fit(sheetOutline(t), `vantage_read ${t.address}`);
