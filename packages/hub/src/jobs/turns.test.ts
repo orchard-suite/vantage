@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
-import { check, TURNS_QUIET_MINUTES } from './fire.ts';
+import { check, TURNS_MOST_MINUTES, TURNS_QUIET_MINUTES, turnsSaved } from './fire.ts';
 import { TURN_CHARS, wordsOf } from '../journal/turns.ts';
 
 const turn = (ended: string, prompt = 'Why do the hooks fire?', started = new Date(Date.parse(ended) - 30_000).toISOString(), messages = ['The hook misreads wake-ups.', 'Fixed.']) => ({ source: 'laptop', conversation: 'session-1', machine: 'laptop-1', startedAt: started, endedAt: ended, prompt, messages });
@@ -42,6 +42,19 @@ describe('journal turns', () => {
     expect(kept!.event.data.trigger).toEqual({ on: 'turns', waiting: 2 });
     const read = await t.json('/api/v1/journal/turns', { headers: bob.headers });
     expect(read.body).toMatchObject({ more: 0, turns: [{ source: 'laptop', conversation: 'session-1', day: expect.any(String), words: expect.stringContaining('Person: Why do the hooks fire?') }, {}] });
+  });
+
+  test('turns that never go quiet still fire the job once the oldest has waited its most', async () => {
+    const { t, org, bob, send, checks } = await withTurns();
+    await send(turn('2026-12-09T15:01:00.000Z'));
+    const [oldest] = await t.ctx.db.query<{ at: Date }>("select min(received_at) as at from journal_turns where state = 'waiting'");
+    const at = new Date(oldest!.at).getTime();
+    const most = at + TURNS_MOST_MINUTES * 60_000;
+    // A turn every few minutes, past the oldest's most: the check stops at the most.
+    for (const minutes of [4, 8, 28, 40]) await turnsSaved(t.ctx, org, bob.principal.userId, new Date(at + minutes * 60_000));
+    const queued = await checks();
+    expect(queued).toHaveLength(1);
+    expect(new Date(queued[0]!.run_at).getTime()).toBe(most);
   });
 
   test('the job settles what it read: written, or passed with a reason; the counts follow', async () => {
