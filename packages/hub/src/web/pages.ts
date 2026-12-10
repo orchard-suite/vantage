@@ -3,6 +3,7 @@
  * (the event stream and presence are live-routes.ts), the embed route, guest link entry, the kit page, and
  * the font and brand files the pages load.
  */
+import { hubRoutes } from './hub-routes.ts';
 import { describe } from '../identity/describe.ts';
 import { analyticsHref, analyticsModel, analyticsView } from './analytics-page.ts';
 import { workCrumbs, workHeadModel, workTabList, viewsOf } from './work-head.ts';
@@ -86,6 +87,7 @@ import { cardPicture } from './card-picture.ts';
 import { journalModel, journalView } from './journal-page.ts';
 import { spaceHead } from './space-head.ts';
 import { keepsJournal } from '../journal/text.ts';
+import { HUB_CRUMB } from './settings-send.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
 
@@ -172,7 +174,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (!tab) {
       const page = await spacePage(ctx, p, workspace, workspaces);
       const h = page.view.head;
-      const crumbs = [...(visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), { label: h.name }];
+      const crumbs = [...(visiting ? [HUB_CRUMB] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), { label: h.name }];
       const base = { title: h.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), node: 'room' as const, crumbs };
       if (page.empty) return sendPage(ctx, c, { ...base, view: { kind: 'space-empty', ...page.view } });
       const projects = startsProjects(workspace, visiting, Boolean(h.mirror));
@@ -180,7 +182,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     const [scope, program, source] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), mirrorView(ctx, workspace)]);
     const head = spaceHead({ ws: workspace, userId: p.userId, visiting, source, ...(scope ? { scope } : {}), ...(program ? { program } : {}), workspaces });
-    const spaceCrumbs = [...(visiting ? [{ label: 'Admin', href: '/admin' }] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }];
+    const spaceCrumbs = [...(visiting ? [HUB_CRUMB] : []), { label: head.name, href: `/w/${encodeURIComponent(workspace.slug)}` }];
     const partCrumbs = (label: string) => [...spaceCrumbs, { label }];
     const partBase = { title: head.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), ...(startsProjects(workspace, visiting, Boolean(source.mirror)) ? { actions: [newProject(workspace.slug)] } : {}) };
     if (tab === 'journal') {
@@ -246,6 +248,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return sendPage(ctx, c, { title: `${d!.ref} ${d!.title}`, actions: stepActs, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }], view: { kind: 'record', ...view } });
   });
 
+  app.route('/', hubRoutes(ctx));
   app.route('/admin', adminRoutes(ctx));
   app.route('/', space.routes);
   app.route('/', settingsRoutes(ctx));

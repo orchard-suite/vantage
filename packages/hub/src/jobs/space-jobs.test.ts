@@ -51,7 +51,7 @@ describe("a space's jobs", () => {
     // The admin's Jobs lists every install, under Admin, with the install form on the space that sent them.
     const admin = await pageModel(t, '/admin/jobs?workspace=shop-floor', ada.headers, 'admin-jobs');
     expect(admin.view.installs.map((i) => i.template).sort()).toEqual(['goal-coach', 'tidy-up']);
-    expect(admin.crumbs?.map((c) => c.label)).toEqual(['Settings', 'Admin', 'Jobs']);
+    expect(admin.crumbs?.map((c) => c.label)).toEqual(['Hub', 'Jobs']);
     expect([admin.place, admin.settings?.on, admin.settings?.wide]).toEqual([{ kind: 'admin' }, { admin: 'jobs' }, true]);
     if (admin.view.offer.kind === 'offer') expect(admin.view.offer.into).toBe('shop-floor');
   });

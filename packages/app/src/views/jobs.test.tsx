@@ -195,8 +195,8 @@ describe("the admin's Jobs", () => {
   });
 });
 
-test('the Settings nav lights the page, lists its sections under it, the spaces the reader owns, and Admin for an admin', () => {
-  const nav: SettingsNavModel = { on: { account: 'jobs' }, sections: [{ label: 'Jobs for you', id: 'for-you' }], spaces: [{ slug: 'harbor', name: 'Harbor' }], more: 2, admin: true, wide: true };
+test('the Settings nav lights the page, lists its sections under it, and the spaces the reader owns', () => {
+  const nav: SettingsNavModel = { on: { account: 'jobs' }, sections: [{ label: 'Jobs for you', id: 'for-you' }], spaces: [{ slug: 'harbor', name: 'Harbor' }], more: 2, wide: true };
   const c = drawIn(
     <SettingsShell nav={nav}>
       <p>body</p>
@@ -204,8 +204,21 @@ test('the Settings nav lights the page, lists its sections under it, the spaces 
   ).container;
   expect(c.querySelector('.st-nv[aria-current=page]')?.textContent).toBe('Your jobs');
   expect(c.querySelector('.st-tree a')?.getAttribute('href')).toBe('#for-you');
-  expect(texts(c, '.st-sg')).toEqual(['Your account', 'Spaces you own', 'Admin']);
+  expect(texts(c, '.st-sg')).toEqual(['Your account', 'Spaces you own']);
   expect(c.querySelector('a[href="/settings/spaces/harbor"]')?.textContent).toBe('HHarbor');
   expect(c.querySelector('a[href="/settings#spaces"]')?.textContent).toBe('2 more spaces');
   expect(c.querySelector('.st-body')?.className).toBe('st-body wide');
+});
+
+test("an admin room carries the Hub's rooms under a way back to the Control room", () => {
+  const nav: SettingsNavModel = { on: { admin: 'spend' }, sections: [], spaces: [{ slug: 'harbor', name: 'Harbor' }], more: 0, wide: true };
+  const c = drawIn(
+    <SettingsShell nav={nav}>
+      <p>body</p>
+    </SettingsShell>,
+  ).container;
+  expect(c.querySelector('.st-back')?.getAttribute('href')).toBe('/hub');
+  expect(texts(c, '.st-sg')).toEqual(['Rooms']);
+  expect(c.querySelector('.st-nv[aria-current=page]')?.getAttribute('href')).toBe('/admin/spend');
+  expect(c.querySelector('a[href="/settings/spaces/harbor"]')).toBeNull();
 });

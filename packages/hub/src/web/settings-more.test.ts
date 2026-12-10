@@ -170,13 +170,3 @@ describe('limits on agents', () => {
     expect(text).toContain('- house: 3 USD a month');
   });
 });
-
-describe('the Overview', () => {
-  test('says how the hub answers from what the process measures, and that request times are not kept here', async () => {
-    const t = await testApp();
-    const me = await t.bearer('ada', { admin: true });
-    const health = (await pageModel(t, '/admin', me.headers, 'admin-overview')).view.health;
-    expect(health.parts[0]?.text).toMatch(/^Database \d+ ms$/);
-    expect(health.words).toBe('Every part answers');
-  });
-});

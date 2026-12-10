@@ -1333,21 +1333,28 @@ export interface IndexTarget {
     Welcome (the mission and three starting moves) until they skip it,
     and a space that holds nothing yet opens on what it can hold, each
     with its next move.
-- Admin console at `/admin`, sections under the Settings nav, built on
-  what the hub keeps on disk (the version YAML with its imports and pins,
-  the rendered pictures of every version kept, what connectors observed,
-  voice walkthroughs, and workspace icons, summed per diagram, workspace,
-  and owner) and what it records.
-  - Overview (`/admin`): how the hub answers, as the process measures it
-    (a database round trip, jobs due and not taken, the search index's
-    lag, memory, uptime; request times go to the telemetry collector and
-    are not kept in the process); counts of workspaces, people, agents, records,
-    diagrams, and bytes; acts on work items per day for 30 days by people,
-    agents, and tokens, each counted by what its credential proves
-    (VAN-3102), from the day the log starts, with imports, connectors, and
-    the hub's own acts counted beside; the disk by kind; what needs an admin first (the
-    governance findings, approvals waiting, failed runs, purges coming);
-    and the latest admin acts from the audit log.
+- Hub, the Control room (`/hub`, VAN-5048): a rail place after Sprout for
+  org admins and org readers, under More on a phone. A headline names what
+  is wrong, each number a link that opens its box. The map holds boxes in
+  three columns (what comes in: connectors, agents, people, tokens; what
+  the hub does: workers, the agent door, the search index, the database,
+  the file store; what goes out: jobs, notices, publications, Sprout) and
+  a band under them (who runs it: the organization, workspaces, records
+  and rulers, budgets). Each box shows one number and a health dot; wires
+  between columns are as thick as the traffic they carry. A box opens a
+  drawer: what it holds and the rooms that change it. Under the map,
+  Needs an admin lists the boxes' issues and the governance findings,
+  worst first, and Changed by people lists the week's admin acts from the
+  audit log, with acts by machines counted apart and a restore for an
+  archive or a delete that still holds. An org reader reads it all with
+  no rooms and no acts. Agents read the same map at the text address
+  `hub`. `/admin` redirects here, and `/admin?q=` to Workspaces.
+- The Hub's rooms, built on what the hub keeps on disk (the version YAML
+  with its imports and pins, the rendered pictures of every version kept,
+  what connectors observed, voice walkthroughs, and workspace icons,
+  summed per diagram, workspace, and owner) and what it records. Each
+  room carries a nav of every room under a way back to the Control room;
+  Settings holds only the reader's own account and spaces.
   - Workspaces (`/admin/workspaces`): a map of every workspace sized by
     its bytes and colored by kind (team, personal, archived or deleted),
     every workspace in service ranked by bytes with its owner, diagrams,

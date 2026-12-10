@@ -1,146 +1,15 @@
 /**
- * The admin console's sections that span the deployment: the Overview,
- * Workspaces (or what a search found), People, Connectors and
+ * The admin console's sections that span the deployment, each a room the
+ * Control room opens: Workspaces (or what a search found), People, Connectors and
  * publications, and Hub settings with the organization's pins (VAN-5012).
  * The hub's models carry every number; each button calls the admin API.
  */
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { PageHeader } from '../kit/marks.tsx';
-import { Time } from '../kit/time.tsx';
 import { navigate } from '../lib/router.ts';
 import { useCall } from '../kit/settings.tsx';
-import { AdmSec, cols, DiskWhole, Flows, Named, PeopleList, Pill, Treemap, WsList } from '../kit/admin.tsx';
-
-export function AdminOverview({ view: m }: { readonly view: ViewOf<'admin-overview'> }) {
-  const a = m.acts;
-  return (
-    <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'layers' }} title="Overview" sub={['How the hub is used, and what needs an admin first.']} />
-      <div className="st-health" role="status">
-        <b>{m.health.words}</b>
-        {m.health.parts.map((p) => (
-          <span key={p.text} className={`st-hp ${p.tone}`}>
-            <i aria-hidden="true" />
-            {p.text}
-          </span>
-        ))}
-        <small>Response times go to the telemetry collector; this process does not keep them.</small>
-      </div>
-      <p className="st-stats">
-        {m.stats.map((s) => (
-          <a key={s.label} href={s.href} className="link">
-            <b>{s.n}</b>
-            {s.label}
-          </a>
-        ))}
-      </p>
-      <div className="st-grid">
-        <div className="st-panel">
-          <h3>
-            Who acts on work<small>Acts on items per day, {a.span}</small>
-          </h3>
-          <div className="st-big">
-            {a.big}
-            {a.today ? <small>{a.today}</small> : null}
-          </div>
-          <div className="st-bars" role="img" aria-label={a.label}>
-            {a.bars.map((b, i) => (
-              <i key={i} style={{ height: `${b.pct}%` }} title={b.title}>
-                <b className="a" style={{ flex: b.agents }} />
-                <b className="t" style={{ flex: b.tokens }} />
-                <b className="p" style={{ flex: b.people }} />
-              </i>
-            ))}
-          </div>
-          <div className="st-axis">
-            <span>{a.ends[0]}</span>
-            <span>{a.ends[1]}</span>
-          </div>
-          <div className="st-key">
-            <span>In {a.span}:</span>
-            <span>
-              <i className="st-k-people" />
-              People {a.totals.people}
-            </span>
-            <span>
-              <i className="st-k-agents" />
-              Agents {a.totals.agents}
-            </span>
-            <span>
-              <i className="st-k-tokens" />
-              Tokens {a.totals.tokens}
-            </span>
-          </div>
-          {a.apart ? <p className="st-note">{a.apart}</p> : null}
-        </div>
-        <div className="st-panel">
-          <h3>
-            What the disk holds<small>{m.disk.total}</small>
-          </h3>
-          <DiskWhole d={m.disk} />
-          <p className="st-note">Rendered pictures rebuild from their diagrams, so they can be cleared at any time.</p>
-        </div>
-      </div>
-      <div className="st-cols">
-        <div className="st-stack">
-          <h2 className="st-hsec">
-            Needs an admin first {m.needs.count ? <span className="n">{m.needs.count}</span> : null}
-            <span className="sp" />
-            <a className="btn sm" href="/admin/governance">
-              All findings
-            </a>
-          </h2>
-          {m.needs.lines.length ? (
-            <div className="st-tbl">
-              {m.needs.lines.map((n, i) => (
-                <div key={i} className="st-find">
-                  <span className={`st-dot ${n.severity}`} aria-label={n.severity} />
-                  <div>
-                    <b>{n.title}</b>
-                    <small>{n.detail}</small>
-                  </div>
-                  <a className="btn sm" href={n.href}>
-                    {n.button}
-                  </a>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="st-note">Nothing needs an admin now.</p>
-          )}
-        </div>
-        <div className="st-stack">
-          <h2 className="st-hsec">Recent admin acts</h2>
-          {m.recent.length ? (
-            <div className="st-tbl" style={cols('minmax(0,1fr) auto')}>
-              {m.recent.map((r, i) => (
-                <div key={i} className="st-tr">
-                  <div className="st-td">
-                    <span>
-                      <Named who={r.who} /> {r.what}
-                      {r.target ? (
-                        <>
-                          {' '}
-                          <b>{r.target}</b>
-                        </>
-                      ) : null}
-                    </span>
-                  </div>
-                  <div className="st-td end">
-                    <Time at={r.at}>{r.when}</Time>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="st-note">No admin acts yet.</p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+import { AdmSec, DiskWhole, Flows, Named, PeopleList, Pill, Treemap, WsList } from '../kit/admin.tsx';
 
 /** The box that finds a workspace, a person, or a diagram; it opens Workspaces with what was asked. */
 function FindBox({ q }: { readonly q: string }) {

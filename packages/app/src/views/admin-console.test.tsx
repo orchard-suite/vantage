@@ -6,7 +6,7 @@ import type { FlowsModel } from '../../../hub/src/web/admin-flows.ts';
 import type { WsRow } from '../../../hub/src/web/admin-view.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { AdminFlows, AdminHub, AdminOverview, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
+import { AdminFlows, AdminHub, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
 
 withDom();
 withWire();
@@ -27,16 +27,6 @@ const disk = { bar: { parts: [{ part: 'history' as const, pct: 60 }, { part: 're
 
 const ws = (o: Partial<WsRow> = {}): WsRow => ({ slug: 'harbor', name: 'Harbor', tone: 'team', sub: 'Team, owned by Ada · 1 grant', marks: [{ text: '1 in' }], disk: disk.bar, bytes: '10 KB', diagrams: 2, views: 3, people: 2, changed: 'Today', ...o });
 
-const overview: ViewOf<'admin-overview'> = {
-  kind: 'admin-overview',
-  health: { words: 'Answering, with a lag', parts: [{ tone: 'warn', text: 'Database 300 ms' }, { tone: 'ok', text: 'No job waits' }] },
-  stats: [{ n: '3', label: 'workspaces', href: '/admin/workspaces' }],
-  acts: { span: 'last 2 days', label: 'Acts on work items per day', big: '5', today: 'today: 2 by people, 3 by agents, 0 by tokens', bars: [{ pct: 100, agents: 3, tokens: 0, people: 2, title: '2026-12-04: 2 by people' }], ends: ['12-03', '12-04'], totals: { people: '2', agents: '3', tokens: '0' }, apart: 'Not drawn: 4 by imports.' },
-  disk: { ...disk, total: '10 KB' },
-  needs: { count: '4 of 6 findings', lines: [{ severity: 'high', title: 'Nobody approves Harbor', detail: 'Name an approver.', href: '/admin/governance', button: 'Open' }] },
-  recent: [{ who: 'user@example.com', what: 'made an admin', target: 'Bo', at: '2026-12-04T15:00:00.000Z', when: 'Yesterday' }],
-};
-
 const flows: FlowsModel = {
   in: {
     lines: [{ id: 'c1', name: 'Azure', system: 'azure', what: 'azure', where: { name: 'Harbor', href: '/admin/w/harbor', word: 'into' }, lines: ['Reads Prod'], last: { failed: true, text: 'Failed 2 minutes ago' }, tail: 'Signs in as app-azure, added by Ada.', settings: [['url', 'https://example.com']], pill: { text: 'Waits for you', tone: 'warn' }, acts: [{ label: 'Approve', method: 'POST', url: '/api/v1/admin/connectors/c1/approve', tone: 'primary' }, { label: 'Stop', method: 'POST', url: '/api/v1/admin/connectors/c1/stop' }] }],
@@ -46,20 +36,6 @@ const flows: FlowsModel = {
   },
   out: { lines: [{ id: 'p1', name: 'Wiki', system: 'confluence', what: 'Map', lines: [], last: { failed: false, text: 'Never ran' }, tail: 'Set up by Ada.', settings: [], pill: { text: 'Approved', tone: 'ok' }, acts: 'off' }], waiting: 0, note: 'Publications send pictures out.', none: 'No publications yet.' },
 };
-
-describe('the admin Overview', () => {
-  test('draws health, the acts chart, the disk, what needs an admin, and recent acts', () => {
-    const c = drawIn(<AdminOverview view={overview} />).container;
-    expect(c.querySelector('.st-health b')?.textContent).toBe('Answering, with a lag');
-    expect(texts(c, '.st-hp.warn')).toEqual(['Database 300 ms']);
-    expect(c.querySelector('.st-bars')?.getAttribute('aria-label')).toBe('Acts on work items per day');
-    expect((c.querySelector('.st-bars i') as HTMLElement).style.height).toBe('100%');
-    expect(c.querySelector('.disk')?.getAttribute('aria-label')).toBe('10 KB on disk by kind');
-    expect(c.querySelector('.st-find a')?.getAttribute('href')).toBe('/admin/governance');
-    expect(c.querySelector('.st-hsec .n')?.textContent).toBe('4 of 6 findings');
-    expect(c.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-04T15:00:00.000Z');
-  });
-});
 
 describe('admin Workspaces', () => {
   test('draws the map with its tiles, the ranked list, and what is out of service', () => {

@@ -301,7 +301,7 @@ export function App() {
         {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
         {docks ? <PageCite page={pageAt} /> : null}
       </div>
-      <TabBar on={here} badges={frame.shell.badges} sprout={<SproutButton form="tab" at={!docks} />} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
+      <TabBar on={here} badges={frame.shell.badges} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       <HoverCards />

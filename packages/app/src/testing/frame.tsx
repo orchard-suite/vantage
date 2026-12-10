@@ -15,7 +15,7 @@ const space = (slug: string, o: Partial<ShellSpace> = {}): ShellSpace => ({ slug
 /** The frame a test starts from; `o` changes any part. */
 export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
   return {
-    user: { id: 'u-1', name: 'user@example.com', email: 'user@example.com', signOut: true, admin: false, makesWorkspaces: true, theme: 'system' },
+    user: { id: 'u-1', name: 'user@example.com', email: 'user@example.com', signOut: true, admin: false, hub: false, makesWorkspaces: true, theme: 'system' },
     workspaces: [
       { slug: 'me', name: 'A User', count: 2 },
       { slug: 'harbor', name: 'Harbor', count: 3 },

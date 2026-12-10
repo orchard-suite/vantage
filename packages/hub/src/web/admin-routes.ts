@@ -1,6 +1,6 @@
 /**
  * The admin console's pages, mounted at /admin, for org admins only, each
- * a section under the Settings nav: the Overview, People and one person,
+ * a room the Control room's boxes open (hub-map.ts): People and one person,
  * Workspaces (or a search) and one workspace, Access, Governance, Writing, Model
  * use, Agent spend, Jobs, Sprout, Sprout's tools, Load, Connectors and publications, and Hub
  * settings. Each answers its model for the app to draw.
@@ -10,14 +10,13 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
-import { requireAdmin } from '../authz.ts';
+import { opensHub, requireAdmin } from '../authz.ts';
 import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
-import { notFound, unauthorized } from '../http.ts';
+import { forbidden, notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminRevisions, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
-import { adminFlowsModel, adminHubModel, adminPeopleModel, adminWorkspacesModel, flowAttention } from './admin.ts';
-import { adminOverviewModel } from './admin-overview.ts';
-import { overviewFacts } from './admin-overview-data.ts';
+import { adminFlowsModel, adminHubModel, adminPeopleModel, adminWorkspacesModel } from './admin.ts';
+import { HUB } from './hub-routes.ts';
 import { adminSpendModel } from './admin-spend.ts';
 import { spendView } from './admin-spend-data.ts';
 import { adminJobsPage } from './jobs.ts';
@@ -65,14 +64,13 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   const disabled = (fp: Footprint): Set<string> => new Set(fp.workspaces.filter((w) => w.disabledAt).map((w) => w.id));
 
-  app.get('/', async (c) => {
-    const p = admin(c);
-    // The console's search lives on Workspaces now.
+  // The Overview is the Control room now (VAN-5048); the console's search lives on Workspaces.
+  app.get('/', (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    if (!opensHub(p)) throw forbidden('the Control room is for admins and org readers');
     const q = c.req.query('q')?.trim();
-    if (q) return c.redirect(`/admin/workspaces?q=${encodeURIComponent(q)}`);
-    const [footprint, g, facts] = await Promise.all([adminFootprint(ctx.dbRead, p.orgId), governance(ctx.dbRead, p.orgId), overviewFacts(ctx.dbRead, p.orgId)]);
-    const e = await edges(p.orgId, disabled(footprint));
-    return sendAdmin(ctx, c, p, 'overview', 'Overview', { kind: 'admin-overview', ...adminOverviewModel(footprint, facts, g.findings, flowAttention(ctx.config, e.connectors, e.publications)) });
+    return c.redirect(q ? `/admin/workspaces?q=${encodeURIComponent(q)}` : HUB, 301);
   });
 
   app.get('/workspaces', async (c) => {

@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Channel } from '../../../hub/src/notify/notify.ts';
-import { ACCOUNT_LINE, ACCOUNT_LINKS, ADMIN_LINE, ADMIN_LINKS, spaceSettingsHref } from '../../../hub/src/web/settings-model.ts';
+import { ACCOUNT_LINE, ACCOUNT_LINKS, spaceSettingsHref } from '../../../hub/src/web/settings-model.ts';
 import type { IconName } from '../../../hub/src/web/icons.ts';
 import { Icon } from '../kit/icon.tsx';
 import { MarkTile, PageHeader, type Tile } from '../kit/marks.tsx';
@@ -34,7 +34,7 @@ const tile = (icon: IconName): ReactNode => <MarkTile tile={{ form: 'icon', icon
 export function SettingsHomeView({ view: m }: { readonly view: ViewOf<'settings-home'> }) {
   return (
     <>
-      <PageHeader tile={{ form: 'settings' }} title="Settings" sub={[m.admin ? 'Your account, the spaces you own, and the hub’s admin.' : 'Your account and the spaces you own.']} />
+      <PageHeader tile={{ form: 'settings' }} title="Settings" sub={['Your account and the spaces you own.']} />
       <h2 className="st-hsec">Your account</h2>
       <div className="st-mg">
         {ACCOUNT_LINKS.map(([page, label, icon, href]) => (
@@ -51,16 +51,6 @@ export function SettingsHomeView({ view: m }: { readonly view: ViewOf<'settings-
               const t: Tile = { form: 'space', name: w.name, slug: w.slug };
               return <Item key={w.slug} href={spaceSettingsHref(w.slug)} tile={<MarkTile tile={t} />} title={w.name} line="Members, connectors, publications, who rules its records" />;
             })}
-          </div>
-        </>
-      ) : null}
-      {m.admin ? (
-        <>
-          <h2 className="st-hsec">Admin</h2>
-          <div className="st-mg">
-            {ADMIN_LINKS.map(([page, label, icon, href]) => (
-              <Item key={page} href={href} tile={tile(icon)} title={label} line={ADMIN_LINE[page]} />
-            ))}
           </div>
         </>
       ) : null}

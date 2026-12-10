@@ -13,17 +13,17 @@ const page = async (t: Awaited<ReturnType<typeof testApp>>, path: string, header
 };
 
 describe('settings', () => {
-  test('every settings and admin page answers under the one nav', async () => {
+  test('every settings page answers under the one nav, and every admin room under the rooms', async () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
-    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin', '/admin/people', '/admin/workspaces', '/admin/access', '/admin/governance', '/admin/revisions', '/admin/spend', '/admin/flows', '/admin/settings']) {
+    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin/people', '/admin/workspaces', '/admin/access', '/admin/governance', '/admin/revisions', '/admin/spend', '/admin/flows', '/admin/settings']) {
       const r = await page(t, path, { ...me.headers, [PAGE_HEADER]: '1' });
       expect(r.status, path).toBe(200);
       if (r.html.startsWith('{')) {
         // A page the app draws carries the nav in its model.
         const nav = (JSON.parse(r.html) as PageModel).settings;
-        expect([path, nav?.admin, nav?.spaces.map((s) => s.slug)]).toEqual([path, true, ['beacon']]);
+        expect([path, path.startsWith('/admin') ? 'admin' in (nav?.on ?? {}) : nav?.spaces.map((s) => s.slug)]).toEqual([path, path.startsWith('/admin') ? true : ['beacon']]);
         continue;
       }
       expect(r.html, path).toContain('<nav class="st-nav" aria-label="Settings">');
@@ -32,13 +32,13 @@ describe('settings', () => {
     }
   });
 
-  test('a person who is not an admin sees no Admin in the nav and is refused its pages', async () => {
+  test('a person who is not an admin is refused the rooms and the Control room', async () => {
     const t = await testApp();
     await t.bearer('ada', { admin: true });
     const me = await t.bearer('sam');
-    const home = await pageModel(t, '/settings', me.headers, 'settings-home');
-    expect([home.view.admin, home.settings?.admin]).toEqual([false, false]);
     expect((await page(t, '/admin/spend', me.headers)).status).toBe(403);
+    expect((await page(t, '/hub', me.headers)).status).toBe(403);
+    expect((await page(t, '/admin', me.headers)).status).toBe(403);
   });
 
   test('old addresses redirect: the account, the console search, and the workspace tabs that are settings now', async () => {

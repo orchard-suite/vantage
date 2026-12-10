@@ -77,7 +77,7 @@ export const DECLARATIONS: Declarations = {
   prefs: page('settings'),
   tokens: page('settings'),
   'space-settings': page('settings'),
-  'admin-overview': page('admin'),
+  hub: page('admin'),
   'admin-hub': page('admin'),
   'admin-people': page('admin'),
   'admin-workspaces': page('admin'),

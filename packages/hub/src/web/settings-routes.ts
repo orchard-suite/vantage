@@ -62,7 +62,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/settings', async (c) => {
     const p = signedIn(c);
     const owned = ownedTeamSpaces(await memberWorkspaces(ctx.db, p), p.userId).map((w) => ({ slug: w.slug, name: w.name }));
-    return sendSettings(ctx, c, p, { title: 'Settings', on: { account: 'menu' }, view: { kind: 'settings-home', admin: p.admin, owned } });
+    return sendSettings(ctx, c, p, { title: 'Settings', on: { account: 'menu' }, view: { kind: 'settings-home', owned } });
   });
 
   app.get('/settings/preferences', async (c) => {

@@ -50,7 +50,7 @@ describe('team workspaces', () => {
       return html.includes('id="vt-boot"') ? bootOf(html).frame.user.makesWorkspaces : html.includes('<form data-new-workspace>');
     };
 
-    for (const path of ['/', '/settings', '/admin', '/api']) expect(await offered(admin.headers, path)).toBe(true);
+    for (const path of ['/', '/settings', '/hub', '/api']) expect(await offered(admin.headers, path)).toBe(true);
     expect(await offered(pat.headers, '/')).toBe(false);
     await t.json(`/api/v1/admin/users/${pat.principal.userId}`, { method: 'PATCH', headers: admin.headers, body: JSON.stringify({ workspaceCreator: true }) });
     expect(await offered(pat.headers, '/')).toBe(true);
@@ -200,17 +200,18 @@ describe('admin page', () => {
 
     expect((await t.app.request('/admin', { headers: me.headers })).status).toBe(403);
     const page = await t.app.request('/admin', { headers: admin.headers });
-    expect(page.status).toBe(200);
-    const html = (await Promise.all(['/admin', '/admin/flows', '/admin/people', '/admin/settings'].map(async (p) => (await t.app.request(p, { headers: admin.headers })).text()))).join('');
+    expect([page.status, page.headers.get('location')]).toEqual([301, '/hub']);
+    const html = (await Promise.all(['/hub', '/admin/flows', '/admin/people', '/admin/settings'].map(async (p) => (await t.app.request(p, { headers: admin.headers })).text()))).join('');
     for (const s of ['To the wiki', 'https://wiki.example.test/in', 'Waits for you', '/approve', 'Admins and the people you let', 'Off on this hub', '1 publication waits for approval', 'author@example.com']) expect(html).toContain(s);
     const authorId = (await t.ctx.db.query<{ id: string }>("select id from users where subject = 'author'"))[0]!.id;
     const person = await (await t.app.request(`/admin/people/${authorId}`, { headers: admin.headers })).text();
     expect(person).toContain('Let make team workspaces');
     expect(person).toContain('author@example.com');
     expect((await t.app.request(`/admin/people/${authorId}`, { headers: me.headers })).status).toBe(403);
+    // Settings is the reader's own; the admin's rooms open from the Control room (VAN-5048).
     const home = await pageModel(t, '/settings', admin.headers, 'settings-home');
-    expect([home.view.admin, home.settings?.admin]).toEqual([true, true]);
-    expect(await (await t.app.request('/settings', { headers: me.headers })).text()).not.toContain('href="/admin"');
+    expect(home.settings?.on).toEqual({ account: 'menu' });
+    expect(bootOf(await (await t.app.request('/', { headers: admin.headers })).text()).frame.user.hub).toBe(true);
     expect(bootOf(await (await t.app.request('/', { headers: me.headers })).text()).frame.user.admin).toBe(false);
     const tab = await spaceSettings(t, ws.slug, me.headers);
     expect([...(tab.connectors?.cards ?? []), ...(tab.publications?.lines ?? [])].map((x) => x.pill.text)).toContain('Waiting for an admin');

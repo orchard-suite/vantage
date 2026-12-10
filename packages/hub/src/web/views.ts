@@ -36,7 +36,7 @@ import type { NotifyModel } from './settings-notify.ts';
 import type { TokensModel } from './settings-tokens.ts';
 import type { SpaceSettingsModel } from './space-settings.ts';
 import type { AdminFlowsModel, AdminHubModel, AdminPeopleModel, AdminWorkspacesModel } from './admin.ts';
-import type { AdminOverviewModel } from './admin-overview.ts';
+import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminPersonModel } from './admin-person.ts';
 import type { AdminSpendModel } from './admin-spend.ts';
@@ -99,7 +99,7 @@ export type View =
   | ({ readonly kind: 'notify' } & NotifyModel)
   | ({ readonly kind: 'tokens' } & TokensModel)
   | ({ readonly kind: 'space-settings' } & SpaceSettingsModel)
-  | ({ readonly kind: 'admin-overview' } & AdminOverviewModel)
+  | ({ readonly kind: 'hub' } & HubMapModel)
   | ({ readonly kind: 'admin-workspaces' } & AdminWorkspacesModel)
   | ({ readonly kind: 'admin-people' } & AdminPeopleModel)
   | ({ readonly kind: 'admin-flows' } & AdminFlowsModel)

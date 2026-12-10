@@ -191,7 +191,7 @@ export interface TestApp {
   pool(clientId?: string): Promise<Record<string, string>>;
   readonly app: ReturnType<typeof createHubApp>;
   /** A bearer header for a fresh personal token of this user. */
-  bearer(subject: string, opts?: { groups?: string[]; admin?: boolean }): Promise<{ headers: Record<string, string>; principal: Principal; token: string }>;
+  bearer(subject: string, opts?: { groups?: string[]; admin?: boolean; reader?: boolean }): Promise<{ headers: Record<string, string>; principal: Principal; token: string }>;
   json(path: string, init?: RequestInit & { headers?: Record<string, string> }): Promise<{ status: number; body: Record<string, unknown> }>;
 }
 

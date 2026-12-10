@@ -10,7 +10,7 @@ import type { HubEnv } from './env.ts';
 import { unauthorized } from '../http.ts';
 import { FRAME_PATH } from './app-paths.ts';
 import type { Principal } from '../auth/principal.ts';
-import { mayCreateTeamWorkspace, memberWorkspaces } from '../authz.ts';
+import { mayCreateTeamWorkspace, memberWorkspaces, opensHub } from '../authz.ts';
 import { readerTheme, type ReaderTheme } from '../theme.ts';
 import { favoriteState } from '../favorites/repo.ts';
 import { keepsFavorites } from '../favorites/write.ts';
@@ -44,6 +44,8 @@ export interface FrameUser {
   readonly email?: string;
   readonly signOut: boolean;
   readonly admin: boolean;
+  /** Whether the rail shows Hub, the Control room: an admin's, or an org reader's to read. */
+  readonly hub: boolean;
   readonly makesWorkspaces: boolean;
   readonly theme: ReaderTheme;
   readonly favorites?: FavoriteState;
@@ -87,7 +89,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
   ]);
   const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
   return {
-    user: { id: p.userId, ...identity, signOut: p.via === 'session', admin: p.admin, makesWorkspaces: makes, theme: readerTheme(p), ...(favorites ? { favorites } : {}), ...(viewing ? { viewing } : {}) },
+    user: { id: p.userId, ...identity, signOut: p.via === 'session', admin: p.admin, hub: opensHub(p), makesWorkspaces: makes, theme: readerTheme(p), ...(favorites ? { favorites } : {}), ...(viewing ? { viewing } : {}) },
     workspaces: spaces,
     sharedCount: shared,
     starredCount: starred,

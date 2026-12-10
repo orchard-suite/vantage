@@ -27,6 +27,7 @@ import { spaceJobsPage } from './jobs.ts';
 import { showcasePage, showcasesPage } from './showcases-page.ts';
 import { itemUrl } from './work-views.ts';
 import { sendPage, type Crumb, type FramePlace } from './app-page.ts';
+import { HUB_CRUMB } from './settings-send.ts';
 
 export interface SpacePages {
   readonly routes: Hono<HubEnv>;
@@ -59,7 +60,7 @@ export function spacePages(ctx: AppContext): SpacePages {
 
   /** Where a page of the space sits: in the space, or in Admin for an admin visiting it. */
   const placed = (at: { ws: AccessibleWorkspace; visiting: boolean }): { place: FramePlace } => ({ place: at.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: at.ws.slug } });
-  const visit = (at: { visiting: boolean }): Crumb[] => (at.visiting ? [{ label: 'Admin', href: '/admin' }] : []);
+  const visit = (at: { visiting: boolean }): Crumb[] => (at.visiting ? [HUB_CRUMB] : []);
 
   // The space's jobs (VAN-3112): what works here, its switches, and its last runs.
   app.get('/w/:workspace/jobs', async (c) => {

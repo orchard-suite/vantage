@@ -1,8 +1,8 @@
 /**
- * What the admin Overview reads beyond the footprint: how many agents and
- * records the hub holds, who acted on work each day (from the items' event
- * log, by what each credential proves: VAN-3102), and the latest admin acts
- * from the audit log.
+ * What the Control room reads of the hub's health and acts (hub-map-data.ts):
+ * how the hub answers now, who acted on work each day (from the items'
+ * event log, by what each credential proves: VAN-3102), and which audit
+ * acts are an admin's.
  * Days are the estate's, in TIME_ZONE.
  */
 import type { Db } from '../db/db.ts';
@@ -34,21 +34,12 @@ export interface Acts {
   readonly since: string | null;
 }
 
-export interface AdminAct {
-  /** The person who acted, by address (or their id when they have none). */
-  readonly who: string;
-  readonly what: string;
-  /** What it touched, by name: a workspace or a person; the raw target when it names neither. */
-  readonly target: string;
-  readonly at: Date;
-}
-
 /**
  * How the hub answers now, as this process can measure it: a database
  * round trip, the jobs due that no worker took yet, how far behind the
  * search index is, and the process's memory and uptime. The request times
  * the hub records (metrics.ts) go to the telemetry collector and are not
- * kept in the process, so the Overview cannot read them.
+ * kept in the process, so the Control room cannot read them.
  */
 export interface Health {
   readonly dbMs: number | null;
@@ -67,14 +58,6 @@ export async function health(db: Db): Promise<Health> {
     db.query<{ s: number | null }>('select extract(epoch from now() - min(created_at))::float8 as s from index_feed').then((r) => Math.max(0, Math.round(Number(r[0]?.s ?? 0)))).catch(() => null),
   ]);
   return { dbMs: ping, jobsDue: jobs, indexLag: lag, rssBytes: process.memoryUsage().rss, upSeconds: Math.round(process.uptime()) };
-}
-
-export interface OverviewFacts {
-  readonly health: Health;
-  readonly agents: number;
-  readonly records: number;
-  readonly acts: Acts;
-  readonly recent: readonly AdminAct[];
 }
 
 /** The audit acts an admin answers for: access, people, policy, limits, and workspaces coming and going. */
@@ -126,28 +109,4 @@ export async function actsByDay(db: Db, orgId: string, now = new Date()): Promis
   const total = (kind: ActorKind): number => rows.filter((r) => r.kind === kind).reduce((s, r) => s + r.n, 0);
   const start = first[0]?.at ? new Date(first[0].at) : undefined;
   return { days, imports: total('import'), apps: total('app'), hub: total('system'), since: start && start > from ? dayOf(start) : null };
-}
-
-export async function overviewFacts(db: Db, orgId: string, now = new Date()): Promise<OverviewFacts> {
-  const [h, agents, records, acts, recent] = await Promise.all([
-    health(db),
-    db.query<{ n: number }>('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId]),
-    db.query<{ n: number }>('select count(*)::int as n from decisions where org_id = $1', [orgId]),
-    actsByDay(db, orgId, now),
-    db.query<AdminAct>('select who, what, target, at from audit where org_id = $1 and what = any($2::text[]) order by at desc limit 6', [orgId, [...ADMIN_ACTS]]),
-  ]);
-  // The audit keeps ids (`<user> via token <id>`, `workspace:<id>`); a person reads names.
-  const userIds = recent.map((r) => r.who.split(' ')[0]!);
-  const targets = recent.map((r) => /^(workspace|user):(.+)$/.exec(r.target)).filter((m): m is RegExpExecArray => !!m);
-  const [users, spaces] = await Promise.all([
-    db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[])', [[...userIds, ...targets.filter((m) => m[1] === 'user').map((m) => m[2]!)]]),
-    db.query<{ id: string; name: string }>('select id, name from workspaces where id = any($1::text[])', [targets.filter((m) => m[1] === 'workspace').map((m) => m[2]!)]),
-  ]);
-  const user = new Map(users.map((u) => [u.id, u.label]));
-  const space = new Map(spaces.map((w) => [w.id, w.name]));
-  const named = (t: string): string => {
-    const m = /^(workspace|user):(.+)$/.exec(t);
-    return (m && (m[1] === 'workspace' ? space.get(m[2]!) : user.get(m[2]!))) ?? t;
-  };
-  return { health: h, agents: agents[0]?.n ?? 0, records: records[0]?.n ?? 0, acts, recent: recent.map((r) => ({ ...r, who: user.get(r.who.split(' ')[0]!) ?? r.who, target: named(r.target) })) };
 }

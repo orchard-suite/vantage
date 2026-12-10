@@ -36,7 +36,8 @@ import { NotifyView, SettingsHomeView } from './settings-home.tsx';
 import { PrefsView } from './prefs.tsx';
 import { TokensView } from './tokens.tsx';
 import { SpaceSettingsView } from './space-settings.tsx';
-import { AdminFlows, AdminHub, AdminOverview, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
+import { AdminFlows, AdminHub, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
+import { HubView } from './hub.tsx';
 import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
 import { AdminRevisions, AdminSpend } from './admin-spend.tsx';
 import { AdminSprout } from './admin-sprout.tsx';
@@ -101,7 +102,7 @@ const VIEWS: Views = {
   notify: NotifyView,
   tokens: TokensView,
   'space-settings': SpaceSettingsView,
-  'admin-overview': AdminOverview,
+  hub: HubView,
   'admin-workspaces': AdminWorkspaces,
   'admin-people': AdminPeople,
   'admin-flows': AdminFlows,
