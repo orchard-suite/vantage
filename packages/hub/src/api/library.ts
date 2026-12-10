@@ -17,8 +17,10 @@ import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, notFound } from '../http.ts';
 import { grantUser, normalEmail, userByEmail, type InviteRow } from '../library/invites.ts';
 import { alone } from '../areas/area.ts';
+import { FOLDER_NAME_MAX, FolderModel, folderLabel } from '../documents/folder-moves.ts';
 
-const FolderName = z.string().trim().min(1).max(80);
+// A path splits folder names on a slash (VAN-3045), so a name holds none.
+const FolderName = z.string().trim().min(1).max(FOLDER_NAME_MAX).refine((n) => !n.includes('/'), 'a folder name holds no slash');
 
 interface FolderRow {
   readonly id: string;
@@ -66,16 +68,20 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ id, name, parent: inside, documents: 0 }, 201);
   });
 
-  reg.add({ method: 'patch', path: `${folders}/:folder`, summary: 'Rename a folder', tag: 'library', params: ['workspace', 'folder'], body: { name: 'the new name' }, auth: 'author' });
+  reg.add({ method: 'patch', path: `${folders}/:folder`, summary: 'Rename a folder, move it into another (parent, by id; null for the top), or both; what it holds goes with it', tag: 'library', params: ['workspace', 'folder'], body: { name: 'the new name', parent: 'the folder it goes in, by id; null for the top' }, auth: 'author', responses: { '400': 'into itself', '409': 'the name is taken there' } });
   app.patch(`${folders}/:folder`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const { name } = await body(c, z.object({ name: FolderName }));
-    if (await maybe(ctx.db, "select 1 as x from folders f join folders me on me.id = $3 where f.workspace_id = $1 and coalesce(f.parent_id, '') = coalesce(me.parent_id, '') and lower(f.name) = lower($2) and f.id <> $3", [ws.id, name, c.req.param('folder')])) throw new HttpError(409, `there is already a folder called ${name}`);
-    const rows = await ctx.db.query('update folders set name = $3 where workspace_id = $1 and id = $2 returning id', [ws.id, c.req.param('folder'), name]);
-    if (!rows.length) throw notFound('folder');
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.update', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: c.req.param('folder'), name } });
-    return c.json({ id: c.req.param('folder'), name });
+    const input = await body(c, z.object({ name: FolderName.optional(), parent: z.string().min(1).nullable().optional() }).refine((x) => x.name !== undefined || x.parent !== undefined, 'name a new name, a parent, or both'));
+    const model = await FolderModel.load(ctx.db, p, ws);
+    const id = model.locate(`x/${c.req.param('folder')}`);
+    const now = model.namesOf(id);
+    const parent = input.parent === undefined ? now.slice(0, -1) : input.parent === null ? [] : model.namesOf(model.locate(`x/${input.parent}`));
+    const name = input.name ?? now[now.length - 1]!;
+    model.move(id, [...parent, name]);
+    await ctx.db.transaction((tx) => model.write(tx, { orgId: p.orgId, who: who(p), surface: p.surface }, ctx.log));
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.update', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: id, name, path: folderLabel(model.namesOf(id)) } });
+    return c.json({ id, name, path: folderLabel(model.namesOf(id)) });
   });
 
   reg.add({ method: 'delete', path: `${folders}/:folder`, summary: 'Remove a folder and the folders inside it; their documents stay in the workspace, outside any folder', tag: 'library', params: ['workspace', 'folder'], auth: 'author', responses: { '204': 'removed' } });

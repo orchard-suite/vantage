@@ -69,7 +69,7 @@ export function libraryRoutes(ctx: AppContext): Hono<HubEnv> {
     const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const query = libraryQuery(c.req.query());
     const here = query.space ? workspaces.find((w) => w.slug === query.space) : undefined;
-    const folders = here ? await workspaceFolders(ctx.db, here) : undefined;
+    const folders = here ? await workspaceFolders(ctx.db, here, p) : undefined;
     const [scopes, favorites] = await Promise.all([readerScopes(ctx, p.orgId, workspaces), keepsFavorites(p) ? favoriteState(ctx.db, p.orgId, p.userId) : Promise.resolve(undefined)]);
     const starredSpaces = favorites ? favoriteList(favorites, new Set(workspaces.map((w) => w.slug))).map((f) => f.slug) : [];
     const [bundles, records] = await Promise.all([here ? [] : libraryBundles(ctx, p), decidedLately(ctx, p)]);

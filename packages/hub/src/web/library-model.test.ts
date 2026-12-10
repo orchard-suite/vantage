@@ -9,8 +9,8 @@ const base: Omit<LibraryModel, 'query'> = {
   documents: [doc('zeta', { updatedAt: '2026-11-03T09:00:00Z' }), doc('talk', { form: 'deck', starred: true }), doc('map', { space: 'harbor', name: 'Harbor map', folderId: 'f2', updatedAt: '2026-11-03T08:00:00Z' }), doc('alpha', { space: 'beacon', folderId: 'f1' })],
   starredSpaces: [],
   folders: [
-    { id: 'f1', name: 'Networks', count: 1, tree: ['f1', 'f2'] },
-    { id: 'f2', name: 'Networks / Edge', count: 0, tree: ['f2'] },
+    { id: 'f1', name: 'Networks', leaf: 'Networks', parent: null, count: 1, tree: ['f1', 'f2'] },
+    { id: 'f2', name: 'Networks / Edge', leaf: 'Edge', parent: 'f1', count: 0, tree: ['f2'] },
   ],
   bundles: [],
   records: [

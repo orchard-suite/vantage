@@ -8,7 +8,7 @@
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { FORM_WORD, LIBRARY_FORMS, docUrl, keptRecords, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryModel, type LibraryRecord, type LibrarySpace } from '../../../hub/src/web/library-model.ts';
+import { FORM_WORD, LIBRARY_FORMS, docUrl, keptRecords, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryFolder, type LibraryModel, type LibraryRecord, type LibrarySpace } from '../../../hub/src/web/library-model.ts';
 import { STANDING_WORDS, bundleHref, type BundleCard } from '../../../hub/src/bundles/cards.ts';
 import { shortDay } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -171,7 +171,45 @@ function NameForm({ label, value, button, onSend }: { readonly label: string; re
   );
 }
 
-/** The narrowed space's folders: every document, each folder, and for an author a new one, a rename, and a removal. */
+/** Moves the open folder into another, or to the top: every folder but itself and those inside it. */
+function MoveFolder({ api, current, folders }: { readonly api: string; readonly current: LibraryFolder; readonly folders: readonly LibraryFolder[] }) {
+  const { refresh, say } = useActs();
+  const [busy, setBusy] = useState(false);
+  const places = folders.filter((f) => !current.tree.includes(f.id) && f.id !== current.parent);
+  if (!places.length && current.parent === null) return null;
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    const to = String(new FormData(e.currentTarget).get('parent') ?? '');
+    setBusy(true);
+    send('PATCH', `${api}/${encodeURIComponent(current.id)}`, { parent: to === TOP ? null : to })
+      .then(refresh)
+      .catch((x: Error) => say(x.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <form className="inline-form" onSubmit={submit}>
+      <select className="field" name="parent" aria-label="Move the folder into" required defaultValue="">
+        <option value="" disabled>
+          Move into...
+        </option>
+        {current.parent !== null ? <option value={TOP}>The top</option> : null}
+        {places.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+          </option>
+        ))}
+      </select>
+      <button className="btn sm" disabled={busy}>
+        Move
+      </button>
+    </form>
+  );
+}
+
+/** The value that moves a folder to the top: no folder id is empty. */
+const TOP = '';
+
+/** The narrowed space's folders: every document, each folder, and for an author a new one, a rename, a move, and a removal. */
 function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: LibrarySpace; readonly count: number }) {
   const { refresh, say } = useActs();
   const folders = m.folders ?? [];
@@ -209,7 +247,9 @@ function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: Libr
       </div>
       {w.author && current ? (
         <div className="folder-manage">
-          <NameForm key={current.id} label="Folder name" value={current.name} button="Rename" onSend={(name) => send('PATCH', `${api}/${encodeURIComponent(current.id)}`, { name }).then(refresh)} />
+          <NameForm key={current.id} label="Rename the folder" value={current.leaf} button="Rename" onSend={(name) => send('PATCH', `${api}/${encodeURIComponent(current.id)}`, { name }).then(refresh)} />
+          <MoveFolder key={`move-${current.id}`} api={api} current={current} folders={folders} />
+          <NameForm key={`in-${current.id}`} label={`New folder in ${current.leaf}`} button="Make it" onSend={(name) => send('POST', api, { name, parent: current.id }).then(refresh)} />
           <button className="btn ghost sm" type="button" onClick={remove}>
             <Icon name="trash" size={14} />
             Remove folder

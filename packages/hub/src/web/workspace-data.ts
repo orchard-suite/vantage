@@ -4,6 +4,8 @@
  * in it lately (from the audit log).
  */
 import { FOLDER_SEP, folderPaths, folderTree, foldersOf } from '../documents/folders.ts';
+import { hiddenFolders } from '../documents/folder-moves.ts';
+import type { Reader } from '../access/narrowing.ts';
 import type { Db } from '../db/db.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { AppContext } from '../context.ts';
@@ -142,19 +144,26 @@ export interface WorkspaceFolder {
   readonly id: string;
   /** Its names from the top folder down to it. */
   readonly name: string;
+  /** Its own name. */
+  readonly leaf: string;
+  /** The folder it sits in, by id; null at the top. */
+  readonly parent: string | null;
   /** The documents it holds, the folders inside it included. */
   readonly count: number;
   /** Itself and every folder inside it, by id. */
   readonly tree: readonly string[];
 }
 
-export async function workspaceFolders(db: Db, ws: AccessibleWorkspace): Promise<WorkspaceFolder[]> {
-  const folders = await foldersOf(db, ws.id);
+/** The folders of a workspace a reader may see: one restricted away from them, and what is inside it, is not there (VAN-2012). */
+export async function workspaceFolders(db: Db, ws: AccessibleWorkspace, p: Reader): Promise<WorkspaceFolder[]> {
+  const all = await foldersOf(db, ws.id);
+  const hidden = await hiddenFolders(db, p, ws.id, all);
+  const folders = all.filter((f) => !hidden.has(f.id));
   const held = new Map((await db.query<{ id: string; n: string }>('select folder_id as id, count(*)::text as n from documents where workspace_id = $1 and folder_id is not null group by folder_id', [ws.id])).map((r) => [r.id, Number(r.n)]));
   const paths = folderPaths(folders);
   const out = folders.map((f) => {
     const tree = [...folderTree(folders, f.id)];
-    return { id: f.id, name: paths.get(f.id)!.join(FOLDER_SEP), count: tree.reduce((n, id) => n + (held.get(id) ?? 0), 0), tree };
+    return { id: f.id, name: paths.get(f.id)!.join(FOLDER_SEP), leaf: f.name, parent: f.parent_id, count: tree.reduce((n, id) => n + (held.get(id) ?? 0), 0), tree };
   });
   return out.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }

@@ -13,6 +13,13 @@
  *
  * The move of one record and the move of one document are plans of one
  * and share these moves: decisions/move.ts and documents/move.ts.
+ *
+ * A plan also files documents into folders, and makes, renames, moves, and
+ * drops folders (documents/folder-moves.ts). Those change no address and
+ * rewrite no link, so a plan of only those is an author's edit an agent
+ * applies too. Folder moves and makes run first, then documents and
+ * records, then drops, so a document's folder is named as the plan leaves
+ * the folders, and a folder the plan empties can go in the same act.
  */
 import { z } from 'zod';
 import { slug as slugOf } from '@vantage/model';
@@ -37,16 +44,22 @@ import { fromRef, toRef, type Move } from '../decisions/rewrite.ts';
 import { documentUrl } from '../decisions/backlinks.ts';
 import { JOURNAL } from '../journal/store.ts';
 import { addressHeld } from './things.ts';
+import { documentHidden } from '../access/narrowing.ts';
+import { FolderModel, folderLabel, folderNames } from '../documents/folder-moves.ts';
+import { FOLDER_SEP } from '../documents/folders.ts';
 import { resolve } from './resolve.ts';
 
 export const StepSchema = z
   .object({
-    thing: z.string().trim().min(1).max(300).describe('The thing, by any address it has had: a record (SHOP-2001) or a document (workspace/document), or x/<id>'),
+    thing: z.string().trim().min(1).max(300).describe('The thing, by any address it has had: a record (SHOP-2001) or a document (workspace/document), or x/<id>; for a folder step, the workspace'),
     workspace: z.string().trim().min(1).max(64).optional().describe('For a document: the slug of the workspace it goes to'),
     slug: z.string().trim().min(1).max(80).optional().describe('For a document: the slug it takes'),
     registry: PrefixSchema.optional().describe('For a record: the registry it goes to'),
     number: z.number().int().min(1).max(9999).optional().describe('For a record: its exact new number'),
     category: z.number().int().min(0).max(9).optional().describe('For a record: its new category; it takes the next number there'),
+    folder: z.string().trim().max(800).optional().describe('For a document: the folder it goes in, by its names from the top split by /, made when missing; empty for the top. For a folder step: where the folder goes, its own name last'),
+    from: z.string().trim().min(1).max(800).optional().describe('A folder step: the folder that moves, by its path or x/<id>, in the workspace thing names'),
+    drop: z.boolean().optional().describe('With from: remove the folder, which must be empty as the plan leaves it'),
   })
   .strict();
 export type Step = z.output<typeof StepSchema>;
@@ -63,7 +76,7 @@ export type PlanInput = z.input<typeof PlanSchema>;
 /** One thing the plan moves. */
 export interface PlannedMove {
   readonly id: string;
-  readonly kind: 'record' | 'document';
+  readonly kind: 'record' | 'document' | 'folder';
   readonly from: string;
   readonly to: string;
   readonly url: string;
@@ -83,8 +96,51 @@ export interface ReorganizeReport {
 }
 
 type RecordStep = { readonly kind: 'record'; readonly row: PlacedRow; readonly m: Move; readonly workspace: string };
-type DocumentStep = { readonly kind: 'document'; readonly doc: DocumentRow; readonly from: AccessibleWorkspace; readonly to: AccessibleWorkspace; readonly slug: string };
-type Planned = RecordStep | DocumentStep;
+/** Where a document's folder goes: by model id in the target workspace's model, with the names before and after. */
+type Filing = { readonly model: FolderModel; readonly at: string | null; readonly before: readonly string[]; readonly after: readonly string[] };
+type DocumentStep = { readonly kind: 'document'; readonly doc: DocumentRow; readonly from: AccessibleWorkspace; readonly to: AccessibleWorkspace; readonly slug: string; readonly filing: Filing | null };
+/** A folder made, moved, or dropped: `before` and `after` its names, empty for none. */
+type FolderStep = { readonly kind: 'folder'; readonly act: 'make' | 'move' | 'drop'; readonly model: FolderModel; readonly ws: AccessibleWorkspace; readonly id: string; readonly before: readonly string[]; readonly after: readonly string[]; readonly back: readonly string[] };
+type Planned = RecordStep | DocumentStep | FolderStep;
+
+/** The folder models of the workspaces a plan touches, each loaded once. */
+type Models = Map<string, FolderModel>;
+async function modelOf(ctx: AppContext, p: Principal, models: Models, ws: { readonly id: string; readonly slug: string }): Promise<FolderModel> {
+  const had = models.get(ws.id);
+  if (had) return had;
+  const m = await FolderModel.load(ctx.db, p, ws);
+  models.set(ws.id, m);
+  return m;
+}
+
+/** A folder step: make (no from), move (from and folder), or drop (from and drop). */
+async function planFolder(ctx: AppContext, p: Principal, s: Step, models: Models): Promise<FolderStep> {
+  if (s.workspace !== undefined || s.slug !== undefined || s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`a folder step names its workspace (thing), the folder (from), and where it goes (folder) or drop`);
+  const ws = await requireWorkspace(ctx.db, p, s.thing, 'author');
+  const model = await modelOf(ctx, p, models, ws);
+  if (s.from === undefined) {
+    const after = folderNames(s.folder ?? '');
+    const id = model.make(after);
+    return { kind: 'folder', act: 'make', model, ws, id, before: [], after: model.namesOf(id), back: [] };
+  }
+  const id = model.locate(s.from);
+  const before = model.namesOf(id);
+  const back = model.namesBefore(id);
+  if (s.drop) {
+    if (s.folder !== undefined) throw badRequest(`${s.from}: a folder is dropped or moved, not both`);
+    model.drop(id);
+    return { kind: 'folder', act: 'drop', model, ws, id, before, after: [], back };
+  }
+  if (s.folder === undefined) throw badRequest(`${s.from}: name where it goes (folder), or drop it (drop: true)`);
+  model.move(id, folderNames(s.folder));
+  return { kind: 'folder', act: 'move', model, ws, id, before, after: model.namesOf(id), back };
+}
+
+/** A step whose thing is a workspace, not a record or a document, works on its folders. */
+const folderStep = (s: Step): boolean => s.from !== undefined || (!s.thing.includes('/') && !/^[A-Z][A-Z0-9]*-\d+$/.test(s.thing));
+
+/** The phase a step runs in: folders made and moved, then documents and records, then folders dropped. */
+const phaseOf = (s: Step): number => (!folderStep(s) ? 1 : s.drop ? 2 : 0);
 
 /** A document source and every text change it takes: record citations, and the slugs of documents its pages name. */
 interface Source {
@@ -93,11 +149,13 @@ interface Source {
   readonly id: string;
 }
 
-async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>): Promise<Planned> {
+async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>, models: Models): Promise<Planned> {
+  if (phaseOf(s) !== 1) return planFolder(ctx, p, s, models);
+  if (s.from !== undefined || s.drop !== undefined) throw badRequest(`${s.thing}: from and drop name a folder step, whose thing is a workspace`);
   const found = await resolve(ctx.db, p.orgId, s.thing);
   if (!found || found.thing.deleted_at) throw notFound(s.thing);
   if (found.thing.kind === 'record') {
-    if (s.workspace !== undefined || s.slug !== undefined) throw badRequest(`${s.thing} is a record: move it with registry, number, or category`);
+    if (s.workspace !== undefined || s.slug !== undefined || s.folder !== undefined) throw badRequest(`${s.thing} is a record: move it with registry, number, or category`);
     if (s.registry === undefined && s.number === undefined && s.category === undefined) throw badRequest(`${s.thing}: name a registry, a number, or a category`);
     const { row, registry: from, workspace } = await requireDecision(ctx, p, found.address ?? s.thing, 'author');
     const { row: to, workspace: toWorkspace } = s.registry && s.registry !== from.prefix ? await requireRegistry(ctx, p, s.registry, 'author') : { row: from, workspace };
@@ -112,32 +170,81 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
   }
   if (found.thing.kind === 'document') {
     if (s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`${s.thing} is a document: move it with workspace, slug, or both`);
-    if (s.workspace === undefined && s.slug === undefined) throw badRequest(`${s.thing}: name a workspace, a slug, or both`);
+    if (s.workspace === undefined && s.slug === undefined && s.folder === undefined) throw badRequest(`${s.thing}: name a workspace, a slug, a folder, or more than one`);
     const doc = await documentById(ctx.db, found.thing.id);
-    if (!doc) throw notFound(s.thing);
+    if (!doc || (await documentHidden(ctx.db, p, doc.id))) throw notFound(s.thing);
     const from = await requireWorkspaceById(ctx.db, p, doc.workspace_id, 'author');
     requireDelete(p, from, doc.created_by);
     const to = s.workspace ? await requireWorkspace(ctx.db, p, s.workspace, 'author') : from;
     const slug = s.slug ?? doc.slug;
     if (slugOf(slug) !== slug || slug === JOURNAL) throw badRequest(`${slug} is not a slug a document can take`);
-    if (to.id === doc.workspace_id && slug === doc.slug) throw badRequest(`${from.slug}/${doc.slug} is already there`);
+    // A document that changes workspace lands at its top, unless the step names a folder there.
+    const across = to.id !== doc.workspace_id;
+    const source = await modelOf(ctx, p, models, from);
+    if (!source.shows(doc.folder_id)) throw notFound(s.thing);
+    let filing: Filing | null = null;
+    // A document that leaves a folder for another workspace is filed too, so undo puts it back in that folder.
+    if (s.folder !== undefined || (across && doc.folder_id !== null)) {
+      const model = await modelOf(ctx, p, models, to);
+      const names = folderNames(s.folder ?? '');
+      const now = across ? null : doc.folder_id;
+      const same = !across && model.find(names) === now;
+      if (!same) {
+        const before = across ? source.namesOf(doc.folder_id) : model.namesOf(now);
+        const at = model.file(now, names);
+        if (across && doc.folder_id !== null) source.file(doc.folder_id, []);
+        filing = { model, at, before, after: model.namesOf(at) };
+      }
+    }
+    if (!across && slug === doc.slug && !filing) throw badRequest(`${from.slug}/${doc.slug} is already there`);
+    if (!across && slug === doc.slug) {
+      slugs.add(`${to.id}/${slug}`);
+      return { kind: 'document', doc, from, to, slug, filing };
+    }
     const key = `${to.id}/${slug}`;
     const there = await documentBySlug(ctx.db, to.id, slug);
     if (slugs.has(key) || (there && there.id !== doc.id)) throw new HttpError(409, `${to.slug}/${slug} is taken; pick another slug`);
     if (await addressHeld(ctx.db, p.orgId, 'document', to.id, slug, doc.id)) throw new HttpError(409, `${to.slug}/${slug} was another document's address, and an old address always finds the thing that had it; pick another slug`);
     slugs.add(key);
-    return { kind: 'document', doc, from, to, slug };
+    return { kind: 'document', doc, from, to, slug, filing };
   }
   throw badRequest(`${s.thing} is a ${found.thing.kind}; a plan moves records and documents`);
 }
 
-const fromOf = (s: Planned): string => (s.kind === 'record' ? fromRef(s.m) : `${s.from.slug}/${s.doc.slug}`);
-const toOf = (s: Planned): string => (s.kind === 'record' ? toRef(s.m) : `${s.to.slug}/${s.slug}`);
+const inFolder = (names: readonly string[]): string => ` in ${folderLabel(names)}`;
+const pathOf = (names: readonly string[]): string => names.join(FOLDER_SEP);
+const changesAddress = (s: Planned): boolean => s.kind === 'record' || (s.kind === 'document' && (s.to.id !== s.from.id || s.slug !== s.doc.slug));
 
-/** The step that puts a moved thing back. */
-function inverseOf(s: Planned): Step {
-  if (s.kind === 'record') return { thing: toRef(s.m), registry: s.m.fromPrefix, number: s.m.fromNumber };
-  return { thing: `${s.to.slug}/${s.slug}`, workspace: s.from.slug, slug: s.doc.slug };
+function fromOf(s: Planned): string {
+  if (s.kind === 'record') return fromRef(s.m);
+  if (s.kind === 'folder') return s.act === 'make' ? `${s.ws.slug} new folder` : `${s.ws.slug} folder ${folderLabel(s.before)}`;
+  return `${s.from.slug}/${s.doc.slug}${s.filing ? inFolder(s.filing.before) : ''}`;
+}
+
+function toOf(s: Planned): string {
+  if (s.kind === 'record') return toRef(s.m);
+  if (s.kind === 'folder') return s.act === 'drop' ? 'dropped' : `${s.ws.slug} folder ${folderLabel(s.after)}`;
+  return `${s.to.slug}/${s.slug}${s.filing ? inFolder(s.filing.after) : ''}`;
+}
+
+/** The steps that put a moved thing back; a folder the plan made is dropped by the steps every model adds at the end. */
+function inverseOf(s: Planned, real: (id: string) => string, models: Models): Step[] {
+  if (s.kind === 'record') return [{ thing: toRef(s.m), registry: s.m.fromPrefix, number: s.m.fromNumber }];
+  if (s.kind === 'folder') {
+    if (s.act === 'make') return [];
+    if (s.act === 'drop') return [{ thing: s.ws.slug, folder: pathOf(s.before) }];
+    return [{ thing: s.ws.slug, from: `x/${real(s.id)}`, folder: pathOf(s.before) }];
+  }
+  const moved = s.to.id !== s.from.id || s.slug !== s.doc.slug;
+  const back = s.filing ? { folder: pathOf(models.get(s.from.id)!.namesBefore(s.doc.folder_id)) } : {};
+  return [{ thing: `${s.to.slug}/${s.slug}`, ...(moved ? { workspace: s.from.slug, slug: s.doc.slug } : {}), ...back }];
+}
+
+/** The plan that undoes one: its steps backwards, then a drop of each folder it made, the deepest first. */
+function inverseSteps(planned: readonly Planned[], models: Models, ids: ReadonlyMap<string, string>): Step[] {
+  const real = (id: string): string => ids.get(id) ?? id;
+  const drops = [...models.values()].flatMap((m) => m.freshIds().map((id): Step => ({ thing: m.workspaceSlug, from: `x/${real(id)}`, drop: true })));
+  return [...[...planned].reverse().flatMap((s) => inverseOf(s, real, models)), ...drops];
 }
 
 /** The documents whose pages and decks name a document a plan renames in its own workspace, and those it moves away from, which cannot follow. */
@@ -169,18 +276,22 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   if (!parsed.success) throw badRequest('invalid plan', { issues: parsed.error.issues.map((i) => `${i.path.join('.') || 'plan'}: ${i.message}`) });
   const v = parsed.data;
   const dryRun = v.dryRun ?? false;
-  if (!dryRun && isAgent(p)) throw forbidden('an agent drafts a reorganization and runs it with dryRun: true; a person applies it');
   const reserved = new Map<string, Set<number>>();
   const slugs = new Set<string>();
+  const models: Models = new Map();
   const planned: Planned[] = [];
   const seen = new Set<string>();
-  for (const s of v.steps) {
-    const step = await planStep(ctx, p, s, reserved, slugs);
-    const id = step.kind === 'record' ? step.row.id : step.doc.id;
-    if (seen.has(id)) throw badRequest(`${s.thing} is in the plan twice; one step moves it once`);
+  // Folders made and moved first, then documents and records, then folders dropped; each phase keeps the plan's order.
+  const ordered = v.steps.map((s, i) => ({ s, i })).sort((a, b) => phaseOf(a.s) - phaseOf(b.s) || a.i - b.i);
+  for (const { s } of ordered) {
+    const step = await planStep(ctx, p, s, reserved, slugs, models);
+    const id = step.kind === 'record' ? step.row.id : step.kind === 'folder' ? step.id : step.doc.id;
+    if (seen.has(id)) throw badRequest(`${s.from ?? s.thing} is in the plan twice; one step moves it once`);
     seen.add(id);
     planned.push(step);
   }
+  // A plan that changes an address waits for a person (VAN-3045); one that only files and moves folders is an author's edit.
+  if (!dryRun && isAgent(p) && planned.some(changesAddress)) throw forbidden('an agent drafts a reorganization that changes an address and runs it with dryRun: true; a person applies it. A plan that only files documents and moves folders an agent applies');
   const records = planned.filter((s): s is RecordStep => s.kind === 'record');
   const documents = planned.filter((s): s is DocumentStep => s.kind === 'document');
   // Every source the plan rewrites, once each, with every move it takes.
@@ -195,14 +306,24 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
     for (const x of c.records) if (!seen.has(x.row.id)) sources.set(`r:${x.row.id}`, { kind: 'record', id: x.row.id, place: mergePlaces(sources.get(`r:${x.row.id}`)?.place, x.place) });
   }
   hidden += await namingSources(ctx, p, documents, sources, cannot);
-  const moves = planned.map((s): PlannedMove => ({ id: s.kind === 'record' ? s.row.id : s.doc.id, kind: s.kind, from: fromOf(s), to: toOf(s), url: s.kind === 'record' ? recordUrl(s.workspace, toRef(s.m)) : documentUrl(s.to.slug, s.slug) }));
-  const inverse = { steps: [...planned].reverse().map(inverseOf) };
-  ctx.log.info('reorganize.plan', { steps: planned.length, records: records.length, documents: documents.length, sources: sources.size, cannot: cannot.length, hidden, dryRun });
-  if (dryRun) return { id: null, dryRun, moves, rewritten: [...sources.values()].map((s) => s.place), cannot, hidden, inverse };
+  const movesOf = (ids: ReadonlyMap<string, string>): PlannedMove[] =>
+    planned.map((s): PlannedMove => {
+      if (s.kind === 'folder') return { id: ids.get(s.id) ?? s.id, kind: 'folder', from: fromOf(s), to: toOf(s), url: `/library?space=${encodeURIComponent(s.ws.slug)}${s.act === 'drop' ? '' : `&folder=${encodeURIComponent(ids.get(s.id) ?? s.id)}`}` };
+      return { id: s.kind === 'record' ? s.row.id : s.doc.id, kind: s.kind, from: fromOf(s), to: toOf(s), url: s.kind === 'record' ? recordUrl(s.workspace, toRef(s.m)) : documentUrl(s.to.slug, s.slug) };
+    });
+  const folders = planned.filter((s): s is FolderStep => s.kind === 'folder');
+  ctx.log.info('reorganize.plan', { steps: planned.length, records: records.length, documents: documents.length, folders: folders.length, filed: documents.filter((d) => d.filing).length, sources: sources.size, cannot: cannot.length, hidden, dryRun });
+  if (dryRun) return { id: null, dryRun, moves: movesOf(new Map()), rewritten: [...sources.values()].map((s) => s.place), cannot, hidden, inverse: { steps: inverseSteps(planned, models, new Map()) } };
 
   const message = v.message ?? `reorganized ${planned.length} thing${planned.length === 1 ? '' : 's'}`;
   const who = whoOf(p);
-  for (const d of documents) await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: inSession(p), quiet: true }, d.doc, { workspace: d.to, slug: d.slug });
+  // Folders first, in one transaction per workspace, so a document filed into a new one finds it.
+  const ids = new Map<string, string>();
+  for (const m of models.values()) for (const [k, id] of await ctx.db.transaction((tx) => m.write(tx, { orgId: p.orgId, who, surface: p.surface }, ctx.log))) ids.set(k, id);
+  for (const d of documents) if (d.to.id !== d.from.id || d.slug !== d.doc.slug) await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: inSession(p), quiet: true }, d.doc, { workspace: d.to, slug: d.slug });
+  for (const d of documents) if (d.filing) await ctx.db.query('update documents set folder_id = $2 where id = $1', [d.doc.id, d.filing.at === null ? null : (ids.get(d.filing.at) ?? d.filing.at)]);
+  const moves = movesOf(ids);
+  const inverse = { steps: inverseSteps(planned, models, ids) };
   const renames = documents.filter((d) => d.to.id === d.from.id && d.slug !== d.doc.slug).map((d) => ({ from: d.doc.slug, to: d.slug }));
   const rewritten: MovePlace[] = [];
   const recordSources = [...sources.values()].filter((s) => s.kind === 'record');

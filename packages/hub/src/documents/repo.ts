@@ -13,6 +13,8 @@ export interface DocumentRow {
   readonly workspace_id: string;
   readonly name: string;
   readonly slug: string;
+  /** The folder it sits in (VAN-3110); null at the top of its workspace. */
+  readonly folder_id: string | null;
   readonly head_version_id: string | null;
   /** Source slugs the head version binds to. */
   readonly bind_sources: readonly string[];
@@ -68,7 +70,7 @@ export interface ArtifactRow {
   readonly created_at: Date;
 }
 
-const DOC = 'select id, org_id, workspace_id, name, slug, head_version_id, bind_sources, created_by, form, parts, created_at, updated_at from documents';
+const DOC = 'select id, org_id, workspace_id, name, slug, folder_id, head_version_id, bind_sources, created_by, form, parts, created_at, updated_at from documents';
 const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, surface, message, parent_id, scores, created_at from versions';
 
 /** A workspace's documents; with a reader, only those not restricted away from them (VAN-2012). */
