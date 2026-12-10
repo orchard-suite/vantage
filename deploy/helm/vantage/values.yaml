@@ -109,6 +109,11 @@ web:
 # (ai.baseUrl or ai.keySecret.name). Web pods hold no session, so a page never
 # waits on one.
 engine:
+  # Where each Claude Code process runs: `hub`, in these pods, or `graft`,
+  # in Graft's seats (ORC-0071). With `graft` a session's process holds no
+  # memory here, so the web pods hold each session's pipe and no engine pod
+  # deploys: the switch, and the pods going, are one change.
+  runsIn: hub
   # Two, so Sprout answers through an upgrade or a lost node.
   replicas: 2
   # Sessions one pod holds at once, working or at rest. A turn with no free
