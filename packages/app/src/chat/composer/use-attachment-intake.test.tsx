@@ -6,6 +6,7 @@ import { MESSAGE_MAX_CHARS } from '../../../../hub/src/sprout/contract.ts';
 import type { Conversation } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
+import { settle, wire, withWire } from '../../testing/wire.ts';
 import { ToastProvider } from '../ui/toast.tsx';
 import { createAttachmentStore } from './attachment-store.ts';
 import { ChatComposer } from './chat-composer.tsx';
@@ -13,6 +14,7 @@ import { createDraftStore } from './draft-store.ts';
 import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from './text-paste.ts';
 
 withDom();
+withWire();
 
 const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
@@ -71,6 +73,17 @@ describe('files coming into the box', () => {
     expect(surface().hasAttribute('data-file-drop')).toBe(false);
     expect(b.names()).toEqual(['shop.png']);
     expect(page().getByText('archive.zip: Sprout reads pictures, PDFs, and text files.')).not.toBeNull();
+  });
+
+  test("a Word file dropped on the box goes to the person's own store and comes in as its mention, never as a file on the message", async () => {
+    const b = box();
+    const sent = wire(() => ({ file: { address: 'files/NEW4', name: 'Plan.docx' } }));
+    const dataTransfer = clipboard([new File(['PK'], 'Plan.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })]);
+    await act(async () => void fireEvent.drop(surface(), { dataTransfer }));
+    await settle();
+    expect(sent.map((c) => [c.method, c.url])).toEqual([['POST', '/api/v1/files?name=Plan.docx']]);
+    expect(b.names()).toEqual([]);
+    expect(promptValue()).toContain('@files/NEW4');
   });
 
   test('the attach button opens the picker, and what is picked comes in', async () => {

@@ -53,6 +53,7 @@ import { floorRoutes } from './floor-routes.ts';
 import { mapRoutes } from './map-page.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
+import { fileRoutes } from './files-routes.ts';
 import { governanceRoutes } from './governance-routes.ts';
 import { homesRoutes } from './homes-routes.ts';
 import { openWork } from '../desk/held.ts';
@@ -230,6 +231,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', mapRoutes(ctx));
   app.route('/', flowRoutes(ctx));
   app.route('/', conflictRoutes(ctx));
+  app.route('/', fileRoutes(ctx));
   app.route('/', governanceRoutes(ctx));
   app.route('/', homesRoutes(ctx));
   app.route('/', deskRoutes());

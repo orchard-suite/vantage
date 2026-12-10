@@ -60,6 +60,7 @@ import { DelegationView } from './delegation.tsx';
 import { RunView } from './run.tsx';
 import { KitView } from './kit.tsx';
 import { SproutView } from './sprout.tsx';
+import { FileView, FilesView } from './files.tsx';
 
 type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K> }> };
 
@@ -132,6 +133,8 @@ const VIEWS: Views = {
   run: RunView,
   kit: KitView,
   sprout: SproutView,
+  files: FilesView,
+  file: FileView,
 };
 
 /** Every page's kind the app draws. */

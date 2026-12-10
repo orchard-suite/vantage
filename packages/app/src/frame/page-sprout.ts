@@ -109,6 +109,8 @@ export const DECLARATIONS: Declarations = {
   kit: page('kit'),
   sprout: page('sprout', []),
   'sprout-records': page('sprout', []),
+  files: page('files'),
+  file: (v, title) => ({ things: [{ kind: 'office file', title, address: v.address }], acts: READS }),
 };
 
 /** The declaration of the page on screen. */

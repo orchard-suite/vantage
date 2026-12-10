@@ -21,6 +21,7 @@ import type { ChangeResult } from '../text/change.ts';
 import { wordText, writeWord } from '../../../office/src/docx.ts';
 import { excelText, writeExcel } from '../../../office/src/xlsx.ts';
 import { OfficeError } from '../../../office/src/ooxml.ts';
+import { cellBody, cellChanges, cellPath } from './cells.ts';
 
 /** The root of a file's address. */
 export const FILES = 'files';
@@ -75,10 +76,11 @@ function kept(key: string): Read | undefined {
   return r && Date.now() - r.at <= HELD_MS ? r : undefined;
 }
 
-type Call = (tool: 'read' | 'save', inputs: Record<string, unknown>) => Promise<GateSaid>;
+/** One call to a tool of the person's file template: read, save, set cells, restore a version, or ask for a preview. */
+export type Call = (tool: 'read' | 'save' | 'cells' | 'restore' | 'preview', inputs: Record<string, unknown>) => Promise<GateSaid>;
 
 /** Runs `use` with the person's file store, through a live session opened for it and ended after. */
-async function withStore<T>(ctx: AppContext, p: Principal, use: (call: Call) => Promise<T>): Promise<T> {
+export async function withStore<T>(ctx: AppContext, p: Principal, use: (call: Call, has: (tool: Parameters<Call>[0]) => boolean) => Promise<T>): Promise<T> {
   const template = ctx.config.SPROUT_FILES_TEMPLATE;
   const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId });
   if (!opened) throw conflict(`no file store reaches your files: an admin switches on the ${template} template in Sprout's tools`);
@@ -95,18 +97,20 @@ async function withStore<T>(ctx: AppContext, p: Principal, use: (call: Call) => 
         throw forbidden(`sign in for your files once first${link ? `: ${link}` : ''}`);
       }
       return a.said;
-    });
+    }, (tool) => live.tools.some((t) => t.id === `${template}.${tool}`));
   } finally {
     await endLive(ctx, p.orgId, live.id);
   }
 }
 
 /** The store's refusal as the reader gets it: a stale or open file is a conflict, anything else what the store said. */
-function refused(said: GateSaid): HttpError {
+export function refused(said: GateSaid): HttpError {
   const { status, body } = answerOf(said.text);
   const why = said.text.split('\n')[0] ?? 'the store refused it';
   if (status === 404) return new HttpError(404, 'no such file in your store');
-  if (said.state === 'refused' || status === 412 || status === 423) return conflict(why);
+  // A file open in its app is changed there: in Word or PowerPoint through Sprout's pane.
+  if (status === 423) return conflict(`${why} Open Sprout's pane in Word or PowerPoint to change it there.`);
+  if (said.state === 'refused' || status === 412) return conflict(why);
   return new HttpError(502, `the store answered ${why}${body ? `: ${body.slice(0, 200)}` : ''}`);
 }
 
@@ -135,17 +139,39 @@ function textOf(r: Read): string {
 
 /** A file's text at the version its store holds now. */
 export async function fileThing(ctx: AppContext, p: Principal, id: string): Promise<{ address: string; version: string; text: string }> {
+  if (id.startsWith(NEW)) throw new HttpError(404, `${fileAddress(id)} is no file yet: write its text there to make it`);
   requireFileId(id);
   const r = await withStore(ctx, p, (call) => readAt(call, id));
   keep(`${p.userId}:${id}`, r);
   return { address: fileAddress(id), version: r.stamp, text: textOf(r) };
 }
 
+/** Where a new file is written: `files/new/<name>`. */
+export const NEW = 'new/';
+
+/** A file's page in the app, beside the chat. */
+export const fileLink = (ctx: Pick<AppContext, 'config'>, id: string): string => `${ctx.config.PUBLIC_URL}/files/${encodeURIComponent(id)}`;
+
+/** Sets each changed cell through the workbook, so the change lands while the workbook is open too; none when the text changes more than cells. */
+async function setCells(call: Call, id: string, base: Read, text: string): Promise<number | undefined> {
+  const changes = cellChanges(textOf(base), text);
+  if (!changes?.length) return undefined;
+  // The cells are set over the version the text was read at, or not at all.
+  const meta = await call('read', { path: `/v1.0/me/drive/items/${id}`, query: { $select: 'eTag' } });
+  if (meta.state !== 'succeeded') throw refused(meta);
+  if ((JSON.parse(answerOf(meta.text).body) as { eTag?: string }).eTag !== base.stamp) throw conflict(`${base.name} changed since it was read: read it again, and change the version you read`);
+  for (const c of changes) {
+    const said = await call('cells', { method: 'PATCH', path: cellPath(id, c), body: cellBody(c) });
+    if (said.state !== 'succeeded') throw refused(said);
+  }
+  return changes.length;
+}
+
 /** Writes a file's text back over the version the person read last, or the one its store holds now. */
 export async function writeFileThing(ctx: AppContext, p: Principal, id: string, text: string): Promise<ChangeResult> {
   requireFileId(id);
   const key = `${p.userId}:${id}`;
-  return withStore(ctx, p, async (call) => {
+  return withStore(ctx, p, async (call, has) => {
     const base = kept(key) ?? (await readAt(call, id));
     let bytes: Uint8Array;
     try {
@@ -154,7 +180,14 @@ export async function writeFileThing(ctx: AppContext, p: Principal, id: string, 
       if (err instanceof OfficeError) throw badRequest(err.message);
       throw err;
     }
+    const link = fileLink(ctx, id);
     if (Buffer.from(bytes).equals(Buffer.from(base.bytes))) return { address: fileAddress(id), status: 'unchanged', version: base.stamp, message: `${base.name} already says that` };
+    const cells = base.kind === 'excel' && has('cells') ? await setCells(call, id, base, text).catch((err: unknown) => (held.delete(key), Promise.reject(err))) : undefined;
+    if (cells !== undefined) {
+      const now = await readAt(call, id);
+      keep(key, now);
+      return { address: fileAddress(id), status: 'saved', version: now.stamp, link, message: `saved ${fileAddress(id)} version ${now.stamp} with ${cells} cell${cells === 1 ? '' : 's'} set in place in ${base.name}; its version before stays in the store's history` };
+    }
     const said = await call('save', { method: 'PUT', path: `/v1.0/me/drive/items/${id}/content`, file: { type: TYPES[base.kind], data: Buffer.from(bytes).toString('base64') }, stamp: base.stamp });
     if (said.state !== 'succeeded') {
       held.delete(key);
@@ -164,6 +197,6 @@ export async function writeFileThing(ctx: AppContext, p: Principal, id: string, 
     const stamp = (JSON.parse(a.body || '{}') as { eTag?: string }).eTag ?? a.stamp ?? '';
     if (stamp) keep(key, { ...base, stamp, bytes });
     else held.delete(key);
-    return { address: fileAddress(id), status: 'saved', version: stamp, message: `saved ${base.name}; its version before stays in the store's history` };
+    return { address: fileAddress(id), status: 'saved', version: stamp, link, message: `saved ${fileAddress(id)} version ${stamp} as a new version of ${base.name}; its version before stays in the store's history` };
   });
 }

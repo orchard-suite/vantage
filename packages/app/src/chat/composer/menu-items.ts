@@ -40,11 +40,12 @@ export function mentionAddress(hit: Pick<PaletteHit, 'key' | 'href'>): string | 
   return hit.key ? hit.key : mentionAddressOfHref(hit.href);
 }
 
-/** The address a link to a hub page mentions: a space, a document, an item, or a record; null for any other page. */
+/** The address a link to a hub page mentions: a space, a document, an item, a record, or a file in the reader's own store; null for any other page. */
 export function mentionAddressOfHref(href: string): string | null {
   const url = new URL(href, 'https://hub.invalid');
   if (url.origin !== 'https://hub.invalid' && (typeof location === 'undefined' || url.origin !== location.origin)) return null;
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === 'files' && parts.length === 2) return `files/${parts[1]}`;
   if (parts[0] !== 'w' || parts.length < 2) return null;
   if (parts.length === 4 && (parts[2] === 'work' || parts[2] === 'decisions')) return parts[3] ?? null;
   return parts.length > 3 ? null : parts.slice(1).join('/');

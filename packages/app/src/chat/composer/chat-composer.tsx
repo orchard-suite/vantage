@@ -200,7 +200,12 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     onConversation: (picked) => void context.add(picked),
   });
   // Files join a message, never an answer to a question or a queued message open for editing.
-  const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: answering || editingQueued, store: fileStore });
+  // A folded box has no editor; open it before the mention lands.
+  const mentionAtEnd = useStableCallback((text: string): boolean => {
+    flushSync(() => collapse.onFocus());
+    return editor.current?.insertMarkdownAtEnd(text) ?? false;
+  });
+  const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: answering || editingQueued, store: fileStore, mention: mentionAtEnd });
   const context = useConversationContext({ draftKey, disabled: answering || editingQueued, store: fileStore });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
   const stash = useComposerStash({
@@ -254,11 +259,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     flushSync(() => collapse.onFocus());
     return editor.current?.insertQuote(quote, anchor) ?? false;
   });
-  // A folded box has no editor; open it before the mention lands.
-  const mentionDrop = useComposerMentionDrop((text) => {
-    flushSync(() => collapse.onFocus());
-    return editor.current?.insertMarkdownAtEnd(text) ?? false;
-  });
+  const mentionDrop = useComposerMentionDrop(mentionAtEnd);
   const isResponding = asked !== null && responding === asked.ask;
   const setAnswers = (f: (answers: Record<string, PendingUserInputDraftAnswer>) => Record<string, PendingUserInputDraftAnswer>, index?: number): void => {
     if (!asked) return;

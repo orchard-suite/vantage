@@ -27,6 +27,7 @@ import type { TimeModel } from './time-model.ts';
 import type { AdminJobsPage, JobsPage, SpaceJobsPage } from './jobs.ts';
 import type { ShowcasePage, ShowcasesPage } from './showcases-page.ts';
 import type { ToolsPage } from './tools.ts';
+import type { FilesView, FileView } from './files-routes.ts';
 import type { SettingsHomeModel } from './settings-model.ts';
 import type { PrefsModel } from './settings-prefs.ts';
 import type { NotifyModel } from './settings-notify.ts';
@@ -129,6 +130,8 @@ export type View =
   | ({ readonly kind: 'run' } & RunView)
   | ({ readonly kind: 'sprout' } & SproutView)
   | ({ readonly kind: 'sprout-records' } & SproutRecordsView)
+  | ({ readonly kind: 'files' } & FilesView)
+  | ({ readonly kind: 'file' } & FileView)
   | { readonly kind: 'kit' };
 
 export type ViewKind = View['kind'];

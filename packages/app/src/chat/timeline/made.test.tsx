@@ -87,4 +87,21 @@ describe("a made thing's card", () => {
     ]);
     await expect(keepThing({ address: 'HAR-2001', title: 'Berths open at dawn' }, 'ada')).rejects.toThrow('stays where it is');
   });
+
+  test("a file in the person's own store takes Undo from the versions its store keeps, and is carried to the chat's box as a mention", async () => {
+    const FILE: Row = { kind: 'made', id: 'made:c3:files/DOC1', at: '2026-12-09T15:00:00.000Z', thing: { verb: 'saved', address: 'files/DOC1', version: '"{DOC1},2"', link: 'https://hub.example.com/files/DOC1' }, href: '/files/DOC1' };
+    const sent = wire(() => ({ file: { name: 'Rollout.docx', version: '"{DOC1},2"' }, versions: [{ id: '2.0' }, { id: '1.0' }] }));
+    const v = render(<MadeRow row={FILE} />);
+    await settle();
+    expect(sent[0]!.url).toBe('/api/v1/files/DOC1');
+    const card = v.getByRole('region', { name: 'Changed: Rollout.docx' });
+    const types: Record<string, string> = {};
+    fireEvent.dragStart(card, { dataTransfer: { setData: (t: string, d: string) => void (types[t] = d) } });
+    expect(Object.values(types)).toContain('@files/DOC1');
+    expect(Object.keys(types)).not.toContain(THING_TYPE);
+    await act(async () => void fireEvent.click(v.getByRole('button', { name: "Undo Sprout's change to Rollout.docx" })));
+    await settle();
+    expect(sent.at(-1)).toEqual({ url: '/api/v1/files/DOC1/restore', method: 'POST', body: { version: '1.0', expected: '"{DOC1},2"' } });
+    v.getByText(/Undone: its version before is back/);
+  });
 });
