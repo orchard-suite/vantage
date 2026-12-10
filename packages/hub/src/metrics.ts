@@ -71,6 +71,10 @@ export interface HubMetrics {
   readonly decisionRulings: Counter;
   /** One per thing a job made or moved for a person, and per move a person undid or dismissed, by `template` and `outcome` (made, moved, undone, dismissed) (VAN-5022). */
   readonly jobActs: Counter;
+  /** One per finished turn the hub took in or its journal job settled, by `source` (laptop, thread, sprout) and `outcome` (received, written, passed) (JNL-5002). */
+  readonly journalTurns: Counter;
+  /** How long a turn waited from its end until its journal job settled it, in seconds, by `source` and `outcome` (JNL-5002). */
+  readonly journalTurnLag: Histogram;
   readonly policyChanges: Counter;
   readonly steeringChanges: Counter;
   readonly governanceFindings: Counter;
@@ -185,6 +189,8 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     mentions: meter.createCounter('vantage.mentions', { description: 'People a comment newly mentioned and told, by surface.' }),
     reactions: meter.createCounter('vantage.reactions', { description: 'Reactions put on or taken off boxes, by kind and change.' }),
     agentCalls: meter.createCounter('vantage.agent.calls', { description: 'Agent tool calls, by tool, outcome, and whether the tool is in the core list.' }),
+    journalTurns: meter.createCounter('vantage.journal.turns', { description: 'Finished turns the hub took in for a journal job, and how the job settled them, by source and outcome: received, written, passed (JNL-5002).' }),
+    journalTurnLag: meter.createHistogram('vantage.journal.turn_lag', { unit: 's', description: "Seconds from a turn's end until its journal job settled it, by source and outcome (JNL-5002).", advice: { explicitBucketBoundaries: [60, 300, 600, 1800, 3600, 7200, 21600, 86400] } }),
     jobActs: meter.createCounter('vantage.job.acts', { description: 'What jobs did for people and what became of it, by template and outcome: made, moved, undone, dismissed (VAN-5022).' }),
     indexPushes: meter.createCounter('vantage.index.pushes', { description: 'Things the search index took or refused, by outcome: put, removed, failed (VAN-3084).' }),
     agentChars: meter.createCounter('vantage.agent.chars', { unit: '{character}', description: 'Characters agent tool calls took and answered, by tool and direction.' }),

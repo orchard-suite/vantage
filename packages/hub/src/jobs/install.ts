@@ -38,6 +38,8 @@ export const JOB_EVENTS: readonly EventType[] = ['created', 'changed', 'moved', 
 export type JobTrigger =
   /** A day of a person's journal saved: once a day, after the day's first quiet spell. Personal jobs only. */
   | { readonly on: 'journal' }
+  /** A person's finished turns waiting for their journal (JNL-5002): once a conversation goes quiet, one run for the burst. Personal jobs only. */
+  | { readonly on: 'turns' }
   /** Item events of these types in the install's workspace, on items of these kinds (every kind when none). */
   | { readonly on: 'item'; readonly events: readonly EventType[]; readonly kinds?: readonly string[] }
   /** A five-field cron in the estate's time zone; it fires only when something changed since the last run. */

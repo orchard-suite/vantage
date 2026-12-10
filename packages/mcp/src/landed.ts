@@ -9,7 +9,8 @@
  * stops the turn once, with its open lines: tick what is met, finish, or
  * say in a note what is left and whose turn it is. The session remembers
  * what it was asked, so an item is named again only once a new commit for
- * it lands (VAN-3136).
+ * it lands (VAN-3136), and never when the session answered for it on the
+ * item since that landing.
  */
 import type { Rest } from './hub-http.ts';
 import { REPLY_SHOWN } from './shown.ts';
@@ -68,6 +69,58 @@ export function landedIn(commits: readonly LandedCommit[]): Landed[] {
 /** The landed items the session was not yet asked about: never named, or with a commit landed since it was. */
 export function unasked(landed: readonly Landed[], asked: Asked): Landed[] {
   return landed.filter((l) => l.shas.some((sha) => !(asked[l.key] ?? []).includes(sha)));
+}
+
+/** What a session does on an item that answers for its open lines: a note, a tick, a question, or a person's task. */
+const ANSWERS = ['note', 'tick', 'ask', 'task'] as const;
+
+/** The item actions one transcript line holds: every vantage_item call, direct or through vantage_tool. */
+type ItemAction = Readonly<Record<string, unknown>>;
+function itemActions(line: string): ItemAction[] {
+  let row: unknown;
+  try {
+    row = JSON.parse(line);
+  } catch {
+    return [];
+  }
+  const content = (row as { message?: { content?: unknown } } | null)?.message?.content;
+  if (!Array.isArray(content)) return [];
+  const out: ItemAction[] = [];
+  for (const block of content as { type?: unknown; name?: unknown; input?: { tool?: unknown; arguments?: { actions?: unknown }; actions?: unknown } }[]) {
+    if (block?.type !== 'tool_use' || typeof block.name !== 'string') continue;
+    const actions = block.name.endsWith('vantage_item') ? block.input?.actions : block.name.endsWith('vantage_tool') && block.input?.tool === 'vantage_item' ? block.input.arguments?.actions : undefined;
+    if (Array.isArray(actions)) out.push(...actions.filter((a): a is ItemAction => typeof a === 'object' && a !== null));
+  }
+  return out;
+}
+
+/**
+ * The landed items the session already answered for since their latest
+ * landing: after the last place its transcript shows one of their commits,
+ * it noted, ticked, asked about, or filed a person's task on the item. Such
+ * an item is not named again (VAN-5035).
+ */
+export function answeredIn(transcript: string, landed: readonly Landed[]): Set<string> {
+  const lines = transcript.split('\n');
+  const starts: number[] = [];
+  let at = 0;
+  for (const l of lines) {
+    starts.push(at);
+    at += l.length + 1;
+  }
+  const out = new Set<string>();
+  for (const l of landed) {
+    const after = Math.max(...l.shas.map((sha) => transcript.lastIndexOf(sha.slice(0, 7))));
+    if (after < 0) continue;
+    for (let i = 0; i < lines.length; i++) {
+      if (starts[i]! + lines[i]!.length < after) continue;
+      if (itemActions(lines[i]!).some((a) => a['item'] === l.key && ANSWERS.some((k) => a[k] !== undefined))) {
+        out.add(l.key);
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 /** What the session was asked once these items are named now. */

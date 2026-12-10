@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { commitsIn, landedIn, landedReason, remember, unasked, type LandedCard } from './landed.ts';
+import { answeredIn, commitsIn, landedIn, landedReason, remember, unasked, type LandedCard } from './landed.ts';
 import { REPLY_SHOWN } from './shown.ts';
 
 const link = (key: string): string => `https://hub.example.com/w/shop/work/${key}`;
@@ -70,5 +70,34 @@ describe('the reason a turn stops', () => {
     expect(landedReason([card({})], [{ key: 'SW-12', meets: [1, 2] }], link)).toBeUndefined();
     const { criteria: _none, ...bare } = card({});
     expect(landedReason([bare], [], link)).toBeUndefined();
+  });
+});
+
+describe('what a session already answered for', () => {
+  const use = (name: string, input: unknown): string => JSON.stringify({ message: { content: [{ type: 'tool_use', name, input }] } });
+  const landed = [
+    { key: 'SW-12', meets: [], shas: ['1a2b3c4d5e6f'] },
+    { key: 'SW-13', meets: [], shas: ['9f8e7d6c5b4a'] },
+  ];
+
+  test('a note, tick, question, or task on the item after its landing answers it; one before it, or a claim, does not', () => {
+    const transcript = [
+      use('mcp__plugin_vantage_vantage__vantage_item', { actions: [{ item: 'SW-13', note: 'Before the landing.' }] }),
+      JSON.stringify({ content: '[main 1a2b3c4] feat(shop): cache prices' }),
+      JSON.stringify({ content: '[main 9f8e7d6] feat(shop): empty the cache' }),
+      use('mcp__plugin_vantage_vantage__vantage_item', { actions: [{ item: 'SW-12', note: 'Line 2 waits on a week of traffic.' }, { item: 'SW-13', claim: true }] }),
+    ].join('\n');
+    expect([...answeredIn(transcript, landed)]).toEqual(['SW-12']);
+    const through = [JSON.stringify({ content: '[main 9f8e7d6] feat(shop): empty the cache' }), use('mcp__vantage__vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-13', task: { title: 'Approve the purge' } }] } })].join('\n');
+    expect([...answeredIn(through, landed)]).toEqual(['SW-13']);
+  });
+
+  test('a new landing after the answer makes the item unanswered again', () => {
+    const transcript = [
+      JSON.stringify({ content: '[main 1a2b3c4] feat(shop): cache prices' }),
+      use('mcp__plugin_vantage_vantage__vantage_item', { actions: [{ item: 'SW-12', tick: { criterion: 1 } }] }),
+      JSON.stringify({ content: '[main 1a2b3c4] feat(shop): cache prices' }),
+    ].join('\n');
+    expect(answeredIn(transcript, landed).size).toBe(0);
   });
 });

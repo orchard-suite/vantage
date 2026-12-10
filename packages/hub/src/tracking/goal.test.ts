@@ -240,7 +240,7 @@ describe('goals', () => {
     await move(t.ctx, a, 'ADA-4', { to: 'active' }, 'v4');
     await put(t.ctx, a, goal('Two years out', 2028), 'd5');
     await put(t.ctx, a, goal("Someone else's draft", 2027, 'ben@example.com'), 'd6');
-    const read = async (q: string) => ((await outline(t.ctx, a, parseAddress(`?${q}`))).match(/ADA-\d+/g) ?? []).sort();
+    const read = async (q: string) => [...(await outline(t.ctx, a, parseAddress(`?${q}`))).matchAll(/\[(ADA-\d+) /g)].map((m) => m[1]!).sort();
     expect(await read('base: goal owner: me (label: year=2026 or label: year=2027 state: draft)')).toEqual(['ADA-1', 'ADA-2', 'ADA-3']);
     // A year with no drafts for the next one reads what the one-year read reads.
     expect(await read('base: goal owner: me (label: year=2027 or label: year=2028 state: draft)')).toEqual(['ADA-3', 'ADA-4', 'ADA-5']);

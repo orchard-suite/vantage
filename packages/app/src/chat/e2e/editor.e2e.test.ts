@@ -41,10 +41,19 @@ async function boxWith(value: string): Promise<Page> {
   return page;
 }
 
-/** Puts the caret at a ProseMirror position, and lets the editor's own caret fix-up after focus run. */
+/** Puts the caret at a ProseMirror position, and waits until the render focus starts has run and the caret has held still for a frame. */
 async function focusAt(page: Page, at: number | 'end'): Promise<void> {
   await page.evaluate((position) => (document.querySelector('.tiptap') as unknown as { editor: { commands: { focus(p: number | 'end'): void } } }).editor.commands.focus(position), at);
-  await page.waitForTimeout(50);
+  await page.evaluate(async () => {
+    const from = (): number => (document.querySelector('.tiptap') as unknown as { editor: { state: { selection: { from: number } } } }).editor.state.selection.from;
+    const frame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()));
+    let was = -1;
+    while (was !== from()) {
+      was = from();
+      await frame();
+      await frame();
+    }
+  });
 }
 
 /** The draft as the box keeps it: the Markdown in storage, once the box has written it. */

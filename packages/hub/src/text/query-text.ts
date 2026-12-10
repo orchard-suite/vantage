@@ -15,9 +15,9 @@ import type { TextThing } from './things.ts';
 const n = (x: number): string => x.toLocaleString('en-US');
 
 /** An answer's rows as lines, with its columns, and the read that goes on. */
-export function answerLines(a: QueryAnswer, read = 'vantage_outline'): string[] {
+export function answerLines(ctx: Pick<AppContext, 'config'>, a: QueryAnswer, read = 'vantage_outline'): string[] {
   const lines = [`?${a.query}`, `${n(a.total)} item${a.total === 1 ? '' : 's'}${a.pages > 1 ? `, page ${a.page} of ${a.pages}` : ''}`];
-  for (const r of a.rows) lines.push(`${rowLine(r)}${r.columns ? `  ${Object.entries(r.columns).map(([k, v]) => `${k}: ${v}`).join('  ')}` : ''}`);
+  for (const r of a.rows) lines.push(`${rowLine(ctx, r)}${r.columns ? `  ${Object.entries(r.columns).map(([k, v]) => `${k}: ${v}`).join('  ')}` : ''}`);
   if (a.next) lines.push(`more: ${read} "?${a.next}"`);
   if (!a.total) lines.push('none match; a query reads only the items you may see (guide#queries)');
   return lines;
@@ -25,7 +25,7 @@ export function answerLines(a: QueryAnswer, read = 'vantage_outline'): string[] 
 
 /** `?<query>`: a page of the items it names. */
 export async function askText(ctx: AppContext, p: Principal, text: string): Promise<string> {
-  return answerLines(await runQuery(ctx, p, text)).join('\n');
+  return answerLines(ctx, await runQuery(ctx, p, text)).join('\n');
 }
 
 /** `queries`: the caller's saved queries first, then the organization's. */
@@ -56,5 +56,5 @@ export async function savedThing(ctx: AppContext, p: Principal, slug: string): P
 export async function savedOutline(ctx: AppContext, p: Principal, slug: string): Promise<string> {
   const q = await savedQuery(ctx, p, slug);
   const a = await runQuery(ctx, p, `saved: ${slug}`);
-  return [`${QUERIES}/${slug}: ${q.name}  ${q.mine ? 'yours' : `by ${q.owner}`}  ${savedLink(ctx, slug)}`, `query: ${q.text}`, ...answerLines(a).slice(1)].join('\n');
+  return [`${QUERIES}/${slug}: ${q.name}  ${q.mine ? 'yours' : `by ${q.owner}`}  ${savedLink(ctx, slug)}`, `query: ${q.text}`, ...answerLines(ctx, a).slice(1)].join('\n');
 }

@@ -4947,6 +4947,11 @@ never fires a run (ORC-4007):
 - `{"on": "journal"}`, a personal job's default: a person's saved
   journal day fires their run once that day, 30 minutes after the last
   save.
+- `{"on": "turns"}`, for a personal job only: a person's finished turns
+  (guide#the-journal-job) fire their run once their conversations have
+  been still for 5 minutes, once for each burst. It runs only while the
+  person lets background runs write their journal. Its trigger names
+  `waiting`, how many turns wait.
 - `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
   workspace job's default: item events in the workspace, 5 minutes after
   the last one, never on the job's own changes.
@@ -5606,6 +5611,64 @@ the run has:
 
 An HTTP write sends an `Idempotency-Key` header where the runtime lets
 it; otherwise one write each, as above, never the same one twice.
+
+### The journal job
+
+The journal job is a personal job (guide#jobs) that keeps one person's
+journal (guide#journal) from the turns they finished with their agents.
+Each agent a person works with (a laptop's Stop hook, a thread, Sprout)
+sends a turn the person started when it ends, with the person's prompt
+and the agent's own messages, never tool output. The agent never writes
+the journal in the turn itself. Install it on `{"on": "turns"}`: it fires
+once a person's conversations have been still for 5 minutes, once for
+each burst of turns. It acts as its person, through its own agent
+identity, so a day's versions name the job. Its person turns on
+background writers for their journal (guide#journal); while that is
+off it does not run.
+
+**What it does:**
+
+1. Read the waiting turns: `GET /api/v1/journal/turns`. Each has its
+   `id`, `source`, `conversation`, `machine`, `startedAt`, `endedAt`,
+   `day` (the date it ended in the person's time zone), and `words`
+   (`Person: ...` then `Agent: ...`). The answer's `more` counts the
+   turns past this read.
+2. Group them by `day`. For each day, read it whole:
+   `GET /api/v1/text/read` with `address=~/journal/<day>` answers its
+   `text` and `version`. A day with no page reads as empty.
+3. Write what the turns did, found out, or decided into that day, as
+   the journal reads it (guide#journal): recompose the subject (a `##`
+   heading) the work belongs to, or add one, and leave every other
+   subject as it stands. A day reads as one account written at its end,
+   so recompose a subject rather than add a line per turn. Turns from one
+   conversation usually make one subject. Never write the same thing
+   twice: a turn whose news the day already says changes nothing. Save
+   the whole day: `POST /api/v1/text/write` with `{"writes": [{"address":
+   "~/journal/<day>", "text": "<the day>", "base": "<its version>"}],
+   "message": "journal: <n> turns"}`. A day that moved since your read
+   is merged line by line; one that cannot be merged answers a
+   conflict: read it again and redo the write.
+4. Settle every turn you read: `POST /api/v1/journal/turns/settle`
+   with `{"turns": [ids], "state": "written"}` for the turns a write
+   carried, and `{"turns": [ids], "state": "passed", "reason": "..."}`
+   for those with nothing new (a check-in, a question already answered
+   in the day), with why. Settle a turn only after its day's write
+   saved.
+5. While `more` is above 0, read again and repeat.
+6. End with a summary: the turns read, written, and passed, and each
+   day and subject written.
+
+**Its rules.**
+
+- **Only the turns.** What a turn's words do not say is not written: no
+  guess at what a tool found, and nothing from another source.
+- **Names.** A person named in a turn is written as the day names
+  people (guide#journal); an item or a record is a link with its title.
+
+How it is going: `GET /api/v1/journal/turns/counts?since=<ISO time>`
+counts the turns received, waiting, written, and passed by source, and
+how long a turn waits before it is settled (`lagSeconds`, p50 and p90).
+A run's cost is on the job's meter like any job's (guide#jobs).
 
 ### The recheck job
 

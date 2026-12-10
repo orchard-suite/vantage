@@ -217,19 +217,19 @@ describe('queries in the text space', () => {
     const { hub } = await seeded();
     const first = await hub.call('vantage_outline', { address: '?kind: SW sort: key limit: 2 columns: parent' });
     expect(first).toContain('3 items, page 1 of 2');
-    expect(first).toContain('AUTH-2  open  Draw the basket');
+    expect(first).toContain('[AUTH-2 (Draw the basket)](http://hub.test/w/author/work/AUTH-2)  open');
     expect(first).toContain('parent: AUTH-1');
     expect(first).toContain('more: vantage_outline "?kind: SW sort: key columns: parent limit: 2 page: 2"');
-    expect(await hub.call('vantage_outline', { address: '?kind: SW sort: key columns: parent limit: 2 page: 2' })).toContain('AUTH-3  open  Price the basket');
+    expect(await hub.call('vantage_outline', { address: '?kind: SW sort: key columns: parent limit: 2 page: 2' })).toContain('[AUTH-3 (Price the basket)](http://hub.test/w/author/work/AUTH-3)  open');
   });
 
   test('a saved query is written, read, patched, outlined as its items, and listed', async () => {
     const { hub } = await seeded();
     expect(await hub.call('vantage_write', { writes: [{ address: 'queries/web-work', text: '---\nname: Web work\n---\n\nkind: SW label: area=web\n' }] })).toContain('saved queries/web-work');
     expect(await hub.call('vantage_read', { addresses: ['queries/web-work'] })).toContain('kind: SW label: area=web');
-    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('AUTH-2  open  Draw the basket');
+    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('[AUTH-2 (Draw the basket)](http://hub.test/w/author/work/AUTH-2)  open');
     expect(await hub.call('vantage_patch', { edits: [{ address: 'queries/web-work', old: 'area=web', new: 'area=api' }] })).toContain('saved queries/web-work');
-    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('AUTH-3  open  Price the basket');
+    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('[AUTH-3 (Price the basket)](http://hub.test/w/author/work/AUTH-3)  open');
     expect(await hub.call('vantage_outline', { address: 'queries' })).toContain('queries/web-work  Web work  yours');
   });
 

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { commitsIn, landedCheck, landedIn, remember, restOf, unasked, type Asked, type HubLink, type LandedCommit } from '@vantage/mcp';
+import { answeredIn, commitsIn, landedCheck, landedIn, remember, restOf, unasked, type Asked, type HubLink, type LandedCommit } from '@vantage/mcp';
 
 const git = (root: string, args: readonly string[]): { ok: boolean; out: string } => {
   const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: 2_000 });
@@ -95,7 +95,11 @@ export async function landedCommand(link: HubLink, f: LandedFlags): Promise<stri
   if (!existsSync(f.transcript)) return '';
   const file = askedFile(f.transcript);
   const asked = readAsked(file);
-  const landed = unasked(landedIn(landedCommits(f.root, readFileSync(f.transcript, 'utf8'))), asked);
+  const transcript = readFileSync(f.transcript, 'utf8');
+  const fresh = unasked(landedIn(landedCommits(f.root, transcript)), asked);
+  // An item the session already answered for on the hub since its landing is not asked again.
+  const answered = answeredIn(transcript, fresh);
+  const landed = fresh.filter((l) => !answered.has(l.key));
   if (!landed.length) return '';
   const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
   const stop = await landedCheck(rest, f.hub, f.workspace, landed);

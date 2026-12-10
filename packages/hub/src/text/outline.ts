@@ -35,7 +35,7 @@ import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
 import { leasesAt, leasesText } from '../leases/lease.ts';
-import { documentLink, recordLink } from './links.ts';
+import { documentLink, recordLink, titledLink } from './links.ts';
 import { RECORD_TEMPLATE } from './record-text.ts';
 import { itemOutline, kindOutline, placeAddress } from './items.ts';
 import { kindsFor } from '../tracking/read.ts';
@@ -227,7 +227,7 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
     ...(d.supersededBy ? [`superseded by ${d.supersededBy.ref} ${d.supersededBy.title}`] : []),
     ...(d.supersedes ? [`supersedes ${d.supersedes.ref} ${d.supersedes.title}`] : []),
     ...(d.aliases.length ? [`formerly ${d.aliases.join(', ')}`] : []),
-    `link: ${recordLink(ctx, d.workspace, d.ref)}`,
+    `link: ${titledLink(d.ref, d.title, recordLink(ctx, d.workspace, d.ref))}`,
     ...headingOutline(t.text, 2),
   ];
   if (d.governs.length) lines.push(`governs: ${d.governs.map((g) => `${g.workspace}/${g.document} ${g.box ? `box ${g.box}` : `view ${g.view}`}`).join('; ')}`);

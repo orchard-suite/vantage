@@ -39,8 +39,9 @@ EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 # case again before it fails it, and on a pass records the scores on this
 # machine, outside the tree, so the check never changes what it proves;
 # evals/baseline.json seeds a case this machine has no scores for (VAN-5014).
-# A fault of the machinery (a usage limit, a failed judge call, a run cut
-# short) stops the gate before it judges a case, with exit 75. Only the
+# A run the machinery broke (a usage limit, a failed judge call) counts as
+# none and its case runs again; a fault on that second look, or a suite cut
+# short, stops the gate before it judges a case, with exit 75. Only the
 # suites whose inputs changed run: the skills', Sprout's, or both.
 # One gate runs on a machine at a time: a second landing's gate waits for
 # the first to end, so no case is scored under another run's load.

@@ -20,7 +20,7 @@ describe('a program moves into a workspace of its own', () => {
     expect(await call('vantage_workspaces', {})).toContain('shop  Shop  (team, author)');
 
     await call('vantage_write', { writes: [{ address: `${home}/shop-roadmap`, text: PLAN }] });
-    expect(await call('vantage_write', { writes: [{ address: 'PLAN', text: '---\ntitle: Prices answer from a cache\nlabels:\n  horizon: now\n---\n\nFast prices.\n' }] })).toContain('created AUTH-1');
+    expect(await call('vantage_write', { writes: [{ address: 'PLAN', text: '---\ntitle: Prices answer from a cache\nlabels:\n  horizon: now\n---\n\nFast prices.\n' }] })).toContain('created [AUTH-1 (Prices answer from a cache)]');
     expect(await call('vantage_registries', { action: 'create', workspace: home, prefix: 'SHOP', name: 'Shop' })).toContain('created SHOP');
     expect(await call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD }] })).toContain('SHOP-2001');
 
