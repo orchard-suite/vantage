@@ -17,5 +17,5 @@
     "jsx": "react-jsx",
     "types": ["bun"]
   },
-  "include": ["packages/*/src", "examples/**/*.ts", "scripts/**/*.ts", "evals-hub/**/*.ts"]
+  "include": ["packages/*/src", "examples/**/*.ts", "scripts/**/*.ts", "evals/**/*.ts"]
 }

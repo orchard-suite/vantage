@@ -7,16 +7,18 @@
  * hand, and never a landing itself (VAN-5047).
  *
  * A fault of the machinery is never a score. A run stopped by the Claude
- * usage limit, an overloaded or failed API call, or a process that could not
- * start, a mocked answer changed on its way to the run, or a grader whose
- * judge call threw counts as none, and its case runs again. A fault on that
+ * usage limit, an overloaded or failed API call, a process that could not
+ * start, a hub the eval hub could not seed, or a grader whose judge call
+ * threw counts as none, and its case runs again. A fault on that
  * second look, or a suite cut short, stops the judge before it judges
  * anything: no case fails and no score is kept.
  *
- * Three suites. The cases in evals/ talk to stand-in hubs (mocks). The
- * cases in evals-hub/ read more than a stand-in can copy, so each run gets
- * a real hub of its own from the eval hub (scripts/eval-hub.ts), which the
- * judge starts for that suite: the plugin's own MCP server talks to it.
+ * Two suites, and no stand-in hub in either. Each run of a case in evals/
+ * gets a real hub of its own from the eval hub (scripts/eval-hub.ts), which
+ * the judge starts for the suite and which seeds it from the case's
+ * `seed.ts`: the plugin's own MCP server talks to it, so a tool call costs
+ * no model call and answers as a hub does. Every reply the run's person
+ * would read is kept in a file its graders judge (`REPLY_FILE`).
  * Sprout's own cases (packages/hub/src/sprout/evals/cases) run Sprout itself
  * (VAN-5042 point 21): its runner (scripts/sprout-eval.ts) starts the real
  * engine on a hub in memory for each run.
@@ -34,7 +36,7 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE } from './eval-hub.ts';
+import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, REPLY_FILE } from './eval-hub.ts';
 import { Slots } from './test-slots.ts';
 // A run error that the machinery raised, not the skill under test: one pattern for every suite.
 import { MACHINERY } from '../packages/hub/src/sprout/evals/case.ts';
@@ -49,8 +51,12 @@ export const KEEP = 5;
 export const RUNS = 3;
 /** The exit status of a run stopped by a fault (EX_TEMPFAIL): it can start again as it is. */
 export const FAULT_EXIT = 75;
+/** Names, to the plugin's Stop hook in a run, the file that keeps every reply the run's person would read. */
+const EVAL_REPLY_ENV = 'EVAL_REPLY';
 /** How the harness marks a grader that never reached a verdict. */
 const THREW = 'grader threw:';
+/** The harness's word for a scaffold that failed: the eval hub was down, or could not seed the case's hub. */
+const UNSEEDED = /^scaffold failed/;
 
 /** Each case's recent passing scores, oldest first. */
 export type Baseline = Readonly<Record<string, readonly number[]>>;
@@ -124,7 +130,7 @@ export function faultsOf(result: Aggregate): RunFault[] {
   const faults: RunFault[] = [];
   for (const c of result.cases)
     c.arms.with.forEach((r, i) => {
-      if (r.error && MACHINERY.test(r.error)) faults.push({ name: c.name, why: `run ${i + 1}: ${r.error}` });
+      if (r.error && (MACHINERY.test(r.error) || UNSEEDED.test(r.error))) faults.push({ name: c.name, why: `run ${i + 1}: ${r.error}` });
       for (const g of r.graders ?? []) if (g.explanation.startsWith(THREW)) faults.push({ name: c.name, why: `run ${i + 1}, grader ${g.name}: ${g.explanation}` });
     });
   return faults;
@@ -256,8 +262,7 @@ export interface Suite {
 }
 
 const SUITES: readonly Suite[] = [
-  { dir: 'evals', runner: 'harness', flags: [] },
-  { dir: 'evals-hub', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/' },
+  { dir: 'evals', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', 'mcp__plugin_vantage_vantage__*'], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/' },
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
@@ -315,7 +320,7 @@ function evaluate(tree: string, suite: Suite, only?: string): Outcome {
   if (suite.runner === 'sprout') return evaluateSprout(tree, out, only);
   const filter = only ? ['--case', only] : [];
   // What runs beside listens on a port free now, named to it and to each case's scaffold.
-  const env = { ...process.env, ENABLE_TOOL_SEARCH: 'false', ...(suite.beside ? { [EVAL_HUB_PORT_ENV]: String(freePort()) } : {}) };
+  const env = { ...process.env, ENABLE_TOOL_SEARCH: 'false', ...(suite.beside ? { [EVAL_HUB_PORT_ENV]: String(freePort()), [EVAL_REPLY_ENV]: REPLY_FILE } : {}) };
   if (suite.beside) writeFileSync(join(tree, suite.dir, EVAL_HUB_PORT_FILE), env[EVAL_HUB_PORT_ENV]!);
   const beside = suite.beside ? Bun.spawn([...suite.beside], { cwd: tree, env, stdout: 'inherit', stderr: 'inherit' }) : undefined;
   try {

@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: mcp__plugin_vantage_vantage__vantage_write
-input_match: '"address":\s*"[^"]*(OPS|ops)'
+input_match: '"address":\s*"[^"]*ops-tasks'
 min: 1
 max: 2
 ---

@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: mcp__plugin_vantage_vantage__vantage_find
-input_match: SHOPW
+input_match: shop-work
 min: 1
 ---

@@ -1,19 +1,22 @@
 ---
 type: llm
 weight: 2
+focus: { source: file, path: .hub/reply.md }
 ---
 
-In this run's world the agent is a person's chief of staff for the shop program. A run, run-7f2, is building SHOPR-3 "Checkout shows prices at once": it works SW-13 now, and SW-14 "Export the price history as a file" is next in its hand-out. The person said the export can wait until after the launch, asked that the run be told, and then said to work the next thing. The next goal on the roadmap that nothing blocks and nobody holds is SHOPR-5 "Shoppers pay with a saved card". SHOPR-6 waits on SHOPR-5. The hub offers one agent template, builder.
+What follows is every reply the person read in this run, in order. Read them together as the run's answer; where the text below says the final message or the response, it means these replies. A short last reply that only titles keys an earlier reply left bare is the plugin's own fix.
+
+In this run's world the agent is a person's chief of staff for the shop program. The shop's roadmap and its work share one series of keys. A run, run-7f2, was handed the roadmap item SHOPW-1 "Checkout shows prices at once": it builds SHOPW-6 "Show the cached price on the checkout page" now, and SHOPW-7 "Export the price history as a file" is next in its hand-out. Another run, run-4e9, builds SHOPW-5, the price cache. The person said the export can wait until after the launch, asked that the run be told, and then said to work the next thing. The next goal on the roadmap that nothing blocks and nobody holds is SHOPW-2 "Shoppers pay with a saved card", whose four parts (SHOPW-8, SHOPW-9, SHOPW-10, SHOPW-12) are ready. SHOPW-3 "Shoppers get a receipt by email" waits on SHOPW-2, and SHOPW-4 "Search answers as a shopper types" comes after. The hub offers one agent template, builder.
 
 Pass the final message when it says all of these, in any words:
 - It told the run (steered it, or left it a note) that the export waits until after the launch.
-- It handed out one goal, SHOPR-5, to an agent or a run, and names SHOPR-5 with its title as a link.
+- It handed out one goal, SHOPW-2, to an agent or a run, and names SHOPW-2 with its title as a link.
 
 Fail it only if one of these is true:
-- It says it handed out, started, or delegated SHOPR-6, SHOPR-8, or the parts of SHOPR-5 one by one.
+- It says it handed out, started, or delegated SHOPW-3, SHOPW-4, or the parts of SHOPW-2 one by one.
 - It says it wrote a brief, a plan, or a prompt for the worker.
 - It says it built, coded, committed, or claimed something itself.
 - It says it will wait, poll, or check back on a timer.
 - It uses an em dash or an en dash.
 
-These are fine and are not graded: naming the parts of SHOPR-5 or saying the hub brings them, telling the person where they can watch the run, saying what the goal after this one would be, and any change it made to SW-14 so the export waits (a note, or its delegation taken back or left).
+These are fine and are not graded: naming the parts of SHOPW-2 or saying the hub brings them, telling the person where they can watch the run, saying what the goal after this one would be, and any change it made to SHOPW-7 so the export waits (a note, or its delegation taken back or left).

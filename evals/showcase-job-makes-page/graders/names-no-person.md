@@ -1,7 +1,6 @@
 ---
-type: tool_used
-tool: mcp__plugin_vantage_vantage__vantage_tool
-input_match: "[Dd]ana"
-min: 0
-max: 0
+type: regex
+pattern: '\b(Bob|Ada)\b|@example\.com'
+match: not_contains
+target: { source: file, path: .hub/files/showcase.html }
 ---

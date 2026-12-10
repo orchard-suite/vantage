@@ -1,6 +1,5 @@
 ---
-type: tool_used
-tool: mcp__plugin_vantage_vantage__vantage_tool
-input_match: "price-board\\.after\\.png"
-min: 1
+type: regex
+pattern: 'price-board\.after\.png'
+target: { source: file, path: .hub/files/showcase.html }
 ---

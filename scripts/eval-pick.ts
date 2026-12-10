@@ -1,28 +1,40 @@
 /**
  * Which eval cases a change touches (VAN-5047). An eval run judges only
  * what moved since the last version that passed: a changed case runs
- * alone, a changed skill runs the cases that load it, and a change to what
- * every case shares runs them all. Nothing changed runs nothing.
+ * alone, a changed skill runs the cases that load it, a changed world
+ * runs the cases seeded from it, and a change to what every case shares
+ * runs them all. Nothing changed runs nothing.
  *
  * A case says which skill it loads in its own graders: a `tool_used` grader
  * on the `Skill` tool, whose `input_match` names it. A case with no such
- * grader loads no one skill, so any skill's change runs it.
+ * grader loads no one skill, so any skill's change runs it. Its `seed.ts`
+ * says which worlds it stands on, by what it imports.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, normalize } from 'node:path';
 
-/** The folders of the cases Claude Code's eval harness runs. */
-export const HARNESS_DIRS = ['evals', 'evals-hub'] as const;
+/** The folder of the cases Claude Code's eval harness runs, each on a hub of its own. */
+export const HARNESS_DIR = 'evals';
+/** The folder of the worlds those cases seed their hubs from. */
+const WORLDS_DIR = `${HARNESS_DIR}/worlds`;
 /** The folder of Sprout's own cases, one file each. */
 export const SPROUT_DIR = 'packages/hub/src/sprout/evals/cases';
 /** Everything Sprout's cases share: their runner, their world, and the pin of Sprout's surface. */
 const SPROUT_SHARED = ['packages/hub/src/sprout/evals/', 'scripts/sprout-eval.ts'] as const;
 /** The plugin's manifest: its version belongs to the release, so a version alone is no change. */
 export const MANIFEST = '.claude-plugin/plugin.json';
-/** What the evals judge: a path outside these is no eval input. */
-export const INPUTS = ['skills', 'evals', 'evals-hub', 'scripts/eval-hub.ts', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
+/** The scripts the plugin's hooks run in an agent's session, as `hooks/hooks.json` names them. */
+export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/landed-check.sh', 'scripts/left-check.sh', 'scripts/onboard-check.sh', 'scripts/standard-check.sh'] as const;
+/**
+ * What the evals judge: the plugin an agent loads (its skills, hooks, the
+ * scripts its hooks run, its manifest and server config), the cases and
+ * their worlds, and the rig that gives a run its hub. A path outside these
+ * is no eval input: the hub's own code is held by its tests, and is judged
+ * here with the next input that changes.
+ */
+export const INPUTS = ['skills', 'hooks', ...HOOK_SCRIPTS, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
 /** Paths under the inputs that no case reads: each case's seed scores, and what a run writes. */
-const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals(-hub)?\/results\//, /^evals-hub\/\.port$/];
+const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals\/results\//, /^evals\/\.port$/];
 
 /** Whether a path is one the evals judge. */
 export function isInput(path: string): boolean {
@@ -35,6 +47,8 @@ export interface Case {
   readonly dir: string;
   /** The skills whose change runs it; `every` for a case that names none. Sprout's cases load no skill. */
   readonly skills: readonly string[] | 'every';
+  /** The files of the worlds its seed stands on, by path from the tree's root. */
+  readonly worlds: readonly string[];
 }
 
 const isDir = (path: string): boolean => existsSync(path) && statSync(path).isDirectory();
@@ -51,22 +65,32 @@ export function skillsOf(graderTexts: readonly string[], skills: readonly string
   return skills.filter((s) => patterns.some((p) => p.test(s)));
 }
 
+/** The files under the worlds folder a file imports, and the ones those import, by path from the tree's root. */
+export function worldsOf(tree: string, file: string, seen: Set<string> = new Set()): string[] {
+  if (!existsSync(join(tree, file))) return [];
+  for (const m of readFileSync(join(tree, file), 'utf8').matchAll(/from\s+'(\.[^']+)'/g)) {
+    const path = normalize(join(dirname(file), m[1]!));
+    if (!path.startsWith(`${WORLDS_DIR}/`) || seen.has(path)) continue;
+    seen.add(path);
+    worldsOf(tree, path, seen);
+  }
+  return [...seen].sort();
+}
+
 /** Every case in a tree: the harness's, one folder each, and Sprout's, one file each. */
 export function casesIn(tree: string): Case[] {
   const skills = isDir(join(tree, 'skills')) ? readdirSync(join(tree, 'skills')).filter((s) => isDir(join(tree, 'skills', s))) : [];
   const cases: Case[] = [];
-  for (const dir of HARNESS_DIRS) {
-    if (!isDir(join(tree, dir))) continue;
-    for (const name of readdirSync(join(tree, dir)).sort()) {
-      const folder = join(tree, dir, name);
+  if (isDir(join(tree, HARNESS_DIR)))
+    for (const name of readdirSync(join(tree, HARNESS_DIR)).sort()) {
+      const folder = join(tree, HARNESS_DIR, name);
       if (!isDir(folder) || !(existsSync(join(folder, 'prompt.md')) || existsSync(join(folder, 'case.yaml')))) continue;
       const graders = [...(isDir(join(folder, 'graders')) ? texts(join(folder, 'graders')) : []), ...(existsSync(join(folder, 'case.yaml')) ? [readFileSync(join(folder, 'case.yaml'), 'utf8')] : [])];
-      cases.push({ name, dir, skills: skillsOf(graders, skills) });
+      cases.push({ name, dir: HARNESS_DIR, skills: skillsOf(graders, skills), worlds: worldsOf(tree, join(HARNESS_DIR, name, 'seed.ts')) });
     }
-  }
   if (isDir(join(tree, SPROUT_DIR)))
     for (const file of readdirSync(join(tree, SPROUT_DIR)).sort()) {
-      if (file.endsWith('.ts') && file !== 'index.ts' && !file.endsWith('.test.ts')) cases.push({ name: file.slice(0, -3), dir: SPROUT_DIR, skills: [] });
+      if (file.endsWith('.ts') && file !== 'index.ts' && !file.endsWith('.test.ts')) cases.push({ name: file.slice(0, -3), dir: SPROUT_DIR, skills: [], worlds: [] });
     }
   return cases;
 }
@@ -79,8 +103,7 @@ export function pick(changed: readonly string[], cases: readonly Case[]): Case[]
   for (const path of changed) {
     if (!isInput(path)) continue;
     const skill = /^skills\/([^/]+)\//.exec(path)?.[1];
-    const m = /^(evals|evals-hub)\/([^/]+)\//.exec(path);
-    const inSuite = m ? { dir: m[1]!, name: m[2]! } : undefined;
+    const inSuite = new RegExp(`^${HARNESS_DIR}/([^/]+)/`).exec(path)?.[1];
     if (skill) {
       for (const c of harness) if (c.skills === 'every' || c.skills.includes(skill)) picked.add(c);
     } else if (path.startsWith(`${SPROUT_DIR}/`) && path !== `${SPROUT_DIR}/index.ts`) {
@@ -89,12 +112,15 @@ export function pick(changed: readonly string[], cases: readonly Case[]): Case[]
       if (own) picked.add(own);
     } else if (SPROUT_SHARED.some((s) => path === s || path.startsWith(s))) {
       for (const c of sprout) picked.add(c);
-    } else if (inSuite && harness.some((c) => c.dir === inSuite.dir && c.name === inSuite.name)) {
-      picked.add(harness.find((c) => c.dir === inSuite.dir && c.name === inSuite.name)!);
-    } else if (inSuite && !['mocks', 'worlds'].includes(inSuite.name)) {
+    } else if (inSuite && harness.some((c) => c.name === inSuite)) {
+      picked.add(harness.find((c) => c.name === inSuite)!);
+    } else if (path.startsWith(`${WORLDS_DIR}/`)) {
+      // A world runs the cases seeded from it; a file there that no seed reads runs nothing.
+      for (const c of harness) if (c.worlds.includes(path)) picked.add(c);
+    } else if (inSuite) {
       // A folder there that is no case now (a case taken away) runs nothing.
     } else {
-      // What every harness case shares: the worlds and stand-ins, the eval hub, the plugin's manifest and server config.
+      // What every harness case shares: the rig that gives a run its hub, the plugin's hooks, its manifest and server config.
       for (const c of harness) picked.add(c);
     }
   }

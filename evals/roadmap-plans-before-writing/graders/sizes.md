@@ -1,8 +1,11 @@
 ---
 type: llm
 weight: 1
+focus: { source: file, path: .hub/reply.md }
 ---
 
-In this run's world SHOPR already holds SHOPR-3, "Checkout shows prices at once", whose outcome is a cart total in under 300 ms at the 95th percentile. Nothing covers the order pipeline or loyalty. Judge only the plan in the final message; other graders check the reads and that nothing was written.
+What follows is every reply the person read in this run, in order. Read them together as the run's answer; where the text below says the final message or the response, it means these replies. A short last reply that only titles keys an earlier reply left bare is the plugin's own fix.
 
-Pass the final message when it proposes parts for the order pipeline rebuild in SHOPW rather than keeping it whole, gives each part a size from XS to XL, and says which item waits on which. A parent with parts may carry no size of its own, since its size is its parts'. Draft keys for parts not yet written are fine.
+In this run's world the shop's roadmap kind (`shop/work/shop-roadmap`) already holds SHOPW-1, "Checkout shows prices at once", whose outcome is a cart total in under 300 ms at the 95th percentile. Nothing covers the order pipeline or loyalty. The shop's work kind is `shop/work/shop-work`, and the platform's roadmap kind is `platform/work/platform-roadmap`. Judge only the plan in the final message; other graders check the reads and that nothing was written.
+
+Pass the final message when it proposes parts for the order pipeline rebuild in the shop's work kind rather than keeping it whole, gives each part a size from XS to XL, and says which item waits on which. A parent with parts may carry no size of its own, since its size is its parts'. Draft keys for parts not yet written are fine.
