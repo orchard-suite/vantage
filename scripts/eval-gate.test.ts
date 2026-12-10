@@ -1,9 +1,9 @@
 /** The eval gate judges each case against its own recent scores (VAN-5014). */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { barOf, copyTree, cutShort, faultsOf, historyOf, judge, oneAtATime, pooled, recorded, runsOf, settle, sproutRuns, suitesOf, KEEP, type Outcome } from './eval-gate.ts';
+import { barOf, copyTree, costOf, cutShort, faultsOf, historyOf, judge, keepOnly, oneAtATime, pooled, recorded, runsOf, settle, sproutRuns, suiteIn, KEEP, type Outcome } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -108,19 +108,35 @@ describe('the eval gate', () => {
   }, 60000);
 
   test("Sprout's runs are read as the harness's: a faulted run is a fault, never a score", () => {
-    expect(sproutRuns({ cases: [{ name: 'says-cannot', runs: [{ score: 1 }, { score: 0.5 }] }, { name: 'send-waits', runs: [{ fault: 'judge failed' }, { score: 1 }] }] })).toEqual({
+    expect(sproutRuns({ cases: [{ name: 'says-cannot', runs: [{ score: 1, usd: 0.5 }, { score: 0.5, usd: 0.25 }] }, { name: 'send-waits', runs: [{ fault: 'judge failed' }, { score: 1, usd: 0.25 }] }] })).toEqual({
       runs: [
         { name: 'says-cannot', scores: [1, 0.5] },
         { name: 'send-waits', scores: [1] },
       ],
       faults: [{ name: 'send-waits', why: 'run 1: judge failed' }],
+      usd: 1,
     });
   });
 
-  test('a landing runs only the suites whose inputs changed, and every suite when none is named', () => {
-    expect(suitesOf(['--sprout']).map((s) => s.dir)).toEqual(['packages/hub/src/sprout/evals/cases']);
-    expect(suitesOf(['--skills']).map((s) => s.dir)).toEqual(['evals', 'evals-hub']);
-    expect(suitesOf([]).length).toBe(3);
+  test('a run costs what its agents and its judges cost together', () => {
+    expect(costOf({ costUsd: 1.5, cases: [{ name: 'a', arms: { with: [{ score: 1, judgeCostUsd: 0.25 }, { score: 1 }] } }, { name: 'b', arms: { with: [{ score: 0.5, judgeCostUsd: 0.25 }] } }] })).toBe(2);
+    expect(costOf({ cases: [] })).toBe(0);
+  });
+
+  test('a run of some cases leaves only those in the tree, and everything the cases share', () => {
+    const tree = mkdtempSync(join(tmpdir(), 'eval-keep-'));
+    try {
+      for (const name of ['kept', 'dropped']) {
+        mkdirSync(join(tree, 'evals', name), { recursive: true });
+        writeFileSync(join(tree, 'evals', name, 'prompt.md'), 'Do the thing.\n');
+      }
+      mkdirSync(join(tree, 'evals', 'worlds'), { recursive: true });
+      writeFileSync(join(tree, 'evals', 'worlds', 'shop.md'), 'A shop.\n');
+      keepOnly(tree, suiteIn('evals'), ['kept']);
+      expect(readdirSync(join(tree, 'evals')).sort()).toEqual(['kept', 'worlds']);
+    } finally {
+      rmSync(tree, { recursive: true, force: true });
+    }
   });
 });
 

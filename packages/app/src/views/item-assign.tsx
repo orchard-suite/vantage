@@ -1,0 +1,117 @@
+/**
+ * Who owns an item and who works on it, set from its page (VANW-913). Each
+ * is a fact on the item's line; a reader the model lets set it opens a form
+ * under the line, the same way the days open. Owner goes through the item
+ * write (`PUT /items`), who works on it through hold and release, the verbs
+ * agents call.
+ */
+import { useId, useState, type FormEvent } from 'react';
+import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import { useWrite } from '../lib/write.ts';
+import { everyone } from '../lib/people.ts';
+import { WriteError } from '../kit/controls.tsx';
+import { Nobody, PersonLine } from '../kit/marks.tsx';
+
+/** An address field that offers the organization's people by name. */
+function PersonField({ label }: { readonly label: string }) {
+  const id = useId();
+  return (
+    <>
+      <input className="field" type="text" name="person" list={id} aria-label={label} placeholder="Their email" autoComplete="off" required autoFocus />
+      <datalist id={id}>
+        {everyone().map((p) => (
+          <option key={p.address} value={p.address} label={p.name} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
+const personIn = (e: FormEvent<HTMLFormElement>): string => String(new FormData(e.currentTarget).get('person') ?? '').trim();
+
+/** The owner: a fact, and for a reader who may change it, a form that names another, the reader, or nobody. */
+export function OwnerFact({ m }: { readonly m: ItemModel }) {
+  const w = useWrite();
+  const [open, setOpen] = useState(false);
+  const who = m.owner ? <PersonLine who={m.owner} /> : <Nobody />;
+  if (!m.assign?.owner) return <span>Owner {who}</span>;
+  const set = (owner: string | null): void => void w.run('PUT', '/api/v1/items', { item: m.key, owner }).then((ok) => ok && setOpen(false));
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    set(personIn(e));
+  };
+  return (
+    <>
+      <button type="button" className="it-fact-btn" aria-expanded={open} aria-label="Change the owner" onClick={() => setOpen(!open)}>
+        Owner {who}
+      </button>
+      {open ? (
+        <form className="work-move it-note it-assign" onSubmit={submit} aria-label="Owner">
+          <PersonField label="The new owner" />
+          <button className="btn sm primary" disabled={w.busy}>
+            Make owner
+          </button>
+          <button type="button" className="btn sm" disabled={w.busy} onClick={() => set('me')}>
+            Me
+          </button>
+          {m.owner ? (
+            <button type="button" className="btn sm ghost" disabled={w.busy} onClick={() => set(null)}>
+              No owner
+            </button>
+          ) : null}
+          <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+          <WriteError text={w.error} />
+        </form>
+      ) : null}
+    </>
+  );
+}
+
+/** Who works on it: a fact when someone does, and for a reader who may set a hold, a form that names one more or lets one go. */
+export function HoldersFact({ m }: { readonly m: ItemModel }) {
+  const w = useWrite();
+  const [open, setOpen] = useState(false);
+  if (!m.holders.length && !m.assign?.hold) return null;
+  const who = m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={h} />) : <Nobody />;
+  if (!m.assign?.hold) return <span>Working on it {who}</span>;
+  const hold = (person: string): void => void w.run('POST', `${m.api}/hold`, { person }).then((ok) => ok && setOpen(false));
+  const release = (person: string): void => void w.run('POST', `${m.api}/release`, { person });
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    hold(personIn(e));
+  };
+  return (
+    <>
+      <button type="button" className="it-fact-btn" aria-expanded={open} aria-label="Change who works on it" onClick={() => setOpen(!open)}>
+        Working on it {who}
+      </button>
+      {open ? (
+        <form className="work-move it-note it-assign" onSubmit={submit} aria-label="Working on it">
+          {m.holders.map((h) => (
+            <span key={h} className="it-holder">
+              <PersonLine who={h} />
+              <button type="button" className="btn sm ghost" disabled={w.busy} onClick={() => release(h)}>
+                Take off
+              </button>
+            </span>
+          ))}
+          <PersonField label="Who works on it" />
+          <button className="btn sm primary" disabled={w.busy}>
+            Add
+          </button>
+          {m.held ? null : (
+            <button type="button" className="btn sm" disabled={w.busy} onClick={() => hold('me')}>
+              Me
+            </button>
+          )}
+          <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+          <WriteError text={w.error} />
+        </form>
+      ) : null}
+    </>
+  );
+}

@@ -132,36 +132,51 @@ through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). It runs
 every pull request, and on every push to main as a witness in a run of
 its own, so the release run never waits for it; a red witness is fixed
 forward. A landing calls no model (VAN-5047): the evals judge the plugin
-agents load, never a landing. `make evals` runs by hand every
-skill eval whenever a skill, an eval, or the plugin's manifest changed
-since `origin/main`, on the runner's Claude credential, which CI does not
-hold. One gate runs on a machine at a time; a
-second run's gate waits for the first to end. The gate fails a case only when it stays
-below its own recent scores (VAN-5014). A fault of the machinery (the
-Claude usage limit, a failed API or judge call, a mocked answer changed
-on its way) is never a score: the run counts as none and its case runs
-again. A fault on that second look, or a suite cut short, stops the
-gate before it judges a case; it keeps no score and exits 75, so the
-run is simply started again. It keeps them on the lander's
-machine, in `~/.cache/vantage/eval-scores.json`, and never writes the
+agents load, never a landing. Once a landing is pushed, `make land` starts
+an eval run of main (`scripts/eval-run.ts`) apart from it and returns at
+once. The run judges main in a tree of its own, with main's own code, on
+the runner's Claude credential, which CI does not hold. It picks only the
+cases the change touches since the last commit that passed
+(`scripts/eval-pick.ts`): a changed case, the cases that load a changed
+skill (a case names its skill in a `tool_used` grader on the `Skill`
+tool), or every case when what they share changed. No case picked is a
+pass with no model call. Agents load the branch `evaluated`: after a pass
+it moves, forward only, to the newest release whose eval inputs passed. A
+case that stays low holds the branch and files one work item on the
+roadmap; the next change to an eval input is judged again. The run keeps
+its state, each run's cases, scores, time, and cost (`runs/`), its logs,
+and its reports in `~/.cache/vantage/eval-run/`. `make evals` judges a
+checkout by hand, the same way, against where it left `origin/main`, and
+moves nothing; `make evals CASES="<case> ..."` judges the cases named, and
+`CASES=--all` every case. One run works on a machine at a time; a second
+waits for the first to end. The judge (`scripts/eval-gate.ts`) fails a
+case only when it stays below its own recent scores (VAN-5014). A fault of
+the machinery (the Claude usage limit, a failed API or judge call, a
+mocked answer changed on its way) is never a score: the run counts as none
+and its case runs again. A fault on that second look, or a suite cut
+short, stops the run before it judges a case; it keeps no score, moves
+nothing, and exits 75, and the next run judges the same change
+(`bun scripts/eval-run.ts --landed` starts one). The judge keeps each
+case's scores on the runner's machine, in
+`~/.cache/vantage/eval-scores.json`, and never writes the
 tree; `evals/baseline.json` is only the seed for a case that file lacks. The program evals (`evals/program-*`) share
 the stand-in hub in `evals/mocks/`; every other case brings its own
 under `<case>/mocks/`, built from `evals/worlds/`. A run has no disk
 and no shell, so a case acts through the hub's tools. A case that reads more
 than a stand-in can copy (a whole registry's sweep) lives in `evals-hub/`
-instead: the gate starts `scripts/eval-hub.ts`, and each run's scaffold
+instead: the judge starts `scripts/eval-hub.ts`, and each run's scaffold
 asks it for a real hub of its own, seeded from the case's `seed.json`. A new program job
 adds its eval, tagged `program`, with a call budget in its graders.
 Sprout's own cases live in `packages/hub/src/sprout/evals/cases/`, one
 file each, listed in its `index.ts` (VAN-5042 point 21). The runner beside
 them runs the real engine, with Sprout's own instructions and tools, on a
-hub in memory seeded for each run. Two callers use it: `make evals`, through
-`scripts/sprout-eval.ts` on the runner's Claude credential, judged by the
-gate like any case; and a running hub's engine, on the hub's credential,
-before a new version of the estate's instructions goes live. The cases run
-with `make evals` when a case, the runner, or
+hub in memory seeded for each run. Two callers use it: an eval run, through
+`scripts/sprout-eval.ts` on the runner's Claude credential, judged like
+any case; and a running hub's engine, on the hub's credential,
+before a new version of the estate's instructions goes live. An eval run
+picks them when a case, the runner, or
 `packages/hub/src/sprout/evals/surface.json` changed. That file pins
 Sprout's kernel and every tool it holds; a change to either fails
 `packages/hub/src/sprout/surface.test.ts` until you move the pin on purpose
-(`VANTAGE_SPROUT_PIN=1 bun run test surface`), which makes `make evals`
-run Sprout's evals. Each case names a call budget.
+(`VANTAGE_SPROUT_PIN=1 bun run test surface`), which makes the next eval
+run judge Sprout's cases. Each case names a call budget.

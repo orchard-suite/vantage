@@ -22,6 +22,7 @@ import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } 
 import { ActButton, Delegation, HandMenu, LiveStrip, Runs, YourMove } from './item-runs.tsx';
 import { Alignment, Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
+import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
 
@@ -236,10 +237,9 @@ function Facts({ m }: { readonly m: ItemModel }) {
   const held = m.agents?.runs?.question ? 'Waits on your answer' : m.waits ? 'Waits on other work' : null;
   const when = held ? [] : (m.side.when?.tiles ?? []);
   return (
-    <p className="it-facts" aria-label="Its facts">
-      <span>
-        Owner {m.owner ? <PersonLine who={m.owner} /> : <Nobody />}
-      </span>
+    <div className="it-facts" aria-label="Its facts">
+      <OwnerFact m={m} />
+      <HoldersFact m={m} />
       {m.size ? (
         <span>
           Size <b>{m.size}</b>
@@ -262,7 +262,7 @@ function Facts({ m }: { readonly m: ItemModel }) {
         </span>
       ) : null}
       <Days m={m} />
-    </p>
+    </div>
   );
 }
 
