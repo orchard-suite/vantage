@@ -49,6 +49,7 @@ import { AdminSprout } from './admin-sprout.tsx';
 import { SproutRecords } from './sprout-records.tsx';
 import { AdminHealth } from './admin-load.tsx';
 import { AdminOrganization } from './admin-organization.tsx';
+import { AdminRecords } from './admin-records.tsx';
 import { RecordsView } from './records.tsx';
 import { RecordView } from './record.tsx';
 import { DocView } from './doc.tsx';
@@ -116,6 +117,7 @@ const VIEWS: Views = {
   'admin-workspace': AdminWorkspace,
   'admin-person': AdminPerson,
   'admin-organization': AdminOrganization,
+  'admin-records': AdminRecords,
   'admin-changes': AdminChanges,
   'admin-sprout': AdminSprout,
   'sprout-records': SproutRecords,

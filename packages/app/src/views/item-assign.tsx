@@ -13,7 +13,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { Nobody, PersonLine } from '../kit/marks.tsx';
 
 /** An address field that offers the organization's people by name. */
-function PersonField({ label }: { readonly label: string }) {
+export function PersonField({ label }: { readonly label: string }) {
   const id = useId();
   return (
     <>

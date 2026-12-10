@@ -7,7 +7,7 @@ import type { Db } from '../db/db.ts';
 import { personNamed } from '../decisions/owner.ts';
 import type { Policy } from '../decisions/policy-schema.ts';
 import type { LayerView, WaitingView, WorkspaceRule } from './model.ts';
-import { orgHref } from '../web/organization-paths.ts';
+import { RECORDS_ROOM } from '../web/records-paths.ts';
 
 export const FINDING_KINDS = ['no-rulers', 'unknown-ruler', 'empty-team', 'stale-deputy', 'waiting-long', 'admin-rulings', 'self-rule', 'agents-rule', 'held-under-lock'] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
@@ -39,7 +39,7 @@ const ORDER: Readonly<Record<Severity, number>> = { high: 0, medium: 1, low: 2 }
 /** Where a proposal waits too long when its policy names no escalation. */
 export const WAIT_DAYS = 30;
 
-const GOVERNANCE = orgHref({ tab: 'approvals' });
+const GOVERNANCE = RECORDS_ROOM;
 const layerHref = (l: LayerView): string => `${GOVERNANCE}#${encodeURIComponent(l.layer)}`;
 const settingsHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}#sp-authority`;
 

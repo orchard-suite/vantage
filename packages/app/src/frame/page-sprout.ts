@@ -90,6 +90,7 @@ export const DECLARATIONS: Declarations = {
   'admin-sprout': page('admin'),
   'admin-health': page('admin'),
   'admin-organization': page('admin'),
+  'admin-records': page('admin'),
   records: page('records'),
   new: page('new'),
   standard: page('standard'),

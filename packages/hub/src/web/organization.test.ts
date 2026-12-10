@@ -104,9 +104,8 @@ describe('the Organization room', () => {
     expect((await t.app.request('/admin/organization', { headers: sam })).status).toBe(403);
   });
 
-  test('every tab answers for an admin: rules, approvals, and access with a person', async () => {
+  test('every tab answers for an admin: rules, and access with a person', async () => {
     expect((await org('/admin/organization?tab=rules')).rules?.scopes.map((s) => s.id)).toContain('payments');
-    expect((await org('/admin/organization?tab=approvals')).approvals?.layers.length).toBeGreaterThan(0);
     expect((await org(`/admin/organization?tab=access&person=${bob}`)).access?.reach?.id).toBe(bob);
   });
 });
