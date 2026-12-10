@@ -199,6 +199,9 @@ export function TodayOrder({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
     return at < 0 ? rows.length - 1 : at;
   };
   const down = (e: PointerEvent<HTMLButtonElement>, x: TodaySection): void => {
+    // The grip moves a row; it never starts a text selection.
+    e.preventDefault();
+    e.currentTarget.focus();
     e.currentTarget.setPointerCapture(e.pointerId);
     setHeld(x);
   };
