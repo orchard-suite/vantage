@@ -1,4 +1,4 @@
-// upstream: t3code packages/client-runtime/src/modelSearch.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code packages/client-runtime/src/modelSearch.ts@3fcb5a5d98c7f0016b25b8ae4ad55603139d4c90
 import { normalizeSearchQuery, scoreQueryMatch } from "../lib/search-ranking.ts";
 
 // Model names and typed queries can mix precomposed and decomposed accents.
@@ -17,16 +17,9 @@ export type ModelPickerSearchableModel = {
 const MODEL_PICKER_FAVORITE_SCORE_BOOST = 24;
 const MODEL_PICKER_EXACT_NAME_SCORE = -1000;
 
-function getModelPickerSearchFields(model: ModelPickerSearchableModel): string[] {
-  return [
-    normalizeModelSearchText(model.name),
-    ...(model.shortName ? [normalizeModelSearchText(model.shortName)] : []),
-    ...(model.subProvider ? [normalizeModelSearchText(model.subProvider)] : []),
-    normalizeModelSearchText(model.driverKind),
-    normalizeModelSearchText(model.providerDisplayName),
-    buildModelPickerSearchText(model),
-    ...(model.slug ? [normalizeModelSearchText(model.slug)] : []),
-  ];
+// Each field keeps its slot's weight even when an earlier optional field is missing.
+function getModelPickerSearchFields(model: ModelPickerSearchableModel): ReadonlyArray<readonly [string, number]> {
+  return [model.name, model.shortName, model.subProvider, model.driverKind, model.providerDisplayName, buildModelPickerSearchText(model), model.slug].flatMap((value, index) => (value ? [[normalizeModelSearchText(value), index * 10] as const] : []));
 }
 
 function scoreModelPickerSearchToken(
@@ -83,8 +76,8 @@ export function scoreModelPickerSearch(
 
   for (const token of tokens) {
     const tokenScores: Array<number> = [];
-    for (let index = 0; index < fields.length; index += 1) {
-      const fieldScore = scoreModelPickerSearchToken(fields[index]!, token, index * 10);
+    for (const [field, fieldBase] of fields) {
+      const fieldScore = scoreModelPickerSearchToken(field, token, fieldBase);
       if (fieldScore !== null) {
         tokenScores.push(fieldScore);
       }

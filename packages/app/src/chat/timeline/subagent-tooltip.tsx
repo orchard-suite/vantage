@@ -8,12 +8,12 @@
 import { cn } from '../ui/cn.ts';
 import { BotIcon, CheckIcon, ErrorIcon, RefreshIcon, StopIcon } from '../ui/icons.tsx';
 import { SubagentElapsed } from './lifecycle-row.tsx';
-import { SUBAGENT_STATUS_LABEL, subagentDetailPreview, type Subagent } from './subagents.ts';
+import { SUBAGENT_STATUS_LABEL, subagentCardPreview, type Subagent } from './subagents.ts';
 
 const STATUS_ICON = { running: RefreshIcon, completed: CheckIcon, failed: ErrorIcon, stopped: StopIcon } as const;
 
 export function SubagentTooltipContent({ agent }: { readonly agent: Subagent }) {
-  const preview = subagentDetailPreview(agent);
+  const preview = subagentCardPreview(agent);
   const StatusIcon = STATUS_ICON[agent.status];
   const failed = agent.status === 'failed';
   return (

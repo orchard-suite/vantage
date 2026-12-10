@@ -45,7 +45,7 @@ export function groupEntriesByTurn(entries: readonly Entry[]): TurnGroup[] {
       ahead = [];
       continue;
     }
-    if (entry.kind === 'compacted') {
+    if (entry.kind === 'compacted' || entry.kind === 'persona') {
       if (current) current.entries.push(entry);
       else ahead.push(entry);
       continue;

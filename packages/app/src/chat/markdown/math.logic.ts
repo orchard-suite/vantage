@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code markdown.render@04b3b6b2b9f200239a4b6a443add5031b71d4613
 /**
  * Which parts of an answer are math. A model writes a formula four ways:
  * `$x$` and `\(x\)` in a line, `$$x$$` and `\[x\]` set apart. The same

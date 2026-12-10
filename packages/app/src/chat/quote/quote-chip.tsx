@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/AssistantCitationChip.tsx@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code apps/web/src/components/chat/AssistantCitationChip.tsx@dc31290b8dd3e173eb221723c46d6f9b8328d9f1
 /**
  * A quote of one of Sprout's answers: a chip in the message box, with the
  * comment bound to it, and a card in the message once it is sent. Both lead
@@ -10,7 +10,7 @@ import { textDirection } from '../markdown/text-direction.ts';
 import { cn } from '../ui/cn.ts';
 import { PencilIcon, QuoteIcon } from '../ui/icons.tsx';
 import { Popover, PopoverPopup, PopoverTrigger } from '../ui/popover.tsx';
-import { QuoteCommentEditor } from './comment-editor.tsx';
+import { QuoteCommentEditor, type QuoteCommentEditorHandle } from './comment-editor.tsx';
 import { resolveQuoteCommentDismissal } from './comment-dismissal.ts';
 import { openQuote, quoteAddress, useQuoteChanged } from './quote-link.ts';
 import { observeQuoteCommentSource } from './quote-source.ts';
@@ -110,6 +110,7 @@ export function QuoteChip({ quote, commentEditor }: { readonly quote: Quote; rea
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const draftRef = useRef<string | null>(null);
+  const editorRef = useRef<QuoteCommentEditorHandle>(null);
   const [unavailable, setUnavailable] = useState<QuoteSourceAnchor | null>(null);
   const open = commentEditor?.open ?? false;
   const sourceAnchor = commentEditor?.sourceAnchor;
@@ -159,7 +160,7 @@ export function QuoteChip({ quote, commentEditor }: { readonly quote: Quote; rea
         <Popover
           open={commentEditor.open}
           onOpenChange={(next, details) => {
-            if (!next && !settleDraft(details.reason)) {
+            if (!next && ((details.reason === 'escape-key' && editorRef.current?.confirmDiscard()) || !settleDraft(details.reason))) {
               details.cancel();
               return;
             }
@@ -203,6 +204,7 @@ export function QuoteChip({ quote, commentEditor }: { readonly quote: Quote; rea
                 key={serializeQuote(quote)}
                 quote={quote}
                 inputRef={inputRef}
+                editorRef={editorRef}
                 onDraftChange={(comment) => {
                   draftRef.current = comment;
                 }}
@@ -220,7 +222,12 @@ export function QuoteChip({ quote, commentEditor }: { readonly quote: Quote; rea
                       },
                     }
                   : {})}
-                onCancel={() => (commentEditor.onCancel ? commentEditor.onCancel() : commentEditor.onOpenChange(false))}
+                onCancel={() => {
+                  // A comment thrown away is never saved by the close that follows.
+                  draftRef.current = null;
+                  if (commentEditor.onCancel) commentEditor.onCancel();
+                  else commentEditor.onOpenChange(false);
+                }}
               />
             </PopoverPopup>
           ) : null}

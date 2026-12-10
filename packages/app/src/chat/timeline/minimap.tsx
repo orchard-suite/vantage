@@ -1,4 +1,4 @@
-// upstream: t3code timeline.minimap@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.minimap@6bf0941c9a070d2fedd63d683c51b645a20ec65d
 /**
  * A rail of strips in the gutter beside the conversation, one for each
  * message the person sent. A strip lights while its turn is in view;

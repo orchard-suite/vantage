@@ -1,4 +1,4 @@
-// upstream: t3code timeline.quote@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.quote@2d4fe89052d351bc99153ba25b3adf5bd1ad082e
 /**
  * A quote in the message box: an atom that holds the quote and its
  * `[Sprout quote](...)` source, drawn as the quote's chip. The pencil on

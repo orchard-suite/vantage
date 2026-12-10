@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code markdown.render@04b3b6b2b9f200239a4b6a443add5031b71d4613
 import { withDom } from '../../testing/dom.ts';
 import { beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { createEvent, fireEvent, render } from '@testing-library/react';

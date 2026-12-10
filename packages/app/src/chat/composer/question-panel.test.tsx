@@ -1,4 +1,4 @@
-// upstream: t3code asks.questions@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code asks.questions@0aa73de7a841c1bdd6dc64141f893f20e37b956a
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, expect, jest, test } from 'bun:test';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -7,6 +7,7 @@ import type { Conversation } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { ChatComposer } from './chat-composer.tsx';
+import { answerBoxShortcutDigit } from './question-panel.tsx';
 import { createDraftStore } from './draft-store.ts';
 
 withDom();
@@ -76,6 +77,30 @@ test('a digit picks its choice, unless the focus is in a dialog', async () => {
   fireEvent.keyDown(document.body, { key: '2' });
   later(250);
   expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'South' } }]]);
+});
+
+test('Option or Alt with a digit picks a choice from the message box, where a bare digit types', async () => {
+  jest.useFakeTimers();
+  const answers = mount([shop]);
+  const north = page().getByRole('button', { name: /North/ });
+  expect(north.textContent).toContain('1');
+  act(() => box().focus());
+  expect(north.textContent).toMatch(/(⌥|Alt\+)1$/);
+  fireEvent.keyDown(box(), { key: '1', code: 'Digit1', metaKey: true });
+  fireEvent.keyDown(box(), { key: '!', code: 'Digit1', altKey: true, shiftKey: true });
+  later(250);
+  expect(answers).toEqual([]);
+  fireEvent.keyDown(box(), { key: '¡', code: 'Digit2', altKey: true });
+  later(250);
+  expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'South' } }]]);
+});
+
+test('Option with a digit that types a printable character on a Mac keeps typing it, and the number pad never picks', () => {
+  expect(answerBoxShortcutDigit({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, key: '#', code: 'Digit3' }, true)).toBeNaN();
+  expect(answerBoxShortcutDigit({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, key: '&', code: 'Digit1' }, false)).toBe(1);
+  expect(answerBoxShortcutDigit({ altKey: false, ctrlKey: true, metaKey: false, shiftKey: false, key: '1', code: 'Digit1' }, true)).toBe(1);
+  expect(answerBoxShortcutDigit({ altKey: false, ctrlKey: true, metaKey: false, shiftKey: false, key: '1', code: 'Digit1' }, false)).toBeNaN();
+  expect(answerBoxShortcutDigit({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, key: '1', code: 'Numpad1' }, false)).toBeNaN();
 });
 
 test('the panel says how many digits answer it, so the message box leaves them alone, and none once it is folded', async () => {

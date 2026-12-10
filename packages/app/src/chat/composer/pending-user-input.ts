@@ -1,4 +1,4 @@
-// upstream: t3code asks.questions@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code asks.questions@0aa73de7a841c1bdd6dc64141f893f20e37b956a
 /** The question fields answer handling reads. Web and mobile question types both fit it. */
 export interface PendingUserInputQuestion {
   readonly id: string;
