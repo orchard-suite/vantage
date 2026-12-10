@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.99.2](https://github.com/orchard-suite/vantage/compare/v5.99.1...v5.99.2) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** every orchestrate run catches up ([237f24a](https://github.com/orchard-suite/vantage/commit/237f24ab5eabd3242d9c8a29de736f8afc3aaac3))
+
 ## [5.99.1](https://github.com/orchard-suite/vantage/compare/v5.99.0...v5.99.1) (2026-12-10)
 
 ### Bug Fixes
