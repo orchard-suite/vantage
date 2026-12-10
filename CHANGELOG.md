@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.99.1](https://github.com/orchard-suite/vantage/compare/v5.99.0...v5.99.1) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** live updates keep the reader's place ([6ec9714](https://github.com/orchard-suite/vantage/commit/6ec9714b494bcca3b33dc3752adecf1a0395b693))
+
 ## [5.99.0](https://github.com/orchard-suite/vantage/compare/v5.98.0...v5.99.0) (2026-12-10)
 
 ### Features
