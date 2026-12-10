@@ -21,6 +21,7 @@ export const CatalogSettingSchema = z
     gitIdentities: z.array(z.string().min(1)).default(['git']).describe("The fields of a person's catalog entry that list the emails they commit as (VAN-3098): each becomes an address of whoever holds an address the entry lists, so their commits count for them"),
     groups: z.record(z.string(), z.string().min(1)).default({}).describe("Kind to the relation that names its identity group, such as { team: group }: the group its people sign in with"),
     groupClaim: z.enum(['name', 'id']).default('name').describe("What the sign-in's groups claim carries for a group: its name (the group's entity must be read too) or the id in its catalog key"),
+    members: z.record(z.string(), z.string().min(1)).default({}).describe("Kind to the relation that lists the people in its group, such as { team: people }: the groups a person who never signed in is in, until their first sign-in says"),
     serves: z.record(z.string(), z.array(z.string().min(1))).default({}).describe('Kind to the relations that name the scopes it works for beside its parent, such as { team: [develops, tests] }'),
     people: z
       .object({

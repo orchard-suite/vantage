@@ -22,7 +22,7 @@ async function seeded(origin: 'hub' | 'catalog' = 'hub') {
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
-  if (origin === 'catalog') await setScopeSetting(t.ctx.db, ada.principal.orgId, { source: 'catalog', catalog: { connector: 'platform/catalog', kinds: ['team'], steward: {}, facets: 'facets', addresses: ['email'], gitIdentities: ['git'], groups: {}, groupClaim: 'name', serves: {} }, profile: ['description'] });
+  if (origin === 'catalog') await setScopeSetting(t.ctx.db, ada.principal.orgId, { source: 'catalog', catalog: { connector: 'platform/catalog', kinds: ['team'], steward: {}, facets: 'facets', addresses: ['email'], gitIdentities: ['git'], groups: {}, groupClaim: 'name', members: {}, serves: {} }, profile: ['description'] });
   await replaceScopes(t.ctx.db, ada.principal.orgId, origin, [scope('payments'), scope('checkout')]);
   if (origin === 'hub') await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'checkout');
   const call = async (method: string, path: string, body?: unknown) => {

@@ -24,9 +24,10 @@ import { mirrorFields } from '../sources/mirror.ts';
 import { addressesIn } from '../auth/people.ts';
 import { learnGitIdentities } from './git-identities.ts';
 import { managersInModel, replaceManagers, replaceTimeIds, timeIdsInModel } from '../people/managers.ts';
+import { groupPeopleInModel, replacePendingTeams } from '../people/group-members.ts';
 
 /** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
-function kindOf(tags: readonly string[], type: string, kinds: readonly string[]): string | undefined {
+export function kindOf(tags: readonly string[], type: string, kinds: readonly string[]): string | undefined {
   return kinds.find((k) => k === type) ?? kinds.find((k) => tags.includes(k));
 }
 
@@ -44,10 +45,22 @@ function profileText(value: unknown): string | undefined {
   return undefined;
 }
 
-/** The addresses a steward's catalog entry lists in the fields the setting names, each once, in the order found. */
-function addressFacts(facts: Readonly<Record<string, unknown>> | undefined, fields: readonly string[]): string[] {
+/** The addresses a person's catalog entry lists in the fields the setting names, each once, in the order found. */
+export function addressFacts(facts: Readonly<Record<string, unknown>> | undefined, fields: readonly string[]): string[] {
   if (!facts) return [];
   return addressesIn(fields.flatMap((f) => facetsOf(facts[f])));
+}
+
+/** The identity groups a scope's entry names, as the sign-in's groups claim names them: by the relation the setting gives its kind, each once, sorted. */
+export function groupNamer(model: ObservedModel, setting: Partial<Pick<CatalogSetting, 'groups' | 'groupClaim'>>): (id: string, kind: string) => string[] {
+  const relations = Object.values(model.relations).filter((r) => r.missingSince === undefined);
+  const byId = new Map(Object.values(model.entities).filter((e) => e.missingSince === undefined).map((e) => [e.id, e]));
+  const groupOf = (to: string): string | undefined => ((setting.groupClaim ?? 'name') === 'id' ? to.slice(to.indexOf(':') + 1) || undefined : byId.get(to)?.name);
+  return (id, kind) => {
+    const via = setting.groups?.[kind];
+    if (via === undefined) return [];
+    return [...new Set(relations.filter((r) => r.from === id && r.label === via).flatMap((r) => { const g = groupOf(r.to); return g === undefined ? [] : [g]; }))].sort();
+  };
 }
 
 /** The scopes an observed model holds, by the setting: present entities of its kinds only, each with the profile fields its entry has. */
@@ -60,14 +73,13 @@ export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSet
   const ids = new Set(picked.map((x) => x.e.id));
   const byId = new Map(present.map((e) => [e.id, e]));
   const relations = Object.values(model.relations).filter((r) => r.missingSince === undefined);
-  const groupOf = (to: string): string | undefined => ((setting.groupClaim ?? 'name') === 'id' ? to.slice(to.indexOf(':') + 1) || undefined : byId.get(to)?.name);
+  const groupsOf = groupNamer(model, setting);
   return picked.map(({ e, kind }): Scope => {
     const via = setting.steward[kind];
     const steward = via === undefined ? undefined : relations.find((r) => r.from === e.id && r.label === via)?.to;
     const stewardAddresses = steward === undefined ? [] : addressFacts(byId.get(steward)?.facts, setting.addresses);
     const stewardName = steward === undefined ? undefined : byId.get(steward)?.name?.trim() || undefined;
-    const groupVia = setting.groups?.[kind];
-    const groups = groupVia === undefined ? [] : [...new Set(relations.filter((r) => r.from === e.id && r.label === groupVia).flatMap((r) => { const g = groupOf(r.to); return g === undefined ? [] : [g]; }))].sort();
+    const groups = groupsOf(e.id, kind);
     const servesVia = setting.serves?.[kind] ?? [];
     const serves = [...new Set(relations.filter((r) => r.from === e.id && r.label !== undefined && servesVia.includes(r.label) && ids.has(r.to) && r.to !== e.id).map((r) => r.to))].sort();
     const profile = Object.fromEntries([...fields].sort().flatMap((f) => {
@@ -163,6 +175,8 @@ export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: Sou
   if (gits) ctx.log.info('scopes.catalog.git-identities', { orgId, learned: gits });
   const refused = scopes.flatMap((s) => (s.refusedFacets ?? []).map((f) => `${s.id}: ${f}`));
   ctx.log.info('scopes.catalog.filled', { orgId, source: setting.catalog.connector, scopes: scopes.length, ...counts, ...(refused.length ? { refusedFacets: refused, facetMax: FACET_MAX } : {}) });
+  // A person who never signed in is in the groups the catalog lists them in, until their sign-in says.
+  if (Object.keys(setting.catalog.members).length) ctx.log.info('people.catalog.groups', { orgId, ...(await replacePendingTeams(ctx.db, orgId, groupPeopleInModel(model, setting.catalog), ctx.log)) });
   if (counts.added || counts.changed || counts.removed) await rebuildNow(ctx, orgId, `connector:${source.id}`);
   // A team's group or a scope's place may have changed: who reads each workspace follows (VAN-2015).
   await syncAccess(ctx, orgId);

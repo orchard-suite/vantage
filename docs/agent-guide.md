@@ -7768,6 +7768,12 @@ team's own scope (VAN-3075).
   `groupClaim: name` (or `id`, the id in the group's catalog key), and
   `serves: { team: [develops, tests] }`. With `groupClaim: name`, the
   connector must read the groups too, so each one's name is known.
+- `members: { team: people }` names the relation that lists the people
+  in a scope's group. A person who never signed in is then in the teams
+  of the groups it lists them in, matched by the fields `addresses`
+  names, so the spaces those groups open show for them in view as. Their
+  first sign-in's groups take over, and a fill never changes a person who
+  signed in. The connector must read the people too.
 - `people: { kind: person, manager: manager, timeId: netsuite_id }`
   names the catalog's kind for people, the relation to each one's
   manager, and the field that holds their id in the time system. Each fill matches
