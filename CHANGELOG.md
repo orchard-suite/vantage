@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.103.1](https://github.com/orchard-suite/vantage/compare/v5.103.0...v5.103.1) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** give each eval run's hub its own process ([4474aff](https://github.com/orchard-suite/vantage/commit/4474aff6285a37f802dcfce4f21e6f9500628e0f))
+
 ## [5.103.0](https://github.com/orchard-suite/vantage/compare/v5.102.0...v5.103.0) (2026-12-10)
 
 ### Features
