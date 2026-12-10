@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.105.0](https://github.com/orchard-suite/vantage/compare/v5.104.0...v5.105.0) (2026-12-10)
+
+### Features
+
+* **vantage:** catalog groups before first sign-in ([7a7fabc](https://github.com/orchard-suite/vantage/commit/7a7fabc3c0fb73bb0f4405ae801ef40a3b7a0c1a))
+
 ## [5.104.0](https://github.com/orchard-suite/vantage/compare/v5.103.1...v5.104.0) (2026-12-10)
 
 ### Features
