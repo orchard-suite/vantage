@@ -12,7 +12,7 @@ import { NOT_WORK } from './not-work.ts';
 import { dayOf } from '../day.ts';
 import { HUB_VERSION } from '../version.ts';
 import { parseTicket } from '../tracking/tickets.ts';
-import { TICKET_NOT_CLOSED } from '../tracking/sql-rules.ts';
+import { OPEN_WAIT, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
 import { simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
 import { sizeWeight } from './flow.ts';
@@ -24,6 +24,9 @@ import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { enqueue } from '../worker/jobs.ts';
+
+/** A wait on something outside the plan: a ticket in another tracker, a catalog run, or a record. */
+const OUTSIDE = /^(ticket|run|record):/;
 
 
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
@@ -92,7 +95,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
   const all = found.map((r) => ({ ...r, definition: kinds.get(r.kind_id)! }));
   const rows = all.filter((r) => !waitsOnProof(r.definition, r.state) && !waitsOnPerson(r.definition, r.state));
   const ids = rows.map((r) => r.id);
-  const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean }>(`select l.item_id, l.target, case when l.target like 'ticket:%' then ${TICKET_NOT_CLOSED} else false end as open from item_links l where l.rel = 'waits-on' and l.item_id = any($1::text[])`, [ids]) : [];
+  const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean; name: string }>(`select l.item_id, l.target, ${OPEN_WAIT} as open, ${WAIT_NAME} as name from item_links l where l.rel = 'waits-on' and l.item_id = any($1::text[])`, [ids]) : [];
   const parts = new Map<string, string[]>();
   for (const r of rows) if (r.parent_id) (parts.get(r.parent_id) ?? parts.set(r.parent_id, []).get(r.parent_id)!).push(r.id);
   const waits = new Map<string, typeof links>();
@@ -106,9 +109,9 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
       owner: ownerKeyOf(r.owner_kind, r.owner_id),
       class: r.class,
       ...(r.class === 'in-progress' && r.started ? { started: new Date(r.started).toISOString() } : {}),
-      waits: mine.filter((l) => !l.target.startsWith('ticket:')).map((l) => l.target),
+      waits: mine.filter((l) => !OUTSIDE.test(l.target)).map((l) => l.target),
       ...(r.class === 'not-started' && r.start && /^\d{4}-\d{2}-\d{2}$/.test(r.start) && r.start > today ? { starts: r.start } : {}),
-      tickets: mine.filter((l) => l.target.startsWith('ticket:') && l.open).map((l) => parseTicket(l.target)?.key ?? l.target),
+      outside: mine.filter((l) => OUTSIDE.test(l.target) && l.open).map((l) => (l.target.startsWith('ticket:') ? (parseTicket(l.target)?.key ?? l.target) : l.name)),
       parts: parts.get(r.id) ?? [],
       ...(lines?.has(r.id) ? { step: lines.get(r.id)! } : {}),
       ...(r.size ? { size: r.size, ...(sizeWeight(r.definition.labels, r.size) ? { weight: sizeWeight(r.definition.labels, r.size)! } : {}) } : {}),

@@ -237,7 +237,7 @@ const DOING: Readonly<Record<RulingAct, string>> = {
 export type RulingPath = 'rule' | 'write';
 
 /** The addresses of some people, for a refusal that names them. */
-async function labels(db: Db, ids: readonly string[]): Promise<string> {
+export async function labels(db: Db, ids: readonly string[]): Promise<string> {
   if (!ids.length) return 'nobody';
   const rows = await db.query<{ label: string }>('select coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[]) order by 1 limit 6', [[...ids]]);
   const shown = rows.map((r) => r.label);

@@ -3230,9 +3230,11 @@ the item that replaced it.
   line is met by proof (VAN-3138). A person decides by answering, never
   by ticking: a judgment or a sign-off is a question on the item
   (`ask`), a step only a person can do is their task under the item
-  (`task`, VAN-3139), and an approval in the catalog is a wait on its run
-  (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run). A write that
-  adds a line marked `(person)` is refused, and names all three.
+  (`task`, VAN-3139), an approval in the catalog is a wait on its run
+  (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run), and a ruling
+  on a record is a wait on the record (`waits-on SHOP-2001`,
+  guide#waiting-on-a-record). A write that adds a line marked `(person)`
+  is refused, and names all four.
 - The hub finishes an item whose every line is met (VAN-3128). Once every
   criterion is ticked and a release carries every commit that names it,
   the hub makes the item's finish move: its report-done move, or the move
@@ -6584,10 +6586,32 @@ decide the run once, where it is (ORC-1019).
   follows is theirs to say.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.
 
+### Waiting on a record
+
+When work must not start before a proposed record is ruled, the item
+waits on the record itself (VAN-3156). Never file a task that asks its
+ruler to accept or decline it: they rule once, where the hub already
+asks them, and the work goes on by itself.
+
+- Link it by its citation: `{"item": "SW-12", "link": {"rel":
+  "waits-on", "target": "SHOP-2001"}}`. The hub keeps it by the
+  record's id, so a move or a renumbering never breaks it. Only a
+  proposed record is waited on; one already ruled is refused, with its
+  status.
+- The item is blocked while the record is proposed. Its next turn names
+  the record and who rules it, and a parent's frontier lists it with
+  the item's other waits.
+- When a ruling takes the record out of proposed, each open item that
+  waits on it gets one `waited` event saying how. Accepted, the wait
+  is gone, and the item is free to start. Declined, deprecated, or
+  superseded, the wait ends too, and the hub asks the item's owner what
+  follows, with the ruling's reason and the record's link.
+- Unlink it by the same citation.
+
 #### The session that waited resumes
 
-A wait remembers the session that made it (ORC-1021). A run, a
-question, a task, or a start day your run links or asks, on an item
+A wait remembers the session that made it (ORC-1021). A run, a record,
+a question, a task, or a start day your run links or asks, on an item
 your run holds, keeps your run on the item. A wait you link while you
 only plan an item, holding no claim, keeps nobody, and its end wakes
 no session. When the item no longer waits on anything (no wait,

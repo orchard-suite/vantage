@@ -37,8 +37,8 @@ export interface PlanItem {
   readonly waits: readonly string[];
   /** For an item not started: the day it starts, when that is after today; it waits on the date (VAN-3140). */
   readonly starts?: string | undefined;
-  /** The open outside tickets it waits on, as people name them; their finish is not known. */
-  readonly tickets: readonly string[];
+  /** What it waits on outside the plan and still open, as people name them: a ticket, a catalog run, or a record; their end is not known. */
+  readonly outside: readonly string[];
   /** The ids of its parts. */
   readonly parts: readonly string[];
   /** Its size label and that size's weight, when its kind sizes items (VAN-3058). */
@@ -83,7 +83,7 @@ export interface ItemForecast {
   /** How many items its owner's lane works at once. */
   readonly lane: number;
   readonly waits: readonly string[];
-  readonly tickets: readonly string[];
+  readonly outside: readonly string[];
 }
 
 export interface PathStep {
@@ -371,7 +371,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
   for (const x of plan.items) {
     const f = finishes.get(x.id);
     if (!f) continue;
-    items[x.id] = { key: x.key, ...range(f), basis: bases.get(x.id)!.basis, lane: laneOf(x.owner), waits: x.waits.filter((w) => inPlan.has(w)).map(keyOf), tickets: x.tickets };
+    items[x.id] = { key: x.key, ...range(f), basis: bases.get(x.id)!.basis, lane: laneOf(x.owner), waits: x.waits.filter((w) => inPlan.has(w)).map(keyOf), outside: x.outside };
   }
   const median = (id: string): number => percentile(sortedOf(durations.get(id) ?? [0]), 50);
   const milestones: Record<string, MilestoneForecast> = {};

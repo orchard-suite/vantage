@@ -12,6 +12,7 @@ import { plainText } from '../decisions/lead.ts';
 import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
 import { tookText } from './took.ts';
+import { endedWords } from './waited-words.ts';
 
 /** What a `masked` event says (VANW-909): the item is flagged until the values are rotated where they came from. */
 export const maskedWords = (count: number): string => `masked ${count === 1 ? 'a value' : `${count} values`} shaped like a secret that its source brought in; rotate ${count === 1 ? 'it' : 'them'} where ${count === 1 ? 'it' : 'they'} came from`;
@@ -146,7 +147,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'reworded':
       return `reworded its question: ${plainText(line(d.text))}`;
     case 'waited':
-      return d.well ? `heard that ${d.target} it waits on ended well` : `heard that ${d.target} it waits on ended ${d.state}${d.reason ? `: ${line(d.reason)}` : ''}`;
+      return `heard that ${d.target} it waits on ${endedWords(d)}${!d.well && d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':
       return `removed the link to ${relWords(d.rel)}`;
     case 'woke':
