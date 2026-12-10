@@ -32,14 +32,14 @@ views:
         optional: true
         description: A release carries every commit and is rolling out, not yet live. A kind built on this one may leave it out
         evidence:
-          - { release: 'v*' }
+          - { release: '**' }
       - id: done
         text: Done
         class: done
         description: Live in production, with its proof
         evidence:
           - { deployment: production }
-          - { release: 'v*', undeployed: true }
+          - { release: '**', undeployed: true }
       - { id: declined, text: Declined, class: parked }
       - { id: duplicate, text: Duplicate, class: parked }
     moves:

@@ -22,7 +22,7 @@ views:
         description: A production deployment carries every commit, or for a program with no deployments, a release does
         evidence:
           - { deployment: production }
-          - { release: 'v*', undeployed: true }
+          - { release: '**', undeployed: true }
       - { id: dropped, text: Dropped, class: parked }
     moves:
       - { from: planned, to: building, label: work starts, who: [proof] }

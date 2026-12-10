@@ -119,6 +119,16 @@ describe('commits meet lines, and the hub finishes', () => {
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('done');
   });
 
+  test('agentic work in a repository that releases by landing reaches done on the release named after its branch', async () => {
+    const { t, p, checker, push } = await seeded();
+    await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: '## Done when\n\n- A price shows in a second.\n' }, 'p1');
+    await move(t.ctx, p, 'AUTH-1', { to: 'shaping' }, 'm1');
+    await move(t.ctx, p, 'AUTH-1', { to: 'ready' }, 'm2');
+    await move(t.ctx, checker, 'AUTH-1', { to: 'building' }, 'm3');
+    await push([commit('a', ['AUTH-1'], ['AUTH-1#1'], { tag: 'main', at: '2026-11-02T10:00:00Z' })]);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('done');
+  });
+
   test('a line the commit cannot meet is a warning for the run: a place the list lacks, a live line', async () => {
     const { t, p } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
