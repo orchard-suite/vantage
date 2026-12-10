@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.97.1](https://github.com/orchard-suite/vantage/compare/v5.97.0...v5.97.1) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** the item page hides review at proof ([c3768cd](https://github.com/orchard-suite/vantage/commit/c3768cde076d8ea973a3ee65be286c6f7370e56c))
+
 ## [5.97.0](https://github.com/orchard-suite/vantage/compare/v5.96.1...v5.97.0) (2026-12-10)
 
 ### Features
