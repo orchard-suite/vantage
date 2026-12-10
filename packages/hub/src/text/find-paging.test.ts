@@ -26,7 +26,10 @@ describe("find's paging hint and its case (VANW-908)", () => {
     expect(await a.call('vantage_find', { query: '(?i)PRICES', regex: true, in: kind })).toContain('Cache the Prices');
     expect(await a.call('vantage_find', { query: 'prices', regex: true, matchCase: true, in: kind })).not.toContain('Cache the Prices');
     expect(await a.call('vantage_find', { query: 'Prices', regex: true, matchCase: true, in: kind })).toContain('Cache the Prices');
-    expect(await a.call('vantage_find', { query: 'cache the', matchCase: true, in: kind })).not.toContain('Cache the Prices');
+    // A hit names its item by its title; what counts is the words it says the item holds.
+    const cased = await a.call('vantage_find', { query: 'cache the', matchCase: true, in: kind });
+    expect(cased).toContain('no line holds every word');
+    expect(cased).toContain('1 line with the\n');
     expect(await a.call('vantage_find', { query: 'cache the', in: kind })).toContain('Cache the Prices');
     await t.ctx.db.close();
   }, 60_000);

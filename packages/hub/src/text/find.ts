@@ -194,6 +194,8 @@ interface Matcher {
   readonly all: (line: string) => boolean;
   /** The words of the query long enough to count, for a miss; none for a pattern. */
   readonly words: readonly string[];
+  /** A line as the words are matched against it: as it stands when case counts, else in lower case. */
+  readonly fold: (text: string) => string;
 }
 
 /** A pattern's leading `(?i)`, which other regex dialects use to ignore case: a find ignores case already (VANW-908). */
@@ -207,13 +209,13 @@ function matcher(query: string, regex: boolean, held: ReadonlyMap<string, readon
     } catch (err) {
       throw badRequest(`the pattern does not compile: ${(err as Error).message}`);
     }
-    return { all: (l) => re.test(l), words: [] };
+    return { all: (l) => re.test(l), words: [], fold: (t) => t };
   }
   const fold = (t: string): string => (matchCase ? t : t.toLowerCase());
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   // A word that is a key stands for every key its item held (VAN-3144).
-  const any = (matchCase ? query.split(/\s+/).filter(Boolean) : words).map((w) => held.get(w.toLowerCase()) ?? [w]);
-  return { all: (l) => any.every((ws) => ws.some((w) => fold(l).includes(fold(w)))), words: [...new Set(words.filter((w) => w.length > 2))] };
+  const any = words.map((w) => held.get(w.toLowerCase()) ?? [w]);
+  return { all: (l) => any.every((ws) => ws.some((w) => fold(l).includes(fold(w)))), words: [...new Set(words.filter((w) => w.length > 2))], fold };
 }
 
 function scan(hays: readonly Hay[], test: (line: string) => boolean): Match[] {
@@ -228,13 +230,13 @@ interface Some {
   readonly held: readonly string[];
 }
 
-/** For a miss: each thing with lines that hold some of the words, how many, and which words, best first. */
-function some(hays: readonly Hay[], words: readonly string[]): Some[] {
+/** For a miss: each thing with lines that hold some of the words, folded as the find folds them, how many, and which words, best first. */
+function some(hays: readonly Hay[], words: readonly string[], fold: (t: string) => string): Some[] {
   const out: Some[] = [];
   for (const h of hays) {
     const held = new Set<string>();
     let lines = 0;
-    for (const line of h.text.toLowerCase().split('\n')) {
+    for (const line of fold(h.text).split('\n')) {
       const on = words.filter((w) => line.includes(w));
       if (!on.length) continue;
       lines += 1;
@@ -275,7 +277,7 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   const scope = `${plural(hays.length, 'thing')}${picked ? ` (${picked})` : ''}`;
   const matches = scan(hays, m.all);
   if (!matches.length) {
-    const held = some(hays, m.words);
+    const held = some(hays, m.words, m.fold);
     if (!held.length) return [`no line matches in ${scope}${input.in ? '' : '; name a place in "in" to look through every line of it'}`, ...tail].join('\n');
     const shown = held.slice(0, BUDGET.listRows);
     const best = shown[0]!.hay.address;
