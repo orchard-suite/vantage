@@ -27,6 +27,7 @@ import { allowance, clearPersonLimits, orgLimits, OrgLimitsSchema, personLimits,
 import { monthlyTotals, usageCsv, usageForMonth } from '../revise/usage.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { sproutUseCsv } from '../web/admin-sprout-data.ts';
+import { saveSproutForm, SproutFormSchema } from '../web/sprout-form.ts';
 
 const DOC = '/documents/:id';
 const REV = `${DOC}/revisions/:revision`;
@@ -142,6 +143,12 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const month = askedMonth(c.req.query('month'));
     const key = monthKey(month);
     return c.body(usageCsv(key, await usageForMonth(ctx.db, p.orgId, month)), 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="vantage-revisions-${key}.csv"` });
+  });
+
+  reg.add({ method: 'put', path: '/admin/sprout-settings', summary: "Save Sprout's settings from the admin's form (VAN-5048 point 4): the fields it holds are written into the text at sprout, the rest of the text left as it was, through the same check and audit an agent's write takes", tag: 'admin', auth: 'admin', body: { version: 'the version of sprout the form was read at', web: '{on, allow, block}', desk_read: '{on, usd_max}', limits: '{daily_usd, monthly_usd, org_monthly_usd}, each null for none', keep_days: 'days, or null to leave it', persona: 'the default persona', skills: '{workspaces, chief}', seat: '{name, usd_month, bought, not_renewed}' }, responses: { '409': 'the settings changed since the form was read' } });
+  app.put('/admin/sprout-settings', async (c) => {
+    const p = requireAdmin(principal(c));
+    return c.json(await saveSproutForm(ctx, p, await body(c, SproutFormSchema)));
   });
 
   reg.add({ method: 'get', path: '/admin/sprout-use.csv', summary: "Sprout's turns in a month as CSV, one line per day, person, workspace, and model, with tokens and US dollars; counts only, never a conversation", tag: 'admin', query: ['month'], auth: 'admin' });

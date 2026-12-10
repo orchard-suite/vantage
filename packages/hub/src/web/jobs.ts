@@ -14,7 +14,7 @@
  * every job keeps to. A live template
  * installed in a space is no job (ORC-0067): it shows beside the jobs as
  * tools Sprout holds there, with the same owner's switch, and the admin
- * installs one from Sprout's tools, at /admin/tools.
+ * installs one from the tools tab of the Sprout room.
  */
 import type { JobsData, AdminJobsData, SpaceJobsData } from './jobs-data.ts';
 import { plural } from './library.ts';

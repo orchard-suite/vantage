@@ -9,6 +9,7 @@
  */
 import { verbOf } from './change-words.ts';
 import { ADMIN_LINKS, type AdminPage } from './settings-model.ts';
+import { sproutHref } from './sprout-paths.ts';
 import { orgHref } from './organization-paths.ts';
 import type { HubFacts } from './hub-map-data.ts';
 import { bytes } from './admin-view.ts';
@@ -229,7 +230,7 @@ function goesOut(f: HubFacts): MapBox[] {
       status: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} this month` : 'off',
       lead: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} talked with Sprout this month.` : 'Sprout needs a model credential on this hub.',
       lines: [],
-      rooms: [ROOMS.sprout, ROOMS.tools, ROOMS.money],
+      rooms: [ROOMS.sprout, { label: "Sprout's tools", href: sproutHref('tools') }, ROOMS.money],
     },
   ];
 }

@@ -47,7 +47,7 @@ describe("Sprout's admin page", () => {
     expect(m.use.byModel.map((r) => r.name)).toEqual(['claude-test', 'claude-other']);
     expect(m.use.bySkill.map((s) => [s.name, s.uses])).toEqual([['estate:house-style', '1 use']]);
     expect(m.use.days).toHaveLength(1);
-    expect(m.use.months.find((b) => b.current)?.href).toBe(`/admin/sprout?month=${monthKey(new Date())}`);
+    expect(m.use.months.find((b) => b.current)?.href).toBe(`/admin/sprout?tab=use&month=${monthKey(new Date())}`);
     const health = Object.fromEntries(m.health.map((h) => [h.label, h.value]));
     expect(health).toMatchObject({ Turns: '3', 'Cut short': '1', Failed: '0', 'From the cache': '75%' });
     expect(m.runs[0]).toMatchObject({ value: 'A Claude subscription', tone: 'good' });

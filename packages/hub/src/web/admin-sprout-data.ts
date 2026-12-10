@@ -67,6 +67,8 @@ export interface SproutAdminData {
     readonly sync?: MarketplaceSync;
     readonly workspaces: readonly string[];
     readonly chief?: string;
+    /** The skills that may fill the chief of staff slot: every conversation loads them. */
+    readonly chiefs: readonly string[];
     readonly rows: readonly { readonly name: string; readonly origin: string; readonly version: number; readonly uses: number; readonly refused: string | null; readonly scripts: number }[];
   };
   readonly tools: { readonly personalOn: number; readonly personal: number; readonly installs: number };
@@ -190,6 +192,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
       ...(sync ? { sync } : {}),
       workspaces: teams.map((t) => t.slug),
       ...(settings.chief ? { chief: settings.chief } : {}),
+      chiefs: skills.filter((r) => r.kind === 'skill' && !r.refused && r.workspace_id === null).map((r) => `${r.namespace}:${r.name}`),
       rows: skills.map((r) => ({ name: `${r.namespace}:${r.name}`, origin: r.origin, version: r.version, uses: uses.get(`${r.namespace}:${r.name}`) ?? 0, refused: r.refused, scripts: r.scripts.length })),
     },
     tools: { personalOn: tools.tools.filter((t) => t.on).length, personal: tools.tools.length, installs: installs.filter((i) => i.mode === 'live').length },

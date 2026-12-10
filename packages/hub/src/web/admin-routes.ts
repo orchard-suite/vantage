@@ -39,6 +39,7 @@ import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
 import { adminJobsData } from './jobs-data.ts';
 import { toolsData, toolsPage } from './tools.ts';
+import { sproutHref, SPROUT_TABS } from './sprout-paths.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
@@ -198,12 +199,15 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const [data, settings, versions] = await Promise.all([sproutAdminData(ctx, p, month), sproutThing(ctx, p, 'sprout'), layerVersions(ctx.dbRead, p.orgId, ESTATE, 20)]);
     // The estate's layer is edited as its live text alone; its history and going back are the page's own controls.
     const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
-    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer) });
+    const tab = SPROUT_TABS.find((t) => t === c.req.query('tab')) ?? (c.req.query('month') ? 'use' : 'overview');
+    const tools = tab === 'tools' ? toolsPage(await toolsData(ctx, p)) : undefined;
+    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, tab, tools) });
   });
 
-  app.get('/tools', async (c) => {
-    const p = admin(c);
-    return sendAdmin(ctx, c, p, 'tools', "Sprout's tools", { kind: 'admin-tools', ...toolsPage(await toolsData(ctx, p)) });
+  // Sprout's tools are a tab of the Sprout room now (VAN-5048 point 4).
+  app.get('/tools', (c) => {
+    admin(c);
+    return c.redirect(sproutHref('tools'), 301);
   });
 
   app.get('/w/:workspace', async (c) => {

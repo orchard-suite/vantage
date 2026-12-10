@@ -2191,7 +2191,8 @@ export interface IndexTarget {
   in the catalog (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,
   calendar, files) is never installed: an org admin turns it on for the
-  whole organization at `/admin/tools` or `PUT
+  whole organization on the Tools tab of the Sprout room
+  (`/admin/sprout?tab=tools`; `/admin/tools` answers 301 there) or `PUT
   /api/v1/switches/<template>`, naming the version they read, and the
   switch is every person's consent. A newer version serves nobody until
   it is switched on. A workspace one is installed into a workspace like
@@ -2417,7 +2418,8 @@ export interface IndexTarget {
   `graft`, Graft's seats hold it. An act that reaches other people waits on
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
-  `packages/hub/src/web/admin-sprout.ts`): the credential and model, the
+  `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,
+  Settings, Instructions, Personas, Tools, Use; `?tab=`): the credential and model, the
   powers it has and lacks, the `sprout` settings (skills' sources, the
   chief of staff, the web lists, the model's limits, and how long
   conversations are kept) and the organization's instruction layer with
@@ -2428,6 +2430,13 @@ export interface IndexTarget {
   the workspace whose page its message came from. Every number comes from
   `sprout_turns`, the queue's states, the leases, and the skill uses, never
   a conversation, and every change is audited with what it was before.
+  The Settings tab is a form over the same `sprout` text (`PUT
+  /api/v1/admin/sprout-settings`, `packages/hub/src/web/sprout-form.ts`):
+  it sends the version it read, is refused with 409 when the text moved
+  since, and merges its fields into the text, keeping every other line.
+  The text stays open beneath it. The Instructions tab shows the layers
+  as one stack, the kernel, the estate, each persona, each workspace, and
+  a person's own, each with its version and its check.
 - Sprout's six measures (VAN-5032, `packages/hub/src/sprout/measures.ts`):
   weekly use, use 30 days after the first turn, the share of turns that
   call a tool outside the hub (each turn records it), drafts held for Send

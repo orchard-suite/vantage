@@ -71,7 +71,6 @@ export const DECLARATIONS: Declarations = {
   'admin-jobs': page('jobs'),
   showcases: page('showcases'),
   showcase: page('showcase'),
-  'admin-tools': page('tools'),
   'settings-home': page('settings'),
   notify: page('settings'),
   prefs: page('settings'),
