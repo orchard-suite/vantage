@@ -7,63 +7,46 @@ check:
 	bun run build
 	bun run check
 
-# Every skill eval: each case runs against a stand-in hub of its own, or
-# the suite's in evals/mocks/, and the program evals (VAN-0003) inside
-# their budgets. They call a model with the runner's own Claude credential,
-# so neither CI nor a landing runs them (VAN-5047): a landing calls no
-# model, and a person runs `make evals` by hand. Their inputs are the
-# skills, the evals, and the plugin's manifest and server config, so a tree
-# that changes none of them has nothing new to judge. A run that passed is
-# kept on this machine by the hash of exactly those inputs, so the same
-# skills and evals are not judged twice.
-# What changed is read against where this tree left main (the merge base),
-# never against main as it is now.
-# The committed seed of each case's scores is no input: refreshing it does
-# not make a run judge the skills again.
-EVAL_INPUTS = skills evals evals-hub scripts/eval-hub.ts .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
-# Sprout's own cases (VAN-5042 point 21) run Sprout itself, the real engine
-# on a real hub, and judge its kernel and tools. Their inputs are the cases,
-# their runner, and the pin of Sprout's surface (packages/hub/src/sprout/evals/surface.json),
-# which a test holds to the code: a change to Sprout's instructions or to a
-# tool's name, description, or schema moves the pin, and so runs them.
-SPROUT_INPUTS = packages/hub/src/sprout/evals scripts/sprout-eval.ts
-# The plugin manifest's version belongs to the release, not to the evals: a
-# release that lands while a landing waits rewrites it, and must not make the
-# landing judge the same skills again. The pass is keyed by the manifest with
-# its version left out.
-EVAL_MANIFEST = .claude-plugin/plugin.json
-EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
-# The gate judges each case against its own recent scores, checks a low
-# case again before it fails it, and on a pass records the scores on this
-# machine, outside the tree, so the check never changes what it proves;
-# evals/baseline.json seeds a case this machine has no scores for (VAN-5014).
-# A run the machinery broke (a usage limit, a failed judge call) counts as
-# none and its case runs again; a fault on that second look, or a suite cut
-# short, stops the gate before it judges a case, with exit 75. Only the
-# suites whose inputs changed run: the skills', Sprout's, or both.
-# One gate runs on a machine at a time: a second run's gate waits for
-# the first to end, so no case is scored under another run's load.
+# The evals judge the plugin agents load, and never a landing (VAN-5047):
+# they call a model with the runner's own Claude credential, which CI does
+# not hold, and a landing calls no model. `make land` starts an eval run of
+# main once the landing is pushed, and returns at once; `make evals` judges
+# this checkout by hand, and moves nothing. Both go through
+# scripts/eval-run.ts.
+#
+# A run judges only the cases a change touches (scripts/eval-pick.ts): a
+# changed case, the cases that load a changed skill, or every case when what
+# they share changed. The inputs are the skills, the evals, the plugin's
+# manifest and server config, and, for Sprout's own cases (VAN-5042 point
+# 21), the cases, their runner, and the pin of Sprout's surface. The
+# manifest's version is the release's and no input, and neither is the
+# committed seed of each case's scores. By hand the change is read against
+# where this tree left main (the merge base); after a landing, against the
+# last commit that passed on this machine.
+#
+# The judge holds each case to its own recent scores and checks a low case
+# again before it fails it (VAN-5014). On a pass it keeps the scores on this
+# machine, outside the tree; evals/baseline.json seeds a case this machine
+# has no scores for. A run the machinery broke (a usage limit, a failed
+# judge call) counts as none and its case runs again; a fault on that second
+# look, or a suite cut short, stops the run before it judges a case, with
+# exit 75. One run works on a machine at a time: a second waits for the
+# first to end, so no case is scored under another run's load.
+#
+# After a landing, a pass moves the branch `evaluated`, which agents load,
+# to the newest release whose inputs passed. A case that stays low holds the
+# branch and files one work item. `make evals CASES="<case> ..."` judges the
+# cases named, and `make evals CASES=--all` every case.
 evals:
-	@base=$$(git merge-base HEAD origin/main); suites=""; \
-	git diff --quiet $$base -- $(EVAL_INPUTS) || suites="$$suites --skills"; \
-	git diff --quiet $$base -- $(SPROUT_INPUTS) || suites="$$suites --sprout"; \
-	if [ -z "$$suites" ]; then \
-		echo "evals: no skill, eval, or Sprout surface changed since this tree left origin/main"; \
-	else \
-		inputs=$$({ echo "$$suites"; git ls-files -s -- $(EVAL_INPUTS) $(SPROUT_INPUTS) ':(exclude)$(EVAL_MANIFEST)'; git show :$(EVAL_MANIFEST) | sed -E 's/"version": *"[^"]*"//'; } | git hash-object --stdin); \
-		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS) $(SPROUT_INPUTS); then \
-			echo "evals: these skills and evals passed on this machine already ($$inputs)"; \
-		else \
-			bun scripts/eval-gate.ts $$suites \
-				&& mkdir -p "$(EVAL_PASSED)" && touch "$(EVAL_PASSED)/$$inputs"; \
-		fi; \
-	fi
+	@bun scripts/eval-run.ts $(CASES)
 
 # Lands main: release-damnit land runs the config's check (make check) on
-# exactly what lands and signs its proof, which the release verifies. From a
-# worktree: make land BRANCH=<branch>.
+# exactly what lands and signs its proof, which the release verifies. Then
+# an eval run of main starts apart from the landing, which never waits for
+# it. From a worktree: make land BRANCH=<branch>.
 land:
 	release-damnit land $(BRANCH)
+	@bun scripts/eval-run.ts --landed
 
 # The proofs that need a real Postgres (VAN-3006, VAN-3010, VAN-2009, VAN-0001), on a
 # throwaway container; CI runs them on its own Postgres service. A proof is any

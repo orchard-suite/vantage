@@ -4495,8 +4495,12 @@ Required additions, in order:
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
 - Eval cases per skill under `evals/`, each against a stand-in hub. They
-  judge the plugin agents load and never hold a landing (VAN-5047). The program evals (VAN-0003) each carry
-  a call budget.
+  judge the plugin agents load and never hold a landing (VAN-5047). After
+  a landing, an eval run judges only the cases the change touches. Agents
+  load the branch `evaluated`: a pass moves it to the newest release whose
+  eval inputs passed, and a case that stays low holds it and files one
+  work item. Each run keeps its cases, scores, time, and cost. The
+  program evals (VAN-0003) each carry a call budget.
 
 ### Agent cost
 

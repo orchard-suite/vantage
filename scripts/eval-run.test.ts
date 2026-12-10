@@ -1,0 +1,210 @@
+/** An eval run after a landing decides the plugin agents load (VAN-5047). */
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { Fault, type Judged } from './eval-gate.ts';
+import type { Case } from './eval-pick.ts';
+import { changedInputs, changedInTree, heldItem, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
+
+let base: string;
+let work: string;
+let repo: Repo;
+
+const git = (...args: string[]): string => {
+  const run = Bun.spawnSync(['git', '-C', work, '-c', 'user.name=A User', '-c', 'user.email=user@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args]);
+  if (run.exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${run.stderr.toString()}${run.stdout.toString()}`);
+  return run.stdout.toString().trim();
+};
+const put = (path: string, text: string): void => {
+  mkdirSync(dirname(join(work, path)), { recursive: true });
+  writeFileSync(join(work, path), text);
+};
+const manifest = (version: string, description = 'Diagrams and records'): string => `${JSON.stringify({ name: 'vantage', version, description }, null, 2)}\n`;
+/** Commits what the tree holds, pushes main, and answers the commit. */
+const land = (message: string): string => {
+  git('add', '-A');
+  git('commit', '-q', '-m', message);
+  git('push', '-q', 'origin', 'main');
+  return git('rev-parse', 'HEAD');
+};
+/** Cuts a release as the pipeline does: a commit that moves only the version, and its tag. */
+const release = (version: string): string => {
+  put('.claude-plugin/plugin.json', manifest(version));
+  const commit = land(`chore: release v${version}`);
+  git('tag', `v${version}`);
+  git('push', '-q', 'origin', `v${version}`);
+  return commit;
+};
+const evaluated = (): string | undefined => Bun.spawnSync(['git', '-C', join(base, 'origin.git'), 'rev-parse', '--verify', '-q', `refs/heads/${BRANCH}`]).stdout.toString().trim() || undefined;
+
+/** A machine of its own for one test: its state, and a judge that scores as told. */
+function machine(score: (name: string) => number | Fault = () => 1): { deps: Deps; judgedCases: string[][]; filed: string[]; records: () => RunRecord[] } {
+  const home = mkdtempSync(join(base, 'home-'));
+  const judgedCases: string[][] = [];
+  const filed: string[] = [];
+  const judge = (_tree: string, picked: readonly Case[]): Judged => {
+    judgedCases.push(picked.map((c) => c.name));
+    const verdicts = picked.map((c) => {
+      const s = score(c.name);
+      if (s instanceof Fault) throw s;
+      return { name: c.name, score: s, runs: 3, bar: 0.7, ok: s >= 0.7 };
+    });
+    return { verdicts, usd: 1.25 * picked.length };
+  };
+  const file = async (text: string): Promise<string> => {
+    filed.push(text);
+    return `SHOPW-${filed.length}`;
+  };
+  const records = (): RunRecord[] => readdirSync(join(home, 'runs')).sort().map((f) => JSON.parse(readFileSync(join(home, 'runs', f), 'utf8')) as RunRecord);
+  let tick = 0;
+  return { deps: { repo, home, judge, file, now: () => new Date(Date.UTC(2031, 0, 1, 12, 0, tick++)) }, judgedCases, filed, records };
+}
+
+beforeAll(() => {
+  base = mkdtempSync(join(tmpdir(), 'eval-run-'));
+  work = join(base, 'work');
+  Bun.spawnSync(['git', 'init', '-q', '--bare', '-b', 'main', join(base, 'origin.git')]);
+  Bun.spawnSync(['git', 'init', '-q', '-b', 'main', work]);
+  repo = { dir: work, remote: 'origin' };
+  git('remote', 'add', 'origin', join(base, 'origin.git'));
+  put('skills/decide/SKILL.md', '# Decide\n');
+  put('skills/roadmap/SKILL.md', '# Roadmap\n');
+  put('evals/decide-asks-who/prompt.md', 'Record the choice.\n');
+  put('evals/decide-asks-who/graders/skill.md', '---\ntype: tool_used\ntool: Skill\ninput_match: "decide"\n---\n');
+  put('evals/roadmap-plans/prompt.md', 'Plan the quarter.\n');
+  put('evals/roadmap-plans/graders/skill.md', '---\ntype: tool_used\ntool: Skill\ninput_match: "roadmap"\n---\n');
+  put('evals/baseline.json', '{}\n');
+  put('docs/spec.md', 'A gap of 8.\n');
+  put('.claude-plugin/plugin.json', manifest('1.0.0'));
+  land('feat: the first skills');
+});
+
+afterAll(() => rmSync(base, { recursive: true, force: true }));
+
+describe('an eval run after a landing', () => {
+  test('a release moves only the version, and that is no change to an eval input', () => {
+    const first = git('rev-parse', 'HEAD');
+    const released = release('1.0.1');
+    expect(changedInputs(repo, first, released)).toEqual([]);
+    put('docs/spec.md', 'A gap of 12.\n');
+    put('evals/baseline.json', '{ "decide-asks-who": [1] }\n');
+    expect(changedInputs(repo, first, land('fix: a wider gap'))).toEqual([]);
+    put('.claude-plugin/plugin.json', manifest('1.0.1', 'Diagrams, records, and work'));
+    put('skills/decide/SKILL.md', '# Decide\n\nAsk who decided.\n');
+    expect(changedInputs(repo, first, land('feat: say more')).sort()).toEqual(['.claude-plugin/plugin.json', 'skills/decide/SKILL.md']);
+    // Put the manifest back, so the tests below start from a tree whose only change is the skill.
+    put('.claude-plugin/plugin.json', manifest('1.0.1'));
+    land('fix: the old description');
+  });
+
+  test('a checkout names what it changed, committed or not, tracked or not', () => {
+    const head = git('rev-parse', 'HEAD');
+    put('skills/roadmap/SKILL.md', '# Roadmap\n\nSize it.\n');
+    put('evals/new-case/prompt.md', 'A new case.\n');
+    put('docs/notes.md', 'No input.\n');
+    expect(changedInTree(work, head).sort()).toEqual(['evals/new-case/prompt.md', 'skills/roadmap/SKILL.md']);
+    git('checkout', '-q', '--', 'skills/roadmap/SKILL.md');
+    rmSync(join(work, 'evals', 'new-case'), { recursive: true });
+    rmSync(join(work, 'docs', 'notes.md'));
+  });
+
+  test('a landing that changes no eval input passes with no model call, and its release moves the branch', async () => {
+    const m = machine();
+    // The first run on a machine judges every case.
+    const first = await runAfter(work, git('rev-parse', 'HEAD'), m.deps);
+    expect(first?.outcome).toBe('passed');
+    expect(m.judgedCases).toEqual([['decide-asks-who', 'roadmap-plans']]);
+    put('docs/spec.md', 'A gap of 16.\n');
+    const commit = land('fix: a wider gap still');
+    const run = await runAfter(work, commit, m.deps);
+    expect(run).toMatchObject({ outcome: 'nothing', picked: [], usd: 0, commit });
+    expect(m.judgedCases.length).toBe(1);
+    expect(readState(m.deps.home)).toEqual({ passed: commit });
+    const released = release('1.0.2');
+    expect(promote(repo, commit)).toBe('v1.0.2');
+    expect(evaluated()).toBe(released);
+    // Nothing newer to move to.
+    expect(promote(repo, commit)).toBeUndefined();
+  });
+
+  test('a changed skill runs its cases alone; a pass moves the branch to the release that carries it, and the run keeps its bill', async () => {
+    const m = machine();
+    const before = git('rev-parse', 'HEAD');
+    await runAfter(work, before, m.deps);
+    put('skills/roadmap/SKILL.md', '# Roadmap\n\nSize every outcome.\n');
+    const commit = land('feat: size every outcome');
+    const released = release('1.1.0');
+    // Until the change is judged, the branch stays on the release before it.
+    expect(promote(repo, before)).toBeUndefined();
+    const run = await runAfter(work, commit, m.deps);
+    expect(run).toMatchObject({ by: 'landing', outcome: 'passed', base: before, changed: ['skills/roadmap/SKILL.md'], picked: ['roadmap-plans'], usd: 1.25 });
+    expect(run?.verdicts).toEqual([{ name: 'roadmap-plans', score: 1, runs: 3, bar: 0.7, ok: true }]);
+    expect(run?.seconds).toBeGreaterThan(0);
+    expect(m.records().at(-1)).toEqual(run!);
+    expect(promote(repo, commit)).toBe('v1.1.0');
+    expect(evaluated()).toBe(released);
+    // A commit an earlier run judged already is not judged again.
+    expect(await runAfter(work, before, m.deps)).toBeUndefined();
+  });
+
+  test('a case that stays low holds the branch and files one work item, until the inputs change again', async () => {
+    const m = machine((name) => (name === 'decide-asks-who' ? 0.3 : 1));
+    const before = git('rev-parse', 'HEAD');
+    const held = evaluated();
+    // This machine starts from what agents load now.
+    writeFileSync(join(m.deps.home, 'state.json'), JSON.stringify({ passed: before }));
+    put('skills/decide/SKILL.md', '# Decide\n\nGuess who decided.\n');
+    const commit = land('feat: guess');
+    release('1.2.0');
+    const run = await runAfter(work, commit, m.deps);
+    expect(run).toMatchObject({ outcome: 'held', picked: ['decide-asks-who'] });
+    expect(readState(m.deps.home)).toEqual({ passed: before, held: { commit, cases: ['decide-asks-who'], item: 'SHOPW-1' } });
+    expect(promote(repo, before)).toBeUndefined();
+    expect(evaluated()).toBe(held);
+    expect(m.filed.length).toBe(1);
+    expect(m.filed[0]).toContain('title: "Eval cases fell after a landing: decide-asks-who"');
+    expect(m.filed[0]).toContain('- `decide-asks-who` scored 0.30 over 3 runs. Its bar is 0.70.');
+    expect(m.filed[0]).toContain('- `skills/decide/SKILL.md`');
+    // No dash a person would read as a pause: the item is text for people.
+    expect(m.filed[0]).not.toMatch(new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}]`));
+
+    // A later landing that leaves the inputs alone judges nothing, and files nothing more.
+    put('docs/spec.md', 'A gap of 20.\n');
+    const later = await runAfter(work, land('fix: wider'), m.deps);
+    expect(later).toMatchObject({ outcome: 'held', picked: [], usd: 0 });
+    expect(m.judgedCases.length).toBe(1);
+    expect(m.filed.length).toBe(1);
+
+    // The fix is judged against the last commit that passed, and frees the branch.
+    const fixed = machine();
+    writeFileSync(join(fixed.deps.home, 'state.json'), JSON.stringify(readState(m.deps.home)));
+    put('skills/decide/SKILL.md', '# Decide\n\nAsk who decided, every time.\n');
+    const fix = land('fix: ask');
+    const released = release('1.2.1');
+    expect(await runAfter(work, fix, fixed.deps)).toMatchObject({ outcome: 'passed', base: before, picked: ['decide-asks-who'] });
+    expect(readState(fixed.deps.home)).toEqual({ passed: fix });
+    expect(promote(repo, fix)).toBe('v1.2.1');
+    expect(evaluated()).toBe(released);
+  });
+
+  test('a fault of the machinery judges nothing and moves nothing', async () => {
+    const m = machine(() => new Fault(['the usage limit stopped a run']));
+    const before = git('rev-parse', 'HEAD');
+    writeFileSync(join(m.deps.home, 'state.json'), JSON.stringify({ passed: before }));
+    put('skills/roadmap/SKILL.md', '# Roadmap\n\nSize and order every outcome.\n');
+    const run = await runAfter(work, land('feat: order'), m.deps);
+    expect(run).toMatchObject({ outcome: 'fault', faults: ['the usage limit stopped a run'], verdicts: [] });
+    expect(readState(m.deps.home)).toEqual({ passed: before });
+    expect(m.filed).toEqual([]);
+  });
+
+  test('the item of a held version names many cases shortly', () => {
+    const failed = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, score: undefined, runs: 0, bar: 0.5, ok: false }));
+    const text = heldItem('1234567890abcdef', undefined, [], failed, '~/.cache/vantage/eval-run/reports/x');
+    expect(text).toContain('title: "Eval cases fell after a landing: a, b, c, and 2 more"');
+    expect(text).toContain('found 5 cases below their own recent scores');
+    expect(text).toContain('- `a` scored nothing over 0 runs. Its bar is 0.50.');
+    expect(text).toContain('short: Evals fell at 12345678');
+  });
+});
