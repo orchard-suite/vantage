@@ -123,8 +123,10 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ .Values.database.pool | quote }}
 - name: WORKER_EMBEDDED
   value: "false"
+- name: SPROUT_RUNS_IN
+  value: {{ include "vantage.sproutRunsIn" . | quote }}
 - name: SPROUT_EMBEDDED
-  value: "false"
+  value: {{ if include "vantage.sproutInWeb" . }}"true"{{ else }}"false"{{ end }}
 - name: SPROUT_PERSON_SESSIONS
   value: {{ .Values.engine.personSessions | int | quote }}
 - name: SPROUT_TURN_STEPS
@@ -287,7 +289,22 @@ Whether Sprout's engine deploys (VAN-5033): the hub has a model credential,
 so Sprout can run, and the engine has pods. Empty when not.
 */}}
 {{- define "vantage.engine" -}}
-{{- if and (or .Values.ai.baseUrl .Values.ai.keySecret.name) (gt (int .Values.engine.replicas) 0) }}true{{ end }}
+{{- if and (or .Values.ai.baseUrl .Values.ai.keySecret.name) (gt (int .Values.engine.replicas) 0) (ne (include "vantage.sproutRunsIn" .) "graft") }}true{{ end }}
+{{- end -}}
+
+{{/* Where Sprout's Claude Code runs: hub or graft (ORC-0071). */}}
+{{- define "vantage.sproutRunsIn" -}}
+{{- $r := .Values.engine.runsIn | default "hub" }}
+{{- if not (has $r (list "hub" "graft")) }}{{ fail "engine.runsIn must be hub or graft" }}{{ end }}
+{{- $r }}
+{{- end -}}
+
+{{/*
+Whether the web pods hold Sprout's sessions: its Claude Code runs in Graft,
+so a session here is only its pipe, and no engine pod deploys. Empty when not.
+*/}}
+{{- define "vantage.sproutInWeb" -}}
+{{- if and (or .Values.ai.baseUrl .Values.ai.keySecret.name) (eq (include "vantage.sproutRunsIn" .) "graft") }}true{{ end }}
 {{- end -}}
 
 {{/* Spread a tier across nodes, so one node going down never takes all of it. */}}

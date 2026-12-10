@@ -39,7 +39,8 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      terminationGracePeriodSeconds: {{ .Values.web.terminationGracePeriodSeconds }}
+      {{- /* Holding Sprout's sessions, a web pod also lets its running turns end, and hands over the rest, before it goes. */}}
+      terminationGracePeriodSeconds: {{ add .Values.web.terminationGracePeriodSeconds (ternary (int .Values.engine.drainSeconds) 0 (eq (include "vantage.sproutInWeb" .) "true")) }}
       {{- include "vantage.spread" $sel | nindent 6 }}
       initContainers:
         {{- include "vantage.migrate" . | nindent 8 }}
@@ -63,6 +64,13 @@ spec:
             - { name: RENDER_THREADS, value: {{ .Values.web.renderThreads | quote }} }
             - { name: DRAIN_SECONDS, value: {{ .Values.web.drainSeconds | quote }} }
             - { name: SHUTDOWN_GRACE_SECONDS, value: {{ sub .Values.web.terminationGracePeriodSeconds (add .Values.web.drainSeconds 5) | quote }} }
+            {{- if include "vantage.sproutInWeb" . }}
+            {{- $e := .Values.engine }}
+            - { name: SPROUT_SLOTS, value: {{ $e.slots | int | quote }} }
+            - { name: SPROUT_CACHE, value: {{ $e.cache | quote }} }
+            - { name: SPROUT_IDLE_SECONDS, value: {{ $e.idleSeconds | int | quote }} }
+            - { name: SPROUT_DRAIN_SECONDS, value: {{ $e.drainSeconds | int | quote }} }
+            {{- end }}
             {{- with .Values.web.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
