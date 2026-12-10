@@ -45,6 +45,8 @@ export const JOB_FIRED = 'vantage.job.fired';
 export const JOURNAL_QUIET_MINUTES = 30;
 /** How long a person's conversations stay still before their waiting turns fire their journal job (JNL-5002). */
 export const TURNS_QUIET_MINUTES = 5;
+/** The longest a waiting turn holds off its person's journal job while new turns keep arriving. */
+export const TURNS_MOST_MINUTES = 30;
 /** How many item events one pass reads. */
 export const PASS_BATCH = 500;
 
@@ -116,12 +118,18 @@ const journalKey = (install: string, person: string, day: string): string => `jo
  * A person's turn arrived (JNL-5002): each personal job on for them that
  * starts on finished turns checks once their conversations have been
  * quiet for `TURNS_QUIET_MINUTES`. Each new turn moves the check later, so
- * a burst is one run.
+ * a burst is one run; but never past `TURNS_MOST_MINUTES` after the oldest
+ * waiting turn arrived, so a person whose agents never go quiet still gets
+ * their journal.
  */
 export async function turnsSaved(ctx: AppContext, orgId: string, userId: string, now = new Date()): Promise<number> {
   if (!jobRunner(ctx.config)) return 0;
   const installs = (await installsNaming(ctx.db, orgId, userId)).filter((i) => i.trigger.on === 'turns' && isOn(i, userId));
-  for (const i of installs) await queueCheck(ctx.db, orgId, { install: i.id, person: userId, turns: true }, `job-check:${i.id}:${userId}:turns`, new Date(now.getTime() + TURNS_QUIET_MINUTES * 60_000), true);
+  if (!installs.length) return 0;
+  const oldest = await maybe<{ at: Date }>(ctx.db, "select min(received_at) as at from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, userId]);
+  const quiet = now.getTime() + TURNS_QUIET_MINUTES * 60_000;
+  const runAt = new Date(oldest?.at ? Math.min(quiet, new Date(oldest.at).getTime() + TURNS_MOST_MINUTES * 60_000) : quiet);
+  for (const i of installs) await queueCheck(ctx.db, orgId, { install: i.id, person: userId, turns: true }, `job-check:${i.id}:${userId}:turns`, runAt, true);
   return installs.length;
 }
 
