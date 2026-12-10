@@ -154,7 +154,8 @@ describe('a live template in a workspace', () => {
     expect(space.tools).toEqual([{ id, template: 'ledger', workspace: 'shop-floor', lines: ['Gives Sprout its tools in shop-floor, for each person who belongs there.', `On since ${new Date().toISOString().slice(0, 10)}, by ada@example.com.`], state: 'On' }]);
     const page = toolsPage(await toolsData(t.ctx, ada.principal));
     expect([page.installs.map((i) => [i.template, i.toggle?.on]), page.offer?.templates]).toEqual([[['ledger', true]], [{ name: 'ledger', title: 'ledger' }]]);
-    expect((await t.app.request('/admin/tools', { headers: { accept: 'text/html', ...ada.headers } })).status).toBe(200);
+    expect((await t.app.request('/admin/sprout?tab=tools', { headers: { accept: 'text/html', ...ada.headers } })).status).toBe(200);
+    expect((await t.app.request('/admin/tools', { headers: { accept: 'text/html', ...ada.headers } })).headers.get('location')).toBe('/admin/sprout?tab=tools');
     expect((await t.json('/api/v1/outline?address=installs', { headers: bob.headers })).status).toBeLessThan(500);
     await t.ctx.db.close();
   });
