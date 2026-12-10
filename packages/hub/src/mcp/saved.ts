@@ -14,6 +14,7 @@ import { badRequest } from '../http.ts';
 import { DOCUMENTS_PART, parseAddress } from '../text/address.ts';
 import { checkWorkspace } from '../text/check-workspace.ts';
 import { requireDocumentAt } from '../text/things.ts';
+import { freshnessDays, observedForDocument } from '../worker/artifacts.ts';
 import { refusalText, text } from './run.ts';
 
 export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
@@ -33,7 +34,9 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
     try {
       const { doc, head } = await at(address);
       const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live' });
-      const out = await ctx.render.run('savedDraw', { yaml: head.yaml, imports: head.imports, resources, draw: what });
+      const observed = await observedForDocument(ctx, doc, head);
+      const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
+      const out = await ctx.render.run('savedDraw', { yaml: head.yaml, imports: head.imports, resources, observed: observed.model, thresholdDays, draw: what });
       return out.drawn ? { drawn: out.drawn } : { refused: text(out.diagnostics.map(formatDiagnostic).join('\n') || `${address} drew nothing`, true) };
     } catch (err) {
       return { refused: text(refusalText(err), true) };

@@ -1055,7 +1055,9 @@ drawn once. Boxes count what is inside them. `view` adds a placement view
 (leave it out when another view draws the same boxes)
 whose closed boxes open on click. Its id is `<node>-placement`, and a page
 links it like any view, here or as `document>lab-placement` from another
-document, whatever the source holds now. `failure` adds one view per domain: the
+document, whatever the source holds now. An outline lists it with the
+written views, a render draws it, and `#views.lab-placement` reads the
+lines that add it. `failure` adds one view per domain: the
 domain is tinted, a note says what it takes down, and the text under the
 picture says whether the voting group keeps a majority and which data
 loses every copy or keeps one. `boundary` colors the innermost boxes by

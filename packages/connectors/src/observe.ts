@@ -9,7 +9,7 @@
  * that colors what no policy guards. The relations it names are drawn as
  * arrows between the boxes, in a color of their own where it asks.
  */
-import { RelationSchema, RelationViewSchema, type Annotation, type Document, type NodeOutput, type Observe, type Relation, type View } from '@vantage/model';
+import { RelationSchema, RelationViewSchema, slug, type Annotation, type Document, type NodeOutput, type Observe, type Relation, type View } from '@vantage/model';
 import { boundaryOf, type Boundary } from './observe-boundary.ts';
 import type { ObservedEntity, ObservedModel, ObservedRelation } from './observed.ts';
 
@@ -309,13 +309,24 @@ function failureNotes(o: Observe, domain: Drawn, model: ObservedModel): Annotati
   return out;
 }
 
+/**
+ * The views an `observe` block adds that its text alone decides: each one's
+ * key in the block and the suffix of its id, `<node>-<suffix>`. A failure
+ * view is not one: its ids come from what the source holds.
+ */
+export const DECLARED_VIEWS = [
+  { key: 'view', suffix: 'placement' },
+  { key: 'boundary', suffix: 'boundaries' },
+] as const satisfies readonly { readonly key: keyof Observe; readonly suffix: string }[];
+
 /** Fills every `observe` node in the document from the observed model and adds the views each asks for. Everything else passes through. */
 export function expandObserved(doc: Document, model: ObservedModel): Document {
   const views: View[] = [];
   const relations: Relation[] = [];
-  const fill = (n: NodeOutput, path: string): NodeOutput => {
-    const children = n.children?.map((c, i) => fill(c, `${path}.${c.id ?? i}`));
-    const base = n.id ?? path;
+  const fill = (n: NodeOutput): NodeOutput => {
+    const children = n.children?.map(fill);
+    // The box's id as the model gives it, so the views it adds include it.
+    const base = n.id ?? slug(n.name);
     if (!n.observe) return children ? { ...n, children } : n;
     const o = n.observe;
     const tree = drawTree(o, base, model);
@@ -336,9 +347,9 @@ export function expandObserved(doc: Document, model: ObservedModel): Document {
     const group = o.group;
     const view = (id: string, title: string, extra: Record<string, unknown>): View =>
       RelationViewSchema.parse({ id, title, ...(group ? { group } : {}), include: { subtree: [base], tags: [tag] }, ...(collapse.length ? { collapse } : {}), ...extra });
-    if (o.view) views.push(view(`${base}-placement`, o.view.title ?? `${n.name}: placement`, {}));
+    if (o.view) views.push(view(`${base}-${DECLARED_VIEWS[0].suffix}`, o.view.title ?? `${n.name}: placement`, {}));
     const boundary = o.boundary ? boundaryFor(o, tree, model) : undefined;
-    if (o.boundary && boundary) views.push(view(`${base}-boundaries`, o.boundary.title ?? `${n.name}: boundaries`, { annotations: boundary.notes }));
+    if (o.boundary && boundary) views.push(view(`${base}-${DECLARED_VIEWS[1].suffix}`, o.boundary.title ?? `${n.name}: boundaries`, { annotations: boundary.notes }));
     if (o.failure) {
       for (const d of all.filter((x) => typesOf(x).some((t) => o.failure!.domains.includes(t)))) {
         views.push(
@@ -352,6 +363,6 @@ export function expandObserved(doc: Document, model: ObservedModel): Document {
     }
     return { ...n, children: [...(children ?? []), ...tree.map((d) => toNode(o, d, boundary?.marks))] };
   };
-  const nodes = doc.nodes.map((n, i) => fill(n, String(n.id ?? `observed-${i}`)));
+  const nodes = doc.nodes.map(fill);
   return { ...doc, nodes, ...(relations.length ? { relations: [...(doc.relations ?? []), ...relations] } : {}), views: [...doc.views, ...views] };
 }

@@ -66,7 +66,16 @@ export interface Loaded {
   readonly imported: readonly Document[];
 }
 
-export function loadStored(yaml: string, imports: ImportMap = {}, file = 'document.vantage.yaml', transform?: DocumentTransform): Loaded {
+/**
+ * Each `observe` block adds the views its text declares, with nothing
+ * observed: what the hub holds of a document is the same for
+ * every reader, so a page may link a live view, a save keeps it, and a read
+ * finds it, whatever its source holds now.
+ */
+const shaped: DocumentTransform = (d) => expandObserved(d, emptyObserved());
+
+/** Loads stored text in the shape every reader sees; the overlay job passes its own transform, which fills the observe blocks from the observed layer. */
+export function loadStored(yaml: string, imports: ImportMap = {}, file = 'document.vantage.yaml', transform: DocumentTransform = shaped): Loaded {
   const diagnostics: Diagnostic[] = [];
   const { doc, children, locate } = parseImports(yaml, file, imports, new Set([file]), diagnostics, transform);
   if (!doc) return { diagnostics, imported: [] };
@@ -103,17 +112,6 @@ export interface Overlaid extends Loaded {
   readonly declared?: Document;
   /** Every file after the observed layer, root first: what the picture is drawn from. */
   readonly drawn: readonly Document[];
-}
-
-/**
- * Loads stored text in the shape a check sees: each `observe` block adds
- * its views as a render does, with nothing observed, so a page that links
- * a live view passes whatever its source holds now, here or from another
- * document.
- */
-export function loadShaped(yaml: string, imports: ImportMap = {}): Loaded {
-  const none = emptyObserved();
-  return loadStored(yaml, imports, undefined, (d) => expandObserved(d, none));
 }
 
 /** Loads stored text with the observed layer applied: `observe` nodes filled, then bound nodes overlaid, in the root and every import. */
