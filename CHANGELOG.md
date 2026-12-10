@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.99.0](https://github.com/orchard-suite/vantage/compare/v5.98.0...v5.99.0) (2026-12-10)
+
+### Features
+
+* **vantage:** item page sets owner and holders ([fdd840b](https://github.com/orchard-suite/vantage/commit/fdd840b8ccab524c4255ae0f78df51156a0a92c6))
+
 ## [5.98.0](https://github.com/orchard-suite/vantage/compare/v5.97.1...v5.98.0) (2026-12-10)
 
 ### Features
