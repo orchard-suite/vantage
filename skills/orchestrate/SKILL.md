@@ -46,8 +46,9 @@ On every run of the skill, the first in a conversation or a later one:
    `vantage_outline scopes` lists the programs and the workspace of each.
    Ask only when none of these says.
 2. **Read its card.** `vantage_outline program/<scope>` is one bounded
-   card: the outcome, the roadmap by horizon, what is late, what waits on
-   people, and the agents at work (`guide#running-a-program`). Read a part
+   card, where `<scope>` is the scope's whole id as `scopes` lists it,
+   kind and all (`program/program:shop`): the outcome, the roadmap by
+   horizon, what is late, what waits on people, and the agents at work (`guide#running-a-program`). Read a part
    (`program/<scope>#roadmap`) only when the card says it holds more.
 3. **Carry their instructions.** A tempo, a model, or a limit they give
    for this conversation shapes how you act. One that should outlive it
@@ -56,11 +57,14 @@ On every run of the skill, the first in a conversation or a later one:
 Every later turn starts with `vantage_read program/<scope>#since`: what
 changed since you last looked, by item. It moves only your own bookmark.
 
-**Run again.** A run of the skill in a conversation already at work,
-or in a new one for a program already at work, is a catch-up: do
-section 7 before anything else the person said with it. With no words,
-the catch-up is the whole turn. Both take the same path, so a long
-conversation can give way to a new one and nothing is lost.
+**Every run catches up first.** Each run of the skill, the first in a
+conversation or a later one, starts with section 7, before anything
+else the person said with it. Never judge whether this one counts: a
+long conversation, one that built the work itself, and one with no runs
+on record all catch up the same way. With no words, the catch-up is the
+whole turn. On a program nothing has touched, it finds nothing and says
+so in a line. So a long conversation can give way to a new one and
+nothing is lost.
 
 ## 2. Listen
 
@@ -224,9 +228,10 @@ news touches, and reports. It hands out no new goal.
    person, a task, or another item: through the session that held it,
    or by delegating its item to the same template again (section 4).
    An item held for a stopped run's agent is that run's to wake, not a
-   run at work. Never open a worker on an item a run at work holds, or
-   on one that waits: the hub
-   wakes the session that held it when the wait ends, and a second
+   run at work. So is an item left in a working state that nobody
+   holds: wake the session that held it, and when none is left, open a
+   worker on it (section 4). Never open a worker on an item a run at
+   work holds, or on one that waits: the hub wakes the session that held it when the wait ends, and a second
    worker beside it collides with it. A run still at work, or one
    waiting, needs nothing from you.
 4. **Close what finished.** A session whose run finished, whose item is
@@ -236,9 +241,21 @@ news touches, and reports. It hands out no new goal.
    empty: **Running** (each run, its item as a link, and what it does
    now), **Closed** (what finished and was closed), **Roadmap** (what
    moved, and records that changed), and **Waiting on you** (each ask,
-   approval, or task as its link, with one line on what it unblocks).
+   approval, or task as its link, then in a few words what it asks and
+   the pick it carries, and what it unblocks; never only that a
+   question waits).
    Every item, record, and run is its link with its title, each time
-   it is named, records too. Times are in the person's own time zone.
+   it is named, records too, in the one message. Never a bare key, not
+   even a second time in a line: say "it", or give the link again.
+   Times are in the person's own time zone. Its lines read like these:
+
+   ```markdown
+   **Running**
+   - [BK-7 (Show the order total)](<link>): [run-a1](<link>) builds it. I told it about [BOOK-14 (Totals include tax)](<link>).
+
+   **Waiting on you**
+   - [BK-9 (Cancel a booking)](<link>): refund in full, or keep a fee? The pick is a full refund. Your answer wakes its run.
+   ```
 
 What the catch-up finds broken is an item for a worker, filed in the
 kind that fits (section 2). The catch-up never fixes it itself.

@@ -38,6 +38,8 @@ export function scaleFor(data: RoadmapData): Scale {
 export interface TimelineHost {
   readonly data: RoadmapData;
   readonly scale: Scale;
+  /** Where the track was scrolled, for a newer copy of the same timeline; none opens it on today. */
+  readonly at?: number;
   item(key: string): void;
   /** Opens an outcome as its path. */
   open(key: string): void;
@@ -154,7 +156,7 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
   wrap.append(grid, nav);
   // Open on today, a little in from the left, so the recent past and what comes next both show.
   requestAnimationFrame(() => {
-    scroller.scrollLeft = Math.max(0, x(today) - scroller.clientWidth / 4);
+    scroller.scrollLeft = host.at ?? Math.max(0, x(today) - scroller.clientWidth / 4);
     drawWaits(grid, lanes);
   });
   return wrap;

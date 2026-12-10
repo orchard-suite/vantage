@@ -121,9 +121,11 @@ export class Reader {
     }
     const key = `${view.id}\n${this.beside}\n${doc.html}`;
     if (key !== this.html) {
+      // A newer copy of the page the reader is on keeps their place; another page opens at its top.
+      const top = this.html?.startsWith(`${view.id}\n${this.beside}\n`) ? this.scroll.scrollTop : 0;
       this.html = key;
       this.render(view, base && !this.beside ? base : undefined);
-      this.scroll.scrollTop = 0;
+      this.scroll.scrollTop = top;
     }
     this.fill();
     this.measure();

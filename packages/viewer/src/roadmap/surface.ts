@@ -56,6 +56,8 @@ export class RoadmapSurface {
   private readonly shelves = new Set<string>();
   private reading = 0;
   private openKey: string | undefined;
+  /** What the last draw showed: a draw of the same thing is a newer copy, and keeps the reader's place. */
+  private drawnAs: string | undefined;
 
   constructor(
     private readonly source: RoadmapSource,
@@ -110,18 +112,20 @@ export class RoadmapSurface {
     if (!data) return;
     const timeline = this.opts.look === 'timeline' && this.outcome === undefined;
     if (timeline) this.scale ??= scaleFor(data);
-    const keep = { left: this.body.scrollLeft, top: this.body.scrollTop };
+    const as = `${this.outcome}\n${this.opened}\n${this.scale}`;
+    const keep = as === this.drawnAs || !timeline ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
+    this.drawnAs = as;
     const item = (k: string): void => this.item(k);
     const content =
       this.opts.look === 'lanes'
         ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
         : timeline
-          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
+          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.opts.look === 'timeline' ? { back: () => this.follow(undefined) } : {}) });
     // An opened place keeps its way back to every place above its outcomes.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
     this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), content);
-    if (!timeline) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
+    if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.item(this.openKey);
   }
 
@@ -188,8 +192,10 @@ export class RoadmapSurface {
   private item(key: string): void {
     const i = this.data?.items.find((x) => x.key === key);
     if (!i || !this.data) return this.closeSheet();
+    const top = this.openKey === key && !this.sheet.hidden ? this.sheet.scrollTop : 0;
     this.openKey = key;
     fillSheet(this.sheet, i, this.data, () => this.closeSheet(), this.movesOf(i));
+    this.sheet.scrollTop = top;
   }
 
   /** For a person who writes the workspace: up and down among the open items of its lane, and to another horizon. */

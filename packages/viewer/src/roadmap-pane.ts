@@ -43,7 +43,8 @@ export class RoadmapPane {
       this.surfaces.set(view.id, s);
     }
     this.current = s;
-    this.el.replaceChildren(s.el);
+    // The surface on show stays put: taken out and put back, it would lose the reader's scroll.
+    if (this.el.firstElementChild !== s.el || this.el.childElementCount !== 1) this.el.replaceChildren(s.el);
     void s.load();
   }
 

@@ -218,7 +218,6 @@ export class App {
   /** Swaps in a newer bundle and keeps the view, the zoom, the reader's changes, the camera, and the selected box. */
   update(bundle: Bundle): void {
     const id = this.current?.id;
-    const focused = this.hl.focusedId;
     this.bundle = bundle;
     this.shaper.setBundle(bundle);
     this.header.setStatus(drawingNote(bundle));
@@ -226,7 +225,6 @@ export class App {
     this.buildPicker();
     this.show(bundle.views.find((v) => v.id === id) ?? firstView(bundle.views), this.zoom, true);
     this.overview.follow(parseRoute(location.hash).view === undefined);
-    if (focused && this.drawn?.boxes.some((b) => b.id === focused)) this.select(focused, false);
   }
 
   get context(): ViewerContext {
@@ -318,15 +316,17 @@ export class App {
     this.overview.follow(route.view === undefined);
   }
 
+  /** Puts a view on the stage. `keepCamera` is a newer copy of the one shown: its open box, the box's scroll, and the walkthrough's step stay. */
   private show(view: BundleView | undefined, zoom: string | undefined, keepCamera = false): void {
     if (!view) return;
     const prev = this.drawn;
+    const keep = keepCamera ? { box: this.hl.focusedId, top: this.panel.scrollTop } : undefined;
     const base = baseOf(this.bundle, view);
     this.current = view;
     this.base = base;
     this.zoom = zoom !== undefined && this.shaper.canOpen(base, zoom) ? zoom : undefined;
-    this.hidePanel();
-    this.walk.index = 0;
+    if (!keep) this.hidePanel();
+    this.walk.index = keep ? Math.min(this.walk.index, Math.max(0, (view.steps?.length ?? 1) - 1)) : 0;
     // The story card takes its room before the camera frames the picture.
     if (view.kind === 'walkthrough') this.stepper.attach(undefined);
     // The picture on hand goes up now; one still to lay out morphs in when it is ready.
@@ -344,6 +344,8 @@ export class App {
     this.side.picker.setActive(view.id);
     this.detail.attach(this.zoom ? undefined : base, this.shaper.depth(base));
     this.presenter.update();
+    if (keep?.box && this.drawn?.boxes.some((b) => b.id === keep.box)) this.select(keep.box, false, keep.top);
+    else if (keep) this.hidePanel();
     this.onContext?.(this.context);
     if (ready) this.shaper.prefetch(base, ready, this.zoom);
     else void this.redraw(keepCamera ? undefined : 'open');
@@ -452,7 +454,7 @@ export class App {
       if (hold === 'open') this.panzoom.open(firstStepRect(this.drawn));
       this.stepper.retarget(next);
     }
-    if (focused && next.boxes.some((b) => b.id === focused)) this.select(focused, false);
+    if (focused && next.boxes.some((b) => b.id === focused)) this.select(focused, false, this.panel.scrollTop);
     else this.hidePanel();
     this.shaper.prefetch(base, pic, zoom);
   }
@@ -492,7 +494,7 @@ export class App {
     this.updateInsets();
   }
 
-  private select(id: string | undefined, pushHash = true): void {
+  private select(id: string | undefined, pushHash = true, top = 0): void {
     const view = this.drawn;
     this.hl.focus(id);
     this.reader.mark(id);
@@ -514,7 +516,7 @@ export class App {
       reshape: b.id !== this.zoom && this.shaper.canOpen(this.base, b.id) ? { toggle: () => this.toggle(b), zoom: () => this.zoomInto(b.id) } : undefined,
       close: () => this.select(undefined),
     });
-    this.panel.scrollTop = 0;
+    this.panel.scrollTop = top;
     this.sheet.shown();
     this.updateInsets();
     // Keep the box in sight beside the side sheet, or above the bottom sheet on a phone.

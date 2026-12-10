@@ -5057,7 +5057,8 @@ never fires a run (ORC-4007):
   save.
 - `{"on": "turns"}`, for a personal job only: a person's finished turns
   (guide#the-journal-job) fire their run once their conversations have
-  been still for 5 minutes, once for each burst. It runs only while the
+  been still for 5 minutes, once for each burst, and never later than 30
+  minutes after the oldest waiting turn arrived. It runs only while the
   person lets background runs write their journal. Its trigger names
   `waiting`, how many turns wait.
 - `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
@@ -5733,7 +5734,8 @@ sends a turn the person started when it ends, with the person's prompt
 and the agent's own messages, never tool output. The agent never writes
 the journal in the turn itself. Install it on `{"on": "turns"}`: it fires
 once a person's conversations have been still for 5 minutes, once for
-each burst of turns. It acts as its person, through its own agent
+each burst of turns, and never later than 30 minutes after the oldest
+waiting turn arrived, so busy agents never hold it off. It acts as its person, through its own agent
 identity, so a day's versions name the job. Its person turns on
 background writers for their journal (guide#journal); while that is
 off it does not run.

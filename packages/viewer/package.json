@@ -20,5 +20,8 @@
     "@vantage/layout": "workspace:*",
     "@vantage/model": "workspace:*",
     "@vantage/render": "workspace:*"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4"
   }
 }
