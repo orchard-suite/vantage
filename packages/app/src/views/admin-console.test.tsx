@@ -6,7 +6,7 @@ import type { FlowsModel } from '../../../hub/src/web/admin-flows.ts';
 import type { WsRow } from '../../../hub/src/web/admin-view.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { AdminFlows, AdminHub, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
+import { AdminFlows, AdminHub, AdminWorkspaces } from './admin-console.tsx';
 
 withDom();
 withWire();
@@ -55,16 +55,6 @@ describe('admin Workspaces', () => {
     expect(texts(c, '.tally')).toEqual(['1', '0', '1']);
     expect(c.querySelector('.found a')?.getAttribute('href')).toBe('/w/harbor/port-map');
     expect((c.querySelector('#adm-q') as HTMLInputElement).value).toBe('map');
-  });
-});
-
-describe('admin People', () => {
-  test('ranks everyone, each a link to their page with their rights', () => {
-    const m: ViewOf<'admin-people'> = { kind: 'admin-people', active: 1, granted: true, rows: [{ id: 'u1', name: 'Ada', email: 'user@example.com', pills: [{ text: 'Admin', tone: 'info' }], disk: disk.bar, bytes: '10 KB', owns: 1, diagrams: 2, made: 3, alsoOpens: 0 }] };
-    const c = drawIn(<AdminPeople view={m} />).container;
-    expect(c.querySelector('.a-row')?.getAttribute('href')).toBe('/admin/people/u1');
-    expect(texts(c, '.l-marks .pill.info')).toEqual(['Admin']);
-    expect(c.querySelector('.phead .psub')?.textContent).toContain('Only admins and the people you let make team workspaces');
   });
 });
 

@@ -17,7 +17,7 @@ describe('settings', () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
-    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin/people', '/admin/workspaces', '/admin/organization', '/admin/money', '/admin/flows', '/admin/settings']) {
+    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin/people-and-agents', '/admin/workspaces', '/admin/organization', '/admin/money', '/admin/flows', '/admin/settings']) {
       const r = await page(t, path, { ...me.headers, [PAGE_HEADER]: '1' });
       expect(r.status, path).toBe(200);
       if (r.html.startsWith('{')) {

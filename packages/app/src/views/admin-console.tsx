@@ -134,17 +134,6 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
   );
 }
 
-export function AdminPeople({ view: m }: { readonly view: ViewOf<'admin-people'> }) {
-  return (
-    <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'users' }} title="People" sub={[`${m.active} ${m.active === 1 ? 'person' : 'people'}`, m.granted ? 'Only admins and the people you let make team workspaces' : 'Anyone signed in may make team workspaces']} />
-      <AdmSec id="s-people" title="Everyone who signed in" count={m.rows.length} note="Owns counts their workspaces, Diagrams what those hold, Made what they made anywhere. Also opens counts other people's workspaces a grant lets them into.">
-        <PeopleList rows={m.rows} />
-      </AdmSec>
-    </div>
-  );
-}
-
 export function AdminFlows({ view: m }: { readonly view: ViewOf<'admin-flows'> }) {
   return (
     <div className="adm">

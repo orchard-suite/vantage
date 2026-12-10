@@ -1369,9 +1369,18 @@ export interface IndexTarget {
     apart, each with its bytes, including its work items and their
     files. Its search (`?q=`) finds workspaces, people, and diagrams by
     name; `/admin?q=` redirects there.
-  - People (`/admin/people`): every person with what they own on disk,
-    the diagrams they own and made, and the other workspaces they can
-    open.
+  - People and agents (`/admin/people-and-agents`, VAN-5048 point 4;
+    `/admin/people` redirects there). Three tabs. People: everyone,
+    signed in or named and not yet in, with their roles, the other
+    addresses they are known by, their teams, their deputy, and whether
+    the runtime has their grant; each opens their own page
+    (`/admin/people/:id`) with what they own on disk. Agents: every agent
+    that is not disconnected, with its person, its tokens, what it may do
+    alone and the routines on it, and when it last called the hub; one
+    named only by its app's id is flagged and listed first. An admin
+    renames an agent (`PATCH /api/v1/agents/:agent`) and revokes a token
+    or a delegation in place. Teams: make a team, and add or remove its
+    members; a team mirrored from a sign-in group keeps its members there.
   - Connectors and publications (`/admin/flows`): every connector coming
     in and publication going out (approve or stop each).
   - Health (`/admin/health`, VAN-5048 point 4): why the hub is slow or

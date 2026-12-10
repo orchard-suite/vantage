@@ -9,7 +9,7 @@ import { createToken, listTokens, publicToken, revokeToken } from '../auth/token
 import { mayCreateTeamWorkspace, memberWorkspaces, readsEstate, requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
-import { agentLabel, createAgent, listAgents, revokeAgent } from '../auth/agents.ts';
+import { agentLabel, createAgent, listAgents, renameAgent, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
 import type { Principal, TokenScope } from '../auth/principal.ts';
 import { areaOf } from '../areas/area.ts';
@@ -141,6 +141,16 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/agents', async (c) => {
     const p = principal(c);
     return c.json({ agents: (await listAgents(ctx.db, p.userId)).map((a) => ({ id: a.id, name: a.name, label: agentLabel(a), client: a.client, host: a.host, createdAt: a.created_at, lastUsedAt: a.last_used_at })) });
+  });
+
+  reg.add({ method: 'patch', path: '/agents/:agent', summary: 'Rename an agent, so people read a name and not an app id; its person or an admin', tag: 'tokens', params: ['agent'], body: { name: 'the name people read' }, responses: { '200': '{ id, name, label }' } });
+  app.patch('/agents/:agent', async (c) => {
+    const p = principal(c);
+    const input = await body(c, z.object({ name: z.string().trim().min(1).max(120) }));
+    const a = await renameAgent(ctx.db, p.orgId, c.req.param('agent'), input.name, p.admin ? null : p.userId);
+    if (!a) throw notFound('agent');
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'agent.rename', surface: p.surface, target: `agent:${a.id}`, details: { name: a.name } });
+    return c.json({ id: a.id, name: a.name, label: agentLabel(a) });
   });
 
   reg.add({ method: 'delete', path: '/agents/:agent', summary: 'Disconnect an agent: its tokens and grants end now, and it must sign in again', tag: 'tokens', params: ['agent'], responses: { '204': 'disconnected' } });

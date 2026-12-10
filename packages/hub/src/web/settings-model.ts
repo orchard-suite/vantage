@@ -23,7 +23,7 @@ export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu'>, st
 
 /** The Hub's rooms, each a page an admin opens from the Control room's boxes. */
 export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, string])[] = [
-  ['people', 'People', 'users', '/admin/people'],
+  ['people', 'People and agents', 'users', '/admin/people-and-agents'],
   ['workspaces', 'Workspaces', 'spaces', '/admin/workspaces'],
   ['organization', 'Organization', 'org', '/admin/organization'],
   ['writing', 'Writing', 'pen', '/admin/writing'],

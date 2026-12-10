@@ -105,19 +105,6 @@ export function adminWorkspacesModel(fp: Footprint, search: { readonly query: st
   };
 }
 
-/** People at /admin/people: everyone who signed in, by what they own. */
-export interface AdminPeopleModel {
-  readonly active: number;
-  /** Only admins and the people they let make team workspaces. */
-  readonly granted: boolean;
-  readonly rows: readonly PersonRow[];
-}
-
-export function adminPeopleModel(fp: Footprint, policy: Pick<AdminPolicy, 'TEAM_WORKSPACES'>): AdminPeopleModel {
-  const granted = policy.TEAM_WORKSPACES === 'granted';
-  return { active: fp.people.filter((p) => !p.disabled).length, granted, rows: personRows(fp.people, granted) };
-}
-
 /** What needs an admin now about what flows in and out: approvals and runs that failed; empty when nothing does. */
 export function flowAttention(policy: Pick<AdminPolicy, 'CONNECTOR_APPROVAL' | 'PUBLICATION_APPROVAL'>, connectors: readonly AdminConnector[], publications: readonly AdminPublication[]): string[] {
   const waitIn = policy.CONNECTOR_APPROVAL ? connectors.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0;

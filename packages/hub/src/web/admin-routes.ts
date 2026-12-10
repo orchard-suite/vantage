@@ -1,6 +1,6 @@
 /**
  * The admin console's pages, mounted at /admin, for org admins only, each
- * a room the Control room's boxes open (hub-map.ts): People and one person,
+ * a room the Control room's boxes open (hub-map.ts): People and agents and one person,
  * Workspaces (or a search) and one workspace, Organization, Writing,
  * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and publications, Changes, and Hub
  * settings. Each answers its model for the app to draw.
@@ -15,7 +15,10 @@ import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminRevisions, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
-import { adminFlowsModel, adminHubModel, adminPeopleModel, adminWorkspacesModel } from './admin.ts';
+import { adminFlowsModel, adminHubModel, adminWorkspacesModel } from './admin.ts';
+import { peopleFacts } from './people-data.ts';
+import { peopleModel } from './people-room.ts';
+import { PEOPLE_ROOM, PEOPLE_SHOWS, PEOPLE_TABS } from './people-paths.ts';
 import { HUB } from './hub-routes.ts';
 import { adminSpendModel } from './admin-spend.ts';
 import { moneyFacts } from './money-data.ts';
@@ -90,9 +93,16 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'workspaces', 'Workspaces', { kind: 'admin-workspaces', ...adminWorkspacesModel(footprint, q ? { query: q, found: found ?? [] } : undefined) });
   });
 
-  app.get('/people', async (c) => {
+  // People and agents (VAN-5048 point 4): who is in, their roles, every agent, and the teams; the People page's address opens it.
+  app.get('/people-and-agents', async (c) => {
     const p = admin(c);
-    return sendAdmin(ctx, c, p, 'people', 'People', { kind: 'admin-people', ...adminPeopleModel(await adminFootprint(ctx.dbRead, p.orgId), ctx.config) });
+    const tab = PEOPLE_TABS.find((t) => t === c.req.query('tab')) ?? 'people';
+    const show = PEOPLE_SHOWS.find((s) => s === c.req.query('show')) ?? 'all';
+    return sendAdmin(ctx, c, p, 'people', 'People and agents', { kind: 'admin-people', ...peopleModel(await peopleFacts(ctx.dbRead, p.orgId), { tab, show }) });
+  });
+  app.get('/people', (c) => {
+    admin(c);
+    return c.redirect(PEOPLE_ROOM, 301);
   });
 
   app.get('/flows', async (c) => {
