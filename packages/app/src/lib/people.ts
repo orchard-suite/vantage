@@ -42,3 +42,8 @@ export function initials(name: string): string {
   const letters = (words.length > 1 ? [words[0]!, words[1]!] : [name]).map((w) => w[0] ?? '');
   return (words.length > 1 ? letters.join('') : name.slice(0, 2)).toUpperCase();
 }
+
+/** Every person the organization names, by address, sorted by name: the choices a picker offers. */
+export function everyone(): readonly { readonly address: string; readonly name: string }[] {
+  return [...known].map(([address, name]) => ({ address, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
