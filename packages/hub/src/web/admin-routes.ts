@@ -2,7 +2,7 @@
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a room the Control room's boxes open (hub-map.ts): People and one person,
  * Workspaces (or a search) and one workspace, Access, Governance, Writing, Model
- * use, Agent spend, Jobs, Sprout, Sprout's tools, Load, Connectors and publications, and Hub
+ * use, Agent spend, Jobs, Sprout, Sprout's tools, Load, Connectors and publications, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
 import { Hono, type Context } from 'hono';
@@ -30,6 +30,7 @@ import { monthKey, monthStart, parseMonth } from '../day.ts';
 import { adminWorkspaceModel } from './admin-workspace.ts';
 import { adminPersonModel } from './admin-person.ts';
 import { adminRevisionsModel } from './admin-revisions.ts';
+import { changesFilter, changesModel } from './changes.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { deploymentsBySource } from './admin-work.ts';
 import { kindsIn } from '../tracking/kinds.ts';
@@ -185,6 +186,11 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
     const revisions = ctx.ai || sproutConfigured(ctx.config) ? await adminRevisions(ctx.db, ctx.config, p.orgId, c.req.query('month'), footprint.people) : undefined;
     return sendAdmin(ctx, c, p, 'revisions', 'Model use', { kind: 'admin-revisions', ...adminRevisionsModel(revisions) });
+  });
+
+  app.get('/changes', async (c) => {
+    const p = admin(c);
+    return sendAdmin(ctx, c, p, 'changes', 'Changes', { kind: 'admin-changes', ...(await changesModel(ctx, p.orgId, changesFilter((n) => c.req.query(n)))) });
   });
 
   return app;

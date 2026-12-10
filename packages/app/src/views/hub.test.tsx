@@ -25,7 +25,7 @@ const view = (o: Partial<ViewOf<'hub'>> = {}): ViewOf<'hub'> => ({
   ],
   wires: [{ from: 'connectors', to: 'workers', weight: 4, says: '4 changes read in today' }],
   needs: [{ id: 'connectors', result: 'Each failed connector opens', tone: 'bad', title: '1 connector has failed', detail: 'Shop board stopped.', act: { label: 'Connectors and publications', href: '/admin/flows' } }],
-  changes: [{ at: '2026-12-10T19:00:00.000Z', when: '1h ago', who: 'user@example.com', what: 'archived', target: 'Harbor', undo: { label: 'Restore it', url: '/api/v1/admin/workspaces/harbor/restore' } }],
+  changes: [{ at: '2026-12-10T19:00:00.000Z', when: '1h ago', who: 'user@example.com', what: 'archived', target: 'Harbor', undo: { label: 'Restore it', method: 'POST', url: '/api/v1/admin/workspaces/harbor/restore', puts: 'Harbor comes back as it was.' } }],
   apart: 'Apart: 3 acts by connectors, jobs, and the hub this week.',
   acts: true,
   head: [{ label: 'Hub settings', href: '/admin/settings' }],

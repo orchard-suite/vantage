@@ -36,7 +36,7 @@ describe('the Control room (VAN-5048)', () => {
     const m = (await pageModel(t, '/hub', admin.headers, 'hub')).view;
     const archived = m.changes.find((c) => c.what === 'archived');
     expect(archived?.target).toBe('Harbor');
-    expect(archived?.undo).toEqual({ label: 'Restore it', url: `/api/v1/admin/workspaces/${slug}/restore` });
+    expect(archived?.undo).toEqual({ label: 'Restore it', method: 'POST', url: `/api/v1/admin/workspaces/${slug}/restore`, puts: 'Harbor comes back as it was: its members, grants, and settings, with any purge called off.' });
     expect(m.acts).toBe(true);
   });
 

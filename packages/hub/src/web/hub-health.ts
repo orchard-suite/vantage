@@ -61,30 +61,6 @@ export async function health(db: Db): Promise<Health> {
 }
 
 /** The audit acts an admin answers for: access, people, policy, limits, and workspaces coming and going. */
-/** What each admin act reads as in a sentence. */
-export const ADMIN_ACT_WORDS: Readonly<Record<(typeof ADMIN_ACTS)[number], string>> = {
-  'grant.set': 'changed who can open',
-  'grant.remove': 'took away access to',
-  'team.create': 'made the team',
-  'team.member.add': 'added someone to',
-  'team.member.remove': 'took someone out of',
-  'user.update': 'changed the rights of',
-  'policy.change': 'changed the ruling policy of',
-  'ai.limits.set': 'set the model limits',
-  'ai.limits.user.set': 'set the model limits of',
-  'ai.limits.user.clear': 'put back the default limits of',
-  'favorites.organization': 'changed the pinned spaces',
-  'workspace.archive': 'archived',
-  'workspace.disable': 'deleted',
-  'workspace.restore': 'restored',
-  'workspace.purge': 'purged',
-  'connection.approve': 'approved',
-  'standard.settings': 'changed the standard settings',
-  'scopes.write': 'changed the tree of areas',
-  'secret.put': 'set a secret',
-  'secret.delete': 'removed a secret',
-};
-
 export const ADMIN_ACTS = ['grant.set', 'grant.remove', 'team.create', 'team.member.add', 'team.member.remove', 'user.update', 'policy.change', 'ai.limits.set', 'ai.limits.user.set', 'ai.limits.user.clear', 'favorites.organization', 'workspace.archive', 'workspace.disable', 'workspace.restore', 'workspace.purge', 'connection.approve', 'standard.settings', 'scopes.write', 'secret.put', 'secret.delete'] as const;
 
 /** Every day of the window, oldest first, with the acts on work items that day by people, agents, and tokens (a quiet day counts zero); the other kinds as totals; and where the log starts. */

@@ -3,7 +3,8 @@
  * map's boxes in three columns over a layer of wires, the band of who runs
  * it under a dashed rule, a drawer that stays in view beside the map, and
  * Needs an admin beside Changed by people. On a phone the columns stack,
- * the wires go, and the drawer opens under its box.
+ * the wires go, and the drawer opens under its box. The Changes room
+ * (`cg-`) shares its sections: filters, then people beside machines.
  */
 export const HUB_CSS = `
 .hb-page{display:flex;flex-direction:column;width:100%;max-width:1480px;margin:0 auto;padding:8px 0 64px}
@@ -72,9 +73,23 @@ export const HUB_CSS = `
 .hb-trail li{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);font-size:var(--fs-m)}
 .hb-trail time{font:400 var(--fs-xs)/1.4 var(--mono);color:var(--faint)}
 .hb-trail li.hb-apart{display:block;padding-top:10px;font-size:var(--fs-s);color:var(--muted)}
+.cg-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px;margin:18px 0 26px}
+.cg-pick{display:grid;gap:4px;font-size:var(--fs-xs);color:var(--muted)}
+.cg-pick .field{min-width:170px}
+.cg-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:44px}
+.cg-cols h2{margin:0 0 4px;font:400 var(--fs-3xl)/1.1 var(--display);color:var(--ink)}
+.cg-day h3{margin:18px 0 2px;font:var(--w-medium) var(--fs-xs)/1.4 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--muted)}
+.cg-list{list-style:none;margin:0;padding:0}
+.cg-list li{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:var(--fs-m);overflow-wrap:anywhere}
+.cg-list time{font:400 var(--fs-xs)/1.4 var(--mono);color:var(--faint)}
+.cg-list small{font-size:var(--fs-s);color:var(--muted)}
+.cg-list li.bad small{color:var(--bad-ink)}
+.cg-none{margin:12px 0;font-size:var(--fs-m);color:var(--muted)}
 @media (max-width:1280px){.hb-room{grid-template-columns:1fr}.hb-drawer{position:static}}
-@media (max-width:900px){.hb-map{gap:0 28px}.hb-band{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-below{grid-template-columns:1fr}}
+@media (max-width:900px){.cg-cols{grid-template-columns:1fr}.hb-map{gap:0 28px}.hb-band{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-below{grid-template-columns:1fr}}
 @media (max-width:720px){
+.cg-list li{grid-template-columns:56px minmax(0,1fr);gap:4px 10px}
+.cg-list li>.cg-undo{grid-column:2;justify-self:start}
 .hb-map{grid-template-columns:1fr;gap:18px}
 .hb-band{grid-template-columns:1fr;margin-top:8px}
 .hb-head-rooms{margin-left:0}

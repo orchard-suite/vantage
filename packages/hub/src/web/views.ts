@@ -45,6 +45,7 @@ import type { Writing } from '../writing/settings.ts';
 import type { AdminGovernanceModel } from './admin-governance.ts';
 import type { AdminAccessModel } from './admin-access.ts';
 import type { AdminRevisionsModel } from './admin-revisions.ts';
+import type { ChangesModel } from './changes-shape.ts';
 import type { AdminSproutModel } from './admin-sprout.ts';
 import type { SproutRecordsView } from '../sprout/record-routes.ts';
 import type { RecordsView } from './records-page.ts';
@@ -112,6 +113,7 @@ export type View =
   | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
   | ({ readonly kind: 'admin-access' } & AdminAccessModel)
   | ({ readonly kind: 'admin-revisions' } & AdminRevisionsModel)
+  | ({ readonly kind: 'admin-changes' } & ChangesModel)
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)
   | ({ readonly kind: 'record' } & RecordView)

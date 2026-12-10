@@ -86,6 +86,7 @@ export const DECLARATIONS: Declarations = {
   'admin-workspace': page('admin'),
   'admin-spend': page('admin'),
   'admin-revisions': page('admin'),
+  'admin-changes': page('admin'),
   'admin-sprout': page('admin'),
   'admin-load': page('admin'),
   'admin-writing': page('admin'),

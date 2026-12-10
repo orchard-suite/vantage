@@ -1374,6 +1374,20 @@ export interface IndexTarget {
     open.
   - Connectors and publications (`/admin/flows`): every connector coming
     in and publication going out (approve or stop each).
+  - Changes (`/admin/changes`, VAN-5048 point 4): the organization's audit
+    log as sentences by day, people apart from machines. An act by a
+    person is one line: who, what, to what, and the agent or token they
+    acted through. What machines do (a connector reading in, a
+    publication sending, a worker's sweep, and any act from a worker or
+    the hub itself) folds into one line per source and hour, with how
+    many failed. Filters by who, kind of act, workspace, and day go to
+    the address; with no day it shows the last 7 days, 200 acts at most.
+    An act whose inverse still holds has Undo, which says what it puts
+    back before it runs: an archive or a delete while the workspace is
+    off restores it, a reorganization nobody undid moves back, and a
+    team member added or removed is taken out or put back. Only the
+    newest act on a thing offers one. The Control room's Changed by
+    people reads the same log and offers the same Undo.
   - Hub settings (`/admin/settings`): the organization's pins and the
     deployment's rules.
   - Agent spend (`/admin/spend`): what agent runs cost as each run

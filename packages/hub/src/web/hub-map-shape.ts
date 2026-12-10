@@ -1,8 +1,10 @@
 /**
  * The Control room's shape (VAN-5048): its boxes, columns, and the model the
- * page and the text address read. It imports nothing, so the app's bundle
- * reads it without the hub's server code.
+ * page and the text address read. It imports only shapes that import
+ * nothing, so the app's bundle reads it without the hub's server code.
  */
+import type { Undo } from './changes-shape.ts';
+
 export const BOX_IDS = ['connectors', 'agents', 'people', 'tokens', 'workers', 'door', 'index', 'database', 'files', 'jobs', 'notices', 'publications', 'sprout', 'organization', 'workspaces', 'records', 'budgets'] as const;
 export type BoxId = (typeof BOX_IDS)[number];
 
@@ -77,8 +79,8 @@ export interface Change {
   readonly who: string;
   readonly what: string;
   readonly target?: string;
-  /** Where an Undo posts, for an act that has an inverse. */
-  readonly undo?: { readonly label: string; readonly url: string };
+  /** The act that puts it back, for an act whose inverse holds. */
+  readonly undo?: Undo;
 }
 
 /** A headline's part: plain words, or a number that links to its box. */

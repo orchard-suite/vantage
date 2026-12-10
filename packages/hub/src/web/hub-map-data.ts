@@ -17,6 +17,7 @@ import { sproutConfigured } from '../sprout/credential.ts';
 import { acts } from '../models/agent-acts.ts';
 import { monthStart } from '../day.ts';
 import { actsByDay, ADMIN_ACTS, health, type Acts, type Health } from './hub-health.ts';
+import { MACHINE, peopleActs, type PersonAct } from './changes-data.ts';
 
 /** A connector whose last run failed. */
 export interface FailedConnector {
@@ -27,17 +28,6 @@ export interface FailedConnector {
   readonly slug: string;
   readonly at: string;
   readonly error: string | null;
-}
-
-/** One act a person did this week: who, by address; what, as the audit names it; and what it touched, by name. */
-export interface PersonAct {
-  readonly id: string;
-  readonly who: string;
-  readonly what: string;
-  readonly target: string;
-  readonly at: Date;
-  /** The workspace it archived or deleted, while it is still off, so the act can be undone by a restore. */
-  readonly restores?: string;
 }
 
 export interface HubFacts {
@@ -89,24 +79,9 @@ export async function hubFacts(ctx: AppContext, orgId: string, now = new Date())
     one(db.query('select count(*)::int as n from decision_registries where org_id = $1', [orgId])),
     one(db.query(`select count(*)::int as n from ${acts('$1')} a where a.type = 'ran' and not a.priced and a.at >= $2`, [orgId, monthStart(now)])),
     db.query<{ n: number }>('select (select count(*) from budgets where org_id = $1)::int + (select count(*) from outcome_budgets where org_id = $1)::int + (select count(*) from job_installs where org_id = $1 and budget is not null)::int as n', [orgId]),
-    db.query<PersonAct>('select id, who, what, target, at from audit where org_id = $1 and what = any($2::text[]) and at >= $3 order by at desc limit $4', [orgId, [...ADMIN_ACTS], week, CHANGES_SHOWN]),
-    one(db.query('select count(*)::int as n from audit where org_id = $1 and not (what = any($2::text[])) and at >= $3', [orgId, [...ADMIN_ACTS], week])),
+    peopleActs(db, orgId, { since: week, whats: ADMIN_ACTS, limit: CHANGES_SHOWN }),
+    one(db.query(`select count(*)::int as n from audit a where a.org_id = $1 and a.at >= $2 and ${MACHINE}`, [orgId, week])),
   ]);
-  // The audit keeps ids (`<user> via token <id>`, `workspace:<id>`); a person reads names.
-  const ids = (kind: string): string[] => changes.map((r) => new RegExp(`^${kind}:(.+)$`).exec(r.target)?.[1]).filter((x): x is string => !!x);
-  const [users, named] = await Promise.all([
-    db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[])', [[...changes.map((r) => r.who.split(' ')[0]!), ...ids('user')]]),
-    db.query<{ id: string; name: string; slug: string; off: boolean }>('select id, name, slug, disabled_at is not null as off from workspaces where id = any($1::text[])', [ids('workspace')]),
-  ]);
-  const user = new Map(users.map((u) => [u.id, u.label]));
-  const space = new Map(named.map((w) => [w.id, w]));
-  const byPeople = changes.map((r): PersonAct => {
-    const m = /^(workspace|user):(.+)$/.exec(r.target);
-    const w = m?.[1] === 'workspace' ? space.get(m[2]!) : undefined;
-    const target = w?.name ?? (m?.[1] === 'user' ? user.get(m[2]!) : undefined) ?? r.target;
-    const undoable = w?.off && (r.what === 'workspace.archive' || r.what === 'workspace.disable');
-    return { id: r.id, who: user.get(r.who.split(' ')[0]!) ?? r.who, what: r.what, target, at: r.at, ...(undoable ? { restores: w.slug } : {}) };
-  });
   const byKind: Record<string, number> = {};
   for (const c of conns) byKind[c.connector] = (byKind[c.connector] ?? 0) + 1;
   const live = conns.filter((c) => c.workspace_live);
@@ -136,6 +111,6 @@ export async function hubFacts(ctx: AppContext, orgId: string, now = new Date())
     registries,
     budgets: { set: budgetRows[0]?.n ?? 0, unpriced },
     governance: g,
-    changes: { people: byPeople, machines },
+    changes: { people: changes.acts, machines },
   };
 }

@@ -7,7 +7,7 @@
  * shows one number and a health dot, and opens a drawer that links to its
  * room. Agents read the same map at the text address `hub` (hub-text.ts).
  */
-import { ADMIN_ACT_WORDS } from './hub-health.ts';
+import { verbOf } from './change-words.ts';
 import { ADMIN_LINKS, type AdminPage } from './settings-model.ts';
 import type { HubFacts } from './hub-map-data.ts';
 import { bytes } from './admin-view.ts';
@@ -345,9 +345,9 @@ export function hubMapModel(f: HubFacts, acts: boolean): HubMapModel {
       at: a.at.toISOString(),
       when: when(a.at, now),
       who: a.who,
-      what: ADMIN_ACT_WORDS[a.what as keyof typeof ADMIN_ACT_WORDS] ?? a.what.replace(/\./g, ' '),
-      ...(/^(org|estate)?$/.test(a.target) ? {} : { target: a.target }),
-      ...(a.restores && acts ? { undo: { label: 'Restore it', url: `/api/v1/admin/workspaces/${encodeURIComponent(a.restores)}/restore` } } : {}),
+      what: verbOf(a.what),
+      ...(a.target ? { target: a.target } : {}),
+      ...(a.undo && acts ? { undo: a.undo } : {}),
     })),
     apart: c.machines ? `Apart: ${plural(c.machines, 'act')} by connectors, jobs, and the hub this week.` : 'No act by a machine this week.',
     acts,

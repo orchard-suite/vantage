@@ -198,7 +198,17 @@ function Changes({ m }: { readonly m: Hub }) {
   return (
     <section className="hb-below-s" aria-labelledby="hb-changes">
       <h2 id="hb-changes">Changed by people</h2>
-      <p className="hb-sub">This week. What machines did is kept apart.</p>
+      <p className="hb-sub">
+        This week. What machines did is kept apart.
+        {m.acts ? (
+          <>
+            {' '}
+            <a className="link" href="/admin/changes">
+              Every change
+            </a>
+          </>
+        ) : null}
+      </p>
       <ul className="hb-trail">
         {m.changes.map((c, i) => (
           <li key={i}>
@@ -207,7 +217,7 @@ function Changes({ m }: { readonly m: Hub }) {
               <b>{c.who}</b> {c.what}
               {c.target ? <> {c.target}</> : null}
             </span>
-            {c.undo ? <CallButton label={c.undo.label} method="POST" url={c.undo.url} confirm={`${c.undo.label}?`} /> : null}
+            {c.undo ? <CallButton label={c.undo.label} method={c.undo.method} url={c.undo.url} confirm={`${c.undo.puts}\n\n${c.undo.label}?`} /> : null}
           </li>
         ))}
         <li className="hb-apart">{m.apart}</li>
