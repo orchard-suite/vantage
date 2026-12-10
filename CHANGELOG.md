@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.100.0](https://github.com/orchard-suite/vantage/compare/v5.99.4...v5.100.0) (2026-12-10)
+
+### Features
+
+* **vantage:** sprout follows personas ([1aa3b45](https://github.com/orchard-suite/vantage/commit/1aa3b458fa7b308a8eb8286023f8cfae62286c3b))
+* **vantage:** pick and keep sprout personas ([ab634c1](https://github.com/orchard-suite/vantage/commit/ab634c16f5d155bd61b8be1b47fa52262a4af8cf))
+
+### Bug Fixes
+
+* **vantage:** share the quote link size limits ([95a66af](https://github.com/orchard-suite/vantage/commit/95a66af9618ae7694d8c575e41f553bd34554c4d))
+* **vantage:** port eleven t3 code fixes ([650a4c1](https://github.com/orchard-suite/vantage/commit/650a4c148fff5a7fa218567596771fe41db7b8f2))
+
 ## [5.99.4](https://github.com/orchard-suite/vantage/compare/v5.99.3...v5.99.4) (2026-12-10)
 
 ### Bug Fixes
