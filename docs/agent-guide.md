@@ -6678,7 +6678,7 @@ lane's counts and the keys that wait on the reader.
 
 The Map gives the timeline the whole frame: one thin bar above names
 it and switches its mode, and one thin bar below holds the navigator,
-Not dated, Gaps, and Layers. On the hub a person's map is Map on the rail, beside the Desk, at
+Not dated, Gaps, and Layers. On the hub a person's map is Programs on the rail, at
 `/map`; a space's is its Roadmap line in the Spaces panel, at
 `/w/<space>/map`, and a space's roadmap kinds leave its Boards for that
 line. Far out each lane is a place (`byPlace` in the answer), its top

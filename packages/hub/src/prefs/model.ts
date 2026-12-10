@@ -55,9 +55,9 @@ export const PREFS = {
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   // How My work lays out the reader's work: by when, by whose move, or by program (VAN-5044 point 4).
   'mine.lens': { schema: z.enum(MINE_LENSES), fallback: 'when' },
-  /** Desk and Floor in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */
-  'rail.desk': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
-  'rail.floor': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
+  /** Inbox and Agents in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */
+  'rail.inbox': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
+  'rail.agents': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   /** How a time reads: relative (3h ago), month and day, year first, or day first. */

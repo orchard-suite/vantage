@@ -46,7 +46,7 @@ async function scopeChain(ctx: AppContext, orgId: string, scope: string): Promis
 
 export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-  // Every page here lights the Floor on the rail.
+  // Every page here lights Agents on the rail.
   const place = { kind: 'runs' } as const;
   const who = (c: { get: (k: 'principal') => Principal | undefined }): Principal => {
     const p = c.get('principal');
@@ -67,7 +67,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     // The programs the reader's own spaces sit under or serve, the same tree the Spaces panel draws.
     const choices: FloorChoice[] = scopes.filter((s) => s.kind === 'program').sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ label: s.name, value: s.id }));
     const view = floorView({ runs, reader: p.userId, owner, scope, space, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}) });
-    return sendPage(ctx, c, { title: 'Floor', place, crumbs: [{ label: 'Floor' }], actions: [{ label: 'All agents', icon: 'users', href: '/agents' }], view: { kind: 'floor', ...view } });
+    return sendPage(ctx, c, { title: 'Agents', place, crumbs: [{ label: 'Agents' }], actions: [{ label: 'All agents', icon: 'users', href: '/agents' }], view: { kind: 'floor', ...view } });
   });
 
   app.get('/agents', async (c) => {
@@ -77,14 +77,14 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const asked = c.req.query('status') ?? '';
     const status = (['working', 'stopped', 'idle'] as const).find((s) => s === asked) ?? '';
     const owners = ownerChoices(cards, [], p.userId).map((o) => ({ label: o.label, value: o.value === 'me' ? p.userId : o.value }));
-    return sendPage(ctx, c, { title: 'Agents', place, crumbs: [{ label: 'Floor', href: '/floor' }, { label: 'Agents' }], view: { kind: 'agents', ...agentsView({ cards, owner, status: status as '' | AgentStatus, owners }) } });
+    return sendPage(ctx, c, { title: 'All agents', place, crumbs: [{ label: 'Agents', href: '/floor' }, { label: 'All agents' }], view: { kind: 'agents', ...agentsView({ cards, owner, status: status as '' | AgentStatus, owners }) } });
   });
 
   app.get('/agents/:id', async (c) => {
     const p = who(c);
     const w = await agentWhole(ctx, p, c.req.param('id'));
     const own = w.card.person.id === p.userId || p.admin;
-    return sendPage(ctx, c, { title: agentName(w.card), place, crumbs: [{ label: 'Floor', href: '/floor' }, { label: 'Agents', href: '/agents' }, { label: agentName(w.card) }], view: { kind: 'agent', ...agentView(w, p.userId, own) } });
+    return sendPage(ctx, c, { title: agentName(w.card), place, crumbs: [{ label: 'Agents', href: '/floor' }, { label: 'All agents', href: '/agents' }, { label: agentName(w.card) }], view: { kind: 'agent', ...agentView(w, p.userId, own) } });
   });
 
   app.get('/agents/:id/delegations/:n', async (c) => {
@@ -110,7 +110,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
       const chain = d.over.kind === 'scope' ? await scopeChain(ctx, p.orgId, d.over.id) : ws ? await chainOf(ctx.dbRead, p.orgId, ws.workspace_id) : ['estate' as Layer];
       input = { agent: w.card, existing: d, scopes: [], kinds: [], ruleLock: rule(chain), today: dayOf() };
     }
-    return sendPage(ctx, c, { title: `What ${agentName(w.card)} may do alone`, place, crumbs: [{ label: 'Floor', href: '/floor' }, { label: agentName(w.card), href: `/agents/${encodeURIComponent(w.card.id)}` }, { label: 'Working alone' }], view: { kind: 'delegation', ...delegationView(input) } });
+    return sendPage(ctx, c, { title: `What ${agentName(w.card)} may do alone`, place, crumbs: [{ label: 'Agents', href: '/floor' }, { label: agentName(w.card), href: `/agents/${encodeURIComponent(w.card.id)}` }, { label: 'Working alone' }], view: { kind: 'delegation', ...delegationView(input) } });
   });
 
   // A run's page; the old Runs addresses lead to the Floor with the same narrowing.
@@ -132,7 +132,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const links = await linksFor(ctx, p, [...whole.items.map((i) => i.key), ...whole.filed.map((x) => x.key), ...whole.events.map((e) => e.key), ...(whole.handout?.items ?? [])]);
     const name = agentName({ name: whole.agent ?? 'an agent', host: whole.machine });
     const view = runView({ whole, floor, agentId: row?.agent_id ?? null, links, place: row?.facts ?? null, reader: p.userId, ...(whole.next !== undefined ? { more: `/runs/${encodeURIComponent(id)}?after=${whole.next}` } : {}) });
-    return sendPage(ctx, c, { title: `Run ${whole.name}`, place, view: { kind: 'run', ...view }, crumbs: [{ label: 'Floor', href: '/floor' }, row?.agent_id ? { label: name, href: `/agents/${encodeURIComponent(row.agent_id)}` } : { label: name }, { label: 'Run' }], actions: [{ label: 'Copy link', icon: 'link', copy: `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}` }] });
+    return sendPage(ctx, c, { title: `Run ${whole.name}`, place, view: { kind: 'run', ...view }, crumbs: [{ label: 'Agents', href: '/floor' }, row?.agent_id ? { label: name, href: `/agents/${encodeURIComponent(row.agent_id)}` } : { label: name }, { label: 'Run' }], actions: [{ label: 'Copy link', icon: 'link', copy: `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}` }] });
   });
 
   return app;

@@ -6,7 +6,7 @@ import { wire, withWire } from '../testing/wire.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { DockStore, NEW_CHAT, dock as shared, todayOf } from './dock-store.ts';
-import { DockButton, SproutDock, SproutPill, goFull } from './dock.tsx';
+import { DockButton, SproutButton, SproutDock, goFull } from './dock.tsx';
 import { faceOf, SproutFace } from './sprout-face.tsx';
 
 withDom();
@@ -46,27 +46,28 @@ describe("Sprout's dock", () => {
     expect(c.querySelector('.sdock')).toBeNull();
   });
 
-  test('the pill names the thing the reader is on and opens the dock; the dock then takes its place', async () => {
+  test("Sprout's place in the rail opens the dock and shuts it, and on Sprout's own page is that page", async () => {
     const { store } = kept();
     wire(hubAnswers);
     const v = drawIn(
       <>
-        <SproutPill thing="Fix the dock lights" from={store} />
+        <SproutButton form="rail" at={false} from={store} />
         <SproutDock configured page={{ href: '/w/harbor/work/HAR-12', title: 'Fix the dock lights', decl: { things: [{ kind: 'item', title: 'Fix the dock lights', address: 'HAR-12' }], acts: ['go', 'mark'] } }} from={store} />
       </>,
     );
-    const pill = v.getByRole('button', { name: 'Ask Sprout about Fix the dock lights' });
-    expect(pill.textContent).toBe('Ask Sprout about Fix the dock lights');
-    await act(async () => void fireEvent.click(pill));
+    const button = v.getByRole('button', { name: 'Sprout' });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => void fireEvent.click(button));
     expect(store.get().open).toBe(true);
-    expect(v.queryByRole('button', { name: /^Ask Sprout/ })).toBeNull();
+    expect(button.getAttribute('aria-pressed')).toBe('true');
     const aside = v.getByRole('complementary', { name: 'Sprout' });
     // Before the first message of the day, the dock stands for today's conversation.
     expect(aside.querySelector('.sdock-title b')?.textContent).toBe('Today: chief of staff');
     expect(v.getByRole('textbox', { name: 'Message Sprout' })).toBeTruthy();
-    await act(async () => void fireEvent.click(v.getByRole('button', { name: 'Close Sprout' })));
+    await act(async () => void fireEvent.click(button));
     expect(store.get().open).toBe(false);
-    expect(v.getByRole('button', { name: 'Ask Sprout about Fix the dock lights' })).toBeTruthy();
+    const at = drawIn(<SproutButton form="tab" at from={store} />).container.querySelector('a[data-rail=sprout]');
+    expect([at?.getAttribute('href'), at?.getAttribute('aria-current')]).toEqual(['/sprout', 'page']);
   });
 
   test('goes full screen on the conversation it shows and comes back to the page it left, still on it', async () => {

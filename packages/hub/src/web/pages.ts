@@ -134,7 +134,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   /** The Inbox page: what asks the reader for something, with its count in the title and the badge. */
   const sendInbox = (c: Context<HubEnv>, desk: DeskModel): Promise<Response> | Response =>
-    sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'home' }, crumbs: [{ label: 'Inbox' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, desk.desk.counts.all);
+    sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, desk.desk.counts.all);
 
   app.get(INBOX, async (c) => {
     const p = c.get('principal');

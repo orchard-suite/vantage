@@ -16,7 +16,7 @@ import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
-import { SproutDock, SproutPill, type PageAt } from './frame/dock.tsx';
+import { SproutButton, SproutDock, type PageAt } from './frame/dock.tsx';
 import { useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
@@ -260,7 +260,7 @@ export function App() {
 
   const path = href.split(/[?#]/, 1)[0] ?? '';
   const here = railOf(place, model?.query !== undefined, path);
-  // Sprout's own page is the full-screen chat; the dock and the pill stand aside there.
+  // Sprout's own page is the full-screen chat; the dock stands aside there.
   const docks = !atSprout(path);
   const docked = useDock();
   const own = model ? crumbsOf(frame, model, open) : [];
@@ -275,11 +275,11 @@ export function App() {
   return (
     <>
       <div className={`shell${panelOpen ? ' panel-open' : ''}${panelOver ? ' panel-over' : ''}${docks && docked.open ? ' dock-open' : ''}`} {...prefAttrs(frame)} {...{ [SURFACE_LAUNCHER_KEYS_ATTRIBUTE]: creates ? '/[c' : '/[' }} aria-busy={loading || undefined}>
-        <Rail frame={frame} on={here} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} />
+        <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
           {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
-          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} creates={creates} settings={settings} panelOpen={shown} onPanel={togglePanel} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
@@ -297,16 +297,11 @@ export function App() {
               </PageBoundary>
             ) : null}
           </main>
-          {docks ? (
-            <div className="spill-row">
-              <SproutPill thing={shownLast?.label ?? model?.title} />
-            </div>
-          ) : null}
         </div>
         {docks ? <SproutDock configured={frame.sprout.configured} page={pageAt} /> : null}
         {docks ? <PageCite page={pageAt} /> : null}
       </div>
-      <TabBar on={here} inSpace={open !== undefined && !here} badges={frame.shell.badges} onPanel={togglePanel} onCreate={() => setCreate({})} />
+      <TabBar on={here} badges={frame.shell.badges} sprout={<SproutButton form="tab" at={!docks} />} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       <HoverCards />

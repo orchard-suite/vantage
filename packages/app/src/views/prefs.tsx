@@ -183,11 +183,11 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
       >
         <Pick s={s} name="spaces.open" label="Spaces panel" options={[['true', 'Open'], ['false', 'Folded']]} current={String(p['spaces.open'])} bool />
       </Row>
-      <Row label={<><Icon name="desk" size={14} />Desk in the rail</>} small="When badged shows it only while something waits on you." mark={<Mark m={m} s={s} name="rail.desk" />}>
-        <Pick s={s} name="rail.desk" label="Desk in the rail" options={BADGED} current={p['rail.desk']} />
+      <Row label={<><Icon name="inbox" size={14} />Inbox in the rail</>} small="When badged shows it only while something waits on you." mark={<Mark m={m} s={s} name="rail.inbox" />}>
+        <Pick s={s} name="rail.inbox" label="Inbox in the rail" options={BADGED} current={p['rail.inbox']} />
       </Row>
-      <Row label={<><Icon name="floor" size={14} />Floor in the rail</>} small="When badged shows it only while one of your agents is at work." mark={<Mark m={m} s={s} name="rail.floor" />}>
-        <Pick s={s} name="rail.floor" label="Floor in the rail" options={BADGED} current={p['rail.floor']} />
+      <Row label={<><Icon name="floor" size={14} />Agents in the rail</>} small="When badged shows it only while one of your agents is at work." mark={<Mark m={m} s={s} name="rail.agents" />}>
+        <Pick s={s} name="rail.agents" label="Agents in the rail" options={BADGED} current={p['rail.agents']} />
       </Row>
       <Row label={<><Icon name="book" size={14} />Library in the rail</>} mark={<Mark m={m} s={s} name="rail.library" />}>
         <Pick s={s} name="rail.library" label="Library in the rail" options={SHOW_HIDE} current={p['rail.library']} />

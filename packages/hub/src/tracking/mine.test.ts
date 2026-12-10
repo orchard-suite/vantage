@@ -90,7 +90,7 @@ describe('my work', () => {
     const stage = JSON.stringify((await pageModel(t, '/inbox?tab=answer&open=item:ADA-4', ada.headers, 'desk')).view.stage);
     expect(stage).toContain('"text":"Which cache?"');
     expect(stage).toContain('/api/v1/items/ADA-4/answer');
-    expect(page.place).toEqual({ kind: 'home' });
+    expect(page.place).toEqual({ kind: 'inbox' });
     expect(page.view).toMatchObject({ tab: 'needs', lane: 'answer' });
   });
 

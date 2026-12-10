@@ -123,7 +123,7 @@ function Working({ m }: { readonly m: DeskModel }) {
       <p className="df-sum">
         <span>{f.working.length ? `${f.working.length} at work` : 'Nobody at work'}</span>
         {spend ? <span className="df-spend">{spend}</span> : null}
-        <a className="link" href={RAIL.floor}>
+        <a className="link" href={RAIL.agents}>
           All runs
         </a>
       </p>

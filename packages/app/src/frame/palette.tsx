@@ -27,13 +27,16 @@ interface Command {
 }
 
 export const COMMANDS: readonly Command[] = [
-  { label: 'Go to your Desk', icon: 'desk', href: RAIL.desk },
-  { label: 'Go to the Floor', icon: 'floor', href: RAIL.floor },
+  { label: 'Go to Today', icon: 'home', href: RAIL.today },
+  { label: 'Go to the Inbox', icon: 'inbox', href: RAIL.inbox },
+  { label: 'Go to My work', icon: 'clock', href: RAIL.mine },
+  { label: 'Go to Programs', icon: 'road', href: RAIL.programs },
+  { label: 'Go to Agents', icon: 'floor', href: RAIL.agents },
   { label: 'Go to the Library', icon: 'book', href: RAIL.library },
   { label: 'Open my starred documents', icon: 'star', href: '/library?show=starred' },
   { label: 'Go to Settings', icon: 'gear', href: RAIL.settings },
-  { label: 'Open what waits for my answer', icon: 'check', href: '/?tab=answer' },
-  { label: 'Open mentions of me', icon: 'at', href: '/?tab=mentioned' },
+  { label: 'Open what waits for my answer', icon: 'check', href: '/inbox?tab=answer' },
+  { label: 'Open mentions of me', icon: 'at', href: '/inbox?tab=mentioned' },
   { label: 'Open what others shared with me', icon: 'users', href: '/library?show=shared' },
   { label: 'Open analytics across my spaces', icon: 'chart', href: '/analytics/~' },
   { label: 'Open the showcases of finished work', icon: 'book', href: '/showcases' },

@@ -91,9 +91,9 @@ describe('preferences the hub honors', () => {
   test('density, key hints, and the date form ride on the shell; a hidden rail place leaves the rail', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
-    const pick = (p: Awaited<ReturnType<typeof frameOf>>['shell']['prefs']) => [p['look.density'], p['keys.hints'], p['dates.form'], p['dates.clock'], p['rail.floor'], p['rail.library']];
+    const pick = (p: Awaited<ReturnType<typeof frameOf>>['shell']['prefs']) => [p['look.density'], p['keys.hints'], p['dates.form'], p['dates.clock'], p['rail.agents'], p['rail.library']];
     expect(pick((await frameOf(t, me.headers)).shell.prefs)).toEqual(['comfortable', true, 'relative', '12', 'show', 'show']);
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'look.density': 'compact', 'keys.hints': false, 'dates.form': 'year', 'dates.clock': '24', 'rail.floor': 'hide', 'rail.library': 'hide' }) });
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'look.density': 'compact', 'keys.hints': false, 'dates.form': 'year', 'dates.clock': '24', 'rail.agents': 'hide', 'rail.library': 'hide' }) });
     expect(pick((await frameOf(t, me.headers)).shell.prefs)).toEqual(['compact', false, 'year', '24', 'hide', 'hide']);
   });
 

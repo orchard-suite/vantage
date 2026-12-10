@@ -889,9 +889,11 @@ export interface IndexTarget {
   admin's or reader's wider reach opens a place a read names (a space, a
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
-- The hub's pages share one shell (VAN-5010, VAN-5017): a narrow rail with
-  Desk, Floor, Spaces, Library, and Search, and Settings and the person's
-  face at its foot; beside it the Spaces panel, a flat list: the
+- The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044): a narrow
+  rail with Today, Inbox, My work, Programs (`/map`), Agents (`/floor`),
+  Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
+  Sprout's working face while the dock is shut, and Settings and the
+  person's face at its foot; nothing floats over the content; beside it the Spaces panel, a flat list: the
   person's own space (with no star: it always sits first), Starred, then,
   under a rule and an All spaces heading (VAN-5034), one heading per scope that owns a
   space they see, the organization first and the rest A to Z, never
@@ -911,15 +913,18 @@ export interface IndexTarget {
   `/w/<slug>/goals`); its Records, its Standard, its Docs (one line to the space's
   documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
-  pages share. The panel folds from the rail or
+  pages share. The panel folds from its toggle at the top bar's start or
   with `[`, and the hub keeps that per person (the preferences below); at
   1100px and below it lays over the page. One place is current: a rail
-  place, or a row in the panel, never both. The top bar holds the
-  breadcrumb from the scope path (a key as a key chip), up to three page
-  actions, the search field that opens the palette, and "+ New" that opens
-  create (not on Settings). On a phone a bottom bar holds Desk, Floor, a
-  round Create, Spaces (the panel as a sheet), and Search, and the top bar
-  shows the parent and the page's name.
+  place, or a row in the panel, never both. The top bar holds the panel's
+  toggle, the breadcrumb from the scope path (a key as a key chip), up to
+  three page actions, the search field that opens the palette, and "+ New"
+  that opens create (not on Settings). On a narrow screen the breadcrumb
+  keeps only the page's name, with a way back to its parent, and the
+  search field is its icon. On a phone a bottom bar, the same on every
+  page, holds Today, Inbox, My work, Programs, Sprout, and More; More
+  opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
+  and New, and is lit on Agents, Library, and Settings.
 - The palette (Cmd K, `/`, or the search field): live results as the
   person types, a few each of spaces, items, records, documents, and
   people they may see, from `/api/v1/palette` (a key matches as it
@@ -1252,8 +1257,8 @@ export interface IndexTarget {
   Spaces you own (each space's settings), then Admin for org admins.
   `/settings` lists every page, and on a phone the nav gives way to it.
   - Preferences (`/settings/preferences`): the look (on the account), and
-    in the preference store density, the start page (Today, the Inbox, or a space), Desk, Floor, and
-    Library in the rail (Desk and Floor also "when badged") and Starred in
+    in the preference store density, the start page (Today, the Inbox, or a space), Inbox, Agents, and
+    Library in the rail (Inbox and Agents also "when badged") and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
     the device's, or a named one), the first day of a week, how names
     read in rows, and key hints; and the person's deputy. A person's own
@@ -1274,11 +1279,11 @@ export interface IndexTarget {
     either (`/api/v1/admin/prefs` refuses them), and only the person,
     signed in, sets or clears them (a token, which an agent may hold, is
     refused). The standing instructions ride on no page's frame.
-  - The rail's badges: Desk counts the asks that wait on the reader as the
-    Inbox counts them, never upkeep, and Floor the reader's agents at work now, both read
+  - The rail's badges: Inbox counts the asks that wait on the reader as the
+    Inbox counts them, never upkeep, and Agents the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
-    other systems hold, as last read, beside it; the Desk page hands in
-    the count it read, so nothing is read twice.
+    other systems hold, as last read, beside it; a page that read the
+    queue (Today, the Inbox) hands in the count it read, so nothing is read twice.
   - Notifications (`/settings/notifications`): each kind as one row with
     its channel: Desk and email, Desk only, or off. The `job` row says
     that email there is the opt in to email from the person's jobs.
@@ -1843,7 +1848,7 @@ export interface IndexTarget {
   more, is sent `/compact` by the hub then, so the next message reads it
   short; the chat shows that compaction as the hub's, never as a message
   of the person's. The rail has a Sprout place that opens
-  `/sprout`. Sprout's face, two leaves on a stem, is drawn for each state
+  the dock; the dock goes full screen to `/sprout`. Sprout's face, two leaves on a stem, is drawn for each state
   (resting, opened, turned to a thing handed over, working, done, failed)
   and moves once when its state changes. None of it shows while a diagram
   presents. An answer reads as formatted text
@@ -2792,7 +2797,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is every program the person belongs to, or under the space's scope,
   top outcomes first and every level once a lane opens. Finished work
   stays 90 days behind today. A person's map is their own: Map on the
-  rail beside the Desk (`/map`). A space's is its Roadmap line in the
+  rail as Programs (`/map`). A space's is its Roadmap line in the
   Spaces panel (`/w/<space>/map`), above its Boards, which its roadmap
   kinds leave. Far out a lane is a program, its top outcomes as bars; a
   lane opens to its outcomes, and an outcome to its path. Wait lines,

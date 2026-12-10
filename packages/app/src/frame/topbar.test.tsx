@@ -19,7 +19,7 @@ const frame = testFrame({
 
 const record = { title: 'HAR-3001 Only the feed leaves', crumbs: [{ label: 'Harbor', href: '/w/harbor' }, { label: 'HAR records', href: '/w/harbor/records?registry=HAR' }, { label: 'HAR-3001' }] };
 
-const draw = (settings = false) => drawIn(<TopBar list={crumbsOf(frame, record, 'harbor')} actions={[]} creates settings={settings} onPalette={() => undefined} onCreate={() => undefined} onAct={() => undefined} />, frame).container;
+const draw = (settings = false) => drawIn(<TopBar list={crumbsOf(frame, record, 'harbor')} actions={[]} creates settings={settings} panelOpen={false} onPanel={() => undefined} onPalette={() => undefined} onCreate={() => undefined} onAct={() => undefined} />, frame).container;
 
 describe('the top bar', () => {
   test('the scope path skips a program named for its space and climbs to the scope it works under', () => {
@@ -35,10 +35,11 @@ describe('the top bar', () => {
     expect(c.querySelector('.crumb a[href="/w/harbor/records?registry=HAR"] .key')?.textContent).toBe('HAR');
   });
 
-  test('a phone shows the parent as a way back and the page name', () => {
+  test('a narrow screen shows the page name alone, with a way back to its parent', () => {
     const c = draw();
     expect(c.querySelector('.crumb-ph a')?.getAttribute('href')).toBe('/w/harbor/records?registry=HAR');
-    expect(c.querySelector('.crumb-ph b')?.textContent).toBe('HAR-3001');
+    expect(c.querySelector('.crumb-ph a')?.getAttribute('aria-label')).toBe('Back to HAR records');
+    expect(c.querySelector('.crumb-ph')?.textContent).toBe('HAR-3001');
   });
 
   test('a page over the app leads with the page beneath it, links back, and closes to it', () => {
@@ -49,7 +50,7 @@ describe('the top bar', () => {
     expect(overOf(own, desk, undefined)).toEqual({ list: [desk, ...own], close: desk });
     const top = overOf(own, desk, item);
     expect(top).toEqual({ list: [item, ...own], close: item });
-    const c = drawIn(<TopBar list={top.list} close={top.close} actions={[]} creates settings={false} onPalette={() => undefined} onCreate={() => undefined} onAct={() => undefined} />, frame).container;
+    const c = drawIn(<TopBar list={top.list} close={top.close} actions={[]} creates settings={false} panelOpen={false} onPanel={() => undefined} onPalette={() => undefined} onCreate={() => undefined} onAct={() => undefined} />, frame).container;
     expect(c.querySelector('.crumb-ph a')?.getAttribute('href')).toBe('/w/harbor/work/HAR-3001');
     expect(c.querySelector('.crumb-ph b')?.textContent).toBe('Sprout');
     const close = c.querySelector('a.close');

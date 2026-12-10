@@ -58,7 +58,7 @@ describe('mentions', () => {
     expect(mine[0]!.link).toBe(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);
     expect(((await t.json('/api/v1/me/mentions', { headers: author.headers })).body['mentions'] as unknown[]).length).toBe(0);
     const page = await pageModel(t, '/inbox?tab=mentioned', reader.headers, 'desk');
-    expect(page.place).toEqual({ kind: 'home' });
+    expect(page.place).toEqual({ kind: 'inbox' });
     expect(page.view.tab).toBe('updates');
     const listed = JSON.stringify(page.view.desk.mentioned);
     expect(listed).toContain(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);

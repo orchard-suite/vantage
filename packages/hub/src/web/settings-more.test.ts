@@ -78,20 +78,20 @@ async function agentAt(t: App, me: Awaited<ReturnType<App['bearer']>>): Promise<
 }
 
 describe('rail badges', () => {
-  test('Floor counts the reader’s agents at work, Desk what waits on them; when badged hides an empty one', async () => {
+  test('Agents counts the reader’s agents at work, Inbox what waits on them; when badged hides an empty one', async () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
     const a = await agentAt(t, me);
-    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'rail.floor': 'badged', 'rail.desk': 'badged' }) });
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'rail.agents': 'badged', 'rail.inbox': 'badged' }) });
     const before = await frameOf(t, me.headers);
-    expect([before.shell.prefs['rail.floor'], before.shell.prefs['rail.desk'], before.shell.badges]).toEqual(['badged', 'badged', { desk: 0, floor: 0 }]);
+    expect([before.shell.prefs['rail.agents'], before.shell.prefs['rail.inbox'], before.shell.badges]).toEqual(['badged', 'badged', { inbox: 0, agents: 0 }]);
     await t.json(`/api/v1/items/${a.key}/hold`, { method: 'POST', headers: a.run('r1'), body: JSON.stringify({ claim: 60 }) });
-    expect((await frameOf(t, me.headers)).shell.badges.floor).toBe(1);
+    expect((await frameOf(t, me.headers)).shell.badges.agents).toBe(1);
   });
 });
 
-describe('the Desk badge', () => {
-  test("is the Desk queue's own All count, and moves with it", async () => {
+describe('the Inbox badge', () => {
+  test("is the Inbox queue's own count of asks, and moves with it", async () => {
     const t = await testApp();
     const ada = await t.bearer('ada');
     const bob = await t.bearer('bob');
@@ -116,7 +116,7 @@ describe('the Desk badge', () => {
     const both = async (): Promise<[number, number]> => {
       const { page, frame } = bootOf(await html(t, '/inbox', browser));
       if (page.view.kind !== 'desk') throw new Error(`the Inbox drew ${page.view.kind}`);
-      return [page.view.desk.counts.all, frame.shell.badges.desk];
+      return [page.view.desk.counts.all, frame.shell.badges.inbox];
     };
     // A first read, with no row yet, reads the sources; the worker builds the row for the next.
     const [desk, badge] = await both();
@@ -130,7 +130,7 @@ describe('the Desk badge', () => {
     expect(after).toBe(desk + 1);
     expect(badgeAfter).toBe(after);
     // Another page reads the same row; another person's change shows once the worker folds it.
-    const railOn = async (path: string): Promise<number> => bootOf(await html(t, path, browser)).frame.shell.badges.desk;
+    const railOn = async (path: string): Promise<number> => bootOf(await html(t, path, browser)).frame.shell.badges.inbox;
     expect(await railOn('/library')).toBe(after);
     await ask('Warm the plates', 'ADA-3');
     expect(await railOn('/library')).toBe(after);

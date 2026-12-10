@@ -77,7 +77,7 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
   const stopped = m.stopped.reduce((n, g) => n + g.runs.length, 0);
   return (
     <div className="fl-page">
-      <PageHeader tile={{ form: 'floor' }} title="Floor" sub={[m.sentence]} />
+      <PageHeader tile={{ form: 'floor' }} title="Agents" sub={[m.sentence]} />
       <div className="fl-filters">
         <FilterRow label="Owner">
           <Segmented label="Whose agents" options={m.owners} />

@@ -40,7 +40,7 @@ export const DECLARATIONS: Declarations = {
   desk: (v) => {
     const open = v.desk.rows.find((r) => r.id === v.open);
     const cards = v.desk.rows.slice(0, 8).map((r): PageThing => ({ kind: 'card', title: r.title, address: r.key }));
-    return { things: [{ kind: 'desk', title: 'Desk' }, ...(open ? [{ kind: 'open card', title: open.title, address: open.key }] : []), ...cards].slice(0, 12), acts: READS };
+    return { things: [{ kind: 'desk', title: 'Inbox' }, ...(open ? [{ kind: 'open card', title: open.title, address: open.key }] : []), ...cards].slice(0, 12), acts: READS };
   },
   today: (v) => ({ things: [{ kind: 'today', title: 'Today' }, ...v.asks.map((a): PageThing => ({ kind: 'card', title: a.row.title, address: a.row.key }))].slice(0, 12), acts: READS }),
   mine: (v) => ({ things: [{ kind: 'my work', title: 'My work' }, ...v.columns.flatMap((c) => c.groups.flatMap((g) => g.rows)).slice(0, 10).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))], acts: READS }),

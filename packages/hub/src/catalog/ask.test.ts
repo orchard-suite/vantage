@@ -86,7 +86,7 @@ describe('approvals from other systems', () => {
     const s = await seeded();
     const asks = s.asks;
     // The rail's count: in the frame the app boots with, or the rail a page the server still draws.
-    const badge = (html: string): number => Number((/"badges":\{"desk":(\d+)/.exec(html) ?? /<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(html))?.[1] ?? '0');
+    const badge = (html: string): number => Number((/"badges":\{"inbox":(\d+)/.exec(html) ?? /<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(html))?.[1] ?? '0');
     const home = await s.page('/');
     expect(asks()).toBe(1);
     expect(badge(home)).toBe(1);

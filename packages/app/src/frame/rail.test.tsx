@@ -12,6 +12,13 @@ import { ViewingBanner } from './topbar.tsx';
 withDom();
 withWire();
 
+/** Stands in for Sprout's button, which the dock's own tests hold. */
+const SPROUT = (
+  <a className="rb" href="/sprout" data-rail="sprout">
+    <span className="lbl">Sprout</span>
+  </a>
+);
+
 describe('the rail', () => {
   test('a search lights Search, whatever place it is', () => {
     expect(railOf({ kind: 'other' }, true)).toBe('search');
@@ -19,9 +26,11 @@ describe('the rail', () => {
   });
 
   test('each rail place lights its own button, and a page in a space lights none', () => {
-    expect(railOf({ kind: 'home' }, false)).toBe('desk');
-    expect(railOf({ kind: 'runs' }, false)).toBe('floor');
-    expect(railOf({ kind: 'map' }, false)).toBe('map');
+    expect(railOf({ kind: 'home' }, false)).toBe('today');
+    expect(railOf({ kind: 'inbox' }, false)).toBe('inbox');
+    expect(railOf({ kind: 'work' }, false)).toBe('mine');
+    expect(railOf({ kind: 'map' }, false)).toBe('programs');
+    expect(railOf({ kind: 'runs' }, false)).toBe('agents');
     expect(railOf({ kind: 'library' }, false)).toBe('library');
     expect(railOf({ kind: 'workspace', slug: 'harbor' }, false)).toBeUndefined();
     expect(railOf({ kind: 'account' }, false)).toBe('settings');
@@ -32,16 +41,18 @@ describe('the rail', () => {
   });
 
   test('a hidden place leaves the rail; one shown when badged waits for its count, which it then shows', () => {
-    const at = (prefs: Partial<ReturnType<typeof defaultPrefs>>, badges = { desk: 0, floor: 0 }) => {
+    const at = (prefs: Partial<ReturnType<typeof defaultPrefs>>, badges = { inbox: 0, agents: 0 }) => {
       const frame = testFrame({ shell: { ...testFrame().shell, prefs: { ...defaultPrefs(), ...prefs }, badges } });
-      return drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
+      return drawIn(<Rail frame={frame} on={undefined} sprout={SPROUT} />, frame).container;
     };
     const places = (c: HTMLElement): string[] => [...c.querySelectorAll('[data-rail]')].map((e) => e.getAttribute('data-rail')!);
-    expect(places(at({}))).toEqual(['desk', 'map', 'floor', 'sprout', 'library', 'search', 'settings']);
-    expect(places(at({ 'rail.floor': 'hide', 'rail.library': 'hide' }))).toEqual(['desk', 'map', 'sprout', 'search', 'settings']);
-    expect(places(at({ 'rail.floor': 'badged', 'rail.desk': 'badged' }))).toEqual(['map', 'sprout', 'library', 'search', 'settings']);
-    const busy = at({ 'rail.floor': 'badged' }, { desk: 0, floor: 1 });
-    expect(busy.querySelector('[data-rail=floor] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
+    expect(places(at({}))).toEqual(['today', 'inbox', 'mine', 'programs', 'agents', 'library', 'sprout', 'settings']);
+    expect([...at({}).querySelectorAll('.lbl')].map((e) => e.textContent)).toEqual(['Today', 'Inbox', 'My work', 'Programs', 'Agents', 'Library', 'Sprout']);
+    expect(places(at({ 'rail.agents': 'hide', 'rail.library': 'hide' }))).toEqual(['today', 'inbox', 'mine', 'programs', 'sprout', 'settings']);
+    expect(places(at({ 'rail.agents': 'badged', 'rail.inbox': 'badged' }))).toEqual(['today', 'mine', 'programs', 'library', 'sprout', 'settings']);
+    const busy = at({ 'rail.agents': 'badged' }, { inbox: 4, agents: 1 });
+    expect(busy.querySelector('[data-rail=agents] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
+    expect(busy.querySelector('[data-rail=inbox] .rb-badge')?.getAttribute('aria-label')).toBe('4 wait on you');
   });
 });
 
@@ -49,7 +60,7 @@ describe("the reader's menu", () => {
   test('opens from their face to their settings, tokens, the look, sign out, and the release; the look saves to their account', async () => {
     const sent = wire();
     const frame = testFrame({ version: '9.9.9' });
-    const c = drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
+    const c = drawIn(<Rail frame={frame} on={undefined} sprout={SPROUT} />, frame).container;
     expect(c.querySelector('.me-pop')).toBeNull();
     fireEvent.click(c.querySelector('.me-menu > button')!);
     const menu = c.querySelector('.me-pop')!;
@@ -67,7 +78,7 @@ describe("the reader's menu", () => {
 
   test('an admin also reaches Admin and view as', () => {
     const frame = testFrame({ user: { ...testFrame().user, admin: true } });
-    const c = drawIn(<Rail frame={frame} on={undefined} panelOpen onPanel={() => undefined} onPalette={() => undefined} />, frame).container;
+    const c = drawIn(<Rail frame={frame} on={undefined} sprout={SPROUT} />, frame).container;
     fireEvent.click(c.querySelector('.me-menu > button')!);
     const links = [...c.querySelectorAll('.me-pop a[role=menuitem]')].map((x) => x.getAttribute('href'));
     expect(links).toContain('/admin');
@@ -98,17 +109,30 @@ describe('viewing as someone', () => {
 });
 
 describe('the phone bar', () => {
-  test('holds Desk, Map, Floor, Create, the Spaces sheet, and Search, with the Desk lit at home', () => {
-    const asked: string[] = [];
-    const { container, getByLabelText, getByText } = drawIn(<TabBar on="desk" inSpace={false} badges={{ desk: 3, floor: 0 }} onPanel={() => void asked.push('panel')} onCreate={() => void asked.push('create')} />);
+  test('holds Today, Inbox, My work, Programs, Sprout, and More, the same on every page', () => {
+    const { container } = drawIn(<TabBar on="today" badges={{ inbox: 3, agents: 0 }} sprout={SPROUT} creates onPanel={() => undefined} onCreate={() => undefined} />);
     const bar = container.querySelector('nav.tabbar')!;
-    expect([...bar.querySelectorAll('span:not(.rb-badge)')].map((s) => s.textContent)).toEqual(['Desk', 'Map', 'Floor', 'Spaces', 'Search']);
-    expect(bar.querySelector('a[href="/map"]')).toBeTruthy();
+    expect([...bar.querySelectorAll(':scope > a > span:not(.rb-badge), :scope > a > .lbl, .tb-more > button > span:not(.rb-badge)')].map((s) => s.textContent)).toEqual(['Today', 'Inbox', 'My work', 'Programs', 'Sprout', 'More']);
     expect(bar.querySelector('a[href="/"]')?.getAttribute('aria-current')).toBe('page');
-    expect(bar.querySelector('a[href="/search"]')).toBeTruthy();
-    expect(bar.querySelector('.rb-badge')?.textContent).toBe('3');
-    fireEvent.click(getByLabelText('Create'));
+    expect(bar.querySelector('a[href="/inbox"] .rb-badge')?.textContent).toBe('3');
+  });
+
+  test('More opens Agents, Library, and Settings, then the Spaces sheet and New, and is lit on its own places', () => {
+    const asked: string[] = [];
+    const { container, getByText } = drawIn(<TabBar on="library" badges={{ inbox: 0, agents: 2 }} sprout={SPROUT} creates onPanel={() => void asked.push('panel')} onCreate={() => void asked.push('create')} />);
+    const more = container.querySelector('.tb-more > button')!;
+    expect(more.getAttribute('aria-current')).toBe('page');
+    expect(more.querySelector('.rb-badge')?.textContent).toBe('2');
+    fireEvent.click(more);
+    const sheet = container.querySelector('.tb-sheet')!;
+    expect([...sheet.querySelectorAll('[role=menuitem]')].map((e) => e.textContent)).toEqual(['Agents2', 'Library', 'Settings', 'Spaces', 'New']);
+    expect(sheet.querySelector('a[href="/library"]')?.getAttribute('aria-current')).toBe('page');
     fireEvent.click(getByText('Spaces'));
-    expect(asked).toEqual(['create', 'panel']);
+    expect(container.querySelector('.tb-sheet')).toBeNull();
+    fireEvent.click(more);
+    fireEvent.click(getByText('New'));
+    expect(asked).toEqual(['panel', 'create']);
+    const today = drawIn(<TabBar on="today" badges={{ inbox: 0, agents: 0 }} sprout={SPROUT} creates={false} onPanel={() => undefined} onCreate={() => undefined} />).container;
+    expect(today.querySelector('.tb-more > button')?.getAttribute('aria-current')).toBeNull();
   });
 });

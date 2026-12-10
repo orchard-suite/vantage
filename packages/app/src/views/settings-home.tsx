@@ -94,7 +94,7 @@ export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
         </Sec>
       ))}
       <Sec id="where" title="Where each one goes">
-        <Row label="Desk" small="Every notice lands on your Desk, whatever you pick here, unless you turn it off.">
+        <Row label="Inbox" small="Every notice lands in your Inbox, whatever you pick here, unless you turn it off.">
           <a className="btn" href="/">
             Open the Desk
           </a>
