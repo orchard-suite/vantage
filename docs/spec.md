@@ -1051,9 +1051,25 @@ export interface IndexTarget {
   what is ahead: agents at work, what is free to start, what is due, runs
   that stopped, what the person owns, and their load in weeks at their
   pace, each opening where it lives. An old Desk address (`/?tab=<lane>`,
-  `/?tab=check`, `/?tab=mentioned`, `/?open=`) reads as the Inbox tab that
+  `/?tab=check`, `/?tab=mentioned`, `/?open=`) opens the Inbox tab that
   holds it now.
-- Home is the Desk (VAN-5017, VAN-5024): a queue of what waits on the
+- Home is Today (`/`, VAN-5044): a short written brief of the person's
+  day. The date, then one sentence whose numbers are links (what waits on
+  them opens the Inbox; what shipped today and the goals behind pace open
+  their sections). Then, in sections: the asks that free the most (five,
+  with the rest in the Inbox), each with the acts that need nothing
+  pressed in place and a question answered in its own form; a bar of
+  questions for Sprout built from the page's numbers; each program the
+  person stewards, as a sentence with its health and a bar of its work by
+  class; the year's goals, each a bar with a tick at the year's pace, one
+  more than 12 points under it reading behind; their agents and jobs
+  since yesterday, a failed run in red; upkeep in batches; and what
+  shipped today. Arrange this page orders and hides the sections, kept for
+  each person (`today.sections`). The start page (`start.page`) is Today
+  by default; a person may pick the Inbox or a space, which opens when
+  they come from outside the hub. A person with nothing yet meets the
+  Welcome.
+- The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
   org admin, connectors and publications that wait for approval
@@ -1222,7 +1238,7 @@ export interface IndexTarget {
   Spaces you own (each space's settings), then Admin for org admins.
   `/settings` lists every page, and on a phone the nav gives way to it.
   - Preferences (`/settings/preferences`): the look (on the account), and
-    in the preference store density, the start page, Desk, Floor, and
+    in the preference store density, the start page (Today, the Inbox, or a space), Desk, Floor, and
     Library in the rail (Desk and Floor also "when badged") and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
     the device's, or a named one), the first day of a week, how names

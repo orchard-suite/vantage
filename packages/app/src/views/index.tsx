@@ -8,6 +8,7 @@ import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
 import { SearchView } from './search.tsx';
 import { LibraryView } from './library.tsx';
 import { BundleView } from './bundle.tsx';
+import { TodayView } from './today.tsx';
 import { DeskView } from './desk.tsx';
 import { WelcomeView } from './welcome.tsx';
 import { StartView } from './start.tsx';
@@ -67,6 +68,7 @@ type Views = { readonly [K in ViewKind]: ComponentType<{ readonly view: ViewOf<K
 const VIEWS: Views = {
   bundle: BundleView,
   desk: DeskView,
+  today: TodayView,
   library: LibraryView,
   search: SearchView,
   room: RoomView,

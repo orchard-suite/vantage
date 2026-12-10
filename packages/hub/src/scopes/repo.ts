@@ -4,6 +4,7 @@
  * workspace that named a deleted scope belongs to the whole estate again.
  */
 import { queueRules } from '../jobs/rule-queue.ts';
+import { once } from '../load/loader.ts';
 import type { Db } from '../db/db.ts';
 import { stewardPeople } from '../auth/identity.ts';
 import { silentLogger, type Logger } from '../log.ts';
@@ -81,10 +82,13 @@ export function sortedTopics(t: Readonly<Record<string, TopicGrant>>): Record<st
   return Object.fromEntries(Object.keys(t).sort().map((k) => [k, { ...(t[k]!.owner !== undefined ? { owner: t[k]!.owner } : {}), ...(t[k]!.workspace !== undefined ? { workspace: t[k]!.workspace } : {}), ...(t[k]!.steward !== undefined ? { steward: t[k]!.steward } : {}), ...(t[k]!.name !== undefined ? { name: t[k]!.name } : {}), ...(t[k]!.applies !== undefined ? { applies: t[k]!.applies } : {}) }]));
 }
 
-/** The tree of one origin, parents before children, then by name, with the governance the hub keeps for each scope laid over it (VAN-3091). */
+/** The tree of one origin, parents before children, then by name, with the governance the hub keeps for each scope laid over it (VAN-3091); read once a request. */
 export async function listScopes(db: Db, orgId: string, origin: ScopeOrigin): Promise<Scope[]> {
-  const [rows, g] = await Promise.all([db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, groups, serves from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]), governanceState(db, orgId)]);
-  return depthFirst(rows.map((r) => withGovernance(fromRow(r), g)));
+  const tree = await once(`scopes\n${orgId}\n${origin}`, ['scopes', 'governance_events'], async () => {
+    const [rows, g] = await Promise.all([db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, groups, serves from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]), governanceState(db, orgId)]);
+    return depthFirst(rows.map((r) => withGovernance(fromRow(r), g)));
+  });
+  return [...tree];
 }
 
 /** A chart's scope with the topics it hands out and where it takes house lines from. */

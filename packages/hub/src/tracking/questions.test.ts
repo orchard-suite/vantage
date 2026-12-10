@@ -93,7 +93,7 @@ describe('a question on an item', () => {
     const f = await findItem(t.ctx, me.principal, 'AUTH-1');
     expect(f.item.state).toBe(state);
     expect((await cardOf(t.ctx, me.principal, f)).turn).toContain('to answer its question');
-    const desk = await pageModel(t, '/?tab=answer', me.headers, 'desk');
+    const desk = await pageModel(t, '/inbox?tab=answer', me.headers, 'desk');
     expect(desk.view.desk.rows.find((r) => r.id === 'item:AUTH-1')?.lane).toBe('answer');
     const asking = async () => (await roadmapOf(t.ctx, me.principal, 'PLAN')).items.find((i) => i.key === 'AUTH-1')?.asking ?? false;
     expect(await asking()).toBe(true);

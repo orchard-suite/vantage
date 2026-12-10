@@ -108,7 +108,7 @@ describe('preferences the hub honors', () => {
     expect((await t.json('/api/v1/me/prefs/look.width', { method: 'DELETE', headers: me.headers })).status).toBe(400);
   });
 
-  test('the start page opens the space a person picked when they come from outside the hub, and the Desk from inside it', async () => {
+  test('the start page opens the space a person picked when they come from outside the hub, and Today from inside it', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });

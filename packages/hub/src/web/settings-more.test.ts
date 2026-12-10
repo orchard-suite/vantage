@@ -114,8 +114,8 @@ describe('the Desk badge', () => {
     await call(bob.headers, 'POST', '/registries/SHOP/decisions', { title: 'Prices are cached', status: 'proposed', category: 3, decidedOn: '2026-11-20', context: 'Why.', decision: 'Prices are cached for a day.', consequences: 'What follows.' });
     const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com' };
     const both = async (): Promise<[number, number]> => {
-      const { page, frame } = bootOf(await html(t, '/', browser));
-      if (page.view.kind !== 'desk') throw new Error(`the home page drew ${page.view.kind}`);
+      const { page, frame } = bootOf(await html(t, '/inbox', browser));
+      if (page.view.kind !== 'desk') throw new Error(`the Inbox drew ${page.view.kind}`);
       return [page.view.desk.counts.all, frame.shell.badges.desk];
     };
     // A first read, with no row yet, reads the sources; the worker builds the row for the next.

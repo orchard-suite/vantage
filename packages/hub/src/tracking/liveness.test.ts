@@ -195,7 +195,7 @@ describe('a run is live while its bridge beats', () => {
     const item = await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers);
     expect(item.side.who.find((r) => r.label === 'Working')?.value).toMatchObject({ kind: 'agent', words: 'vantage on laptop-1 for author, working now' });
     expect(item.stops).toBeDefined();
-    const desk = async () => (await pageModel(t, '/', me.headers, 'desk')).view;
+    const desk = async () => (await pageModel(t, '/inbox', me.headers, 'desk')).view;
     const working = (await desk()).floor.working.find((r) => r.id === 'run-a');
     expect(working).toMatchObject({ live: true, stop: null });
     const stream = await t.app.request('/api/me/events', { headers: me.headers });

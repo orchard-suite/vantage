@@ -17,7 +17,7 @@ async function seeded() {
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
   const call = (method: string, path: string, body?: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const stage = async (row: string): Promise<StageView> => {
-    const m = (await (await t.app.request(`/?open=${encodeURIComponent(row)}`, { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const m = (await (await t.app.request(`/inbox?open=${encodeURIComponent(row)}`, { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
     const at = (m.view as DeskModel).stage;
     if (!('stage' in at)) throw new Error(`${row} has no stage`);
     return at.stage;

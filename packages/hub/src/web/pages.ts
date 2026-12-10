@@ -64,6 +64,7 @@ import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskModel, deskRoutes, inboxAsk } from './desk-routes.ts';
 import { INBOX, type DeskModel } from './desk-model.ts';
+import { todayModel } from './today.ts';
 import { newProject, sendPage, type PageAction } from './app-page.ts';
 import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
@@ -107,16 +108,19 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const ws = c.req.query('ws');
     if (ws && workspaces.some((w) => w.slug === ws)) return c.redirect(`/w/${encodeURIComponent(ws)}`);
     const show = c.req.query('show');
-    // Opening the hub from outside it (a bookmark, a typed address) lands on the start page the reader picked; a link inside the hub reaches the Desk.
+    // Opening the hub from outside it (a bookmark, a typed address) lands on the start page the reader picked; a link inside the hub reaches Today.
     const prefs = await readPrefs(ctx.dbRead, p.userId);
-    if (!show) {
-      const slug = prefs['start.page'].startsWith('space:') ? prefs['start.page'].slice(6) : undefined;
-      if (slug && c.req.header('sec-fetch-site') === 'none' && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
+    const start = prefs['start.page'];
+    if (!show && c.req.header('sec-fetch-site') === 'none') {
+      const slug = start.startsWith('space:') ? start.slice(6) : undefined;
+      if (slug && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
+      if (start === 'inbox') return c.redirect(INBOX);
     }
-    // Mentions are the Desk's now: the ones that ask something wait under Answer, the rest under Mentioned.
-    if (show === 'mentions') return c.redirect('/?tab=mentioned', 301);
-    const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, documents, prefs['inbox.view']));
-    if (desk) return sendInbox(c, desk);
+    // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
+    if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
+    if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
+    const today = await todayModel(ctx, p, { workspaces, documents, sections: prefs['today.sections'] });
+    if (today) return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, today.counts.asks);
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
     const own = workspaces.find((w) => isMine(w, p.userId));

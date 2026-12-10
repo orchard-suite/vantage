@@ -124,8 +124,8 @@ function LaneGroup({ lane, rows, here, open, name }: { readonly lane: Lane; read
   );
 }
 
-/** Upkeep in batches: how many of each kind, the keys, and one act that clears them all in one call. */
-function Upkeep({ batches, here }: { readonly batches: readonly UpkeepBatch[]; readonly here: Here }) {
+/** Upkeep in batches: how many of each kind, the keys, and one act that clears them all in one call; a page with its own heading leaves out this one. */
+export function Upkeep({ batches, here, head = true }: { readonly batches: readonly UpkeepBatch[]; readonly here: Here; readonly head?: boolean }) {
   const { refresh, say } = useActs();
   const [busy, setBusy] = useState<string | null>(null);
   if (!batches.length) return null;
@@ -142,11 +142,13 @@ function Upkeep({ batches, here }: { readonly batches: readonly UpkeepBatch[]; r
   };
   return (
     <section className="ib-up" aria-label="Upkeep">
-      <h2 className="dq-gh">
-        {here.tab === 'upkeep' ? <span className="dq-gn">Upkeep</span> : <a className="dq-gn" href={hrefOf({ tab: 'upkeep', view: here.view })}>Upkeep</a>}
-        <span className="dq-gc">{n}</span>
-        <span className="dq-gs">Clear in batches</span>
-      </h2>
+      {head ? (
+        <h2 className="dq-gh">
+          {here.tab === 'upkeep' ? <span className="dq-gn">Upkeep</span> : <a className="dq-gn" href={hrefOf({ tab: 'upkeep', view: here.view })}>Upkeep</a>}
+          <span className="dq-gc">{n}</span>
+          <span className="dq-gs">Clear in batches</span>
+        </h2>
+      ) : null}
       <ul className="ib-batches">
         {batches.map((b) => (
           <li key={b.form} className="ib-batch" data-form={b.form}>

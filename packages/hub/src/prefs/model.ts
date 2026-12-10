@@ -6,7 +6,13 @@
  */
 import { z } from 'zod';
 import { PERSONA_NAME } from '../sprout/personas.ts';
+import { TODAY_SECTIONS } from './today.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
+
+/** Today's sections a person placed and hid (prefs/today.ts). */
+const TodaySectionsSchema = z
+  .object({ order: z.array(z.enum(TODAY_SECTIONS)).max(TODAY_SECTIONS.length), hidden: z.array(z.enum(TODAY_SECTIONS)).max(TODAY_SECTIONS.length) })
+  .strict();
 
 /** Whether the runtime knows a time zone by this IANA name. */
 export function knownZone(name: string): boolean {
@@ -40,8 +46,10 @@ export const PREFS = {
   'display.tree': { schema: PlacedDisplaysSchema, fallback: {} },
   /** How tall rows are: comfortable, or compact for more on a screen. */
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
-  /** What opening the hub shows: the Desk, or one space by slug (`space:<slug>`). */
-  'start.page': { schema: z.string().regex(/^(desk|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'desk' },
+  /** What opening the hub shows (VAN-5044): Today, the Inbox, or one space by slug (`space:<slug>`). */
+  'start.page': { schema: z.string().regex(/^(today|inbox|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
+  /** Today's sections in the person's order, and those they hid (prefs/today.ts). */
+  'today.sections': { schema: TodaySectionsSchema, fallback: { order: [], hidden: [] } },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   /** Desk and Floor in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */

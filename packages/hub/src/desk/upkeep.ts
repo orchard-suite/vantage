@@ -37,7 +37,7 @@ export interface UpkeepBatch {
 const WORDS: Record<UpkeepForm, { title: (n: number) => string; act: (n: number) => string; result: string }> = {
   freed: { title: (n) => (n === 1 ? 'is free to start' : 'are free to start'), act: (n) => (n === 1 ? 'Start it' : `Start all ${n}`), result: 'what they waited on is done, so each moves to its first step' },
   orphan: { title: () => 'shipped, and nobody closed them', act: (n) => (n === 1 ? 'Close it' : `Close all ${n}`), result: 'each is reported done' },
-  stopped: { title: (n) => (n === 1 ? 'agent stopped before it finished' : 'agents stopped before they finished'), act: (n) => (n === 1 ? 'Give it back' : `Give all ${n} back`), result: 'each goes back to the queue for any run to pick up' },
+  stopped: { title: (n) => (n === 1 ? 'agent stopped before it finished' : 'agents stopped before they finished'), act: (n) => (n === 1 ? 'Give it back' : `Give all ${n} back`), result: 'each goes back for another agent to take up' },
   stale: { title: (n) => (n === 1 ? 'record links to something that changed' : 'records link to things that changed'), act: (n) => (n === 1 ? 'Update the link' : `Update all ${n}`), result: 'each link points at what it became' },
   insight: { title: (n) => (n === 1 ? 'thing Vantage noticed' : 'things Vantage noticed'), act: (n) => (n === 1 ? 'Nothing to do' : `Dismiss all ${n}`), result: 'never raised again for the same facts' },
   unproven: { title: () => 'done on someone\'s word, proof not in yet', act: (n) => (n === 1 ? 'Snooze it' : `Snooze all ${n}`), result: 'back next week, or sooner if their proof fails' },

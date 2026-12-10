@@ -32,7 +32,7 @@ describe('proposed records on the Desk', () => {
     // Agents and the CLI read the same rows over HTTP.
     const r = await s.t.json('/api/v1/items?list=mine', { headers: s.bob.headers });
     expect(((r.body['waiting'] as { records: { rows: { ref: string }[] } }).records.rows).map((x) => x.ref)).toEqual([proposed.ref]);
-    const page = await (await s.t.app.request(`/?open=record:${proposed.ref}`, { headers: s.bob.headers })).text();
+    const page = await (await s.t.app.request(`/inbox?open=record:${proposed.ref}`, { headers: s.bob.headers })).text();
     expect(page).toContain(`/w/${s.ws.slug}/decisions/${proposed.ref}`);
     expect(page).toContain(`It amends ${s.base.ref}.`);
     // By email too.
@@ -88,7 +88,7 @@ describe('proposed records on the Desk', () => {
     const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
     const api = `/api/v1/decisions/${proposed.ref}/rule`;
     const list = `/w/${s.ws.slug}/records?status=proposed`;
-    const at = (await pageModel(s.t, '/', s.bob.headers, 'desk')).view.stage;
+    const at = (await pageModel(s.t, '/inbox', s.bob.headers, 'desk')).view.stage;
     const acts = 'stage' in at ? at.stage.acts : [];
     expect(acts).toContainEqual(expect.objectContaining({ api, body: { accept: true } }));
     expect(acts).toContainEqual(expect.objectContaining({ api, note: 'decline', needsNote: true }));

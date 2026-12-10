@@ -83,11 +83,11 @@ describe('my work', () => {
     expect((await t.json('/api/v1/items?watcher=me', { headers: ada.headers })).body['total']).toBe(1);
 
     // A person reads the same on the Desk: the question under Answer, with its rail place lit and the palette's command to it.
-    const page = await pageModel(t, '/?tab=answer', ada.headers, 'desk');
+    const page = await pageModel(t, '/inbox?tab=answer', ada.headers, 'desk');
     const row = page.view.desk.rows.find((r) => r.id === 'item:ADA-4');
     expect(row?.lane).toBe('answer');
     expect(JSON.stringify(row)).toContain('Bob asks me');
-    const stage = JSON.stringify((await pageModel(t, '/?tab=answer&open=item:ADA-4', ada.headers, 'desk')).view.stage);
+    const stage = JSON.stringify((await pageModel(t, '/inbox?tab=answer&open=item:ADA-4', ada.headers, 'desk')).view.stage);
     expect(stage).toContain('"text":"Which cache?"');
     expect(stage).toContain('/api/v1/items/ADA-4/answer');
     expect(page.place).toEqual({ kind: 'home' });

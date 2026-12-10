@@ -165,7 +165,7 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
       <Sample m={m} />
       <Row label="Start page" small="What opens when you come to Vantage from a bookmark or a typed address, on any device." mark={<Mark m={m} s={s} name="start.page" />}>
         <span className="st-pick">
-          <MenuButton label="The Desk" ariaLabel="Start page" items={[{ label: 'The Desk', value: 'desk', checked: p['start.page'] === 'desk' }, ...m.spaces.map((x) => ({ label: x.name, value: `space:${x.slug}`, checked: p['start.page'] === `space:${x.slug}` }))]} onPick={(v) => s.save('start.page', v)} />
+          <MenuButton label={p['start.page'] === 'inbox' ? 'The Inbox' : p['start.page'].startsWith('space:') ? (m.spaces.find((x) => `space:${x.slug}` === p['start.page'])?.name ?? 'A space') : 'Today'} ariaLabel="Start page" items={[{ label: 'Today', value: 'today', checked: p['start.page'] === 'today' }, { label: 'The Inbox', value: 'inbox', checked: p['start.page'] === 'inbox' }, ...m.spaces.map((x) => ({ label: x.name, value: `space:${x.slug}`, checked: p['start.page'] === `space:${x.slug}` }))]} onPick={(v) => s.save('start.page', v)} />
         </span>
       </Row>
       <Row

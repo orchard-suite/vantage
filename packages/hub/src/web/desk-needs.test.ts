@@ -36,7 +36,7 @@ async function seeded(origin: 'hub' | 'catalog' = 'hub') {
     return m.view;
   };
   const stage = async (row: string): Promise<StageView> => {
-    const at = (await desk(`/?open=${encodeURIComponent(row)}`)).stage;
+    const at = (await desk(`/inbox?open=${encodeURIComponent(row)}`)).stage;
     if (!('stage' in at)) throw new Error(`${row} has no stage`);
     return at.stage;
   };
@@ -49,7 +49,7 @@ describe('a card that asks for what its act needs', () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
     await s.call('PUT', '/items', { kind: 'REQ', title: 'A daily price feed', owner: 'me' });
-    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:ADA-2')!;
+    const row = (await s.desk('/inbox')).desk.rows.find((r) => r.id === 'item:ADA-2')!;
     // Its moves are decisions, never approvals.
     expect(row.lane).toBe('decide');
     const st = await s.stage('item:ADA-2');
@@ -70,7 +70,7 @@ describe('a card that asks for what its act needs', () => {
     const s = await seeded();
     await s.call('PUT', '/items', { kind: 'SB', title: 'Cache the prices', owner: 'me' });
     await s.call('POST', '/items/ADA-1/move', { to: 'shaping' });
-    const row = (await s.desk('/')).desk.rows.find((r) => r.id === 'item:ADA-1')!;
+    const row = (await s.desk('/inbox')).desk.rows.find((r) => r.id === 'item:ADA-1')!;
     expect(row.lane).toBe('approve');
     const st = await s.stage('item:ADA-1');
     expect(st.acts.map((a) => [a.label, a.body['to']])).toEqual([
