@@ -39,7 +39,7 @@ const BUILT_IN: readonly string[] = ['author', 'owner', 'holder'];
 
 export function templateSpec(t: Template): FlowSpec {
   const shipped = (evidence: EvidenceEntry[]): Stage => ({ id: 'shipped', text: 'Shipped', entry: { by: 'evidence', evidence } });
-  if (t === 'expedited') return { stages: [shipped([{ deployment: 'production' }, { release: 'v*', undeployed: true }])] };
+  if (t === 'expedited') return { stages: [shipped([{ deployment: 'production' }, { release: '**', undeployed: true }])] };
   return {
     stages: [
       { id: 'test', text: 'In test', entry: { by: 'evidence', evidence: [{ deployment: 'test' }] } },

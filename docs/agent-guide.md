@@ -6377,11 +6377,13 @@ document.
 - A kind may draw its delivery path (VAN-3059): a lifecycle state names
   the `evidence` that puts an item there, a list where any entry is
   enough: `{branch: main}` or `{branch: release/*}` (a branch that carries
-  the commit), `{release: v*}` (a release tag), `{deployment: production}`
+  the commit), `{release: v*}` (a release whose tag matches; `**` takes
+  any release the repository's own rule names, a landing too, as the
+  bases do), `{deployment: production}`
   (a deployment to that environment, read from the catalog by an `orrery`
   connector with `deployments` set). `undeployed: true` on a branch or
   release entry applies it only to a repository with no deployments, so
-  a library ships on its tag. The hub walks an item forward from where
+  a library ships on its release. The hub walks an item forward from where
   it stands, through each evidence state whose evidence carries every
   commit naming it, and stops at a gate (an approval move). Send back
   returns it to building; evidence that carries every commit, one of them
