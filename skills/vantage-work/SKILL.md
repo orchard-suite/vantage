@@ -129,7 +129,9 @@ piece, and never to ask whether to go on.
    (`YYYY-MM-DD`): before its start day it is on nobody's Desk, and it
    frees itself that morning. Any item takes the same two days as
    labels (`guide#kinds-and-items`). For an approval in the catalog,
-   link it `waits-on run:<catalog>#<id>`. Each makes the turn theirs, and moves nothing.
+   link it `waits-on run:<catalog>#<id>`. For a ruling on a proposed
+   record, link it `waits-on` the record (`SHOP-2001`), never a task
+   that asks for the ruling. Each makes the turn theirs, and moves nothing.
    Never write a `(person)` line: the hub refuses it. An approval or a
    review the lifecycle draws is never a task either: when a move is
    refused because it is a person's, the item's next turn already names

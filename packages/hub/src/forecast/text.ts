@@ -47,7 +47,7 @@ export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): str
 
 /** An item's forecast in one line. */
 export function itemForecastText(f: ItemForecast, names: ReadonlyMap<string, string>): string {
-  return [`50% by ${f.p50}, 85% by ${f.p85}`, `from ${basisText(f.basis, names)}`, ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.tickets.length ? [`waits on open ticket ${f.tickets.join(', ')}, counted from today`] : [])].join('; ');
+  return [`50% by ${f.p50}, 85% by ${f.p85}`, `from ${basisText(f.basis, names)}`, ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.outside.length ? [`waits on ${f.outside.join(', ')}, counted from today`] : [])].join('; ');
 }
 
 const pathText = (path: readonly PathStep[]): string => path.map((s) => s.key).join(' → ');
@@ -66,7 +66,7 @@ export function itemForecastPart(key: string, f: ItemForecast | undefined, names
     `${key} forecast: 50% by ${f.p50}, 85% by ${f.p85}`,
     `from: ${basisText(f.basis, names)}`,
     ...(f.basis.group === 'parts' ? [] : [`lane: its owner works ${f.lane} item${f.lane === 1 ? '' : 's'} at once`]),
-    `waits on: ${f.waits.length ? f.waits.join(', ') : 'nothing open'}${f.tickets.length ? `; open ticket ${f.tickets.join(', ')}, whose finish is not known, so it is counted from today` : ''}`,
+    `waits on: ${f.waits.length ? f.waits.join(', ') : 'nothing open'}${f.outside.length ? `; ${f.outside.join(', ')}, whose end is not known, so it is counted from today` : ''}`,
     `A forecast never sets ${key}'s own dates; set start and end from a person or stated capacity.`,
   ].join('\n');
 }

@@ -23,6 +23,7 @@ import { hasFact } from './facts.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
 import { runsWaitedOn, runText } from '../catalog/runs.ts';
+import { recordsWaitedOn, recordText } from './record-waits.ts';
 import { JOB_WORDS } from '../jobs/triage.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import { anyCovering } from './standing.ts';
@@ -173,6 +174,8 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   if (waits.length) return { whose: 'waits', text: `the items it waits on: ${waits.join(', ')}`, waits };
   const runs = await runsWaitedOn(ctx.dbRead, item.orgId, item.links);
   if (runs.length) return { whose: 'waits', text: `the catalog runs it waits on: ${runs.map(runText).join('; ')}`, waits: runs.map((r) => r.target) };
+  const records = await recordsWaitedOn(ctx.dbRead, item.orgId, item.links);
+  if (records.length) return { whose: 'waits', text: `the ${records.length === 1 ? 'record' : 'records'} it waits on: ${records.map(recordText).join('; ')}`, waits: records.map((r) => r.ref) };
   const work = (t.criteria ?? []).filter((c) => !c.tick);
   const owner = t.owner ?? 'nobody: it has no owner';
   const plan = await planTurn(ctx, t, owner);

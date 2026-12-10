@@ -211,7 +211,10 @@ the same pass as the record, before anyone writes code for it.
 4. **Link both ways.** Link each item to the record
    (`vantage_item`, `link: {rel: decision}`), and the boxes it adds,
    changes, or retires. Name the items in the record's text, where it
-   says what the decision means for the code.
+   says what the decision means for the code. While the record is
+   proposed, link the items that must not start before its ruling
+   `waits-on` the record too (guide#waiting-on-a-record); never file a
+   task that asks its ruler to rule it.
 5. **Claim what starts now.** When this conversation goes on to build
    it, claim the work item and move it to doing before the first change,
    as `vantage-work` says. Work that waits stays open.

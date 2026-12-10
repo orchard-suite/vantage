@@ -1,8 +1,8 @@
 /**
  * What an item links to, in the words people use and in the form the hub
  * keeps. Another item is kept by its id, a box or a view by its document's
- * id and its own, and a record by its ULID, so a rename or a move never
- * breaks a link. A target is checked when the link is made, never when it
+ * id and its own, and a record by its ULID (as `record:<id>` where it is
+ * waited on or became), so a rename or a move never breaks a link. A target is checked when the link is made, never when it
  * is taken away: a box deleted since still leaves a link its item can drop.
  */
 import type { AppContext } from '../context.ts';
@@ -25,6 +25,7 @@ import { isRisk } from './risk.ts';
 import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, releaseText, verifiedText } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
 import { isRunTarget, runTarget } from '../catalog/runs.ts';
+import { namesRecord, recordWaitTarget } from './record-waits.ts';
 import { isInsight, RECORD_TARGET } from '../insights/insight.ts';
 
 /** The relations that name another item: where it came from, what it is part of or waits on, the milestone it works toward, an item it relates to or duplicates, and for a risk, what it threatens. */
@@ -52,6 +53,8 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   }
   if (isTicketTarget(t)) return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
   if (isRunTarget(t)) return runTarget(ctx.config, rel, t);
+  // A wait on a ruling names the proposed record itself (VAN-3156).
+  if (rel === 'waits-on' && (await namesRecord(ctx.db, p.orgId, t))) return recordWaitTarget(ctx, p, t);
   if (ITEM_RELS.includes(rel)) {
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot link to itself`);

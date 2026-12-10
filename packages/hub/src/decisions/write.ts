@@ -40,6 +40,7 @@ import { queueDetectors } from '../insights/queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { recordFields } from './citations.ts';
 import { codeTaken } from '../tracking/codes.ts';
+import { recordRuled } from '../tracking/record-waits.ts';
 import {
   DecisionCreateSchema,
   DecisionPatchSchema,
@@ -330,6 +331,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     await remember(ctx, tx, p, row.id, `${v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}`, 'decision.update');
   });
   if (shaken.length) await applyMarks(ctx, p, shaken, v.touches, grounds, changeText(row, fields, v.message));
+  // Work that waited on a proposed record hears the ruling that took it out of proposed (VAN-3156).
+  for (const r of [row, replaces, link?.old]) if (r?.status === 'proposed') await recordRuled(ctx, p.orgId, r.id, r === row ? v.message : undefined);
   await queueDetectors(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
@@ -433,6 +436,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
     return id;
   });
   if (shaken.length) await applyMarks(ctx, p, shaken, touches, grounds, `${refOf(old)} is superseded`);
+  if (old.status === 'proposed') await recordRuled(ctx, p.orgId, old.id);
   await queueDetectors(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
   const [a, b] = await present(ctx, p, [(await placedById(ctx.db, p.orgId, old.id))!, (await placedById(ctx.db, p.orgId, id))!]);

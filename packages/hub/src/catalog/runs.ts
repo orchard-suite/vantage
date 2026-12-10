@@ -18,13 +18,8 @@ import { HttpError, badRequest } from '../http.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { catalogCall } from './ask.ts';
 import { catalogAsk } from './setting.ts';
-import { append, HUB, stateById } from '../tracking/store.ts';
-import { itemTransaction } from '../tracking/feed.ts';
-import { kindById } from '../tracking/kinds.ts';
-import { membersOf, namedBy } from '../tracking/gate.ts';
-import { QUESTION_MAX, type EventData, type LinkRel } from '../tracking/state.ts';
-import { hubAsks } from '../tracking/questions.ts';
-import { clip } from '../tracking/notices.ts';
+import type { LinkRel } from '../tracking/state.ts';
+import { tellWaiting, type WaitAsk } from '../tracking/waited.ts';
 import { wakePass } from '../tracking/wake.ts';
 
 /** The catalog's event that runs ended; its data names them by id. */
@@ -42,19 +37,18 @@ export const runIdOf = (kept: string): string | undefined => RUN.exec(kept)?.[2]
 const ENDED_WELL = new Set(['succeeded']);
 const ENDED = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled', 'returned']);
 
-/** How a run that did not end well ended, in words. */
-/** The answers the owner of an item whose run did not end well picks from. */
-/** What the hub asks when a run did not end well (VAN-3147): it has no view to recommend, so it marks no pick. */
-const RUN_ASK = {
+/** What the hub asks when a run did not end well (VAN-3147). */
+const RUN_ASK: WaitAsk = {
   header: 'The run did not end well',
   why: 'This item waits on that run, and cannot go on until you say what follows.',
   choices: [
     { label: 'Ask for it again', line: 'Sends the same request to the catalog again.' },
     { label: 'Change the work', line: 'An agent changes what the item asks for, then asks again.' },
   ],
-} as const;
-
-const ENDING: Readonly<Record<string, string>> = { failed: 'failed', unknown: 'ended and its runner could not say how', declined: 'was declined', cancelled: 'was cancelled', returned: 'was sent back' };
+  follows: 'What follows is yours to say: ask for it again, or change the work.',
+  linkWord: 'Its run',
+  noReason: 'The catalog gave no reason.',
+};
 
 /** The kept form of a run a caller names; only an item's wait may name one, and only on a hub that reads a catalog. */
 export function runTarget(config: { readonly CATALOG_ASK?: string | undefined }, rel: LinkRel, target: string): string {
@@ -164,31 +158,10 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
   // An end the net found that no event named first.
   const missed = cause === 'net' && !kept?.heard_at;
   if (missed) log.warn('catalog.run.missed', { state: run.state });
-  for (const w of items) await tellItem(ctx, orgId, w.id, { type: 'waited', target: w.target, state: run.state, well: ENDED_WELL.has(run.state), ...(reason ? { reason } : {}), ...(run.link ? { link: run.link } : {}) });
+  for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: run.state, well: ENDED_WELL.has(run.state), ...(reason ? { reason } : {}), ...(run.link ? { link: run.link } : {}) }, RUN_ASK);
   // The session that waited on it is woken now, not on the next pass (ORC-1021).
   await wakePass(ctx, orgId);
   return { ended: true, missed, items: items.length };
-}
-
-/** One event on an item that waits on a run: how the run ended; one that did not end well asks the item's owner what follows, with the reason and the run's link (VAN-3137, VANR-380). */
-async function tellItem(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>): Promise<void> {
-  await itemTransaction(ctx.db, async (tx) => {
-    const before = await stateById(tx, itemId, true);
-    if (!before || before.class === 'done' || before.class === 'parked') return;
-    const kind = await kindById(tx, before.kindId);
-    if (!kind) return;
-    const members = await membersOf(tx, orgId, kind.definition);
-    const named = (x: typeof before) => namedBy(kind.definition, x, members);
-    const ran = data.well ? `ended well` : ENDING[data.state] ?? `ended ${data.state}`;
-    const s = await append(tx, { orgId, itemId, before, data, actor: HUB, key: undefined, answer: `${before.key}: ${data.target} ${ran}`, named });
-    if (data.well) return;
-    const link = data.link ? ` [Its run](${data.link}).` : '';
-    const ask = '\n\nWhat follows is yours to say: ask for it again, or change the work.';
-    const reason = clip(data.reason ?? 'The catalog gave no reason.', QUESTION_MAX - data.target.length - ran.length - link.length - ask.length - 8);
-    const asked = await hubAsks(tx, orgId, s, kind.definition, `**${data.target} ${ran}.** ${reason}${link}${ask}`, named, RUN_ASK);
-    // An item with nobody to ask keeps the word as a note.
-    if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `**${data.target} ${ran}.** ${data.reason ?? 'The catalog gave no reason.'}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
-  });
 }
 
 /** The catalog's event: a read for each named run that an open item waits on and that has not ended. Answers how many reads it queued. */
