@@ -150,9 +150,9 @@ export function TopBar({ list, close, actions, creates, settings, panelOpen, onP
           ))}
         </div>
       ) : null}
-      <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search or run a command" onClick={onPalette}>
+      <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search, filter, or ask" onClick={onPalette}>
         <Icon name="search" size={14} />
-        <span className="sp">Search or run a command</span>
+        <span className="sp">Search, filter, or ask</span>
         <kbd>⌘K</kbd>
       </button>
       {creates && !settings ? (

@@ -64,7 +64,7 @@ describe('the top bar', () => {
 
   test('New sits beside search, except in Settings', () => {
     expect(draw().querySelector('[aria-label="New, C"]')).not.toBeNull();
-    expect(draw().querySelector('.kbtn')?.textContent).toContain('Search or run a command');
+    expect(draw().querySelector('.kbtn')?.textContent).toContain('Search, filter, or ask');
     expect(draw(true).querySelector('[aria-label="New, C"]')).toBeNull();
   });
 });

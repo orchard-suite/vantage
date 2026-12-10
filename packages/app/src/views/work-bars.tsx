@@ -17,6 +17,7 @@ import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { here, navigate } from '../lib/router.ts';
 import { MarkView } from './list/cells.tsx';
+import { useListFilter } from '../frame/list-filter.ts';
 
 /** A slug made from a view's name. */
 const slugOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
@@ -101,6 +102,8 @@ export function ViewsAside({ v }: { readonly v: WorkViews }) {
 
 /** The query in force as chips, each removed by its ×, or taken back into the input by a click to change it; the input adds to them. */
 export function FilterBarView({ f }: { readonly f: FilterBar }) {
+  // The palette's Tab narrows this list (VAN-5044).
+  useListFilter(f);
   const [chips, setChips] = useState<readonly string[]>(f.tokens.map((t) => t.text));
   const [typed, setTyped] = useState('');
   const input = useRef<HTMLInputElement>(null);

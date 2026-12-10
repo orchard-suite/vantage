@@ -925,11 +925,19 @@ export interface IndexTarget {
   page, holds Today, Inbox, My work, Programs, Sprout, and More; More
   opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
   and New, and is lit on Agents, Library, and Settings.
-- The palette (Cmd K, `/`, or the search field): live results as the
-  person types, a few each of spaces, items, records, documents, and
-  people they may see, from `/api/v1/palette` (a key matches as it
-  begins, a word anywhere in a name or title), then the commands that
-  match (go to a place, create, switch the look, fold the panel). Enter
+- The palette (Cmd K, `/`, or the search field) answers a typed phrase
+  four ways in one box. Its first row asks Sprout the phrase, with `?`
+  as its key; a phrase that starts with `?` or reads as a sentence has
+  that row chosen. Then live results, a few each of what the person may
+  see, from `/api/v1/palette` (a key matches as it begins, a word
+  anywhere in a name or title): Work (items, each with its state mark
+  and its state in its kind's words), Docs (records and documents),
+  Filter (the phrase as a filter on the work list on the page), and Go
+  to (spaces, people, and the commands that match: go to a place,
+  create, switch the look, fold the panel). Tab turns the chosen result
+  into a clause on that list's query: an item narrows it to what sits
+  under it, a record to what rests on it, a space to its items, a person
+  to what they own. Enter
   with nothing chosen opens the full search, `/search?q=`: everything the
   words find by kind (items, records, documents, people, spaces), each
   kind with its count, narrowed to a space on request; documents and

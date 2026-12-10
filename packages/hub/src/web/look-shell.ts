@@ -115,6 +115,8 @@ export const FRAME_CSS = `
 .pal .it .t{line-height:1.35;overflow-wrap:anywhere}
 .pal .it .r{color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .pal .it>.mk{display:grid;place-items:center;color:var(--muted)}
+.pal .it>.mk.ask{color:var(--accent-ink)}
+.pal .it>kbd.r{justify-self:end}
 .pal .none{margin:0;padding:12px 10px;color:var(--muted)}
 .pal mark{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-2xs);padding:0 1px}
 .pal .foot{border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:14px;color:var(--muted);font-size:var(--fs-xs);flex-wrap:wrap}
