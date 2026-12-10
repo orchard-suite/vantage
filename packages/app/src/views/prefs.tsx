@@ -5,11 +5,12 @@
  * samples included. Each row marks which value applies, with a way back. An
  * admin switches to the organization's defaults, where the same rows set
  * what everyone who never chose follows. Where the hub runs Sprout, the
- * reader writes the standing instructions their own Sprout follows.
+ * reader writes the standing instructions their own Sprout follows. Where
+ * the reader starts, the Inbox, Today, and My work come first
+ * (prefs-home.tsx).
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { PrefName } from '../../../hub/src/prefs/model.ts';
 import type { ReaderTheme } from '../../../hub/src/theme.ts';
 import { dayOf, formText, type DateForm } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -18,48 +19,13 @@ import { MenuButton, Segmented, Switch, WriteError } from '../kit/controls.tsx';
 import { cols } from '../kit/admin.tsx';
 import { Note, Revoke, Row, Sec } from '../kit/settings.tsx';
 import { DeskReadRow, PersonaRow } from './prefs-desk-read.tsx';
+import { Mark, Pick, useSaver, type Saver } from './prefs-kit.tsx';
+import { Inbox, MineLens, Start, TodayOrder } from './prefs-home.tsx';
 import { wearTheme } from '../frame/rail.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useWrite, type Write } from '../lib/write.ts';
-import { useActs } from '../lib/acts.tsx';
 
 type Prefs = ViewOf<'prefs'>;
-
-/** Saves one preference on the page's tier, or takes it back to what it follows. */
-interface Saver {
-  readonly save: (name: PrefName, value: string | boolean) => void;
-  readonly reset: (name: PrefName) => void;
-}
-
-function useSaver(m: Prefs, w: Write): Saver {
-  const { say } = useActs();
-  return {
-    save: (name, value) => void w.run('PUT', m.api, { [name]: value }).then((ok) => ok && say('Saved.')),
-    reset: (name) => void w.run('DELETE', `${m.api}/${encodeURIComponent(name)}`, undefined),
-  };
-}
-
-/** Which value a row follows, with the way back from the reader's own (or, on the organization's tier, from the default an admin set). */
-function Mark({ m, s, name }: { readonly m: Prefs; readonly s: Saver; readonly name: PrefName }) {
-  const from = m.sources[name];
-  const back = (words: string): ReactNode => (
-    <button type="button" onClick={() => s.reset(name)}>
-      {words}
-    </button>
-  );
-  if (m.tier === 'organization') return from === 'organization' ? <span className="st-yours">set for everyone {back('Use the built-in')}</span> : <span className="st-def">built-in</span>;
-  if (from === 'yours') return <span className="st-yours">yours {back('Use the default')}</span>;
-  return from === 'organization' ? <span className="st-def st-org">set for everyone</span> : <span className="st-def">default</span>;
-}
-
-/** A segmented control that saves one preference. */
-function Pick({ s, name, label, options, current, bool }: { readonly s: Saver; readonly name: PrefName; readonly label: string; readonly options: readonly (readonly [string, string])[]; readonly current: string; readonly bool?: boolean }) {
-  return (
-    <span className="st-pick">
-      <Segmented label={label} options={options.map(([value, text]) => ({ label: text, value, pressed: value === current }))} onPick={(v) => s.save(name, bool ? v === 'true' : v)} />
-    </span>
-  );
-}
 
 const SHOW_HIDE = [
   ['show', 'Show'],
@@ -163,11 +129,6 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
         <Pick s={s} name="look.density" label="Density" options={[['comfortable', 'Comfortable'], ['compact', 'Compact']]} current={p['look.density']} />
       </Row>
       <Sample m={m} />
-      <Row label="Start page" small="What opens when you come to Vantage from a bookmark or a typed address, on any device." mark={<Mark m={m} s={s} name="start.page" />}>
-        <span className="st-pick">
-          <MenuButton label={p['start.page'] === 'inbox' ? 'The Inbox' : p['start.page'].startsWith('space:') ? (m.spaces.find((x) => `space:${x.slug}` === p['start.page'])?.name ?? 'A space') : 'Today'} ariaLabel="Start page" items={[{ label: 'Today', value: 'today', checked: p['start.page'] === 'today' }, { label: 'The Inbox', value: 'inbox', checked: p['start.page'] === 'inbox' }, ...m.spaces.map((x) => ({ label: x.name, value: `space:${x.slug}`, checked: p['start.page'] === `space:${x.slug}` }))]} onPick={(v) => s.save('start.page', v)} />
-        </span>
-      </Row>
       <Row
         label="Spaces panel"
         small={
@@ -182,9 +143,6 @@ function Appearance({ m, s, w }: { readonly m: Prefs; readonly s: Saver; readonl
         mark={<Mark m={m} s={s} name="spaces.open" />}
       >
         <Pick s={s} name="spaces.open" label="Spaces panel" options={[['true', 'Open'], ['false', 'Folded']]} current={String(p['spaces.open'])} bool />
-      </Row>
-      <Row label={<><Icon name="inbox" size={14} />Inbox in the rail</>} small="When badged shows it only while something waits on you." mark={<Mark m={m} s={s} name="rail.inbox" />}>
-        <Pick s={s} name="rail.inbox" label="Inbox in the rail" options={BADGED} current={p['rail.inbox']} />
       </Row>
       <Row label={<><Icon name="floor" size={14} />Agents in the rail</>} small="When badged shows it only while one of your agents is at work." mark={<Mark m={m} s={s} name="rail.agents" />}>
         <Pick s={s} name="rail.agents" label="Agents in the rail" options={BADGED} current={p['rail.agents']} />
@@ -439,6 +397,10 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
         )}
       </p>
       <WriteError text={w.error} />
+      <Start m={m} s={s} />
+      <Inbox m={m} s={s} />
+      <TodayOrder key={JSON.stringify(m.prefs['today.sections'])} m={m} s={s} />
+      <MineLens m={m} s={s} />
       <Appearance m={m} s={s} w={w} />
       <Dates m={m} s={s} />
       <Keys m={m} s={s} />

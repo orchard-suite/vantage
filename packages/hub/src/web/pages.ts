@@ -65,6 +65,8 @@ import { personNotifications } from '../notify/notify.ts';
 import { deskModel, inboxAsk } from './desk-routes.ts';
 import { mineRoutes } from './mine-page.ts';
 import { INBOX, type DeskModel } from './desk-model.ts';
+import { MINE } from './inbox-ahead.ts';
+import { deskCount } from './rail-badges.ts';
 import { todayModel } from './today.ts';
 import { newProject, sendPage, type PageAction } from './app-page.ts';
 import { apiView } from './api-page.ts';
@@ -116,12 +118,13 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const slug = start.startsWith('space:') ? start.slice(6) : undefined;
       if (slug && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
       if (start === 'inbox') return c.redirect(INBOX);
+      if (start === 'mine') return c.redirect(MINE);
     }
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
     if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
     const today = await todayModel(ctx, p, { workspaces, documents, sections: prefs['today.sections'] });
-    if (today) return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, today.counts.asks);
+    if (today) return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
     const own = workspaces.find((w) => isMine(w, p.userId));
@@ -134,7 +137,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   /** The Inbox page: what asks the reader for something, with its count in the title and the badge. */
   const sendInbox = (c: Context<HubEnv>, desk: DeskModel): Promise<Response> | Response =>
-    sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, desk.desk.counts.all);
+    sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, deskCount(desk.desk.counts));
 
   app.get(INBOX, async (c) => {
     const p = c.get('principal');

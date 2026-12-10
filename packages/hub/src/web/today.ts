@@ -140,7 +140,7 @@ export async function todayModel(ctx: AppContext, p: Principal, i: TodayRead): P
     shippedLately(ctx, p).then((l) => l.filter((s) => s.at.getTime() >= today)),
   ]);
   const upkeep = upkeepBatches(desk.rows);
-  const counts = { asks: desk.counts.all, shipped: shipped.length, behind: goals.rows.filter((g) => g.behind).length };
+  const counts = { asks: desk.counts.all, upkeep: desk.counts.check, shipped: shipped.length, behind: goals.rows.filter((g) => g.behind).length };
   ctx.log.debug('today.render', { userId: p.userId, asks: counts.asks, programs: programs.length, goals: goals.rows.length, runs: agents.runs.length, shipped: counts.shipped });
   return {
     at: new Date().toISOString(),

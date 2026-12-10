@@ -47,8 +47,8 @@ export const PREFS = {
   'display.tree': { schema: PlacedDisplaysSchema, fallback: {} },
   /** How tall rows are: comfortable, or compact for more on a screen. */
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
-  /** What opening the hub shows (VAN-5044): Today, the Inbox, or one space by slug (`space:<slug>`). */
-  'start.page': { schema: z.string().regex(/^(today|inbox|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
+  /** What opening the hub shows (VAN-5044): Today, the Inbox, My work, or one program's space by slug (`space:<slug>`). */
+  'start.page': { schema: z.string().regex(/^(today|inbox|mine|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
   /** Today's sections in the person's order, and those they hid (prefs/today.ts). */
   'today.sections': { schema: TodaySectionsSchema, fallback: { order: [], hidden: [] } },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
@@ -57,6 +57,8 @@ export const PREFS = {
   'mine.lens': { schema: z.enum(MINE_LENSES), fallback: 'when' },
   /** Inbox and Agents in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */
   'rail.inbox': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
+  /** What the Inbox's badge counts (VAN-5044 point 3): the real asks alone, or the asks and the upkeep the hub noticed. */
+  'badge.counts': { schema: z.enum(['asks', 'all']), fallback: 'asks' },
   'rail.agents': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },

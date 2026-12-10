@@ -52,13 +52,16 @@ describe('Today', () => {
     expect([m.sections, m.hidden]).toEqual([['goals', 'asks', 'ask', 'agents', 'upkeep'], ['programs', 'shipped']]);
   });
 
-  test('opens on Today by default, and on the Inbox for a person who picked it, from outside the hub', async () => {
+  test('opens on Today by default, and on the Inbox or My work for a person who picked it, from outside the hub', async () => {
     const { t, ada, call } = await seeded();
     const outside = { ...ada.headers, 'sec-fetch-site': 'none' };
     expect((await t.app.request('/', { headers: outside })).status).toBe(200);
     await call(ada.headers, 'PUT', '/me/prefs', { 'start.page': 'inbox' });
     const r = await t.app.request('/', { headers: outside });
     expect([r.status, r.headers.get('location')]).toEqual([302, '/inbox']);
+    await call(ada.headers, 'PUT', '/me/prefs', { 'start.page': 'mine' });
+    const mine = await t.app.request('/', { headers: outside });
+    expect([mine.status, mine.headers.get('location')]).toEqual([302, '/mine']);
     expect((await t.app.request('/', { headers: { ...ada.headers, 'sec-fetch-site': 'same-origin' } })).status).toBe(200);
   });
 });

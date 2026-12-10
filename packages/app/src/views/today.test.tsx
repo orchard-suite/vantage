@@ -24,7 +24,7 @@ function today(o: Partial<ViewOf<'today'>> = {}): ViewOf<'today'> {
     at: '2026-12-09T17:00:00.000Z',
     sections: ['asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'],
     hidden: [],
-    counts: { asks: 3, shipped: 1, behind: 1 },
+    counts: { asks: 3, upkeep: 0, shipped: 1, behind: 1 },
     asks: [{ row: accept.row, stage: accept }],
     questions: ['Why is 1 goal behind pace?'],
     programs: [{ scope: 'shop', name: 'Shop', href: '/program/shop', grade: 'watch', why: '2 asks waiting on people', split: { 'not-started': 3, 'in-progress': 2, done: 5, parked: 0 } }],

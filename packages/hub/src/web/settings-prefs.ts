@@ -19,6 +19,7 @@ import type { Row } from '../tracking/read.ts';
 import type { MyDeputy } from './account-deputies.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import type { SettingsSection } from './settings-model.ts';
+import type { DeskCount } from './rail-badges.ts';
 
 /** A sample item, so density and names show on the reader's own work. */
 export interface PrefsSample {
@@ -65,15 +66,21 @@ export interface PrefsModel {
   readonly deputies: readonly MyDeputy[];
   /** The first day a deputy may run to. */
   readonly today: string;
+  /** What the reader's Inbox holds now, on the reader's own tier, so each badge choice says the number it would show. */
+  readonly desk?: DeskCount;
   /** The reader's saved views on the reader's own tier: each by name, where it shows, its link, and where a removal goes (VAN-5044). */
   readonly views?: readonly SavedView[];
   /** The reader's own Sprout, where this hub runs one and the page is the reader's own tier: the longest standing instructions it keeps. */
   readonly sprout?: { readonly max: number; /** Whether an admin turned the Desk's morning read on for the hub, so the person may turn it on for themselves (VAN-5042 point 13). */ readonly deskRead: boolean; /** The personas open to the person and the organization's default, for their own default (VAN-5046 point 7). */ readonly personas: { readonly open: readonly string[]; readonly org: string } };
 }
 
-/** The page's sections: an organization's defaults stop at the keyboard, and Sprout shows only where the hub runs one. */
+/** The page's sections: where the reader starts and the pages it opens on first, then the look; an organization's defaults stop at the keyboard, and Sprout shows only where the hub runs one. */
 export function prefsSections(o: { readonly org: boolean; readonly sprout: boolean }): readonly SettingsSection[] {
   return [
+    { label: 'Where you start', id: 'start' },
+    { label: 'Inbox', id: 'inbox' },
+    { label: 'Today', id: 'today' },
+    { label: 'My work', id: 'mine' },
     { label: 'Appearance', id: 'appearance' },
     { label: 'Language and time', id: 'time' },
     { label: 'Keyboard', id: 'keys' },
@@ -105,6 +112,7 @@ export function prefsModel(o: {
   readonly personas: { readonly open: readonly string[]; readonly org: string };
   /** The reader's own saved queries. */
   readonly saved?: readonly SavedQuery[];
+  readonly desk?: DeskCount;
 }): PrefsModel {
   const spaceName = (slug: string): string => o.spaces.find((s) => s.slug === slug)?.name ?? slug;
   const z = o.prefs['time.zone'];
@@ -129,6 +137,7 @@ export function prefsModel(o: {
     at: updated && !Number.isNaN(Date.parse(updated)) ? new Date(updated).toISOString() : new Date(o.now).toISOString(),
     deputies: o.deputies,
     today: o.today,
+    ...(o.desk && !o.org ? { desk: o.desk } : {}),
     ...(o.org ? {} : { views: (o.saved ?? []).map((q) => ({ name: q.name, where: q.space ? `Shared in ${spaceName(q.space)}` : 'Yours', href: `/queries/${encodeURIComponent(q.slug)}`, api: `/api/v1/queries/${encodeURIComponent(q.slug)}` })) }),
     ...(o.sprout && !o.org ? { sprout: { max: STANDING_MAX, deskRead: o.deskRead, personas: o.personas } } : {}),
   };

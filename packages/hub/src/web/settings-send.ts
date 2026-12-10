@@ -3,6 +3,7 @@
  * (settings-model.ts), with Settings first in the breadcrumb. An admin
  * page's breadcrumb runs Admin, its section, then any steps past it.
  */
+import type { DeskCount } from './rail-badges.ts';
 import type { Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -47,11 +48,11 @@ export interface SettingsPage extends SettingsPlace {
   readonly view: View;
 }
 
-export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage): Promise<Response> {
+export async function sendSettings(ctx: AppContext, c: Context<HubEnv>, p: Principal, o: SettingsPage, desk?: DeskCount): Promise<Response> {
   const settings = settingsNavModel(await memberWorkspaces(ctx.db, p), p, o);
   const menu = 'account' in o.on && o.on.account === 'menu';
   const crumbs: Crumb[] = menu ? [{ label: 'Settings' }] : [{ label: 'Settings', href: '/settings' }, ...(o.crumbs ?? [{ label: o.title }])];
-  return sendPage(ctx, c, { title: o.title, place: { kind: 'admin' in o.on ? 'admin' : 'account' }, crumbs, ...(o.actions ? { actions: o.actions } : {}), settings, view: o.view });
+  return sendPage(ctx, c, { title: o.title, place: { kind: 'admin' in o.on ? 'admin' : 'account' }, crumbs, ...(o.actions ? { actions: o.actions } : {}), settings, view: o.view }, desk);
 }
 
 /** An admin page's breadcrumb: Admin, its section, then the steps past it, such as a person. */

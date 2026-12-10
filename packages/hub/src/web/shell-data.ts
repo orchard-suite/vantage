@@ -6,7 +6,7 @@
  * lines, and create offers every place the reader may file in.
  */
 import { spaceName } from './library.ts';
-import { railBadges, type RailBadges } from './rail-badges.ts';
+import { railBadges, type DeskCount, type RailBadges } from './rail-badges.ts';
 import { countsIn, kindCounts } from '../models/kind-counts.ts';
 import { reached } from '../models/model.ts';
 import { ownWrite } from '../desk/held.ts';
@@ -165,16 +165,17 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
   };
 }
 
-/** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. desk is the Desk's count when the page read it already. */
-export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Promise<ShellNav> {
+/** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. desk is the Desk's counts when the page read it already. */
+export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
+  const read = readPrefs(ctx.dbRead, p.userId);
   const [scopes, prefs, kinds, registries, starred, badges] = await Promise.all([
     readerScopes(ctx, p.orgId, workspaces),
-    readPrefs(ctx.dbRead, p.userId),
+    read,
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
     listRegistries(ctx, p),
     starredDocuments(ctx, p.userId, workspaces),
-    railBadges(ctx, p, desk),
+    read.then((pr) => railBadges(ctx, p, pr['badge.counts'], desk)),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
   const starters = await startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author'));

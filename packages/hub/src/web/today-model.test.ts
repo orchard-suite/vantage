@@ -21,10 +21,10 @@ describe('Today', () => {
   });
 
   test("builds Sprout's questions from the page's own numbers, the most pressing first", () => {
-    const quiet = { counts: { asks: 0, shipped: 0, behind: 0 }, programs: [], agents: { runs: [], stopped: 0 }, upkeep: [] };
+    const quiet = { counts: { asks: 0, upkeep: 0, shipped: 0, behind: 0 }, programs: [], agents: { runs: [], stopped: 0 }, upkeep: [] };
     expect(questionsOf(quiet)).toEqual(['What should I work on today?']);
     const busy = questionsOf({
-      counts: { asks: 3, shipped: 1, behind: 2 },
+      counts: { asks: 3, upkeep: 0, shipped: 1, behind: 2 },
       programs: [{ scope: 'beacon', name: 'Beacon', href: '/program/beacon', grade: 'watch', why: 'two items are late', split: { 'not-started': 1, 'in-progress': 1, done: 0, parked: 0 } }],
       agents: { runs: [{ id: 'r1', kind: 'job', who: 'Budget agent', state: 'failed', at: '2026-12-09T00:00:00Z', text: 'failed', href: '/' }], stopped: 0 },
       upkeep: [{ form: 'freed', n: 4, title: 'are free to start', line: 'SW-1', act: 'Start all 4', result: '', keys: ['SW-1'] }],

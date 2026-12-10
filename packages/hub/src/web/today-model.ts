@@ -81,7 +81,7 @@ export interface TodayModel {
   /** The sections the reader hid, for Arrange this page. */
   readonly hidden: readonly TodaySection[];
   /** The numbers the opening sentence links. */
-  readonly counts: { readonly asks: number; readonly shipped: number; readonly behind: number };
+  readonly counts: { readonly asks: number; readonly upkeep: number; readonly shipped: number; readonly behind: number };
   readonly asks: readonly TodayAsk[];
   /** Questions for Sprout, built from the page's own numbers. */
   readonly questions: readonly string[];

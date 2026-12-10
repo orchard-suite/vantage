@@ -6,6 +6,7 @@
  * model, and the frame's, already inside, so the first page draws with no
  * second request.
  */
+import type { DeskCount } from './rail-badges.ts';
 import type { Context } from 'hono';
 import type { HubEnv } from './env.ts';
 import type { AppContext } from '../context.ts';
@@ -77,8 +78,8 @@ export function wantsModel(c: Context<HubEnv>): boolean {
   return c.req.header(PAGE_HEADER) === '1';
 }
 
-/** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's count when the page read it already. */
-export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: number): Promise<Response> {
+/** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's counts when the page read it already. */
+export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: DeskCount): Promise<Response> {
   const headers = { [PAGE_HEADER]: '1', vary: PAGE_HEADER, 'cache-control': 'no-store' };
   if (wantsModel(c)) return c.json(model, 200, headers);
   const p = c.get('principal');

@@ -1060,7 +1060,8 @@ export interface IndexTarget {
   one batch per kind, each a sentence that counts it and one act that
   clears every row of it in one call (`POST /api/v1/desk/upkeep/:form`:
   start, close, give back, update the links, dismiss, or snooze), and
-  never counts toward the asks, the page title, or the badge. Updates
+  never counts toward the asks or the page title, nor toward the badge
+  unless the person chose a badge that counts it (`badge.counts`). Updates
   holds the week's notices, the mentions that ask nothing, and the parts
   below. Each person keeps how it shows (`inbox.view`): the list beside the
   card, the card alone (Focus, the list under it), or the list alone, where
@@ -1084,8 +1085,8 @@ export interface IndexTarget {
   since yesterday, a failed run in red; upkeep in batches; and what
   shipped today. Arrange this page orders and hides the sections, kept for
   each person (`today.sections`). The start page (`start.page`) is Today
-  by default; a person may pick the Inbox or a space, which opens when
-  they come from outside the hub. A person with nothing yet meets the
+  by default; a person may pick the Inbox, My work, or a program's space,
+  which opens when they come from outside the hub. A person with nothing yet meets the
   Welcome.
 - My work (`/mine`, VAN-5044) shows what is coming for the person, from
   now to later. The year's goals sit in one line on top, behind pace
@@ -1277,9 +1278,18 @@ export interface IndexTarget {
   page: Your account (Preferences, Notifications, Tokens and connections),
   Spaces you own (each space's settings), then Admin for org admins.
   `/settings` lists every page, and on a phone the nav gives way to it.
-  - Preferences (`/settings/preferences`): the look (on the account), and
-    in the preference store density, the start page (Today, the Inbox, or a space), Inbox, Agents, and
-    Library in the rail (Inbox and Agents also "when badged") and Starred in
+  - Preferences (`/settings/preferences`, VAN-5044 point 5) opens on
+    where the person starts and the pages they open first: Home as four
+    cards with a small picture each (Today, the Inbox, My work, or a
+    program's space); the Inbox (shown in the rail or not, always or only
+    while something waits, how it opens, and whether its badge counts the
+    real asks alone or the upkeep too, each choice with the number it
+    would show); Today's sections, in an order the person drags (or moves
+    with the arrow keys on a grip), each one switched on or off; and the
+    lens My work opens in. Each pick saves at once to the account. Then
+    the look (on the account), and
+    in the preference store density, Agents, and
+    Library in the rail (Agents also "when badged") and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
     the device's, or a named one), the first day of a week, how names
     read in rows, and key hints; and the person's deputy. A person's own
@@ -1292,7 +1302,7 @@ export interface IndexTarget {
     on the picked day, a rail place or Starred the person hid leaves the
     frame, a row's person reads as full name, first name, or face, and
     opening the hub from outside it (a bookmark, a typed address) lands
-    on the picked space. Where the hub runs Sprout, the page also holds
+    on the picked start page. Where the hub runs Sprout, the page also holds
     the person's standing instructions for their own Sprout
     (`sprout.instructions`, at most 4,000 characters), and the persona
     their conversations follow when they pick none (`sprout.persona`).
@@ -1301,7 +1311,8 @@ export interface IndexTarget {
     signed in, sets or clears them (a token, which an agent may hold, is
     refused). The standing instructions ride on no page's frame.
   - The rail's badges: Inbox counts the asks that wait on the reader as the
-    Inbox counts them, never upkeep, and Agents the reader's agents at work now, both read
+    Inbox counts them, with upkeep only for a person whose badge counts it
+    (`badge.counts`), and Agents the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
     other systems hold, as last read, beside it; a page that read the
     queue (Today, the Inbox) hands in the count it read, so nothing is read twice.

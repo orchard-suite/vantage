@@ -25,7 +25,7 @@ describe('the organization default layer', () => {
     expect([page.tier, page.api, page.prefs['look.density'], page.sources['look.density'], page.sources['dates.clock']]).toEqual(['you', '/api/v1/me/prefs', 'compact', 'organization', 'yours']);
     const org = await pageModel(t, '/settings/preferences?tier=organization', admin.headers, 'prefs');
     expect([org.title, org.view.tier, org.view.api, org.view.sources['look.density'], org.view.sources['names.show']]).toEqual(['Default preferences', 'organization', '/api/v1/admin/prefs', 'organization', 'default']);
-    expect(org.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys']);
+    expect(org.settings?.sections.map((s) => s.id)).toEqual(['start', 'inbox', 'today', 'mine', 'appearance', 'time', 'keys']);
     // Only an admin opens the organization's tier; anyone else reads their own.
     expect((await pageModel(t, '/settings/preferences?tier=organization', sam.headers, 'prefs')).view.tier).toBe('you');
     expect((await t.json('/api/v1/admin/prefs/look.density', { method: 'DELETE', headers: admin.headers })).status).toBe(200);
@@ -41,17 +41,17 @@ describe("Sprout's standing instructions", () => {
     expect((await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada, body: JSON.stringify({ 'sprout.instructions': 'Answer in French.' }) })).status).toBe(200);
     const page = await pageModel(t, '/settings/preferences', ada, 'prefs');
     expect([page.view.sprout, page.view.prefs['sprout.instructions'], page.view.sources['sprout.instructions']]).toEqual([{ max: 4000, deskRead: false, personas: { open: ['default'], org: 'default' } }, 'Answer in French.', 'yours']);
-    expect(page.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'sprout', 'views', 'away']);
+    expect(page.settings?.sections.map((s) => s.id)).toEqual(['start', 'inbox', 'today', 'mine', 'appearance', 'time', 'keys', 'sprout', 'views', 'away']);
     const org = await pageModel(t, '/settings/preferences?tier=organization', ada, 'prefs');
     expect([org.view.tier, org.view.sprout, org.view.prefs['sprout.instructions']]).toEqual(['organization', undefined, '']);
-    expect(org.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys']);
+    expect(org.settings?.sections.map((s) => s.id)).toEqual(['start', 'inbox', 'today', 'mine', 'appearance', 'time', 'keys']);
     expect((await frameOf(t, ada)).shell.prefs).not.toHaveProperty('sprout.instructions');
     // A hub with no model credential runs no Sprout, and shows no place to write to one.
     const bare = await testApp();
     const me = await bare.bearer('ada');
     const none = await pageModel(bare, '/settings/preferences', me.headers, 'prefs');
     expect(none.view.sprout).toBeUndefined();
-    expect(none.settings?.sections.map((s) => s.id)).toEqual(['appearance', 'time', 'keys', 'views', 'away']);
+    expect(none.settings?.sections.map((s) => s.id)).toEqual(['start', 'inbox', 'today', 'mine', 'appearance', 'time', 'keys', 'views', 'away']);
   });
 });
 
@@ -136,6 +136,16 @@ describe('the Inbox badge', () => {
     expect(await railOn('/library')).toBe(after);
     await settleModels(t.ctx);
     expect(await railOn('/library')).toBe(after + 1);
+    // A reader whose badge counts upkeep too sees the asks and the upkeep, on the Inbox and on every other page.
+    await call(ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Count the till', owner: 'ada@example.com', labels: { due: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) } });
+    await settleModels(t.ctx);
+    await call(ada.headers, 'PUT', '/me/prefs', { 'badge.counts': 'all' });
+    const { page, frame } = bootOf(await html(t, '/inbox', browser));
+    if (page.view.kind !== 'desk') throw new Error(`the Inbox drew ${page.view.kind}`);
+    const { all, check } = page.view.desk.counts;
+    expect(check).toBeGreaterThan(0);
+    expect(frame.shell.badges.inbox).toBe(all + check);
+    expect(await railOn('/library')).toBe(all + check);
   });
 });
 
