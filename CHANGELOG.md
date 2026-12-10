@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.96.1](https://github.com/orchard-suite/vantage/compare/v5.96.0...v5.96.1) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** run no eval in the landing check ([f1a4a81](https://github.com/orchard-suite/vantage/commit/f1a4a815a4fa2087afc5d128731373638ba315e5))
+
 ## [5.96.0](https://github.com/orchard-suite/vantage/compare/v5.95.0...v5.96.0) (2026-12-10)
 
 ### Features
