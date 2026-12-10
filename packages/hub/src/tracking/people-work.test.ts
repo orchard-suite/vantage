@@ -1,7 +1,7 @@
 /** The base for people's work (VAN-3154): a new space opens on a list a tracker's user knows, any card goes anywhere, and review is opt-in by the space's check. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { gitConnector, type Connector, type Ticket } from '@vantage/connectors';
-import { testApp, workPage, type TestApp } from '../testing.ts';
+import { itemPage, testApp, workPage, type TestApp } from '../testing.ts';
 import { itemThing, kindOutline } from '../text/items.ts';
 import { patch } from '../text/change.ts';
 import { findItem } from './access.ts';
@@ -94,6 +94,8 @@ describe('any card goes anywhere', () => {
     const board = await workPage(t, `/w/${ws}?tab=work&kind=work&view=board`, ada.headers);
     const groups = board.list?.source.groupings.find((g) => g.id === 'state')?.groups.map((g) => g.text);
     expect(groups).toEqual(['Backlog', 'To do', 'In progress', 'Done', 'Canceled']);
+    const page = await itemPage(t, `/w/${ws}/work/${key}`, ada.headers);
+    expect(page.track?.map((x) => x.text)).toEqual(['Backlog', 'To do', 'In progress', 'Done']);
   });
 
   test('at person, Done is reached only by approve from In review, by someone who did not work it', async () => {
@@ -106,6 +108,7 @@ describe('any card goes anywhere', () => {
     await expect(move(t.ctx, bob.principal, key, { to: 'done' }, 'm2')).rejects.toThrow('draws no move from in-progress to done');
     await move(t.ctx, bob.principal, key, { to: 'review' }, 'm3');
     await expect(move(t.ctx, bob.principal, key, { to: 'done' }, 'm4')).rejects.toThrow('turns self approval off');
+    expect((await itemPage(t, `/w/${ws}/work/${key}`, ada.headers)).track?.map((x) => x.text)).toEqual(['Backlog', 'To do', 'In progress', 'In review', 'Done']);
     await move(t.ctx, ada.principal, key, { to: 'done' }, 'm5');
     expect((await card(key)).state).toBe('done');
   });

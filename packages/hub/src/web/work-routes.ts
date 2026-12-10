@@ -63,6 +63,7 @@ import { queryModel, type QueryLook } from './query-model.ts';
 import type { UnknownKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
+import { levelOf, shownStates, spaceSteps } from '../tracking/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { insightView } from './insight-view.ts';
@@ -223,12 +224,15 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
     const ends = working.runs.rounds.flatMap((r) => (r.end ? [r.end] : []));
     const keys = await linksFor(ctx, p, [...keysOf(body, alignment?.brief ?? '', alignment?.line?.ref ?? '', ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : [])), working.runs.question?.text ?? ''), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
+    const def = f.kind.definition;
+    const shown = new Set(shownStates(def, levelOf('check', def.steps, spaceSteps(ws?.settings))).map((x) => x.id));
     const page: ItemPageModel = {
       card,
       keys,
       body,
       moves,
-      lifecycle: { states: f.kind.definition.states.map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class })), at: f.item.state },
+      // A state the space's check hides (In review at proof, VAN-3154) is left off the path, unless the item stands in it.
+      lifecycle: { states: def.states.filter((s) => shown.has(s.id) || s.id === f.item.state).map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class })), at: f.item.state },
       timeline: tl.entries,
       older: tl.older,
       files,
