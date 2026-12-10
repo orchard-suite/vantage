@@ -3,7 +3,7 @@
  * a hub in memory of its own, seeded for the case, and the real Sprout
  * engine on it, with the engine's own instructions, tools, and limits. The
  * person writes the case's messages; the graders read what the conversation
- * kept. Two callers run it: the landing's eval gate, on the lander's own
+ * kept. Two callers run it: the eval gate, on the runner's own
  * credential (scripts/sprout-eval.ts), and a running hub's engine, on the
  * hub's credential, before a new estate layer goes live (layer-check.ts).
  *

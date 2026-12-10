@@ -1,5 +1,5 @@
 /**
- * The eval gate a landing passes (VAN-5014). It runs every case, and a
+ * The eval gate (VAN-5014), run by hand and never by a landing (VAN-5047). It runs every case, and a
  * case fails only when it falls clearly below its own recent scores: a
  * case scoring under its baseline less a margin, or under a floor, runs
  * again, and fails only if the score of every run it finished stays low.
@@ -13,7 +13,7 @@
  * start, a mocked answer changed on its way to the run, or a grader whose
  * judge call threw counts as none, and its case runs again. A fault on that
  * second look, or a suite cut short, stops the gate before it judges
- * anything: no case fails and no score is kept. The landing is simply run
+ * anything: no case fails and no score is kept. The run is simply started
  * again later.
  *
  * Two suites run. The cases in evals/ talk to stand-in hubs (mocks). The
@@ -32,7 +32,7 @@
  * judges its scores the same way.
  *
  * One gate runs on a machine at a time. A second waits for the first to
- * end, so two landings never share the machine's processors and its model
+ * end, so two runs never share the machine's processors and its model
  * limits, and no score is judged under another run's load. The lock is the
  * test pool's slot with one place (`test-slots.ts`); a gate that dies frees
  * it.
@@ -55,7 +55,7 @@ export const FLOOR = 0.5;
 export const KEEP = 5;
 /** How many runs a case gets at first, and again when it looks low. */
 export const RUNS = 3;
-/** The exit status of a gate stopped by a fault (EX_TEMPFAIL): the landing can run again as it is. */
+/** The exit status of a gate stopped by a fault (EX_TEMPFAIL): the run can start again as it is. */
 export const FAULT_EXIT = 75;
 /** How the harness marks a grader that never reached a verdict. */
 const THREW = 'grader threw:';
@@ -258,7 +258,7 @@ const SUITES: readonly Suite[] = [
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
-/** The suites a landing runs: `--skills` and `--sprout` name them, and none names them all. */
+/** The suites a run takes: `--skills` and `--sprout` name them, and none names them all. */
 export function suitesOf(argv: readonly string[]): readonly Suite[] {
   const skills = argv.includes('--skills');
   const sprout = argv.includes('--sprout');
@@ -366,7 +366,7 @@ function gate(): number {
   console.log(`\n${table(verdicts)}\n`);
   const failed = verdicts.filter((v) => !v.ok);
   if (failed.length) {
-    console.log(`eval gate: ${failed.map((v) => v.name).join(', ')} stayed under its own recent scores; the landing stops (VAN-5014)`);
+    console.log(`eval gate: ${failed.map((v) => v.name).join(', ')} stayed under its own recent scores; the run fails (VAN-5014)`);
     return 1;
   }
   mkdirSync(dirname(SCORES), { recursive: true });
