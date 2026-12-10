@@ -45,9 +45,9 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       tone: c.failed.length ? 'bad' : c.waiting ? 'warn' : c.total ? 'ok' : 'idle',
       status: worst ? `${plural(c.failed.length, 'failed', 'failed')}, the oldest ${ago(daysSince(worst.at, now))}` : c.waiting ? `${plural(c.waiting, 'waits', 'wait')} for approval` : c.total ? 'Each sent last time' : 'None set up',
       ...(worst
-        ? { issue: { link: plural(c.failed.length, 'connector'), rest: ` ${c.failed.length === 1 ? 'has' : 'have'} failed, the oldest ${ago(daysSince(worst.at, now))}`, detail: `${worst.name}, into ${worst.workspace}, stopped the last time it read.`, act: ROOMS.flows } }
+        ? { issue: { link: plural(c.failed.length, 'connector'), rest: ` ${c.failed.length === 1 ? 'has' : 'have'} failed, the oldest ${ago(daysSince(worst.at, now))}`, detail: `${worst.name}, into ${worst.workspace}, stopped the last time it read.`, act: ROOMS.flows, result: 'Each failed connector shows its error. Try it again or stop it' } }
         : c.waiting
-          ? { issue: { link: plural(c.waiting, 'connector'), rest: ` ${c.waiting === 1 ? 'waits' : 'wait'} for approval`, detail: 'A connector sends nothing until an admin approves it.', act: ROOMS.flows } }
+          ? { issue: { link: plural(c.waiting, 'connector'), rest: ` ${c.waiting === 1 ? 'waits' : 'wait'} for approval`, detail: 'A connector sends nothing until an admin approves it.', act: ROOMS.flows, result: 'Each connector waits in your Inbox as an approval', gated: true } }
           : {}),
       lead: c.total ? `${n(c.total)} read in. ${c.failed.length ? `${plural(c.failed.length, 'failed')} the last time, so the work it mirrors stopped moving then.` : 'Each sent last time.'}` : 'Nothing reads into this hub yet.',
       lines: c.failed.map((x) => ({ text: `${x.connector}: ${x.name}, into ${x.workspace}`, note: `Failed ${ago(daysSince(x.at, now))}${x.error ? `: ${x.error.slice(0, 120)}` : ''}`, tone: 'bad' as const })),
@@ -85,7 +85,7 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       small: f.tokens.idle ? `${n(f.tokens.idle)} unused for 30 days` : 'Every one used lately',
       tone: f.tokens.forever ? 'warn' : f.tokens.total ? 'ok' : 'idle',
       status: f.tokens.forever ? `${n(f.tokens.forever)} never expire` : 'Each has an end date',
-      ...(f.tokens.forever ? { issue: { link: plural(f.tokens.forever, 'token'), rest: ' never expire', detail: 'Give each an end date, or keep it on purpose.', act: ROOMS.people } } : {}),
+      ...(f.tokens.forever ? { issue: { link: plural(f.tokens.forever, 'token'), rest: ' never expire', detail: 'Give each an end date, or keep it on purpose.', act: ROOMS.people, result: 'Each token shows when it was last used' } } : {}),
       lead: `${plural(f.tokens.total, 'token')} can call the hub. ${f.tokens.forever ? `${n(f.tokens.forever)} never expire.` : 'Each ends on a date.'}`,
       lines: [],
       rooms: [ROOMS.people],
@@ -128,7 +128,7 @@ function hubDoes(f: HubFacts): MapBox[] {
       small: `MCP and the API: ${n(calls)} tool calls, ${n(all)} calls in all`,
       tone: calls >= 50 && share >= 5 ? 'bad' : 'ok',
       status: worstTool && worstTool.errors ? `${worstTool.name} fails ${pct(worstTool.errors, worstTool.calls)}%` : 'Tool calls answer',
-      ...(calls >= 50 && share >= 5 ? { issue: { link: 'the agent door', rest: ` fails ${share}% of tool calls`, detail: worstTool ? `${worstTool.name} fails ${pct(worstTool.errors, worstTool.calls)}% of its calls.` : 'Tool calls are refused or fail.', act: ROOMS.load } } : {}),
+      ...(calls >= 50 && share >= 5 ? { issue: { link: 'the agent door', rest: ` fails ${share}% of tool calls`, detail: worstTool ? `${worstTool.name} fails ${pct(worstTool.errors, worstTool.calls)}% of its calls.` : 'Tool calls are refused or fail.', act: ROOMS.load, result: 'Each failing tool shows why it fails and who calls it' } } : {}),
       lead: `Agents called ${n(calls)} tools in 24 hours; ${share}% failed or were refused.`,
       lines: [...f.load.tools].filter((t) => t.errors).sort((a, b) => b.errors - a.errors).slice(0, 5).map((t) => ({ text: t.name, note: `${n(t.errors)} of ${n(t.calls)} failed`, tone: 'warn' as const })),
       rooms: [ROOMS.load],
@@ -153,7 +153,7 @@ function hubDoes(f: HubFacts): MapBox[] {
       small: census ? `${bytes(census.database)}, counted ${census.day}` : 'Not counted yet',
       tone: h.dbMs === null ? 'bad' : h.dbMs > 250 ? 'warn' : 'ok',
       status: `up ${span(h.upSeconds)}`,
-      ...(h.dbMs === null ? { issue: { link: 'the database', rest: ' does not answer', detail: 'Nothing the hub keeps can be read or written.', act: ROOMS.load } } : {}),
+      ...(h.dbMs === null ? { issue: { link: 'the database', rest: ' does not answer', detail: 'Nothing the hub keeps can be read or written.', act: ROOMS.load, result: "The database's health shows when it last answered" } } : {}),
       lead: h.dbMs === null ? 'The database does not answer.' : `The database answers in ${h.dbMs} ms.`,
       lines: census ? [...census.tables].sort((a, b) => b.bytes - a.bytes).slice(0, 5).map((t) => ({ text: t.name, note: `${bytes(t.bytes)}, ${n(t.rows)} rows` })) : [],
       rooms: [ROOMS.load],
@@ -166,7 +166,7 @@ function hubDoes(f: HubFacts): MapBox[] {
       small: census ? `${plural(census.spaces.length, 'workspace')} keep files` : 'Not counted yet',
       tone: off.length ? 'warn' : census ? 'ok' : 'idle',
       status: off.length ? `${plural(off.length, 'archived space')} keep ${bytes(offBytes)}, no purge date` : 'Nothing kept past its time',
-      ...(off.length ? { issue: { link: plural(off.length, 'archived space'), rest: ` keep ${bytes(offBytes)} with no purge date`, detail: 'Purge what nobody restores, or keep it on purpose.', act: ROOMS.workspaces } } : {}),
+      ...(off.length ? { issue: { link: plural(off.length, 'archived space'), rest: ` keep ${bytes(offBytes)} with no purge date`, detail: 'Purge what nobody restores, or keep it on purpose.', act: ROOMS.workspaces, result: 'Each archived space shows its size' } } : {}),
       lead: census ? `The hub keeps ${bytes(disk)} across its workspaces.` : 'The census has not counted the store yet.',
       lines: off.slice(0, 5).map((w) => ({ text: w.name, note: `${bytes(w.disk)}, archived ${w.disabledAt?.slice(0, 10) ?? ''}`, tone: 'warn' as const })),
       rooms: [ROOMS.workspaces],
@@ -209,7 +209,7 @@ function goesOut(f: HubFacts): MapBox[] {
       small: p.total ? `${plural(p.total, 'publication')} send out` : 'Nothing publishes from this hub',
       tone: p.failed ? 'bad' : p.waiting ? 'warn' : p.total ? 'ok' : 'idle',
       status: p.failed ? `${plural(p.failed, 'failed', 'failed')} last time` : p.waiting ? `${plural(p.waiting, 'waits', 'wait')} for approval` : p.total ? 'Each sent last time' : 'None set up',
-      ...(p.failed ? { issue: { link: plural(p.failed, 'publication'), rest: ` failed the last time ${p.failed === 1 ? 'it' : 'they'} sent`, detail: 'What they send is out of date where people read it.', act: ROOMS.flows } } : {}),
+      ...(p.failed ? { issue: { link: plural(p.failed, 'publication'), rest: ` failed the last time ${p.failed === 1 ? 'it' : 'they'} sent`, detail: 'What they send is out of date where people read it.', act: ROOMS.flows, result: 'Each failed publication shows its error. Send it again or stop it' } } : {}),
       lead: p.total ? `${plural(p.total, 'publication')} send this hub's documents out.` : 'Nothing publishes from this hub.',
       lines: [],
       rooms: [ROOMS.flows],
@@ -268,7 +268,7 @@ function runsIt(f: HubFacts): MapBox[] {
       small: `${plural(f.registries, 'registry', 'registries')}`,
       tone: ruling.length ? 'warn' : 'ok',
       status: g.waiting.length ? `${plural(g.waiting.length, 'proposal')} wait, the oldest ${oldest}d` : 'No proposal waits',
-      ...(ruling.length ? { issue: { link: plural(g.waiting.length, 'proposal'), rest: ` wait on their rulers, the oldest ${oldest} days`, detail: ruling[0]!.title, act: ROOMS.governance } } : {}),
+      ...(ruling.length ? { issue: { link: plural(g.waiting.length, 'proposal'), rest: ` wait on their rulers, the oldest ${oldest} days`, detail: ruling[0]!.title, act: ROOMS.governance, result: 'Each waiting registry shows its rulers. Name another ruler or a deputy' } } : {}),
       lead: `${plural(f.registries, 'registry', 'registries')} keep records. ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'} on a ruler.`,
       lines: [...g.waiting].sort((a, b) => b.days - a.days).slice(0, 5).map((w) => ({ text: `${w.ref} ${w.title}`, note: `${w.days} days, on ${w.rulers.join(', ') || 'nobody'}`, ...(w.days > 14 ? { tone: 'warn' as const } : {}) })),
       rooms: [ROOMS.governance, ROOMS.writing],
@@ -281,7 +281,7 @@ function runsIt(f: HubFacts): MapBox[] {
       small: 'Agent caps, outcome budgets, and job budgets',
       tone: f.budgets.unpriced ? 'warn' : f.budgets.set ? 'ok' : 'idle',
       status: f.budgets.unpriced ? `${plural(f.budgets.unpriced, 'piece', 'pieces')} of agent work with no cost` : 'All agent work has a cost',
-      ...(f.budgets.unpriced ? { issue: { link: plural(f.budgets.unpriced, 'piece', 'pieces'), rest: ' of agent work ended this month without a cost', detail: 'A budget cannot hold what is not priced.', act: ROOMS.spend } } : {}),
+      ...(f.budgets.unpriced ? { issue: { link: plural(f.budgets.unpriced, 'piece', 'pieces'), rest: ' of agent work ended this month without a cost', detail: 'A budget cannot hold what is not priced.', act: ROOMS.spend, result: 'Each agent that sent no cost shows its work this month' } } : {}),
       lead: `${f.budgets.set ? plural(f.budgets.set, 'budget') : 'No budget'} ${f.budgets.set === 1 ? 'is' : 'are'} set.`,
       lines: [],
       rooms: [ROOMS.spend, ROOMS.revisions],
@@ -328,8 +328,8 @@ export function hubMapModel(f: HubFacts, acts: boolean): HubMapModel {
   said.push({ text: told.length ? '.' : ' Nothing needs an admin.' });
   const findings = [...f.governance.findings].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'high' ? -1 : b.severity === 'high' ? 1 : a.severity === 'medium' ? -1 : 1));
   const needs: Need[] = [
-    ...wrong.map((b): Need => ({ tone: b.tone as 'bad' | 'warn', title: `${b.issue.link.charAt(0).toUpperCase()}${b.issue.link.slice(1)}${b.issue.rest}`, detail: b.issue.detail, act: b.issue.act })),
-    ...findings.filter((x) => x.severity !== 'low').map((x): Need => ({ tone: x.severity === 'high' ? 'bad' : 'warn', title: x.title, detail: x.detail, act: { label: 'Open', href: x.href } })),
+    ...wrong.map((b): Need => ({ id: b.id, tone: b.tone as 'bad' | 'warn', title: `${b.issue.link.charAt(0).toUpperCase()}${b.issue.link.slice(1)}${b.issue.rest}`, detail: b.issue.detail, act: b.issue.act, result: b.issue.result, ...(b.issue.gated ? { gated: true as const } : {}) })),
+    ...findings.filter((x) => x.severity !== 'low').map((x): Need => ({ id: `${x.kind}:${x.href}`, tone: x.severity === 'high' ? 'bad' : 'warn', title: x.title, detail: x.detail, act: { label: 'Open', href: x.href }, result: 'The finding opens where you fix it' })),
   ]
     .slice(0, NEEDS_SHOWN)
     .map(({ act, ...x }) => (acts && act ? { ...x, act } : x));

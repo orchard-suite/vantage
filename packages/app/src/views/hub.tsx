@@ -182,7 +182,7 @@ function Needs({ m }: { readonly m: Hub }) {
                 <small>{x.detail}</small>
               </div>
               {x.act ? (
-                <a className="btn sm" href={x.act.href}>
+                <a className="btn sm" href={x.act.href} title={x.result}>
                   {x.act.label}
                 </a>
               ) : null}

@@ -33,7 +33,7 @@ export function hubText(m: HubMapModel): string {
     L.push('');
   }
   L.push('## Traffic', '', ...m.wires.map((w) => `- ${w.from} to ${w.to}: ${w.says}`), '');
-  L.push('## Needs an admin', '', ...(m.needs.length ? m.needs.map((x, i) => `${i + 1}. ${x.tone}: ${x.title}. ${x.detail}${x.act ? ` Fix at ${x.act.href}` : ''}`) : ['nothing']), '');
+  L.push('## Needs an admin', '', ...(m.needs.length ? m.needs.map((x, i) => `${i + 1}. ${x.tone}: ${x.title}. ${x.detail}${x.act ? ` Fix at ${x.act.href}: ${x.result}.` : ''}`) : ['nothing']), '');
   L.push('## Changed by people', '', ...m.changes.map((c) => `- ${c.at} ${c.who} ${c.what}${c.target ? ` ${c.target}` : ''}${c.undo ? ` (undo: POST ${c.undo.url})` : ''}`), m.apart);
   return `${L.join('\n')}\n`;
 }

@@ -28,6 +28,10 @@ export interface Issue {
   /** What Needs an admin says under it, and the act that fixes it. */
   readonly detail: string;
   readonly act: Room;
+  /** What the act leads to, said before it runs. */
+  readonly result: string;
+  /** A wait the Inbox already holds one ask each for (an approval), so the Admin lane leaves it out. */
+  readonly gated?: true;
 }
 
 export interface MapBox {
@@ -55,11 +59,16 @@ export interface Wire {
 }
 
 export interface Need {
+  /** What it is about, steady while its cause lasts: a box's id, or a governance finding's kind and subject. */
+  readonly id: string;
   readonly tone: 'bad' | 'warn';
   readonly title: string;
   readonly detail: string;
   /** The page that fixes it; an org reader, who reads and never acts, gets none. */
   readonly act?: Room;
+  /** What the act leads to, said before it runs. */
+  readonly result: string;
+  readonly gated?: true;
 }
 
 export interface Change {

@@ -1054,7 +1054,8 @@ export interface IndexTarget {
 - The Inbox (`/inbox`, VAN-5044) holds only what asks the person for
   something: Approve, Answer, Decide, and Do, each lane under its colored
   diamond, beside the open row's card. Its tabs are Needs you, Upkeep,
-  Updates, and Snoozed, each with its count. Upkeep (what the hub found to
+  Updates, and Snoozed, each with its count; an admin also has Admin.
+  Upkeep (what the hub found to
   tidy: work free to start, shipped and unclosed, runs that stopped, old
   links, what Vantage noticed, done but unproven, and due soon) shows as
   one batch per kind, each a sentence that counts it and one act that
@@ -1063,7 +1064,12 @@ export interface IndexTarget {
   never counts toward the asks or the page title, nor toward the badge
   unless the person chose a badge that counts it (`badge.counts`). Updates
   holds the week's notices, the mentions that ask nothing, and the parts
-  below. Each person keeps how it shows (`inbox.view`): the list beside the
+  below. Admin (VAN-5048) holds the Control room's Needs an admin, one ask
+  per kind (every token that never expires is one ask), each with the
+  room that fixes it and a line saying what that act opens. Asks are read
+  live from the hub, so one leaves on its own once its cause is gone; a
+  connector that waits on approval stays in Approve. The asks also lead
+  Needs you, and their count is the tab's own, apart from the badge. Each person keeps how it shows (`inbox.view`): the list beside the
   card, the card alone (Focus, the list under it), or the list alone, where
   a row opens as Focus for that visit; with too little room every view is
   Focus, so a phone opens on the card. One quiet line above the list says
@@ -1344,7 +1350,8 @@ export interface IndexTarget {
   between columns are as thick as the traffic they carry. A box opens a
   drawer: what it holds and the rooms that change it. Under the map,
   Needs an admin lists the boxes' issues and the governance findings,
-  worst first, and Changed by people lists the week's admin acts from the
+  worst first, each with what its act opens (the same asks lead an
+  admin's Inbox), and Changed by people lists the week's admin acts from the
   audit log, with acts by machines counted apart and a restore for an
   archive or a delete that still holds. An org reader reads it all with
   no rooms and no acts. Agents read the same map at the text address
