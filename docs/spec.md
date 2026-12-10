@@ -2119,6 +2119,18 @@ export interface IndexTarget {
   and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
+- A turn sent to the background (ORC-0071 point 6). The person sends a
+  message with a card's budget (`background`: US dollars and steps, up to
+  `SPROUT_BACKGROUND_USD` and `SPROUT_BACKGROUND_STEPS`), and its turn
+  takes that budget in place of every turn's own, still never past what
+  the person or the organization has left. It runs in a process of its
+  own, whose seat Graft holds to the card: one and a half times its money
+  at the gate, and its steps and three more as Claude Code's own limit, so
+  Graft stops a turn that goes on past the meter. It never waits for its
+  person: a question or a plan is refused with words that tell Sprout to
+  end with what it did and what it needs, and the person answers in the
+  conversation. Its process, and its computer, go when it ends. A turn
+  Claude Code ends at its steps says so.
 - What Sprout is told (VAN-5031, `packages/hub/src/sprout/instructions.ts`).
   A session's instructions say who it works for (their name, their
   address, and whether they are an admin or a member), and they stay the
@@ -2190,11 +2202,12 @@ export interface IndexTarget {
   Every call passes the hub's check first: a search is narrowed to the
   estate's allowed sites, or has its blocked sites added; a fetch goes
   only to an http or https page on a site the lists let through, whose
-  host resolves only to public addresses. The chart gives the engine an
-  egress policy of its own: DNS, its namespace, the namespaces
-  `engine.egress` names, and the public internet less every private,
-  local, and link-local range, so an address that changes after the check
-  still reaches nothing inside. An act that reaches other people waits on
+  host resolves only to public addresses. The pod that runs Claude Code
+  reaches the public internet less every private, local, and link-local
+  range, so an address that changes after the check still reaches nothing
+  inside: with `engine.runsIn: hub` the chart gives the engine that egress
+  policy (DNS, its namespace, the namespaces `engine.egress` names); with
+  `graft`, Graft's seats hold it. An act that reaches other people waits on
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
   `packages/hub/src/web/admin-sprout.ts`): the credential and model, the
@@ -3814,8 +3827,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Triage for the rest. The triage agent declines a request alone only
   when its alignment quotes the line (the need `cited`, VAN-3149); the
   asker is told what became of their request, with the line, and may
-  answer back, which returns it to new for its owner and not to the
-  agent. A kind's `#declines` part counts its declined items by the
+  answer back, which returns it to new and tells whoever declined it
+  (or the person their agent acts for) and its owner, not the agent. A kind's `#declines` part counts its declined items by the
   line each quotes.
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
   has a year or a period, a weight (its owner's review weight, in
@@ -4136,7 +4149,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   to that person and their manager. The catalog
   lists them; the hub stays their home.
   Sprout's use goes too, as `vantage_sprout_use`: counts per whole day
-  and per person, workspace, model, and skill, never a conversation's
+  and per person, workspace, model, skill, and tool, never a conversation's
   words, so the estate's catalog keeps the reports on use, spend, and
   health (ORC-0071 point 12).
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
@@ -4510,8 +4523,8 @@ Required additions, in order:
   the answer on the item), and `roadmap`
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
-- Eval cases per skill under `evals/`, each against a stand-in hub, and
-  all of them gate the landing. The program evals (VAN-0003) each carry
+- Eval cases per skill under `evals/`, each against a stand-in hub. They
+  judge the plugin agents load and never hold a landing (VAN-5047). The program evals (VAN-0003) each carry
   a call budget.
 
 ### Agent cost

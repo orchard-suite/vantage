@@ -55,6 +55,7 @@ import { steeringRoutes } from './steering.ts';
 import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
 import { journalRoutes } from './journal.ts';
+import { journalTurnRoutes } from './journal-turns.ts';
 import { prefRoutes } from './prefs.ts';
 import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
@@ -127,6 +128,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', eventRoutes(ctx, reg));
   app.route('/', approvalRoutes(ctx, reg));
   app.route('/', journalRoutes(ctx, reg));
+  app.route('/', journalTurnRoutes(ctx, reg));
   const doc = reg.document(ctx.config.PUBLIC_URL, API_VERSION);
   ctx.log.info('api.routes', { count: reg.routes.length });
   app.get('/openapi.json', (c) => c.json(doc));

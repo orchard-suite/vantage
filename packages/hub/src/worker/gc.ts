@@ -9,6 +9,7 @@
  * judged when a version that held them goes, so a save in flight never
  * loses its upload.
  */
+import { clearSettledWords } from '../journal/turns.ts';
 import { pruneLeases } from '../leases/lease.ts';
 import { pruneOAuth } from '../auth/oauth.ts';
 import type { AppContext } from '../context.ts';
@@ -56,6 +57,9 @@ export async function runGc(ctx: AppContext, orgId: string, jlog: JobLog): Promi
       log.info('gc.versions.removed', { documentId: d.id, keep, removed: gone.length });
     }
   }
+  // A settled turn keeps its words only for its hold (JNL-5002).
+  const turnsCleared = await clearSettledWords(ctx.db);
+  if (turnsCleared) log.info('gc.journal_turns.cleared', { cleared: turnsCleared });
   const orphan = await ctx.db.query<{ id: string; blob_key: string }>('delete from artifacts a where a.org_id = $1 and not exists (select 1 from versions v where v.hash = a.version_hash) returning id, blob_key', [orgId]);
   let blobsRemoved = 0;
   const named = await stillNamed(ctx, orphan.map((a) => a.blob_key));

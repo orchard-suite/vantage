@@ -88,12 +88,12 @@ describe('keys link to their things', () => {
 
   test('an item and a record read carry their URL once, and a find matches their words, not the URL', async () => {
     const item = await ada.call('vantage_read', { addresses: ['ADA-1'] });
-    expect(item.split(url).length).toBe(2);
-    expect(item).toContain(`---\nitem: ADA-1\nurl: ${url}\n`);
+    expect(item.split(url).length).toBe(3);
+    expect(item).toContain(`  link [ADA-1 (Cache the price list)](${url}) ===\n---\nitem: ADA-1\nurl: ${url}\n`);
     const record = await ada.call('vantage_read', { addresses: ['SHOP-3001'] });
-    expect(record).toMatch(/\nurl: http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001\n/);
+    expect(record).toMatch(/  link \[SHOP-3001 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001\) ===\n[\s\S]*\nurl: http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001\n/);
     const part = await ada.call('vantage_read', { addresses: ['SHOP-3001#decision'] });
-    expect(part).toMatch(/^=== SHOP-3001#decision {2}version \S+ {2}lines \d+-\d+ of \d+ {2}url http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001 ===/);
+    expect(part).toMatch(/^=== SHOP-3001#decision {2}version \S+ {2}lines \d+-\d+ of \d+ {2}link \[SHOP-3001 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/decisions\/SHOP-3001\) ===/);
     expect(await ada.call('vantage_find', { query: 'hub.test', in: 'SW' })).not.toContain('ADA-1:');
     // The text reads back and writes as it was: the URL is the hub's.
     expect((await ada.call('vantage_patch', { edits: [{ address: 'ADA-1', old: 'Done when ADA-2 ships too.', new: 'Done when ADA-2 ships.' }] })).split('\n')[0]).toBe(`saved ADA-1 (body) ${url}`);
@@ -101,10 +101,10 @@ describe('keys link to their things', () => {
 
   test('a move and a write answer name each thing with its URL, once', async () => {
     const moved = await ada.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'ADA-1', move: 'doing' }, { item: 'ADA-1', link: { rel: 'waits-on', target: 'ADA-2' } }] } });
-    // A line starts with its item's key, as the bridge reads it, and names the item's title after its key and ends with its URL the first time.
-    expect(moved.split('\n')[0]).toBe(`ADA-1 (Cache the price list) moved open → doing (start); you hold it while you work it ${url}`);
+    // A line starts with its item as a ready link, `[KEY (Title)](url)`, the first time, for an agent to copy whole.
+    expect(moved.split('\n')[0]).toBe(`[ADA-1 (Cache the price list)](${url}) moved open → doing (start); you hold it while you work it`);
     expect(moved.split('\n')[1]).toMatch(/^ADA-1 waits-on \[ADA-2 \([^)]+\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-2\)$/);
-    expect((await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once ADA-1 is done.') }] })).split('\n')[0]).toMatch(/^created ADA-3: Retire the old price feed \(Open\) http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-3$/);
+    expect((await ada.call('vantage_write', { writes: [{ address: 'SW', text: ITEM('Retire the old price feed', 'Once ADA-1 is done.') }] })).split('\n')[0]).toMatch(/^created \[ADA-3 \(Retire the old price feed\)\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/ADA-3\) \(Open\)$/);
   });
 
   test('an item page, a record page, and the viewer link the keys the reader may open', async () => {

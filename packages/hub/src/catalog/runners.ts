@@ -24,6 +24,7 @@ function jobTrigger(t: JobTrigger): string {
   if (t.on === 'released') return 'released work nobody closed, once for each release';
   if (t.on === 'showcase') return 'a done item owed its showcase, once the work under it rests';
   if (t.on === 'triage') return t.itself ? 'each new request, by itself' : 'each request a person sends it';
+  if (t.on === 'turns') return 'finished turns, once a conversation goes quiet';
   if (t.on === 'journal') return 'a journal day saved';
   if (t.on === 'schedule') return `schedule ${t.cron}`;
   if (t.on === 'nightly') return `each night at ${t.at}, its person's time, when their journal changed`;

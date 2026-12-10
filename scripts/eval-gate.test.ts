@@ -1,9 +1,9 @@
 /** The eval gate judges each case against its own recent scores (VAN-5014). */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { barOf, copyTree, faultsOf, historyOf, judge, pooled, recorded, runsOf, sproutRuns, suitesOf, KEEP } from './eval-gate.ts';
+import { barOf, copyTree, cutShort, faultsOf, historyOf, judge, oneAtATime, pooled, recorded, runsOf, settle, sproutRuns, suitesOf, KEEP, type Outcome } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -28,19 +28,36 @@ describe('the eval gate', () => {
         { name: 'judged', arms: { with: [{ score: 0.4, error: null, graders: [{ name: 'criteria', explanation: 'judge votes: FAIL FAIL FAIL' }] }] } },
       ],
     };
-    expect(faultsOf(result)).toEqual([`limited run 1: exit 1: ${limit}`, `unjudged run 1, grader asks-who: grader threw: judge call failed: ${limit}`]);
+    expect(faultsOf(result)).toEqual([{ name: 'limited', why: `run 1: exit 1: ${limit}` }, { name: 'unjudged', why: `run 1, grader asks-who: grader threw: judge call failed: ${limit}` }]);
+    expect(runsOf(result).map((c) => [c.name, c.scores])).toEqual([['limited', []], ['unjudged', []], ['judged', [0.4]]]);
   });
 
   test('a suite cut short, or a mocked answer changed on its way to the run, is a fault; a judged run is not', () => {
-    expect(faultsOf({ partial: true, partialReason: 'interrupted', cases: [] })).toEqual(['the eval run stopped before it finished (interrupted)']);
+    expect(cutShort({ partial: true, partialReason: 'interrupted', cases: [] })).toBe('the eval run stopped before it finished (interrupted)');
     const altered = 'mocks: vantage/vantage_patch: a result in the trace is not one the harness gave';
     const result = { partial: false, cases: [{ name: 'a', arms: { with: [{ score: 0.2, error: null }, { score: 0, error: altered }, { score: 0.5, error: 'exit 1: Reached maximum number of turns (20)' }] } }] };
-    expect(faultsOf(result)).toEqual([`a run 2: ${altered}`]);
+    expect(faultsOf(result)).toEqual([{ name: 'a', why: `run 2: ${altered}` }]);
   });
 
   test('a plugin folder too large for the harness to start a run in is a fault', () => {
     const large = 'case "a": a plugin directory holds more than 20000 entries to check for eval directories — point the case at a smaller plugin directory';
-    expect(faultsOf({ cases: [{ name: 'a', arms: { with: [{ score: 0, error: large }] } }] })).toEqual([`a run 1: ${large}`]);
+    expect(faultsOf({ cases: [{ name: 'a', arms: { with: [{ score: 0, error: large }] } }] })).toEqual([{ name: 'a', why: `run 1: ${large}` }]);
+  });
+
+  test('a case the machinery broke a run of runs again, and its finished runs pool with the new ones', () => {
+    const altered = 'run 3: mocks: vantage/vantage_read: a result in the trace is not one the harness gave';
+    const first: Outcome = { runs: [{ name: 'recheck', scores: [0.8, 1] }, { name: 'clean', scores: [1, 1, 1] }], faults: [{ name: 'recheck', why: altered }] };
+    const asked: string[] = [];
+    const again = (name: string): Outcome => (asked.push(name), { runs: [{ name, scores: [0.9, 0.9, 0.9] }], faults: [] });
+    expect(settle([first], again)).toEqual([{ name: 'recheck', scores: [0.8, 1, 0.9, 0.9, 0.9] }, { name: 'clean', scores: [1, 1, 1] }]);
+    expect(asked).toEqual(['recheck']);
+  });
+
+  test('a fault on the second look, or with no second look, stops the gate', () => {
+    const broke: Outcome = { runs: [{ name: 'a', scores: [] }], faults: [{ name: 'a', why: 'run 1: exit 1: overloaded' }] };
+    expect(() => settle([broke], () => broke)).toThrow('a run 1: exit 1: overloaded');
+    expect(() => settle([broke])).toThrow('a run 1: exit 1: overloaded');
+    expect(settle([{ runs: [{ name: 'a', scores: [1] }], faults: [] }])).toEqual([{ name: 'a', scores: [1] }]);
   });
 
   test('noise near a fixed bar passes; a case far under its own scores fails; one with no finished run fails', () => {
@@ -96,7 +113,7 @@ describe('the eval gate', () => {
         { name: 'says-cannot', scores: [1, 0.5] },
         { name: 'send-waits', scores: [1] },
       ],
-      faults: ['send-waits run 1: judge failed'],
+      faults: [{ name: 'send-waits', why: 'run 1: judge failed' }],
     });
   });
 
@@ -104,5 +121,37 @@ describe('the eval gate', () => {
     expect(suitesOf(['--sprout']).map((s) => s.dir)).toEqual(['packages/hub/src/sprout/evals/cases']);
     expect(suitesOf(['--skills']).map((s) => s.dir)).toEqual(['evals', 'evals-hub']);
     expect(suitesOf([]).length).toBe(3);
+  });
+});
+
+describe('one gate at a time', () => {
+  test('a second gate waits for the first, and one that blocks for long still holds its place', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eval-lock-'));
+    const order: string[] = [];
+    let release = (): void => {};
+    const held = new Promise<void>((done) => (release = done));
+    const first = oneAtATime(async () => {
+      order.push('first starts');
+      // An old touch frees no place: the first gate works for hours without one.
+      const old = new Date(Date.now() - 86_400_000);
+      utimesSync(join(dir, 'slot-0'), old, old);
+      await held;
+      order.push('first ends');
+    }, dir, 5);
+    await Bun.sleep(20);
+    const second = oneAtATime(() => order.push('second starts'), dir, 5);
+    await Bun.sleep(50);
+    expect(order).toEqual(['first starts']);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first starts', 'first ends', 'second starts']);
+  });
+
+  test('a place left by a gate that died is taken back', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eval-lock-'));
+    const gone = Bun.spawn(['true']);
+    await gone.exited;
+    writeFileSync(join(dir, 'slot-0'), String(gone.pid));
+    expect(await oneAtATime(() => 'ran', dir, 5)).toBe('ran');
   });
 });

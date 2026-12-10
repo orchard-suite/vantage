@@ -16,6 +16,7 @@ import { body } from '../api/common.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
+import { usd } from '../revise/prices.ts';
 import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, type ConversationEvent, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels } from './contract.ts';
 import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
 import { bodyLimit } from 'hono/body-limit';
@@ -60,7 +61,7 @@ const SendText = z.string().transform(trimMessageText).pipe(z.string().max(MESSA
 
 export const SendSchema = z.discriminatedUnion('type', [
   z
-    .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional() })
+    .object({ type: z.literal('send'), text: SendText, page: Page.optional(), zone: z.string().max(64).optional(), now: z.boolean().optional(), fresh: z.boolean().optional(), attachments: z.array(Attachment).max(ATTACHMENTS_PER_MESSAGE).optional(), background: z.object({ usd: z.number().positive(), steps: z.number().int().positive() }).optional() })
     .refine((s) => s.text.length > 0 || (s.attachments?.length ?? 0) > 0, { message: 'a message needs words or a file', path: ['text'] }),
   z.object({ type: z.literal('stop'), force: z.boolean().optional() }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
@@ -280,9 +281,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     switch (s.type) {
       case 'send': {
         if (!sproutConfigured(ctx.config)) throw new HttpError(409, 'Sprout is not set up on this hub: it has no model credential');
+        if (s.background && (s.background.usd > ctx.config.SPROUT_BACKGROUND_USD || s.background.steps > ctx.config.SPROUT_BACKGROUND_STEPS)) throw new HttpError(400, `a turn in the background may cost up to ${usd(ctx.config.SPROUT_BACKGROUND_USD)} and take up to ${ctx.config.SPROUT_BACKGROUND_STEPS} steps`);
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
         // A zone the hub does not know is left out, never a reason to refuse the message.
-        const id = await enqueue(ctx.db, row.id, s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments });
+        const id = await enqueue(ctx.db, row.id, s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, background: s.background });
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await engine.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);

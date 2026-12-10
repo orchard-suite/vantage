@@ -9,19 +9,17 @@ check:
 
 # Every skill eval: each case runs against a stand-in hub of its own, or
 # the suite's in evals/mocks/, and the program evals (VAN-0003) inside
-# their budgets. They call a model with the lander's own
-# Claude credential, so CI cannot run them; the landing check does, and the
-# release verifies that check's proof. Their inputs are the skills, the
-# evals, and the plugin's manifest and server config, so a landing that
-# changes none of them has nothing new to judge. A run that passed is kept
-# on this machine by the hash of exactly those inputs, so a landing retried
-# because main moved under it does not judge the same skills and evals again.
+# their budgets. They call a model with the runner's own Claude credential,
+# so neither CI nor a landing runs them (VAN-5047): a landing calls no
+# model, and a person runs `make evals` by hand. Their inputs are the
+# skills, the evals, and the plugin's manifest and server config, so a tree
+# that changes none of them has nothing new to judge. A run that passed is
+# kept on this machine by the hash of exactly those inputs, so the same
+# skills and evals are not judged twice.
 # What changed is read against where this tree left main (the merge base),
-# never against main as it is now: a landing that moves main while this
-# check runs changes origin/main, and none of its changes are this tree's
-# to judge.
+# never against main as it is now.
 # The committed seed of each case's scores is no input: refreshing it does
-# not make a landing judge the skills again.
+# not make a run judge the skills again.
 EVAL_INPUTS = skills evals evals-hub scripts/eval-hub.ts .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
 # Sprout's own cases (VAN-5042 point 21) run Sprout itself, the real engine
 # on a real hub, and judge its kernel and tools. Their inputs are the cases,
@@ -39,9 +37,12 @@ EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 # case again before it fails it, and on a pass records the scores on this
 # machine, outside the tree, so the check never changes what it proves;
 # evals/baseline.json seeds a case this machine has no scores for (VAN-5014).
-# A fault of the machinery (a usage limit, a failed judge call, a run cut
-# short) stops the gate before it judges a case, with exit 75. Only the
+# A run the machinery broke (a usage limit, a failed judge call) counts as
+# none and its case runs again; a fault on that second look, or a suite cut
+# short, stops the gate before it judges a case, with exit 75. Only the
 # suites whose inputs changed run: the skills', Sprout's, or both.
+# One gate runs on a machine at a time: a second run's gate waits for
+# the first to end, so no case is scored under another run's load.
 evals:
 	@base=$$(git merge-base HEAD origin/main); suites=""; \
 	git diff --quiet $$base -- $(EVAL_INPUTS) || suites="$$suites --skills"; \
@@ -58,7 +59,7 @@ evals:
 		fi; \
 	fi
 
-# Lands main: release-damnit land runs the config's check (make check evals) on
+# Lands main: release-damnit land runs the config's check (make check) on
 # exactly what lands and signs its proof, which the release verifies. From a
 # worktree: make land BRANCH=<branch>.
 land:

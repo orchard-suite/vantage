@@ -42,7 +42,8 @@ It acts as its template's own agent, in its install's workspace alone.
      (VAN-3149): move it to `declined` with a note that quotes the
      line, names its record, and says what would change the answer. The
      hub refuses the move with no quoted line. The asker is told and
-     may answer back; an answer goes to the owner, never to you.
+     may answer back; the answer goes to the person you act for and the
+     owner, never to you.
    - It is not the program's, but no written line says so: write the
      alignment `against` with no `line`, go on, and suggest `decline`
      in step 9. Its owner decides.

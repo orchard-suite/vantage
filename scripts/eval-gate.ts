@@ -1,5 +1,5 @@
 /**
- * The eval gate a landing passes (VAN-5014). It runs every case, and a
+ * The eval gate (VAN-5014), run by hand and never by a landing (VAN-5047). It runs every case, and a
  * case fails only when it falls clearly below its own recent scores: a
  * case scoring under its baseline less a margin, or under a floor, runs
  * again, and fails only if the score of every run it finished stays low.
@@ -10,10 +10,11 @@
  *
  * A fault of the machinery is never a score. A run stopped by the Claude
  * usage limit, an overloaded or failed API call, or a process that could not
- * start, a mocked answer changed on its way to the run, a grader whose judge
- * call threw, and a suite cut short each stop the gate as a fault before it
- * judges anything: no case fails, no case runs
- * again, and no score is kept. The landing is simply run again later.
+ * start, a mocked answer changed on its way to the run, or a grader whose
+ * judge call threw counts as none, and its case runs again. A fault on that
+ * second look, or a suite cut short, stops the gate before it judges
+ * anything: no case fails and no score is kept. The run is simply started
+ * again later.
  *
  * Two suites run. The cases in evals/ talk to stand-in hubs (mocks). The
  * cases in evals-hub/ read more than a stand-in can copy, so each run gets
@@ -30,12 +31,19 @@
  * starts the real engine on a hub in memory for each run, and the gate
  * judges its scores the same way.
  *
+ * One gate runs on a machine at a time. A second waits for the first to
+ * end, so two runs never share the machine's processors and its model
+ * limits, and no score is judged under another run's load. The lock is the
+ * test pool's slot with one place (`test-slots.ts`); a gate that dies frees
+ * it.
+ *
  *   bun scripts/eval-gate.ts [--skills] [--sprout]   run the suites named, or every one, and judge them
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE } from './eval-hub.ts';
+import { Slots } from './test-slots.ts';
 // A run error that the machinery raised, not the skill under test: one pattern for every suite.
 import { MACHINERY } from '../packages/hub/src/sprout/evals/case.ts';
 
@@ -47,7 +55,7 @@ export const FLOOR = 0.5;
 export const KEEP = 5;
 /** How many runs a case gets at first, and again when it looks low. */
 export const RUNS = 3;
-/** The exit status of a gate stopped by a fault (EX_TEMPFAIL): the landing can run again as it is. */
+/** The exit status of a gate stopped by a fault (EX_TEMPFAIL): the run can start again as it is. */
 export const FAULT_EXIT = 75;
 /** How the harness marks a grader that never reached a verdict. */
 const THREW = 'grader threw:';
@@ -91,20 +99,54 @@ interface Aggregate {
 const mean = (xs: readonly number[]): number | undefined => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 const round = (x: number): number => Math.round(x * 100) / 100;
 
-/** Each case's finished runs, from the harness's result. */
-export function runsOf(result: Aggregate): CaseRuns[] {
-  return result.cases.map((c) => ({ name: c.name, scores: c.arms.with.filter((r) => !r.error).map((r) => r.score) }));
+/** A run the machinery broke: its case, and what broke it. */
+export interface RunFault {
+  readonly name: string;
+  readonly why: string;
 }
 
-/** Each fault of the machinery in the harness's result: none when every run was judged. */
-export function faultsOf(result: Aggregate): string[] {
-  const faults = result.partial ? [`the eval run stopped before it finished (${result.partialReason ?? 'no reason given'})`] : [];
+/** What a suite answered: each case's finished runs, and the runs the machinery broke. */
+export interface Outcome {
+  readonly runs: readonly CaseRuns[];
+  readonly faults: readonly RunFault[];
+}
+
+const unjudged = (r: Run): boolean => (r.graders ?? []).some((g) => g.explanation.startsWith(THREW));
+
+/** Each case's finished runs, from the harness's result: a run thrown out, or one a grader never judged, is none. */
+export function runsOf(result: Aggregate): CaseRuns[] {
+  return result.cases.map((c) => ({ name: c.name, scores: c.arms.with.filter((r) => !r.error && !unjudged(r)).map((r) => r.score) }));
+}
+
+/** Each run the machinery broke in the harness's result: none when every run was judged. */
+export function faultsOf(result: Aggregate): RunFault[] {
+  const faults: RunFault[] = [];
   for (const c of result.cases)
     c.arms.with.forEach((r, i) => {
-      if (r.error && MACHINERY.test(r.error)) faults.push(`${c.name} run ${i + 1}: ${r.error}`);
-      for (const g of r.graders ?? []) if (g.explanation.startsWith(THREW)) faults.push(`${c.name} run ${i + 1}, grader ${g.name}: ${g.explanation}`);
+      if (r.error && MACHINERY.test(r.error)) faults.push({ name: c.name, why: `run ${i + 1}: ${r.error}` });
+      for (const g of r.graders ?? []) if (g.explanation.startsWith(THREW)) faults.push({ name: c.name, why: `run ${i + 1}, grader ${g.name}: ${g.explanation}` });
     });
   return faults;
+}
+
+/** Why a suite stopped before it finished, when it did: no case of it can be judged. */
+export function cutShort(result: Aggregate): string | undefined {
+  return result.partial ? `the eval run stopped before it finished (${result.partialReason ?? 'no reason given'})` : undefined;
+}
+
+/**
+ * Each case's finished runs. A case the machinery broke a run of runs again
+ * through `again`, and its new runs join the ones that finished; with no
+ * `again`, or a fault on that second look, the gate stops.
+ */
+export function settle(outcomes: readonly Outcome[], again?: (name: string) => Outcome): CaseRuns[] {
+  const runs = outcomes.flatMap((o) => o.runs);
+  const faults = outcomes.flatMap((o) => o.faults);
+  if (!faults.length) return runs;
+  if (!again) throw new Fault(faults.map((f) => `${f.name} ${f.why}`));
+  const names = [...new Set(faults.map((f) => f.name))];
+  console.log(`\neval gate: the machinery broke a run of ${names.join(', ')}; it counts as none, and ${names.length === 1 ? 'that case runs' : 'those cases run'} ${RUNS} more times\n`);
+  return pooled(runs, settle(names.map(again)));
 }
 
 /** The score a case must reach: its baseline less the margin, never under the floor; the floor alone for a case with no scores yet. */
@@ -216,7 +258,7 @@ const SUITES: readonly Suite[] = [
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
-/** The suites a landing runs: `--skills` and `--sprout` name them, and none names them all. */
+/** The suites a run takes: `--skills` and `--sprout` name them, and none names them all. */
 export function suitesOf(argv: readonly string[]): readonly Suite[] {
   const skills = argv.includes('--skills');
   const sprout = argv.includes('--sprout');
@@ -247,13 +289,13 @@ function suiteOf(name: string): Suite {
 }
 
 /** Sprout's runner's result as the gate reads a harness's: a run that faulted is a fault, never a score. */
-export function sproutRuns(result: { readonly cases: readonly { readonly name: string; readonly runs: readonly { readonly score?: number; readonly fault?: string }[] }[] }): { runs: CaseRuns[]; faults: string[] } {
-  const faults = result.cases.flatMap((c) => c.runs.flatMap((r, i) => (r.fault ? [`${c.name} run ${i + 1}: ${r.fault}`] : [])));
+export function sproutRuns(result: { readonly cases: readonly { readonly name: string; readonly runs: readonly { readonly score?: number; readonly fault?: string }[] }[] }): Outcome {
+  const faults = result.cases.flatMap((c) => c.runs.flatMap((r, i) => (r.fault ? [{ name: c.name, why: `run ${i + 1}: ${r.fault}` }] : [])));
   return { runs: result.cases.map((c) => ({ name: c.name, scores: c.runs.flatMap((r) => (r.score === undefined ? [] : [r.score])) })), faults };
 }
 
 /** Runs Sprout's own cases in the copy of the tree. */
-function evaluateSprout(cwd: string, out: string, only?: string): CaseRuns[] {
+function evaluateSprout(cwd: string, out: string, only?: string): Outcome {
   const run = Bun.spawnSync(['bun', 'scripts/sprout-eval.ts', '--json', out, ...(only ? ['--case', only] : [])], { cwd, stdout: 'inherit', stderr: 'inherit' });
   let text: string;
   try {
@@ -261,13 +303,11 @@ function evaluateSprout(cwd: string, out: string, only?: string): CaseRuns[] {
   } catch {
     throw new Fault([`the Sprout run wrote no result (exit ${run.exitCode})`]);
   }
-  const { runs, faults } = sproutRuns(JSON.parse(text) as Parameters<typeof sproutRuns>[0]);
-  if (faults.length) throw new Fault(faults);
-  return runs;
+  return sproutRuns(JSON.parse(text) as Parameters<typeof sproutRuns>[0]);
 }
 
-/** Runs a suite, or one case of it, and answers each case's finished runs; a fault in the run throws. */
-function evaluate(suite: Suite, only?: string): CaseRuns[] {
+/** Runs a suite, or one case of it, and answers each case's finished runs and the runs the machinery broke; a suite cut short throws. */
+function evaluate(suite: Suite, only?: string): Outcome {
   tree ??= treeCopy();
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
   if (suite.runner === 'sprout') return evaluateSprout(tree, out, only);
@@ -287,9 +327,9 @@ function evaluate(suite: Suite, only?: string): CaseRuns[] {
       throw new Fault([`the ${suite.dir} run wrote no result (exit ${run.exitCode})`]);
     }
     const result = JSON.parse(text) as Aggregate;
-    const faults = faultsOf(result);
-    if (faults.length) throw new Fault(faults);
-    return runsOf(result);
+    const short = cutShort(result);
+    if (short) throw new Fault([short]);
+    return { runs: runsOf(result), faults: faultsOf(result) };
   } finally {
     beside?.kill();
   }
@@ -319,14 +359,14 @@ function keepReports(): void {
 
 function gate(): number {
   const baseline = historyOf(JSON.parse(readFileSync(SEED, 'utf8')) as Baseline, own());
-  const first = suitesOf(process.argv).flatMap((suite) => evaluate(suite));
+  const first = settle(suitesOf(process.argv).map((suite) => evaluate(suite)), (name) => evaluate(suiteOf(name), name));
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
   if (low.length) console.log(`\neval gate: ${low.join(', ')} scored under its bar; running ${low.length === 1 ? 'it' : 'them'} ${RUNS} more times\n`);
-  const verdicts = judge(low.length ? pooled(first, low.flatMap((name) => evaluate(suiteOf(name), name))) : first, baseline);
+  const verdicts = judge(low.length ? pooled(first, settle(low.map((name) => evaluate(suiteOf(name), name)))) : first, baseline);
   console.log(`\n${table(verdicts)}\n`);
   const failed = verdicts.filter((v) => !v.ok);
   if (failed.length) {
-    console.log(`eval gate: ${failed.map((v) => v.name).join(', ')} stayed under its own recent scores; the landing stops (VAN-5014)`);
+    console.log(`eval gate: ${failed.map((v) => v.name).join(', ')} stayed under its own recent scores; the run fails (VAN-5014)`);
     return 1;
   }
   mkdirSync(dirname(SCORES), { recursive: true });
@@ -335,4 +375,17 @@ function gate(): number {
   return 0;
 }
 
-if (import.meta.main) process.exit(main());
+/** Where the one gate a machine runs at a time holds its place. */
+export const EVAL_LOCK = join(homedir(), '.cache', 'vantage', 'eval-lock');
+
+/** Runs `work` once no other gate on this machine runs. The gate blocks while it works, so only a gone process frees the place, never an old touch. */
+export async function oneAtATime<T>(work: () => T | Promise<T>, dir = EVAL_LOCK, pollMs = 1_000): Promise<T> {
+  const lock = new Slots(dir, 1, { staleMs: Number.POSITIVE_INFINITY, pollMs, onWait: () => console.log('eval gate: another eval run holds this machine; this one starts when it ends') });
+  try {
+    return await lock.run(async () => work());
+  } finally {
+    lock.close();
+  }
+}
+
+if (import.meta.main) process.exit(await oneAtATime(main));

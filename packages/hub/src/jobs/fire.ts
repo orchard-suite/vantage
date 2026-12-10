@@ -37,16 +37,19 @@ import { clockIn, timeZone } from '../day.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { RELEASED_READ, type Shipped } from './released-queue.ts';
 import type { Owed } from './showcase-queue.ts';
+import { BACKGROUND_WRITERS } from '../journal/writers.ts';
 
 /** The type of the event a fire sends. */
 export const JOB_FIRED = 'vantage.job.fired';
 /** How long a journal stays still before its day fires. */
 export const JOURNAL_QUIET_MINUTES = 30;
+/** How long a person's conversations stay still before their waiting turns fire their journal job (JNL-5002). */
+export const TURNS_QUIET_MINUTES = 5;
 /** How many item events one pass reads. */
 export const PASS_BATCH = 500;
 
 /** What started a fire. */
-export type Cause = { readonly journal: string } | { readonly night: string; readonly minute: string } | { readonly items: number; readonly first: string } | { readonly schedule: string } | { readonly stale: StaleChange } | { readonly released: { readonly items: readonly Shipped[] } } | { readonly showcase: Owed } | Hand;
+export type Cause = { readonly journal: string } | { readonly turns: { readonly waiting: number; readonly newest: string } } | { readonly night: string; readonly minute: string } | { readonly items: number; readonly first: string } | { readonly schedule: string } | { readonly stale: StaleChange } | { readonly released: { readonly items: readonly Shipped[] } } | { readonly showcase: Owed } | Hand;
 
 /** A run a person asked for by hand: who asked, and what they asked of it, when they said. */
 export interface Hand {
@@ -108,6 +111,19 @@ export async function journalSaved(ctx: AppContext, orgId: string, userId: strin
 }
 
 const journalKey = (install: string, person: string, day: string): string => `journal:${install}:${person}:${day}`;
+
+/**
+ * A person's turn arrived (JNL-5002): each personal job on for them that
+ * starts on finished turns checks once their conversations have been
+ * quiet for `TURNS_QUIET_MINUTES`. Each new turn moves the check later, so
+ * a burst is one run.
+ */
+export async function turnsSaved(ctx: AppContext, orgId: string, userId: string, now = new Date()): Promise<number> {
+  if (!jobRunner(ctx.config)) return 0;
+  const installs = (await installsNaming(ctx.db, orgId, userId)).filter((i) => i.trigger.on === 'turns' && isOn(i, userId));
+  for (const i of installs) await queueCheck(ctx.db, orgId, { install: i.id, person: userId, turns: true }, `job-check:${i.id}:${userId}:turns`, new Date(now.getTime() + TURNS_QUIET_MINUTES * 60_000), true);
+  return installs.length;
+}
 
 /** The agents named for a template: the job's own agent, whose changes never fire it. */
 async function templateAgents(db: Db, orgId: string, template: string): Promise<string[]> {
@@ -291,6 +307,15 @@ export async function check(ctx: AppContext, payload: Record<string, unknown>, o
   // An install that may not fire now counts no work.
   const why = await notEligible(ctx, i, person);
   if (why) return { install: id, person, skipped: why };
+  // Finished turns fire once for each burst: when the newest waiting turn came names the fire, so a check that finds the same turns again is that fire.
+  if (payload['turns'] === true && person) {
+    const w = await maybe<{ n: number; newest: string | null }>(ctx.db, "select count(*)::int as n, to_char(max(received_at) at time zone 'UTC', 'YYYYMMDD\"T\"HH24MISS.US') as newest from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, person]);
+    if (!w?.n || !w.newest) return { install: id, person, skipped: 'no turn waits for the journal' };
+    // Its writes would be refused (VAN-2018): it costs nothing until its person lets background runs write their journal.
+    const home = await maybe<{ on: boolean }>(ctx.db, "select coalesce(settings->>$3 = 'on', false) as on from workspaces where org_id = $1 and owner_user_id = $2 and kind = 'personal' and disabled_at is null limit 1", [orgId, person, BACKGROUND_WRITERS]);
+    if (!home?.on) return { install: id, person, skipped: 'background writers are off for the journal' };
+    return fireInstall(ctx, i, person, { turns: { waiting: Number(w.n), newest: w.newest } }, `turns:${i.id}:${person}:${w.newest}`);
+  }
   if (typeof payload['journal'] === 'string') return fireInstall(ctx, i, person, { journal: payload['journal'] }, journalKey(i.id, person ?? '', payload['journal']));
   // A night fires once for its day, and only when the person's journal changed since the last run: a quiet night spends nothing.
   if (typeof payload['night'] === 'string') {
@@ -374,7 +399,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   const values = person ? i.people.find((x) => x.user === person)?.values : i.values;
   // A personal run by hand carries its person's day today, as a night's run carries its night's.
   const today = person && 'hand' in cause ? clockIn(await zoneOf(ctx.db, person), now).day : undefined;
-  const trigger = 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.item ? { item: cause.item } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
+  const trigger = 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.item ? { item: cause.item } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'turns' in cause ? { on: 'turns', waiting: cause.turns.waiting } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
   const subject = `${INSTALLS}/${i.id}`;
   const event = envelope({
     id: fireId,
@@ -382,7 +407,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     type: JOB_FIRED,
     subject,
     time: now.toISOString(),
-    suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'hand' in cause ? `hand:${cause.hand}` : 'stale' in cause ? `stale:${cause.stale.change}@${cause.stale.version}` : 'released' in cause ? `released:${cause.released.items.map((x) => x.key).join(',')}` : 'showcase' in cause ? `showcase:${cause.showcase.item}@${cause.showcase.version}` : 'journal' in cause ? `journal:${cause.journal}` : 'night' in cause ? `night:${cause.night}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
+    suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'hand' in cause ? `hand:${cause.hand}` : 'stale' in cause ? `stale:${cause.stale.change}@${cause.stale.version}` : 'released' in cause ? `released:${cause.released.items.map((x) => x.key).join(',')}` : 'showcase' in cause ? `showcase:${cause.showcase.item}@${cause.showcase.version}` : 'turns' in cause ? `turns:${cause.turns.newest}` : 'journal' in cause ? `journal:${cause.journal}` : 'night' in cause ? `night:${cause.night}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
     data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(i.model ? { model: i.model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
   });
   const kept = await ctx.db.transaction(async (tx) => {

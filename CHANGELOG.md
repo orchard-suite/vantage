@@ -2,6 +2,80 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.96.1](https://github.com/orchard-suite/vantage/compare/v5.96.0...v5.96.1) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** run no eval in the landing check ([f1a4a81](https://github.com/orchard-suite/vantage/commit/f1a4a815a4fa2087afc5d128731373638ba315e5))
+
+## [5.96.0](https://github.com/orchard-suite/vantage/compare/v5.95.0...v5.96.0) (2026-12-10)
+
+### Features
+
+* **vantage:** journal finished turns on the hub ([1f35b6e](https://github.com/orchard-suite/vantage/commit/1f35b6efe2dddcb56fe7e4f287bfb14206af0812))
+* **vantage:** name each item as a titled link ([798d9fc](https://github.com/orchard-suite/vantage/commit/798d9fc3c38c2f8b9e9e7d511bb1842afc4671da))
+
+### Bug Fixes
+
+* **vantage:** never re-ask a line a run answered ([a1da695](https://github.com/orchard-suite/vantage/commit/a1da69570ce7adb5c6b92662b87966b6d2e28eb0))
+* **vantage:** read a sprout turn's ask from its queue ([62d4f5f](https://github.com/orchard-suite/vantage/commit/62d4f5f6975f97bcef2c6ecb5e319cc2b7b09e47))
+* **vantage:** keep a part read to its items ([ae04eb1](https://github.com/orchard-suite/vantage/commit/ae04eb107acf452fc162a5ff2a15d70627dc7f28))
+* **vantage:** editor e2e waits for its caret ([aec85b7](https://github.com/orchard-suite/vantage/commit/aec85b77390dbad26b1795c6dbd1de93c3949799))
+* **vantage:** rerun a case a broken run faulted ([2e91d04](https://github.com/orchard-suite/vantage/commit/2e91d043c3320ad25eff3eb0fa346e216c8f189f))
+
+## [5.95.0](https://github.com/orchard-suite/vantage/compare/v5.94.0...v5.95.0) (2026-12-10)
+
+### Features
+
+* **vantage:** run sprout's pipes in web with graft ([6fa1fd0](https://github.com/orchard-suite/vantage/commit/6fa1fd02db8b48d67b39f3a7f63ca7c52e37f9b1))
+
+## [5.94.0](https://github.com/orchard-suite/vantage/compare/v5.93.2...v5.94.0) (2026-12-10)
+
+### Features
+
+* **vantage:** send a sprout turn to the background ([5be0dae](https://github.com/orchard-suite/vantage/commit/5be0daee0a8bfc04bfe4713864daf4caa17e8a7f))
+
+## [5.93.2](https://github.com/orchard-suite/vantage/compare/v5.93.1...v5.93.2) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** run one eval gate per machine ([c25d81c](https://github.com/orchard-suite/vantage/commit/c25d81ca23863955bed9c6a1df68de18bea986e8))
+
+## [5.93.1](https://github.com/orchard-suite/vantage/compare/v5.93.0...v5.93.1) (2026-12-09)
+
+### Bug Fixes
+
+* **vantage:** an answer back reaches the decider ([f60af18](https://github.com/orchard-suite/vantage/commit/f60af1868e46207e72af5e095b057f88db0c5089))
+* **vantage:** editor e2e walks the caret to place ([75b6242](https://github.com/orchard-suite/vantage/commit/75b6242b9c81225028490109b1785006376e8205))
+
+## [5.93.0](https://github.com/orchard-suite/vantage/compare/v5.92.0...v5.93.0) (2026-12-09)
+
+### Features
+
+* **vantage:** send sprout's cost per turn ([aa64385](https://github.com/orchard-suite/vantage/commit/aa64385492963abdc7ce03a07df8a6bb819b88f4))
+
+## [5.92.0](https://github.com/orchard-suite/vantage/compare/v5.91.0...v5.92.0) (2026-12-09)
+
+### Features
+
+* **vantage:** count sprout tools and cache saved ([bddb5b3](https://github.com/orchard-suite/vantage/commit/bddb5b323d6388effae2cbbcffc0af9f93f882c2))
+
+## [5.91.0](https://github.com/orchard-suite/vantage/compare/v5.90.0...v5.91.0) (2026-12-09)
+
+### Features
+
+* **vantage:** date each sprout use row ([77da5aa](https://github.com/orchard-suite/vantage/commit/77da5aa71139a490f42816fdfba06519207b1696))
+
+## [5.90.0](https://github.com/orchard-suite/vantage/compare/v5.89.0...v5.90.0) (2026-12-09)
+
+### Features
+
+* **vantage:** rerun orchestrate to catch up ([3457da0](https://github.com/orchard-suite/vantage/commit/3457da08b570f1592e851648a404ca6a6e6601de))
+
+### Bug Fixes
+
+* **vantage:** keep skill descriptions in budget ([cc44b7a](https://github.com/orchard-suite/vantage/commit/cc44b7ae8d50766bfaf04bbfeeec6e21b3f46861))
+
 ## [5.89.0](https://github.com/orchard-suite/vantage/compare/v5.88.1...v5.89.0) (2026-12-09)
 
 ### Features

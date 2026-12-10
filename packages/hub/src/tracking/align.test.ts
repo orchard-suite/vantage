@@ -147,7 +147,7 @@ describe('the triage agent and an outside request', () => {
     const told = await s.t.ctx.db.query<{ kind: string; title: string; text: string }>("select kind, title, body as text from notifications where user_id = $1 and kind = 'request'", [s.cy.principal.userId]);
     expect(told).toHaveLength(1);
     expect(told[0]!.title).toContain('REQ-2 is declined');
-    expect(told[0]!.text).toContain(`It goes against a line of ${s.record}`);
+    expect(told[0]!.text).toContain(`It goes against a line of ${s.record}: "${LINE}" It goes against`);
     expect(told[0]!.text).toContain('answer back');
     // The owner's count of declines by line.
     const pressure = await declinesByLine(s.t.ctx.db, [s.wsId]);
@@ -158,5 +158,9 @@ describe('the triage agent and an outside request', () => {
     expect((await s.cyDoes('POST', '/items/REQ-2/move', { to: 'new', note: 'The cache is two quarters out; search loses sales now.' })).status).toBe(200);
     await jobPass(s.t.ctx, s.org);
     expect(await s.state('REQ-2')).toBe('new');
+    // Whoever declined it hears the answer, with the asker's words: here the person the triage agent acts for.
+    const back = await s.t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'waiting' and title like 'REQ-2 %'", [s.ada.principal.userId]);
+    expect(back.map((n) => n.title)).toEqual(['REQ-2 was answered back: Read prices from the database']);
+    expect(back[0]!.body).toContain('The cache is two quarters out');
   });
 });

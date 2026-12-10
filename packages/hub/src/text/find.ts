@@ -28,7 +28,7 @@ import { pagePaths, readThing, requireDocumentAt, type TextThing } from './thing
 import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
 import { blankUrl, itemHays, placeAddress } from './items.ts';
-import { documentLink, recordLink } from './links.ts';
+import { documentLink, recordLink, titledLink } from './links.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
 
@@ -42,6 +42,8 @@ interface Hay {
   /** The line of the thing the text starts at. */
   readonly first: number;
   readonly link?: string | undefined;
+  /** The thing as a ready link, `[KEY (Title)](url)`, for an item or a record. */
+  readonly name?: string | undefined;
   readonly tier: Tier;
 }
 
@@ -52,13 +54,13 @@ const SHORTLIST = 12;
 /** The most journal days one find looks through. */
 const JOURNAL_SCAN = 400;
 
-const hay = (address: string, text: string, o: { first?: number; link?: string | undefined; tier?: Tier } = {}): Hay => ({ address, text, first: o.first ?? 1, link: o.link, tier: o.tier ?? TIER.document });
+const hay = (address: string, text: string, o: { first?: number; link?: string | undefined; name?: string | undefined; tier?: Tier } = {}): Hay => ({ address, text, first: o.first ?? 1, link: o.link, name: o.name, tier: o.tier ?? TIER.document });
 
 /** One part of one thing, read as the caller may see it. */
 async function thingHay(ctx: AppContext, p: Principal, a: Address): Promise<Hay> {
   const thing: TextThing = await readThing(ctx, p, a);
   const piece = partOfThing(thing, partOf(a));
-  return hay(thing.address, blankUrl(piece.text, thing.link), { first: piece.range?.from ?? 1, link: thing.link, tier: a.kind === 'record' ? TIER.record : TIER.document });
+  return hay(thing.address, blankUrl(piece.text, thing.link), { first: piece.range?.from ?? 1, link: thing.link, name: thing.name, tier: a.kind === 'record' ? TIER.record : TIER.document });
 }
 
 async function documentHays(ctx: AppContext, p: Principal, a: { workspace: string; document: string }): Promise<Hay[]> {
@@ -74,7 +76,7 @@ async function documentHays(ctx: AppContext, p: Principal, a: { workspace: strin
 async function registryHays(ctx: AppContext, p: Principal, prefix: string): Promise<Hay[]> {
   return (await listDecisions(ctx, p, prefix)).map((d) => {
     const link = recordLink(ctx, d.workspace, d.ref);
-    return hay(d.ref, blankUrl(recordText(d, link), link), { link, tier: TIER.record });
+    return hay(d.ref, blankUrl(recordText(d, link), link), { link, name: titledLink(d.ref, d.title, link), tier: TIER.record });
   });
 }
 
@@ -83,7 +85,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
   switch (a.kind) {
     case 'kind': {
       const r = await itemHays(ctx, p, a.prefix, query, a.part, regex);
-      return { hays: r.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link })), ...(r.picked ? { picked: r.picked } : {}), ...(r.rest ? { rest: r.rest } : {}) };
+      return { hays: r.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name })), ...(r.picked ? { picked: r.picked } : {}), ...(r.rest ? { rest: r.rest } : {}) };
     }
     case 'guide':
       return { hays: [hay('guide', guideText())] };
@@ -245,7 +247,8 @@ function some(hays: readonly Hay[], words: readonly string[]): Some[] {
 
 const clip = (s: string): string => (s.trim().length > BUDGET.findLineChars ? `${s.trim().slice(0, BUDGET.findLineChars)}...` : s.trim());
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
-const linked = (h: Hay | undefined): string => (h?.link ? `  ${h.link}` : '');
+/** A thing as a hit names it: an item or a record as its ready link, anything else by its address with its page after. */
+const named = (address: string, h: Hay | undefined): { readonly lead: string; readonly tail: string } => (h?.name ? { lead: h.name, tail: '' } : { lead: address, tail: h?.link ? `  ${h.link}` : '' });
 
 export interface FindInput {
   readonly query: string;
@@ -278,7 +281,10 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
     const best = shown[0]!.hay.address;
     return [
       `no line holds every word in ${scope}; some words are in:`,
-      ...shown.map((x) => `${x.hay.address}: ${plural(x.lines, 'line')} with ${x.held.join(', ')}${linked(x.hay)}`),
+      ...shown.map((x) => {
+        const t = named(x.hay.address, x.hay);
+        return `${t.lead}: ${plural(x.lines, 'line')} with ${x.held.join(', ')}${t.tail}`;
+      }),
       ...(held.length > shown.length ? [`${held.length - shown.length} more things left out, the fewest words held`] : []),
       `more: vantage_outline ${best} and read a part, or vantage_find fewer words in: ${best}`,
       ...tail,
@@ -292,14 +298,18 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
     const counted = [...byThing].sort((x, y) => byAddress.get(x[0])!.tier - byAddress.get(y[0])!.tier || y[1] - x[1]);
     const shownCounts = counted.slice(0, BUDGET.listRows);
     const left = counted.length - shownCounts.length;
-    return [head, ...shownCounts.map(([address, count]) => `${address}: ${count}${linked(byAddress.get(address))}`), ...(left ? [`${left} more things left out, the fewest matches. more: narrow "in" to one of the things above`] : []), ...tail].join('\n');
+    return [head, ...shownCounts.map(([address, count]) => {
+      const t = named(address, byAddress.get(address));
+      return `${t.lead}: ${count}${t.tail}`;
+    }), ...(left ? [`${left} more things left out, the fewest matches. more: narrow "in" to one of the things above`] : []), ...tail].join('\n');
   }
   const shown = matches.slice(0, BUDGET.findLines);
   const lines = [head];
   let under: string | undefined;
   for (const x of shown) {
-    const link = byAddress.get(x.address)?.link;
-    if (link && link !== under) lines.push(`${x.address}  ${link}`);
+    const h = byAddress.get(x.address);
+    const link = h?.link;
+    if (link && link !== under) lines.push(h.name ?? `${x.address}  ${link}`);
     under = link;
     lines.push(`${x.address}:${x.line}: ${clip(x.text)}`);
   }

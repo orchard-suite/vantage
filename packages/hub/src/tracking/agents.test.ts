@@ -179,7 +179,7 @@ describe('agents on items', () => {
     await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', claim: true }, { item: 'AUTH-1', move: 'doing' }] } });
     await hub.call('vantage_read', { addresses: ['AUTH-1'] });
     const end = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', finish: { move: 'done', summary: 'Cached it.', proof: ['commit abc1234'] } }] } });
-    expect(end).toBe('AUTH-1 (Cache the prices) run recorded, moved doing → done, and released http://hub.test/w/author/work/AUTH-1');
+    expect(end).toBe('[AUTH-1 (Cache the prices)](http://hub.test/w/author/work/AUTH-1) run recorded, moved doing → done, and released');
     expect(hub.cost.calls).toBe(4);
   });
 
@@ -240,7 +240,7 @@ describe('agents on items', () => {
     writeFileSync(join(folder, 'new.md'), '---\ntitle: Watch the cache\n---\n\nAlert on the miss rate.\n');
     const synced = await lap.call('vantage_sync', { dir });
     expect(synced).toContain('saved AUTH-1 (body)');
-    expect(synced).toContain('created AUTH-4: Watch the cache');
+    expect(synced).toContain('created [AUTH-4 (Watch the cache)](');
     expect(readdirSync(folder).some((f) => f.startsWith('AUTH-4-'))).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AppContext } from '../context.ts';
 import { testContext, testUser } from '../testing.ts';
-import type { ConversationEvent } from './contract.ts';
+import type { Background, ConversationEvent } from './contract.ts';
 import { NO_LAYERS, withPage } from './instructions.ts';
 import type { Spent, TurnBudget } from './meter.ts';
 import { ConversationRun } from './run.ts';
@@ -18,6 +18,8 @@ export interface Copy {
   /** How a tool behind the door tells the run it kept a call for the person's Send. */
   readonly told: { held?: Held };
   readonly closed: string[];
+  /** The card each turn's allowance was asked with: a background turn's budget, or none. */
+  readonly cards: (Background | undefined)[];
 }
 
 export interface CopyOptions {
@@ -61,6 +63,7 @@ export async function rig(steps: Step[], opts: CopyOptions & { mode?: 'plan' } =
     const doors = { opened: 0, closed: 0 };
     const told: Copy['told'] = {};
     const closed: string[] = [];
+    const cards: (Background | undefined)[] = [];
     // With no engine above it, a run takes its own next message when a turn ends.
     const run: ConversationRun = new ConversationRun(
       {
@@ -76,7 +79,8 @@ export async function rig(steps: Step[], opts: CopyOptions & { mode?: 'plan' } =
         runner,
         idleMs: o.idleMs ?? 600_000,
         ...(o.handMs !== undefined ? { handMs: o.handMs } : {}),
-        allow: async () => {
+        allow: async (card) => {
+          cards.push(card);
           await o.hold;
           return o.refuse ? { refused: o.refuse } : (o.budget ?? ROOMY);
         },
@@ -85,7 +89,7 @@ export async function rig(steps: Step[], opts: CopyOptions & { mode?: 'plan' } =
       },
       row,
     );
-    return { run, claude, doors, told, closed };
+    return { run, claude, doors, told, closed, cards };
   };
   const first = await copy('a', steps, opts);
   const row = await ownConversation(ctx.db, owner, created.id);
