@@ -1692,8 +1692,11 @@ export interface IndexTarget {
 - **Reorganize at any size, in one act.** A reorganization is a plan of
   many steps, each a thing by any address it had and its new place: a
   record to a number, a category, or a registry in the same scope; a
-  document to a workspace, a slug, or both (`POST /api/v1/reorganizations`,
-  or `vantage_move` with `plan`). A dry run reports every move, every
+  document to a workspace, a slug, a folder, or more than one; a folder
+  made, renamed, moved under another, or dropped when empty
+  (`POST /api/v1/reorganizations`, or `vantage_move` with `plan`). Folder
+  makes and moves run first, then documents and records, then drops, so a
+  document names its folder as the plan leaves the folders. A dry run reports every move, every
   source it rewrites, every source the mover cannot write, and the
   inverse plan. Applied, it moves every thing (records in one
   transaction under their registries' locks), rewrites every link the
@@ -1702,8 +1705,10 @@ export interface IndexTarget {
   an alias, writes one audit entry (`reorganize`) for the act, and keeps
   the plan, its inverse, and its report (`reorganizations`). Each thing it
   rewrote keeps its own new version or revision. It undoes by applying its
-  inverse as an act of its own, which the first names. An agent drafts
-  and dry-runs a plan; a person applies and undoes it. A record that
+  inverse as an act of its own, which the first names, and drops each
+  folder the plan made. An agent drafts and dry-runs a plan; a person
+  applies and undoes it. A plan that only files documents and moves
+  folders changes no address, so an agent applies it too. A record that
   would move to another scope is a promotion (VAN-3073) and moves alone.
   A page names only documents of its own workspace, so one that names a
   document the plan moves to another workspace is reported, not

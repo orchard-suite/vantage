@@ -62,7 +62,7 @@ describe('the Library page', () => {
   });
 
   test('narrowed to a space it is that space\'s Docs, with its folders, export, and import', () => {
-    const screen = drawIn(<LibraryView view={view({ space: 'me', folder: 'f1' }, { folders: [{ id: 'f1', name: 'Networks', count: 0, tree: ['f1'] }] })} />);
+    const screen = drawIn(<LibraryView view={view({ space: 'me', folder: 'f1' }, { folders: [{ id: 'f1', name: 'Networks', leaf: 'Networks', parent: null, count: 0, tree: ['f1'] }] })} />);
     expect(screen.getByRole('heading', { name: 'Docs' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Download all/ }).getAttribute('href')).toBe('/api/v1/workspaces/me/export');
     expect(screen.getByRole('link', { name: /Import/ }).getAttribute('href')).toBe('/import/me');
@@ -70,6 +70,19 @@ describe('the Library page', () => {
     expect(screen.getByText('New folder')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Remove folder/ })).toBeTruthy();
     expect(screen.getByText('Nothing matches these filters.')).toBeTruthy();
+  });
+
+  test('an open nested folder renames by its own name, moves into another or the top, and makes a folder inside', () => {
+    const folders = [
+      { id: 'f1', name: 'Networks', leaf: 'Networks', parent: null, count: 0, tree: ['f1', 'f2'] },
+      { id: 'f2', name: 'Networks / Edge', leaf: 'Edge', parent: 'f1', count: 0, tree: ['f2'] },
+      { id: 'f3', name: 'Archive', leaf: 'Archive', parent: null, count: 0, tree: ['f3'] },
+    ];
+    const screen = drawIn(<LibraryView view={view({ space: 'me', folder: 'f2' }, { folders })} />);
+    expect((screen.getByRole('textbox', { name: 'Rename the folder' }) as HTMLInputElement).value).toBe('Edge');
+    const places = [...screen.getByRole('combobox', { name: 'Move the folder into' }).querySelectorAll('option:not([disabled])')].map((o) => o.textContent);
+    expect(places).toEqual(['The top', 'Archive']);
+    expect(screen.getByRole('textbox', { name: 'New folder in Edge' })).toBeTruthy();
   });
 
   test('a new document opens create in the space', () => {
@@ -85,7 +98,7 @@ describe('the Library page', () => {
   });
 
   test('a row\'s menu moves to a folder and asks once more before a delete', () => {
-    const screen = drawIn(<LibraryView view={view({ space: 'me' }, { folders: [{ id: 'f1', name: 'Networks', count: 0, tree: ['f1'] }] })} />);
+    const screen = drawIn(<LibraryView view={view({ space: 'me' }, { folders: [{ id: 'f1', name: 'Networks', leaf: 'Networks', parent: null, count: 0, tree: ['f1'] }] })} />);
     fireEvent.click(screen.getByLabelText('More for Harbor map'));
     expect(screen.getByRole('menuitem', { name: 'Networks' })).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitem', { name: /Delete diagram/ }));

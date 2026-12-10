@@ -53,7 +53,7 @@ type MoveArgs = {
   views?: string[] | undefined;
   into?: string | undefined;
   passage?: string | undefined;
-  plan?: { thing: string; to?: string | undefined; slug?: string | undefined; registry?: string | undefined; number?: number | undefined; category?: number | undefined }[] | undefined;
+  plan?: { thing: string; to?: string | undefined; slug?: string | undefined; registry?: string | undefined; number?: number | undefined; category?: number | undefined; folder?: string | undefined; from?: string | undefined; drop?: boolean | undefined }[] | undefined;
   undo?: string | undefined;
   dryRun?: boolean | undefined;
   message?: string | undefined;
@@ -89,7 +89,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_move',
     {
       description:
-        "Move a document to another workspace, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another workspace. A program keeps its diagrams, decisions, roadmap, and work in a workspace of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the workspace already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the workspace's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the workspace to names. A reorganization (plan, in place of address) moves many records and documents in one act: each step names a thing by any address it had and where it goes (a record: registry, number, category; a document: to, slug); every link the hub knows is rewritten once per source, old addresses stay aliases, and the answer names the act's id. Draft it with dryRun: true; a person applies it; undo with the act's id applies its inverse.",
+        "Move a document to another workspace, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another workspace. A program keeps its diagrams, decisions, roadmap, and work in a workspace of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the workspace already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the workspace's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the workspace to names. A reorganization (plan, in place of address) moves many records and documents in one act: each step names a thing by any address it had and where it goes (a record: registry, number, category; a document: to, slug, folder); every link the hub knows is rewritten once per source, old addresses stay aliases, and the answer names the act's id. A plan also files documents into folders and makes, moves, renames, and drops folders: a document's folder is its path from the top split by / (Plans / 2027), made when missing, empty for the top; a folder step names the workspace as thing, the folder as from (its path, or x/<id>), and its new path as folder, or drop: true for an empty one; thing and folder alone make one. Folders move first, then documents, then drops. Draft it with dryRun: true. A plan that changes an address waits for a person to apply it; one that only files documents and moves folders changes no address, and you apply it. Undo with the act's id applies its inverse.",
       inputSchema: {
         address: z.string().min(1).optional().describe('workspace/document, or a registry prefix (KD); absent with plan or undo'),
         to: z.string().min(1).optional().describe('Slug of the workspace it goes to; default the one it is in. Required for a registry'),
@@ -101,9 +101,12 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
           .array(
             z
               .object({
-                thing: z.string().min(1).describe('SHOP-2001, workspace/document, or x/<id>'),
+                thing: z.string().min(1).describe('SHOP-2001, workspace/document, or x/<id>; a workspace for a folder step'),
                 to: z.string().min(1).optional().describe('A document: the workspace it goes to'),
                 slug: z.string().min(1).optional().describe('A document: the slug it takes'),
+                folder: z.string().optional().describe('A document: the folder it goes in, Plans / 2027, made when missing; empty for the top. A folder step: where the folder goes, its own name last'),
+                from: z.string().min(1).optional().describe('A folder step: the folder that moves or drops, by its path or x/<id>'),
+                drop: z.boolean().optional().describe('With from: remove the folder, empty as the plan leaves it'),
                 registry: z.string().min(1).optional().describe('A record: the registry it goes to'),
                 number: z.number().int().optional().describe('A record: its exact new number'),
                 category: z.number().int().optional().describe('A record: its new category'),

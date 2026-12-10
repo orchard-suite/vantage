@@ -80,7 +80,7 @@ export function libraryModel(m: LibrarySource): LibraryModel {
     todayStart: m.todayStart.toISOString(),
     spaces: m.workspaces.map((w) => space(w, m)),
     starredSpaces: m.starredSpaces,
-    ...(m.folders ? { folders: m.folders.map((f) => ({ id: f.id, name: f.name, count: f.count, tree: f.tree })) } : {}),
+    ...(m.folders ? { folders: m.folders.map((f) => ({ id: f.id, name: f.name, leaf: f.leaf, parent: f.parent, count: f.count, tree: f.tree })) } : {}),
     bundles: m.bundles,
   };
 }

@@ -104,6 +104,10 @@ export interface LibraryFolder {
   readonly id: string;
   /** Its names from the top folder down to it. */
   readonly name: string;
+  /** Its own name. */
+  readonly leaf: string;
+  /** The folder it sits in, by id; null at the top. */
+  readonly parent: string | null;
   /** The documents it holds, the folders inside it included. */
   readonly count: number;
   /** Itself and every folder inside it, by id. */

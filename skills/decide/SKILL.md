@@ -331,7 +331,7 @@ never handed out again.
 To reorganize many records at once (a category redefined, a registry
 split), draft one plan instead of many moves: `vantage_move` with `plan`
 (each step a record and its `number`, `category`, or `registry`; a
-document and its `to` or `slug`) and `dryRun: true`. Give the report to
+document and its `to`, `slug`, or `folder`) and `dryRun: true`. Give the report to
 your person: a person applies a plan, as one act that rewrites every
 source once and keeps its inverse, so `vantage_move` with `undo: <id>`
 puts it all back. A move to another scope is a promotion and goes alone

@@ -1913,6 +1913,40 @@ still finds its thing, and `vantage_move` with `undo: <id>` puts it back.
 Every thing also has a permanent address, `x/<id>`, which never changes;
 an outline ends with it and with what links to the thing.
 
+A plan also files documents into folders and moves folders, which
+changes no address and rewrites no link (VAN-3045). A folder is named by
+its names from the top, split by `/` (`NetSuite / Knowledge`); an empty
+path is the top of the workspace. A folder's name holds no `/`.
+
+- File a document: its step names the document and `folder`, the folder
+  it goes in, made when missing. With `to`, it is a folder of that
+  workspace; a document that changes workspace with no `folder` lands
+  at the top. A diagram, a page, a deck, and a document that defines a
+  kind all file the same way.
+- Rename or move a folder: the step names the workspace as `thing`, the
+  folder as `from` (its path, or `x/<id>`), and its new path as
+  `folder`, its own name last. What it holds goes with it. A folder
+  cannot go inside itself, and a name taken beside it is refused.
+- Make an empty folder: the workspace as `thing` and its path as
+  `folder`. Drop one: `from` and `drop: true`; it must hold nothing as
+  the plan leaves it.
+
+Folders are made and moved first, then documents are filed, then folders
+dropped, so a document names its folder as the plan leaves the folders,
+and a folder the plan empties can drop in the same act:
+
+```json
+{"plan": [
+  {"thing": "ops", "from": "netsuite-kb", "folder": "NetSuite / Knowledge"},
+  {"thing": "ops/netsuite-today", "folder": "NetSuite"},
+  {"thing": "ops", "from": "one-off", "drop": true}
+], "dryRun": true}
+```
+
+A plan of only these steps you apply yourself, after its dry run; one
+that also changes an address waits for a person. Undo puts every
+document and folder back, and drops the folders the plan made.
+
 A split moves some of a document's views into another document: write
 each view there first, with the boxes, relations, and page it draws, then
 call `vantage_move` with the source's address, `views`, and `into`
