@@ -35,6 +35,9 @@ describe('proposed records on the Desk', () => {
     const page = await (await s.t.app.request(`/inbox?open=record:${proposed.ref}`, { headers: s.bob.headers })).text();
     expect(page).toContain(`/w/${s.ws.slug}/decisions/${proposed.ref}`);
     expect(page).toContain(`It amends ${s.base.ref}.`);
+    // The Inbox card rules in one act, as the record page and the Decisions list do (VAN-3069).
+    expect(page).toContain('Decline with a note');
+    expect(page).toContain(`/api/v1/decisions/${proposed.ref}/rule`);
     // By email too.
     const byEmail = await s.create({ status: 'proposed', deciders: ['BOB@example.com'] });
     expect(await waitingRefs(s, s.bob.principal)).toEqual([byEmail.ref, proposed.ref]);
