@@ -1,4 +1,4 @@
-// upstream: t3code timeline.quote@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.quote@2d4fe89052d351bc99153ba25b3adf5bd1ad082e
 /**
  * A quote carried in a message's own words as a Markdown link: from one of
  * Sprout's answers, `[Sprout quote](sprout-quote://v1/<conversation>/<answer>?...)`,
@@ -16,7 +16,7 @@
 export const QUOTE_MAX_TEXT_LENGTH = 8_000;
 export const QUOTE_MAX_COMMENT_LENGTH = 8_000;
 export const QUOTE_CONTEXT_LENGTH = 32;
-const QUOTE_MAX_ID_LENGTH = 512;
+export const QUOTE_MAX_ID_LENGTH = 512;
 
 /** The quoted words and where they sat, whatever they were quoted from. */
 interface QuotedWords {
@@ -54,7 +54,7 @@ const PAGE_MAX_LENGTH = 2_000;
 const TITLE_MAX_LENGTH = 300;
 const QUOTE_LABEL = 'Sprout quote';
 // Percent encoding takes up to nine characters per UTF-16 unit; a thousand more covers the keys and offsets.
-const MAX_QUOTE_HREF_LENGTH = 9 * (QUOTE_MAX_TEXT_LENGTH + QUOTE_MAX_COMMENT_LENGTH + 2 * QUOTE_MAX_ID_LENGTH + 2 * QUOTE_CONTEXT_LENGTH) + 1_000;
+export const MAX_QUOTE_HREF_LENGTH = 9 * (QUOTE_MAX_TEXT_LENGTH + QUOTE_MAX_COMMENT_LENGTH + 2 * QUOTE_MAX_ID_LENGTH + 2 * QUOTE_CONTEXT_LENGTH) + 1_000;
 const QUOTE_LINK = new RegExp(String.raw`\[${QUOTE_LABEL}\]\((${QUOTE_PROTOCOL}//(?:v1|page)/[^\s)]{1,${MAX_QUOTE_HREF_LENGTH - QUOTE_HREF_PREFIX.length}})\)`, 'g');
 
 function encodePathPart(value: string): string {
