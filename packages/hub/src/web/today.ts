@@ -12,7 +12,7 @@ import { deskOf } from '../desk/held.ts';
 import { unansweredMentions } from '../desk/read.ts';
 import { stageOf } from '../desk/stage.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
-import { recentRuns } from '../desk/acts.ts';
+import { recentRuns, type DeskRun } from '../desk/acts.ts';
 import { shippedLately } from '../desk/panel.ts';
 import { floorRuns } from '../floor/read.ts';
 import { stateWord } from './desk-model.ts';
@@ -89,6 +89,13 @@ export async function goalsOf(ctx: AppContext, p: Principal, day: string): Promi
   return { year, pace, daysLeft: daysLeftIn(day), rows };
 }
 
+/** A job's run as a line: how it stands, what it made, and where its delivery opens; a run that failed reads failed. */
+export function jobRun(j: DeskRun): TodayRun {
+  const w = stateWord(j.state);
+  const failed = w.tone === 'bad';
+  return { id: j.run, kind: 'job', who: j.template, state: failed ? 'failed' : w.word === 'Running' || w.word === 'Sent' ? 'working' : 'finished', at: j.at.toISOString(), text: failed ? w.word.toLowerCase() : j.made.length ? `made ${j.made.length === 1 ? '1 thing' : `${j.made.length} things`}` : w.word.toLowerCase(), href: j.open ?? `/inbox?tab=updates&part=delivered&run=${encodeURIComponent(j.run)}` };
+}
+
 /** The reader's agents and jobs since yesterday began, newest first; a run that failed reads failed. */
 async function agentsOf(ctx: AppContext, p: Principal): Promise<TodayModel['agents']> {
   const since = dayStart(Date.now() - 86_400_000);
@@ -102,13 +109,7 @@ async function agentsOf(ctx: AppContext, p: Principal): Promise<TodayModel['agen
     text: r.state === 'working' ? `working on ${r.item?.key ?? 'its work'}${r.summary ? `. ${r.summary}` : ''}` : r.state === 'stopped' ? `stopped on ${r.item?.key ?? 'its work'} before it finished` : (r.summary ?? `finished ${r.items === 1 ? '1 item' : `${r.items} items`}`),
     href: `/runs/${encodeURIComponent(r.id)}`,
   }));
-  const job: TodayRun[] = jobs
-    .filter((j) => j.at.getTime() >= since.getTime())
-    .map((j) => {
-      const w = stateWord(j.state);
-      const failed = w.tone === 'bad';
-      return { id: j.run, kind: 'job', who: j.template, state: failed ? 'failed' : w.word === 'Running' || w.word === 'Sent' ? 'working' : 'finished', at: j.at.toISOString(), text: failed ? w.word.toLowerCase() : j.made.length ? `made ${j.made.length === 1 ? '1 thing' : `${j.made.length} things`}` : w.word.toLowerCase(), href: j.open ?? `/inbox?tab=updates&part=delivered&run=${encodeURIComponent(j.run)}` };
-    });
+  const job: TodayRun[] = jobs.filter((j) => j.at.getTime() >= since.getTime()).map(jobRun);
   const all = [...agent, ...job].sort((a, b) => Number(b.state === 'working') - Number(a.state === 'working') || b.at.localeCompare(a.at));
   const stopped = all.filter((r) => r.state === 'stopped').length;
   return { runs: all.filter((r) => r.state !== 'stopped').slice(0, RUNS), stopped };

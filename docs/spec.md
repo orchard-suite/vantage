@@ -3546,10 +3546,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the reader's own runs; without it, everyone's runs, holding only items
   the reader may open, so a run that worked nothing they may open is not
   listed.
-- **The Floor and agents as members (VAN-5017).** `/floor` shows every
-  run the reader may see at work now, one Floor card each, grouped by its
-  agent, then the runs that stopped before they finished, then today's
-  finished runs folded; it narrows by the person the agents act for, a
+- **The Floor and agents as members (VAN-5017).** `/floor` is Agents
+  (VAN-5044): one sentence of how many agents work now, how many runs
+  stopped before they finished, and how many ran today; every run the
+  reader may see at work now, one Floor card each, with Steer and Stop;
+  every run of the day on one timeline, a bar from its start to the last
+  time the hub heard it, by state, a stopped run's bar ending in a dashed
+  tail to when its claim ended; the runs that stopped, each with its last
+  act, Restart (resume a run a person stopped, else hand its item back to
+  its person's agents, so the next run takes it up where it stopped), and
+  its notes; and the reader's delivered jobs, newest first, with the day
+  for any not from today. It narrows by the person the agents act for, a
   program's scope, or a space. The old Runs addresses (`/runs/~`,
   `/runs/estate`, `/runs/<scope>`, a workspace's Runs tab) lead there. A
   person steers a run (a note on the item it claims), stops it (every

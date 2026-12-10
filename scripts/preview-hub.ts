@@ -265,6 +265,8 @@ async function seed(t: TestApp): Promise<void> {
   }
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
+  // Runs started through the morning, so the day's timeline on Agents spreads them out.
+  await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await createWorker(t.ctx).drain();
 }
 

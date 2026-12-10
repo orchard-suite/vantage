@@ -21,9 +21,14 @@ import { lineage, listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { chainOf, policyRows, resolve, type Layer } from '../decisions/policy.ts';
 import { type Policy } from '../decisions/policy-schema.ts';
-import { floorRuns } from '../floor/read.ts';
+import { floorRuns, startOfToday } from '../floor/read.ts';
+import { recentRuns } from '../desk/acts.ts';
+import { jobRun } from './today.ts';
 import { agentCards, agentWhole, runOnFloor } from '../floor/agents.ts';
-import { floorView, ownerChoices, type FloorChoice } from './floor-page.ts';
+import { DELIVERED_SHOWN, floorView, ownerChoices, type FloorChoice } from './floor-page.ts';
+
+/** How far back Delivered reads the reader's jobs. */
+const JOB_DAYS = 7;
 import { agentsView, agentView, type AgentStatus } from './agents-page.ts';
 import { agentName } from '../floor/words.ts';
 import { runView, type RunPlace } from './run-page.ts';
@@ -63,10 +68,10 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     if (space && !ws) throw new HttpError(404, `no space ${space} you can open`);
     const person = owner === 'me' ? p.userId : owner || undefined;
     const runs = await floorRuns(ctx, p, { person, scope: scope || undefined, workspace: ws?.id });
-    const [cards, scopes] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p).then((w) => readerScopes(ctx, p.orgId, w))]);
+    const [cards, scopes, jobs] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p).then((w) => readerScopes(ctx, p.orgId, w)), recentRuns(ctx, p, JOB_DAYS, DELIVERED_SHOWN)]);
     // The programs the reader's own spaces sit under or serve, the same tree the Spaces panel draws.
     const choices: FloorChoice[] = scopes.filter((s) => s.kind === 'program').sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ label: s.name, value: s.id }));
-    const view = floorView({ runs, reader: p.userId, owner, scope, space, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}) });
+    const view = floorView({ runs, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), today: startOfToday(), now: Date.now() });
     return sendPage(ctx, c, { title: 'Agents', place, crumbs: [{ label: 'Agents' }], actions: [{ label: 'All agents', icon: 'users', href: '/agents' }], view: { kind: 'floor', ...view } });
   });
 

@@ -42,21 +42,38 @@ async function seeded() {
   return { t, me, other, ws, agent, get, page };
 }
 
-const runIds = (v: FloorView): string[] => [...v.working, ...v.stopped].flatMap((g) => g.runs.map((r) => r.id));
+const runIds = (v: FloorView): string[] => [...v.working.map((r) => r.id), ...v.stopped.map((r) => r.id)];
 
 describe("the Floor's pages", () => {
-  test('the Floor draws a card per run, grouped by agent, with the finished ones folded', async () => {
+  test('Agents says what works now, draws each run at work, and lays the day out as one timeline (VAN-5044)', async () => {
     const { page } = await seeded();
     const floor = await page('/floor', 'floor');
     expect(floor.place).toEqual({ kind: 'runs' });
     const v = floor.view;
-    expect(v.sentence).toBe('1 agent at work on 1 run. $2.40 spent.');
-    expect(v.working.map((g) => [g.name, g.runs.map((r) => [r.id, r.claimed])])).toEqual([['shop · laptop-1', [['run-a', true]]]]);
-    expect(v.finished.map((r) => r.summary)).toEqual(['Reads go through the cache.']);
+    expect(v.head.map((p) => p.text).join('')).toBe('1 agent at work. 2 runs today.');
+    expect(v.head.find((p) => p.href)?.href).toBe('#day');
+    expect(v.working.map((r) => [r.id, r.claimed])).toEqual([['run-a', true]]);
+    // Each of the day's runs is a lane from its start to the last time it was heard, by state.
+    expect(v.day?.rows.map((r) => [r.id, r.key, r.state])).toEqual([
+      ['run-a', 'ADA-1', 'working'],
+      ['run-b', 'ADA-2', 'finished'],
+    ]);
+    for (const r of v.day?.rows ?? []) expect(0 <= r.from && r.from <= r.to && r.to <= 1).toBe(true);
+    expect(v.day?.rows[0]?.to).toBe(1);
     expect(runIds((await page('/floor?owner=me', 'floor')).view)).toEqual(['run-a']);
     expect(runIds((await page('/floor?scope=shop', 'floor')).view)).toEqual(['run-a']);
     const elsewhere = (await page('/floor?scope=elsewhere', 'floor')).view;
     expect([runIds(elsewhere), elsewhere.filtered]).toEqual([[], true]);
+  });
+
+  test('a run a person stopped lists under Stopped with its last act, Restart, and its notes', async () => {
+    const { t, me, page } = await seeded();
+    expect((await t.json('/api/v1/runs/run-a/stop', { method: 'POST', headers: me.headers })).status).toBe(200);
+    const v = (await page('/floor', 'floor')).view;
+    expect(v.head.map((p) => p.text).join('')).toBe('No agent is at work. 1 run stopped before it finished, and 2 ran today.');
+    expect(v.stopped.map((r) => [r.id, r.key, r.notes, r.restart?.url])).toEqual([['run-a', 'ADA-1', '/runs/run-a', '/api/v1/runs/run-a/resume']]);
+    expect(v.stopped[0]?.last).toBeTruthy();
+    expect(v.day?.rows.find((r) => r.id === 'run-a')?.state).toBe('stopped');
   });
 
   test("the Program row holds only the programs the reader's own spaces sit under", async () => {
@@ -69,7 +86,7 @@ describe("the Floor's pages", () => {
   test('a reader who sees none of its items sees no run and no agent', async () => {
     const { get, page, other, agent } = await seeded();
     const v = (await page('/floor', 'floor', other)).view;
-    expect([runIds(v), v.finished]).toEqual([[], []]);
+    expect([runIds(v), v.day]).toEqual([[], null]);
     expect((await page('/agents', 'agents', other)).view.empty).toBe('No agents yet. Connect one from Account.');
     expect((await get(`/agents/${agent.id}`, other)).status).toBe(404);
   });
