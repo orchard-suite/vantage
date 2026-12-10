@@ -28,7 +28,7 @@ import { personGoals } from '../tracking/my-goals.ts';
 import { dayOf, dayStart } from '../day.ts';
 import { TODAY_SECTIONS, sectionsOf, type TodaySection, type TodaySections } from '../prefs/today.ts';
 import type { Mine } from '../tracking/mine.ts';
-import { isBehind, paceOf, questionsOf, rankAsks, type TodayAsk, type TodayModel, type TodayProgram, type TodayRun } from './today-model.ts';
+import { daysLeftIn, isBehind, paceOf, questionsOf, rankAsks, type TodayAsk, type TodayModel, type TodayProgram, type TodayRun } from './today-model.ts';
 
 /** How many asks Today shows with their cards; the Inbox holds the rest. */
 export const TODAY_ASKS = 5;
@@ -86,8 +86,7 @@ export async function goalsOf(ctx: AppContext, p: Principal, day: string): Promi
       return { key: r.key, title: r.title, href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`, progress, behind: isBehind(progress, pace) };
     })
     .sort((a, b) => a.progress - b.progress);
-  const daysLeft = Math.round((Date.UTC(year + 1, 0, 1) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) - 1;
-  return { year, pace, daysLeft, rows };
+  return { year, pace, daysLeft: daysLeftIn(day), rows };
 }
 
 /** The reader's agents and jobs since yesterday began, newest first; a run that failed reads failed. */

@@ -854,7 +854,7 @@ export interface IndexTarget {
   scope, its level never changes, and only the admin's switch archives
   it. Its person sees it as a line of Your space in the Spaces panel, named
   Restricted, shown like the space's other lines only while that space or
-  the area is open, and its Room and settings keep none of a team space's
+  the area is open, and its Overview and settings keep none of a team space's
   setup. It takes no grants and no new owner. It is in no admin list. Nothing in it
   leaves the hub: no guest link, publication, export, or search index. A
   thing leaves it only when its person moves it out in their own session,
@@ -874,7 +874,7 @@ export interface IndexTarget {
   document's menu): a new document in their personal space without those
   blocks, by their own hand, never an agent or a background run, audited
   as `document.open-copy`. Journal is a line of a space's panel beside
-  Room, never under More.
+  Overview, never under More.
   Turning the area off archives it whole; turning it on again brings it
   back.
 - Roles: org admin (everything), org reader, workspace author, workspace
@@ -898,12 +898,12 @@ export interface IndexTarget {
   under a rule and an All spaces heading (VAN-5034), one heading per scope that owns a
   space they see, the organization first and the rest A to Z, never
   nested. A heading is the scope's team space, the space it owns that
-  bears its name, and opens its Room. A space serving a program sits
+  bears its name, and opens its Overview. A space serving a program sits
   under the nearest scope above the program; a space no scope owns sits
   under the organization; a mirror follows its sister. Each person hides
   any space from the panel (`spaces.hidden`); a mirror they hold no item
   in starts hidden; hidden spaces wait under Show hidden at the foot,
-  and search, the palette, and links still find them. The open space shows its Room; its Boards, one per kind,
+  and search, the palette, and links still find them. The open space shows its Overview; its Boards, one per kind,
   named without the space's own name,
   and folded unless the page is one of them; a space whose author pinned
   a board (`settings.board`, VAN-5034) makes Boards a link to that board,
@@ -1169,15 +1169,19 @@ export interface IndexTarget {
   notes and links and closes it as a duplicate), or link them as related,
   so the pair is never offered again (VANR-391). A link a card asks for
   is picked by searching titles, never by typing a key. A
-  workspace opens on its Room (`/w/<slug>`): its goals for the year
-  (next year's while this year holds none), together by weight and the
-  heaviest as cards, each with its progress (VAN-3085); its work by class
-  as one bar, never counting goals, then who holds what now, one row per person and per agent with the
-  open items each holds, and each agent that worked there lately but holds
-  nothing there now with the run it works elsewhere (from the Floor), then
-  what is next and nobody holds, what it
-  accepted lately, and its newest documents; the boards by state are one
-  switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
+  workspace opens on its Overview (`/w/<slug>`, VAN-5044): a health word
+  and a short story first. Its owner sets them (`status` in the space's
+  settings, on `PATCH /workspaces/:workspace`); until they do, the word is
+  the health of the program the space serves, and the story is drafted
+  from the page's facts, its numbers as links. Then its work by class as
+  four counts, never counting goals, with how much in progress sits in
+  review; its goals for the year (next year's while this year holds none)
+  against the year's pace (VAN-3085); what is next in order (work not
+  started that nobody holds), saying when none of it is ordered, with Sprout
+  to propose an order; the work in review as one cluster with one act;
+  what it accepted this week; the agents on its work since last night;
+  and its newest documents. Titles wrap and never cut: a narrower page
+  stacks the columns. The boards by state are one switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
   (who rules them under the ruling policy, what waits on the reader first,
   ruled from its row, then each category, each row naming who approved
   it, its owner when the hub never saw it accepted, or who a proposed one
@@ -3276,7 +3280,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   space code grows from their sign-in name, a team's from its name. A restricted area keeps none of its own, and a project
   started in a new space writes its own kinds and queues none. Every
   space's panel shows its Roadmap line, since every space has a Map. New project (the Desk,
-  the empty Desk, the Welcome, a space's Room and pages, and create's
+  the empty Desk, the Welcome, a space's Overview and pages, and create's
   Project form) takes a name and a starter, blank (one task list) or a
   plan (outcomes on `roadmap-item` whose parts are a task list, and an
   unknowns kind when the space keeps none), in a new team space or one
@@ -3948,7 +3952,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its reviews.
 - **Discard.** An item made by mistake is discarded (VAN-3109): a
   `discarded` event keeps it whole, read only, and out of every list,
-  search, query, count, queue, rollup, roadmap, goals page, Room, and
+  search, query, count, queue, rollup, roadmap, goals page, Overview, and
   notice, and a read of its key answers one line naming what replaced
   it. Only a closed item nothing needs: a live item's `part-of`,
   `waits-on`, `toward`, or `proof` link to it refuses it, and nothing

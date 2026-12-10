@@ -18,7 +18,7 @@ import type { MineLens } from '../prefs/mine.ts';
 export const GROUP_ROWS = 6;
 
 /** A state a person reads as waiting on a review. */
-const REVIEW = /review|verif/i;
+export const REVIEW = /review|verif/i;
 
 export interface MineRow {
   readonly key: string;

@@ -163,12 +163,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const tab: 'journal' | 'work' | 'analytics' | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' ? asked : undefined;
     // The records moved to a page of their own; an old link keeps its filters.
     if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
-    // A space opens on its Room (VAN-5017); an unknown part does too.
+    // A space opens on its Overview (VAN-5017, VAN-5044); an unknown part does too.
     if (!tab && asked) return c.redirect(`/w/${encodeURIComponent(workspace.slug)}`);
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     if (!tab) {
-      const who = await readerIdentity(ctx.db, p);
-      const page = await spacePage(ctx, p, workspace, workspaces, [who.name, who.email].filter((x): x is string => !!x));
+      const page = await spacePage(ctx, p, workspace, workspaces);
       const h = page.view.head;
       const crumbs = [...(visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...(h.home ? [{ label: h.home.name, href: `/w/${encodeURIComponent(h.home.slug)}` }] : []), { label: h.name }];
       const base = { title: h.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const), node: 'room' as const, crumbs };

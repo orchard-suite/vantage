@@ -27,6 +27,9 @@ export function paceOf(day: string): number {
   return (Date.UTC(y, m - 1, d) - start) / 86_400_000 / days + 1 / days;
 }
 
+/** The days left from a day (`YYYY-MM-DD`) to the end of a year, that day not counted; the day's own year by default. */
+export const daysLeftIn = (day: string, year = Number(day.slice(0, 4))): number => Math.max(0, Math.round((Date.UTC(year + 1, 0, 1) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) - 1);
+
 /** One ask: its row, and its card's acts when the card could be read. */
 export interface TodayAsk {
   readonly row: DeskRow;

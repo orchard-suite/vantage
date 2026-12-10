@@ -20,7 +20,7 @@ import { PAGE_HEADER } from './app-paths.ts';
 export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'inbox' } | { readonly kind: 'work' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
 
 /**
- * The row of the open space a page is: its Room, a kind's work, its
+ * The row of the open space a page is: its Overview, a kind's work, its
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */

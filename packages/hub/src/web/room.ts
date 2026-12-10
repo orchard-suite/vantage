@@ -1,9 +1,10 @@
 /**
- * A space's Room (VAN-5017): the space grouped by who holds what. One row
- * per person and per agent with the open items each holds now, then what
- * is next and nobody holds, what was decided lately, and the space's
- * newest documents. The boards by state stay one switch away (VAN-3060).
- * This file reads the model; room-page.ts sends it, and the app draws it.
+ * A space's Overview (VAN-5017, VAN-5044 point 5): its work by class with
+ * how much sits in review, what is next in order and whether anything is
+ * ordered, the work stuck in review as one cluster, what was decided this
+ * week, the agents on it since last night, and what shipped in two weeks
+ * for its story. This file reads the model; room-page.ts sends it with the
+ * story (overview.ts), and the app draws it.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -12,133 +13,124 @@ import type { Registry, Decision } from '../decisions/types.ts';
 import type { Row } from '../tracking/read.ts';
 import { find, FIND_LIMIT } from '../tracking/read.ts';
 import { listDecisions } from '../decisions/read.ts';
-import { dayOf } from '../day.ts';
-import { normalAddress } from '../auth/address.ts';
+import { dayOf, dayStart } from '../day.ts';
 import { agentLabel } from '../auth/agents.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { goalsView, type GoalsView } from '../tracking/goals-view.ts';
+import { REVIEW } from './mine-model.ts';
 
-export { CLASSES, DECIDED_DAYS } from './room-words.ts';
-import { CLASSES, DECIDED_DAYS, LANE } from './room-words.ts';
+export { CLASSES } from './room-words.ts';
+import { DECIDED_DAYS, LANE, SHIPPED_DAYS, type RoomClass } from './room-words.ts';
 
-/** One person or agent in the Room, with what they hold here now. */
-export interface RoomMember {
-  readonly kind: 'person' | 'agent';
-  /** A person's address, or an agent's label. */
-  readonly who: string;
-  /** For an agent: the person it works for. */
-  readonly for?: string;
-  /** For an agent: its run beats now. */
-  readonly live?: boolean;
-  readonly held: readonly Row[];
+/** The most keys the review cluster names. */
+const CLUSTER_KEYS = 8;
+
+/** Work that sits in review, as one cluster with one act. */
+export interface RoomReview {
+  readonly n: number;
+  readonly keys: readonly string[];
+  /** What the act hands Sprout. */
+  readonly ask: string;
+}
+
+/** One agent run on the space's work since last night. */
+export interface RoomRun {
+  readonly id: string;
+  readonly agent: string;
+  readonly for: string;
+  readonly state: FloorRun['state'];
+  readonly live: boolean;
+  readonly item?: { readonly key: string; readonly title: string; readonly workspace: string };
+  /** When the hub last heard from it. */
+  readonly at: string;
+  /** What its finish said, when it finished. */
+  readonly summary?: string;
 }
 
 export interface RoomModel {
   /** Every item of the space's kinds by class, and the total, from the same count the boards make. */
-  readonly counts: Readonly<Partial<Record<(typeof CLASSES)[number], number>>>;
+  readonly counts: Readonly<Partial<Record<RoomClass, number>>>;
   readonly total: number;
-  readonly members: readonly RoomMember[];
-  /** Open items held by someone that the Room read; past FIND_LIMIT the rest are on the boards. */
-  readonly heldTotal: number;
-  /** Open work nobody holds, the next horizon first. */
+  /** Items done in the last SHIPPED_DAYS. */
+  readonly shipped: number;
+  /** In-progress work whose state is a review, as one cluster; absent when none sits there. */
+  readonly review?: RoomReview;
+  /** Work not started and held by nobody, in the order its kind keeps. */
   readonly next: readonly Row[];
   readonly nextTotal: number;
-  /** Records accepted in the last two weeks, newest first, and how many there are. */
+  /** Any of that work has a place in an order. */
+  readonly ordered: boolean;
+  /** Records accepted this week, newest first, how many, and how many the space keeps accepted. */
   readonly decided: readonly Decision[];
   readonly decidedTotal: number;
+  readonly accepted: number;
   /** Proposed records in the space's registries. */
   readonly proposed: number;
-  /** Agents that worked here lately and hold nothing here now, each with the run it works elsewhere. */
-  readonly away: readonly RoomAway[];
+  /** Agent runs on the space's work since last night, newest heard first. */
+  readonly agents: readonly RoomRun[];
 }
 
-/** An agent that worked in the space lately, holds nothing in it now, and works elsewhere: its run there, from the Floor (VAN-5017). */
-export interface RoomAway {
-  /** The agent's label, as items name it. */
-  readonly agent: string;
-  readonly for: string;
-  readonly run: FloorRun;
+/** Six in the evening before today, in the hub's zone: "since last night". */
+export const lastNight = (now: number = Date.now()): Date => new Date(dayStart(now).getTime() - 6 * 3_600_000);
+
+/** The cluster for the in-progress rows whose state is a review: one act for all of them, or none for fewer than two. */
+export function reviewCluster(rows: readonly Row[]): RoomReview | undefined {
+  const in_ = rows.filter((r) => REVIEW.test(r.state));
+  if (in_.length < 2) return undefined;
+  const keys = in_.map((r) => r.key);
+  return { n: in_.length, keys: keys.slice(0, CLUSTER_KEYS), ask: `Review these ${in_.length} items with me as a set: ${keys.join(', ')}.` };
 }
 
-/**
- * The agents that acted in the space within the Floor's window, hold
- * nothing in it now, and claim an item in another space: each with that
- * run, newest heard first. An agent idle everywhere is left out; it is on
- * the Floor.
- */
-export function awayAgents(here: readonly FloorRun[], everywhere: readonly FloorRun[], members: readonly RoomMember[], slug: string): RoomAway[] {
-  const holding = new Set(members.filter((m) => m.kind === 'agent').map((m) => m.who));
-  const seen = new Map<string, FloorRun>();
-  for (const r of here) if (!holding.has(agentLabel(r.agent)) && !seen.has(r.agent.id)) seen.set(r.agent.id, r);
-  const out: RoomAway[] = [];
-  for (const [id, r] of seen) {
-    const run = everywhere.filter((x) => x.agent.id === id && x.state === 'working' && x.claimed && x.item && x.item.workspace !== slug).sort((a, b) => b.heard.localeCompare(a.heard))[0];
-    if (run) out.push({ agent: agentLabel(r.agent), for: run.person.name, run });
-  }
-  return out.sort((a, b) => b.run.heard.localeCompare(a.run.heard));
+/** A Floor run as the Overview lists it. */
+export function roomRun(r: FloorRun): RoomRun {
+  return { id: r.id, agent: agentLabel(r.agent), for: r.person.name, state: r.state, live: r.live, ...(r.item ? { item: { key: r.item.key, title: r.item.title, workspace: r.item.workspace } } : {}), at: r.heard, ...(r.state === 'finished' && r.summary ? { summary: r.summary } : {}) };
 }
 
-
-/**
- * Groups held items by who holds them: an item an agent's live run works
- * belongs to that agent; any other to each person who holds it. The reader
- * comes first, then people and agents by how much they hold, then by name.
- */
-export function groupRoom(rows: readonly Row[], me: readonly string[] = []): RoomMember[] {
-  const by = new Map<string, { kind: 'person' | 'agent'; who: string; for?: string; live: boolean; held: Row[] }>();
-  const add = (id: string, m: { kind: 'person' | 'agent'; who: string; for?: string; live: boolean }, r: Row): void => {
-    const at = by.get(id) ?? { ...m, held: [] };
-    if (m.live) at.live = true;
-    at.held.push(r);
-    by.set(id, at);
-  };
-  for (const r of rows) {
-    if (r.agent && r.run) add(`agent:${r.agent}`, { kind: 'agent', who: r.agent, ...(r.agentFor ? { for: r.agentFor } : {}), live: !!r.beats }, r);
-    else for (const h of r.holders) add(`person:${normalAddress(h) ?? h}`, { kind: 'person', who: h, live: false }, r);
-  }
-  const mine = new Set(me.map((x) => normalAddress(x) ?? x));
-  const isMe = (m: { kind: string; who: string }): boolean => m.kind === 'person' && mine.has(normalAddress(m.who) ?? m.who);
-  return [...by.values()]
-    .sort((a, b) => Number(isMe(b)) - Number(isMe(a)) || b.held.length - a.held.length || Number(a.kind === 'agent') - Number(b.kind === 'agent') || a.who.localeCompare(b.who))
-    .map((m) => ({ kind: m.kind, who: m.who, ...(m.for ? { for: m.for } : {}), ...(m.kind === 'agent' ? { live: m.live } : {}), held: m.held }));
-}
-
-export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, kinds: readonly KindRow[], registries: readonly Registry[], me: readonly string[]): Promise<RoomModel> {
+export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, kinds: readonly KindRow[], registries: readonly Registry[]): Promise<RoomModel> {
   const prefixes = kinds.map((k) => k.address);
+  const ids = kinds.map((k) => k.id);
   const none = { rows: [] as Row[], total: 0 };
-  const [counted, held, nextUp, unheld, records] = await Promise.all([
-    prefixes.length ? find(ctx, p, { kinds: prefixes, countBy: 'class' }) : Promise.resolve({ ...none, counts: {} }),
-    prefixes.length ? find(ctx, p, { kinds: prefixes, open: true, held: true, sort: { by: 'updated', desc: true }, limit: FIND_LIMIT }) : Promise.resolve(none),
-    prefixes.length ? find(ctx, p, { kinds: prefixes, open: true, held: false, labels: { horizon: 'next' }, limit: LANE }) : Promise.resolve(none),
-    prefixes.length ? find(ctx, p, { kinds: prefixes, open: true, held: false, limit: LANE }) : Promise.resolve(none),
+  const has = prefixes.length > 0;
+  // One kind lists in its own order (horizon, then rank); several read newest first.
+  const order = prefixes.length === 1 ? {} : { sort: { by: 'updated' as const, desc: true } };
+  const [counted, flight, next, facts, records, runs] = await Promise.all([
+    has ? find(ctx, p, { kinds: prefixes, countBy: 'class' }) : Promise.resolve({ ...none, counts: {} }),
+    has ? find(ctx, p, { kinds: prefixes, class: 'in-progress', limit: FIND_LIMIT }) : Promise.resolve(none),
+    has ? find(ctx, p, { kinds: prefixes, class: 'not-started', held: false, limit: LANE, ...order }) : Promise.resolve(none),
+    has
+      ? ctx.dbRead.query<{ shipped: number; ordered: boolean }>(
+          `select count(*) filter (where i.class = 'done' and i.state_since > now() - make_interval(days => $2))::int as shipped,
+                  coalesce(bool_or(i.class = 'not-started' and i.rank is not null), false) as ordered
+             from items i where i.kind_id = any($1)`,
+          [ids, SHIPPED_DAYS],
+        )
+      : Promise.resolve([{ shipped: 0, ordered: false }]),
     Promise.all(registries.map((r) => listDecisions(ctx, p, r.prefix))),
+    has ? floorRuns(ctx, p, { workspace: ws.id, since: lastNight() }) : Promise.resolve([]),
   ]);
-  const members = groupRoom(held.rows, me);
-  // Only an agent that worked here and holds nothing here now asks where else it works.
-  const here = prefixes.length ? await floorRuns(ctx, p, { workspace: ws.id }) : [];
-  const holding = new Set(members.filter((m) => m.kind === 'agent').map((m) => m.who));
-  const away = here.some((r) => !holding.has(agentLabel(r.agent))) ? awayAgents(here, await floorRuns(ctx, p), members, ws.slug) : [];
-  // Next is the next horizon where the kinds keep one, else the open work nobody holds.
-  const next = nextUp.rows.length ? nextUp : unheld;
   const since = dayOf(Date.now() - DECIDED_DAYS * 86_400_000);
   const all = records.flat();
-  const recent = all.filter((d) => d.status === 'accepted' && (d.decidedOn ?? d.updatedOn) >= since).sort((a, b) => (b.decidedOn ?? b.updatedOn).localeCompare(a.decidedOn ?? a.updatedOn));
+  const accepted = all.filter((d) => d.status === 'accepted');
+  const recent = accepted.filter((d) => (d.decidedOn ?? d.updatedOn) >= since).sort((a, b) => (b.decidedOn ?? b.updatedOn).localeCompare(a.decidedOn ?? a.updatedOn));
+  const review = reviewCluster(flight.rows);
   return {
     counts: counted.counts ?? {},
     total: counted.total,
-    members,
-    heldTotal: held.total,
+    shipped: facts[0]?.shipped ?? 0,
+    ...(review ? { review } : {}),
     next: next.rows,
     nextTotal: next.total,
+    ordered: facts[0]?.ordered ?? false,
     decided: recent.slice(0, LANE),
     decidedTotal: recent.length,
+    accepted: accepted.length,
     proposed: all.filter((d) => d.status === 'proposed').length,
-    away,
+    agents: runs.slice(0, LANE).map(roomRun),
   };
 }
 
 /**
- * The goals the Room shows (VAN-3085): this year's, or next year's while
+ * The goals the Overview shows (VAN-3085): this year's, or next year's while
  * this year holds none, so a space that plans ahead shows its plan.
  */
 export async function roomGoals(ctx: AppContext, p: Principal, slug: string, year = Number(dayOf().slice(0, 4))): Promise<GoalsView> {

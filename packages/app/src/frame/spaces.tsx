@@ -127,7 +127,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   const partHref = (t: string): string => (t === 'runs' ? `/floor?space=${encodeURIComponent(w.slug)}` : t === 'settings' ? `/settings/spaces/${encodeURIComponent(w.slug)}` : t === 'showcases' ? `/w/${encodeURIComponent(w.slug)}/showcases` : tab(t));
   return (
     <div className="tree">
-      <Line lead={<Icon name="layers" size={14} />} label="Room" href={base} on={n === 'room'} />
+      <Line lead={<Icon name="layers" size={14} />} label="Overview" href={base} on={n === 'room'} />
       {/* Every space has a Map, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
       <Line lead={<Icon name="road" size={14} />} label="Roadmap" href={`${base}/map`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
       {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
