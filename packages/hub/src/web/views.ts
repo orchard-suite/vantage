@@ -43,8 +43,7 @@ import type { AdminSpendModel } from './admin-spend.ts';
 import type { MoneyModel } from './money.ts';
 import type { HealthRoomModel } from './admin-load.ts';
 import type { Writing } from '../writing/settings.ts';
-import type { AdminGovernanceModel } from './admin-governance.ts';
-import type { AdminAccessModel } from './admin-access.ts';
+import type { OrgModel } from './organization.ts';
 import type { AdminRevisionsModel } from './admin-revisions.ts';
 import type { ChangesModel } from './changes-shape.ts';
 import type { AdminSproutModel } from './admin-sprout.ts';
@@ -56,7 +55,6 @@ import type { NewView } from './new-page.ts';
 import type { StandardView } from './standard-page.ts';
 import type { ExceptionView } from './exception-page.ts';
 import type { FrontView, LibraryView } from './standards-library-page.ts';
-import type { GovModel } from './governance-page.ts';
 import type { ConflictPage } from './conflict-page.ts';
 import type { FlowView, NewKindView } from './flow-page.ts';
 import type { ImportView } from './import-page.ts';
@@ -111,8 +109,7 @@ export type View =
   | { readonly kind: 'admin-writing'; readonly writing: Writing; readonly custom: boolean }
   | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
-  | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
-  | ({ readonly kind: 'admin-access' } & AdminAccessModel)
+  | ({ readonly kind: 'admin-organization' } & OrgModel)
   | ({ readonly kind: 'admin-changes' } & ChangesModel)
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)
@@ -123,7 +120,6 @@ export type View =
   | ({ readonly kind: 'exception' } & ExceptionView)
   | ({ readonly kind: 'standards' } & LibraryView)
   | ({ readonly kind: 'scope-front' } & FrontView)
-  | ({ readonly kind: 'governance' } & GovModel)
   | ({ readonly kind: 'conflict' } & ConflictPage)
   | ({ readonly kind: 'flow' } & FlowView)
   | ({ readonly kind: 'new-kind' } & NewKindView)

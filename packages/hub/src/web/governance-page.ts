@@ -1,5 +1,5 @@
 /**
- * The Governance screen, at /governance (VAN-3091), as the app draws it:
+ * Who sets the rules, the Organization room's tab (VAN-3091), as the app draws it:
  * the scope tree with each domain a scope hands out and each scope that
  * takes its house lines from somewhere other than its parent (VAN-3092).
  * Who may change a scope changes it here: a preview names the lines that

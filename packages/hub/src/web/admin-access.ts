@@ -1,5 +1,5 @@
 /**
- * The admin Access page, at /admin/access (VAN-2017), as a model the app
+ * The Organization room's Access tab (VAN-2017), as a model the app
  * draws: a person lookup that answers everything one person reads,
  * authors, rules, and holds; then people and their rights, teams with
  * their members and where they came from, every workspace's grants, tokens

@@ -798,8 +798,8 @@ export interface IndexTarget {
   when, a batch per act, the batch an undo undid) and folded by
   `packages/hub/src/scopes/governance.ts`; `listScopes` lays them over
   the chart. `catalog.topics` is retired, and the topics a tree held moved
-  in as the first batch. A change comes from the Governance screen
-  (`/governance`), its API (`/api/v1/governance/domains`, with a dry run
+  in as the first batch. A change comes from the Organization room's
+  Who sets the rules tab (`/admin/organization?tab=rules`), its API (`/api/v1/governance/domains`, with a dry run
   that makes the change and builds every standard in a transaction it
   then rolls back, answering the lines that move per scope and the
   editions built), or a write of `scopes`. An admin changes any of it, a
@@ -1435,13 +1435,26 @@ export interface IndexTarget {
   - A person (`/admin/people/:id`): what they own, the workspaces a grant
     lets them into with the role and the grant, and their rights (admin,
     team workspaces, disabled), with a link to everything they reach.
-  - Access (`/admin/access`, VAN-2017): people and their rights, teams
+  - Organization (`/admin/organization`, VAN-5048 point 7): the scope
+    tree, each row with its steward, the spaces under it, its spend this
+    month (agents' priced work and job runs), and its health, filtered to
+    All, Needs a look, Programs with no space, or No steward. A scope
+    opens beside it: who may open each of its spaces as a grid of people
+    and teams by spaces, with View as on each person; its jobs and spend;
+    and the findings in its spaces. Its tabs: Who sets the rules
+    (VAN-3091), Move things (VAN-3045: a document to another space or a
+    record to another registry, previewed with every source it rewrites
+    before it applies, with recent moves and Undo), Approvals, and Access.
+    Admins and org readers read every scope; a steward reads the scopes
+    they lead, with no Approvals or Access tab. `/admin/access`,
+    `/admin/governance`, and `/governance` open its tabs.
+  - Access, in Organization (VAN-2017): people and their rights, teams
     with their members and where each came from, every workspace's
     grants, live tokens and their reach, standing delegations in force
     with their acts, deputies, and a person lookup that answers what one
     person opens, where they rule records, and what they hold.
   - View as (VAN-2019): an org admin signed in through the browser picks
-    a person on Access, on the person's admin page, or in the banner's
+    a person on Access or in a scope's grid in Organization, on the person's admin page, or in the banner's
     switcher, and sees the whole hub as that person: the principal their
     own sign-in would make, so every check runs unchanged. A sealed
     cookie bound to the admin carries it; a token, an agent, and MCP
@@ -1451,7 +1464,7 @@ export interface IndexTarget {
     the person, a switcher, and Exit. A start or switch is audited as
     `view_as.start` in the admin's name; request logs carry `viewAsBy`
     and spans `vantage.view_as.by`. Signing out ends the view.
-  - Governance (`/admin/governance`, VAN-2017; `/governance` redirects): findings by severity, who
+  - Approvals, in Organization (VAN-2017): findings by severity, who
     rules each workspace's records now with its policy, the tree of
     layers with the policy each sets, its lock, and an editor that
     previews who gains and loses before it saves, deputies, proposals

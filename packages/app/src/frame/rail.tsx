@@ -18,6 +18,7 @@ import { named } from '../lib/people.ts';
 import { send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
 import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 
 /** Where each rail place opens. */
 export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', programs: '/map', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
@@ -156,7 +157,7 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
                 <Icon name="overview" size={15} />
                 Control room
               </a>
-              <a role="menuitem" href="/admin/access" title="See the hub as someone else sees it, read-only" onClick={go}>
+              <a role="menuitem" href={orgHref({ tab: 'access' })} title="See the hub as someone else sees it, read-only" onClick={go}>
                 <Icon name="users" size={15} />
                 View as someone
               </a>

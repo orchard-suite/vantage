@@ -45,7 +45,7 @@ import { AdminSprout } from './admin-sprout.tsx';
 import { SproutRecords } from './sprout-records.tsx';
 import { AdminHealth } from './admin-load.tsx';
 import { AdminWriting } from './admin-writing.tsx';
-import { AdminAccess, AdminGovernance } from './admin-govern.tsx';
+import { AdminOrganization } from './admin-organization.tsx';
 import { RecordsView } from './records.tsx';
 import { RecordView } from './record.tsx';
 import { DocView } from './doc.tsx';
@@ -53,7 +53,6 @@ import { NewView } from './new.tsx';
 import { StandardView } from './standard.tsx';
 import { ExceptionView } from './exception.tsx';
 import { ScopeFrontView, StandardsView } from './standards.tsx';
-import { GovernanceView } from './governance.tsx';
 import { ConflictView } from './conflict.tsx';
 import { FlowView, NewKindView } from './flow.tsx';
 import { ImportView } from './import.tsx';
@@ -113,8 +112,7 @@ const VIEWS: Views = {
   'admin-writing': AdminWriting,
   'admin-workspace': AdminWorkspace,
   'admin-person': AdminPerson,
-  'admin-governance': AdminGovernance,
-  'admin-access': AdminAccess,
+  'admin-organization': AdminOrganization,
   'admin-changes': AdminChanges,
   'admin-sprout': AdminSprout,
   'sprout-records': SproutRecords,
@@ -126,7 +124,6 @@ const VIEWS: Views = {
   exception: ExceptionView,
   standards: StandardsView,
   'scope-front': ScopeFrontView,
-  governance: GovernanceView,
   conflict: ConflictView,
   flow: FlowView,
   'new-kind': NewKindView,

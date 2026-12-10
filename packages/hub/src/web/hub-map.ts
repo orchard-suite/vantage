@@ -9,6 +9,7 @@
  */
 import { verbOf } from './change-words.ts';
 import { ADMIN_LINKS, type AdminPage } from './settings-model.ts';
+import { orgHref } from './organization-paths.ts';
 import type { HubFacts } from './hub-map-data.ts';
 import { bytes } from './admin-view.ts';
 import { plural, when } from './library.ts';
@@ -26,6 +27,10 @@ const ago = (days: number): string => (days === 0 ? 'today' : days === 1 ? 'yest
 
 /** Each room as a box's drawer links it, named as the rooms' own nav names it. */
 const ROOMS = Object.fromEntries(ADMIN_LINKS.map(([page, label, , href]) => [page, { label, href }])) as Readonly<Record<AdminPage, Room>>;
+
+/** The Organization room's Approvals and Access tabs, which boxes link by name. */
+const APPROVALS: Room = { label: 'Approvals', href: orgHref({ tab: 'approvals' }) };
+const ACCESS: Room = { label: 'Access', href: orgHref({ tab: 'access' }) };
 
 /** The rooms an admin reaches from the map's head: those no box holds. */
 const HEAD_ROOMS: readonly Room[] = [ROOMS.hub];
@@ -75,7 +80,7 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       status: `${n(last?.people ?? 0)} acts today`,
       lead: `${plural(f.people.total, 'person', 'people')} hold an account. Today they made ${n(last?.people ?? 0)} acts on work.`,
       lines: [],
-      rooms: [ROOMS.people, ROOMS.access],
+      rooms: [ROOMS.people, ACCESS],
     },
     {
       id: 'tokens',
@@ -246,7 +251,7 @@ function runsIt(f: HubFacts): MapBox[] {
       status: scopes ? 'The tree of areas' : 'None set up',
       lead: scopes ? `The tree holds ${plural(scopes, 'area')}.` : 'This hub has no tree of areas yet.',
       lines: [],
-      rooms: [ROOMS.governance, ROOMS.access],
+      rooms: [ROOMS.organization, ACCESS],
     },
     {
       id: 'workspaces',
@@ -268,10 +273,10 @@ function runsIt(f: HubFacts): MapBox[] {
       small: `${plural(f.registries, 'registry', 'registries')}`,
       tone: ruling.length ? 'warn' : 'ok',
       status: g.waiting.length ? `${plural(g.waiting.length, 'proposal')} wait, the oldest ${oldest}d` : 'No proposal waits',
-      ...(ruling.length ? { issue: { link: plural(g.waiting.length, 'proposal'), rest: ` wait on their rulers, the oldest ${oldest} days`, detail: ruling[0]!.title, act: ROOMS.governance, result: 'Each waiting registry shows its rulers. Name another ruler or a deputy' } } : {}),
+      ...(ruling.length ? { issue: { link: plural(g.waiting.length, 'proposal'), rest: ` wait on their rulers, the oldest ${oldest} days`, detail: ruling[0]!.title, act: APPROVALS, result: 'Each waiting registry shows its rulers. Name another ruler or a deputy' } } : {}),
       lead: `${plural(f.registries, 'registry', 'registries')} keep records. ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'} on a ruler.`,
       lines: [...g.waiting].sort((a, b) => b.days - a.days).slice(0, 5).map((w) => ({ text: `${w.ref} ${w.title}`, note: `${w.days} days, on ${w.rulers.join(', ') || 'nobody'}`, ...(w.days > 14 ? { tone: 'warn' as const } : {}) })),
-      rooms: [ROOMS.governance, ROOMS.writing],
+      rooms: [APPROVALS, ROOMS.writing],
     },
     {
       id: 'budgets',

@@ -8,6 +8,7 @@
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { CAPS } from '../../../hub/src/web/admin-caps.ts';
+import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 import { PageHeader, PersonFace } from '../kit/marks.tsx';
 import { CallForm } from '../kit/settings.tsx';
 import { AdminAct, AdmSec, DiskBar, DiskWhole, Flows, Named, Pill, Pills, Treemap, ViewAs, WsList } from '../kit/admin.tsx';
@@ -239,7 +240,7 @@ export function AdminPerson({ view: m }: { readonly view: ViewOf<'admin-person'>
         sub={[
           m.email ?? 'No email',
           m.since,
-          <a key="r" className="link" href={`/admin/access?person=${encodeURIComponent(m.id)}`}>
+          <a key="r" className="link" href={orgHref({ tab: 'access', person: m.id })}>
             Everything they reach and rule
           </a>,
           m.pills.length ? <Pills key="p" list={m.pills} /> : null,

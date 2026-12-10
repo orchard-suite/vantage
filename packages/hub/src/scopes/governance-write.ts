@@ -50,8 +50,12 @@ class DryRun extends Error {
 
 /** Whether the principal may change governance at a scope: an admin, or the steward of it or a scope above it. */
 export async function mayGovern(ctx: Pick<AppContext, 'db'>, p: Principal, tree: readonly Scope[], scope: string): Promise<boolean> {
+  return p.admin || (!p.viewAs && (await leadsScope(ctx, p, tree, scope)));
+}
+
+/** Whether the person is the steward of the scope or of one above it: what they lead, read even through an admin's View as, which changes nothing. */
+async function leadsScope(ctx: Pick<AppContext, 'db'>, p: Principal, tree: readonly Scope[], scope: string): Promise<boolean> {
   if (p.admin) return true;
-  if (p.viewAs) return false;
   const byId = new Map(tree.map((s) => [s.id, s]));
   const seen = new Set<string>();
   for (let at = byId.get(scope); at && !seen.has(at.id); at = at.parent !== undefined ? byId.get(at.parent) : undefined) {
@@ -187,6 +191,8 @@ export interface GovernanceView {
   readonly history: readonly BatchView[];
   /** The scopes the reader may change governance at; every scope for an admin, none for an org reader. */
   readonly governs: readonly string[];
+  /** The scopes the reader leads, as their steward or an admin; the same as governs, except that an admin looking through someone's eyes changes none of them. */
+  readonly leads: readonly string[];
   /** The kinds of scope that get a home, and whether the reader binds or makes one (an admin). */
   readonly homeKinds: readonly string[];
   readonly admin: boolean;
@@ -196,8 +202,8 @@ export interface GovernanceView {
 export async function governanceView(ctx: AppContext, p: Principal): Promise<GovernanceView> {
   const setting = await scopeSetting(ctx.db, p.orgId);
   const scopes = await listScopes(ctx.db, p.orgId, setting.source);
-  const governs: string[] = [];
-  if (!p.viewAs) for (const s of scopes) if (await mayGovern(ctx, p, scopes, s.id)) governs.push(s.id);
-  if (!p.admin && p.reader !== true && !governs.length) throw forbidden('governance opens to admins, org readers, and the stewards of the tree');
-  return { scopes, history: history(await governanceEvents(ctx.db, p.orgId)), governs, homeKinds: setting.homes ?? [], admin: p.admin && !p.viewAs };
+  const leads: string[] = [];
+  for (const s of scopes) if (await leadsScope(ctx, p, scopes, s.id)) leads.push(s.id);
+  if (!p.admin && p.reader !== true && !leads.length) throw forbidden('governance opens to admins, org readers, and the stewards of the tree');
+  return { scopes, history: history(await governanceEvents(ctx.db, p.orgId)), governs: p.viewAs ? [] : leads, leads, homeKinds: setting.homes ?? [], admin: p.admin && !p.viewAs };
 }

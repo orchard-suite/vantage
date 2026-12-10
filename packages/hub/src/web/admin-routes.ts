@@ -1,7 +1,7 @@
 /**
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a room the Control room's boxes open (hub-map.ts): People and one person,
- * Workspaces (or a search) and one workspace, Access, Governance, Writing,
+ * Workspaces (or a search) and one workspace, Organization, Writing,
  * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and publications, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
@@ -38,10 +38,15 @@ import { changesFilter, changesModel } from './changes.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { deploymentsBySource } from './admin-work.ts';
 import { kindsIn } from '../tracking/kinds.ts';
-import { governance } from '../governance/model.ts';
-import { access, reachOf } from '../governance/access.ts';
+import { reachOf } from '../governance/access.ts';
 import { adminGovernanceModel } from './admin-governance.ts';
 import { adminAccessModel } from './admin-access.ts';
+import { orgFacts } from './organization-data.ts';
+import { orgCore, orgMove } from './organization.ts';
+import { orgHref, ORG_SHOWS, ORG_TABS } from './organization-paths.ts';
+import { governanceModel } from './governance-page.ts';
+import { sendPage } from './app-page.ts';
+import type { View } from './views.ts';
 import { favoritesSetting } from '../favorites/repo.ts';
 import { adminSproutModel } from './admin-sprout.ts';
 import { sproutAdminData } from './admin-sprout-data.ts';
@@ -193,28 +198,45 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'people', model.name, { kind: 'admin-person', ...model }, [{ label: model.name }]);
   });
 
-  app.get('/governance', async (c) => {
-    const p = admin(c);
-    const [g, a] = await Promise.all([governance(ctx.dbRead, p.orgId), access(ctx.dbRead, p.orgId)]);
-    for (const x of g.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
-    return sendAdmin(ctx, c, p, 'governance', 'Governance', { kind: 'admin-governance', ...adminGovernanceModel(g, a.deputies) });
-  });
-
   app.get('/writing', async (c) => {
     const p = admin(c);
     const writing = await writingSetting(ctx.dbRead, p.orgId);
     return sendAdmin(ctx, c, p, 'writing', 'Writing', { kind: 'admin-writing', writing, custom: !isDefault(writing) });
   });
 
-  app.get('/access', async (c) => {
-    const p = admin(c);
-    const a = await access(ctx.dbRead, p.orgId);
-    const person = c.req.query('person');
-    const reach = person ? await reachOf(ctx.dbRead, p.orgId, a, person) : undefined;
+  // The Organization room (VAN-5048 point 7): admins, org readers, and stewards, each a steward to their own scopes.
+  app.get('/organization', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const f = await orgFacts(ctx, p);
+    const q = (n: string): string | undefined => c.req.query(n);
+    const tab = ORG_TABS.find((t) => t === q('tab') && (p.admin || (t !== 'approvals' && t !== 'access'))) ?? 'scope';
+    const show = ORG_SHOWS.find((s) => s === q('show')) ?? 'all';
+    const person = tab === 'access' ? q('person') : undefined;
+    const reach = person ? await reachOf(ctx.dbRead, p.orgId, f.access, person) : undefined;
     if (person && !reach) throw notFound('user');
-    return sendAdmin(ctx, c, p, 'access', 'Access', { kind: 'admin-access', ...adminAccessModel(a, reach, p.userId) });
+    if (tab === 'approvals') for (const x of f.governance.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
+    const view: View = {
+      kind: 'admin-organization',
+      org: orgCore(f, { tab, show, scope: q('scope'), me: p.userId, admin: p.admin }),
+      ...(tab === 'rules' ? { rules: governanceModel(f.view) } : {}),
+      ...(tab === 'move' ? { move: orgMove(f) } : {}),
+      ...(tab === 'approvals' ? { approvals: adminGovernanceModel(f.governance, f.access.deputies) } : {}),
+      ...(tab === 'access' ? { access: adminAccessModel(f.access, reach, p.userId) } : {}),
+    };
+    if (p.admin) return sendAdmin(ctx, c, p, 'organization', 'Organization', view);
+    return sendPage(ctx, c, { title: 'Organization', place: { kind: 'home' }, view });
   });
 
+  // Access and Governance are the Organization room's tabs now.
+  app.get('/access', (c) => {
+    admin(c);
+    return c.redirect(orgHref({ tab: 'access', person: c.req.query('person') }), 301);
+  });
+  app.get('/governance', (c) => {
+    admin(c);
+    return c.redirect(orgHref({ tab: 'approvals' }), 301);
+  });
 
   app.get('/changes', async (c) => {
     const p = admin(c);

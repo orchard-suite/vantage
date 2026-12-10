@@ -7655,7 +7655,8 @@ team's own scope (VAN-3075).
   the topic with a capital first letter. A topic key is lower case
   letters, digits, and dashes. Topics are the hub's
   governance for a tree from the catalog too (VAN-3091): name them under
-  the scope in `scopes`, or change them on the Governance screen.
+  the scope in `scopes`, or change them in the Organization room's Who
+  sets the rules tab.
 - **Domain lines and house lines** (VAN-3092). A line that names its topic
   is a domain line: it binds everyone in the domain, every scope under
   the one that handed it out, above or beside its owner. A line with no
@@ -7674,7 +7675,8 @@ team's own scope (VAN-3075).
 - A proposed record's outline says whom its line would bind, `reach if
   accepted: binds all of acme, by the platform domain` or `binds payments
   and every scope below it, as a house line`, and its page says the same.
-- **The Governance screen**, `/governance`, draws the tree with each
+- **Who sets the rules**, a tab of the Organization room
+  (`/admin/organization?tab=rules`; `/governance` opens it), draws the tree with each
   domain handed out and each `rules_from`. An admin changes any of it;
   a steward changes their scope and those under it; org readers read it.
   Preview names the lines that would come into or leave each scope and
@@ -7947,7 +7949,7 @@ web, the API, and these tools answer the same.
 - **A department's home** (VAN-3093). `homes:` in `scopes` names the kinds
   of scope that get a home workspace. An admin binds one the scope owns
   with `home: <slug>` under the scope, or the hub makes one for a scope
-  that has none (Make its home on the Governance screen, or `POST
+  that has none (Make its home in the Organization room, or `POST
   /api/v1/governance/domains/homes`). Its people reach it from the tree
   as any workspace's do. `scopes/<id>` names its `home` and `front`.
 - **The front page**, `/scopes/<scope>` (`GET /api/v1/scopes/<scope>/front`),

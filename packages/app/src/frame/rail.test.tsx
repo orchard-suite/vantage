@@ -92,7 +92,7 @@ describe("the reader's menu", () => {
     fireEvent.click(c.querySelector('.me-menu > button')!);
     const links = [...c.querySelectorAll('.me-pop a[role=menuitem]')].map((x) => x.getAttribute('href'));
     expect(links).toContain('/hub');
-    expect(links).toContain('/admin/access');
+    expect(links).toContain('/admin/organization?tab=access');
   });
 });
 
