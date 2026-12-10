@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.96.0](https://github.com/orchard-suite/vantage/compare/v5.95.0...v5.96.0) (2026-12-10)
+
+### Features
+
+* **vantage:** journal finished turns on the hub ([1f35b6e](https://github.com/orchard-suite/vantage/commit/1f35b6efe2dddcb56fe7e4f287bfb14206af0812))
+* **vantage:** name each item as a titled link ([798d9fc](https://github.com/orchard-suite/vantage/commit/798d9fc3c38c2f8b9e9e7d511bb1842afc4671da))
+
+### Bug Fixes
+
+* **vantage:** never re-ask a line a run answered ([a1da695](https://github.com/orchard-suite/vantage/commit/a1da69570ce7adb5c6b92662b87966b6d2e28eb0))
+* **vantage:** read a sprout turn's ask from its queue ([62d4f5f](https://github.com/orchard-suite/vantage/commit/62d4f5f6975f97bcef2c6ecb5e319cc2b7b09e47))
+* **vantage:** keep a part read to its items ([ae04eb1](https://github.com/orchard-suite/vantage/commit/ae04eb107acf452fc162a5ff2a15d70627dc7f28))
+* **vantage:** editor e2e waits for its caret ([aec85b7](https://github.com/orchard-suite/vantage/commit/aec85b77390dbad26b1795c6dbd1de93c3949799))
+* **vantage:** rerun a case a broken run faulted ([2e91d04](https://github.com/orchard-suite/vantage/commit/2e91d043c3320ad25eff3eb0fa346e216c8f189f))
+
 ## [5.95.0](https://github.com/orchard-suite/vantage/compare/v5.94.0...v5.95.0) (2026-12-10)
 
 ### Features
