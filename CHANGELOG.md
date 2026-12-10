@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.105.1](https://github.com/orchard-suite/vantage/compare/v5.105.0...v5.105.1) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** every tool knows observe placement views ([1318d7a](https://github.com/orchard-suite/vantage/commit/1318d7a98e2af464a61ac549184b1c5e55d14974))
+
 ## [5.105.0](https://github.com/orchard-suite/vantage/compare/v5.104.0...v5.105.0) (2026-12-10)
 
 ### Features
