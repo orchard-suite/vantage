@@ -1670,6 +1670,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
+| `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since or is open somewhere: read it again. A patch reads it fresh. The store keeps each version before |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
