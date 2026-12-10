@@ -1,5 +1,5 @@
 /**
- * Runs Sprout's own eval cases for the landing's eval gate (VAN-5042 point
+ * Runs Sprout's own eval cases for the eval gate (VAN-5042 point
  * 21), on the lander's own Claude credential, passed the way a hub on a
  * subscription takes it, so no hub secret is needed. The cases and the
  * runner are the hub's own (packages/hub/src/sprout/evals), the same a
