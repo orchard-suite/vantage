@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'bun:test';
 import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { auditRow } from '../audit.ts';
 import { dayOf } from '../day.ts';
+import { agent } from '../mcp/testing.ts';
 
 describe('the Changes room (VAN-5048 point 4)', () => {
   let t: TestApp;
@@ -105,6 +106,20 @@ describe('the Changes room (VAN-5048 point 4)', () => {
       method: 'PUT',
       puts: expect.stringContaining('is back in Floor crew'),
     });
+  });
+
+  test('a reorganization nobody undid offers its undo, which names the moves it puts back; undone, it offers none', async () => {
+    const home = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+    await (await agent(t, admin.headers)).call('vantage_write', { writes: [{ address: `${home}/shop-map`, text: 'title: Shop map\nnodes:\n  - name: Orders API\n    type: api\n' }] });
+    const done = await t.json('/api/v1/reorganizations', { method: 'POST', headers: admin.headers, body: JSON.stringify({ steps: [{ thing: `${home}/shop-map`, slug: 'atlas' }] }) });
+    expect(done.status).toBe(200);
+    const moved = (await room('?kind=Reorganizations')).people.flatMap((d) => d.rows)[0];
+    expect(moved?.undo).toMatchObject({ method: 'POST', url: `/api/v1/reorganizations/${(done.body as { id: string }).id}/undo`, puts: `Moves 1 thing back where they were: ${home}/atlas back to ${home}/shop-map. Old addresses keep working.` });
+    expect((await t.app.request(moved!.undo!.url, { method: 'POST', headers: { ...admin.headers, 'content-type': 'application/json' }, body: '{}' })).status).toBe(200);
+    // Undone, the act offers nothing; the undo is a reorganization of its own, which moves it all again.
+    const after = (await room('?kind=Reorganizations')).people.flatMap((d) => d.rows);
+    expect(after.find((a) => a.id === moved!.id)?.undo).toBeUndefined();
+    expect(after[0]?.undo?.puts).toBe(`Moves 1 thing back where they were: ${home}/shop-map back to ${home}/atlas. Old addresses keep working.`);
   });
 
   test('only an admin opens the room', async () => {
