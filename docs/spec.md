@@ -3945,7 +3945,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   where it put them. Every space's panel has a Jobs line, with how many
   are on, that opens the space's jobs at `/w/<slug>/jobs`; Your jobs
   rolls up a person's switches across spaces from the same card. An
-  admin sees every workspace's and job's spend. A template's agent token made with
+  admin sees every workspace's and job's spend in the Jobs room at
+  `/admin/jobs` (VAN-5048 point 4): Installs lists every install by
+  workspace on the same card, each with its switch, Run now, last run,
+  spend, and Remove, a personal job once for each person it serves, beside
+  the stop on every job in that space; Install and rules installs a
+  template and keeps the rules that install by kind (the old
+  `/admin/jobs?workspace=<slug>` link opens it); Spend and limits holds
+  spend by workspace, what people undid, and the models and cap. A template's agent token made with
   `workspace: installs` reaches only the workspaces its template is
   installed in, and only the install's own workspace on a call that names
   the install in `x-vantage-install`. The in-hub loop of VAN-3082 is not built.
@@ -3962,7 +3969,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   changed since its last run; its trigger names the person's `day` there.
   A job that is on also runs once by hand, with no schedule and
   no check for work (`POST /api/v1/installs/<id>/run` with `{person,
-  ask}`, or Run now on a space's Jobs page or Your jobs): its person for themselves, an admin
+  ask}`, or Run now on a space's Jobs page, Your jobs, or the Jobs room): its person for themselves, an admin
   for a person it serves, a workspace job's owner or an admin; never a
   background run. The fire keeps who asked, its event's trigger is
   `{on: hand, ask}` (with its person's `day` today, for a personal job), and a budget still holds it back. A template with `fence: own` is fenced (VAN-2024): the hub lets

@@ -92,7 +92,7 @@ describe("a space's Jobs", () => {
   test('its owner, an admin, holds the switch and the stop, and adds a job', () => {
     const c = drawIn(<SpaceJobsView view={space({ holds: true, admin: true, space: [job()], stop: { slug: 'harbor', name: 'Harbor', stopped: false } })} />).container;
     expect(c.querySelector('#space .st-row b')?.textContent).toBe('Every job here');
-    expect(c.querySelector('#add a')?.getAttribute('href')).toBe('/admin/jobs?workspace=harbor#install');
+    expect(c.querySelector('#add a')?.getAttribute('href')).toBe('/admin/jobs?tab=add&workspace=harbor#install');
     expect(c.querySelector('#for-people')).toBeNull();
   });
 
@@ -137,37 +137,21 @@ describe("Sprout's tools in a space", () => {
   });
 });
 
-describe("the admin's Jobs", () => {
-  const admin = (o: Partial<ViewOf<'admin-jobs'>> = {}): ViewOf<'admin-jobs'> => ({
-    kind: 'admin-jobs',
-    summary: '$4.00 spent this month across 1 install.',
-    offer: { kind: 'offer', templates: [{ name: 'tidy-up', title: 'Tidy up', mode: 'workspace', fits: ['team'] }], targets: [{ slug: 'me', name: 'A User' }, { slug: 'harbor', name: 'Harbor' }], into: 'harbor' },
-    rules: [{ id: 'r-1', template: 'tidy-up', fit: 'every team workspace', since: '2026-11-01' }],
-    installs: [{ id: 'i-1', template: 'tidy-up', workspace: 'harbor', lines: ['Workspace job in harbor.'], meter }],
-    acts: [{ name: 'tidy-up', line: '4 moves for people: 1 undone (25%), 0 dismissed, 3 left as they are.', text: '25%', pct: 25 }],
-    byWorkspace: [{ name: 'harbor', text: '$4.00', pct: 100 }],
-    models: 'model-a',
-    cap: 50,
-    ...o,
-  });
+describe("the admin's Jobs room", () => {
+  const tabs = (on: 'installs' | 'add' | 'spend') => (['installs', 'add', 'spend'] as const).map((id) => ({ id, label: id, href: `/admin/jobs?tab=${id}`, current: id === on }));
+  const base = { kind: 'admin-jobs', summary: '1 of 1 install on. $4.00 spent this month.' } as const;
+  const installs: ViewOf<'admin-jobs'> = { ...base, tab: 'installs', tabs: tabs('installs'), installs: { groups: [{ slug: 'harbor', name: 'Harbor', rows: [job({ remove: { url: '/api/v1/installs/i-1', confirm: 'Remove tidy-up from harbor? It fires no more.' } })], stop: { slug: 'harbor', name: 'Every job in Harbor', stopped: false } }] } };
 
-  test('installs into the space that sent the admin, by kind, and sets the models and cap', async () => {
-    const sent = wire();
-    const c = drawIn(<AdminJobsView view={admin()} />).container;
-    const [one, each, limits] = [...c.querySelectorAll('form.st-jf')] as HTMLFormElement[];
-    expect((one!.querySelector('[name=workspace]') as HTMLSelectElement).value).toBe('harbor');
-    fireEvent.change(one!.querySelector('[name=people]')!, { target: { value: 'a@example.com, b@example.com' } });
-    fireEvent.submit(one!);
+  test('each install by workspace has its switch, Run now, last run, Remove, and the stop on every job there', async () => {
+    const sent = wire(() => ({}));
+    const c = drawIn(<AdminJobsView view={installs} />).container;
+    expect(texts(c, '#in-harbor .st-row b')).toEqual(['Every job in Harbor']);
+    fireEvent.click(c.querySelector('button[aria-label="Run tidy-up in harbor now"]')!);
     await settle();
-    expect(sent[0]).toEqual({ url: '/api/v1/installs', method: 'POST', body: { workspace: 'harbor', template: 'tidy-up', people: ['a@example.com', 'b@example.com'] } });
-    fireEvent.change(each!.querySelector('[name=fit]')!, { target: { value: 'team' } });
-    fireEvent.submit(each!);
+    expect(sent.at(-1)).toMatchObject({ url: '/api/v1/installs/i-1/run', method: 'POST' });
+    fireEvent.click(c.querySelector('[role=switch]')!);
     await settle();
-    expect(sent[1]).toEqual({ url: '/api/v1/jobs/rules', method: 'POST', body: { template: 'tidy-up', fit: 'team' } });
-    fireEvent.change(limits!.querySelector('[name=cap]')!, { target: { value: '' } });
-    fireEvent.submit(limits!);
-    await settle();
-    expect(sent[2]).toEqual({ url: '/api/v1/jobs/settings', method: 'PUT', body: { models: ['model-a'], cap: null } });
+    expect(sent.at(-1)).toMatchObject({ url: '/api/v1/installs/i-1/switch', method: 'POST', body: { on: false } });
   });
 
   test('removing an install asks first; a refusal shows in the hub\'s words', async () => {
@@ -176,8 +160,8 @@ describe("the admin's Jobs", () => {
     const confirm = window.confirm;
     window.confirm = (q?: string) => (asked.push(q ?? ''), asked.length > 1);
     try {
-      const c = drawIn(<AdminJobsView view={admin()} />).container;
-      const remove = c.querySelector('#installs button.danger')!;
+      const c = drawIn(<AdminJobsView view={installs} />).container;
+      const remove = c.querySelector('#in-harbor button.danger')!;
       fireEvent.click(remove);
       expect(sent).toEqual([]);
       fireEvent.click(remove);
@@ -189,9 +173,33 @@ describe("the admin's Jobs", () => {
     }
   });
 
-  test('with no catalog it says so; with nothing yet each section says so', () => {
-    const c = drawIn(<AdminJobsView view={admin({ offer: { kind: 'none' }, rules: [], installs: [], acts: [], byWorkspace: [] })} />).container;
-    expect(texts(c, '.st-note')).toEqual(['This hub reads no catalog (CATALOG_ASK), so it has no templates to install.', 'No template is installed by kind.', 'No job is installed yet.', 'No job has moved anything for a person yet.', 'Nothing spent yet.']);
+  test('installs into the space that sent the admin, by kind, and sets the models and cap', async () => {
+    const sent = wire();
+    const add: ViewOf<'admin-jobs'> = { ...base, tab: 'add', tabs: tabs('add'), add: { offer: { kind: 'offer', templates: [{ name: 'tidy-up', title: 'Tidy up', mode: 'workspace', fits: ['team'] }], targets: [{ slug: 'me', name: 'A User' }, { slug: 'harbor', name: 'Harbor' }], into: 'harbor' }, rules: [{ id: 'r-1', template: 'tidy-up', fit: 'every team workspace', since: '2026-11-01' }] } };
+    const c = drawIn(<AdminJobsView view={add} />).container;
+    const [one, each] = [...c.querySelectorAll('form.st-jf')] as HTMLFormElement[];
+    expect((one!.querySelector('[name=workspace]') as HTMLSelectElement).value).toBe('harbor');
+    fireEvent.change(one!.querySelector('[name=people]')!, { target: { value: 'a@example.com, b@example.com' } });
+    fireEvent.submit(one!);
+    await settle();
+    expect(sent[0]).toEqual({ url: '/api/v1/installs', method: 'POST', body: { workspace: 'harbor', template: 'tidy-up', people: ['a@example.com', 'b@example.com'] } });
+    fireEvent.change(each!.querySelector('[name=fit]')!, { target: { value: 'team' } });
+    fireEvent.submit(each!);
+    await settle();
+    expect(sent[1]).toEqual({ url: '/api/v1/jobs/rules', method: 'POST', body: { template: 'tidy-up', fit: 'team' } });
+    const spend: ViewOf<'admin-jobs'> = { ...base, tab: 'spend', tabs: tabs('spend'), spend: { acts: [], byWorkspace: [{ name: 'Harbor', text: '$4.00', pct: 100 }], models: 'model-a', cap: 50 } };
+    const limits = drawIn(<AdminJobsView view={spend} />).container.querySelector('form.st-jf') as HTMLFormElement;
+    fireEvent.change(limits.querySelector('[name=cap]')!, { target: { value: '' } });
+    fireEvent.submit(limits);
+    await settle();
+    expect(sent[2]).toEqual({ url: '/api/v1/jobs/settings', method: 'PUT', body: { models: ['model-a'], cap: null } });
+  });
+
+  test('with no catalog and nothing yet, each tab says so', () => {
+    const none = drawIn(<AdminJobsView view={{ ...base, tab: 'installs', tabs: tabs('installs'), installs: { groups: [] } }} />).container;
+    expect(texts(none, '.st-note')).toEqual(['No job is installed yet.']);
+    const add = drawIn(<AdminJobsView view={{ ...base, tab: 'add', tabs: tabs('add'), add: { offer: { kind: 'none' }, rules: [] } }} />).container;
+    expect(texts(add, '.st-note')).toEqual(['This hub reads no catalog (CATALOG_ASK), so it has no templates to install.', 'No template is installed by kind.']);
   });
 });
 

@@ -12,6 +12,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { Switch } from './controls.tsx';
 import { Time } from './time.tsx';
+import { AdminAct } from './admin.tsx';
 
 const install = (id: string): string => `/api/v1/installs/${encodeURIComponent(id)}`;
 const words = (e: unknown, or: string): string => (e instanceof Error && e.message ? e.message : or);
@@ -199,6 +200,7 @@ export function JobRowView({ r }: { readonly r: JobRow }) {
       <Meter m={r.meter} />
       <div className="st-td end">
         <Acts r={r} />
+        {r.remove ? <AdminAct label="Remove" method="DELETE" url={r.remove.url} tone="danger" confirm={r.remove.confirm} /> : null}
       </div>
     </div>
   );
@@ -207,7 +209,7 @@ export function JobRowView({ r }: { readonly r: JobRow }) {
 /** A table of job rows. */
 export function JobTable({ rows }: { readonly rows: readonly JobRow[] }) {
   return (
-    <div className="st-tbl" style={{ '--cols': 'minmax(0,1.6fr) minmax(0,1fr) 120px' } as CSSProperties}>
+    <div className="st-tbl" style={{ '--cols': 'minmax(0,1.6fr) minmax(0,1fr) auto' } as CSSProperties}>
       {rows.map((r) => (
         <JobRowView key={r.id} r={r} />
       ))}

@@ -6,9 +6,12 @@
  * that works there; its owner or an org admin holds each workspace job's
  * switch, and each personal job there that serves the reader shows with
  * their own. An org admin also sees each personal job there for every
- * other person it serves, and acts for that person. Jobs, at /admin/jobs, is the admin's: install a template into
- * a workspace, every install with its spend and what its runs did, by
- * workspace, and the models and cap every job keeps to. A live template
+ * other person it serves, and acts for that person. Jobs, at /admin/jobs,
+ * is the admin's room (VAN-5048 point 4): every install by workspace, each
+ * with its switch, Run now, last run, and spend, beside the stop on every
+ * job in its space; installing a template and the rules that install by
+ * kind; and spend by workspace, what people undid, and the models and cap
+ * every job keeps to. A live template
  * installed in a space is no job (ORC-0067): it shows beside the jobs as
  * tools Sprout holds there, with the same owner's switch, and the admin
  * installs one from Sprout's tools, at /admin/tools.
@@ -16,7 +19,8 @@
 import type { JobsData, AdminJobsData, SpaceJobsData } from './jobs-data.ts';
 import { plural } from './library.ts';
 import { lastKey } from '../jobs/last-run.ts';
-import { meterOf, personalRow, toolRow, triggerWords, usd, workspaceRow, type JobMeter, type JobRow, type JobStop, type ToolRow } from './job-card.ts';
+import { personalRow, toolRow, usd, workspaceRow, type JobRow, type JobStop, type ToolRow } from './job-card.ts';
+import type { MeteredInstall } from '../jobs/view.ts';
 
 export interface JobsPage {
   readonly error?: string;
@@ -98,17 +102,36 @@ export interface Share {
   readonly pct: number;
 }
 
+/** The Jobs room's tabs (VAN-5048 point 4): every install with its switch, Run now, and last run; installing and the rules; spend and limits. */
+export const JOBS_TABS = ['installs', 'add', 'spend'] as const;
+export type JobsTab = (typeof JOBS_TABS)[number];
+
+/** The jobs in one workspace, with the stop on every job there. */
+export interface JobsGroup {
+  readonly slug: string;
+  readonly name: string;
+  readonly rows: readonly JobRow[];
+  readonly stop: JobStop;
+}
+
 export interface AdminJobsPage {
+  readonly tab: JobsTab;
+  readonly tabs: readonly { readonly id: JobsTab; readonly label: string; readonly href: string; readonly current: boolean }[];
   readonly summary: string;
   readonly error?: string;
-  readonly offer: JobOffer;
-  readonly rules: readonly { readonly id: string; readonly template: string; readonly fit: string; readonly since: string }[];
-  readonly installs: readonly { readonly id: string; readonly template: string; readonly workspace: string; readonly lines: readonly string[]; readonly meter: JobMeter }[];
-  /** Each template's moves for people, the most undone first (VAN-5022). */
-  readonly acts: readonly (Share & { readonly line: string })[];
-  readonly byWorkspace: readonly Share[];
-  readonly models: string;
-  readonly cap: number | null;
+  /** Every install, by workspace; each row holds its switch, Run now, last run, meter, and Remove. */
+  readonly installs?: { readonly groups: readonly JobsGroup[] };
+  readonly add?: {
+    readonly offer: JobOffer;
+    readonly rules: readonly { readonly id: string; readonly template: string; readonly fit: string; readonly since: string }[];
+  };
+  readonly spend?: {
+    /** Each template's moves for people, the most undone first (VAN-5022). */
+    readonly acts: readonly (Share & { readonly line: string })[];
+    readonly byWorkspace: readonly Share[];
+    readonly models: string;
+    readonly cap: number | null;
+  };
 }
 
 /** A kind of space, in words. */
@@ -116,31 +139,62 @@ const fitWords = (f: string): string => (f === 'personal' ? 'every personal work
 
 const pctOf = (n: number, of: number): number => Math.round((n / Math.max(1, of)) * 1000) / 10;
 
-export function adminJobsPage(d: AdminJobsData, into?: string): AdminJobsPage {
+const TAB_WORDS: Readonly<Record<JobsTab, string>> = { installs: 'Installs', add: 'Install and rules', spend: 'Spend and limits' };
+
+export const jobsHref = (tab: JobsTab, into?: string): string => `/admin/jobs${tab === 'installs' && !into ? '' : `?tab=${tab}`}${into ? `&workspace=${encodeURIComponent(into)}` : ''}`;
+
+/** One install as the admin's rows: a workspace job once, a personal job once for each person it serves; the first carries Remove. */
+function rowsOf(i: MeteredInstall, d: AdminJobsData, scale: number): JobRow[] {
+  const rows = i.mode === 'workspace' ? [workspaceRow(i, { holds: true, models: d.settings.models, catalog: d.catalog, scale, last: d.last.get(i.id) })] : i.people.map((x) => personalRow(i, x.address, d.me, d.catalog, scale, d.last.get(lastKey(i.id, x.address))));
+  const all = i.mode === 'personal' && i.people.length > 1 ? `, for all ${i.people.length} people it serves` : '';
+  return rows.map((r, n) => (n === 0 ? { ...r, remove: { url: `/api/v1/installs/${encodeURIComponent(i.id)}`, confirm: `Remove ${i.template} from ${i.workspace}${all}? It fires no more.` } } : r));
+}
+
+export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?: string): AdminJobsPage {
   const scale = scaleOf(d);
   const total = d.installs.reduce((s, i) => s + (i.meter?.month ?? 0), 0);
+  const failed = d.installs.reduce((s, i) => s + (i.meter?.failed ?? 0), 0);
   const t = d.templates;
   const byWorkspace = [...d.installs.reduce((acc, i) => acc.set(i.workspace, (acc.get(i.workspace) ?? 0) + (i.meter?.month ?? 0)), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+  const names = new Map(d.targets.map((w) => [w.slug, w.name]));
+  const spaces = [...new Set(d.installs.map((i) => i.workspace))].sort((a, b) => (names.get(a) ?? a).localeCompare(names.get(b) ?? b));
+  const on = d.installs.filter((i) => (i.mode === 'workspace' ? i.on : i.people.some((x) => x.on))).length;
   return {
-    summary: d.catalog ? `${usd(total)} spent this month across ${plural(d.installs.length, 'install')}${d.settings.cap !== null ? ` of a ${usd(d.settings.cap)} cap` : ''}.` : 'No catalog to meter spend.',
+    tab,
+    tabs: JOBS_TABS.map((id) => ({ id, label: id === 'installs' ? `${TAB_WORDS[id]} ${d.installs.length}` : TAB_WORDS[id], href: jobsHref(id), current: id === tab })),
+    summary: `${on} of ${plural(d.installs.length, 'install')} on.${d.catalog ? ` ${usd(total)} spent this month${d.settings.cap !== null ? ` of a ${usd(d.settings.cap)} cap` : ''}${failed ? `; ${plural(failed, 'run')} failed` : ''}.` : ' No catalog to meter spend.'}`,
     ...(d.error ? { error: d.error } : {}),
-    offer: !t ? { kind: 'none' } : t.error ? { kind: 'error', error: t.error } : { kind: 'offer', templates: t.templates.filter((x) => x.mode !== 'live').map((x) => ({ name: x.name, title: x.title, mode: x.mode, fits: x.fits })), targets: d.targets, ...(into ? { into } : {}) },
-    rules: d.rules.map((r) => ({ id: r.id, template: r.template, fit: fitWords(r.fit), since: r.madeAt.slice(0, 10) })),
-    installs: d.installs.map((i) => {
-      const status = i.mode === 'workspace' ? (i.on ? `On, by ${i.by ?? ''}` : 'Off') : `On for ${i.people.filter((x) => x.on).length} of the ${i.people.length} it serves: ${i.people.map((x) => `${x.address}${x.waits ? ' (on, starts after their next visit)' : x.on ? ' (on)' : ''}`).join(', ')}`;
-      return {
-        id: i.id,
-        template: i.template,
-        workspace: i.workspace,
-        lines: [`${i.mode === 'workspace' ? 'Workspace' : 'Personal'} job in ${i.workspace}; ${triggerWords(i.trigger, false)}.`, `${status}${i.stopped ? '; its workspace stopped its jobs' : ''}.`, `Installed${i.rule ? ' by kind' : ''} by ${i.installedBy} on ${i.installedAt.slice(0, 10)}${i.request ? ` for ${i.request}` : ''}.`],
-        meter: meterOf(i, d.catalog, scale),
-      };
-    }),
-    acts: [...d.acts]
-      .sort((a, b) => b[1].undone / Math.max(1, b[1].moved) - a[1].undone / Math.max(1, a[1].moved))
-      .map(([template, c]) => ({ name: template, line: `${plural(c.moved, 'move')} for people: ${c.undone} undone (${Math.round(pctOf(c.undone, c.moved))}%), ${c.dismissed} dismissed, ${c.moved - c.undone - c.dismissed} left as they are.`, text: `${Math.round(pctOf(c.undone, c.moved))}%`, pct: pctOf(c.undone, c.moved) })),
-    byWorkspace: byWorkspace.map(([slug, spent]) => ({ name: slug, text: usd(spent), pct: pctOf(spent, byWorkspace[0]![1]) })),
-    models: d.settings.models.join(', '),
-    cap: d.settings.cap,
+    ...(tab === 'installs'
+      ? {
+          installs: {
+            groups: spaces.map((slug) => ({
+              slug,
+              name: names.get(slug) ?? slug,
+              rows: d.installs.filter((i) => i.workspace === slug).flatMap((i) => rowsOf(i, d, scale)),
+              stop: { slug, name: `Every job in ${names.get(slug) ?? slug}`, stopped: d.stopped.has(slug) },
+            })),
+          },
+        }
+      : {}),
+    ...(tab === 'add'
+      ? {
+          add: {
+            offer: !t ? { kind: 'none' } : t.error ? { kind: 'error', error: t.error } : { kind: 'offer', templates: t.templates.filter((x) => x.mode !== 'live').map((x) => ({ name: x.name, title: x.title, mode: x.mode, fits: x.fits })), targets: d.targets, ...(into ? { into } : {}) },
+            rules: d.rules.map((r) => ({ id: r.id, template: r.template, fit: fitWords(r.fit), since: r.madeAt.slice(0, 10) })),
+          },
+        }
+      : {}),
+    ...(tab === 'spend'
+      ? {
+          spend: {
+            acts: [...d.acts]
+              .sort((a, b) => b[1].undone / Math.max(1, b[1].moved) - a[1].undone / Math.max(1, a[1].moved))
+              .map(([template, c]) => ({ name: template, line: `${plural(c.moved, 'move')} for people: ${c.undone} undone (${Math.round(pctOf(c.undone, c.moved))}%), ${c.dismissed} dismissed, ${c.moved - c.undone - c.dismissed} left as they are.`, text: `${Math.round(pctOf(c.undone, c.moved))}%`, pct: pctOf(c.undone, c.moved) })),
+            byWorkspace: byWorkspace.map(([slug, spent]) => ({ name: names.get(slug) ?? slug, text: usd(spent), pct: pctOf(spent, byWorkspace[0]![1]) })),
+            models: d.settings.models.join(', '),
+            cap: d.settings.cap,
+          },
+        }
+      : {}),
   };
 }

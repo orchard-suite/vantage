@@ -30,7 +30,7 @@ import { adminSpendModel } from './admin-spend.ts';
 import { moneyFacts } from './money-data.ts';
 import { moneyModel } from './money.ts';
 import { spendView } from './admin-spend-data.ts';
-import { adminJobsPage } from './jobs.ts';
+import { adminJobsPage, jobsHref, JOBS_TABS } from './jobs.ts';
 import { sendAdmin } from './settings-send.ts';
 import { adminLoadModel, loadBudgetUse } from './admin-load.ts';
 import { healthFacts } from './health-data.ts';
@@ -183,9 +183,13 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return c.redirect(`/admin/health${hours ? `?hours=${encodeURIComponent(hours)}` : ''}`, 301);
   });
 
+  // The Jobs room (VAN-5048 point 4). The old install link (?workspace= with no tab) opens the tab that installs.
   app.get('/jobs', async (c) => {
     const p = admin(c);
-    return sendAdmin(ctx, c, p, 'jobs', 'Jobs', { kind: 'admin-jobs', ...adminJobsPage(await adminJobsData(ctx, p), c.req.query('workspace') || undefined) });
+    const into = c.req.query('workspace') || undefined;
+    const tab = JOBS_TABS.find((t) => t === c.req.query('tab'));
+    if (!tab && into) return c.redirect(jobsHref('add', into), 301);
+    return sendAdmin(ctx, c, p, 'jobs', 'Jobs', { kind: 'admin-jobs', ...adminJobsPage(await adminJobsData(ctx, p), tab, into) });
   });
 
   app.get('/sprout', async (c) => {

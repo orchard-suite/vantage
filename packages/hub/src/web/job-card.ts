@@ -114,6 +114,8 @@ export interface JobRow {
   readonly runs: boolean;
   /** On or Off, for a reader who holds no switch. */
   readonly state?: string;
+  /** Remove, for an admin: where it sends and what it asks first. */
+  readonly remove?: { readonly url: string; readonly confirm: string };
 }
 
 /** A personal job for one person it serves: as that person sees it, or as an org admin who acts for them sees it, with their switch, their picks, and what they spent. */
