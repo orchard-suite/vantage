@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.95.0](https://github.com/orchard-suite/vantage/compare/v5.94.0...v5.95.0) (2026-12-10)
+
+### Features
+
+* **vantage:** run sprout's pipes in web with graft ([6fa1fd0](https://github.com/orchard-suite/vantage/commit/6fa1fd02db8b48d67b39f3a7f63ca7c52e37f9b1))
+
 ## [5.94.0](https://github.com/orchard-suite/vantage/compare/v5.93.2...v5.94.0) (2026-12-10)
 
 ### Features
