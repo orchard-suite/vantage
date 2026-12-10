@@ -24,6 +24,7 @@ import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
+import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 
 const port = Number(process.argv[2] ?? 4400);
@@ -257,6 +258,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await seedJobs(t, (h, m, path, b) => call(t, h, m, path, b), ada, bob);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
+  await seedConnectors(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example');
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
@@ -271,6 +273,7 @@ async function seed(t: TestApp): Promise<void> {
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await createWorker(t.ctx).drain();
+  await seedDrift(t);
 }
 
 const started = performance.now();

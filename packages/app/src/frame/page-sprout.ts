@@ -82,7 +82,7 @@ export const DECLARATIONS: Declarations = {
   'admin-people': page('admin'),
   'admin-keys': page('admin'),
   'admin-workspaces': page('admin'),
-  'admin-flows': page('admin'),
+  'admin-connectors': page('admin'),
   'admin-person': page('admin'),
   'admin-workspace': page('admin'),
   'admin-money': page('admin'),

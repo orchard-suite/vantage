@@ -2,11 +2,10 @@ import { withDom } from '../testing/dom.ts';
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { FlowsModel } from '../../../hub/src/web/admin-flows.ts';
 import type { WsRow } from '../../../hub/src/web/admin-view.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
-import { AdminFlows, AdminHub, AdminWorkspaces } from './admin-console.tsx';
+import { AdminHub, AdminWorkspaces } from './admin-console.tsx';
 
 withDom();
 withWire();
@@ -27,16 +26,6 @@ const disk = { bar: { parts: [{ part: 'history' as const, pct: 60 }, { part: 're
 
 const ws = (o: Partial<WsRow> = {}): WsRow => ({ slug: 'harbor', name: 'Harbor', tone: 'team', sub: 'Team, owned by Ada · 1 grant', marks: [{ text: '1 in' }], disk: disk.bar, bytes: '10 KB', diagrams: 2, views: 3, people: 2, changed: 'Today', ...o });
 
-const flows: FlowsModel = {
-  in: {
-    lines: [{ id: 'c1', name: 'Azure', system: 'azure', what: 'azure', where: { name: 'Harbor', href: '/admin/w/harbor', word: 'into' }, lines: ['Reads Prod'], last: { failed: true, text: 'Failed 2 minutes ago' }, tail: 'Signs in as app-azure, added by Ada.', settings: [['url', 'https://example.com']], pill: { text: 'Waits for you', tone: 'warn' }, acts: [{ label: 'Approve', method: 'POST', url: '/api/v1/admin/connectors/c1/approve', tone: 'primary' }, { label: 'Stop', method: 'POST', url: '/api/v1/admin/connectors/c1/stop' }] }],
-    waiting: 1,
-    note: 'Connectors read a system outside the hub.',
-    none: 'No connectors yet.',
-  },
-  out: { lines: [{ id: 'p1', name: 'Wiki', system: 'confluence', what: 'Map', lines: [], last: { failed: false, text: 'Never ran' }, tail: 'Set up by Ada.', settings: [], pill: { text: 'Approved', tone: 'ok' }, acts: 'off' }], waiting: 0, note: 'Publications send pictures out.', none: 'No publications yet.' },
-};
-
 describe('admin Workspaces', () => {
   test('draws the map with its tiles, the ranked list, and what is out of service', () => {
     const m: ViewOf<'admin-workspaces'> = { kind: 'admin-workspaces', total: '10 KB', count: 2, diagrams: 2, disk, purging: 1, map: { tiles: [{ href: '/admin/w/harbor', bytes: 10, tone: 'team', name: 'Harbor', lines: [['10 KB', ' · 2 diagrams']], tags: [{ text: '1 in' }], title: 'Harbor: 10 KB' }], rest: 'Only in the list below: 1 empty workspace.' }, live: [ws()], off: [ws({ slug: 'old', name: 'Old', tone: 'off', marks: [{ text: 'Deleted, purges 2026-12-20', tone: 'bad' }] })] };
@@ -55,21 +44,6 @@ describe('admin Workspaces', () => {
     expect(texts(c, '.tally')).toEqual(['1', '0', '1']);
     expect(c.querySelector('.found a')?.getAttribute('href')).toBe('/w/harbor/port-map');
     expect((c.querySelector('#adm-q') as HTMLInputElement).value).toBe('map');
-  });
-});
-
-describe('admin Connectors and publications', () => {
-  test('draws both sides with what waits, and Approve calls the admin API', async () => {
-    const sent = wire();
-    const m: ViewOf<'admin-flows'> = { kind: 'admin-flows', sub: ['1 connector'], needs: ['1 connector waits for approval'], flows };
-    const c = drawIn(<AdminFlows view={m} />).container;
-    expect(texts(c, '.attn .pill.warn')).toEqual(['1 connector waits for approval']);
-    expect(c.querySelector('#f-in .pill.warn')?.textContent).toBe('1 waiting');
-    expect(c.querySelector('.flow .bad-ink')?.textContent).toBe('Failed 2 minutes ago');
-    expect(c.querySelector('#f-out')?.parentElement?.querySelector('.flow-acts')?.textContent).toBe('Workspace disabled');
-    fireEvent.click(button(c, 'Approve'));
-    await settle();
-    expect(sent).toEqual([{ url: '/api/v1/admin/connectors/c1/approve', method: 'POST', body: undefined }]);
   });
 });
 

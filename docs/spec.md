@@ -1395,8 +1395,18 @@ export interface IndexTarget {
     link with its document, maker, opens, and end, revoked in place. Space
     key codes: the check of the move to space codes (VAN-3144), each space
     still to move with what it will touch, and the move itself.
-  - Connectors and publications (`/admin/flows`): every connector coming
-    in and publication going out (approve or stop each).
+  - Connectors and drift (`/admin/connectors`, VAN-5048 point 4; the old
+    `/admin/flows` opens it). Connectors: every connector as one square,
+    colored by its last read (read, failed, waits for approval, never
+    read, stopped) and grouped by kind. One opens below the squares: the
+    one asked for, else the one that has failed longest. It says since
+    when its reads failed and what that stopped, lists its recent reads
+    with each error, and offers Open what failed, Read now, and Stop.
+    Connectors that wait for approval follow. Drift: every document,
+    across the organization, whose boxes disagree with what was read,
+    and the hub's links to the catalog (inventory sent, approvals read
+    back, diagrams bound). Publications: each with its last send,
+    approve or stop each.
   - Health (`/admin/health`, VAN-5048 point 4): why the hub is slow or
     failing, and what to do. Four tiles lead, each with its state:
     workers, failed jobs, the search index, and the stores. Below them,

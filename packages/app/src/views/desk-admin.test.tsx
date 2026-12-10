@@ -30,7 +30,7 @@ const desk = (o: Partial<ViewOf<'desk'>> = {}): ViewOf<'desk'> => ({
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 
 describe('the Admin lane (VAN-5048 point 5)', () => {
-  const asks = [ask('connectors', { tone: 'bad', act: { label: 'Connectors and publications', href: '/admin/flows' }, result: 'Each failed connector shows its error. Try it again or stop it' }), ask('tokens')];
+  const asks = [ask('connectors', { tone: 'bad', act: { label: 'Connectors and drift', href: '/admin/connectors' }, result: 'Each failed connector shows its error. Try it again or stop it' }), ask('tokens')];
 
   test('an admin has an Admin tab with its own count; anyone else has none', () => {
     const c = drawIn(<DeskView view={desk({ admin: asks })} />).container;
@@ -43,7 +43,7 @@ describe('the Admin lane (VAN-5048 point 5)', () => {
     const first = c.querySelector('.ib-adm .ib-batch')!;
     expect(first.className).toBe('ib-batch bad');
     expect(first.querySelector('.ib-res')?.textContent).toBe('Each failed connector shows its error. Try it again or stop it.');
-    expect(first.querySelector('a.btn')?.getAttribute('href')).toBe('/admin/flows');
+    expect(first.querySelector('a.btn')?.getAttribute('href')).toBe('/admin/connectors');
     expect(texts(c, '.ib-adm .ib-bt')).toEqual(['Title of connectors', 'Title of tokens']);
     expect(c.querySelector('.ib-pane .dq-none')?.textContent).toBe('Each ask opens the room that fixes it. Only an admin sees these.');
   });

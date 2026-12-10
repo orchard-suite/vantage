@@ -105,33 +105,6 @@ export function adminWorkspacesModel(fp: Footprint, search: { readonly query: st
   };
 }
 
-/** What needs an admin now about what flows in and out: approvals and runs that failed; empty when nothing does. */
-export function flowAttention(policy: Pick<AdminPolicy, 'CONNECTOR_APPROVAL' | 'PUBLICATION_APPROVAL'>, connectors: readonly AdminConnector[], publications: readonly AdminPublication[]): string[] {
-  const waitIn = policy.CONNECTOR_APPROVAL ? connectors.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0;
-  const waitOut = policy.PUBLICATION_APPROVAL ? publications.filter((p) => p.row.approval === 'pending' && !p.workspaceOff).length : 0;
-  const failed = connectors.filter((c) => c.row.last_run?.status === 'failed').length + publications.filter((p) => p.row.last_run?.status === 'failed').length;
-  return [
-    waitIn ? `${plural(waitIn, 'connector')} ${waitIn === 1 ? 'waits' : 'wait'} for approval` : '',
-    waitOut ? `${plural(waitOut, 'publication')} ${waitOut === 1 ? 'waits' : 'wait'} for approval` : '',
-    failed ? `${plural(failed, 'run')} failed last time` : '',
-  ].filter(Boolean);
-}
-
-/** Connectors and publications at /admin/flows: what comes in and what goes out, each to approve or stop. */
-export interface AdminFlowsModel {
-  readonly sub: readonly string[];
-  readonly needs: readonly string[];
-  readonly flows: FlowsModel;
-}
-
-export function adminFlowsModel(policy: AdminPolicy, connectors: readonly AdminConnector[], publications: readonly AdminPublication[], now = Date.now()): AdminFlowsModel {
-  return {
-    sub: [plural(connectors.length, 'connector'), plural(publications.length, 'publication'), policy.CONNECTOR_APPROVAL ? 'Connectors send once approved' : 'Connectors send without approval', policy.PUBLICATION_APPROVAL ? 'Publications run once approved' : 'Publications run without approval'],
-    needs: flowAttention(policy, connectors, publications),
-    flows: flowsModel(connectors, publications, policy, now, true, { in: 'No connectors yet. They show up when an author adds one to a workspace.', out: 'No publications yet. They show up when an author sets one up.' }),
-  };
-}
-
 /** Hub settings at /admin/settings: the organization's pins (VAN-5012), and how the deployment is set. */
 export interface AdminHubModel {
   readonly favorites: FavoritesSetting;

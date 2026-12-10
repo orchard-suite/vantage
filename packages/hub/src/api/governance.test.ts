@@ -201,7 +201,7 @@ describe('admin page', () => {
     expect((await t.app.request('/admin', { headers: me.headers })).status).toBe(403);
     const page = await t.app.request('/admin', { headers: admin.headers });
     expect([page.status, page.headers.get('location')]).toEqual([301, '/hub']);
-    const html = (await Promise.all(['/hub', '/admin/flows', '/admin/people-and-agents', '/admin/settings'].map(async (p) => (await t.app.request(p, { headers: admin.headers })).text()))).join('');
+    const html = (await Promise.all(['/hub', '/admin/connectors?tab=publications', '/admin/people-and-agents', '/admin/settings'].map(async (p) => (await t.app.request(p, { headers: admin.headers })).text()))).join('');
     for (const s of ['To the wiki', 'https://wiki.example.test/in', 'Waits for you', '/approve', 'Admins and the people you let', 'Off on this hub', '1 publication waits for approval', 'author@example.com']) expect(html).toContain(s);
     const authorId = (await t.ctx.db.query<{ id: string }>("select id from users where subject = 'author'"))[0]!.id;
     const person = await (await t.app.request(`/admin/people/${authorId}`, { headers: admin.headers })).text();

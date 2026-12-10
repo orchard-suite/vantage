@@ -2,7 +2,7 @@
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a room the Control room's boxes open (hub-map.ts): People and agents and one person,
  * Workspaces (or a search) and one workspace, Organization, Writing,
- * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and publications, Changes, and Hub
+ * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and drift, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
 import { Hono, type Context } from 'hono';
@@ -15,7 +15,10 @@ import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminRevisions, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
-import { adminFlowsModel, adminHubModel, adminWorkspacesModel } from './admin.ts';
+import { adminHubModel, adminWorkspacesModel } from './admin.ts';
+import { connectorsModel, openedConnector } from './connectors-room.ts';
+import { driftFacts, failingSince, openRuns } from './connectors-data.ts';
+import { CONNECTORS_ROOM, CONNECTORS_TABS } from './connectors-paths.ts';
 import { peopleFacts } from './people-data.ts';
 import { peopleModel } from './people-room.ts';
 import { PEOPLE_ROOM, PEOPLE_SHOWS, PEOPLE_TABS } from './people-paths.ts';
@@ -114,11 +117,21 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return c.redirect(PEOPLE_ROOM, 301);
   });
 
-  app.get('/flows', async (c) => {
+  // Connectors and drift (VAN-5048 point 4): every connector as a square, the one that fails longest open; drift and the catalog; publications. The old address opens it.
+  app.get('/connectors', async (c) => {
     const p = admin(c);
+    const tab = CONNECTORS_TABS.find((t) => t === c.req.query('tab')) ?? 'connectors';
+    const open = c.req.query('open');
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
-    const e = await edges(p.orgId, disabled(footprint));
-    return sendAdmin(ctx, c, p, 'flows', 'Connectors and publications', { kind: 'admin-flows', ...adminFlowsModel(ctx.config, e.connectors, e.publications) });
+    const [e, since] = await Promise.all([edges(p.orgId, disabled(footprint)), failingSince(ctx.dbRead, p.orgId)]);
+    const opened = tab === 'connectors' ? openedConnector(e.connectors, since, open) : undefined;
+    const [reads, drift] = await Promise.all([opened ? openRuns(ctx.dbRead, opened.row.id) : Promise.resolve(undefined), tab === 'drift' ? driftFacts(ctx.dbRead, p.orgId, ctx.config) : Promise.resolve(undefined)]);
+    const model = connectorsModel({ tab, open, since, connectors: e.connectors, publications: e.publications, policy: ctx.config, ...(reads ? { reads } : {}), ...(drift ? { drift } : {}) });
+    return sendAdmin(ctx, c, p, 'connectors', 'Connectors and drift', { kind: 'admin-connectors', ...model });
+  });
+  app.get('/flows', (c) => {
+    admin(c);
+    return c.redirect(CONNECTORS_ROOM, 301);
   });
 
   app.get('/settings', async (c) => {

@@ -134,22 +134,6 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
   );
 }
 
-export function AdminFlows({ view: m }: { readonly view: ViewOf<'admin-flows'> }) {
-  return (
-    <div className="adm">
-      <PageHeader tile={{ form: 'icon', icon: 'updown' }} title="Connectors and publications" sub={m.sub} />
-      {m.needs.length ? (
-        <p className="attn" aria-label="Needs you">
-          {m.needs.map((n) => (
-            <Pill key={n} p={{ text: n, tone: 'warn' }} />
-          ))}
-        </p>
-      ) : null}
-      <Flows m={m.flows} />
-    </div>
-  );
-}
-
 type Pin = { readonly key: number; readonly workspace: string; readonly at: number };
 
 /** The organization's pins: each workspace at its position among a person's own favorites, and whether a person may hide one. */

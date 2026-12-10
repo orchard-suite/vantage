@@ -10,7 +10,7 @@
 import type { IconName } from './icons.ts';
 
 export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
-export type AdminPage = 'people' | 'keys' | 'workspaces' | 'organization' | 'writing' | 'money' | 'jobs' | 'sprout' | 'tools' | 'health' | 'flows' | 'changes' | 'hub';
+export type AdminPage = 'people' | 'keys' | 'workspaces' | 'organization' | 'writing' | 'money' | 'jobs' | 'sprout' | 'tools' | 'health' | 'connectors' | 'changes' | 'hub';
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
 export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
 
@@ -33,7 +33,7 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['sprout', 'Sprout', 'bot', '/admin/sprout'],
   ['tools', "Sprout's tools", 'wrench', '/admin/tools'],
   ['health', 'Health', 'monitor', '/admin/health'],
-  ['flows', 'Connectors and publications', 'updown', '/admin/flows'],
+  ['connectors', 'Connectors and drift', 'updown', '/admin/connectors'],
   ['changes', 'Changes', 'clock', '/admin/changes'],
   ['hub', 'Hub settings', 'sliders', '/admin/settings'],
 ];

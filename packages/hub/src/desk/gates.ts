@@ -31,7 +31,7 @@ export const gateId = (g: Pick<Gate, 'kind' | 'id'>): string => `gate:${g.kind}:
 export const gateApi = (g: Pick<Gate, 'kind' | 'id'>, act: 'approve' | 'stop'): string => `/api/v1/admin/${g.kind}s/${encodeURIComponent(g.id)}/${act}`;
 
 /** Where an admin sees every connector and publication. */
-export const GATES_HREF = '/admin/flows';
+export const GATES_HREF = '/admin/connectors';
 
 interface GateRow {
   readonly kind: GateKind;

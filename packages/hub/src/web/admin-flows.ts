@@ -127,7 +127,7 @@ export function connectorLine(c: AdminConnector, policy: FlowPolicy, now: number
     what: s.connector,
     ...(where ? { where: { name: c.workspaceName, href: adminWs(c.workspaceSlug), word: 'into' as const } } : {}),
     lines: [...(read ? [`Reads ${read}`] : []), ...(c.deployments ? [deploymentsText(c.deployments, now)] : [])],
-    last: s.last_run ? { failed: s.last_run.status === 'failed', text: `${s.last_run.status === 'failed' ? 'Failed' : 'Sent'} ${when(new Date(s.last_run.at), now).toLowerCase()}${counts ? `: ${plural(counts.entities, 'thing')}, ${plural(counts.relations, 'link')}` : ''}` } : { failed: false, text: 'Never sent' },
+    last: s.last_run ? { failed: s.last_run.status === 'failed', text: `${s.last_run.status === 'failed' ? 'Failed' : 'Sent'} ${when(new Date(s.last_run.at), now).toLowerCase()}${counts && s.last_run.status !== 'failed' ? `: ${plural(counts.entities, 'thing')}, ${plural(counts.relations, 'link')}` : ''}` } : { failed: false, text: 'Never sent' },
     tail: `Signs in as ${s.client_id}, ${c.createdByName ? `added by ${c.createdByName}` : 'added by someone no longer here'}.${s.enabled ? '' : ' Paused by its authors.'}`,
     settings: settingsOf(s.config),
     pill: pill(s.approval, policy.CONNECTOR_APPROVAL, c.blocked, 'Sends freely'),

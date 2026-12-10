@@ -56,7 +56,7 @@ describe('the Control room (VAN-5048)', () => {
     ]);
     expect(said.headline.map((s) => s.text).join('')).toBe('The hub answers. 1 connector has failed, the oldest 3 days ago, and 2 tokens never expire.');
     expect(said.needs.map((n) => n.tone)).toEqual(['bad', 'warn']);
-    expect(said.needs[0]?.act?.href).toBe('/admin/flows');
+    expect(said.needs[0]?.act?.href).toBe('/admin/connectors');
   });
 
   test('an org reader reads the map with no rooms and no acts; anyone else is refused; the old Overview sends here', async () => {
