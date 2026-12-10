@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.102.0](https://github.com/orchard-suite/vantage/compare/v5.101.0...v5.102.0) (2026-12-10)
+
+### Features
+
+* **vantage:** let an item wait on a proposed record ([2adddf9](https://github.com/orchard-suite/vantage/commit/2adddf90d9a6cd60b5e60371f736b53e507e055b))
+
 ## [5.101.0](https://github.com/orchard-suite/vantage/compare/v5.100.0...v5.101.0) (2026-12-10)
 
 ### Features
