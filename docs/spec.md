@@ -2119,6 +2119,18 @@ export interface IndexTarget {
   and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
+- A turn sent to the background (ORC-0071 point 6). The person sends a
+  message with a card's budget (`background`: US dollars and steps, up to
+  `SPROUT_BACKGROUND_USD` and `SPROUT_BACKGROUND_STEPS`), and its turn
+  takes that budget in place of every turn's own, still never past what
+  the person or the organization has left. It runs in a process of its
+  own, whose seat Graft holds to the card: one and a half times its money
+  at the gate, and its steps and three more as Claude Code's own limit, so
+  Graft stops a turn that goes on past the meter. It never waits for its
+  person: a question or a plan is refused with words that tell Sprout to
+  end with what it did and what it needs, and the person answers in the
+  conversation. Its process, and its computer, go when it ends. A turn
+  Claude Code ends at its steps says so.
 - What Sprout is told (VAN-5031, `packages/hub/src/sprout/instructions.ts`).
   A session's instructions say who it works for (their name, their
   address, and whether they are an admin or a member), and they stay the

@@ -170,15 +170,16 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         start,
         runner,
         idleMs: ctx.config.SPROUT_IDLE_SECONDS * 1000,
-        allow: async () => {
+        allow: async (card) => {
           if (ctx.config.SPROUT_RUNS_IN === 'hub' && !sproutConfigured(ctx.config)) return { refused: 'Sprout is not set up on this hub: it has no model credential.' };
           const a = await allowance(ctx.db, ctx.config, row.org_id, row.user_id);
           const no = refusal(a);
           if (no) return { refused: no.message };
           // A turn never spends more than its person, or the organization, has left.
           const room = left(a);
-          const cap = ctx.config.SPROUT_TURN_USD;
-          return { steps: ctx.config.SPROUT_TURN_STEPS, ...(room < cap ? { usd: room, from: 'allowance' as const } : { usd: cap, from: 'cost' as const }) };
+          // A turn sent to the background takes its card's budget in place of every turn's own (ORC-0071 point 6).
+          const cap = card ? card.usd : ctx.config.SPROUT_TURN_USD;
+          return { steps: card ? card.steps : ctx.config.SPROUT_TURN_STEPS, ...(room < cap ? { usd: room, from: 'allowance' as const } : { usd: cap, from: 'cost' as const }) };
         },
         closed,
         ended,
@@ -344,7 +345,7 @@ export function claudeSession(ctx: AppContext): StartSession {
   return async (input, o) => {
     // In Graft, the process holds no credential of the hub's: the gate gives it the model under the seat's own secret (ORC-0071).
     const row = ctx.config.SPROUT_RUNS_IN === 'graft' ? await conversationById(ctx.db, o.conversationId) : undefined;
-    const seat = row ? await startSeat(ctx, row) : undefined;
+    const seat = row ? await startSeat(ctx, row, o.background) : undefined;
     const key = seat ? undefined : await currentKey(ctx.config);
     if (!seat && !key) throw new Error('Sprout has no model credential.');
     const home = seat ? seat.home : join(tmpdir(), 'sprout', o.conversationId);

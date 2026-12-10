@@ -5,7 +5,7 @@
  */
 import type { CanUseTool, PermissionMode, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ConversationMode, Effort, HeldAct } from './contract.ts';
+import type { Background, ConversationMode, Effort, HeldAct } from './contract.ts';
 import type { Person } from './instructions.ts';
 import type { SessionStart } from './rewind.ts';
 import type { LoadedSkill } from './skills/session.ts';
@@ -34,6 +34,8 @@ export interface SessionOptions {
   /** Who the session works for, as its instructions say it. */
   readonly person: Person;
   readonly canUseTool: CanUseTool;
+  /** The turn the session opens for was sent to the background on this budget: its seat is held to it. */
+  readonly background?: Background | undefined;
 }
 
 /** The tools a session holds, worked out when it opens, and how to let them go. */

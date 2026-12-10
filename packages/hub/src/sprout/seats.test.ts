@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import type { SpawnedProcess } from '@anthropic-ai/claude-agent-sdk';
 import { seeded } from '../jobs/fixture.ts';
 import { SEAT_VERSION, seatLaunch, seatSpawner, type SeatLaunch } from './seat-spawn.ts';
+import { GRACE_STEPS, HARD_COST } from './meter.ts';
 import { closeSeat, seatHome, startSeat } from './seats.ts';
 import { createConversation } from './store.ts';
 
@@ -22,6 +23,9 @@ describe("a Sprout seat's read-back", () => {
     expect((await t.json('/api/v1/sprout/seats/none-such', { headers: reader })).status).toBe(404);
     await closeSeat(t.ctx.db, seat.id);
     expect((await t.json(`/api/v1/sprout/seats/${seat.id}`, { headers: reader })).body).toMatchObject({ running: false });
+    // A turn sent to the background opens a seat held to its card, Graft's hard stops a little past where the turn's meter asks Sprout to stop.
+    const away = await startSeat(t.ctx, row, { usd: 2, steps: 50 });
+    expect((await t.json(`/api/v1/sprout/seats/${away.id}`, { headers: reader })).body).toEqual({ id: away.id, person: 'bob@example.com', running: true, budget_usd: Math.min(t.ctx.config.AI_DAILY_USD, 2 * HARD_COST), steps: 50 + GRACE_STEPS });
     await t.ctx.db.close();
   });
 });

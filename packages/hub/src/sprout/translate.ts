@@ -12,6 +12,9 @@ import { viewedPicture, type ViewedPicture } from './attachments.ts';
 import type { EventBody, Todo, Tokens, TurnOutcome } from './contract.ts';
 
 /** Tools the chat draws as something other than a call: asks and the todo list. */
+/** What a turn that Claude Code ended at its most steps says. */
+export const STEPS_SPENT = 'This turn took all the steps its budget allows, and ended there.';
+
 export const ASK_TOOLS: ReadonlySet<string> = new Set(['AskUserQuestion', 'ExitPlanMode']);
 const TODO_TOOL = 'TodoWrite';
 /** A tool's output past this many characters is cut; the model still saw it whole. */
@@ -112,6 +115,8 @@ export class TurnReader {
     const costUsd = Math.max(0, r.total_cost_usd - this.costBefore);
     if (this.stopped) return { outcome: 'stopped', tokens, costUsd };
     if (r.subtype === 'success' && !r.is_error) return { outcome: 'done', tokens, costUsd };
+    // Graft ended a background turn at the most steps its seat may take.
+    if (r.subtype === 'error_max_turns') return { outcome: 'failed', tokens, costUsd, error: STEPS_SPENT };
     const error = r.subtype === 'success' ? r.result : r.errors.join('; ') || r.subtype;
     return { outcome: 'failed', tokens, costUsd, error };
   }
