@@ -110,6 +110,13 @@ async function recordRuling(ctx: AppContext, p: Principal, item: string, verb: s
   return { status: 'done', line: `${d.ref} ${decline ? 'declined what waited on it' : 'accepted'}; it is ${d.status}${d.revision ? ', and a revision still waits' : ''} ${ctx.config.PUBLIC_URL}${recordUrl(d.workspace, d.ref)}`, key: '' };
 }
 
+
+/** The type of a file an agent attaches: the one it gave, else read from the file's name. An HTML file is a page, so the showcase it was written for can open it. */
+export function attachedType(name: string, given: string | undefined): string {
+  if (!given?.trim() && /\.html?$/i.test(name)) return 'text/html';
+  return attachmentType(name, given ?? '');
+}
+
 /** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, measure, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
@@ -207,7 +214,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return align(ctx, p, a.item, a.align!, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
-      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: attachmentType(a.attach!.name, a.attach!.contentType ?? ''), body, shot: a.attach!.shot }, key);
+      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: attachedType(a.attach!.name, a.attach!.contentType), body, shot: a.attach!.shot }, key);
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');

@@ -52,10 +52,25 @@ import { sizesOf, sizesText } from '../tracking/sizes.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
+/** A space's key code is in every key of its work and names no place (VAN-3144): the refusal says so, with the kinds that hold the work and the query that reads across them. */
+async function refuseSpaceCode(ctx: AppContext, p: Principal, code: string): Promise<void> {
+  const row = await codeRow(ctx.db, p.orgId, code);
+  if (!row || row.kind_id || row.retired_at) return;
+  const [own] = await ctx.db.query<{ id: string }>('select id from workspaces where org_id = $1 and series_id = $2', [p.orgId, row.series_id]);
+  const space = own && (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === own.id);
+  if (!space) return;
+  const lists = (await kindsFor(ctx, p)).filter((k) => k.workspace_id === space.id).map((k) => listAddress(k.address));
+  const kinds = lists.length ? `its work is in ${lists.join(', ')}` : 'it holds no kind of work yet';
+  throw new HttpError(404, `${row.code} is the key code of the space ${space.slug}, not a place: ${kinds}; vantage_outline "?workspace: ${space.slug} state: open" names its open items across them (guide#keys-a-spaces-code)`);
+}
+
 /** Turns a prefix or a key the hub knows as a kind's into a kind or an item address. */
 export async function placeAddress(ctx: AppContext, p: Principal, a: Address): Promise<Address> {
   if (a.kind === 'permanent') return placeAddress(ctx, p, await permanentAddress(ctx, p, a.id, a.part));
-  if (a.kind === 'registry' && (await kindNamed(ctx.db, p.orgId, a.prefix))) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
+  if (a.kind === 'registry') {
+    if (await kindNamed(ctx.db, p.orgId, a.prefix)) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
+    await refuseSpaceCode(ctx, p, a.prefix);
+  }
   if (a.kind === 'record' && !a.ref.startsWith('adr:')) {
     const prefix = a.ref.slice(0, a.ref.lastIndexOf('-'));
     if (await codeRow(ctx.db, p.orgId, prefix)) return { kind: 'item', key: a.ref, ...(a.part !== undefined ? { part: a.part } : {}) };

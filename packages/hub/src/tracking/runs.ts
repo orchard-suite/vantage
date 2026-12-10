@@ -20,6 +20,7 @@ import { dayOf, instantOf } from '../day.ts';
 import { accessibleWorkspaces, memberWorkspaces, readerOf, readsEstate } from '../authz.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { scopeSql } from './owner.ts';
+import { ASKED, WAITS } from './facts.ts';
 import { parseReleaseTarget } from './commit-target.ts';
 import type { EventData, RunRecord } from './state.ts';
 import type { HandOut } from './handout.ts';
@@ -138,6 +139,8 @@ export interface RunBar {
   readonly title: string;
   readonly from: string;
   readonly to: string;
+  /** Where an item the run claimed stands with it now: the run holds it, it is done, another run holds it, it waits on a person or other work with nobody on it, or it is open work nobody holds. Absent on an item the run only touched. */
+  readonly now?: 'held' | 'done' | 'taken' | 'waits' | 'left';
 }
 
 /** A release that carried an item the run worked. */
@@ -241,10 +244,11 @@ export async function runsIn(ctx: AppContext, p: Principal, where: Where, window
   const barVis = visibleWhere(reach, 5);
   const barAt = whereSql(where, 1, 5 + barVis.params.length);
   const bars = page.length
-    ? await ctx.dbRead.query<{ run: string; key: string; title: string; first: Date; last: Date }>(
-        `select e.run, i.key, i.title, min(e.at) as first, max(e.at) as last from ${keyed('$1', '$2::text[]', true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
+    ? await ctx.dbRead.query<{ run: string; key: string; title: string; first: Date; last: Date; closed: boolean; holder: string | null; waits: boolean; claimed: boolean }>(
+        `select e.run, i.key, i.title, min(e.at) as first, max(e.at) as last, i.class in ('done', 'parked') as closed, case when i.claim_until > now() then i.claim_run end as holder, (${ASKED} or ${WAITS}) as waits, bool_or(e.type = 'claimed') as claimed
+           from ${keyed('$1', '$2::text[]', true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
           where k.at >= $3 and k.at < $4 and ${barAt.sql} and ${barVis.sql}
-          group by e.run, i.key, i.title order by min(e.at)`,
+          group by e.run, i.id, i.key, i.title, i.class, i.claim_until, i.claim_run, i.questions, i.labels, i.began order by min(e.at)`,
         [p.orgId, page.map((r) => `run:${r.id}`), window.from, window.to, ...barVis.params, ...barAt.params],
       )
     : [];
@@ -262,7 +266,7 @@ export async function runsIn(ctx: AppContext, p: Principal, where: Where, window
       last: iso(r.last_at),
       events: Number(r.events),
       handout: r.handout,
-      bars: mine.map((b) => ({ key: b.key, title: b.title, from: iso(b.first), to: iso(b.last) })),
+      bars: mine.map((b) => ({ key: b.key, title: b.title, from: iso(b.first), to: iso(b.last), ...(b.claimed ? { now: b.closed ? ('done' as const) : b.holder === r.id ? ('held' as const) : b.holder ? ('taken' as const) : b.waits ? ('waits' as const) : ('left' as const) } : {}) })),
       releases: mine.flatMap((b) => (releases.get(b.key) ?? []).filter((x) => x.at >= iso(window.from) && x.at < iso(window.to))),
     };
   });

@@ -1,5 +1,6 @@
 /** A question on an item takes the chat's question shape (VAN-3142, VAN-3147): a header, why now, the question, choices with a label and a line, a pick with its reason, or words on purpose; the asking side rewords it in place; the answer keeps what was picked or said, and the asking run hears both. */
 import { describe, expect, test } from 'bun:test';
+import { questionLine } from './question-shape.ts';
 import { testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -118,5 +119,14 @@ describe('the answer', () => {
     expect(said[3]![1]).toMatchObject({ picks: ['East', 'North'] });
     expect(said[5]![1]).toMatchObject({ text: 'Warm it on deploy.' });
     expect(said[5]![1]).not.toHaveProperty('answer');
+  });
+});
+
+describe('a question in one line', () => {
+  test('says what it asks, its choices, and the pick with its reason', () => {
+    expect(questionLine({ text: '**Which region holds the cache?**\n\nEast is closer.', choices: [{ label: 'East', line: 'Closer.' }, { label: 'West', line: 'Cheaper.', pick: true, because: 'Prices read once a day.' }] })).toBe("Which region holds the cache? (East / West); the asker's pick: West, because: Prices read once a day.");
+    // A fact only the person holds has no choices, and an old question has bare labels.
+    expect(questionLine({ text: 'What is the vendor called?', words: true })).toBe('What is the vendor called?');
+    expect(questionLine({ text: 'Ship it?', options: ['Yes', 'No'] })).toBe('Ship it? (Yes / No)');
   });
 });

@@ -102,6 +102,19 @@ describe("a space's key code", () => {
     expect((await t.ctx.db.query<{ details: unknown }>("select details from audit where what = 'workspace.code' order by at")).map((r) => r.details)).toEqual([{ from: 'DEPO', to: 'YARD' }, { from: 'SHOP', to: 'STORE' }, { from: 'DEPO', to: 'SHOP', ended: 2 }]);
   });
 
+  test('the code names no place: a read of it is refused with the kinds that hold the work and the query across them', async () => {
+    const { t, ada, bob } = await world();
+    const refusal = 'SHOP is the key code of the space shop, not a place: its work is in shop/work/shop-work; vantage_outline "?workspace: shop state: open" names its open items across them (guide#keys-a-spaces-code)';
+    const mine = await agent(t, ada.headers);
+    const refused = (run: Promise<string>): Promise<string> => run.then(() => 'answered', (e: Error) => e.message);
+    expect(await refused(mine.call('vantage_find', { query: 'stock', in: 'SHOP' }))).toContain(refusal);
+    expect(await refused(mine.call('vantage_outline', { address: 'SHOP#blocked' }))).toContain(refusal);
+    expect(await mine.call('vantage_outline', { address: '?workspace: shop state: open' })).toContain('SHOP-2');
+    // Someone who cannot open the space learns nothing of it, and a code nobody holds is no registry.
+    expect(await refused((await agent(t, bob.headers)).call('vantage_outline', { address: 'SHOP' }))).toContain('registry SHOP not found');
+    expect(await refused(mine.call('vantage_outline', { address: 'NOPE' }))).toContain('registry NOPE not found');
+  });
+
   test("a space with a registry grows its registry's prefix plus W for its work", async () => {
     const { t, ada, send } = await world();
     expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Mill' })).status).toBe(201);

@@ -89,6 +89,13 @@ export function bounded(result: CallToolResult, tool: string): CallToolResult {
   return cut ? { ...result, content } : result;
 }
 
+/** A value sent under the wrong name, as the right argument takes it: the one string of a list, a list of the one string, or nothing when it cannot be that argument's. */
+function shaped(type: unknown, value: unknown): unknown {
+  if (type === 'string') return typeof value === 'string' ? value : Array.isArray(value) && value.length === 1 && typeof value[0] === 'string' ? value[0] : undefined;
+  if (type === 'array') return Array.isArray(value) ? value : typeof value === 'string' ? [value] : undefined;
+  return value;
+}
+
 /**
  * An argument a tool does not take is refused, never dropped: a dropped
  * argument changes what the call asks, as an outline that loses its
@@ -103,8 +110,11 @@ export function unknownArguments(t: Tool, args: Record<string, unknown>): CallTo
   if (!extra.length) return undefined;
   const [only] = names;
   const [wrong] = extra;
-  // One argument given in place of the one the tool takes: name the call it meant.
-  if (only && wrong && names.length === 1 && extra.length === 1 && args[only] === undefined) return text(`${t.name} takes ${only}, not ${wrong}: ${t.name} ${JSON.stringify({ [only]: args[wrong] })}`, true);
+  // One argument given in place of the one the tool takes: name the call it meant, with the value in the shape that argument takes.
+  if (only && wrong && names.length === 1 && extra.length === 1 && args[only] === undefined) {
+    const meant = shaped((s.properties![only] as { type?: unknown }).type, args[wrong]);
+    if (meant !== undefined) return text(`${t.name} takes ${only}, not ${wrong}: ${t.name} ${JSON.stringify({ [only]: meant })}`, true);
+  }
   return text(`${t.name} takes ${names.length ? names.join(', ') : 'no arguments'}; ${extra.join(', ')} ${extra.length === 1 ? 'is not one of them' : 'are not among them'}`, true);
 }
 

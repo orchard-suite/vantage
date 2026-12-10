@@ -1,0 +1,17 @@
+import { describe, expect, test } from 'bun:test';
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { unknownArguments } from './front.ts';
+
+const tool = (name: string, type: 'string' | 'array'): Tool => ({ name, inputSchema: { type: 'object', properties: { [name === 'outline' ? 'address' : 'addresses']: { type } }, additionalProperties: false } });
+const said = (t: Tool, args: Record<string, unknown>): string => (unknownArguments(t, args)?.content[0] as { text: string }).text;
+
+describe('an argument a tool does not take', () => {
+  test('names the call it meant, with the value in the shape the right argument takes', () => {
+    // A list of one address for a tool that takes one address is that address.
+    expect(said(tool('outline', 'string'), { addresses: ['scopes'] })).toBe('outline takes address, not addresses: outline {"address":"scopes"}');
+    // One address for a tool that takes a list is a list of it.
+    expect(said(tool('read', 'array'), { address: 'scopes' })).toBe('read takes addresses, not address: read {"addresses":["scopes"]}');
+    // Several addresses cannot be one: the refusal names what the tool takes, and no call that would fail.
+    expect(said(tool('outline', 'string'), { addresses: ['scopes', 'guide'] })).toBe('outline takes address; addresses is not one of them');
+  });
+});

@@ -32,10 +32,22 @@ export function windowText(a: Pick<RunsAnswer, 'window'>): string {
   return a.window.span === 'day' ? dayText(a.window.day) : `the week from ${dayText(a.window.day)}`;
 }
 
+/** Where a run's items stand now, so a reader sees a run that stopped with work left without opening it. */
+function standing(l: RunLane): string {
+  const keys = (now: NonNullable<RunLane['bars'][number]['now']>): string => l.bars.filter((b) => b.now === now).map((b) => b.key).join(', ');
+  const said = [
+    [keys('held'), 'at work on'],
+    [keys('left'), 'stopped with work left, and nobody holds'],
+    [keys('waits'), 'stopped on work that waits on a person or other work:'],
+    [keys('taken'), 'another run now holds'],
+  ].filter(([k]) => k);
+  return said.map(([k, words]) => `; ${words} ${k}`).join('');
+}
+
 function laneLine(l: RunLane): string {
   const items = l.bars.map((b) => b.key);
   const tags = [...new Set(l.releases.map((r) => r.tag))];
-  return `- runs/${l.id} "${l.name}", ${whoText(l)}, ${clockOf(l.started)} to ${clockOf(l.last)}, ${l.events} event${l.events === 1 ? '' : 's'}: ${items.join(', ') || 'no items you can see'}${tags.length ? `; released in ${tags.join(', ')}` : ''}`;
+  return `- runs/${l.id} "${l.name}", ${whoText(l)}, ${clockOf(l.started)} to ${clockOf(l.last)}, ${l.events} event${l.events === 1 ? '' : 's'}: ${items.join(', ') || 'no items you can see'}${standing(l)}${tags.length ? `; released in ${tags.join(', ')}` : ''}`;
 }
 
 /** A window's runs as text. */
