@@ -42,10 +42,11 @@ describe('the Control room (VAN-5048)', () => {
 
   test('the headline names what is wrong with links to boxes, and Needs an admin lists it worst first', () => {
     const base = { text: '' };
+    const facts = fakeFacts();
     const said = hubMapModel(
       {
-        ...fakeFacts(),
-        connectors: { total: 3, byKind: { jira: 3 }, failed: [{ id: 'c1', name: 'Shop board', connector: 'jira', workspace: 'Harbor', slug: 'harbor', at: new Date(Date.now() - 3 * 86_400_000).toISOString(), error: 'refused' }], waiting: 0 },
+        ...facts,
+        connectors: { total: 3, byKind: { jira: 3 }, failed: [{ id: 'c1', name: 'Shop board', connector: 'jira', workspace: 'Harbor', slug: 'harbor', at: new Date(facts.at.getTime() - 3 * 86_400_000).toISOString(), error: 'refused' }], waiting: 0 },
         tokens: { total: 4, forever: 2, idle: 0 },
       },
       true,
