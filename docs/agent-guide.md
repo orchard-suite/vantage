@@ -1698,8 +1698,10 @@ Climb, and stop as soon as you can act:
    workspace's; other people's personal workspaces are left out (name one
    in `in` to look there). Across the hub or a workspace, items are the
    few the search index finds every word in, and the answer says how many
-   more hold them; a pattern across a workspace reads no item, and names
-   the lists to look in. Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
+   more hold them; a pattern across a workspace reads its first 60 items,
+   and names the lists that hold the rest. Words with a bar between them
+   (`cart|basket`) that match nothing as words are read as the pattern
+   they are, where `in` names a place. Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
    that reads more; it never answers loose lines. In a kind, words look
    first among the items the search index finds them in, sixty at a time

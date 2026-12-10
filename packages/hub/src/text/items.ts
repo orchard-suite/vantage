@@ -299,10 +299,12 @@ async function haysOf(ctx: AppContext, p: Principal, rows: readonly { readonly k
  * The items a find across a workspace, or across the hub, looks through:
  * the few the search index says hold every word, among those the caller
  * may see. A place that wide may hold thousands of items, so it is never
- * read item by item; `total` says how many hold the words.
+ * read whole; `total` says how many hold the words. With no words (a
+ * pattern, which no index serves) they are the first few in their order,
+ * and `total` is all of them.
  */
-export async function indexedItemHays(ctx: AppContext, p: Principal, query: string, limit: number, workspaces?: readonly string[]): Promise<{ hays: ItemHay[]; total: number }> {
-  const found = await findItems(ctx, p, { q: query, limit, ...(workspaces ? { workspaces } : {}) });
+export async function indexedItemHays(ctx: AppContext, p: Principal, query: string | undefined, limit: number, workspaces?: readonly string[]): Promise<{ hays: ItemHay[]; total: number }> {
+  const found = await findItems(ctx, p, { ...(query === undefined ? {} : { q: query }), limit, ...(workspaces ? { workspaces } : {}) });
   return { hays: await haysOf(ctx, p, found.rows), total: found.total };
 }
 

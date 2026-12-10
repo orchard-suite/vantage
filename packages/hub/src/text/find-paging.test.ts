@@ -10,7 +10,7 @@ views: []
 `;
 
 describe('find across a workspace or the hub', () => {
-  test('words find tracked items by the search index, a few at a time; a pattern reads none and names the lists', async () => {
+  test('words find tracked items by the search index, a few at a time; a pattern reads the first page of them', async () => {
     const t = await testApp();
     const me = await t.bearer('reader', { admin: true });
     const ws = String((await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team' }) })).body['slug']);
@@ -27,10 +27,16 @@ describe('find across a workspace or the hub', () => {
     for (let i = 0; i < 14; i++) await put(t.ctx, me.principal, { kind: 'SW', title: `Cart chore ${i}` }, `c${i}`);
     expect(await a.call('vantage_find', { query: 'cart', in: ws })).toContain('3 more items hold those words and were not looked through');
     const pattern = await a.call('vantage_find', { query: 'cart|refund', regex: true, in: ws });
-    expect(pattern).not.toContain('SW-1');
-    expect(pattern).toContain(`a pattern does not look through the items kept here. more: vantage_find in: one of ${ws}/work/shop-work`);
-    // Words that read as a pattern and find nothing say how a pattern is sent.
-    expect(await a.call('vantage_find', { query: 'basket|refund', in: `${ws}/work/shop-work` })).toContain('it looks like a pattern: send regex: true to match one');
+    // A pattern reads the space's items too: the first page of them, and it names the lists that hold the rest.
+    expect(pattern).toContain('[SW-1 (Let shoppers save a cart)]');
+    expect(pattern).not.toContain('were not looked through');
+    // Words with a bar between them match nothing as words, so they are read as the pattern they are; another pattern's shape says how one is sent.
+    const either = await a.call('vantage_find', { query: 'basket|refund', in: `${ws}/work/shop-work` });
+    expect(either).toContain('no line holds "basket|refund" as words; read as a pattern:');
+    expect(either).toContain('[SW-2 (Refund page)]');
+    expect(await a.call('vantage_find', { query: 'bask.*t', in: `${ws}/work/shop-work` })).toContain('it looks like a pattern: send regex: true to match one');
+    for (let i = 0; i < FIND_PAGE; i++) await put(t.ctx, me.principal, { kind: 'SW', title: `Late chore ${i}` }, `l${i}`);
+    expect(await a.call('vantage_find', { query: 'cart|refund', regex: true, in: ws })).toContain(`16 more items here were not looked through. more: vantage_find in: one of ${ws}/work/shop-work`);
     // A kind that is not there is refused, never answered as a search that found nothing.
     expect((await a.attempt('vantage_find', { query: 'cart', in: `${ws}/work/requests` })).text).toContain(`no kind ${ws}/requests`);
     await t.ctx.db.close();

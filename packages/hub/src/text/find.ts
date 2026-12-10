@@ -29,7 +29,7 @@ import { partOfThing } from './parts.ts';
 import { pagePaths, readThing, requireDocumentAt, type TextThing } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
-import { blankUrl, indexedItemHays, itemHays, placeAddress } from './items.ts';
+import { FIND_PAGE, blankUrl, indexedItemHays, itemHays, placeAddress } from './items.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
@@ -66,6 +66,18 @@ async function itemsByIndex(ctx: AppContext, p: Principal, query: string, worksp
   return {
     hays: found.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, tier: TIER.item })),
     ...(left > 0 ? { more: `${left} more items hold those words and were not looked through. more: vantage_outline "?${query}" lists every one` } : {}),
+  };
+}
+
+/** A space's items for a find: words by the search index; a pattern reads the first page of them in their order, and names the lists that hold the rest. */
+async function spaceItems(ctx: AppContext, p: Principal, ws: { readonly id: string }, query: string, regex: boolean): Promise<{ hays: Hay[]; more?: string }> {
+  if (!regex) return itemsByIndex(ctx, p, query, [ws.id]);
+  const found = await indexedItemHays(ctx, p, undefined, FIND_PAGE, [ws.id]);
+  const left = found.total - found.hays.length;
+  const lists = left > 0 ? (await kindsIn(ctx.db, p.orgId, [ws.id])).map((k) => listAddress(k.address)) : [];
+  return {
+    hays: found.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link, name: h.name, tier: TIER.item })),
+    ...(left > 0 ? { more: `${left} more items here were not looked through. more: vantage_find in: one of ${lists.slice(0, 6).join(', ')}` } : {}),
   };
 }
 
@@ -163,11 +175,9 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       const hays: Hay[] = [];
       for (const r of await listRegistries(ctx, p, ws.slug)) hays.push(...(await registryHays(ctx, p, r.prefix)));
       if (docs.length > SCAN_ALL && regex) throw badRequest(`${ws.slug} holds ${docs.length} documents; a pattern needs one document or registry in "in"`);
-      // The space's items: words by the search index, and a pattern says which lists it did not read.
-      const items = regex ? undefined : await itemsByIndex(ctx, p, query, [ws.id]);
-      const lists = regex ? (await kindsIn(ctx.db, p.orgId, [ws.id])).map((k) => listAddress(k.address)) : [];
-      const rest = items?.more ?? (lists.length ? `a pattern does not look through the items kept here. more: vantage_find in: one of ${lists.slice(0, 6).join(', ')}` : undefined);
-      hays.push(...(items?.hays ?? []));
+      const items = await spaceItems(ctx, p, ws, query, regex);
+      const rest = items.more;
+      hays.push(...items.hays);
       if (docs.length <= SCAN_ALL) {
         for (const d of docs) hays.push(...(await documentHays(ctx, p, { workspace: ws.slug, document: d.slug })));
         return { hays, ...(rest ? { rest } : {}) };
@@ -275,6 +285,9 @@ const named = (address: string, h: Hay | undefined): { readonly lead: string; re
 /** Words that read as a pattern (an alternation, a wildcard, a class): what a caller meant to send with `regex: true`. */
 const PATTERN_SHAPE = /\w\|\w|\.\*|\\[bdsw]|\[[^\]]+\]/;
 
+/** Plain words with a bar between them: one or the other, which only a pattern says. Words hold no such thing, so a find that matched none as words reads it as the pattern it is. */
+const ALTERNATIVES = /^[\w -]+(\|[\w -]+)+$/;
+
 export interface FindInput {
   readonly query: string;
   readonly in?: string | undefined;
@@ -300,6 +313,7 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   const scope = `${plural(hays.length, 'thing')}${picked ? ` (${picked})` : ''}`;
   const matches = scan(hays, m.all);
   if (!matches.length) {
+    if (!regex && input.in && ALTERNATIVES.test(input.query.trim())) return `no line holds "${input.query.trim()}" as words; read as a pattern:\n${await findLines(ctx, p, { ...input, query: input.query.trim(), regex: true })}`;
     const held = some(hays, m.words, m.fold);
     const meant = !regex && PATTERN_SHAPE.test(input.query) ? '; the query was read as words, and it looks like a pattern: send regex: true to match one' : '';
     if (!held.length) return [`no line matches in ${scope}${input.in ? '' : '; name a place in "in" to look through every line of it'}${meant}`, ...tail].join('\n');
