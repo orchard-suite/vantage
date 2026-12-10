@@ -8,10 +8,11 @@
  * a case's scaffold reads it beside its own folder.
  *
  * A case's scaffold asks for a hub of its own (`POST /seed/<case>`, with
- * the run's workspace as the body). The eval hub makes a fresh in-process
- * hub over PGlite, runs the case's `seed.ts` on it, serves it on a free
- * port, and answers the hub link the plugin's MCP server reads, as `vantage
- * login` would write it: `{"url": ..., "token": ...}`. The token is an
+ * the run's workspace as the body). The eval hub starts a process for it:
+ * a fresh hub over PGlite, which runs the case's `seed.ts`, serves on a
+ * free port, and ends with its run. The eval hub answers the hub link the
+ * plugin's MCP server reads, as `vantage login` would write it:
+ * `{"url": ..., "token": ...}`. The token is an
  * agent's, acting for the person the seed names (Ada Example unless it
  * says), so every call lands as an agent's would. Each run has its own
  * hub, so runs never see each other's writes.
@@ -270,45 +271,113 @@ export function serveRun(t: Pick<TestApp, 'app'>, opts: RunOptions): ReturnType<
   });
 }
 
-/** Serves the eval hub until the process stops. */
+/** The path that lists the runs whose hub stopped before its run was over, as a JSON list of `{ name, why }`. */
+export const LOST_PATH = '/lost';
+
+/** The header of a seed's answer that names the process that holds the run's hub. */
+export const PID_HEADER = 'x-hub-pid';
+
+/** The argument that makes this script one run's hub. */
+const ONE = '--one';
+
+/**
+ * One run's hub, as a process of its own: seeds the case, serves it on a
+ * free port, says where on its first line of output, and ends when the run
+ * is over or the eval hub that started it is gone.
+ */
+async function serveOne(name: string, workspace: string): Promise<void> {
+  const seed = await seedOf(name);
+  const { t, token, headers, files } = await seeded(seed);
+  const starts = { [REPLY_FILE]: '', ...Object.fromEntries((seed.attaches ?? []).map((file) => [join(FILES_DIR, file), ''])), ...files };
+  for (const [path, text] of workspace ? Object.entries(starts) : []) {
+    mkdirSync(dirname(join(workspace, path)), { recursive: true });
+    writeFileSync(join(workspace, path), text);
+  }
+  const hub = serveRun(t, {
+    headers,
+    ...(workspace ? { workspace } : {}),
+    over: (why) => {
+      console.error(`eval hub: ${name} on port ${hub.port} is over (${why === 'ended' ? 'its session closed' : 'its beats stopped'})`);
+      // The answer to the call that ended the run goes out first.
+      void Promise.resolve(hub.stop()).finally(() => process.exit(0));
+    },
+  });
+  process.stdin.on('end', () => process.exit(0)).resume();
+  console.log(JSON.stringify({ url: `http://127.0.0.1:${hub.port}`, token } satisfies HubLink));
+}
+
+/** The hub link a run's hub writes, read from all it writes: nothing when it ends before one. Every other line it writes is passed on, so its output never backs up. */
+function linkFrom(stream: ReadableStream<Uint8Array>): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    void (async () => {
+      const decoder = new TextDecoder();
+      let text = '';
+      const reader = stream.getReader();
+      for (let read = await reader.read(); !read.done; read = await reader.read()) {
+        text += decoder.decode(read.value, { stream: true });
+        for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n')) {
+          const line = text.slice(0, at);
+          text = text.slice(at + 1);
+          if (line.startsWith('{"url":')) resolve(line);
+          else console.error(line);
+        }
+      }
+      resolve(undefined);
+    })();
+  });
+}
+
+/**
+ * Serves the eval hub until the process stops. It holds no hub itself:
+ * each run's hub is a process of its own, so a run's memory goes back when
+ * the run ends, and a hub that falls over takes one run with it, which
+ * `LOST_PATH` names, never the suite.
+ */
 function serve(): void {
   const port = Number(process.env[EVAL_HUB_PORT_ENV]);
   if (!Number.isInteger(port) || port <= 0) throw new Error(`${EVAL_HUB_PORT_ENV} names no port`);
+  const lost: { name: string; why: string }[] = [];
+  const live = new Set<Bun.Subprocess>();
   Bun.serve({
     hostname: '127.0.0.1',
     port,
     idleTimeout: 0,
     async fetch(req) {
-      const name = /^\/seed\/([a-z0-9-]+)$/.exec(new URL(req.url).pathname)?.[1];
+      const path = new URL(req.url).pathname;
+      if (req.method === 'GET' && path === LOST_PATH) return Response.json(lost);
+      const name = /^\/seed\/([a-z0-9-]+)$/.exec(path)?.[1];
       if (req.method !== 'POST' || !name) return new Response('POST /seed/<case>, with the run\'s workspace as the body', { status: 404 });
       const workspace = (await req.text()).trim();
-      try {
-        const seed = await seedOf(name);
-        const { t, token, headers, files } = await seeded(seed);
-        const starts = { [REPLY_FILE]: '', ...Object.fromEntries((seed.attaches ?? []).map((file) => [join(FILES_DIR, file), ''])), ...files };
-        for (const [path, text] of workspace ? Object.entries(starts) : []) {
-          mkdirSync(dirname(join(workspace, path)), { recursive: true });
-          writeFileSync(join(workspace, path), text);
-        }
-        // A hub lives as long as its run: every run's hub kept until the suite ends is more than one process holds.
-        const hub = serveRun(t, {
-          headers,
-          ...(workspace ? { workspace } : {}),
-          over: (why) => {
-            console.log(`eval hub: ${name} on port ${hub.port} is over (${why === 'ended' ? 'its session closed' : 'its beats stopped'})`);
-            void Promise.resolve(hub.stop(true)).then(() => t.ctx.db.close()).catch((err: unknown) => console.error(`eval hub: ${name} did not close: ${String(err)}`));
-          },
-        });
-        const link: HubLink = { url: `http://127.0.0.1:${hub.port}`, token };
-        console.log(`eval hub: ${name} seeded on ${link.url}`);
-        return Response.json(link);
-      } catch (err) {
-        console.error(`eval hub: ${name} was not seeded: ${(err as Error).stack ?? String(err)}`);
-        return new Response(`the seed of ${name} failed: ${(err as Error).message}`, { status: 500 });
+      // Its input stays open as long as this process lives, so a hub never outlives the eval hub.
+      const one = Bun.spawn(['bun', import.meta.path, ONE, name, workspace], { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' });
+      live.add(one);
+      let linked = false;
+      void one.exited.then((code) => {
+        live.delete(one);
+        if (code === 0 || !linked) return;
+        lost.push({ name, why: `its hub stopped (exit ${code}) before its run was over` });
+        console.error(`eval hub: the hub of a run of ${name} stopped (exit ${code}) before its run was over`);
+      });
+      const link = await linkFrom(one.stdout);
+      if (link === undefined) {
+        console.error(`eval hub: ${name} was not seeded (exit ${await one.exited})`);
+        return new Response(`the seed of ${name} failed; the eval hub's own output says why`, { status: 500 });
       }
+      linked = true;
+      console.log(`eval hub: ${name} seeded on ${(JSON.parse(link) as HubLink).url}`);
+      return new Response(link, { headers: { 'content-type': 'application/json', [PID_HEADER]: String(one.pid) } });
     },
   });
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.on(signal, () => {
+      for (const one of live) one.kill();
+      process.exit(0);
+    });
   console.log(`eval hub on http://127.0.0.1:${port}`);
 }
 
-if (import.meta.main) serve();
+if (import.meta.main) {
+  const [mode, name, workspace] = process.argv.slice(2);
+  if (mode === ONE && name) await serveOne(name, workspace ?? '');
+  else serve();
+}

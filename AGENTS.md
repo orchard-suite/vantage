@@ -171,8 +171,9 @@ that hub, so a tool call costs no model call. A run has no disk and no
 shell, and starts no helper agent, so a case acts through the hub's
 tools; a case that must write a file lists `Write`. The eval hub keeps
 the run's calls (`.hub/calls.md`), and the plugin's stop hook keeps each
-reply the person would read (`.hub/reply.md`), for the graders. A run's
-hub is let go when its session closes. A grader
+reply the person would read (`.hub/reply.md`), for the graders. Each
+run's hub is a process of its own that ends when the run's session
+closes; one that falls over is a fault of its case, never a score. A grader
 names the keys the seed's items take, and the seed fails when the hub
 files another. An exact rule (no dash in a reply, a call that was made)
 is a `regex` or `tool_used` grader; a judge reads only what needs

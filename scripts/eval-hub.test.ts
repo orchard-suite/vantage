@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agent } from '../packages/hub/src/mcp/testing.ts';
 import { setTimeZone, timeZone } from '../packages/hub/src/day.ts';
-import { ANSWER_KEPT, answerOf, attachedIn, CALLS_FILE, callText, EVAL_DIR, EVAL_HUB_PORT_FILE, FILES_DIR, REPLY_FILE, seeded, seededCases, seedOf, serveRun, toolCallOf } from './eval-hub.ts';
+import { ANSWER_KEPT, answerOf, attachedIn, CALLS_FILE, callText, EVAL_DIR, EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, FILES_DIR, type HubLink, LOST_PATH, PID_HEADER, REPLY_FILE, seeded, seededCases, seedOf, serveRun, toolCallOf } from './eval-hub.ts';
 import { freePort } from './eval-gate.ts';
 
 /** Every case folder: one that holds a prompt or a case file. */
@@ -101,6 +101,39 @@ describe('eval hub', () => {
       await t.ctx.db.close();
     }
   });
+
+  test("each run's hub is a process of its own: it ends with its run, and one that falls over is named as lost, never the eval hub's end", async () => {
+    const port = freePort();
+    const at = `http://127.0.0.1:${port}`;
+    const hub = Bun.spawn(['bun', join(import.meta.dir, 'eval-hub.ts')], { env: { ...process.env, [EVAL_HUB_PORT_ENV]: String(port) }, stdout: 'ignore', stderr: 'ignore' });
+    const reaches = (url: string): Promise<boolean> => fetch(url).then(() => true, () => false);
+    const until = async (met: () => Promise<boolean>): Promise<void> => {
+      for (let i = 0; i < 300 && !(await met()); i++) await Bun.sleep(100);
+    };
+    const lost = async (): Promise<unknown[]> => (await (await fetch(`${at}${LOST_PATH}`)).json()) as unknown[];
+    try {
+      await until(() => reaches(at));
+      const seed = async (): Promise<{ link: HubLink; pid: number }> => {
+        const res = await fetch(`${at}/seed/brief-first`, { method: 'POST', body: '' });
+        return { link: (await res.json()) as HubLink, pid: Number(res.headers.get(PID_HEADER)) };
+      };
+      const [ended, fell] = await Promise.all([seed(), seed()]);
+      expect(ended.pid).not.toBe(fell.pid);
+      const post = (link: HubLink, path: string) => fetch(`${link.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${link.token}`, 'content-type': 'application/json' }, body: '{}' });
+      await post(ended.link, '/api/v1/runs/beat');
+      expect((await post(ended.link, '/api/v1/runs/end')).ok).toBe(true);
+      await until(async () => !(await reaches(ended.link.url)));
+      expect(await reaches(ended.link.url)).toBe(false);
+      expect(await lost()).toEqual([]);
+      process.kill(fell.pid, 'SIGKILL');
+      await until(async () => (await lost()).length > 0);
+      expect(await lost()).toEqual([{ name: 'brief-first', why: expect.stringContaining('before its run was over') }]);
+      expect(await reaches(at)).toBe(true);
+    } finally {
+      hub.kill();
+      await hub.exited;
+    }
+  }, 90_000);
 
   test("a file a call attaches is kept beside the calls by its name, and the call is kept without its bytes", () => {
     const data = Buffer.from('<h1>Shipped</h1>').toString('base64');
