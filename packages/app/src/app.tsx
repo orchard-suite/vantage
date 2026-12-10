@@ -31,6 +31,7 @@ import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
 import { isKeyCommand } from './chat/keys/keys.ts';
 import { openStream } from './lib/door.ts';
+import { useScroll } from './lib/use-scroll.ts';
 
 /** How long the app waits after a word on the reader's stream before it reads again, so a burst reads once. */
 const SETTLE_MS = 300;
@@ -83,11 +84,12 @@ class PageBoundary extends Component<{ readonly kind: string; readonly children:
 /**
  * The page at the address, its model read from the hub; while the next one
  * loads, the one shown stays. `settled` is the answer for this address
- * itself, never the page kept from the last one.
+ * itself, never the page kept from the last one. `loading` is only the wait
+ * for a page not yet drawn: a live refresh of the page shown is no load.
  */
 function usePage(href: string): { readonly fetched: Fetched | undefined; readonly settled: Fetched | undefined; readonly loading: boolean } {
   const q = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => fetchPage(href, signal), placeholderData: keepPreviousData, staleTime: 30_000, retry: false });
-  return { fetched: q.data, settled: q.isPlaceholderData ? undefined : q.data, loading: q.isPlaceholderData || q.isFetching };
+  return { fetched: q.data, settled: q.isPlaceholderData ? undefined : q.data, loading: q.isPlaceholderData || q.isPending };
 }
 
 /** Listens on the reader's own stream and reads the page and the frame again a moment after a word. */
@@ -109,34 +111,6 @@ function useLive(): void {
       events.close();
     };
   }, [client]);
-}
-
-/** Where the window was on each address, so Back lands where the reader left it. */
-function useScroll(href: string, drawn: string | undefined): void {
-  const at = useRef(new Map<string, number>());
-  const popped = useRef(false);
-  const last = useRef(href);
-  useEffect(() => {
-    const pop = (): void => {
-      popped.current = true;
-    };
-    addEventListener('popstate', pop);
-    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    return () => removeEventListener('popstate', pop);
-  }, []);
-  useEffect(() => {
-    if (last.current !== href) at.current.set(last.current, scrollY);
-    last.current = href;
-  }, [href]);
-  useEffect(() => {
-    if (drawn !== href) return;
-    const y = popped.current ? (at.current.get(href) ?? 0) : 0;
-    popped.current = false;
-    const hash = location.hash.slice(1);
-    const el = hash ? document.getElementById(decodeURIComponent(hash)) : null;
-    if (el) el.scrollIntoView();
-    else scrollTo(0, y);
-  }, [drawn, href]);
 }
 
 export function App() {
