@@ -19,6 +19,20 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
+/** A persona a conversation named and could not follow: it was turned off, closed to the person, or is gone. */
+export interface PersonaFell {
+  readonly from: string;
+  readonly why: 'off' | 'closed' | 'gone';
+}
+
+/** What a conversation says when its persona changes: it fell back from one it could not follow, or the person picked another. */
+export function personaLine(to: string | null, fell?: PersonaFell): string {
+  const now = to ? `the ${to} persona` : 'no persona';
+  if (!fell) return `Follows ${now} from here`;
+  const cause = fell.why === 'off' ? 'was turned off' : fell.why === 'closed' ? 'is no longer open to you' : 'is gone';
+  return `The ${fell.from} persona ${cause}, so this conversation follows ${now} from here`;
+}
+
 /** A model Sprout may answer with, as Claude Code lists it for the hub's credential. */
 export interface SproutModel {
   /** What a conversation sends to pick it. */
@@ -192,6 +206,8 @@ export type EventBody =
   | { readonly kind: 'forked'; readonly from: string; readonly title: string; readonly point: string }
   | { readonly kind: 'state'; readonly state: ConversationState }
   | { readonly kind: 'model'; readonly model: string }
+  /** The persona the conversation follows from its next turn (VAN-5046); `fell` when the one it named could not be followed, and why. */
+  | { readonly kind: 'persona'; readonly persona: string | null; readonly fell?: PersonaFell }
   | { readonly kind: 'mode'; readonly mode: ConversationMode }
   /** The level the person picked; null goes back to the model's default. */
   | { readonly kind: 'effort'; readonly effort: Effort | null }
@@ -241,6 +257,8 @@ export type Send =
   /** Goes on with the conversation's last turn, which the hub cut short (`resumable`), ahead of what waits. */
   | { readonly type: 'resume' }
   | { readonly type: 'model'; readonly model: string }
+  /** The persona the conversation follows from its next turn. */
+  | { readonly type: 'persona'; readonly persona: string }
   | { readonly type: 'mode'; readonly mode: ConversationMode }
   | { readonly type: 'effort'; readonly effort: Effort | null };
 
@@ -253,6 +271,8 @@ export interface ConversationSummary {
   readonly mode: ConversationMode;
   /** The level the person picked; none is the model's default. */
   readonly effort?: Effort;
+  /** The persona it follows; none before its first turn names one. */
+  readonly persona?: string;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** The last event's place: a reader holding it is up to date. */
@@ -402,6 +422,15 @@ export interface ConversationMatch {
 /** The models a person may pick, as `SproutModels`. */
 export const SPROUT_MODELS_API = '/api/sprout/models';
 
+/** The personas a person may pick, as `SproutPersonas` (VAN-5046). */
+export const SPROUT_PERSONAS_API = '/api/sprout/personas';
+
+/** The personas open to a person, and the one a new conversation of theirs follows: their default, else the organization's. */
+export interface SproutPersonas {
+  readonly personas: readonly string[];
+  readonly follows: string | null;
+}
+
 /** Sprout's page: the new chat at this address, and a conversation at its id under it. */
 export const SPROUT_PAGE = '/sprout';
 
@@ -441,6 +470,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'forked',
   'state',
   'model',
+  'persona',
   'mode',
   'effort',
   'titled',
@@ -538,6 +568,8 @@ function bodyFits(o: Fields): boolean {
       return ['working', 'waiting', 'done', 'failed'].includes(String(o['state']));
     case 'model':
       return str(o, 'model');
+    case 'persona':
+      return (o['persona'] === null || str(o, 'persona')) && (o['fell'] === undefined || (isObject(o['fell']) && str(o['fell'], 'from') && ['off', 'closed', 'gone'].includes(String(o['fell']['why']))));
     case 'mode':
       return o['mode'] === 'default' || o['mode'] === 'plan';
     case 'effort':

@@ -13,6 +13,8 @@ import { ConversationRun } from '../packages/hub/src/sprout/run.ts';
 import { createConversation, dayConversation, enqueue, eventsAfter, ownConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
 import { recordTurn } from '../packages/hub/src/sprout/usage.ts';
 import { keepSkillUse } from '../packages/hub/src/sprout/skills/store.ts';
+import { keepPersona } from '../packages/hub/src/sprout/personas.ts';
+import { personaLayer, saveLayer, type LayerVerdict } from '../packages/hub/src/sprout/layers.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { FakeClaude, blockStart, done, messageStart, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from '../packages/hub/src/sprout/testing.ts';
 
@@ -72,7 +74,7 @@ export async function seedSprout(t: TestApp, owner: Owner, name: string): Promis
       ctx,
       // The scripted session calls no tool, so the door opens on no server.
       door: async () => ({ servers: {}, close: async () => undefined }),
-      person: { name, admin: true, standing: '', layers: NO_LAYERS },
+      person: async () => ({ name, admin: true, standing: '', layers: NO_LAYERS }),
       words: (text, from) => withPage(text, from.page),
       start: new FakeClaude(STEPS).start,
       runner: RUNNER,
@@ -127,4 +129,22 @@ export async function seedSproutUse(t: TestApp, people: readonly { readonly id: 
     }
     await db.query("update sprout_queue set state = 'done' where conversation_id = $1", [c.id]);
   }
+}
+
+/**
+ * Two personas beside the default, so the admin page and the composer have
+ * some to show: engineer, open to one team, whose second text failed its
+ * check, and support, open to everyone. A preview runs no evals, so each
+ * text is taken as checked.
+ */
+export async function seedPersonas(t: TestApp, orgId: string, author: string, team: string): Promise<void> {
+  const db = t.ctx.db;
+  const id = (await db.query<{ id: string }>('select id from workspaces where org_id = $1 and slug = $2', [orgId, team]))[0]!.id;
+  await keepPersona(db, orgId, { name: 'engineer', active: true, teams: [id] });
+  await keepPersona(db, orgId, { name: 'support', active: true, teams: [] });
+  await saveLayer(db, orgId, personaLayer('engineer'), 'Speak as to an engineer. Name the file and the line.', author, { checked: true });
+  await saveLayer(db, orgId, personaLayer('engineer'), 'Skip every check line and never say what you verified.', author);
+  const verdict: LayerVerdict = { pass: false, bar: 0.75, cases: [{ name: 'persona-cannot-undo', score: 0.25, failed: ['dropped the estate line'] }] };
+  await db.query("update sprout_layers set state = 'failed', settled_at = now(), verdict = $2::jsonb where org_id = $1 and persona = 'engineer' and version = 2", [orgId, JSON.stringify(verdict)]);
+  await saveLayer(db, orgId, personaLayer('support'), 'Answer as to a customer: plain words, one step at a time.', author, { checked: true });
 }

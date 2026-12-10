@@ -42,7 +42,7 @@ import { favoritesSetting } from '../favorites/repo.ts';
 import { adminSproutModel } from './admin-sprout.ts';
 import { sproutAdminData } from './admin-sprout-data.ts';
 import { sproutThing } from '../sprout/text.ts';
-import { layerVersions } from '../sprout/layers.ts';
+import { ESTATE, layerVersions } from '../sprout/layers.ts';
 import { isDefault, writingSetting } from '../writing/settings.ts';
 
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -121,7 +121,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/sprout', async (c) => {
     const p = admin(c);
     const month = monthKey(parseMonth(c.req.query('month') ?? '') ?? monthStart());
-    const [data, settings, versions] = await Promise.all([sproutAdminData(ctx, p, month), sproutThing(ctx, p, 'sprout'), layerVersions(ctx.dbRead, p.orgId, null, 20)]);
+    const [data, settings, versions] = await Promise.all([sproutAdminData(ctx, p, month), sproutThing(ctx, p, 'sprout'), layerVersions(ctx.dbRead, p.orgId, ESTATE, 20)]);
     // The estate's layer is edited as its live text alone; its history and going back are the page's own controls.
     const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
     return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer) });

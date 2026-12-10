@@ -1220,11 +1220,12 @@ export interface IndexTarget {
     opening the hub from outside it (a bookmark, a typed address) lands
     on the picked space. Where the hub runs Sprout, the page also holds
     the person's standing instructions for their own Sprout
-    (`sprout.instructions`, at most 4,000 characters). That one is the
-    person's alone: an organization keeps no default for it
-    (`/api/v1/admin/prefs` refuses it), only the person, signed in, sets
-    or clears it (a token, which an agent may hold, is refused), and it
-    rides on no page's frame.
+    (`sprout.instructions`, at most 4,000 characters), and the persona
+    their conversations follow when they pick none (`sprout.persona`).
+    Those are the person's alone: an organization keeps no default for
+    either (`/api/v1/admin/prefs` refuses them), and only the person,
+    signed in, sets or clears them (a token, which an agent may hold, is
+    refused). The standing instructions ride on no page's frame.
   - The rail's badges: Desk counts what waits on the reader as the Desk
     queue counts it, and Floor the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
@@ -2149,11 +2150,11 @@ export interface IndexTarget {
   (a shell and files, the web, writing first, a memory of its own, meeting
   transcripts), so that asked for one it says so and offers what it can
   do. The kernel sets no tone, persona, length, or style.
-- Sprout's instructions in layers (VAN-5042 points 14 and 15,
-  `packages/hub/src/sprout/layers.ts`). Below the kernel come the
-  estate's layer, then the layer of each team workspace the person
-  belongs to, then the person's standing instructions (Preferences,
-  above). Each is told to Sprout under its own tag, with the rule that a
+- Sprout's instructions in five layers (VAN-5042 points 14 and 15,
+  VAN-5046, `packages/hub/src/sprout/layers.ts`). Below the kernel come
+  the estate's layer, then the persona the conversation follows, then
+  the layer of each team workspace the person belongs to, then the
+  person's standing instructions (Preferences, above). Each is told to Sprout under its own tag, with the rule that a
   lower layer narrows or adds within the ones above and never undoes
   them: where two disagree, the upper one holds, and none gives Sprout a
   power or a tool it lacks. The estate's layer is text at `instructions`,
@@ -2176,6 +2177,27 @@ export interface IndexTarget {
   session (`CLAUDE_CODE_DISABLE_AUTO_MEMORY`,
   `CLAUDE_CODE_DISABLE_ORG_MEMORY`): what Sprout keeps lives in the hub.
   A new hub has no layer, and Sprout runs on the kernel alone.
+- Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
+  `persona-follow.ts`). A persona is a named voice an admin keeps: its
+  text is a layer in `sprout_layers` under its name, at
+  `instructions/persona/<name>`, versioned, restored, and checked like
+  the estate's (its check runs under the estate's live layer), and a new
+  estate text is checked under each persona that is on and says
+  something. Whether it is on, and the team workspaces it is open to
+  (none is everyone), are kept beside it (`sprout_personas`), change no
+  text, and run no check; each change is in the audit log. A hub has one
+  empty persona, `default`, before any is written, and `persona` at
+  `sprout` names the organization's default. A turn follows the
+  conversation's persona, else the person's `sprout.persona` preference
+  when that persona is on and open to them, else the organization's. The
+  conversation keeps the persona its first turn followed
+  (`sprout_conversation_rows.persona`) and each turn records the persona
+  and version it ran (`sprout_turns`). A persona the conversation named
+  that is off, closed to the person, or gone falls back the same way, and
+  the conversation says so. A person picks a persona for a conversation
+  in the composer from those open to them (`/api/sprout/personas`); the
+  next turn opens a new session told of it, which reads no cache once. A
+  persona sets words only: no tool, skill, model, limit, or web list.
 - Sprout's skills (VAN-5042 point 16, `packages/hub/src/sprout/skills/`):
   the skills and commands a session may load, each called
   `<plugin>:<name>` by its one source. A marketplace plugin's are read

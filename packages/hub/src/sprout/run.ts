@@ -22,8 +22,9 @@ import { pricesOf } from '../revise/prices.ts';
 import { Inbox, userMessage } from './inbox.ts';
 import { answerTool } from './tool-asks.ts';
 import { attachmentBlocks, readKeepingPictures } from './attachments.ts';
-import { titleFrom } from './instructions.ts';
-import { TurnMeter, type Spent } from './meter.ts';
+import { titleFrom, type Person } from './instructions.ts';
+import { personaChange } from './persona-follow.ts';
+import { NO_TOKENS, spentOf, TurnMeter, type Spent } from './meter.ts';
 import type { RunDeps } from './run-deps.ts';
 import { awayAsk } from './background.ts';
 import type { Door, Held, Session } from './session.ts';
@@ -31,14 +32,13 @@ import { noteSkillUse } from './skills/uses.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
 import { joinText, TurnReader } from './translate.ts';
-import { recordTurn } from './usage.ts';
+import { keepTurn } from './usage.ts';
 import { journalSproutTurn } from './journal-turn.ts';
 import { ToolTally } from './tool-tally.ts';
 import { sessionStart, type SessionStart } from './rewind.ts';
 
 /** Text waits this long for more before it is written, so a long answer is tens of events, not thousands. */
 export const FLUSH_MS = 150;
-const NO_TOKENS: Tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 export class ConversationRun {
   private session: Session | undefined;
@@ -56,6 +56,10 @@ export class ConversationRun {
   private model: string;
   private mode: ConversationMode;
   private effort: Effort | null;
+  /** The person as the session that runs now was told of them, with the persona it follows. */
+  private person: Person | undefined;
+  /** The person picked another persona: the next turn opens a session told of it. */
+  private repersona = false;
   /** The model Claude Code named when the session started, for a conversation that named none. */
   private ran = '';
   /** The last turn, while it ended well and no other began: Claude Code's guess at the next message, which comes after the turn's end and outside its lease, is about it. */
@@ -271,8 +275,11 @@ export class ConversationRun {
   }
 
   /** A model, a level, or a mode the person picked, already written as an event, for the running session. */
-  async apply(change: { readonly model: string } | { readonly effort: Effort | null } | { readonly mode: ConversationMode }): Promise<void> {
-    if ('model' in change) {
+  async apply(change: { readonly model: string } | { readonly effort: Effort | null } | { readonly mode: ConversationMode } | { readonly persona: string }): Promise<void> {
+    if ('persona' in change) {
+      this.row = { ...this.row, persona: change.persona };
+      this.repersona = true;
+    } else if ('model' in change) {
       this.model = change.model;
       await this.session?.setModel(change.model || undefined);
     } else if ('effort' in change) {
@@ -308,7 +315,16 @@ export class ConversationRun {
   }
 
   private async open(): Promise<void> {
+    // A new persona is read by a new session, which goes on from the same transcript: the one turn that reads no cache (VAN-5046 point 8).
+    if (this.repersona) this.drop();
     if (this.session) return;
+    this.repersona = false;
+    const person = (this.person = await this.deps.person(this.row.persona));
+    const change = personaChange(this.row.persona, person.layers);
+    if (change) {
+      this.row = { ...this.row, persona: change.persona };
+      await this.write([change]);
+    }
     const door = await this.deps.door(this.held);
     const inbox = new Inbox();
     try {
@@ -320,7 +336,7 @@ export class ConversationRun {
         mode: this.mode,
         effort: this.effort ?? undefined,
         door,
-        person: this.deps.person,
+        person,
         canUseTool: this.canUseTool,
         background: this.card,
       });
@@ -377,10 +393,7 @@ export class ConversationRun {
 
   /** What the running turn has taken of its limits, on every copy that ran it. */
   private spent(): Spent {
-    const ms = (this.before?.ms ?? 0) + Math.round(performance.now() - this.startedAt);
-    const m = this.meter;
-    if (m) return { steps: m.steps, calls: this.tally.calls, costUsd: m.cost, tokens: m.tokens, ms };
-    return { steps: this.before?.steps ?? 0, calls: this.tally.calls, costUsd: this.before?.costUsd ?? 0, tokens: this.before?.tokens ?? NO_TOKENS, ms };
+    return spentOf(this.meter, this.before, this.tally.calls, (this.before?.ms ?? 0) + Math.round(performance.now() - this.startedAt));
   }
 
   /** The turn kept going past its limit: the hub stops it, and its end says why. */
@@ -488,14 +501,8 @@ export class ConversationRun {
       this.busy = false;
       return;
     }
-    await recordTurn(ctx.db, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.tally.outside, tools: this.tally.calls, toolErrors: this.tally.errors, toolNames: this.tally.byName(), waitedMs: this.waitedMs, ...(limit ? { limit } : {}) });
+    await keepTurn(ctx, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, model, outcome: end.outcome, tokens, costUsd, resumed, message, outside: this.tally.outside, tools: this.tally.calls, toolErrors: this.tally.errors, toolNames: this.tally.byName(), waitedMs: this.waitedMs, ms, ...(limit ? { limit } : {}), ...(this.person?.layers.persona ? { persona: this.person.layers.persona } : {}), ...(metered !== undefined ? { metered } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
     if (end.outcome === 'done') void journalSproutTurn(ctx, { orgId: this.row.org_id, userId: this.row.user_id, conversationId: this.id, turn: reader.turn, message });
-    ctx.metrics.sproutTurns.add(1, { outcome: end.outcome, model, resumed, outside: this.tally.outside });
-    if (limit) ctx.metrics.sproutLimited.add(1, { limit });
-    ctx.metrics.sproutTurnTime.record(ms / 1000, { outcome: end.outcome });
-    if (costUsd > 0) ctx.metrics.sproutCost.add(costUsd, { model });
-    for (const [direction, n] of [['input', tokens.input], ['output', tokens.output], ['cache_read', tokens.cacheRead], ['cache_write', tokens.cacheWrite]] as const) if (n > 0) ctx.metrics.aiTokens.add(n, { model, direction });
-    ctx.log.info('sprout.turn', { conversationId: this.id, userId: this.row.user_id, outcome: end.outcome, model, ms, costUsd, input: tokens.input, output: tokens.output, cacheRead: tokens.cacheRead, cacheWrite: tokens.cacheWrite, resumed, ...(metered !== undefined ? { meteredUsd: Number(metered.toFixed(6)) } : {}), ...(limit ? { limit } : {}), ...(end.error !== undefined ? { error: end.error } : {}) });
     this.busy = false;
   }
 

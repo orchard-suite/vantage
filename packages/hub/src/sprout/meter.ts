@@ -181,3 +181,11 @@ export class TurnMeter {
     if (this.limit) this.reachedAt = this.steps;
   }
 }
+
+export const NO_TOKENS: Tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
+/** What a turn has taken of its limits on every copy that ran it: the meter's count while one runs, else what the copies before it counted. */
+export function spentOf(meter: TurnMeter | undefined, before: Spent | undefined, calls: number, ms: number): Spent {
+  if (meter) return { steps: meter.steps, calls, costUsd: meter.cost, tokens: meter.tokens, ms };
+  return { steps: before?.steps ?? 0, calls, costUsd: before?.costUsd ?? 0, tokens: before?.tokens ?? NO_TOKENS, ms };
+}
