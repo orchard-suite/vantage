@@ -28,6 +28,7 @@ form.it-note{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 form.it-note .field{flex:1 1 220px;height:30px}
 .it-days label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}
 .it-days .field{flex:0 1 auto}
+.it-holder{display:inline-flex;align-items:center;gap:6px}
 .it-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:0;color:var(--muted);font-size:var(--fs-s)}
 .it-facts>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .it-facts b{color:var(--ink2);font-weight:var(--w-medium)}
