@@ -164,7 +164,7 @@ describe('limits on agents', () => {
     expect(JSON.stringify(claim.body)).toContain('limit an admin set');
     await t.json('/api/v1/admin/limits', { method: 'PUT', headers: me.headers, body: JSON.stringify({ people: [{ person: me.principal.userId, amount: null }], house: { amount: 3, currency: 'USD' } }) });
     expect((await reached(t.ctx.db, me.principal.orgId, { agentId: a.agentId, personId: me.principal.userId }))?.whose).toBe('house');
-    const spend = (await pageModel(t, '/admin/spend', me.headers, 'admin-spend')).view;
+    const spend = (await pageModel(t, '/admin/money', me.headers, 'admin-money')).view.spend;
     expect(spend.limits.house).toEqual({ used: '$6.00 of $3.00 this month, reached', over: true, amount: 3, currency: 'USD' });
     const text = (await t.json('/api/v1/budgets', { headers: me.headers })).body['text'] as string;
     expect(text).toContain('- house: 3 USD a month');

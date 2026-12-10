@@ -134,7 +134,7 @@ describe('revise from comments', () => {
     const usage = await t.json('/api/v1/admin/ai-usage', { headers: admin.headers });
     expect(usage.body['people']).toMatchObject([{ name: 'author', revisions: 1, accepted: 1, input: 100, output: 20, cacheRead: 30, cacheWrite: 5, total: 155, models: [{ model: 'claude-test', total: 155 }] }]);
     expect((usage.body['people'] as { cost: number }[])[0]!.cost).toBeCloseTo(0.002093, 5);
-    const row = (await pageModel(t, '/admin/revisions', admin.headers, 'admin-revisions')).view.use!.rows[0]!;
+    const row = (await pageModel(t, '/admin/money', admin.headers, 'admin-money')).view.use.use!.rows[0]!;
     expect(row.name).toBe('author');
     expect(row.what).toStartWith('1 revision, 1 accepted, 0 diagrams drawn');
     expect(row.models).toEqual([{ model: 'claude-test', kind: 'revise', total: '$0.002' }]);

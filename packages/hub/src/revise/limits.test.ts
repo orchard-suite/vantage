@@ -200,7 +200,7 @@ describe('limits', () => {
     await spent(t, [{ user: author.principal.userId, at: new Date(), input: 1200, cacheRead: 300, cost: 1.5 }]);
     await t.json('/api/v1/admin/ai-limits', { method: 'PUT', headers: admin.headers, body: JSON.stringify({ dailyUsd: 5, monthlyUsd: 10, orgMonthlyUsd: 20 }) });
     await t.json(`/api/v1/admin/ai-limits/users/${author.principal.userId}`, { method: 'PUT', headers: admin.headers, body: JSON.stringify({ dailyUsd: 2.5 }) });
-    const use = (await pageModel(t, '/admin/revisions', admin.headers, 'admin-revisions')).view.use!;
+    const use = (await pageModel(t, '/admin/money', admin.headers, 'admin-money')).view.use.use!;
     expect(use.bars).toHaveLength(12);
     expect(use.bars.at(-1)).toMatchObject({ current: true, pct: 7.5, title: expect.stringContaining('$1.50, 1.5k tokens') });
     expect(use.cap).toEqual({ pct: 100, label: 'Monthly limit $20.00' });
@@ -211,7 +211,7 @@ describe('limits', () => {
     expect(use.rows[0]?.own).toEqual({ dailyUsd: 2.5, monthlyUsd: null, blocked: false });
     expect(use.others).toContainEqual({ id: admin.principal.userId, name: 'boss' });
     expect(use.csv).toStartWith('/api/v1/admin/ai-usage.csv?month=');
-    const past = (await pageModel(t, '/admin/revisions?month=2024-02', admin.headers, 'admin-revisions')).view.use!;
+    const past = (await pageModel(t, '/admin/money?month=2024-02', admin.headers, 'admin-money')).view.use.use!;
     expect(past.none).toBe('No model use in February 2024.');
     // A person with limits of their own keeps a row in a month they used nothing.
     expect(past.rows.map((r) => r.what)).toEqual(['Nothing this month']);

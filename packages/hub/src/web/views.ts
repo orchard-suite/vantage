@@ -40,6 +40,7 @@ import type { HubMapModel } from './hub-map-shape.ts';
 import type { AdminWorkspaceModel } from './admin-workspace.ts';
 import type { AdminPersonModel } from './admin-person.ts';
 import type { AdminSpendModel } from './admin-spend.ts';
+import type { MoneyModel } from './money.ts';
 import type { HealthRoomModel } from './admin-load.ts';
 import type { Writing } from '../writing/settings.ts';
 import type { AdminGovernanceModel } from './admin-governance.ts';
@@ -105,14 +106,13 @@ export type View =
   | ({ readonly kind: 'admin-people' } & AdminPeopleModel)
   | ({ readonly kind: 'admin-flows' } & AdminFlowsModel)
   | ({ readonly kind: 'admin-hub' } & AdminHubModel)
-  | ({ readonly kind: 'admin-spend' } & AdminSpendModel)
+  | { readonly kind: 'admin-money'; readonly money: MoneyModel; readonly spend: AdminSpendModel; readonly use: AdminRevisionsModel }
   | ({ readonly kind: 'admin-health' } & HealthRoomModel)
   | { readonly kind: 'admin-writing'; readonly writing: Writing; readonly custom: boolean }
   | ({ readonly kind: 'admin-workspace' } & AdminWorkspaceModel)
   | ({ readonly kind: 'admin-person' } & AdminPersonModel)
   | ({ readonly kind: 'admin-governance' } & AdminGovernanceModel)
   | ({ readonly kind: 'admin-access' } & AdminAccessModel)
-  | ({ readonly kind: 'admin-revisions' } & AdminRevisionsModel)
   | ({ readonly kind: 'admin-changes' } & ChangesModel)
   | ({ readonly kind: 'admin-sprout' } & AdminSproutModel)
   | ({ readonly kind: 'records' } & RecordsView)

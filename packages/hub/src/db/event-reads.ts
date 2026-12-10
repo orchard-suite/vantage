@@ -24,7 +24,7 @@ interface PlanNode {
 const LOG = /^item_events(_\d{6})?$/;
 const BY_ITEM_OR_POSITION = /\bitem_id\b|\bposition\b/;
 /** A filter that starts the scan at a position, or names one, reads by position however the planner walks to it. */
-const FROM_POSITION = /"?\bposition"?\s*(>|>=|=)\s*[$('\d]|\bitem_id"?\s*=/;
+const FROM_POSITION = /"?\bposition"?\s*(>|>=|=)\s*([$('\d]|COALESCE\()|\bitem_id"?\s*=/;
 
 /** Whether a scan of one piece of the log reads by item or by position. */
 function byItemOrPosition(scan: PlanNode): boolean {

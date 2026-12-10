@@ -114,6 +114,19 @@ function budgetLine(v: LoadView, kind: BudgetKind, name: string, warn: number | 
   };
 }
 
+/** One load budget with what is used of it now, for the Money room's meters. */
+export interface LoadBudgetUse {
+  readonly kind: BudgetKind;
+  readonly label: string;
+  readonly used: number | null;
+  readonly warn: number | null;
+  readonly limit: number | null;
+}
+
+export function loadBudgetUse(v: LoadView): LoadBudgetUse[] {
+  return BUDGET_KINDS.flatMap((kind) => Object.entries(v.budgets[kind]).map(([name, b]) => ({ kind, label: name === EVERY ? 'Every one' : name, used: usedNow(v, kind, name), warn: b.warn ?? null, limit: b.limit ?? null })));
+}
+
 /** Names a new budget could hold: callers and sources seen in the window, and workspaces. */
 function names(v: LoadView, kind: BudgetKind): string[] {
   if (kind === 'items') return (v.census?.spaces ?? []).map((s) => s.slug);

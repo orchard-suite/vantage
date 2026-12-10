@@ -17,7 +17,7 @@ describe('settings', () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
-    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin/people', '/admin/workspaces', '/admin/access', '/admin/governance', '/admin/revisions', '/admin/spend', '/admin/flows', '/admin/settings']) {
+    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin/people', '/admin/workspaces', '/admin/access', '/admin/governance', '/admin/money', '/admin/flows', '/admin/settings']) {
       const r = await page(t, path, { ...me.headers, [PAGE_HEADER]: '1' });
       expect(r.status, path).toBe(200);
       if (r.html.startsWith('{')) {
@@ -28,7 +28,7 @@ describe('settings', () => {
       }
       expect(r.html, path).toContain('<nav class="st-nav" aria-label="Settings">');
       expect(r.html, path).toContain('Spaces you own');
-      expect(r.html, path).toContain('href="/admin/spend"');
+      expect(r.html, path).toContain('href="/admin/money"');
     }
   });
 
@@ -36,7 +36,7 @@ describe('settings', () => {
     const t = await testApp();
     await t.bearer('ada', { admin: true });
     const me = await t.bearer('sam');
-    expect((await page(t, '/admin/spend', me.headers)).status).toBe(403);
+    expect((await page(t, '/admin/money', me.headers)).status).toBe(403);
     expect((await page(t, '/hub', me.headers)).status).toBe(403);
     expect((await page(t, '/admin', me.headers)).status).toBe(403);
   });
@@ -81,7 +81,7 @@ describe('settings', () => {
     await t.json(`/api/v1/items/${item.key}/hold`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k2' }, body: JSON.stringify({ claim: 60 }) });
     await t.json(`/api/v1/items/${item.key}/release`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k3' }, body: JSON.stringify({ run: { summary: 'Done.', proof: [], cost: { amount: 2.5, currency: 'USD' } } }) });
     await putBudget(t.ctx.db, me.principal.orgId, { subject: { agent: agent.id }, measure: 'money', amount: 20, currency: 'USD', span: 'month', setBy: me.principal.userId });
-    const spend = (await pageModel(t, '/admin/spend', me.headers, 'admin-spend')).view;
+    const spend = (await pageModel(t, '/admin/money', me.headers, 'admin-money')).view.spend;
     expect(spend.byAgent[0]).toMatchObject({ name: 'beacon on laptop', spent: '$2.50', budgets: [{ text: 'Budget 20 USD this month, and 2.50 USD is used', reached: false }] });
     expect(spend.bySpace.map((l) => [l.name, l.spent])).toEqual([['Beacon', '$2.50']]);
   });

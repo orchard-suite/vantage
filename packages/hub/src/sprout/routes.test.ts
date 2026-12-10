@@ -420,11 +420,11 @@ describe("Sprout's routes", () => {
   test("a hub that runs Sprout alone shows its use on Model use, with how long it keeps conversations; revisions stay off", async () => {
     const h = await hub();
     await h.call(ANA, '/api/sprout/retention', 'PUT', { days: 30 });
-    const view = (await pageModel({ app: h.app }, '/admin/revisions', ANA, 'admin-revisions')).view;
+    const view = (await pageModel({ app: h.app }, '/admin/money', ANA, 'admin-money')).view.use;
     expect(view.intro).toStartWith('Anyone may talk to Sprout.');
     expect(view.use?.keep?.days).toBe(30);
     const off = await hub({});
-    expect((await pageModel({ app: off.app }, '/admin/revisions', ANA, 'admin-revisions')).view.use).toBeUndefined();
+    expect((await pageModel({ app: off.app }, '/admin/money', ANA, 'admin-money')).view.use.use).toBeUndefined();
     await off.t.ctx.db.close();
     await h.t.ctx.db.close();
   });

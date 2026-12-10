@@ -4370,7 +4370,7 @@ person's default a day (`daily_usd`) and a month (`monthly_usd`), and the
 organization's a month (`org_monthly_usd`). With an organization limit,
 the monthly default is set and below it. They hold for Sprout,
 revisions, drawings, and small asks together; a person's own limits are
-on the Model use page. `keep_days` is how long a conversation untouched
+set in the Money room's Model use. `keep_days` is how long a conversation untouched
 is kept before it is deleted, with its history (90 unless set). Leave
 either out and it stays as it is. Every change to this text goes in the
 audit log with what it was before.

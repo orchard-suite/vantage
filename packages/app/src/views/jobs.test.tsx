@@ -211,7 +211,7 @@ test('the Settings nav lights the page, lists its sections under it, and the spa
 });
 
 test("an admin room carries the Hub's rooms under a way back to the Control room", () => {
-  const nav: SettingsNavModel = { on: { admin: 'spend' }, sections: [], spaces: [{ slug: 'harbor', name: 'Harbor' }], more: 0, wide: true };
+  const nav: SettingsNavModel = { on: { admin: 'money' }, sections: [], spaces: [{ slug: 'harbor', name: 'Harbor' }], more: 0, wide: true };
   const c = drawIn(
     <SettingsShell nav={nav}>
       <p>body</p>
@@ -219,6 +219,6 @@ test("an admin room carries the Hub's rooms under a way back to the Control room
   ).container;
   expect(c.querySelector('.st-back')?.getAttribute('href')).toBe('/hub');
   expect(texts(c, '.st-sg')).toEqual(['Rooms']);
-  expect(c.querySelector('.st-nv[aria-current=page]')?.getAttribute('href')).toBe('/admin/spend');
+  expect(c.querySelector('.st-nv[aria-current=page]')?.getAttribute('href')).toBe('/admin/money');
   expect(c.querySelector('a[href="/settings/spaces/harbor"]')).toBeNull();
 });

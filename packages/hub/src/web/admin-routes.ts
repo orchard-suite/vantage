@@ -1,8 +1,8 @@
 /**
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a room the Control room's boxes open (hub-map.ts): People and one person,
- * Workspaces (or a search) and one workspace, Access, Governance, Writing, Model
- * use, Agent spend, Jobs, Sprout, Sprout's tools, Health, Connectors and publications, Changes, and Hub
+ * Workspaces (or a search) and one workspace, Access, Governance, Writing,
+ * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and publications, Changes, and Hub
  * settings. Each answers its model for the app to draw.
  */
 import { Hono, type Context } from 'hono';
@@ -18,10 +18,12 @@ import { adminFootprint, adminRevisions, adminWorkspaceDetail, findDiagrams, typ
 import { adminFlowsModel, adminHubModel, adminPeopleModel, adminWorkspacesModel } from './admin.ts';
 import { HUB } from './hub-routes.ts';
 import { adminSpendModel } from './admin-spend.ts';
+import { moneyFacts } from './money-data.ts';
+import { moneyModel } from './money.ts';
 import { spendView } from './admin-spend-data.ts';
 import { adminJobsPage } from './jobs.ts';
 import { sendAdmin } from './settings-send.ts';
-import { adminLoadModel } from './admin-load.ts';
+import { adminLoadModel, loadBudgetUse } from './admin-load.ts';
 import { healthFacts } from './health-data.ts';
 import { healthModel } from './health.ts';
 import { loadView, windowOf } from '../load/view.ts';
@@ -101,12 +103,34 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...adminHubModel(footprint, ctx.config, favorites) });
   });
 
-  app.get('/spend', async (c) => {
+  app.get('/money', async (c) => {
     const p = admin(c);
     const range = c.req.query('months') === '12' ? 12 : 6;
-    const spend = await spendView(ctx.dbRead, p.orgId, range, parseMonth(c.req.query('month') ?? ''));
-    return sendAdmin(ctx, c, p, 'spend', 'Agent spend', { kind: 'admin-spend', ...adminSpendModel(spend, range) });
+    const now = monthStart();
+    const picked = parseMonth(c.req.query('month') ?? '');
+    const month = picked && picked <= now ? picked : now;
+    const footprint = await adminFootprint(ctx.dbRead, p.orgId);
+    const [spend, facts, load, revisions] = await Promise.all([
+      spendView(ctx.dbRead, p.orgId, range, month),
+      moneyFacts(ctx, ctx.config, p, month),
+      loadView(ctx, p.orgId, windowOf(undefined)),
+      ctx.ai || sproutConfigured(ctx.config) ? adminRevisions(ctx.db, ctx.config, p.orgId, monthKey(month), footprint.people) : Promise.resolve(undefined),
+    ]);
+    return sendAdmin(ctx, c, p, 'money', 'Money', { kind: 'admin-money', money: moneyModel(facts, spend, loadBudgetUse(load), ctx.config.TIME_ZONE), spend: adminSpendModel(spend, range), use: adminRevisionsModel(revisions) });
   });
+
+  // Agent spend and Model use became the Money room; their old addresses still open it, at their part.
+  const toMoney = (c: Context<HubEnv>, part: string): Response => {
+    admin(c);
+    const q = new URLSearchParams();
+    for (const k of ['month', 'months']) {
+      const v = c.req.query(k);
+      if (v) q.set(k, v);
+    }
+    return c.redirect(`/admin/money${q.size ? `?${q}` : ''}#${part}`, 301);
+  };
+  app.get('/spend', (c) => toMoney(c, 'spend'));
+  app.get('/revisions', (c) => toMoney(c, 'mu'));
 
   app.get('/health', async (c) => {
     const p = admin(c);
@@ -191,12 +215,6 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     return sendAdmin(ctx, c, p, 'access', 'Access', { kind: 'admin-access', ...adminAccessModel(a, reach, p.userId) });
   });
 
-  app.get('/revisions', async (c) => {
-    const p = admin(c);
-    const footprint = await adminFootprint(ctx.dbRead, p.orgId);
-    const revisions = ctx.ai || sproutConfigured(ctx.config) ? await adminRevisions(ctx.db, ctx.config, p.orgId, c.req.query('month'), footprint.people) : undefined;
-    return sendAdmin(ctx, c, p, 'revisions', 'Model use', { kind: 'admin-revisions', ...adminRevisionsModel(revisions) });
-  });
 
   app.get('/changes', async (c) => {
     const p = admin(c);

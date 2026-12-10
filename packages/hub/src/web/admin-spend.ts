@@ -1,5 +1,5 @@
 /**
- * Agent spend at /admin/spend, as a model the app draws: what agent runs
+ * Agent spend, in the Money room at /admin/money, as a model the app draws: what agent runs
  * cost, month by month, then one month by agent, by space, and by person,
  * from the costs runs report (admin-spend-data.ts), with each agent's
  * budgets and what is used of them, and the limits an admin keeps: the

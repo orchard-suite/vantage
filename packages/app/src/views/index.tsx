@@ -39,7 +39,7 @@ import { SpaceSettingsView } from './space-settings.tsx';
 import { AdminFlows, AdminHub, AdminPeople, AdminWorkspaces } from './admin-console.tsx';
 import { HubView } from './hub.tsx';
 import { AdminPerson, AdminWorkspace } from './admin-detail.tsx';
-import { AdminRevisions, AdminSpend } from './admin-spend.tsx';
+import { AdminMoney } from './admin-money.tsx';
 import { AdminChanges } from './admin-changes.tsx';
 import { AdminSprout } from './admin-sprout.tsx';
 import { SproutRecords } from './sprout-records.tsx';
@@ -108,14 +108,13 @@ const VIEWS: Views = {
   'admin-people': AdminPeople,
   'admin-flows': AdminFlows,
   'admin-hub': AdminHub,
-  'admin-spend': AdminSpend,
+  'admin-money': AdminMoney,
   'admin-health': AdminHealth,
   'admin-writing': AdminWriting,
   'admin-workspace': AdminWorkspace,
   'admin-person': AdminPerson,
   'admin-governance': AdminGovernance,
   'admin-access': AdminAccess,
-  'admin-revisions': AdminRevisions,
   'admin-changes': AdminChanges,
   'admin-sprout': AdminSprout,
   'sprout-records': SproutRecords,

@@ -63,7 +63,7 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       status: `${n(last?.agents ?? 0)} acts today`,
       lead: `${plural(f.agents, 'agent')} may act on this hub. Today they made ${n(last?.agents ?? 0)} acts on work.`,
       lines: [],
-      rooms: [ROOMS.spend],
+      rooms: [ROOMS.money],
     },
     {
       id: 'people',
@@ -224,7 +224,7 @@ function goesOut(f: HubFacts): MapBox[] {
       status: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} this month` : 'off',
       lead: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} talked with Sprout this month.` : 'Sprout needs a model credential on this hub.',
       lines: [],
-      rooms: [ROOMS.sprout, ROOMS.tools, ROOMS.revisions],
+      rooms: [ROOMS.sprout, ROOMS.tools, ROOMS.money],
     },
   ];
 }
@@ -281,10 +281,10 @@ function runsIt(f: HubFacts): MapBox[] {
       small: 'Agent caps, outcome budgets, and job budgets',
       tone: f.budgets.unpriced ? 'warn' : f.budgets.set ? 'ok' : 'idle',
       status: f.budgets.unpriced ? `${plural(f.budgets.unpriced, 'piece', 'pieces')} of agent work with no cost` : 'All agent work has a cost',
-      ...(f.budgets.unpriced ? { issue: { link: plural(f.budgets.unpriced, 'piece', 'pieces'), rest: ' of agent work ended this month without a cost', detail: 'A budget cannot hold what is not priced.', act: ROOMS.spend, result: 'Each agent that sent no cost shows its work this month' } } : {}),
+      ...(f.budgets.unpriced ? { issue: { link: plural(f.budgets.unpriced, 'piece', 'pieces'), rest: ' of agent work ended this month without a cost', detail: 'A budget cannot hold what is not priced.', act: ROOMS.money, result: 'Each agent that sent no cost shows its work this month' } } : {}),
       lead: `${f.budgets.set ? plural(f.budgets.set, 'budget') : 'No budget'} ${f.budgets.set === 1 ? 'is' : 'are'} set.`,
       lines: [],
-      rooms: [ROOMS.spend, ROOMS.revisions],
+      rooms: [ROOMS.money],
     },
   ];
 }

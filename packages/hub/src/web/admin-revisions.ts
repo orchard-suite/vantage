@@ -1,5 +1,5 @@
 /**
- * Model use at /admin/revisions, as a model the app draws: the
+ * Model use, in the Money room at /admin/money, as a model the app draws: the
  * organization's money month by month against its monthly limit, each
  * person's use in the month picked (split by model and by kind, revisions
  * from comments, diagrams drawn from words, or Sprout's turns, with cached
@@ -104,7 +104,7 @@ export function adminRevisionsModel(r: RevisionsModel | undefined, now = Date.no
   const intro = introOf(r);
   if (!r) return { intro };
   const month = parseMonth(r.month)!;
-  const link = (d: Date): string => `/admin/revisions?month=${monthKey(d)}`;
+  const link = (d: Date): string => `/admin/money?month=${monthKey(d)}#mu`;
   const next = addMonths(month, 1);
   const picked = r.months.find((m) => m.month === r.month);
   const total = picked?.cost ?? 0;

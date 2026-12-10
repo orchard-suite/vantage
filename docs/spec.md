@@ -1403,7 +1403,19 @@ export interface IndexTarget {
     people reads the same log and offers the same Undo.
   - Hub settings (`/admin/settings`): the organization's pins and the
     deployment's rules.
-  - Agent spend (`/admin/spend`): what agent runs cost as each run
+  - Money (`/admin/money`, VAN-5048): one total for the month, in US
+    dollars, across agent runs, job runs (the catalog's meter), Sprout's
+    turns, and the hub model's other use, each with its share and a link
+    to where it is read. Every budget the hub keeps shows as a meter of
+    what is used of it now, by the system that keeps it: the model's
+    monthly limits (the organization and each person), the house's,
+    each person's, and each agent's caps, the job cap and each install's
+    budget, load budgets, and outcome budgets. Each agent whose runs
+    ended this month with no cost shows as a defect, with how many, for
+    whom, and the item it worked last, because a budget cannot hold what
+    is not priced. Agent spend and Model use follow in the same room;
+    `/admin/spend` and `/admin/revisions` open it at their part.
+  - Agent spend, in Money: what agent runs cost as each run
     reported it, by month for 6 or 12 months, then one month by agent,
     by space, and by person; runs that report no cost are counted apart.
     Each agent with budgets (VAN-3054) shows them with what is used now.
@@ -1447,7 +1459,8 @@ export interface IndexTarget {
     settings. Both read the functions the gate and the sign-in use;
     findings count in `vantage.governance.findings` by kind. Agents read
     the same at `governance` (admins only).
-  - Model use (`/admin/revisions`).
+  - Model use, in Money: the hub model's money by month against its
+    limits, each person's use, and the limits.
 - A team space's settings carry its Authority: the ruling policy
   that applies, each field with the layer it comes from, who rules its
   records now, who reads and authors it, and, for its owner or an admin
