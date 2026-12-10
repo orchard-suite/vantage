@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.104.0](https://github.com/orchard-suite/vantage/compare/v5.103.1...v5.104.0) (2026-12-10)
+
+### Features
+
+* **vantage:** every page wears survey ([d98d314](https://github.com/orchard-suite/vantage/commit/d98d314822411d1a6551465b2b11a407db3af306))
+* **vantage:** the inbox holds only asks ([a6b54d9](https://github.com/orchard-suite/vantage/commit/a6b54d9f19e15b33200dd973b60fe6d606799e69))
+* **vantage:** home is today ([4db3b61](https://github.com/orchard-suite/vantage/commit/4db3b61f1004db65d6f50dd18f7ca82405a04526))
+* **vantage:** my work shows what is coming ([7d12c56](https://github.com/orchard-suite/vantage/commit/7d12c56a5588397af866af4fe3842e89bde11fb4))
+* **vantage:** the rail holds the seven places ([31f9958](https://github.com/orchard-suite/vantage/commit/31f99589959257e6b7f131d32c194baa1a1fbcf4))
+* **vantage:** a space opens on its overview ([eb6adc5](https://github.com/orchard-suite/vantage/commit/eb6adc519af43984992c6667cfbd8f11bd944cc4))
+* **vantage:** work filters by chips and saves views ([f92e403](https://github.com/orchard-suite/vantage/commit/f92e403d62335fba4421fc5338bdc285898c57d7))
+* **vantage:** the item page leads with its forecast ([122475f](https://github.com/orchard-suite/vantage/commit/122475ff5233dd9de9097a734c98b84d8aaf358e))
+* **vantage:** agents shows the day as a timeline ([2f0bb88](https://github.com/orchard-suite/vantage/commit/2f0bb881ba4824a69f31680e4a6397ddbbdad212))
+* **vantage:** library lists today and records ([bb4fef1](https://github.com/orchard-suite/vantage/commit/bb4fef1a37b39fe0e9119408e469107caadbc920))
+* **vantage:** palette asks, finds, filters, goes ([c331869](https://github.com/orchard-suite/vantage/commit/c331869642da5e2fb75dc0bf706242a77d54fb07))
+* **vantage:** settings start where you live ([d8837b8](https://github.com/orchard-suite/vantage/commit/d8837b89f46fc8ee1b13b068d4b4373a37e2bb04))
+
+### Bug Fixes
+
+* **vantage:** a grip drag never selects text ([f27de7c](https://github.com/orchard-suite/vantage/commit/f27de7c552730e621eaab7cac7cb1a724e95571f))
+
 ## [5.103.1](https://github.com/orchard-suite/vantage/compare/v5.103.0...v5.103.1) (2026-12-10)
 
 ### Bug Fixes
