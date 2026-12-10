@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/markdown-clipboard.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code apps/web/src/markdown-clipboard.ts@1dec48e1f21b92f3c1c4684824a6e67faef0f78d
 /** A paste that brings links with it: the plain text, with each link written back as Markdown. */
 import { autolinksBare, escapeProse, markdownAnchor } from "./clipboard-serialize.ts";
 

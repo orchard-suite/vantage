@@ -17,7 +17,7 @@ import { createRateLimiter } from '../ratelimit.ts';
 import { setOrgSetting } from '../org-settings.ts';
 import { DEFAULT_RETENTION_DAYS, RETENTION_KEY, retentionDays } from './retention.ts';
 import { usd } from '../revise/prices.ts';
-import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, type ConversationEvent, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, EFFORTS, MESSAGE_MAX_CHARS, trimMessageText, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, SPROUT_PERSONAS_API, SPROUT_SEARCH_API, STREAM_EVENT, PAGE_ACTS, PAGE_LIMITS, type ConversationEvent, type ConversationSummary, type About, type Effort, type PageRef, type Send, type SproutAttachment, type SproutModels, type SproutPersonas } from './contract.ts';
 import { forgetAttachments, holdsAttachments, keepAttachment, readAttachment } from './attachments.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { sendPage, type PageModel } from '../web/app-page.ts';
@@ -36,6 +36,8 @@ import { claudeModels, keptModels, type ListModels } from './models.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, waitingAsk, type Owner } from './store.ts';
 import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireAdmin } from '../authz.ts';
+import { openPersonas } from './persona-follow.ts';
+import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
 import { putSecret } from '../secrets.ts';
@@ -72,6 +74,7 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('resume') }),
   z.object({ type: z.literal('rewind'), message: z.string().min(1).max(100) }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
+  z.object({ type: z.literal('persona'), persona: z.string().regex(PERSONA_NAME) }),
   z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
   z.object({ type: z.literal('effort'), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).nullable() }),
 ]) satisfies z.ZodType<Send>;
@@ -122,6 +125,12 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     owner(c);
     const { models: list, reach } = await models(c.req.query('fresh') === '1');
     return c.json({ models: list, default: defaultModel(ctx), reach } satisfies SproutModels);
+  });
+
+  app.get(SPROUT_PERSONAS_API, async (c) => {
+    owner(c);
+    const { names, follows } = await openPersonas(ctx, c.get('principal')!);
+    return c.json({ personas: names, follows } satisfies SproutPersonas);
   });
 
   app.get(SPROUT_SEARCH_API, async (c) => c.json({ matches: await searchConversations(ctx.db, owner(c), (c.req.query('q') ?? '').slice(0, 200)) }));
@@ -326,6 +335,14 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         await append(ctx.db, row.id, [{ kind: 'model', model: s.model }]);
         await engine.control(row.id, { kind: 'model', model: s.model });
         return c.json({ ok: true });
+      case 'persona': {
+        if (!(await openPersonas(ctx, c.get('principal')!)).names.includes(s.persona)) throw new HttpError(400, `${s.persona} is not a persona open to you`);
+        if (row.persona !== s.persona) {
+          await append(ctx.db, row.id, [{ kind: 'persona', persona: s.persona }]);
+          await engine.control(row.id, { kind: 'persona', persona: s.persona });
+        }
+        return c.json({ ok: true });
+      }
       case 'mode':
         await append(ctx.db, row.id, [{ kind: 'mode', mode: s.mode }]);
         await engine.control(row.id, { kind: 'mode', mode: s.mode });

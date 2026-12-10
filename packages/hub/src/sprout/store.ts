@@ -32,6 +32,8 @@ export interface ConversationRow {
   readonly model: string;
   readonly mode: ConversationMode;
   readonly effort: Effort | null;
+  /** The persona it follows; none before its first turn names one. */
+  readonly persona: string | null;
   readonly session_id: string | null;
   /** The copy of the hub that runs it now, and until when, if any does. */
   readonly runner: string | null;
@@ -78,7 +80,7 @@ export function summaryOf(r: ConversationRow): ConversationSummary {
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
 }
 
 export interface Owner {
@@ -138,6 +140,7 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
     if (b.kind === 'state') last.set('state', b.state);
     else if (b.kind === 'titled') last.set('title', b.title);
     else if (b.kind === 'model') last.set('model', b.model);
+    else if (b.kind === 'persona') last.set('persona', b.persona);
     else if (b.kind === 'mode') last.set('mode', b.mode);
     else if (b.kind === 'effort') last.set('effort', b.effort);
   }

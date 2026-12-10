@@ -12,7 +12,8 @@ import { orgLimits, type OrgLimits } from '../revise/limits.ts';
 import { retentionDays } from '../sprout/retention.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { LACKS } from '../sprout/instructions.ts';
-import { layerVersions, type LayerState } from '../sprout/layers.ts';
+import { checkSaid, ESTATE, layerVersions, personaLayer, type LayerRow, type LayerState } from '../sprout/layers.ts';
+import { personas as personaRows } from '../sprout/personas.ts';
 import { marketplaceSync, sproutSettings, type MarketplaceSync, type WebSettings } from '../sprout/settings.ts';
 import { liveSkills, skillUses } from '../sprout/skills/store.ts';
 import { webRoute } from '../sprout/web.ts';
@@ -22,6 +23,27 @@ import { measureCounts, NO_COUNTS, sixMeasures, type Measure } from '../sprout/m
 import { monthStart } from '../day.ts';
 
 const DAY_MS = 86_400_000;
+
+/** One version of a layer, and what its check said. */
+export interface LayerVersion {
+  readonly version: number;
+  readonly state: LayerState;
+  readonly at: Date;
+  readonly by: string | null;
+  readonly said: string;
+  readonly text: string;
+}
+
+/** A persona as the admin page keeps it (VAN-5046 point 4). */
+export interface PersonaAdmin {
+  readonly name: string;
+  readonly on: boolean;
+  /** The team workspaces it is open to, by slug; none is everyone. */
+  readonly teams: readonly string[];
+  readonly versions: readonly LayerVersion[];
+}
+
+const versionOf = (l: LayerRow): LayerVersion => ({ version: l.version, state: l.state, at: l.created_at, by: l.author, said: checkSaid(l.verdict), text: l.text });
 
 /** One line of a split: who or what, its turns, tokens, and money. */
 export interface UseLine {
@@ -37,7 +59,7 @@ export interface SproutAdminData {
   readonly lacks: readonly string[];
   readonly web: WebSettings & { readonly refused?: string };
   readonly layers: {
-    readonly estate: readonly { readonly version: number; readonly state: LayerState; readonly at: Date; readonly by: string | null }[];
+    readonly estate: readonly LayerVersion[];
     readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly version: number; readonly at: Date }[];
   };
   readonly skills: {
@@ -48,6 +70,8 @@ export interface SproutAdminData {
     readonly rows: readonly { readonly name: string; readonly origin: string; readonly version: number; readonly uses: number; readonly refused: string | null; readonly scripts: number }[];
   };
   readonly tools: { readonly personalOn: number; readonly personal: number; readonly installs: number };
+  /** Every persona, the organization's default, and the team workspaces a persona may be open to. */
+  readonly personas: { readonly rows: readonly PersonaAdmin[]; readonly default: string; readonly teams: readonly { readonly slug: string; readonly name: string }[] };
   readonly limits: OrgLimits;
   readonly keepDays: number;
   readonly records: Records;
@@ -104,7 +128,7 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
   const [settings, sync, estate, wsLayers, skills, uses, limits, keepDays, tools, installs, counts, records, readers] = await Promise.all([
     sproutSettings(db, p.orgId),
     marketplaceSync(db, p.orgId),
-    layerVersions(db, p.orgId, null, 20),
+    layerVersions(db, p.orgId, ESTATE, 20),
     db.query<{ slug: string; name: string; version: number; at: Date }>("select w.slug, w.name, l.version, l.created_at as at from sprout_layers l join workspaces w on w.id = l.workspace_id where l.org_id = $1 and l.state = 'live' order by w.name", [p.orgId]),
     liveSkills(db, p.orgId),
     skillUses(db, p.orgId, since),
@@ -116,6 +140,9 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     recordsSettings(db, p.orgId),
     db.query<{ n: number }>("select count(*)::int as n from person_prefs pp join users u on u.id = pp.user_id where u.org_id = $1 and u.disabled_at is null and pp.name = 'sprout.desk-read' and pp.value = 'true'::jsonb", [p.orgId]),
   ]);
+  const [orgTeams, personaList] = await Promise.all([db.query<{ id: string; slug: string; name: string }>("select id, slug, name from workspaces where org_id = $1 and kind = 'team' and disabled_at is null order by name", [p.orgId]), personaRows(db, p.orgId)]);
+  const slugOf = new Map(orgTeams.map((w) => [w.id, w.slug]));
+  const personas = await Promise.all(personaList.map(async (r) => ({ name: r.name, on: r.active, teams: r.teams.map((id) => slugOf.get(id) ?? id), versions: (await layerVersions(db, p.orgId, personaLayer(r.name), 20)).map(versionOf) })));
   const teams = settings.workspaces.size ? await db.query<{ slug: string }>('select slug from workspaces where id = any($1::text[]) order by slug', [[...settings.workspaces]]) : [];
   const [days, months, byPerson, byWorkspace, byModel, bySkill, health] = await Promise.all([
     db.query<{ day: string; turns: number; usd: string }>(
@@ -156,7 +183,8 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     credential: { configured: sproutConfigured(ctx.config), kind: ctx.config.AI_KEY_KIND, route: ctx.config.AI_BASE_URL ? new URL(ctx.config.AI_BASE_URL).host : 'api.anthropic.com', model: ctx.config.AI_MODEL ?? '' },
     lacks: LACKS.filter((l) => !(settings.web.on && !route && /web/.test(l))),
     web: { ...settings.web, ...(route ? { refused: route } : {}) },
-    layers: { estate: estate.map((l) => ({ version: l.version, state: l.state, at: l.created_at, by: l.author })), workspaces: wsLayers },
+    layers: { estate: estate.map(versionOf), workspaces: wsLayers },
+    personas: { rows: personas, default: settings.persona, teams: orgTeams.map(({ slug, name }) => ({ slug, name })) },
     skills: {
       ...(settings.marketplace ? { marketplace: settings.marketplace.repository } : {}),
       ...(sync ? { sync } : {}),

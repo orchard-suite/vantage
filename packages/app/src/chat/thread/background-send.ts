@@ -22,6 +22,8 @@ export interface BackgroundStart {
   readonly model: string;
   readonly mode: ConversationMode;
   readonly effort: Effort | undefined;
+  /** The persona it follows; empty leaves it to the person's default. */
+  readonly persona: string;
 }
 
 /** Starts the conversation and sends its first message; answers the new conversation. */
@@ -29,6 +31,7 @@ export async function startInBackground(api: BackgroundStartApi, start: Backgrou
   const made = await api.start(start.model || undefined);
   if (start.mode !== 'default') await api.send(made.id, { type: 'mode', mode: start.mode });
   if (start.effort !== undefined) await api.send(made.id, { type: 'effort', effort: start.effort });
+  if (start.persona) await api.send(made.id, { type: 'persona', persona: start.persona });
   const attachments = await Promise.all(start.files.map((f) => api.attach(made.id, f.file)));
   await api.send(made.id, { type: 'send', text: start.text, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(attachments.length ? { attachments } : {}) });
   return made;

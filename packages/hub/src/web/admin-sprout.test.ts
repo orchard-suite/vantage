@@ -115,4 +115,22 @@ describe("Sprout's admin page", () => {
     expect((await t.app.request('/api/sprout/records?why=Audit', { headers: admin.headers })).status).toBe(403);
     expect((await t.app.request('/api/sprout/records?why=Audit', { headers: bob.headers })).status).toBe(200);
   });
+  test("keeps the personas: each one's state, teams, live version, and every version, changed by the writes its buttons send", async () => {
+    const view = async () => (await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view;
+    const write = async (address: string, text: string) => JSON.stringify((await t.json('/api/v1/text/write', { method: 'POST', headers: admin.headers, body: JSON.stringify({ writes: [{ address, text }] }) })).body);
+    expect((await view()).personas.rows).toMatchObject([{ name: 'default', on: true, open: 'everyone', live: 'No text yet', isDefault: true, history: [] }]);
+    // Add, then open it to one team: the header the page writes keeps the text.
+    expect(await write('instructions/persona/engineer', '')).toContain('saved');
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: admin.headers, body: JSON.stringify({ name: 'Harbor' }) });
+    const team = (await view()).personas.teams.find((w) => w.name === 'Harbor');
+    expect(team).toBeDefined();
+    expect(await write('instructions/persona/engineer', `---\non: true\nteams: [${team!.slug}]\n---\n`)).toContain('saved');
+    const engineer = (await view()).personas.rows.find((r) => r.name === 'engineer');
+    expect(engineer).toMatchObject({ on: true, teams: [team!.slug], open: team!.name, isDefault: false, text: { address: 'instructions/persona/engineer' } });
+    // Make it the default through the settings text.
+    const m = await view();
+    expect(await write('sprout', m.settings.text.replace(/^persona: .*$/m, 'persona: engineer'))).toContain('saved');
+    expect((await view()).personas.rows.find((r) => r.name === 'engineer')?.isDefault).toBe(true);
+    expect(await write('sprout', (await view()).settings.text.replace(/^persona: .*$/m, 'persona: default'))).toContain('saved');
+  });
 });

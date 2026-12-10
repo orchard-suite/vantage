@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/lib/assistantTextSelection.test.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code apps/web/src/lib/assistantTextSelection.test.ts@1dec48e1f21b92f3c1c4684824a6e67faef0f78d
 import { describe, expect, it } from 'bun:test';
 import { QUOTE_CONTEXT_LENGTH, createQuoteSelector, findQuoteText, formatQuoteHref, parseQuoteHref, type QuoteSelector } from '../../../../hub/src/sprout/quotes.ts';
 import { captureQuoteSelection } from './text-selection.ts';
@@ -68,6 +68,7 @@ class SelectionNode {
   }
   matches(selector: string) {
     return selector.split(", ").some((part) => {
+      if (part.startsWith(".")) return this.attributes.class?.split(" ").includes(part.slice(1)) ?? false;
       if (!part.startsWith("[")) return part === this.tagName.toLowerCase();
       const [attribute, value] = part.slice(1, -1).split("=");
       return (
@@ -236,11 +237,14 @@ describe("captureQuoteSelection", () => {
       new SelectionNode("P").append(first, new SelectionNode("EM").append(textNode("cafe\u0301"))),
       new SelectionNode("BUTTON").append(textNode("Copy")),
       new SelectionNode("SPAN", "", { hidden: "" }).append(textNode("Hidden")),
+      new SelectionNode("H2", "", { class: "sr-only" }).append(textNode("Footnotes")),
+      new SelectionNode("DIV", "", { class: "chat-markdown-codeblock-header select-none" }).append(textNode("text")),
       new SelectionNode("PRE").append(new SelectionNode("CODE").append(code)),
     );
     expect(
       capture(source, nativeSelection([first, 0], [code, code.length], true))?.selector,
     ).toEqual(selector("Before 😀 cafe\u0301\nfirst line\r\n  second line\t🚀"));
+    expect(capture(source, nativeSelection([source, 3], [code, code.length]))?.selector.text).toBe(code.data);
   });
 });
 

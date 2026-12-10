@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/markdown-clipboard.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code apps/web/src/markdown-clipboard.ts@1dec48e1f21b92f3c1c4684824a6e67faef0f78d
 /** A table in an answer, copied as CSV, as a grid of plain text for a chat, or as HTML another app can paste. */
 import {
   codeFenceFor,

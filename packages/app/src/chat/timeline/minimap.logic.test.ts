@@ -1,4 +1,4 @@
-// upstream: t3code timeline.minimap@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.minimap@6bf0941c9a070d2fedd63d683c51b645a20ec65d
 import { withDom } from '../../testing/dom.ts';
 import { describe, expect, it, test } from 'bun:test';
 import { deriveTimelineMinimapItems, isTimelineMinimapTurnVisible, resolveTimelineMinimapCurrentIndex, resolveTimelineMinimapHitStrip, resolveTimelineMinimapIndexFromPointer, resolveTimelineMinimapMarkCount, resolveTimelineMinimapMarkIndex, resolveTimelineMinimapPreview, visibleRowRange } from './minimap.logic.ts';
@@ -18,6 +18,13 @@ describe('deriveTimelineMinimapItems', () => {
       { id: 'u1', rowIndex: 0, userText: 'First', assistantText: 'Done.' },
       { id: 'u2', rowIndex: 3, userText: 'Second', assistantText: null },
     ]);
+  });
+});
+
+describe('a blank later answer', () => {
+  it("keeps the turn's reply when a later answer is blank", () => {
+    const items = deriveTimelineMinimapItems([user('u1', 'First'), answer('a1', 'Done.'), answer('a2', '  \n')]);
+    expect(items[0]?.assistantText).toBe('Done.');
   });
 });
 

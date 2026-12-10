@@ -19,7 +19,7 @@ afterEach(() => {
 
 const TOKENS = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 const cut: Conversation = { seq: 3, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], queue: [], todos: [], tasks: [], turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'failed', tokens: TOKENS, costUsd: 0, ms: 60_000, resumable: true } }] };
-const newChat = { setMode: () => undefined, setModel: () => undefined, setEffort: () => undefined };
+const newChat = { setMode: () => undefined, setModel: () => undefined, setEffort: () => undefined, setPersona: () => undefined };
 
 function hub(answer: (what: Send) => Promise<unknown>) {
   const sent: Array<[string, Send]> = [];
@@ -49,5 +49,16 @@ describe('acts on the conversation shown', () => {
     rerender({ shown: 'c2' });
     await act(async () => settle());
     expect(sent).toEqual([['c1', { type: 'resume' }]]);
+  });
+
+  test('a persona pick goes to the conversation shown, or to the new chat before its first message', async () => {
+    const { sent, api } = hub(async () => undefined);
+    const chosen: string[] = [];
+    const { result, rerender } = renderHook(({ shown }) => useConversationActs({ shown, conversation: cut, api, newChat: { ...newChat, setPersona: (p) => void chosen.push(p) } }), { initialProps: { shown: 'c1' as string | null } });
+    await act(async () => result.current.changePersona('engineer'));
+    rerender({ shown: null });
+    await act(async () => result.current.changePersona('support'));
+    expect(sent).toEqual([['c1', { type: 'persona', persona: 'engineer' }]]);
+    expect(chosen).toEqual(['support']);
   });
 });

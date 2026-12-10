@@ -1,4 +1,4 @@
-// upstream: t3code timeline.minimap@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.minimap@6bf0941c9a070d2fedd63d683c51b645a20ec65d
 /**
  * The minimap's rules: one strip for each message the person sent, where
  * each strip sits on the rail, which strips share a mark when the rail is
@@ -45,7 +45,8 @@ function finalAssistantText(rows: readonly TimelineRow[], userRowIndex: number):
     const row = rows[index];
     if (row?.kind !== 'message') continue;
     if (row.role === 'user') break;
-    text = row.text;
+    // A later answer with no words, as when a turn wakes and says nothing, keeps the reply before it.
+    if (/\S/.test(row.text)) text = row.text;
   }
   return text;
 }

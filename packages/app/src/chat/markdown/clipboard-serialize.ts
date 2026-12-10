@@ -1,4 +1,4 @@
-// upstream: t3code markdown.clipboard@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code markdown.clipboard@1dec48e1f21b92f3c1c4684824a6e67faef0f78d
 /**
  * A rendered answer, read back as the Markdown that draws it: what a copy
  * of a selection puts on the clipboard as plain text.
@@ -17,6 +17,8 @@ function parseUrl(value: string, base?: string): URL | null {
 
 const SKIPPED_TAGS = new Set(["BUTTON", "INPUT", "SCRIPT", "STYLE", "TEMPLATE"]);
 const SKIPPED_CLASS_NAMES = ["select-none", "sr-only"];
+/** The answer's own chrome, such as a code block's label: never part of what a person copies or quotes. */
+export const MARKDOWN_CHROME_SELECTOR = SKIPPED_CLASS_NAMES.map((className) => `.${className}`).join(", ");
 export const SANITIZED_HTML_SELECTOR = [
   "button",
   "input",
@@ -24,7 +26,7 @@ export const SANITIZED_HTML_SELECTOR = [
   "style",
   "svg",
   '[aria-hidden="true"]',
-  ...SKIPPED_CLASS_NAMES.map((className) => `.${className}`),
+  MARKDOWN_CHROME_SELECTOR,
 ].join(", ");
 
 export const ALERT_ATTRIBUTE = "data-markdown-alert";

@@ -1,5 +1,5 @@
-// upstream: t3code markdown.clipboard@7c6d78336c9655ac43953bbe0d82c0fa165269a2
-// upstream: t3code apps/web/src/markdown-clipboard.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code markdown.clipboard@1dec48e1f21b92f3c1c4684824a6e67faef0f78d
+// upstream: t3code apps/web/src/markdown-clipboard.ts@1dec48e1f21b92f3c1c4684824a6e67faef0f78d
 /** What a copy of a selection inside an answer puts on the clipboard: its Markdown as text, and clean HTML. */
 import {
   ALERT_ATTRIBUTE,

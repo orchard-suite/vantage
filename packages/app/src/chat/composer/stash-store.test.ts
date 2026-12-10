@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/promptStashStore.test.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/promptStashStore.test.ts@bb3d32f7cd7f8e1251c07dc931a5baec6de9bd9c
 import { describe, expect, spyOn, test } from 'bun:test';
 import type { DraftStorage } from './draft-store.ts';
 import { MAX_STASH_ENTRIES, PROMPT_STASH_STORAGE_KEY, createPromptStashStore, type PromptStashEntry } from './stash-store.ts';
@@ -68,6 +68,24 @@ describe('the prompt stash', () => {
     expect(store.takeEntry('kept')).toEqual({ entry: entry('kept'), durable: true });
     expect(store.takeEntry('kept')).toEqual({ entry: null, durable: true });
     expect(store.entries()).toEqual([]);
+  });
+
+  test('drops entries another tab cleared from storage, but keeps them when storage cannot be read', () => {
+    const storage = memoryStorage();
+    const store = createPromptStashStore(storage);
+    store.stashEntry(entry('kept'));
+    const read = storage.getItem;
+    storage.getItem = () => {
+      throw new Error('SecurityError');
+    };
+    store.sync();
+    expect(ids(store.entries())).toEqual(['kept']);
+    storage.getItem = read;
+    storage.removeItem(PROMPT_STASH_STORAGE_KEY);
+    store.sync();
+    expect(store.entries()).toEqual([]);
+    store.stashEntry(entry('new'));
+    expect(ids(readSaved(storage))).toEqual(['new']);
   });
 
   test('reads past a stored entry it cannot use', () => {

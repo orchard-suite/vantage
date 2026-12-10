@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code markdown.render@04b3b6b2b9f200239a4b6a443add5031b71d4613
 /**
  * An answer's Markdown as a tree of elements. The parser is markdown-it,
  * the one the hub's pages are written with, so an answer and a page read

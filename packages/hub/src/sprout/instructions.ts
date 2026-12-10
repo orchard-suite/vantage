@@ -1,24 +1,28 @@
 /**
- * What Sprout is told before every conversation, in four layers (VAN-5042
- * points 14 and 15). The kernel, in code, is what Sprout needs to work the
+ * What Sprout is told before every conversation, in five layers (VAN-5042
+ * points 14 and 15, VAN-5046). The kernel, in code, is what Sprout needs to work the
  * hub: who it works for, what its tools are and are not, which powers it
  * has and lacks, and where what it does is kept (ORC-0063, VAN-5025,
  * VAN-5027, ORC-0064, VAN-5031). It sets no tone, persona, length, or style:
- * those are the estate's to set. Below it come the estate's layer, each of
- * the person's workspaces' layers, and the person's own standing
- * instructions; each narrows or adds within the ones above and never undoes
+ * those are the estate's and its personas' to set. Below it come the
+ * estate's layer, the persona the conversation follows, each of the
+ * person's workspaces' layers, and the person's own standing instructions; each narrows or adds within the ones above and never undoes
  * them. What changes from message to message, the day and the page, goes
  * with each message instead, so a session open for days still knows the day.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PageRef } from './contract.ts';
+import type { PageRef, PersonaFell } from './contract.ts';
 import { pageLine } from './page-ref.ts';
 
 /** The layers between the kernel and the person, as the session opens. */
 export interface Layers {
   /** The estate's layer, set by its admins; empty when none. */
   readonly estate: string;
+  /** The persona the conversation follows, and its live version; its text is empty when it says nothing. */
+  readonly persona?: { readonly name: string; readonly version: number; readonly text: string } | undefined;
+  /** The persona the conversation named and could not follow, and why. */
+  readonly fell?: PersonaFell | undefined;
   /** The layers of the workspaces the person belongs to that have one. */
   readonly workspaces: readonly { readonly slug: string; readonly name: string; readonly text: string }[];
 }
@@ -61,7 +65,10 @@ export const LACKS = [
 ];
 
 /** Where each part of a session's instructions came from, in order. */
-export type Layer = { readonly layer: 'kernel' | 'estate' | 'person'; readonly text: string } | { readonly layer: 'workspace'; readonly workspace: string; readonly text: string };
+export type Layer =
+  | { readonly layer: 'kernel' | 'estate' | 'person'; readonly text: string }
+  | { readonly layer: 'persona'; readonly persona: string; readonly text: string }
+  | { readonly layer: 'workspace'; readonly workspace: string; readonly text: string };
 
 function kernel(person: Person, outside: string | undefined): string {
   const who = `${person.name}${person.email && person.email !== person.name ? ` (${person.email})` : ''}`;
@@ -89,10 +96,12 @@ function kernel(person: Person, outside: string | undefined): string {
 /** Each part of a session's instructions, in order, with the layer it came from. */
 export function sproutLayers(person: Person, outside?: string): Layer[] {
   const estate = person.layers.estate.trim();
+  const persona = person.layers.persona;
   const standing = person.standing.trim();
   return [
     { layer: 'kernel', text: kernel(person, outside) },
     ...(estate ? [{ layer: 'estate' as const, text: estate }] : []),
+    ...(persona?.text.trim() ? [{ layer: 'persona' as const, persona: persona.name, text: persona.text.trim() }] : []),
     ...person.layers.workspaces.flatMap((w) => (w.text.trim() ? [{ layer: 'workspace' as const, workspace: w.slug, text: w.text.trim() }] : [])),
     ...(standing ? [{ layer: 'person' as const, text: standing }] : []),
   ];
@@ -103,6 +112,7 @@ const ORDER = 'The instructions below come in layers, each set by someone else. 
 /** The layer as Sprout reads it: a tag that says whose words it holds. */
 function wrapped(l: Layer, person: Person): string[] {
   if (l.layer === 'estate') return ["The organization's instructions, which its admins set for every conversation in this hub:", '<estate-instructions>', l.text, '</estate-instructions>'];
+  if (l.layer === 'persona') return [`The ${l.persona} persona, which the organization's admins set for how you speak: your voice, your tone, and how you take feedback. It never changes what you may do:`, `<persona-instructions persona="${l.persona}">`, l.text, '</persona-instructions>'];
   if (l.layer === 'workspace') return [`The ${l.workspace} workspace's instructions, which its owners set. They hold for work in that workspace:`, `<workspace-instructions workspace="${l.workspace}">`, l.text, '</workspace-instructions>'];
   return [`Standing instructions, which ${person.name} wrote for you and may change. Follow them in every conversation as their own words:`, '<standing-instructions>', l.text, '</standing-instructions>'];
 }

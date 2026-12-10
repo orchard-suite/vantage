@@ -67,7 +67,7 @@ export const SPROUT_CONTROL_CHANNEL = 'vantage_sprout_control';
  * What reaches a running conversation. A stop with `unless` spares the turn that works on that message: it is the one sent now.
  * A forced stop lets Claude Code go, for a turn that did not end on Stop.
  */
-export type Control = { readonly kind: 'stop'; readonly unless?: string; readonly force?: boolean } | { readonly kind: 'answer'; readonly ask: string; readonly answer: Answer } | { readonly kind: 'model'; readonly model: string } | { readonly kind: 'mode'; readonly mode: ConversationMode } | { readonly kind: 'effort'; readonly effort: Effort | null };
+export type Control = { readonly kind: 'stop'; readonly unless?: string; readonly force?: boolean } | { readonly kind: 'answer'; readonly ask: string; readonly answer: Answer } | { readonly kind: 'model'; readonly model: string } | { readonly kind: 'persona'; readonly persona: string } | { readonly kind: 'mode'; readonly mode: ConversationMode } | { readonly kind: 'effort'; readonly effort: Effort | null };
 
 export interface SproutEngine {
   /** A message of this conversation waits: lets in every turn this copy can run, in the line's order. */
@@ -159,12 +159,11 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     const who = await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, 'select coalesce(display_name, subject) as name, email, is_admin as admin from users where id = $1', [row.user_id]);
     // Read as the session opens: a new session follows what the person wrote since, and an open one keeps what it began with.
     const prefs = await readPrefs(ctx.db, row.user_id);
-    const layers = await sessionLayers(ctx, p);
     const run = new ConversationRun(
       {
         ctx,
         door: (held) => conversationTools(ctx, p, id, held),
-        person: { name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: prefs['sprout.instructions'], layers, chief: row.day !== null ? await chiefOfStaff(ctx, p, id) : undefined },
+        person: async (persona) => ({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: (await readPrefs(ctx.db, row.user_id))['sprout.instructions'], layers: await sessionLayers(ctx, p, persona), chief: row.day !== null ? await chiefOfStaff(ctx, p, id) : undefined }),
         // A command the hub sends goes as it is: Claude Code reads a slash command only at the start.
         words: (text, from) => text === COMPACT ? text : withPlace(text, new Date(), zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, from.zone), from.page),
         start,
@@ -266,7 +265,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
   const apply = async (run: ConversationRun, c: Control): Promise<void> => {
     if (c.kind === 'stop') await (c.force ? run.forceStop() : run.stop(c.unless));
     else if (c.kind === 'answer') run.answer(c.ask, c.answer);
-    else await run.apply(c.kind === 'model' ? { model: c.model } : c.kind === 'mode' ? { mode: c.mode } : { effort: c.effort });
+    else await run.apply(c.kind === 'model' ? { model: c.model } : c.kind === 'mode' ? { mode: c.mode } : c.kind === 'persona' ? { persona: c.persona } : { effort: c.effort });
   };
 
   const engine: SproutEngine = {

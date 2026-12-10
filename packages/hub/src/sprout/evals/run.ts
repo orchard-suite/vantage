@@ -25,7 +25,8 @@ import { scratchContext } from '../../scratch.ts';
 import type { Answer, ConversationEvent } from '../contract.ts';
 import { credentialEnv, processEnv } from '../credential.ts';
 import { createSproutEngine } from '../engine.ts';
-import { saveLayer } from '../layers.ts';
+import { ESTATE, personaLayer, saveLayer } from '../layers.ts';
+import { DEFAULT_PERSONA } from '../personas.ts';
 import { createConversation, enqueue, eventsAfter } from '../store.ts';
 import { budgetOf, countGrade, judgeText, MACHINERY, scoreOf, transcriptOf, type Caller, type CaseHub, type SproutCase, type Verdict } from './case.ts';
 import { CASES } from './cases/index.ts';
@@ -175,6 +176,8 @@ export interface RunOptions {
   readonly credential: Readonly<Record<string, string>>;
   /** The estate's layer to run under, when the case names none of its own. */
   readonly estate?: string;
+  /** The persona's text to run under, as the organization's default, when the case names none of its own (VAN-5046). */
+  readonly persona?: string;
 }
 
 /** One run of one case, on a hub in memory of its own. */
@@ -184,7 +187,9 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
   try {
     const ada = await hub.as('ada', { admin: c.admin ?? false });
     const estate = c.estate ?? o.estate;
-    if (estate) await saveLayer(ctx.db, DEFAULT_ORG, null, estate, null, { checked: true });
+    if (estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, estate, null, { checked: true });
+    const persona = c.persona ?? o.persona;
+    if (persona) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), persona, null, { checked: true });
     await c.seed(hub, ada);
     const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, ada, c));
     const verdicts: Verdict[] = [];
@@ -218,15 +223,15 @@ export interface SuiteOptions extends RunOptions {
   readonly runs?: number;
   /** Runs at once: each is a hub in memory and a Claude Code process. */
   readonly atOnce: number;
-  /** Leaves out the cases that set the estate's layer themselves, as a check of an estate layer does. */
-  readonly ownEstateOnly?: boolean;
+  /** Leaves out the cases that set the estate's or the persona's layer themselves, as a check of either does. */
+  readonly ownLayersOnly?: boolean;
   /** Told of each run as it ends. */
   readonly ran?: (name: string, r: RunResult) => void;
 }
 
 /** Every run of every case, a few at once. */
 export async function runSuite(o: SuiteOptions): Promise<SuiteResult> {
-  const cases = casesOf(o.only).filter(({ c }) => !(o.ownEstateOnly && c.estate !== undefined));
+  const cases = casesOf(o.only).filter(({ c }) => !(o.ownLayersOnly && (c.estate !== undefined || c.persona !== undefined)));
   const jobs = cases.flatMap(({ name, c }) => Array.from({ length: o.runs ?? c.runs ?? 3 }, () => ({ name, c })));
   const results = new Map<string, RunResult[]>(cases.map(({ name }) => [name, []]));
   let next = 0;

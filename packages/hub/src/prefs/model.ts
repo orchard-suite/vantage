@@ -5,6 +5,7 @@
  * picked stays on their account (theme.ts).
  */
 import { z } from 'zod';
+import { PERSONA_NAME } from '../sprout/personas.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
 /** Whether the runtime knows a time zone by this IANA name. */
@@ -64,6 +65,8 @@ export const PREFS = {
   'sprout.instructions': { schema: z.string().max(STANDING_MAX), fallback: '', personal: true },
   /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */
   'sprout.desk-read': { schema: z.boolean(), fallback: false, personal: true },
+  /** The persona the person's conversations follow when they pick none in one (VAN-5046 point 7); empty follows the organization's. Theirs alone. */
+  'sprout.persona': { schema: z.union([z.literal(''), z.string().regex(PERSONA_NAME)]), fallback: '', personal: true },
 } as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown; readonly personal?: true }>;
 
 export type PrefName = keyof typeof PREFS;

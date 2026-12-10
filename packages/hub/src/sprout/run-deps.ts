@@ -13,7 +13,8 @@ export interface RunDeps {
   readonly ctx: AppContext;
   /** The person's own tools: the hub's, behind its door, and their outside tools at the runtime's gate. A call they hold for the person's Send is told through `held`. */
   readonly door: (held: Held) => Promise<Door>;
-  readonly person: Person;
+  /** The person as a new session is told of them, with the persona it follows: the one the conversation names, when it names one (VAN-5046 point 7). */
+  readonly person: (persona: string | null) => Promise<Person>;
   /** The person's words as Sprout reads them, with where they wrote from before them: the day there, and the page. */
   readonly words: (text: string, from: From) => string;
   readonly start: StartSession;
