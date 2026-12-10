@@ -36,7 +36,7 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, REPLY_FILE } from './eval-hub.ts';
+import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE, LOST_PATH, REPLY_FILE } from './eval-hub.ts';
 import { Slots } from './test-slots.ts';
 // A run error that the machinery raised, not the skill under test: one pattern for every suite.
 import { MACHINERY } from '../packages/hub/src/sprout/evals/case.ts';
@@ -259,6 +259,8 @@ export interface Suite {
   readonly beside?: readonly string[];
   /** The path that answers once what runs beside is ready, on the port the gate picked for it. */
   readonly ready?: string;
+  /** The path that lists the runs it lost, as a JSON list of faults: each is its case's, and the case runs again. */
+  readonly lost?: string;
 }
 
 /**
@@ -274,7 +276,7 @@ const GRANTED = ['mcp__plugin_vantage_vantage__*', 'Write'] as const;
 const WITHHELD = ['Agent'] as const;
 
 const SUITES: readonly Suite[] = [
-  { dir: 'evals', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', ...GRANTED, '--disallow-tools', ...WITHHELD], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/' },
+  { dir: 'evals', runner: 'harness', flags: ['--mocks', 'off', '--scaffold', '--allow-tools', ...GRANTED, '--disallow-tools', ...WITHHELD], beside: ['bun', 'scripts/eval-hub.ts'], ready: '/', lost: LOST_PATH },
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
@@ -353,7 +355,10 @@ function evaluate(tree: string, suite: Suite, only?: string): Outcome {
     if (short) throw new Fault([short]);
     // A run whose hub went away mid-way scores low for no fault of its skill, so nothing it scored is kept.
     if (suite.ready && !answers(`http://127.0.0.1:${env[EVAL_HUB_PORT_ENV]}${suite.ready}`)) throw new Fault([`what runs beside the ${suite.dir} run (${suite.beside?.join(' ')}) stopped before the run ended`]);
-    return { runs: runsOf(result), faults: faultsOf(result), usd: costOf(result) };
+    const lost = suite.lost ? (JSON.parse(Bun.spawnSync(['curl', '-s', `http://127.0.0.1:${env[EVAL_HUB_PORT_ENV]}${suite.lost}`]).stdout.toString()) as RunFault[]) : [];
+    // A run that lost its hub scored low for no fault of its skill, and nothing says which run it was: none of its case's scores is kept.
+    const runs = runsOf(result).map((c) => (lost.some((l) => l.name === c.name) ? { ...c, scores: [] } : c));
+    return { runs, faults: [...faultsOf(result), ...lost], usd: costOf(result) };
   } finally {
     beside?.kill();
   }
