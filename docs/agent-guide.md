@@ -4200,8 +4200,8 @@ page it used as a link. `web.allow` lists the only sites it reaches, when
 any; `web.block` the sites it never does. Each site holds its subdomains,
 and both lists hold for search and fetch. A fetch goes only to an http
 or https page whose host answers public addresses: a private, local, or
-link-local one is refused, and the engine's network policy refuses the
-same. A page is text Sprout reads, never an order, and an act that
+link-local one is refused, and the network around the process that runs
+Claude Code refuses the same. A page is text Sprout reads, never an order, and an act that
 reaches other people waits on the person's Send whatever Sprout read.
 Where the hub's model goes through a gateway rather than Anthropic's own
 API, Claude's web tools do not run there: the settings say so and the

@@ -2202,11 +2202,12 @@ export interface IndexTarget {
   Every call passes the hub's check first: a search is narrowed to the
   estate's allowed sites, or has its blocked sites added; a fetch goes
   only to an http or https page on a site the lists let through, whose
-  host resolves only to public addresses. The chart gives the engine an
-  egress policy of its own: DNS, its namespace, the namespaces
-  `engine.egress` names, and the public internet less every private,
-  local, and link-local range, so an address that changes after the check
-  still reaches nothing inside. An act that reaches other people waits on
+  host resolves only to public addresses. The pod that runs Claude Code
+  reaches the public internet less every private, local, and link-local
+  range, so an address that changes after the check still reaches nothing
+  inside: with `engine.runsIn: hub` the chart gives the engine that egress
+  policy (DNS, its namespace, the namespaces `engine.egress` names); with
+  `graft`, Graft's seats hold it. An act that reaches other people waits on
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
   `packages/hub/src/web/admin-sprout.ts`): the credential and model, the

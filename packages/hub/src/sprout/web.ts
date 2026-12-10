@@ -7,9 +7,9 @@
  *   otherwise anywhere but the sites blocked.
  * - A fetch goes only to an http or https address on a site the lists let
  *   through, whose host answers only public addresses. A private, local,
- *   or link-local one is refused, and the engine's network policy refuses
- *   the same, so an address that changes after this check still goes
- *   nowhere inside.
+ *   or link-local one is refused. The deployment must refuse the same in
+ *   the network policy of the pod that runs Claude Code, so an address
+ *   that changes after this check still goes nowhere inside.
  *
  * A page is text Sprout reads: data, never an order. An act that reaches
  * other people waits on the person's Send whatever Sprout read before it.
