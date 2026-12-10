@@ -19,6 +19,7 @@ import { readsOnly } from '../auth/principal.ts';
 import { PoolBusyError } from '../render/pool.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
 import { callerOf, currentWork, within } from '../load/work.ts';
+import { asCall } from '../areas/mark.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 
 /** The cookie that carries the newest feed position a browser wrote. */
@@ -117,7 +118,7 @@ export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
     const work = currentWork();
     if (work) ctx.load.ask(work, callerOf(principal), principal?.orgId);
     // Every audit row this request writes names the caller's agent and run (VAN-2009).
-    await calledBy(principal, next);
+    await calledBy(principal, () => asCall(`${c.req.method} ${c.req.path}`, next));
   };
 }
 

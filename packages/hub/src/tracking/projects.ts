@@ -2,9 +2,10 @@
  * A project in one act (VAN-0007): a person names it and picks a starter,
  * and the hub writes the kinds it needs behind it, so nobody meets a kind
  * file. Every personal and team space gets its task list (VAN-3133) and
- * its work list on the agentic base (VAN-3135) from the worker, as soon
- * as the space is made: both ship with the hub, with no kind document
- * (VAN-3144).
+ * its work list on the base for people's work (VAN-3154) from the worker,
+ * as soon as the space is made, and a list on the agentic base (VAN-3135)
+ * once it connects a repository: each ships with the hub, with no kind
+ * document (VAN-3144).
  */
 import { slug as slugOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -16,17 +17,25 @@ import { saveDocument } from '../documents/save.ts';
 import { badRequest } from '../http.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
-import { kindsIn, rootOf, type KindRow } from './kinds.ts';
+import { builtinDef, kindsIn, rootOf, type KindRow } from './kinds.ts';
 import { registerBuiltin } from './register.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
 
 /** The task list the hub gives a space is called this. */
 export const TASK_LIST = 'Tasks';
-/** The work list the hub gives a space (VAN-3135): work an agent ships, on the agentic base, with no gate a person must press. */
+/** The work list the hub gives a space (VAN-3154): the work people do and close by hand, as a tracker gives it. */
 export const WORK_LIST = 'Work';
+/** The list a space gets when it connects a repository (VAN-3135, VAN-3154): work an agent builds and proof ships. */
+export const AGENTIC_LIST = 'Agentic work';
 
-/** Whether a kind is on the agentic base: it builds on it, or follows its lifecycle through another kind. */
-const agentic = (def: KindRow['definition']): boolean => def.base === 'agentic-work' || def.drawnIn.shipped === 'agentic-work';
+/** Whether a kind is on a shipped base: it builds on it, or follows its lifecycle through another kind. */
+const onBase = (def: KindRow['definition'], base: 'agentic-work' | 'people-work'): boolean => def.base === base || def.drawnIn.shipped === base;
+const baseSql = (base: string): string => `(k.definition->>'base' = '${base}' or k.definition->'drawnIn'->>'shipped' = '${base}')`;
+
+/** The connectors that read a repository, so a space that has one gets the agentic list. */
+const repositoryConnectors = (ctx: Pick<AppContext, 'connectors'>): string[] => ctx.connectors.list().filter((c) => c.readsRepository).map((c) => c.id);
+/** Whether the space `w` has a connector among parameter `n`, the ids of those that read a repository. */
+const repositorySql = (n: number): string => `exists (select 1 from sources s where s.workspace_id = w.id and s.connector = any($${n}::text[]))`;
 
 /**
  * The lists every personal and team space keeps (VAN-3144): each ships
@@ -35,8 +44,10 @@ const agentic = (def: KindRow['definition']): boolean => def.base === 'agentic-w
  * code and in SQL over `item_kinds k`.
  */
 const SPACE_LISTS = [
-  { title: TASK_LIST, slug: 'tasks', base: 'task', held: (def: KindRow['definition']) => rootOf(def) === 'task', sql: "coalesce(k.definition->>'root', k.definition->>'base') = 'task'" },
-  { title: WORK_LIST, slug: 'work', base: 'agentic-work', held: agentic, sql: "(k.definition->>'base' = 'agentic-work' or k.definition->'drawnIn'->>'shipped' = 'agentic-work')" },
+  { title: TASK_LIST, slug: 'tasks', base: 'task', repository: false, held: (def: KindRow['definition']) => rootOf(def) === 'task', sql: "coalesce(k.definition->>'root', k.definition->>'base') = 'task'" },
+  // A space made before VAN-3154 whose Work list holds items keeps it on the agentic base, and that serves as its work list too.
+  { title: WORK_LIST, slug: 'work', base: 'people-work', repository: false, held: (def: KindRow['definition']) => onBase(def, 'people-work') || onBase(def, 'agentic-work'), sql: `(${baseSql('people-work')} or ${baseSql('agentic-work')})` },
+  { title: AGENTIC_LIST, slug: 'agentic-work', base: 'agentic-work', repository: true, held: (def: KindRow['definition']) => onBase(def, 'agentic-work'), sql: baseSql('agentic-work') },
 ] as const;
 
 interface KindSpec {
@@ -112,14 +123,15 @@ export async function startProject(ctx: AppContext, p: Principal, who: string, i
 /** The spaces the hub gives its lists: a person's own and a team's; a restricted area keeps none of its own (VAN-3133, VAN-3135). */
 const LISTED = ['personal', 'team'] as const;
 
-/** Gives a personal or team space each list it lacks, a task list and a work list; answers the addresses it made. The worker runs it for each such space made. */
+/** Gives a personal or team space each list it lacks, a task list, a work list, and once it connects a repository an agentic list; answers the addresses it made. The worker runs it for each such space made, and for a space that connects a repository. */
 export async function listsFor(ctx: AppContext, workspaceId: string): Promise<string[]> {
   return ctx.db.transaction(async (tx) => {
     const ws = await maybe<{ id: string; org_id: string; kind: string; slug: string; owner_user_id: string | null }>(tx, 'select id, org_id, kind, slug, owner_user_id from workspaces where id = $1 and kind = any($2::text[]) and disabled_at is null for update', [workspaceId, LISTED]);
     if (!ws || (ws.kind === 'personal' && !ws.owner_user_id)) return [];
     const held = await kindsIn(tx, ws.org_id, [workspaceId]);
+    const repository = !!(await maybe(tx, 'select 1 as x from sources where workspace_id = $1 and connector = any($2::text[])', [workspaceId, repositoryConnectors(ctx)]));
     const made: string[] = [];
-    for (const l of SPACE_LISTS.filter((x) => !held.some((k) => x.held(k.definition)))) {
+    for (const l of SPACE_LISTS.filter((x) => (repository || !x.repository) && !held.some((k) => x.held(k.definition)))) {
       const kind = await registerBuiltin(tx, ws, l.base, l.slug, l.title);
       if (!kind) continue;
       ctx.log.info('project.space-list', { workspaceId, kind: ws.kind, base: l.base, address: kind.address });
@@ -129,7 +141,10 @@ export async function listsFor(ctx: AppContext, workspaceId: string): Promise<st
   });
 }
 
-/** Queues a space's lists; call inside the transaction that made the space. */
+/** Whether a connector reads a repository, so its space gets the agentic list (VAN-3154). */
+export const bringsRepository = (ctx: Pick<AppContext, 'connectors'>, connector: string): boolean => !!ctx.connectors.get(connector)?.readsRepository;
+
+/** Queues a space's lists; call inside the transaction that made the space, or that connected its first repository. */
 export async function queueLists(db: Db, orgId: string, workspaceId: string): Promise<void> {
   await enqueue(db, { orgId, kind: 'space-lists', payload: { workspace: workspaceId }, dedupeKey: `space-lists:${workspaceId}` });
 }
@@ -145,9 +160,10 @@ export async function backfillLists(ctx: AppContext): Promise<number> {
   const rows = await ctx.db.query<{ id: string }>(
     `select w.id from workspaces w
       where w.kind = any($1::text[]) and w.disabled_at is null and (w.kind <> 'personal' or w.owner_user_id is not null)
-        and (${SPACE_LISTS.map((l) => `not exists (select 1 from item_kinds k where k.workspace_id = w.id and ${l.sql})`).join(' or ')})`,
-    [LISTED],
+        and (${SPACE_LISTS.map((l) => `(${l.repository ? `${repositorySql(2)} and ` : ''}not exists (select 1 from item_kinds k where k.workspace_id = w.id and ${l.sql}))`).join(' or ')})`,
+    [LISTED, repositoryConnectors(ctx)],
   );
+  await bringOver(ctx);
   let made = 0;
   for (const r of rows) {
     try {
@@ -157,4 +173,27 @@ export async function backfillLists(ctx: AppContext): Promise<number> {
     }
   }
   return made;
+}
+
+/**
+ * Brings each space made before VAN-3154 onto the base for people's work:
+ * a first-day work list on the agentic base that holds no item, in a space
+ * that connects no repository, takes `people-work` in place, keeping its
+ * address and id. One that holds an item stays as it is. Answers how many
+ * it brought over.
+ */
+export async function bringOver(ctx: AppContext): Promise<number> {
+  const rows = await ctx.db.query<{ id: string; name: string }>(
+    `update item_kinds k set builtin = 'people-work', definition = $1::jsonb
+       from workspaces w
+      where k.workspace_id = w.id and k.builtin = 'agentic-work' and k.address = w.slug || '/work' and w.kind = any($2::text[])
+        and not exists (select 1 from item_rows i where i.kind_id = k.id)
+        and not ${repositorySql(3)}
+      returning k.id, k.name`,
+    [JSON.stringify(builtinDef('people-work', WORK_LIST)), LISTED, repositoryConnectors(ctx)],
+  );
+  // A list named other than Work keeps its name in its definition.
+  for (const r of rows.filter((x) => x.name !== WORK_LIST)) await ctx.db.query('update item_kinds set definition = $2::jsonb where id = $1', [r.id, JSON.stringify(builtinDef('people-work', r.name))]);
+  if (rows.length) ctx.log.info('project.space-list.brought-over', { kinds: rows.map((r) => r.id) });
+  return rows.length;
 }

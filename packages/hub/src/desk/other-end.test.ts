@@ -73,7 +73,7 @@ describe('what an act on a card will cause', () => {
     await makeRoutine(s.t.ctx, s.ada.principal, { delegation: st.number, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' });
     await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
     const f = await s.found('ADA-1');
-    expect(await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'doing' }, 'answer')).toMatchObject({ reach: 'routine', before: 'ADA-1 goes to Doing. Your answer starts runner on box-1 on ADA-1 now, by Start building. It comes back to you at In review, to approve.' });
+    expect(await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'doing' }, 'answer')).toMatchObject({ reach: 'routine', before: 'ADA-1 goes to Doing. Your answer starts runner on box-1 on ADA-1 now, by Start building. Nothing more comes to you.' });
     // A move the routine does not name starts nothing.
     expect((await outcomeOf(s.t.ctx, f, { type: 'moved', to: 'done' }, 'move')).before).toBe('This moves ADA-1 to Done, and no agent starts.');
   });

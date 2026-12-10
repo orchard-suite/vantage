@@ -5,12 +5,15 @@
  * names it has landed, and their pipeline is green where the program has
  * one: a release carries the commit, or a pipeline passed verify for it.
  * A repository the hub has seen no release of ships on landing, so its
- * landed commit is enough. Nobody presses it.
+ * landed commit is enough. Nobody presses it. It does so on every kind
+ * that draws the check, the root's review too (VAN-3152); an item with no
+ * Done when passes on the word of whoever asked for the check.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { allMet, criteriaOf } from './criteria.ts';
 import type { KindDef } from './kinds.ts';
+import { hasDeliveryPath } from './delivery.ts';
 import type { ItemState } from './state.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { CommitProof, ReleaseProof, VerifiedProof } from './commit-target.ts';
@@ -45,9 +48,11 @@ export async function notGreen(db: Db, orgId: string, p: CheckProof): Promise<Co
  */
 export async function proofPass(db: Db, orgId: string, def: KindDef, s: ItemState, p: CheckProof): Promise<KindDef['moves'][number] | undefined> {
   const move = checkMoveFrom(def, s.state);
-  if (!move || !s.bodyId) return undefined;
+  if (!move) return undefined;
   if (levelOf('check', def.steps, (await stepsIn(db, [s.workspaceId])).get(s.workspaceId)) !== 'proof') return undefined;
-  const body = (await maybe<{ text: string }>(db, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '';
-  if (!allMet(criteriaOf(body, s.ticks))) return undefined;
+  const body = s.bodyId ? ((await maybe<{ text: string }>(db, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';
+  const lines = criteriaOf(body, s.ticks);
+  // With no Done when there is nothing to check on a kind with no delivery path: the word of whoever moved it to the check stands, graded attested. One made or brought in there waits, and on a delivery path the plan needed a Done when, so one with none waits too.
+  if (lines.length ? !allMet(lines) : s.enteredFrom === null || hasDeliveryPath(def)) return undefined;
   return (await notGreen(db, orgId, p)).length ? undefined : move;
 }

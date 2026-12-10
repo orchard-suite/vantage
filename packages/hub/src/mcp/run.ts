@@ -5,6 +5,7 @@
  */
 import type { Logger } from '../log.ts';
 import { HttpError } from '../http.ts';
+import { asCall } from '../areas/mark.ts';
 
 export type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 export type ToolResult = { content: Content[]; isError?: boolean };
@@ -18,12 +19,21 @@ export function refusalText(err: unknown): string {
   return `${err.status}: ${err.message}${issues}`;
 }
 
+/** Where a call points, for the line that names it: the tool, then the address, addresses, place, or workspace its arguments name. */
+function callName(tool: string, args: unknown): string {
+  const a = (typeof args === 'object' && args !== null ? args : {}) as Record<string, unknown>;
+  const inner = typeof a['tool'] === 'string' ? `${tool} ${a['tool']}` : tool;
+  const inside = typeof a['arguments'] === 'object' && a['arguments'] !== null ? (a['arguments'] as Record<string, unknown>) : {};
+  const at = [a, inside].flatMap((o) => [o['address'], o['addresses'], o['in'], o['slug'], o['workspace']]).flatMap((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []));
+  return at.length ? `${inner} ${at.join(', ')}` : inner;
+}
+
 /** Wraps a tool so that anything it throws comes back as its answer. */
 export function guardFor(log: Logger) {
   return <A>(name: string, fn: (args: A) => Promise<ToolResult>) =>
     async (args: A): Promise<ToolResult> => {
       try {
-        return await fn(args);
+        return await asCall(callName(name, args), () => fn(args));
       } catch (err) {
         const message = refusalText(err);
         log.warn('mcp.tool.failed', { tool: name, error: message });

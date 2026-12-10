@@ -38,6 +38,9 @@ describe('a session over HTTP', () => {
     const write = (c: Client, name: string) => c.callTool({ name: 'vantage_write', arguments: { writes: [{ address: `${home}/${name}`, text: SAMPLE_YAML.replace('title: Sample', `title: ${name}`) }] } }) as Promise<Answer>;
     const fenced = await write(one.client, 'from-one');
     expect(fenced.content[0]!.text).toContain('restricted area');
+    expect(fenced.content[0]!.text).toContain(`by vantage_read ${area}/${doc}`);
+    expect(fenced.content[0]!.text).toContain('guide#who-reads-a-workspace-its-level-and-its-work-kind');
+    expect(fenced.content[0]!.text).not.toContain('guide#working-in-a-hub');
     const free = await write(two.client, 'from-two');
     expect(free.isError).toBeFalsy();
     expect(free.content[0]!.text).not.toContain('restricted area');

@@ -48,8 +48,14 @@ describe('goal math', () => {
   test('weights that miss 100 warn in words', () => {
     expect(weightsText([60, 40], 'siblings')).toBeUndefined();
     expect(weightsText([60, 30], 'siblings')).toBe('siblings sum to 90, not 100');
-    expect(weightsText([60, undefined], 'siblings')).toBe('siblings sum to 60, not 100; 1 has no weight');
+    expect(weightsText([60, undefined], 'siblings')).toBe('siblings sum to 60, not 100; 1 goal has no weight');
     expect(weightsText([undefined, undefined], 'siblings')).toBeUndefined();
+  });
+
+  test('weights that sum to 100 never warn, and goals with none are named once by count (VANW-907)', () => {
+    expect(weightsText([60, 40, undefined, undefined], 'the review weights for 2026')).toBe('2 goals have no weight');
+    expect(weightsText([100, undefined], 'the shares under ADA-1', ' under ADA-1')).toBe('1 goal under ADA-1 has no weight');
+    expect(weightsText([50, undefined, undefined], 'the review weights for 2026')).toBe('the review weights for 2026 sum to 50, not 100; 2 goals have no weight');
   });
 });
 
@@ -79,7 +85,8 @@ describe('goals', () => {
   test('a goal sits under a goal in another workspace, and children with no share count the same, whatever their weight (VAN-3108)', async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
-    await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027, weight: 100 } }, 'd1');
+    // Owned by nobody, so its owner keeps no share of its own work (VAN-3105).
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: null, labels: { year: 2027, weight: 100 } }, 'd1');
     await put(t.ctx, a, { kind: 'TEAM', title: 'Deploy daily', parent: 'ADA-1', labels: { year: 2027, weight: 60, baseline: 0, target: 10 } }, 't1');
     await put(t.ctx, a, { kind: 'TEAM', title: 'Halve lead time', labels: { year: 2027, weight: 30, baseline: 0, target: 4 } }, 't2');
     expect((await link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'ADA-1' }, 'l1')).line).toBe('TEAM-2 part-of ADA-1');

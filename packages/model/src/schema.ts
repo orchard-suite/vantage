@@ -109,9 +109,7 @@ export const RelationSchema = z
 export const ArrangementSchema = z
   .object({
     node: z.string().describe('The container this hint applies to; "root" is the canvas'),
-    as: z
-      .enum(['auto', 'flow', 'grid', 'row', 'column', 'mirror', 'ring', 'outline', 'matrix'])
-      .optional()
+    as: z.enum(['auto', 'flow', 'grid', 'row', 'column', 'mirror', 'ring', 'outline', 'matrix']).optional()
       .describe('flow follows the arrows; grid, row, column pack peers; mirror sets halves face to face; ring puts one child in the middle; outline indents like a tree; matrix places by tags'),
     direction: z.enum(['right', 'down', 'left', 'up']).optional(),
     columns: z.number().int().positive().optional().describe('Grid column count'),
@@ -438,6 +436,7 @@ export const LifecycleMoveSchema = z
     independent: z.boolean().optional().describe('A review by someone other than the worker: refused to anyone who held or claimed the item, and to agents acting for them'),
     job: z.enum(JOB_ACTS).optional().describe('Offered only where the item\'s space has a job installed and on that does this (VAN-3134): triage. Elsewhere the move is left out of every list of moves, and the hub refuses it'),
     step: z.enum(STEPS).optional().describe('A step whose doer the space sets (VAN-3135): plan or check. Who makes the move follows the level the space and the kind set for it, never this move\'s own rules alone: the check at proof is made by the hub alone, at agent by an agent that never held the item, at person by a person who did not work it; the plan at agent by its owner or an agent for them, at person by a person'),
+    free: z.literal(true).optional().describe('Leave it out: the hub marks each move a free lifecycle gives (VAN-3154)'),
   })
   .strict();
 
@@ -446,8 +445,9 @@ export const LifecycleViewSchema = viewBase
     kind: z.literal('lifecycle'),
     direction: z.enum(['right', 'down']).optional(),
     binding: z.boolean().optional().describe('A kind built on this one that draws its own lifecycle keeps every state but an optional one, each with its class, every gate, and every proof move; it may rename a state and add what keeps them'),
+    free: z.boolean().optional().describe('Any card goes anywhere (VAN-3154): every state reaches every other, for anyone who writes the space, with no note. A move drawn by name keeps its own rule, and where a check step leaves a state, that state shows only when the space has an agent or a person check'),
     states: z.array(LifecycleStateSchema).min(1).describe('Every state an item of the kind can be in; the first is where a new item starts'),
-    moves: z.array(LifecycleMoveSchema).describe('Every move between states; the hub refuses any move not drawn here'),
+    moves: z.array(LifecycleMoveSchema).describe('Every move between states; the hub refuses any move not drawn here, unless the lifecycle is free'),
   })
   .strict();
 
@@ -479,7 +479,7 @@ export const KindLabelSchema = z
   .strict();
 
 /** The kinds the hub ships, which a kind may build on. */
-export const BASE_KINDS = ['agentic-work', 'work-item', 'roadmap-item', 'milestone', 'goal', 'proposal', 'risk', 'request', 'insight', 'unknown', 'follow-up', 'task', 'delivery-expedited', 'delivery-gated'] as const;
+export const BASE_KINDS = ['agentic-work', 'people-work', 'work-item', 'roadmap-item', 'milestone', 'goal', 'proposal', 'risk', 'request', 'insight', 'unknown', 'follow-up', 'task', 'delivery-expedited', 'delivery-gated'] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
 
 export const KindSchema = z
@@ -487,9 +487,9 @@ export const KindSchema = z
     prefix: z.string().optional().describe('Leave it out. A kind has no prefix: its space holds one key code for all its work, and the kind is named by its address, space/document. A code an older file carries stays a name for the kind, and a team space with no code yet takes it as its own'),
     name: z.string().min(1).describe('The kind as people say it: Vantage work'),
     base: z
-      .union([z.enum(BASE_KINDS), z.string().regex(KIND_REF, 'a shipped kind (agentic-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, task, delivery-expedited, delivery-gated) or another kind\'s address, space/kind')])
+      .union([z.enum(BASE_KINDS), z.string().regex(KIND_REF, 'a shipped kind (agentic-work, people-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, task, delivery-expedited, delivery-gated) or another kind\'s address, space/kind')])
       .optional()
-      .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind by its address (space/kind) in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
+      .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; people-work, the tracker's workflow for work people do by hand; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind by its address (space/kind) in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),
     labels: z.array(KindLabelSchema).optional().describe('A few flat values the owner publishes; the hub shows, sorts, and filters them and never reads their meaning'),
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),

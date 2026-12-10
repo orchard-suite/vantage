@@ -37,7 +37,7 @@ export function registerTextTools(server: McpServer, ctx: AppContext, p: Princip
   server.registerTool(
     FIND.name,
     { description: FIND.description, inputSchema: FIND.shape },
-    guarded<{ query: string; in?: string | undefined; regex?: boolean | undefined; count?: boolean | undefined }>(FIND.name, async (args) => taughtAt(args.in, async () => text(await find(ctx, p, args)))),
+    guarded<{ query: string; in?: string | undefined; regex?: boolean | undefined; matchCase?: boolean | undefined; count?: boolean | undefined }>(FIND.name, async (args) => taughtAt(args.in, async () => text(await find(ctx, p, args)))),
   );
 
   server.registerTool(

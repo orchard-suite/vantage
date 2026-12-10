@@ -21,6 +21,16 @@ A part comes after `#`: a heading (`SHOP-2001#decision`,
 `guide#sequence-view`), a YAML path (`platform/shop#views.context`,
 `#nodes.orders-api`), or lines (`#L120-180`).
 
+A workspace's outline lists its documents as far as its size limit lets
+it, then says how many it showed and the call for the next page:
+`vantage_outline platform#documents:61` lists them from the 61st on, in
+the same order. Page on until no `more:` line comes back to see every
+document. `vantage_validate` with a workspace (`platform`) checks every
+document in it at once, as a save would check it, and answers each one
+that fails with its errors: a broken link, a box that names nothing. A
+large workspace answers a part and names the call that checks on from
+where it stopped (`platform#documents:121`).
+
 Climb, and stop as soon as you can act:
 
 1. `vantage_outline` says what is at an address, as names and sizes. With
@@ -36,7 +46,9 @@ Climb, and stop as soon as you can act:
    first among the items the search index finds them in, sixty at a time
    (`SW#page-2`); a pattern, or words the index does not find, look
    through every item in the kind's order. It says which it looked
-   through and the call for the rest.
+   through and the call for the rest, an address that opens as given
+   (`shop/work/shop-work#page-2`). Words and patterns match in any case;
+   a pattern may start with `(?i)`, and `matchCase: true` matches case.
 3. `vantage_read` answers one part, or several in one call.
 4. `vantage_patch` changes what is saved. `vantage_write` writes something
    new.
@@ -50,7 +62,10 @@ old text must be there exactly once, and that is the guard. A whole
 rewrite is different (guide#many-writers-at-once). Put every
 change in one call. Edits to one document and its pages save as one
 version; each thing saves whole or not at all, and the answer names each
-in a line.
+in a line. New documents written in one `vantage_write` may link each
+other: each is checked against the others as they will stand, so a set of
+pages that name each other saves in one call. A new document with no
+`title:` of its own takes its first page's `# ` heading.
 
 ```yaml
 # vantage_patch arguments
@@ -241,3 +256,12 @@ one version and remembers where each went, so an old link that names one
 by `?view=` opens the other document at that view. Call it the same way
 for a split already done by hand: it only records the links then. A split
 needs author in both documents.
+
+A move or a split leaves a trail. A document moved to another workspace
+takes its links with it: each page that named it as `document>view` now
+names `workspace/document>view`, and its own links to its old neighbours
+name their workspace. The answer lists each document it rewrote, and each
+reference it could not: a box, a picture, or a `beside` cannot cross a
+workspace, so fix those by hand. A deleted document's address answers
+410 with where its views went (`details.went`), when a split recorded
+them.

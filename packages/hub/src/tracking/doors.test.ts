@@ -24,6 +24,7 @@ async function seeded() {
 
 const ITEM = `---
 title: Cache the price list
+owner: none
 labels:
   area: api
 ---

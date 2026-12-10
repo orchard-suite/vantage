@@ -1,6 +1,6 @@
 /** A person sees their own work across workspaces, and the Work tab narrows and acts on many items (VAN-3024). */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp, workPage } from '../testing.ts';
+import { pageModel, personCheck, testApp, workPage } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -35,7 +35,9 @@ const keys = (l: { rows: readonly { key: string }[] }): string[] => l.rows.map((
 
 describe('my work', () => {
   test('lists what I own, what my agents work now, what waits on me, what I watch, and what of mine is due', async () => {
-    const { t, ada, bob } = await seeded();
+    const { t, ada, bob, ws } = await seeded();
+    // A person makes the review here, the check step (VAN-3152).
+    await personCheck(t.ctx.db, ws.slug);
     const today = dayOf();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Mine, due soon', owner: 'me', labels: { due: addDays(today, 1) } }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Mine, overdue', owner: 'me', labels: { due: addDays(today, -2) } }, 'p2');

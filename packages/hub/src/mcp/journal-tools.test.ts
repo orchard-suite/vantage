@@ -39,10 +39,36 @@ describe('the journal tool contract on the hub', () => {
     }
     // Each page is a document of its own, in the folders its path names (VAN-3110).
     const docs = await a.call('vantage_outline', { address: '~' });
-    expect(docs).toContain('/alpha  Alpha  (pages)');
-    expect(docs).toMatch(/\/goals-2027 .* in career \/ goals/);
+    // Its slug is its path, folders and all (VANW-911), and its title its first heading.
+    expect(docs).toContain('/projects-alpha  Alpha  (pages)');
+    expect(docs).toMatch(/\/career-goals-2027  2027 .* in career \/ goals/);
     expect(docs).toMatch(/\/system-my-preferences .* in Ops \/ _system/);
-    expect(await a.call('vantage_read', { addresses: ['~/goals-2027/pages/goals/2027.md'] })).toContain('# 2027');
+    expect(await a.call('vantage_read', { addresses: ['~/career-goals-2027/pages/goals/2027.md'] })).toContain('# 2027');
+    await t.ctx.db.close();
+  });
+
+  test('write_page writes pages that link each other in one call, each named where it is (VANW-911)', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada');
+    const a = await agent(t, me.headers, '?tools=journal');
+    const empty = 'e3b0c44298fc';
+    const pages = [
+      { path: 'kb/start.md', revision: empty, page: '# Start here\n\nRead [the plan](view:kb-plan>plan) next.' },
+      { path: 'kb/plan.md', revision: empty, page: '# The plan\n\nBack to [the start](view:kb-start>start).' },
+    ];
+    const one = await a.attempt('write_page', { pages });
+    expect(one.isError).toBe(false);
+    expect(one.text).toMatch(/^Wrote 2 pages\.\n\nWrote the page kb\/start\.md\..*\nPath: http\S+\/kb-start\nVerified in Vantage\./s);
+    expect(one.text).toMatch(/Path: http\S+\/kb-plan\n/);
+    const docs = await a.call('vantage_outline', { address: '~' });
+    expect(docs).toContain('/kb-start  Start here  (pages)');
+    expect(docs).toContain('/kb-plan  The plan  (pages)');
+    // A link to a page nobody writes is still refused, and a page that moved writes none.
+    const broken = await a.attempt('write_page', { pages: [{ path: 'kb/more.md', revision: empty, page: '# More\n\nSee [x](view:kb-none>x).' }] });
+    expect(broken.isError).toBe(true);
+    const stale = await a.attempt('write_page', { pages: [{ path: 'kb/new.md', revision: empty, page: '# New' }, { path: 'kb/plan.md', revision: empty, page: '# Plan' }] });
+    expect(stale.text).toContain('the page changed since that revision');
+    expect(await a.call('vantage_outline', { address: '~' })).not.toContain('/kb-new');
     await t.ctx.db.close();
   });
 

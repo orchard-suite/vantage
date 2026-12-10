@@ -168,7 +168,8 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       // Its items take the keys of the space it went to, unless the kind keeps numbers of its own (VAN-3144).
       const code = kind && across && items && !kind.series_id ? await spaceCode(ctx.db, target.id) : undefined;
       const went = kind && across ? [`kind ${(await kindOfDocument(ctx.db, d.id))?.address ?? kind.address} and its ${items} items went with it${code ? `, under ${code} keys now; each old key still finds its item` : ''}`] : [];
-      return text([`${across ? 'moved' : 'renamed'} ${from} to ${target.slug}/${moved.slug}; ${from} now sends people and tools there. ${documentLink(ctx, target.slug, moved.slug)}`, ...went].join('\n'));
+      const relinked = moved.relinked ? [...(moved.relinked.rewritten.length ? [`links rewritten to follow it in: ${moved.relinked.rewritten.join(', ')}`] : []), ...(moved.relinked.left.length ? [`links that could not follow it; fix each by hand:\n${moved.relinked.left.map((l) => `- ${l}`).join('\n')}`] : [])] : [];
+      return text([`${across ? 'moved' : 'renamed'} ${from} to ${target.slug}/${moved.slug}; ${from} now sends people and tools there. ${documentLink(ctx, target.slug, moved.slug)}`, ...went, ...relinked].join('\n'));
     }),
   );
 

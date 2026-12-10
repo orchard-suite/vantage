@@ -6,7 +6,7 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
+import { assetRefs, citableRef, elsewhereDocument, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
@@ -100,9 +100,14 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
   if (!away) return [];
   const out: string[] = [];
   for (const m of page.away) {
+    // A page links a view of another workspace, and draws and names only its own workspace's (VANW-910).
+    if (elsewhereDocument(m.document) && m.kind !== 'link') {
+      out.push(`${m.kind} ${m.document}>${m.id} (a page only links a view of another workspace: [words](view:${m.document}>view))`);
+      continue;
+    }
     const model = away.model(m.document);
     if (!model) {
-      if (!away.partial) out.push(`document ${m.document} (no document of this workspace has that slug)`);
+      if (!away.partial) out.push(elsewhereDocument(m.document) ? `document ${m.document} (no document you can open has that address)` : `document ${m.document} (no document of this workspace has that slug)`);
       continue;
     }
     const at = `${m.document}>`;
@@ -122,6 +127,7 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
 /** The picture a page walks in another document, when it is not there or is no picture; nothing when no source says what the workspace holds. */
 function besideMissing(view: DocView, away: AwaySource | undefined): string[] {
   const at = view.beside !== undefined ? splitAway(view.beside) : undefined;
+  if (at && elsewhereDocument(at.document)) return [`view ${view.beside} as the picture beside the page (the picture is of this workspace's own)`];
   if (!at || !away) return [];
   if (!away.model(at.document)) return away.partial ? [] : [`document ${at.document} (no document of this workspace has that slug)`];
   const walked = awayView(away, at.document, at.ref);
@@ -164,13 +170,13 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     found.push(...awayMissing(page, res.away), ...besideMissing(view, res.away));
     if (!found.length) continue;
     const listed = found.slice(0, LISTED).join(', ') + (found.length > LISTED ? ` and ${found.length - LISTED} more` : '');
-    out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference' });
+    out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, path: `views.${id}`, targets: found, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference' });
   }
   // The contract's pages in other documents (VAN-3110): each asked for by name is there, and the checks read them.
   const away = res.away;
   (model.docs?.pages ?? []).forEach((id, i) => {
     const at = splitAway(id);
-    if (!at || !away || awayView(away, at.document, at.ref)?.kind === 'doc') return;
+    if (!at || !away || (!elsewhereDocument(at.document) && awayView(away, at.document, at.ref)?.kind === 'doc')) return;
     out.push({ severity: 'error', code: 'docs-page-missing', message: `the contract asks for page ${id}, and ${away.model(at.document) ? `document ${at.document} has no doc view ${at.ref}` : `no document of this workspace has the slug ${at.document}`}`, path: `docs.pages[${i}]`, hint: 'Write the page in that document as a kind: doc view, or take it out of docs.pages' });
   });
   const readers = readerPages(model, away, (theirs, document) => docPages(theirs, away?.resources(document).assets));

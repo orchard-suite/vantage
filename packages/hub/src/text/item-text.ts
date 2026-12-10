@@ -49,6 +49,7 @@ const FIXED: Readonly<Record<string, string>> = {
   kind: 'an item keeps its kind',
   state: 'a state changes by a move: vantage_item {"actions":[{"item":"<key>","move":"<state>"}]}',
   asker: 'the person who asked is who made the item',
+  reporter: 'the reporter is who made the item',
   [ASKER_STANDS]: "how a request's asker stands in its space is read from its members and filers (VAN-2027); its owner changes them on the Members page",
   holders: 'holders change by hold and release: vantage_item {"actions":[{"item":"<key>","hold":"me"}]}',
   delegated: 'the owner delegates it: vantage_item {"actions":[{"item":"<key>","delegate":true}]}',
@@ -91,9 +92,10 @@ export function itemText(c: Card, body: string, url?: string): string {
     kind: `${c.kind} ${c.kindName}`,
     title: c.title,
     state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}${c.grade ? `, ${c.grade}` : ''}${c.awaitsProof ? ', awaits proof' : ''}, since ${c.since})`,
-    asker: c.asker ?? 'nobody',
+    // On the base for people's work, a tracker's words (VAN-3154): its asker is its reporter, its owner its assignee.
+    [c.trackerWords ? 'reporter' : 'asker']: c.asker ?? 'nobody',
     ...(c.askerStands ? { [ASKER_STANDS]: c.askerStands } : {}),
-    owner: c.owner ?? 'none',
+    [c.trackerWords ? 'assignee' : 'owner']: c.owner ?? 'none',
     ...(c.scope ? { scope: c.scope } : {}),
     ...(c.delegated ? { delegated: c.delegated } : {}),
     holders: [...c.holders],
@@ -154,9 +156,11 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run is shown for as long as its claim holds, and a write never sets it, so a copy read while it held still writes.
-  const known = new Set(['title', 'labels', 'parent', 'owner', 'scope', 'claim', 'touches', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'parent', 'owner', 'assignee', 'scope', 'claim', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
-  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, parent, owner, scope`);
+  if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, parent, owner (assignee), scope`);
+  if (head['owner'] !== undefined && head['assignee'] !== undefined) throw badRequest('an item names its owner once: owner, or assignee on the base for people\'s work');
+  const owner = head['owner'] ?? head['assignee'];
   const labels = head['labels'] ?? {};
   if (typeof labels !== 'object' || Array.isArray(labels) || labels === null) throw badRequest('labels is a map of name to value');
   for (const [k, v] of Object.entries(labels)) if (typeof v !== 'string' && typeof v !== 'number') throw badRequest(`label ${k} is a flat value; a nested value or a list is never a label`);
@@ -165,7 +169,7 @@ export function parseItemText(text: string): ItemFields {
     title: typeof head['title'] === 'string' ? head['title'] : head['title'] === undefined ? undefined : String(head['title']),
     labels: labels as Record<string, LabelValue>,
     parent: typeof head['parent'] === 'string' ? head['parent'] : undefined,
-    owner: typeof head['owner'] === 'string' ? head['owner'] : undefined,
+    owner: typeof owner === 'string' ? owner : undefined,
     scope: typeof head['scope'] === 'string' ? head['scope'] : undefined,
     body: m[2]!.replace(/^\n/, '').replace(/\n$/, ''),
     ...(head['touches'] !== undefined ? { touches: marksOf(head['touches']) } : {}),

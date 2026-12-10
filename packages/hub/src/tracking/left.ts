@@ -126,7 +126,8 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
     if (x.elsewhere) person.push(one(x.elsewhere));
     else if (!x.turn) continue;
     // A person's turn, or the hub's when only proof moves it on: never the run's to work.
-    else if (x.turn.whose === 'person' || x.turn.whose === 'proof') person.push(one(x.turn.text));
+    // A check by a second agent is never the run's that built it (VAN-3152).
+    else if (x.turn.whose === 'person' || x.turn.whose === 'proof' || x.turn.checker) person.push(one(x.turn.text));
     else if (x.turn.whose === 'waits') (x.turn.waits?.every((k) => open.has(k)) ? after : person).push(one(x.turn.text));
     else next.push(one(x.turn.text));
   }

@@ -57,7 +57,7 @@ describe('owner, delegation, and scope', () => {
 
   test('assigning sets the owner and delegating hands the item to agents, each an event the rebuild folds the same', async () => {
     const { t, ada, bob } = await seeded();
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: null }, 'p1');
     expect((await card(t, ada.principal, 'ADA-1')).owner).toBeNull();
     expect((await refusal(put(t.ctx, ada.principal, { item: 'ADA-1', delegate: true }, 'd0'))).message).toContain('has no owner');
     expect((await put(t.ctx, ada.principal, { item: 'ADA-1', owner: 'bob@example.com' }, 'a1')).line).toBe('saved ADA-1 (owner)');
@@ -75,6 +75,16 @@ describe('owner, delegation, and scope', () => {
     const { folded, stored } = await rebuild(t.ctx.db, (await findItem(t.ctx, ada.principal, 'ADA-1')).item.id);
     expect(folded).toEqual(stored);
     expect(stored?.delegate).toEqual({ agentId: laptop.id, userId: ada.principal.userId, by: ada.principal.userId });
+  });
+
+  test("an item made in a person's own space with no owner named is theirs, whoever made it (VANW-913)", async () => {
+    const { t, ada, bob, wsId } = await seeded();
+    // The review is the check step (VAN-3152): this space has a person make it.
+    await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{steps}', '{"check": "person"}'::jsonb) where id = $1`, [wsId]);
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
+    const c = await card(t, ada.principal, 'ADA-1');
+    expect(c.owner).toBe('ada@example.com');
+    expect(c.asker).toBe('bob@example.com');
   });
 
   test("the queue offers only what an owner delegated: to the owner's agents, or to the one agent named", async () => {
@@ -130,7 +140,9 @@ describe('owner, delegation, and scope', () => {
   });
 
   test('review is by someone other than the worker: the shipped approve refuses agents acting for whoever held the item, and the worker too where self approval is off (VAN-2031)', async () => {
-    const { t, ada, bob } = await seeded();
+    const { t, ada, bob, wsId } = await seeded();
+    // The review is the check step (VAN-3152): this space has a person make it.
+    await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{steps}', '{"check": "person"}'::jsonb) where id = $1`, [wsId]);
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Cache the stock' }, 'p2');
     for (const key of ['ADA-1', 'ADA-2']) {

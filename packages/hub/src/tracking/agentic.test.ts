@@ -42,7 +42,7 @@ describe('the shipped base for agentic engineering', () => {
     expect(base.binding).toBe(true);
     expect(base.staleDays).toBe(14);
     expect(base.root).toBe('work-item');
-    expect(base.labels.map((l) => l.name)).toEqual(['due', 'size', 'start', 'horizon']);
+    expect(base.labels.map((l) => l.name)).toEqual(['due', 'size', 'priority', 'start', 'horizon']);
     expect(isInbox(base, 'triage')).toBe(true);
   });
 
@@ -201,7 +201,8 @@ views: []
 describe('moving a kind in use onto the base', () => {
   test('one save with a restate map moves every item, keeps its history, and a save without one is refused', async () => {
     const { t, ws, owner } = await seeded(OLD);
-    for (const [i, title] of ['Open', 'Doing', 'In review', 'Dropped'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title }, `p${i}`);
+    // In review with a line still open, so the check holds it there (VAN-3152).
+    for (const [i, title] of ['Open', 'Doing', 'In review', 'Dropped'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, ...(i === 2 ? { body: '## Done when\n\n- A second look agrees.\n' } : {}) }, `p${i}`);
     await move(t.ctx, owner.principal, 'AUTH-2', { to: 'doing' }, 'm2');
     await move(t.ctx, owner.principal, 'AUTH-3', { to: 'doing' }, 'm3a');
     await hold(t.ctx, owner.principal, 'AUTH-3', undefined, 'h3');

@@ -67,6 +67,37 @@ export async function checkDocument(ctx: AppContext, scope: CheckScope, text: Ch
   return { ...out, warnings: [...out.warnings, ...moved], errors: [...out.errors, ...unknown] };
 }
 
+/** What a page pointed at that was not there before this save: a target the version before also lacked. */
+const BROKEN = 'doc-unknown-target';
+
+/**
+ * A save is refused only for a broken link it adds (VANW-910): each page's
+ * targets that the version before already lacked move to the warnings, so
+ * an edit that touches no link is never held by links that broke earlier,
+ * such as when a document they named moved. The version before is checked
+ * only when this one has a broken link.
+ */
+export async function spareEarlierBreaks(ctx: AppContext, scope: CheckScope, out: CheckOutput, before: CheckText | undefined): Promise<{ readonly out: CheckOutput; readonly unmended: readonly Finding[] }> {
+  if (!before || !out.errors.some((e) => e.code === BROKEN)) return { out, unmended: [] };
+  const was = await checkDocument(ctx, scope, before);
+  const had = new Map(was.errors.filter((e) => e.code === BROKEN).map((e) => [e.path ?? '', new Set(e.targets ?? [])]));
+  const errors: Finding[] = [];
+  const unmended: Finding[] = [];
+  for (const e of out.errors) {
+    const old = e.code === BROKEN ? had.get(e.path ?? '') : undefined;
+    if (!old || !e.targets) {
+      errors.push(e);
+      continue;
+    }
+    const added = e.targets.filter((t) => !old.has(t));
+    const kept = e.targets.filter((t) => old.has(t));
+    const page = (e.path ?? '').replace(/^views\./, '');
+    if (added.length) errors.push({ ...e, message: `page ${page} points at what does not exist: ${added.join(', ')}`, targets: added });
+    if (kept.length) unmended.push({ code: 'doc-unknown-target-before', message: `page ${page} still points at what did not exist before this save: ${kept.join(', ')}`, ...(e.path ? { path: e.path } : {}), targets: kept, ...(e.hint ? { hint: e.hint } : {}) });
+  }
+  return { out: { ...out, errors, warnings: [...out.warnings, ...unmended] }, unmended };
+}
+
 /** Throws 422 with every error a check found; the message spells them out for a writer that sees only text. */
 export function refuseErrors(ctx: AppContext, scope: CheckScope, out: CheckOutput): void {
   if (!out.errors.length) return;

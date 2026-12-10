@@ -506,8 +506,16 @@ reference: `[[map>catalog]]`, `[the seam](view:map>seam)`,
 and `![The seam](view:map>seam)` to embed its picture. A reference with no
 `>` is the page's own document.
 
+- A link (`[words](view:...)`, never a box, a picture, or `beside`) may
+  name a document of another workspace as `workspace/document`:
+  `[the runbook](view:ops/runbook>runbook)`. It opens only for someone
+  who may open that document, so the save refuses one that names a
+  document of a restricted workspace, or one a restriction narrows.
 - The save checks each one against the other document's head and refuses
-  one that points at nothing, as it does inside a document.
+  one that points at nothing, as it does inside a document. It refuses
+  only the broken references the save adds: one that was already broken
+  before it is a warning in the answer (`doc-unknown-target-before`), so
+  an old break never blocks a fix to something else.
 - A save of the other document that takes a box, a view, or a heading
   away still saves. Its answer names each page elsewhere that now points
   at nothing; fix those pages next. The page shows the reference as
@@ -1668,6 +1676,16 @@ A part comes after `#`: a heading (`SHOP-2001#decision`,
 `guide#sequence-view`), a YAML path (`platform/shop#views.context`,
 `#nodes.orders-api`), or lines (`#L120-180`).
 
+A workspace's outline lists its documents as far as its size limit lets
+it, then says how many it showed and the call for the next page:
+`vantage_outline platform#documents:61` lists them from the 61st on, in
+the same order. Page on until no `more:` line comes back to see every
+document. `vantage_validate` with a workspace (`platform`) checks every
+document in it at once, as a save would check it, and answers each one
+that fails with its errors: a broken link, a box that names nothing. A
+large workspace answers a part and names the call that checks on from
+where it stopped (`platform#documents:121`).
+
 Climb, and stop as soon as you can act:
 
 1. `vantage_outline` says what is at an address, as names and sizes. With
@@ -1683,7 +1701,9 @@ Climb, and stop as soon as you can act:
    first among the items the search index finds them in, sixty at a time
    (`SW#page-2`); a pattern, or words the index does not find, look
    through every item in the kind's order. It says which it looked
-   through and the call for the rest.
+   through and the call for the rest, an address that opens as given
+   (`shop/work/shop-work#page-2`). Words and patterns match in any case;
+   a pattern may start with `(?i)`, and `matchCase: true` matches case.
 3. `vantage_read` answers one part, or several in one call.
 4. `vantage_patch` changes what is saved. `vantage_write` writes something
    new.
@@ -1697,7 +1717,10 @@ old text must be there exactly once, and that is the guard. A whole
 rewrite is different (guide#many-writers-at-once). Put every
 change in one call. Edits to one document and its pages save as one
 version; each thing saves whole or not at all, and the answer names each
-in a line.
+in a line. New documents written in one `vantage_write` may link each
+other: each is checked against the others as they will stand, so a set of
+pages that name each other saves in one call. A new document with no
+`title:` of its own takes its first page's `# ` heading.
 
 ```yaml
 # vantage_patch arguments
@@ -1889,6 +1912,15 @@ by `?view=` opens the other document at that view. Call it the same way
 for a split already done by hand: it only records the links then. A split
 needs author in both documents.
 
+A move or a split leaves a trail. A document moved to another workspace
+takes its links with it: each page that named it as `document>view` now
+names `workspace/document>view`, and its own links to its old neighbours
+name their workspace. The answer lists each document it rewrote, and each
+reference it could not: a box, a picture, or a `beside` cannot cross a
+workspace, so fix those by hand. A deleted document's address answers
+410 with where its views went (`details.went`), when a split recorded
+them.
+
 ## Journal
 
 A personal workspace keeps a journal: one Markdown page a day, addressed
@@ -1943,7 +1975,15 @@ Settings, and nobody writes a team journal yet; it only reads.
   `pages/goals/2027.md`. A page with no folder, and `_system/`, live in
   the folder `Ops`. `write_page` makes a new page's document and the
   folders its path names; the workspace's outline lists each with its
-  address and its folder. A page is found anywhere inside its top
+  address and its folder. A new page's document takes one slug: its
+  whole path with `.md` dropped and each `/` a dash (`projects/plan.md`
+  is `projects-plan`, `follow-ups.md` is `follow-ups`), then `-2`, `-3`
+  when that is taken. Its title is the page's first `# ` heading. The
+  answer's `Path:` line names where each page is. A set of pages that
+  link each other goes in one call, `write_page` with `pages` (a list of
+  `path`, `revision`, and `page` or `edits`, at most 20): they are
+  checked against each other as they will stand, and a page that moved
+  since its revision writes none of them. A page is found anywhere inside its top
   folder, so a person may sort it into a folder there. A pages document
   that still holds many pages is read and written where it stands until
   the hub's move splits it. A path inside `journal/` is refused; a day
@@ -2475,14 +2515,19 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- `base` is a kind the hub ships (`agentic-work`, `work-item`,
+- `base` is a kind the hub ships (`agentic-work`, `people-work`, `work-item`,
   `roadmap-item`, `milestone`, `goal`, `proposal`, `risk`, `request`, or
   `insight`), or another kind's address (`shop/shop-work`) in any
   workspace you can read.
   Build a program's work kind on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
-  `due` and `size`, and adds `horizon`. `work-item` stays for the kinds
-  already on it.
+  `due`, `size`, and `priority`, and adds `horizon`. Build work people do
+  by hand on `people-work`, a tracker's workflow (VAN-3154,
+  guide#the-base-for-peoples-work). `work-item` stays for the kinds
+  already on it. Its review (`approve`, In review to Done) is the check
+  step, so the space's check level says who passes it, as on
+  `agentic-work` (VAN-3152): at `proof` the hub passes it once every line
+  is ticked and a release carries every commit that names the item.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: shop/shop-work` takes its labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -2727,6 +2772,13 @@ views:
   of a state only proof moves on is a proof move. Leaving out an optional
   state draws a proof move from each state before it to each after it.
   The save of a kind that drops a gate is refused, naming what it dropped.
+- `free: true` on a lifecycle lets any card go anywhere (VAN-3154): every
+  state reaches every other, for anyone who writes the space, with no
+  note. A move it draws by name keeps its own rule. A state a check move
+  (`step: check`) leaves shows only where the space has an agent or a
+  person check: at proof no move goes there, and at agent or person only
+  the check reaches the state it leads to. A kind's outline says `any
+  other state to any other` in place of every free move.
 - A kind's first state is its inbox when it is not started and leads on
   to another state not started. A move out of it, short of starting the
   work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
@@ -2746,7 +2798,7 @@ on:
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
-| `shipping` | in progress | proof: a release tag carries every commit |
+| `shipping` | in progress | proof: a release tag carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153) |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
 | `done` | done | reached by proof; a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
@@ -2819,12 +2871,51 @@ by drawing its own lifecycle with a proof move from `shipping` to
 `done`. No lifecycle draws a state that waits for a person: a question
 is a fact on the item, asked in any state (guide#agents-on-items).
 
-Every personal and team space has a work list on the base from its first
-day, a kind named Work the hub writes beside its Tasks (VAN-3135):
-`ADAW` for a person whose space is `ada`, `SEW` for a team space named
-Systems Engineering. Spaces made before get one too; a restricted area
-gets none. It is built on the base and draws nothing of its own, so a
-release that changes the base reshapes every list at once.
+A space gets a list on this base, a kind named Agentic work at
+`<space>/agentic-work`, when it first connects a repository (a `git`
+connector), beside its Work list on `people-work` (VAN-3154). A space
+made before VAN-3154 whose Work list holds items keeps it on this base.
+The list is built on the base and draws nothing of its own, so a release
+that changes the base reshapes every list at once.
+
+#### The base for people's work
+
+`people-work` (VAN-3154) is the base for work people do and close by
+hand, as Jira and Linear give a new team. Every personal and team space
+has a list on it from its first day, a kind named Work at
+`<space>/work`, beside its Tasks; a restricted area gets none. A first-day
+Work list on `agentic-work` that holds no item, in a space that connects
+no repository, moved onto this base when it shipped.
+
+| State | Class | Who moves it |
+|---|---|---|
+| `backlog` | not started | filed, not yet planned; where a new card starts |
+| `todo` | not started | planned, and nobody has started it (To do) |
+| `in-progress` | in progress | someone said they are on it; it stays when nobody holds it, since the base draws no `work stops` |
+| `review` | in progress | shown only where the space has an agent or a person check: `approve`, the check step, takes it to `done`; `send back` returns it |
+| `done` | done | at proof, a person moves a card here on their word, graded attested; with a Done when, the hub moves it once every line is met |
+| `canceled` | parked | not doing it; a duplicate is canceled with a `duplicates` link |
+
+- Its lifecycle is `free`: anyone who writes the space moves a card from
+  any state to any other with no note, by drag, by key, or through the
+  API. At `agent` or `person`, `done` is reached only by `approve` from
+  `review`, by someone who did not work it where self approval is off.
+- Its fields are a ticket's: `type` (task, bug, story), `tags` (text),
+  `estimate` (a number), and the root's `size`, `priority` (highest,
+  high, medium, low, lowest), `start`, and `due`. A subtask is a part; an
+  epic is its parent.
+- The owner is the item's assignee and the asker its reporter, in those
+  words on its page, the board, and its text: `assignee:` and
+  `reporter:` in place of `owner:` and `asker:`. A write names the owner
+  as `assignee:` or `owner:`, once.
+- A tracker import with no mapping file lands here: each tracker state
+  goes to the state that says the same (To Do to `todo`, Won't Do to
+  `canceled`), its type to `type` (Story, Bug, Task), its priority to the
+  root's `priority` (Urgent to `highest`, Minor to `low`), and its labels
+  to `tags`. A value that says nothing the base has is answered as
+  unmapped; only a state stops the run. An epic or a subtask keeps no
+  type: it is the parent or a part. A tracker's project that keeps its
+  own workflow brings a mapping and cuts over with it.
 
 #### Who does each step
 
@@ -2847,7 +2938,19 @@ the least friction to the most (VAN-3134, VAN-3135):
 - At `agent`, each agent that claims an item is a worker of it by its
   own identity, so the checker is a second agent, never one that held
   the item.
-- The space's outline says who does each step, one line each.
+- The space's outline says who does each step, one line each. A kind
+  may still draw its own gate, a move only a person makes with no step
+  (an approval, a review by someone who did not work it); it keeps it,
+  and no setting reaches it. The space's outline and the kind's outline
+  name each such gate, and saving a kind that draws one in a space that
+  checks by proof answers a warning naming the move (VAN-3152).
+- At the check, an item with no Done when passes on the word of
+  whoever asked for the check, graded attested.
+- An item that waits on a person's gate names them as its next turn,
+  shows under Waits on you, and they are told once when the hub's own
+  move brought it there. An approval or a review is never a task: when
+  your move is refused because it is a person's, name the item in your
+  reply as waiting on them, with its link; the Stop hook lets go of it.
 - When the hub started passing the check on proof, it judged every item
   that waited at the check: one whose every line was ticked passed on its
   proof, and one with a line short of evidence went back to `building`
@@ -2965,7 +3068,7 @@ the item that replaced it.
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
   whose turn it is: no open line of its Done when, no item it waits on, no
-  question waiting, VAN-3129; `unreported`, its old name, reads the same
+  question waiting, no gate out of its state, VAN-3129, VAN-3152; `unreported`, its old name, reads the same
   set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
@@ -3174,7 +3277,10 @@ the item that replaced it.
   questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
   the scope tree, `scope: payments`; with none it serves its workspace's.
-  A new item with no owner takes its scope's steward. A scope the tree
+  A new item with no owner takes its scope's steward; in a person's own
+  space with no steward, that person; `owner: none` keeps it ownerless. An item a tracker import brings
+  into a person's own space names that person as its asker when the
+  ticket names none, never the run that imported it. A scope the tree
   does not have is refused. `owner: steward` gives an item its scope's
   steward now; `owner: none | owner: steward` gives every ownerless item
   its own.
@@ -3725,7 +3831,9 @@ note you may change has Edit or retract under it.
   its holder; the items it waits on; the catalog runs it waits
   on, with who decides each;
   for work under way with a line a commit or a check meets, the agents
-  acting for its owner; for approved work not started that is
+  acting for its owner; at the check, whoever the space's check level
+  names (the hub, a second agent, or the people the move names, who did
+  not work it, VAN-3152); for approved work not started that is
   delegated, the agents it is delegated to; else its owner. Shipped work
   with none of these is an orphan (`SW#orphan`), and its card says so.
   A person's Desk holds an item only when its next turn is theirs, read
@@ -5393,8 +5501,12 @@ and files stay with the child's own readers.
   names the measure, the attestations, the owner's own work beside the
   children, the items toward it, and says so when the shares under one
   parent (its owner's `own` share among them) or the owner's review
-  weights for the year do not sum to 100. A share or a weight that
-  misses is never refused.
+  weights for the year do not sum to 100. Weights that sum to 100 never
+  warn. Goals with no weight are one fact, said once where the sum is:
+  `2 goals have no weight` in the header of a person's goals, `1 goal
+  under GOAL-3 has no weight` on GOAL-3's line. A list of goals says
+  each sum once, never again on every goal's line. A share or a weight
+  that misses is never refused.
 - `vantage_read GOAL-3#measure` opens with both parts now and their
   history (attributed + attested at each change in the goal's tree, on
   today's tree and shares), then lists each measure and attestation,
@@ -7530,10 +7642,11 @@ team's own scope (VAN-3075).
   lands where more people read. A marked run still moves a document or a
   journal passage into the area (`vantage_move`), since a move in lets
   nothing out. So read the area only when the work needs it, and do your
-  open writes first. Only your person clears the mark, in their own
-  session, with a reason the audit log keeps: `vantage_workspaces` action
-  `unmark`, `slug` the area, and `why`. Ask them; never try another way
-  around it.
+  open writes first. A refused write names the call that set the mark.
+  Only your person clears the mark, in their own session, with a reason
+  the audit log keeps: `vantage_workspaces` action `unmark`, `slug` the
+  area, and `why`. Nothing waits on them in the app: ask them, and run
+  it when they agree; never try another way around it.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,

@@ -15,7 +15,7 @@ import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 import { peopleByAddress } from '../auth/people.ts';
-import { levelsOf, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
+import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
 import { normalAddress } from '../auth/address.ts';
 
 /** What the gate knows of the caller. */
@@ -49,7 +49,7 @@ export interface Caller {
 /** The item's kind's moves as the levels of the caller's space shape them (VAN-3135). */
 export const shapedMoves = (def: KindDef, caller: Pick<Caller, 'steps'>): ShapedMove[] => {
   const levels = levelsOf(def.steps, caller.steps);
-  return def.moves.map((m) => shapeMove(m, levels));
+  return def.moves.filter((m) => openAtCheck(def, m, levels.check)).map((m) => shapeMove(m, levels));
 };
 
 /** Whether the move or the workspace turns self approval off (VAN-2031). Unset, a person approves their own work and their agents' work. */

@@ -7,6 +7,7 @@ kind:
   labels:
     - { name: due, type: date, title: Due }
     - { name: size, type: choice, title: Size, choices: [small, medium, large] }
+    - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
   lifecycle: lifecycle
   # A question is a fact on the item, never a state (VAN-3137): an item that waited here goes back to the state it was asked in (Doing when that is gone), its question still open.
   restate: { waiting: doing }
@@ -27,7 +28,8 @@ views:
       - { from: doing, to: open, label: work stops, who: [proof] }
       - { from: open, to: done, label: finish, who: [holder] }
       - { from: doing, to: review, label: ask for review, who: [holder], needs: [note] }
-      - { from: review, to: done, label: approve, who: [author, owner], approval: true, independent: true }
+      # The check (VAN-3152): the space's check level says who makes it, proof by default.
+      - { from: review, to: done, label: approve, who: [author, owner], approval: true, step: check }
       - { from: review, to: doing, label: send back, who: [author], needs: [note] }
       - { from: doing, to: done, label: finish, who: [holder] }
       - { from: open, to: dropped, label: drop, who: [author], needs: [note] }

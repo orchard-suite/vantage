@@ -121,8 +121,11 @@ export const ASKED = "(i.class <> 'done' and jsonb_array_length(i.questions) > 0
 /** Shipped work nobody closed (VAN-3129): open, nobody at it, and a release carries every commit that names it. Landed work is progress, not a start (VAN-3136), so an item nobody ever held counts too. */
 const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
 
+/** A state with a gate out: an approval, a check, or a review by someone who did not work it, whose turn names who makes it (VAN-3152). */
+const AT_A_GATE = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mg where mg ->> 'from' = i.state and (coalesce((mg ->> 'approval')::boolean, false) or mg ->> 'step' = 'check' or coalesce((mg ->> 'independent')::boolean, false)))";
+
 /** Shipped work with no next turn (VAN-3129): released, and no open line, wait, or question names whose turn it is. */
-const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} and not ${ASKED})`;
+const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} and not ${ASKED} and not ${AT_A_GATE})`;
 
 /** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one (VAN-0007), or the day it starts has come (VAN-3140). */
 const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and (${START_DAY} or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and (exists (select 1 from catalog_runs cr where l.target like 'run:%' and cr.run_id = split_part(l.target, '#', 2) and cr.state = 'succeeded') or exists (select 1 from items w where w.id = l.target)))))`;
@@ -172,7 +175,7 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
     case 'released':
       return 'under way, nobody holds it, and a release carries every commit that names it';
     case 'orphan':
-      return 'under way, nobody holds it, a release carries every commit that names it, and nothing names whose turn it is';
+      return 'under way, nobody holds it, a release carries every commit that names it, no gate waits on anyone, and nothing names whose turn it is';
     case 'unproven':
       return 'done on a person\'s word, and the proof it names has not certified it yet';
   }

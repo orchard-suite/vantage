@@ -116,13 +116,22 @@ async function pageNow(ctx: AppContext, ws: AccessibleWorkspace, home: PageHome)
   return { text: ((await readPage(ctx, at.head, at.page)) ?? '').trim(), version: at.head.id, at };
 }
 
-/** A slug for a new page's document that nothing in the workspace holds or held: its path's, then its top folder's in front, then a number. */
-async function freeSlug(ctx: AppContext, ws: AccessibleWorkspace, home: PageHome): Promise<string> {
-  const base = (slugOf(home.page.slice(PAGES.length).replace(/\.md$/i, '')) || 'page').slice(0, 48);
-  const taken = async (s: string): Promise<boolean> => Boolean((await documentBySlug(ctx.db, ws.id, s)) ?? (await documentMovedTo(ctx.db, ws.org_id, ws.id, s))) || (await ctx.db.query('select 1 as x from folders where workspace_id = $1 and slug = $2', [ws.id, s])).length > 0;
-  const tries = [base, `${home.document}-${base}`.slice(0, 60)];
-  for (const t of tries) if (!(await taken(t))) return t;
-  for (let n = 2; ; n++) if (!(await taken(`${tries[1]}-${n}`))) return `${tries[1]}-${n}`;
+/**
+ * The slug a new page's document gets, by one rule (VANW-911): its whole
+ * path with `.md` dropped, each folder and the name joined by dashes, in
+ * lower case (`projects/plan.md` is `projects-plan`, `follow-ups.md` is
+ * `follow-ups`). When the workspace holds or held that slug, or a page of
+ * the same write claimed it, the first free of `-2`, `-3`, and on.
+ */
+export function pageSlug(clean: string): string {
+  return (slugOf(clean.replace(/\.md$/i, '').replace(/\//g, '-')) || 'page').slice(0, 60).replace(/-+$/, '');
+}
+
+async function freeSlug(ctx: AppContext, ws: AccessibleWorkspace, clean: string, claimed: ReadonlySet<string>): Promise<string> {
+  const base = pageSlug(clean);
+  const taken = async (s: string): Promise<boolean> => claimed.has(s) || Boolean((await documentBySlug(ctx.db, ws.id, s)) ?? (await documentMovedTo(ctx.db, ws.org_id, ws.id, s))) || (await ctx.db.query('select 1 as x from folders where workspace_id = $1 and slug = $2', [ws.id, s])).length > 0;
+  if (!(await taken(base))) return base;
+  for (let n = 2; ; n++) if (!(await taken(`${base}-${n}`))) return `${base}-${n}`;
 }
 
 /** Puts a new page's document in the folders its path names, made when there are none. */
@@ -174,24 +183,66 @@ export async function readContractPage(ctx: AppContext, p: Principal, path: stri
 /** A refusal whose text is the whole answer the contract gives, page included. */
 export class ContractRefusal extends Error {}
 
-/** write_page: one page by its contract path, against the revision its writer read; a new page makes its own document, in the folders its path names. */
-export async function writeContractPage(ctx: AppContext, p: Principal, req: { readonly path: string; readonly revision?: string | undefined; readonly page?: string | undefined; readonly edits?: readonly Edit[] | undefined }, surface: Surface): Promise<string> {
-  const revision = writeArgs(req.revision, req.page, req.edits);
-  const clean = plainPath(req.path, 'path');
-  const home = pageHome(clean);
+/** One page a write_page call writes. */
+export interface PageWrite {
+  readonly path: string;
+  readonly revision?: string | undefined;
+  readonly page?: string | undefined;
+  readonly edits?: readonly Edit[] | undefined;
+}
+
+/** The most pages one write_page call writes. */
+export const PAGES_AT_ONCE = 20;
+
+/**
+ * write_page: pages by their contract paths, each against the revision
+ * its writer read; a new page makes its own document, in the folders its
+ * path names. Many pages go in one write (VANW-911), so pages that
+ * link each other are checked against each other as they will stand. Every
+ * revision is checked before anything is written: one that moved writes
+ * nothing. A page the save refuses is named, with the pages that did save.
+ */
+export async function writeContractPages(ctx: AppContext, p: Principal, reqs: readonly PageWrite[], surface: Surface): Promise<string> {
+  if (!reqs.length) throw badRequest('pass path with page or edits, or pages: a list of them');
+  if (reqs.length > PAGES_AT_ONCE) throw badRequest(`one call writes at most ${PAGES_AT_ONCE} pages; this one names ${reqs.length}. Write the rest in another call`);
   const ws = await personalWorkspace(ctx, p, 'author');
-  const now = await pageNow(ctx, ws, home);
-  if (journalRevision(now.text) !== revision) throw new ContractRefusal(namedStaleText(clean, now.text));
-  const next = composed(now.text, req.page, req.edits);
-  const slug = now.at?.doc.slug ?? (await freeSlug(ctx, ws, home));
-  const [r] = await write(ctx, p, [{ address: `${ws.slug}/${slug}/${now.at?.page ?? home.page}`, text: `${next}\n`, base: now.version }], undefined, { surface, message: `write_page ${clean}` });
-  if (!r || r.status === 'conflict' || r.status === 'refused') {
-    const after = await pageNow(ctx, ws, home);
-    if (after.text !== now.text) throw new ContractRefusal(namedStaleText(clean, after.text));
-    throw badRequest(r?.message ?? `${clean} was not saved`);
+  const claimed = new Set<string>();
+  const seen = new Set<string>();
+  const plan: { clean: string; home: PageHome; before: Awaited<ReturnType<typeof pageNow>>; next: string; slug: string }[] = [];
+  for (const req of reqs) {
+    const revision = writeArgs(req.revision, req.page, req.edits);
+    const clean = plainPath(req.path, 'path');
+    if (seen.has(clean.toLowerCase())) throw badRequest(`${clean} is named twice; write each page once`);
+    seen.add(clean.toLowerCase());
+    const home = pageHome(clean);
+    const before = await pageNow(ctx, ws, home);
+    if (journalRevision(before.text) !== revision) throw new ContractRefusal(namedStaleText(clean, before.text));
+    const next = composed(before.text, req.page, req.edits);
+    const slug = before.at?.doc.slug ?? (await freeSlug(ctx, ws, clean, claimed));
+    claimed.add(slug);
+    plan.push({ clean, home, before, next, slug });
   }
-  if (!now.at) await file(ctx, p, ws, home, slug, surface);
-  const landed = await pageNow(ctx, ws, home);
-  if (landed.text !== next) throw badRequest(`the page ${clean} in Vantage does not match what was written`);
-  return namedWrittenText(clean, now.text, next);
+  const results = await write(ctx, p, plan.map((x) => ({ address: `${ws.slug}/${x.slug}/${x.before.at?.page ?? x.home.page}`, text: `${x.next}\n`, base: x.before.version })), undefined, { surface, message: plan.length === 1 ? `write_page ${plan[0]!.clean}` : `write_page ${plan.map((x) => x.clean).join(', ')}` });
+  const bySlug = new Map(results.map((r) => [r.address.slice(r.address.indexOf('/') + 1), r]));
+  const written: string[] = [];
+  const failed: string[] = [];
+  for (const x of plan) {
+    const r = bySlug.get(x.slug);
+    if (!r || r.status === 'conflict' || r.status === 'refused') {
+      const after = await pageNow(ctx, ws, x.home);
+      if (plan.length === 1 && after.text !== x.before.text) throw new ContractRefusal(namedStaleText(x.clean, after.text));
+      if (plan.length === 1) throw badRequest(r?.message ?? `${x.clean} was not saved`);
+      failed.push(`${x.clean} was not written: ${after.text !== x.before.text ? 'the page changed while it was written; read it again' : (r?.message ?? 'the hub did not save it')}`);
+      continue;
+    }
+    if (!x.before.at) await file(ctx, p, ws, x.home, x.slug, surface);
+    const landed = await pageNow(ctx, ws, x.home);
+    if (landed.text !== x.next) throw badRequest(`the page ${x.clean} in Vantage does not match what was written`);
+    written.push(namedWrittenText(x.clean, r.link ?? `${ws.slug}/${x.slug}`, x.before.text, x.next));
+  }
+  if (plan.length === 1) return written[0]!;
+  const head = failed.length ? `Wrote ${written.length} of ${plan.length} pages; the rest were not written.` : `Wrote ${plan.length} pages.`;
+  const text = [head, ...written, ...failed].join('\n\n');
+  if (failed.length) throw new ContractRefusal(text);
+  return text;
 }

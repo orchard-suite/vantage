@@ -40,6 +40,8 @@ export interface KindDef {
   readonly moves: readonly LifecycleMove[];
   /** Its lifecycle binds the kinds built on it (VAN-3071): they keep its states, classes, gates, and proof moves. */
   readonly binding?: true;
+  /** Any card goes anywhere (VAN-3154): `moves` holds a free move, marked `free`, for every pair the lifecycle draws none for. */
+  readonly free?: true;
   /** An open item with no event for this many days is stale (VAN-3071). */
   readonly staleDays?: number;
   /** Each old state the lifecycle no longer draws, to the state its items take when the kind is saved (VAN-3071). */
@@ -95,9 +97,19 @@ export function shippedKindText(base: BaseKind): string {
   return readFileSync(join(SHIPPED_DIR, `${base}.vantage.yaml`), 'utf8');
 }
 
-function lifecycleOf(doc: Document, viewId: string): { states: LifecycleState[]; moves: LifecycleMove[]; binding: boolean } | undefined {
+function lifecycleOf(doc: Document, viewId: string): { states: LifecycleState[]; moves: LifecycleMove[]; binding: boolean; free: boolean } | undefined {
   const v = doc.views.find((x) => x.id === viewId);
-  return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves, binding: !!v.binding } : undefined;
+  return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves.filter((m) => !m.free), binding: !!v.binding, free: !!v.free } : undefined;
+}
+
+/**
+ * A free lifecycle's moves (VAN-3154): the ones it draws, then a free move
+ * for every pair of states it draws none for, by anyone who writes the
+ * space, with no note. A move drawn by name keeps its own rule.
+ */
+function withFree(states: readonly LifecycleState[], drawn: readonly LifecycleMove[]): LifecycleMove[] {
+  const free = states.flatMap((a) => states.filter((b) => b.id !== a.id && !drawn.some((m) => m.from === a.id && m.to === b.id)).map((b): LifecycleMove => ({ from: a.id, to: b.id, label: 'move', who: ['author'], free: true })));
+  return [...drawn, ...free];
 }
 
 /** Whether a base names a kind the hub ships, not another kind. */
@@ -181,8 +193,9 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     partIds: base?.partIds ?? [],
     drawnIn,
     states: own?.states ?? base!.states,
-    moves: own?.moves ?? base!.moves,
+    moves: own ? (own.free ? withFree(own.states, own.moves) : own.moves) : base!.moves,
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
+    ...((own ? own.free : base?.free) ? { free: true as const } : {}),
     ...(staleDays !== undefined ? { staleDays } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
@@ -415,6 +428,14 @@ export async function jobKindOf(db: Db, orgId: string, space: { readonly slug: s
 /** The kind's slug: the last step of its address, which names it in its space's lists (`shop/work/<slug>`). */
 export function kindSlug(kind: Pick<KindRow, 'address'>): string {
   return kind.address.slice(kind.address.indexOf('/') + 1);
+}
+
+/** Whether a kind is on the base for people's work (VAN-3154): it builds on it, or follows its lifecycle through another kind. */
+export const onPeopleWork = (def: Pick<KindDef, 'base' | 'drawnIn'>): boolean => def.base === 'people-work' || def.drawnIn.shipped === 'people-work';
+
+/** What a kind calls an item's owner and its asker: Assignee and Reporter on the base for people's work, as a tracker says them (VAN-3154). */
+export function roleWords(def: Pick<KindDef, 'base' | 'drawnIn'> | undefined): { readonly owner: string; readonly asker: string } {
+  return def && onPeopleWork(def) ? { owner: 'Assignee', asker: 'Reporter' } : { owner: 'Owner', asker: 'Asker' };
 }
 
 /** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name. */

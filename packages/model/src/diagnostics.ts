@@ -13,6 +13,8 @@ export interface Diagnostic {
   readonly column?: number;
   /** What to do about it, written for an agent that will edit the file. */
   readonly hint?: string;
+  /** Each thing it names that is not there, for a check that compares one version with the one before (VANW-910). */
+  readonly targets?: readonly string[];
 }
 
 export class DiagnosticBag {
@@ -77,6 +79,7 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'doc-file-outside': 'doc-a-page-of-prose',
   'doc-source': 'doc-a-page-of-prose',
   'doc-unknown-target': 'doc-a-page-of-prose',
+  'doc-unknown-target-before': 'pages-and-decks-across-documents',
   'doc-copied-fact': 'doc-a-page-of-prose',
   'deck-source': 'deck-slides',
   'style-contrast': 'styles',

@@ -83,7 +83,7 @@ describe('a foggy outcome', () => {
 
   test('a reader who does not own it sees no Plan this', async () => {
     const { t, p, ada, page } = await world();
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Nobody owns this outcome yet' }, 'o2');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Nobody owns this outcome yet', owner: null }, 'o2');
     const slug = (await t.ctx.db.query<{ slug: string }>('select w.slug from workspaces w join items i on i.workspace_id = w.id where i.key = $1', ['ADA-2']))[0]!.slug;
     expect((await itemPage(t, `/w/${slug}/work/ADA-2`, ada.headers)).chart).toBeUndefined();
     expect((await page()).chart).toBeDefined();

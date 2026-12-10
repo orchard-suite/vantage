@@ -117,7 +117,7 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     // Triage is an agent's job (VAN-3134): an item that waits on triage in a kind that names no job waits on no person (VANR-392).
     if (awaitsTriage(def, item.state)) continue;
     const moves = waitsOn(def, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.workspaceId));
-    const approves = def.moves.some((m) => m.from === item.state && m.approval && moves.includes(m.label ?? ''));
+    const approves = def.moves.some((m) => m.from === item.state && (m.approval || m.step === 'check') && moves.includes(m.label ?? ''));
     const owns = item.owner ? (item.owner.kind === 'user' ? item.owner.id === p.userId : p.teamIds.includes(item.owner.id)) : false;
     if (!moves.length && !idleApproved(def, item)) continue;
     // A move the reader may make is not one they must: the item's next turn says whose it is, as its card does (VANR-398).

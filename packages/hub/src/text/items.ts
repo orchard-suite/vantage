@@ -7,6 +7,8 @@
  */
 import { codeRow } from '../tracking/codes.ts';
 import { stepsOf, stepsText } from '../forecast/steps.ts';
+import { checkedBy as stepsLine, levelOf, stepsIn } from '../tracking/steps.ts';
+import { gatesLine } from '../tracking/gates.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
 import { footingDiffs } from '../tracking/footing-diff.ts';
@@ -190,7 +192,10 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     // A part lists its items; the kind's moves, labels, and tools are on the kind's own read.
     ...(part === undefined
       ? [
-        `moves: ${def.moves.map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}`,
+        `moves: ${def.moves.filter((m) => !m.free).map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}${def.free ? `${def.moves.some((m) => !m.free) ? '; ' : ''}any other state to any other, by anyone who writes the space, with no note (free, VAN-3154)` : ''}`,
+        // Who checks is said only where a move is the check (VAN-3152); a kind with none moves by its own rules.
+        ...(def.moves.some((m) => m.step === 'check') ? [stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))] : []),
+        ...(gatesLine(def) ? [gatesLine(def)] : []),
         ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}`] : []),
         ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
         ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
@@ -265,7 +270,7 @@ const CARD_LANES = 6;
  */
 export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string, part: string | undefined, regex: boolean): Promise<{ hays: { address: string; text: string; first: number; link?: string; name?: string }[]; picked?: string; rest?: string }> {
   const m = part === undefined ? undefined : /^page-(\d{1,5})$/.exec(part);
-  if (part !== undefined && !m) throw badRequest(`a find in a kind takes a page as its part, ${prefix}#page-2; to narrow by state or label, query it: vantage_outline "?kind: ${prefix} state: doing ${regex ? '' : query}"`);
+  if (part !== undefined && !m) throw badRequest(`a find in a kind takes a page as its part, ${listAddress(prefix)}#page-2; to narrow by state or label, query it: vantage_outline "?kind: ${prefix} state: doing ${regex ? '' : query}"`);
   const page = Math.max(1, Number(m?.[1] ?? 1));
   const at = { kinds: [prefix], limit: FIND_PAGE, offset: (page - 1) * FIND_PAGE };
   // Words look first among the items the search index says hold them, so a large kind is not read a page at a time; a pattern, or words the index does not find, read the kind in its order.
@@ -284,7 +289,7 @@ export async function itemHays(ctx: AppContext, p: Principal, prefix: string, qu
   const to = from + rows.rows.length - 1;
   const left = Math.max(0, rows.total - to);
   const which = byIndex ? `items ${from}-${to} of the ${rows.total} in ${prefix} the search index finds those words in` : `items ${from}-${to} of ${rows.total} in ${prefix}'s order`;
-  return { hays, picked: which, ...(left ? { rest: `${left} more items not looked through. more: vantage_find in: ${prefix}#page-${page + 1}` } : {}) };
+  return { hays, picked: which, ...(left ? { rest: `${left} more items not looked through. more: vantage_find in: ${listAddress(prefix)}#page-${page + 1}` } : {}) };
 }
 
 export interface ItemChange {
@@ -313,7 +318,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindNamed(ctx.db, p.orgId, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
-    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner && next.owner !== 'none' ? { owner: next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
+    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
     const title = next.title?.trim();
     const message = v.link && title ? r.line.replace(`${r.key}: ${title}`, titledLink(r.key, title, v.link)) : r.line;

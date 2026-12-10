@@ -125,7 +125,7 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
     'vantage_validate',
     {
       description: 'Check a document and lay out every view: problems with their lines, and a score with notes per view. It keeps nothing.',
-      inputSchema: source,
+      inputSchema: saved ? { ...source, address: z.string().optional().describe('A saved document, workspace/document, or a whole workspace') } : source,
     },
     async (args) => {
       if (saved && args.address) return saved.validate(args.address);

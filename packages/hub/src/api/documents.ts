@@ -140,7 +140,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const to = input.workspace ? await requireWorkspace(ctx.db, scope.p, input.workspace, 'author') : scope.workspace;
     const moved = await moveDocument(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface, inSession: inSession(scope.p) }, scope.document, { workspace: to, slug: input.slug });
     await movedAct(ctx, scope.p, scope.document, to);
-    return c.json({ id: moved.id, slug: moved.slug, workspace: to.slug, url: `/w/${encodeURIComponent(to.slug)}/${encodeURIComponent(moved.slug)}` });
+    return c.json({ id: moved.id, slug: moved.slug, workspace: to.slug, url: `/w/${encodeURIComponent(to.slug)}/${encodeURIComponent(moved.slug)}`, ...(moved.relinked ? { relinked: moved.relinked } : {}) });
   });
 
   reg.add({ method: 'post', path: '/documents/:id/open-copy', summary: "Make the open copy of a document in the caller's own restricted area: a new document in their personal space, without the restricted blocks (`::: restricted` to `:::`) of its pages. Only its person does this, by their own hand; the restricted document stays whole.", tag: 'documents', params: ['id'], auth: 'author' });

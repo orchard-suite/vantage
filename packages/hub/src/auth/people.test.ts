@@ -96,7 +96,7 @@ describe('a person by any of their addresses', () => {
 
   test('owner: steward gives each ownerless item its scope steward, through the gate', async () => {
     const { t, ada, wsId } = await seeded([scope('platform', 'person:pat@corp.example.com')]);
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Made before the tree knew its scope' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Made before the tree knew its scope', owner: null }, 'p1');
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'platform');
     expect(await ownerOfItem(t, 'ADA-1')).toBeNull();
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });

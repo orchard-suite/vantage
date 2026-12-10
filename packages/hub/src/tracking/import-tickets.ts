@@ -22,7 +22,7 @@ import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { randomId } from '../crypto.ts';
-import { classOf, kindNamed, stateOf, takesPart, type KindRow } from './kinds.ts';
+import { classOf, kindNamed, onPeopleWork, stateOf, takesPart, type KindRow } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { commit, saveBody } from './write.ts';
 import { checkScope, defaultsFor, ownerOf } from './owner.ts';
@@ -32,6 +32,7 @@ import { stateById } from './store.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { inKindTerms } from './import-kinds.ts';
 import { addUnmapped, keepLabels, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
+import { plainMapping } from './import-plain.ts';
 import { trackedOf, trackerPeople } from './tracker-people.ts';
 import { BLOCKING } from '@vantage/mcp';
 
@@ -46,6 +47,8 @@ export interface TicketImport {
   readonly known?: readonly string[] | undefined;
   readonly phase: 'items' | 'links';
   readonly dryRun: boolean;
+  /** Sent with no mapping file: its states land by their words on a kind on the base for people's work, and only there (VAN-3154). */
+  readonly plain?: boolean;
 }
 
 /** Each import call reads the hub once: its kinds, its connector, and who the people and scopes it names are. */
@@ -178,7 +181,9 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
   if (!given.tickets.length) throw badRequest('an import needs tickets; a reader yields them');
   // The kind the import names, and each its mapping names, by address from here on.
   const first = await kindNamed(ctx.db, p.orgId, given.kind);
-  const input: TicketImport = { ...given, kind: first?.address ?? given.kind, mapping: (await inKindTerms(ctx.db, p.orgId, given.mapping, first?.address.split('/')[0])).mapping };
+  if (given.plain && !given.dryRun && !(first && onPeopleWork(first.definition))) throw badRequest(`a real run needs its mapping file, unless its kind is on people-work; dry-run without one to see what to map`);
+  const terms = (await inKindTerms(ctx.db, p.orgId, given.mapping, first?.address.split('/')[0])).mapping;
+  const input: TicketImport = { ...given, kind: first?.address ?? given.kind, mapping: plainMapping(terms, first, given.tickets) };
   const u: Unmapped = {};
   const hub = await hubFor(ctx, p, input, u);
   // A ticket left out by its state never comes in, so a link to it is a link back to the ticket.
@@ -270,7 +275,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
           const bodyId = def.owner ? null : await saveBody(tx, id, bodyOf(t, input.from, placed.sections));
           const title = (t.title.trim() || t.key).slice(0, TITLE_MAX);
           const events: { id: string; data: EventData }[] = [
-            { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
+            { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : at.person?.id ?? p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
             ...holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })),
             ...said.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at } } })),
             ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),

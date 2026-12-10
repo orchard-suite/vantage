@@ -1,6 +1,6 @@
 /** Item events reach the people an item names, through Dispatch, and people watch items (VAN-6001). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { personCheck, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -47,7 +47,9 @@ describe('item notices', () => {
   });
 
   test("an agent's question reaches the owner and the watchers, its answer reaches the agent's person, and the review waits on the owner", async () => {
-    const { t, ada, bob, carol, kinds, told } = await seeded();
+    const { t, ada, bob, carol, ws, kinds, told } = await seeded();
+    // A person makes the review here, the check step (VAN-3152).
+    await personCheck(t.ctx.db, ws.slug);
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Read through the cache', owner: 'bob@example.com' }, 'p1');
     await watch(t.ctx, carol.principal, 'ADA-1', true, 'w1');
     await hold(t.ctx, ada.principal, 'ADA-1', 'me', 'h1');

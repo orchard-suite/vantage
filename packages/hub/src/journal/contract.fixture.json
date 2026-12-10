@@ -144,7 +144,7 @@
         "revision": "e3b0c44298fc",
         "page": "# Follow-ups\n\n- Call the vendor."
       },
-      "answer": "Wrote the page follow-ups.md. Revision {rev:# Follow-ups\n\n- Call the vendor.}. The page went from 0 to 6 words.\n{verified}"
+      "answer": "Wrote the page follow-ups.md. Revision {rev:# Follow-ups\n\n- Call the vendor.}. The page went from 0 to 6 words.\n{path}\n{verified}"
     },
     {
       "tool": "write_page",
@@ -153,7 +153,7 @@
         "revision": "e3b0c44298fc",
         "page": "# Preferences"
       },
-      "answer": "Wrote the page _system/my-preferences.md. Revision {rev:# Preferences}. The page went from 0 to 2 words.\n{verified}"
+      "answer": "Wrote the page _system/my-preferences.md. Revision {rev:# Preferences}. The page went from 0 to 2 words.\n{path}\n{verified}"
     },
     {
       "tool": "write_page",
@@ -162,7 +162,7 @@
         "revision": "e3b0c44298fc",
         "page": "# Alpha"
       },
-      "answer": "Wrote the page projects/alpha.md. Revision {rev:# Alpha}. The page went from 0 to 2 words.\n{verified}"
+      "answer": "Wrote the page projects/alpha.md. Revision {rev:# Alpha}. The page went from 0 to 2 words.\n{path}\n{verified}"
     },
     {
       "tool": "write_page",
@@ -171,7 +171,7 @@
         "revision": "e3b0c44298fc",
         "page": "# 2027"
       },
-      "answer": "Wrote the page career/goals/2027.md. Revision {rev:# 2027}. The page went from 0 to 2 words.\n{verified}"
+      "answer": "Wrote the page career/goals/2027.md. Revision {rev:# 2027}. The page went from 0 to 2 words.\n{path}\n{verified}"
     },
     {
       "tool": "write_page",
@@ -195,7 +195,7 @@
           }
         ]
       },
-      "answer": "Wrote the page projects/alpha.md. Revision {rev:# Alpha\n\nOn track.}. The page went from 2 to 4 words.\n{verified}"
+      "answer": "Wrote the page projects/alpha.md. Revision {rev:# Alpha\n\nOn track.}. The page went from 2 to 4 words.\n{path}\n{verified}"
     },
     {
       "tool": "list_pages",

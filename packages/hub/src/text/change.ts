@@ -47,7 +47,9 @@ import { QUERIES, savedLink, writeSaved } from '../tracking/saved-query.ts';
 import { describeBroken, describeStranded } from '../documents/links.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
-import { OPS, isPagesDocument, pagesYaml, refuseOpsJournal } from '../journal/ops.ts';
+import { OPS, headingOf, isPagesDocument, pagesYaml, refuseOpsJournal } from '../journal/ops.ts';
+import type { AwayData } from '../documents/away.ts';
+import { standingTogether } from './together.ts';
 
 export interface ChangeResult {
   /** The thing as the hub names it now; a new record's is the citation it was given. */
@@ -72,7 +74,7 @@ export interface ChangeOptions {
   readonly minor?: boolean | undefined;
 }
 
-interface DocumentWork {
+export interface DocumentWork {
   readonly key: string;
   readonly workspace: string;
   /** The slug the address names; undefined for a new document named after its title. */
@@ -92,12 +94,12 @@ interface RecordWork {
 }
 
 
-async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, assets: Readonly<Record<string, Uint8Array>> | undefined, opts: ChangeOptions): Promise<ChangeResult> {
+async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, assets: Readonly<Record<string, Uint8Array>> | undefined, opts: ChangeOptions, together: Readonly<Record<string, AwayData>>): Promise<ChangeResult> {
   const ws = await workspaceAt(ctx, p, w.workspace, 'author');
   const at = w.slug ? await documentAt(ctx, p, { workspace: ws.slug, document: w.slug }, 'author') : undefined;
   // A page written to a pages document gets its doc view; in a person's own space, or as ops, the first page makes the document (VAN-3083, JNL-3001).
   const pagesDoc = w.slug !== undefined && w.yaml === undefined && w.pages.size > 0 && (at?.head ? isPagesDocument(at.head.yaml) : w.slug === OPS || ownSpace(ws));
-  const yaml = pagesDoc ? pagesYaml(w.slug!, at?.head?.yaml, w.pages.keys()) : (w.yaml ?? at?.head?.yaml);
+  const yaml = pagesDoc ? pagesYaml(w.slug!, at?.head?.yaml, w.pages.keys(), w.pages) : (w.yaml ?? at?.head?.yaml);
   const named = w.slug ? `${ws.slug}/${w.slug}` : ws.slug;
   if (yaml === undefined) return { address: named, status: 'refused', message: `${named} is not saved yet; write its YAML at ${named} in the same call as its pages` };
   const r = await saveDocument(ctx, {
@@ -105,7 +107,10 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
     workspaceId: ws.id,
     documentId: at?.doc.id,
     slug: at ? undefined : w.slug,
+    // A new document with no title of its own takes its first page's `# ` heading (VANW-911).
+    name: at || TITLED.test(yaml) ? undefined : headingOf([...w.pages.values()][0]),
     yaml,
+    together,
     files: incomingFiles(ctx, p.orgId, { ...(assets ?? {}), ...pageFiles(Object.fromEntries(w.pages)) }),
     message: opts.message,
     expectedVersionId: at?.head ? (w.base ?? at.head.id) : undefined,
@@ -115,11 +120,14 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
   });
   const address = `${ws.slug}/${r.document.slug}`;
   if (r.status === 'conflict') return { address, status: 'conflict', version: r.head.id, message: `conflict${r.path ? ` in page ${r.path}` : ''}: ${r.conflicts} region(s) changed on both sides; the head is ${r.head.id}. Read it again and patch the text as it stands`, preview: r.preview, ...(r.path ? { path: r.path } : {}) };
-  const moved = (r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '') + (r.broken.length ? ` Warning: pages in other documents now name what this save took away; fix them: ${r.broken.slice(0, 12).map(describeBroken).join('; ')}${r.broken.length > 12 ? `; and ${r.broken.length - 12} more` : ''}.` : '') + (r.stranded.length ? ` Warning: items still link to boxes or views this save took away; relink or unlink them with vantage_item: ${r.stranded.slice(0, 12).map(describeStranded).join('; ')}${r.stranded.length > 12 ? `; and ${r.stranded.length - 12} more` : ''}.` : '');
+  const moved = (r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '') + (r.broken.length ? ` Warning: pages in other documents now name what this save took away; fix them: ${r.broken.slice(0, 12).map(describeBroken).join('; ')}${r.broken.length > 12 ? `; and ${r.broken.length - 12} more` : ''}.` : '') + (r.status === 'saved' && r.unmended?.length ? ` Warning: links broken before this save are still broken: ${r.unmended.slice(0, 12).map((f) => f.message).join('; ')}.` : '') + (r.status === 'saved' && r.gates?.length ? ` Warning: this space checks by proof, and this kind draws its own gate that only a person passes, so its items wait there for them: ${r.gates.join('; ')}. Keep it on purpose, or draw it as the check (step: check) so the space's setting decides (guide#who-does-each-step).` : '') + (r.stranded.length ? ` Warning: items still link to boxes or views this save took away; relink or unlink them with vantage_item: ${r.stranded.slice(0, 12).map(describeStranded).join('; ')}${r.stranded.length > 12 ? `; and ${r.stranded.length - 12} more` : ''}.` : '');
   if (r.status === 'unchanged') return { address, status: 'unchanged', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `unchanged: ${address} is still version ${r.version.id}.${moved}` };
   return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}.${moved}` };
 }
 
+
+/** A document's YAML that names its own title. */
+const TITLED = /^title:[ \t]*\S/m;
 
 async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: ChangeOptions): Promise<ChangeResult> {
   if (w.create) {
@@ -296,7 +304,8 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   const decoded = decodeAssets(assets);
   if (decoded && docs.size !== 1) refused.push({ address: 'assets', status: 'refused', message: 'assets go with the one document the call writes; this call writes ' + docs.size });
   const out: ChangeResult[] = [...refused];
-  for (const w of docs.values()) out.push(await settle(() => commitDocument(ctx, p, w, docs.size === 1 ? decoded : undefined, opts), w.slug ? `${w.workspace}/${w.slug}` : w.workspace, 'working-in-a-hub'));
+  const togetherFor = standingTogether(docs.values());
+  for (const w of docs.values()) out.push(await settle(() => commitDocument(ctx, p, w, docs.size === 1 ? decoded : undefined, opts, togetherFor(w)), w.slug ? `${w.workspace}/${w.slug}` : w.workspace, 'working-in-a-hub'));
   for (const r of records) out.push(await settle(() => commitRecord(ctx, p, r, opts), r.target, 'decision-records-in-a-hub'));
   for (const i of items) out.push(await settle(() => commitItem(ctx, p, i.target, i.text, i.base), i.address, 'working-with-items'));
   if (scopes !== undefined) out.push(await settle(() => commitScopes(ctx, p, scopes!, opts), SCOPES, 'scopes-and-owners'));
@@ -549,7 +558,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     }
     const d = o.doc!;
     const work: DocumentWork = { key: o.key, workspace: d.at.ws.slug, slug: d.at.doc.slug, yaml: d.yamlTouched ? d.yaml : undefined, pages: new Map([...d.pages].filter(([path]) => d.touched.has(path))), base: d.at.head!.id };
-    out.push(await settle(() => commitDocument(ctx, p, work, undefined, opts), o.key, 'working-in-a-hub'));
+    out.push(await settle(() => commitDocument(ctx, p, work, undefined, opts, {}), o.key, 'working-in-a-hub'));
   }
   return withLeases(ctx, p, touched, out);
 }

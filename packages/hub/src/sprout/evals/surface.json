@@ -23,13 +23,13 @@
     "note": "1b15d88c0a8b0a15"
   },
   "front": {
-    "vantage_find": "9a9f52a213a73cb9",
+    "vantage_find": "939318474e0cc5bd",
     "vantage_outline": "154a4d778d8a940b",
     "vantage_patch": "e24edf78f0c733b1",
     "vantage_read": "fe8e638b3be6cd7d",
     "vantage_render": "5023ce6c8552f922",
     "vantage_tool": "b2a7770d6afaa6c5",
-    "vantage_validate": "2b1cc9fd180ba6f7",
+    "vantage_validate": "18300e2f92f7dabf",
     "vantage_write": "d4a5315f6dee383f"
   },
   "hub": {
@@ -56,7 +56,7 @@
     "vantage_exceptions_import": "483ed52be9f8d155",
     "vantage_explore": "dac8936bf8d3c38f",
     "vantage_export": "4dfa0180bd2cff27",
-    "vantage_find": "e7d409d96d234930",
+    "vantage_find": "5a5ca5ea78afcba6",
     "vantage_history": "1aecef5895ec1df9",
     "vantage_icons": "0afe97ae87023fdf",
     "vantage_index": "0228fcb6e7b30c37",
@@ -79,13 +79,13 @@
     "vantage_sources": "6f72275f2ff9db6a",
     "vantage_standard_publish": "9477eafd5fb589aa",
     "vantage_styles": "9acdc8e198578d0b",
-    "vantage_validate": "9458c3b46119c908",
+    "vantage_validate": "2480dcde0c10dfc1",
     "vantage_work_import": "5170e8f8a0a48f9e",
     "vantage_workspace_icons": "5b25b0b3a4b0c237",
     "vantage_workspaces": "9736f4791ef8273b",
     "vantage_write": "6645ba273d07d311",
     "write_journal": "3a223559c33bb35f",
-    "write_page": "7b4af1932fef078c"
+    "write_page": "6746aeaff2627d0e"
   },
   "sprout": {
     "html_render": "d13635f6623293c2",

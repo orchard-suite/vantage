@@ -12,7 +12,9 @@
  * it: a program's roadmap and work live where its diagrams do. The old
  * address stays the document's alias for good, kept by the database as
  * the row changes, so a link or a tool that names it is sent to the new
- * one (VAN-3045). A new slug follows the rule a new document's does.
+ * one (VAN-3045). The pages that linked it, and its own links to its old
+ * neighbours, are rewritten to name where each is now; what cannot follow
+ * is listed (VANW-910). A new slug follows the rule a new document's does.
  * A move never lowers a thing's level: it goes only to a workspace at its
  * old workspace's level or higher.
  */
@@ -32,6 +34,7 @@ import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { addressHeld } from '../identity/things.ts';
 import { mayGo, type Leaving } from '../areas/area.ts';
+import { relinkMoved, type Relinked } from './relink.ts';
 
 export interface MoveActor {
   readonly orgId: string;
@@ -51,7 +54,10 @@ export interface MoveTarget {
   readonly slug?: string | undefined;
 }
 
-export async function moveDocument(ctx: AppContext, actor: MoveActor, document: DocumentRow, target: MoveTarget): Promise<DocumentRow> {
+/** A moved document, with what the move did to the links that named it and to its own (VANW-910). */
+export type MovedDocument = DocumentRow & { readonly relinked?: Relinked };
+
+export async function moveDocument(ctx: AppContext, actor: MoveActor, document: DocumentRow, target: MoveTarget): Promise<MovedDocument> {
   const to = target.workspace;
   const slug = target.slug ?? document.slug;
   if (slugOf(slug) !== slug) throw badRequest(`${slug} is not a slug: lower case letters, digits, and single dashes${slugOf(slug) ? `; try ${slugOf(slug)}` : ''}`);
@@ -112,5 +118,9 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   // Live data comes from the workspace's connectors, so only a new workspace draws it again.
   if (across) await enqueueDraw(ctx.db, { orgId: actor.orgId, kind: 'overlay', documentId: document.id, payload: { reason: 'moved' } });
   ctx.log.info('document.moved', { documentId: document.id, from: document.workspace_id, to: to.id, slug: document.slug, newSlug: slug, by: actor.userId });
-  return moved;
+  if (!across) return moved;
+  // The links that named it, and its own to its old neighbours, follow it (VANW-910).
+  const was = (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [document.workspace_id]))?.slug ?? '';
+  const relinked = await relinkMoved(ctx, actor, moved, { slug: document.slug, workspace: was }, { workspace: to.slug });
+  return { ...moved, relinked };
 }

@@ -37,9 +37,11 @@ import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
 import { GRADES, weakest, type Grade } from './grade.ts';
 import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
-import { deliverySteps, finishMove, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
+import { deliverySteps, finishMove, hasDeliveryPath, pastTheWork, stillCarried, type Step } from './delivery.ts';
 import { allMet, criteriaOf } from './criteria.ts';
-import { proofPass } from './proof-check.ts';
+import { checkMoveFrom, proofPass } from './proof-check.ts';
+import { levelOf, stepsIn } from './steps.ts';
+import type { StepLevel } from '@vantage/model';
 import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 import { itemTransaction, lockItems } from './feed.ts';
@@ -238,7 +240,7 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
     const def = kind.definition;
     const worked = isWorked(def);
     // A kind proof never moves on still finishes when its lines are met, and still stops when nobody is on it (VAN-3136); its tracker alone moves a mirrored one.
-    if (!worked && !mayStop(def, s) && !mayFinish(s)) continue;
+    if (!worked && !mayStop(def, s) && !mayFinish(s) && !checkMoveFrom(def, s.state)) continue;
     const tracked = await mirrorsLive(tx, s.workspaceId, mirrors);
     if (tracked && !worked) continue;
     const proof = await readProof(tx, s);
@@ -249,15 +251,25 @@ async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], tol
       return (x) => namedBy(def, x, m);
     };
     const before: ItemState = s;
+    // A free lifecycle finishes by what its space's check level leaves open (VAN-3154).
+    const check = def.free ? levelOf('check', def.steps, (await stepsIn(tx, [s.workspaceId])).get(s.workspaceId)) : 'proof';
     // Proof and a met Done when take turns: proof starts it, every line met finishes it, and proof may then ship it (VAN-3128).
     for (let round = 0; round < 3; round++) {
       const at: ItemState = s;
       const met = await linesMet(tx, s);
-      const finish = metFinish(def, s, proof, met);
+      const finish = metFinish(def, s, proof, met, check);
       if (finish) s = await hubMove(tx, orgId, def, s, finish.to, proof, told, await namer(), FINISHED);
       // Where proof checks built work, it passes the check too (VAN-3135).
-      const pass = worked ? await proofPass(tx, orgId, def, s, proof) : undefined;
-      if (pass) s = await hubMove(tx, orgId, def, s, pass.to, proof, told, await namer(), PASSED);
+      // On every kind that draws the check, the root's review too (VAN-3152).
+      const pass = await proofPass(tx, orgId, def, s, proof);
+      if (pass) s = await hubMove(tx, orgId, def, s, pass.to, proof, told, await namer(), (await linesMet(tx, s)) ? PASSED : PASSED_UNLINED);
+      // Past its check with nothing to ship, it is done: no commit names it and no open part or proof box waits (VAN-3153).
+      for (const to of worked && !tracked ? nothingToShip(def, s, proof) : []) {
+        const was = s;
+        const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: NOTHING_TO_SHIP, ...(classOf(def, to) === 'done' ? { grade: 'attested' as const } : {}) } as const;
+        s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${was.state} → ${to}: ${NOTHING_TO_SHIP}`, named: await namer() });
+        told.push({ before: was, after: s, data, actor: HUB });
+      }
       // Work whose every line is met and waits on its release is still under way, held or not.
       const held = tracked || heldNow(s) || (met && s.class === 'in-progress');
       const steps = worked ? await stepsFor(tx, orgId, def, s, proof, held) : stopSteps(def, s, held, proof);
@@ -295,9 +307,10 @@ function proofSummary(proof: Proof): string {
 /** Why the hub made a move its proof did not walk: every line met finishes the work (VAN-3128), and proof passes its check (VAN-3135). */
 const FINISHED = { note: 'every line of its Done when is met', submits: true } as const;
 const PASSED = { note: 'its proof passed the check: every line of its Done when is ticked with its evidence, its commits landed, and their pipeline is green', submits: false } as const;
+const PASSED_UNLINED = { note: 'it has no Done when to check: it passes on the word of whoever asked for the check', submits: false } as const;
 
 /** The hub's own move for an item whose lines and proof say so: a finish, or a check passed. */
-async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>, why: typeof FINISHED | typeof PASSED): Promise<ItemState> {
+async function hubMove(tx: Db, orgId: string, def: KindDef, s: ItemState, to: string, proof: Proof, told: Appended[], named: (x: ItemState) => ReturnType<typeof namedBy>, why: typeof FINISHED | typeof PASSED | typeof PASSED_UNLINED): Promise<ItemState> {
   const done = classOf(def, to) === 'done';
   const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: why.note, ...(proof.at ? { proven: proof.at } : {}), ...(why.submits ? { submits: { userId: null, agentId: null } } : {}), ...(done ? { grade: 'attested' as const } : {}) } as const;
   const after = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: ${why.note}`, named });
@@ -310,6 +323,21 @@ async function linesMet(tx: Db, s: ItemState): Promise<boolean> {
   if (!s.bodyId || !s.ticks.length) return false;
   const body = (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '';
   return allMet(criteriaOf(body, s.ticks));
+}
+
+const NOTHING_TO_SHIP = 'nothing to ship: no commit names it';
+
+/**
+ * The states an item past its check walks to done when it has nothing to
+ * ship (VAN-3153): it stands on its kind's delivery path after the check,
+ * no commit names it, no part or proof item of it is open, it names no
+ * proof box, and nobody holds or claims it. Empty otherwise.
+ */
+export function nothingToShip(def: KindDef, s: ItemState, proof: Pick<Proof, 'commits' | 'items' | 'boxes'>): string[] {
+  if (!hasDeliveryPath(def) || s.class !== 'in-progress' || heldNow(s)) return [];
+  if (proof.commits.length || proof.boxes.length || proof.items.some((i) => i.class !== 'done' && i.class !== 'parked')) return [];
+  const past = def.moves.some((m) => m.step === 'check' && m.to === s.state) || (pastTheWork(def, s.state) && !checkMoveFrom(def, s.state));
+  return past ? provenPath(def, s.state, 'done') : [];
 }
 
 /** Whether a met Done when may finish an item: it is open, under way or not, and someone ticked a line of it. */
@@ -327,10 +355,10 @@ const mayStop = (def: KindDef, s: Pick<ItemState, 'class' | 'state'>): boolean =
  * (VAN-3136); none for an item with no Done when, or whose kind draws no
  * finish from where it stands.
  */
-function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean): ReturnType<typeof finishMove> {
+function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean, check: StepLevel<'check'>): ReturnType<typeof finishMove> {
   if (!met || !mayFinish(s)) return undefined;
   if (!proof.commits.every((c) => proof.releases.some((r) => r.repository === c.repository && r.sha === c.sha))) return undefined;
-  return finishMove(def, s.state);
+  return finishMove(def, s.state, check);
 }
 
 /** For a kind proof never moves on: back to where its work starts once nobody is on it, by the `work stops` move it draws (VAN-3136). */

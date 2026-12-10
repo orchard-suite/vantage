@@ -86,7 +86,7 @@ const parentsText = (ps: GoalView['parents']): string => ps.map((x) => `${x.key}
 
 function spaceLines(r: GoalRow, workspace: string, depth: number): GoalLine[] {
   // The weights a row answers for are its children's; its own sit with its siblings, said once above them.
-  const warn = r.goal.children.total ? weightsText([...(r.goal.own?.share !== undefined ? [r.goal.own.share] : []), ...r.goal.children.rows.map((c) => c.share)], `the shares under ${r.key}`) : undefined;
+  const warn = r.goal.children.total ? weightsText([...(r.goal.own?.share !== undefined ? [r.goal.own.share] : []), ...r.goal.children.rows.map((c) => c.share)], `the shares under ${r.key}`, ` under ${r.key}`) : undefined;
   const self: GoalLine = {
     key: r.key,
     url: itemUrl(workspace, r.key),

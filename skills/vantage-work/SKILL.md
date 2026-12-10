@@ -130,7 +130,11 @@ piece, and never to ask whether to go on.
    frees itself that morning. Any item takes the same two days as
    labels (`guide#kinds-and-items`). For an approval in the catalog,
    link it `waits-on run:<catalog>#<id>`. Each makes the turn theirs, and moves nothing.
-   Never write a `(person)` line: the hub refuses it. Do everything
+   Never write a `(person)` line: the hub refuses it. An approval or a
+   review the lifecycle draws is never a task either: when a move is
+   refused because it is a person's, the item's next turn already names
+   them, and they hear of it. Name it in your reply as waiting on them,
+   with its link; the hook lets go of it (VAN-3152). Do everything
    else you can first, including the pieces that do not wait on it.
 4. **Report every piece** at the end: what shipped, and what waits on
    whom.
