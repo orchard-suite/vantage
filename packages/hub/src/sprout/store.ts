@@ -11,7 +11,7 @@ import { channelName, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
-import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationMode, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment } from './contract.ts';
+import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationMode, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background } from './contract.ts';
 import type { Spent } from './meter.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
@@ -248,6 +248,8 @@ export interface Waiting {
   readonly attachments: readonly SproutAttachment[];
   /** The hub sent it, not its person: a quiet conversation's `/compact`. */
   readonly scheduled: boolean;
+  /** The person sent it to the background, on this budget. */
+  readonly background: Background | null;
 }
 
 /**
@@ -269,14 +271,16 @@ export interface Enqueue {
   readonly fresh?: boolean;
   /** The files sent with it, already kept under the conversation. */
   readonly attachments?: readonly SproutAttachment[] | undefined;
+  /** The person sent it to the background, on this budget. */
+  readonly background?: Background | undefined;
 }
 
 export async function enqueue(db: Db, conversationId: string, text: string, o: Enqueue = {}): Promise<string> {
   const id = `msg_${randomId()}`;
-  const { page, scheduled = false, zone, ahead = false, fresh = false } = o;
+  const { page, scheduled = false, zone, ahead = false, fresh = false, background } = o;
   const files = o.attachments?.length ? o.attachments : undefined;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null]);
-  await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments, background) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9, $10)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null, background ? JSON.stringify(background) : null]);
+  await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}), ...(background ? { background } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
   await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
 }
@@ -300,7 +304,7 @@ export async function takeNext(db: Db, conversationId: string, runner: string): 
         order by (q.state = 'taken') desc, q.ahead nulls last, q.created_at limit 1 for update of q skip locked)
      update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
        from pick where q.id = pick.id
-     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments, q.scheduled`,
+     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments, q.scheduled, q.background`,
     [conversationId, runner, `trn_${randomId()}`],
   );
 }

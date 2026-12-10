@@ -17,14 +17,16 @@ import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
 import { aboutText, untoldAbout } from './about.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
-import type { Answer, Ask, ConversationMode, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
+import type { Answer, Ask, Background, ConversationMode, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, userMessage } from './inbox.ts';
 import { answerTool } from './tool-asks.ts';
 import { attachmentBlocks, readKeepingPictures } from './attachments.ts';
-import { titleFrom, type From, type Person } from './instructions.ts';
-import { TurnMeter, type Spent, type TurnBudget } from './meter.ts';
-import type { Door, Held, Session, StartSession } from './session.ts';
+import { titleFrom } from './instructions.ts';
+import { TurnMeter, type Spent } from './meter.ts';
+import type { RunDeps } from './run-deps.ts';
+import { awayAsk } from './background.ts';
+import type { Door, Held, Session } from './session.ts';
 import { noteSkillUse } from './skills/uses.ts';
 import { append, clearSession, finishMessage, handMessage, holdsLease, keepSpent, LeaseLost, setSession, takeNext, type ConversationRow } from './store.ts';
 import { didWork, HAND_MS, MAX_MOVES, resumeText, TOO_MANY_MOVES, turnSoFar } from './takeover.ts';
@@ -37,28 +39,6 @@ import { sessionStart, type SessionStart } from './rewind.ts';
 export const FLUSH_MS = 150;
 const NO_TOKENS: Tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
-export interface RunDeps {
-  readonly ctx: AppContext;
-  /** The person's own tools: the hub's, behind its door, and their outside tools at the runtime's gate. A call they hold for the person's Send is told through `held`. */
-  readonly door: (held: Held) => Promise<Door>;
-  readonly person: Person;
-  /** The person's words as Sprout reads them, with where they wrote from before them: the day there, and the page. */
-  readonly words: (text: string, from: From) => string;
-  readonly start: StartSession;
-  /** The engine copy this run is on, as the conversation's lease names it. */
-  readonly runner: string;
-  /** How long a session's process lives after its turn ends with nothing to do. The model's cache lives on its own clock, so the next message resumes from the database and still reads it (VAN-5042 point 9). */
-  readonly idleMs: number;
-  /** How long a stopping copy waits for Claude Code to end a turn it hands over; `HAND_MS` when absent. */
-  readonly handMs?: number;
-  /** Whether the person may run a turn now: why not (their limit, no credential), or what the turn may spend. */
-  readonly allow: () => Promise<{ readonly refused: string } | TurnBudget>;
-  /** The run let its session go; the engine gives up the lease. */
-  readonly closed: (id: string) => void;
-  /** A turn ended: the engine lets the next one in, this conversation's or another's. */
-  readonly ended: (id: string) => void;
-}
-
 export class ConversationRun {
   private session: Session | undefined;
   private inbox: Inbox | undefined;
@@ -66,6 +46,8 @@ export class ConversationRun {
   private reader: TurnReader | undefined;
   /** The running turn's limits, and what it has taken of them. */
   private meter: TurnMeter | undefined;
+  /** The budget the person set on the card of the turn under way, when they sent it to the background. */
+  private card: Background | undefined;
   /** The running turn's tool calls, and how long its message waited for it, for its limits and the catalog's counts (ORC-0071 point 12). */
   private tally = new ToolTally();
   private waitedMs = 0;
@@ -158,6 +140,9 @@ export class ConversationRun {
       const moved = begun?.started ? begun : undefined;
       // The person cleared the session, went back, or forked: the warm session goes, and the next starts where they chose.
       if (!moved) await this.restart(next.fresh ? { point: null, fork: false } : await sessionStart(ctx.db, this.id));
+      // A turn sent to the background runs in a process of its own, whose seat Graft holds to the card's budget; it goes when the turn ends.
+      this.card = next.background ?? undefined;
+      if (this.card && !moved) this.drop();
       // The person pressed Resume: Sprout is told what the turn the hub cut short had done.
       const cut = next.resumes !== null && !moved ? await turnSoFar(ctx.db, this.id, next.resumes) : undefined;
       // A conversation opened from a card: Sprout reads what the card showed once, before the first turn after it starts (VAN-5039).
@@ -165,7 +150,7 @@ export class ConversationRun {
       const head: EventBody[] = [];
       if (!moved) {
         if (next.moves === 0) ctx.metrics.sproutQueueTime.record(Math.max(0, next.waited));
-        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}) });
+        head.push({ kind: 'sent', id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.resumes !== null ? { resumes: next.resumes } : {}), ...(next.attachments.length ? { attachments: next.attachments } : {}), ...(next.background ? { background: next.background } : {}) });
         if (!this.titled) {
           this.titled = true;
           head.push({ kind: 'titled', title: titleFrom(quotesToPlainText(next.text) || next.attachments.map((a) => a.name).join(', ')) });
@@ -191,7 +176,7 @@ export class ConversationRun {
         await this.fail(TOO_MANY_MOVES, true);
         return true;
       }
-      const allowed = await this.deps.allow();
+      const allowed = await this.deps.allow(this.card);
       if ('refused' in allowed) {
         await this.fail(allowed.refused);
         return true;
@@ -336,6 +321,7 @@ export class ConversationRun {
         door,
         person: this.deps.person,
         canUseTool: this.canUseTool,
+        background: this.card,
       });
     } catch (err) {
       await door.close();
@@ -453,6 +439,11 @@ export class ConversationRun {
   /** Between turns: the process lives a short while for a quick reply, and the engine picks who runs next. */
   private rest(): void {
     if (this.closed) return;
+    // A background turn's process, its seat, and its computer go with it.
+    if (this.card) {
+      this.card = undefined;
+      this.drop();
+    }
     // A copy that is stopping keeps no session warm.
     if (this.handing) return void this.close();
     this.armIdle();
@@ -514,6 +505,9 @@ export class ConversationRun {
     }
     // Past a limit no tool runs: Sprout is told to stop and say what it did.
     if (this.meter?.reached) return { behavior: 'deny', message: this.meter.refuse() };
+    // A turn in the background never waits for its person: it ends with what it needs from them.
+    const away = this.card ? awayAsk(name) : undefined;
+    if (away) return { behavior: 'deny', message: away };
     const ask = (body: Ask): Promise<Answer | undefined> => this.ask(toolUseID, body, signal);
     const planTaken = async (): Promise<void> => void (await this.write([{ kind: 'mode', mode: (this.mode = 'default') }]));
     return (await this.tools?.web?.check(name, input)) ?? (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask, planTaken })) ?? { behavior: 'allow', updatedInput: input };

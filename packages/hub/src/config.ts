@@ -173,6 +173,10 @@ export const ConfigSchema = z
     SPROUT_TURN_STEPS: int(1, 40),
     /** What one Sprout turn may cost, in US dollars. A turn also never spends more than its person, or the organization, has left. */
     SPROUT_TURN_USD: money(2),
+    /** The most a turn sent to the background may cost, in US dollars: its card offers no more (ORC-0071 point 6). It still never spends more than its person, or the organization, has left. */
+    SPROUT_BACKGROUND_USD: money(20),
+    /** The most steps a turn sent to the background may take: its card offers no more. */
+    SPROUT_BACKGROUND_STEPS: int(1, 400),
     /** `true` runs Sprout's engine inside the web process. A session is a Claude Code process of about 1 GiB, so only where one process is the whole hub (local development, a small single-process install); elsewhere the `engine` command runs it in pods of its own (VAN-5033). */
     SPROUT_EMBEDDED: bool.default(false),
     /** Sessions one engine process holds at once. A turn with no slot free anywhere waits in line. */

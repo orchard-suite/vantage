@@ -141,9 +141,9 @@ export type EventBody =
    * `resumes`: the person pressed Resume on the turn it names, which the hub had cut short, and wrote nothing; its text is that turn's message.
    */
   /** `hub`: the hub sent it, not the person, as it sends `/compact` to a quiet conversation (VAN-5042 point 8). */
-  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true }
+  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true; readonly background?: Background }
   /** A message the person wrote while Sprout worked; it waits, and may be edited or dropped until taken. */
-  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true }
+  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[]; readonly hub?: true; readonly background?: Background }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
   /** The person sent a waiting message now: it goes ahead of the rest that wait. */
@@ -205,6 +205,18 @@ export type EventKind = EventBody['kind'];
 
 export type ConversationEvent = EventBody & { readonly seq: number; readonly at: string };
 
+/**
+ * What a turn sent to the background may spend (ORC-0071 point 6): the
+ * person sets both on its card, and the turn ends when either is spent, when
+ * it is done, or when it needs them. Graft holds its seat to both.
+ */
+export interface Background {
+  /** US dollars; never more than the person, or the organization, has left. */
+  readonly usd: number;
+  /** Answers of the model, each with the tools it calls. */
+  readonly steps: number;
+}
+
 /** What the chat sends on a conversation. */
 export type Send =
   /**
@@ -212,8 +224,9 @@ export type Send =
    * With `now`, it does not wait its turn: the answer Sprout is giving stops, and this message is the next one taken.
    * With `fresh`, its turn begins a new session: Sprout no longer sees what was said before it, which stays on the page.
    * `attachments` are files uploaded to the conversation first; with them the words may be empty.
+   * With `background`, its turn runs on the budget the person set on its card, in a seat of its own held to it.
    */
-  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined; readonly attachments?: readonly SproutAttachment[] | undefined }
+  | { readonly type: 'send'; readonly text: string; readonly page?: PageRef | undefined; readonly zone?: string | undefined; readonly now?: boolean | undefined; readonly fresh?: boolean | undefined; readonly attachments?: readonly SproutAttachment[] | undefined; readonly background?: Background | undefined }
   /** Stops the answer under way; `force` lets Claude Code go when a stop did not end it. */
   | { readonly type: 'stop'; readonly force?: boolean | undefined }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
@@ -460,6 +473,7 @@ function isAsk(v: unknown): boolean {
 }
 
 const isAttachments = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((a: unknown) => isObject(a) && str(a, 'id') && str(a, 'name') && str(a, 'mimeType') && num(a, 'size')));
+const isBackground = (v: unknown): boolean => v === undefined || (isObject(v) && num(v, 'usd') && num(v, 'steps'));
 
 const strings = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
@@ -479,7 +493,7 @@ function bodyFits(o: Fields): boolean {
   switch (o['kind']) {
     case 'sent':
     case 'queued':
-      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['hub'] === undefined || o['hub'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']);
+      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['hub'] === undefined || o['hub'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']) && isBackground(o['background']);
     case 'queue.edited':
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':

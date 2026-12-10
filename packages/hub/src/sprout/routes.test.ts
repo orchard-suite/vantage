@@ -129,6 +129,19 @@ describe("Sprout's routes", () => {
     await h.t.ctx.db.close();
   });
 
+  test('a message sent to the background carries its card, and a card past what the hub offers is refused', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const path = `${SPROUT_API}/${c.id}/send`;
+    const { SPROUT_BACKGROUND_USD: usd, SPROUT_BACKGROUND_STEPS: steps } = h.t.ctx.config;
+    expect((await h.call(ANA, path, 'POST', { type: 'send', text: 'Sum the year', background: { usd: usd + 1, steps } })).status).toBe(400);
+    expect((await h.call(ANA, path, 'POST', { type: 'send', text: 'Sum the year', background: { usd, steps: steps + 1 } })).status).toBe(400);
+    expect((await h.call(ANA, path, 'POST', { type: 'send', text: 'Sum the year', background: { usd, steps } })).status).toBe(202);
+    const history = (await h.call(ANA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
+    expect(history).toMatchObject([{ kind: 'queued', text: 'Sum the year', background: { usd, steps } }]);
+    await h.t.ctx.db.close();
+  });
+
   test('a message waits in the queue and wakes a runner; stops, answers, models, and modes go to the engine; a waiting message can be edited or dropped', async () => {
     const h = await hub();
     const c = await h.open(ANA);
