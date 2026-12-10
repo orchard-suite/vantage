@@ -37,14 +37,14 @@ describe("a page's declaration", () => {
   test('the Desk, a diagram, a document page, a record, an item, and the work list each name their thing by its address', () => {
     const row = (id: string, key: string, title: string) => ({ id, key, title });
     const desk = declare(as('desk', { desk: { rows: [row('item:HAR-12', 'HAR-12', 'Approve the dock lights'), row('item:HAR-14', 'HAR-14', 'Answer the berth question')] }, open: 'item:HAR-14' }), 'Desk');
-    expect(desk.things.slice(0, 2)).toEqual([{ kind: 'desk', title: 'Desk' }, { kind: 'open card', title: 'Answer the berth question', address: 'HAR-14' }]);
+    expect(desk.things.slice(0, 2)).toEqual([{ kind: 'desk', title: 'Inbox' }, { kind: 'open card', title: 'Answer the berth question', address: 'HAR-14' }]);
     expect(declare(as('doc', { file: 'harbor/berths' }), 'Berths').things).toEqual([{ kind: 'diagram', title: 'Berths', address: 'harbor/berths' }]);
     expect(declare(as('text', { ref: 'harbor/berths/pages/runbook.md', title: 'Runbook' }), 'Runbook').things[0]?.address).toBe('harbor/berths/pages/runbook.md');
     expect(declare(as('record', { ref: 'HAR-2001', title: 'Berths open at dawn' }), 'x').things[0]).toEqual({ kind: 'record', title: 'Berths open at dawn', address: 'HAR-2001' });
     expect(declare(as('item', { item: { key: 'HAR-12', title: 'Fix the dock lights' } }), 'x').things[0]).toEqual({ kind: 'item', title: 'Fix the dock lights', address: 'HAR-12' });
-    const work = declare(as('work', { head: { slug: 'harbor' }, work: { head: { title: 'Harbor work' }, filter: { menus: [{ label: 'State', items: [{ label: 'Doing', href: '/w/harbor/work?state=doing', checked: false }] }], saved: [], clear: '/w/harbor/work' } } }), 'Harbor work');
+    const work = declare(as('work', { head: { slug: 'harbor' }, work: { head: { title: 'Harbor work' }, filter: { menus: [{ label: 'State', items: [{ label: 'Doing', href: '/w/harbor/work?state=doing', checked: false }] }], clear: '/w/harbor/work' }, views: { built: [{ text: 'Moving now', href: '/w/harbor/work?query=class%3A+in-progress', on: false }], saved: [] } } }), 'Harbor work');
     expect(work.acts).toContain('filter');
-    expect(work.filters).toEqual({ 'State: Doing': '/w/harbor/work?state=doing', 'Clear filters': '/w/harbor/work' });
+    expect(work.filters).toEqual({ 'State: Doing': '/w/harbor/work?state=doing', 'View: Moving now': '/w/harbor/work?query=class%3A+in-progress', 'Clear filters': '/w/harbor/work' });
   });
 
   test('the chat holds no code that names a page', () => {

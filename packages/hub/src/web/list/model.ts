@@ -25,7 +25,7 @@ export type Mark =
 /** One property's cell on a row, a card, or a table. */
 export type Cell =
   /** Words in a quiet cell: a size, a label's value, a day. `icon` leads it. */
-  | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag'; readonly title?: string; readonly icon?: 'clock' }
+  | { readonly kind: 'text'; readonly text: string; readonly tone?: 'size' | 'tag' | 'late'; readonly title?: string; readonly icon?: 'clock' }
   /** A person's face and name. */
   | { readonly kind: 'person'; readonly who: string }
   /** An agent's face and name; live while it beats. */

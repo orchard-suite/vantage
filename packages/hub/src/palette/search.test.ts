@@ -37,12 +37,16 @@ describe('the palette search', () => {
     expect(byKey.items.every((i) => i.key!.startsWith('BCN-1'))).toBe(true);
     const byWord = await ask('waits on');
     expect(byWord.items[0]).toMatchObject({ key: 'BCN-1', title: 'A reader sees what waits on them', href: '/w/beacon/work/BCN-1', where: 'Beacon', mark: { ring: 'not-started' } });
+    // An item says its state in its kind's words, and narrows a work list to what sits under it.
+    expect(byWord.items[0]!.state).toMatch(/^[A-Z]/);
+    expect(byWord.items[0]!.filter).toBe('under: BCN-1');
   });
 
   test('finds spaces, records, documents, and people, a few of each', async () => {
     const a = await ask('bea');
     expect(a.spaces.map((s) => s.title)).toEqual(['Beacon']);
-    expect(a.records[0]).toMatchObject({ key: 'BEA-3001', href: '/w/beacon/decisions/BEA-3001', mark: { seal: 'accepted' } });
+    expect(a.records[0]).toMatchObject({ key: 'BEA-3001', href: '/w/beacon/decisions/BEA-3001', filter: 'rests-on: BEA-3001', mark: { seal: 'accepted' } });
+    expect(a.spaces[0]!.filter).toBe('workspace: beacon');
     // A kind's setup is never a document (VAN-3068).
     expect(a.docs.map((d) => d.title)).not.toContain('Beacon map');
     expect((await ask('picture')).docs.map((d) => d.title)).toEqual(['Shop picture']);

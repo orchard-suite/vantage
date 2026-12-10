@@ -40,6 +40,8 @@ export interface LinkTarget {
   readonly text: string;
   readonly url?: string;
   readonly title?: string;
+  /** For an item: the state it stands in, in its kind's words, and its class. */
+  readonly state?: { readonly text: string; readonly cls: ItemState['class'] };
 }
 
 /** The links of one relation, in one direction. */
@@ -81,7 +83,7 @@ const OUT: Partial<Record<LinkRel, string>> = {
   proof: 'Proof',
 };
 const IN: Partial<Record<LinkRel, string>> = {
-  'waits-on': 'Blocks',
+  'waits-on': 'Frees',
   relates: 'Relates to',
   duplicates: 'Duplicated by',
   toward: 'Worked toward by',
@@ -91,7 +93,7 @@ const IN: Partial<Record<LinkRel, string>> = {
   proof: 'Proves',
 };
 /** The order groups read in: what holds it, what it holds, then what it is about and what proves it. */
-const ORDER = ['Waits on', 'Blocks', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
+const ORDER = ['Waits on', 'Frees', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
 
 interface ItemRow {
   readonly id: string;
@@ -107,6 +109,9 @@ interface ItemRow {
 
 const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id`;
 const ITEM_FROM = 'items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id';
+
+/** An item's state in its kind's words, with its class. */
+const stateWords = (r: ItemRow): NonNullable<LinkTarget['state']> => ({ text: stateOf(r.definition, r.state)?.text ?? r.state, cls: r.class });
 
 /** The items among these ids the reader may see. */
 async function seenItems(ctx: AppContext, reach: Reach, orgId: string, ids: readonly string[]): Promise<Map<string, ItemRow>> {
@@ -169,7 +174,7 @@ async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: rea
         return { text: ref, url: recordLink(ctx, slug, ref), title: rec.title };
       }
       const it = items.get(t);
-      if (it) return { text: it.key, url: itemLink(ctx, it.workspace, it.key), title: it.title };
+      if (it) return { text: it.key, url: itemLink(ctx, it.workspace, it.key), title: it.title, state: stateWords(it) };
       const [docId, id] = t.split('#');
       const doc = docId ? docById.get(docId) : undefined;
       if (doc && id && !t.includes(':')) {
@@ -238,7 +243,7 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
     ...outgoing.flatMap((l, i) => (out.targets[i] ? [{ label: OUT[l.rel]!, target: out.targets[i]! }] : [])),
     ...incoming.flatMap((l) => {
       const r = fromItems.get(l.item_id);
-      return r && IN[l.rel] ? [{ label: IN[l.rel]!, target: { text: r.key, url: itemLink(ctx, r.workspace, r.key), title: r.title } }] : [];
+      return r && IN[l.rel] ? [{ label: IN[l.rel]!, target: { text: r.key, url: itemLink(ctx, r.workspace, r.key), title: r.title, state: stateWords(r) } }] : [];
     }),
   ];
   return {

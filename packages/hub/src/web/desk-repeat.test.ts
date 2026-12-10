@@ -21,7 +21,7 @@ async function seeded() {
     return r.body;
   };
   const stage = async (row: string): Promise<StageView> => {
-    const m = (await (await t.app.request(`/?open=${encodeURIComponent(row)}`, { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const m = (await (await t.app.request(`/inbox?open=${encodeURIComponent(row)}`, { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
     const at = (m.view as DeskModel).stage;
     if (!('stage' in at)) throw new Error(`${row} has no stage`);
     return at.stage;

@@ -48,8 +48,8 @@ async function seeded(opts: { ask?: boolean; down?: boolean; ran?: string; kept?
   const page = async (path: string) => (await t.app.request(path, { headers: browser })).text();
   /** The Desk's model, as the app asks for it. */
   const desk = async (): Promise<DeskModel> => {
-    const m = (await (await t.app.request('/', { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
-    if (m.view.kind !== 'desk') throw new Error(`the home page drew ${m.view.kind}`);
+    const m = (await (await t.app.request('/inbox', { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    if (m.view.kind !== 'desk') throw new Error(`the Inbox drew ${m.view.kind}`);
     return m.view;
   };
   const asks = (): number => net.calls.filter((c) => c.url.includes('/v1/mine/approvals')).length;
@@ -79,14 +79,14 @@ describe('approvals from other systems', () => {
     expect(asked.headers['authorization']).toBe('Bearer ask-123');
     const work = await s.t.app.request('/work', { headers: s.browser });
     expect(work.status).toBe(301);
-    expect(work.headers.get('location')).toBe('/');
+    expect(work.headers.get('location')).toBe('/mine');
   });
 
   test('are never asked for by a page, and the rail counts them beside the Desk rows the hub keeps', async () => {
     const s = await seeded();
     const asks = s.asks;
     // The rail's count: in the frame the app boots with, or the rail a page the server still draws.
-    const badge = (html: string): number => Number((/"badges":\{"desk":(\d+)/.exec(html) ?? /<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(html))?.[1] ?? '0');
+    const badge = (html: string): number => Number((/"badges":\{"inbox":(\d+)/.exec(html) ?? /<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(html))?.[1] ?? '0');
     const home = await s.page('/');
     expect(asks()).toBe(1);
     expect(badge(home)).toBe(1);
@@ -158,7 +158,7 @@ describe('approvals from other systems', () => {
 
   test('are decided on the Desk stage with the acts it can draw; the rest open in the owning system', async () => {
     const s = await seeded();
-    const m = (await (await s.t.app.request(`/?open=${encodeURIComponent('approval:orrery/run/r1')}`, { headers: { ...s.browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const m = (await (await s.t.app.request(`/inbox?open=${encodeURIComponent('approval:orrery/run/r1')}`, { headers: { ...s.browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
     const at = m.view.kind === 'desk' ? m.view.stage : undefined;
     const stage = at && 'stage' in at ? at.stage : undefined;
     if (stage?.form !== 'approval') throw new Error('no approval on the stage');

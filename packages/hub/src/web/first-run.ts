@@ -3,7 +3,7 @@
  * meets the Welcome instead of an empty Desk: the mission in one line and
  * three starting moves, until they skip it (their `welcome.seen`
  * preference) or have a space. A space that holds nothing yet opens on
- * what it can hold, each with its next move, instead of an empty Room
+ * what it can hold, each with its next move, instead of an empty Overview
  * (room-page.ts).
  */
 import type { AccessibleWorkspace } from '../authz.ts';

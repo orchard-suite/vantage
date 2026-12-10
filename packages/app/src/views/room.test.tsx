@@ -3,9 +3,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
-import type { FloorRun } from '../../../hub/src/floor/read.ts';
 import type { SpaceHead } from '../../../hub/src/web/space-head.ts';
 import { drawIn } from '../testing/frame.tsx';
+import { dock } from '../frame/dock-store.ts';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { RoomView } from './room.tsx';
 import { SpaceEmptyView } from './space-empty.tsx';
@@ -18,33 +18,31 @@ const item = (key: string, o: Partial<Row> = {}): Row => ({ key, title: `Title o
 
 const head = (o: Partial<SpaceHead> = {}): SpaceHead => ({ slug: 'harbor', name: 'Harbor', kind: 'team', author: true, visiting: false, where: 'Space in Platform', pills: [{ word: 'Internal', title: 'Who can see it: everyone in the org' }], copies: [], scopes: [], ...o });
 
-const run: FloorRun = { id: 'run-9', name: 'run nine', agent: { id: 'a2', name: 'vantage', host: 'laptop-2', client: 'claude-code' }, person: { id: 'u-2', name: 'bob@example.com' }, state: 'working', live: true, item: { key: 'SHOP-4', title: 'Warm the cache', workspace: 'shop', state: 'doing', class: 'in-progress' }, claimed: true, items: 1, last: { what: 'claimed it', key: 'SHOP-4', workspace: 'shop', at: AT }, started: AT, heard: AT, ended: null, stop: null, spend: { amount: 1.5, currency: 'USD' }, asks: null, summary: null, resumed: false };
-
 function room(o: Partial<ViewOf<'room'>> = {}): ViewOf<'room'> {
-  const held = ['HBR-1', 'HBR-2', 'HBR-3', 'HBR-4', 'HBR-5'].map((k) => item(k, { class: 'in-progress', holders: ['user@example.com'], labels: { size: 'S' } }));
   return {
     kind: 'room',
     head: head(),
+    health: { word: 'watch', story: [{ text: '12 items shipped in two weeks. ' }, { text: '3 items', href: '/w/harbor?tab=work' }, { text: ' wait in review.' }], edit: true },
     room: {
-      counts: { 'not-started': 2, 'in-progress': 5 },
-      total: 7,
-      members: [
-        { kind: 'person', who: 'user@example.com', held },
-        { kind: 'agent', who: 'vantage on laptop-1', for: 'user@example.com', live: true, held: [item('HBR-6', { run: 'run-1', beats: true })] },
-      ],
-      heldTotal: 6,
-      next: [item('HBR-7')],
+      counts: { 'not-started': 2, 'in-progress': 3, done: 12 },
+      total: 17,
+      shipped: 12,
+      review: { n: 3, keys: ['HBR-4', 'HBR-5', 'HBR-6'], ask: 'Review these 3 items with me as a set: HBR-4, HBR-5, HBR-6.' },
+      next: [item('HBR-7', { labels: { size: 'S' } }), item('HBR-8')],
       nextTotal: 2,
+      ordered: false,
       decided: [{ ref: 'HAR-3001', title: 'Releases are signed', status: 'accepted', on: '2026-11-20', href: '/w/harbor/decisions/HAR-3001' }],
       decidedTotal: 1,
+      accepted: 9,
       proposed: 2,
-      away: [{ agent: 'vantage on laptop-2', for: 'bob@example.com', run }],
+      agents: [
+        { id: 'run-1', agent: 'vantage on laptop-1', for: 'user@example.com', state: 'stopped', live: false, item: { key: 'HBR-6', title: 'Warm the cache', workspace: 'harbor' }, at: AT },
+        { id: 'run-2', agent: 'vantage on laptop-2', for: 'user@example.com', state: 'finished', live: false, at: AT, summary: 'Shipped the cache.' },
+      ],
     },
     docs: [{ slug: 'harbor-map', name: 'Harbor map', form: 'diagram' }],
     docsTotal: 1,
     hasWork: true,
-    me: ['user@example.com'],
-    spaceNames: { shop: 'Shop' },
     ...o,
   };
 }
@@ -52,59 +50,88 @@ function room(o: Partial<ViewOf<'room'>> = {}): ViewOf<'room'> {
 const real = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = real;
+  dock.close();
+  dock.takeHanded();
 });
 
-describe('the Room', () => {
-  test('heads the space with where it sits, who is at work, and its pills, and switches to the boards', () => {
+const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
+
+describe('the Overview', () => {
+  test('heads the space with where it sits and its pills, and switches to the boards', () => {
     const { container } = drawIn(<RoomView view={room()} />);
     expect(container.querySelector('h1')?.textContent).toBe('Harbor');
-    const sub = container.querySelector('.psub')?.textContent ?? '';
-    expect(sub).toContain('Space in Platform');
-    expect(sub).toContain('1 person, 1 agent at work');
+    expect(container.querySelector('.psub')?.textContent).toContain('Space in Platform');
     expect(container.querySelector('.pill')?.getAttribute('title')).toBe('Who can see it: everyone in the org');
     expect(container.querySelector('.room-views a[href="/w/harbor?tab=work"]')).toBeTruthy();
   });
 
-  test('draws the work by class as one bar that adds up', () => {
+  test('opens on the health word and the story, its numbers as links, drafted until the owner sets it', () => {
     const { container } = drawIn(<RoomView view={room()} />);
-    expect(container.querySelector('.room-strip')?.getAttribute('aria-label')).toBe('7 items: 2 not started, 5 in progress');
-    expect([...container.querySelectorAll('.room-legend > span')].map((s) => s.textContent)).toEqual(['2 not started', '5 in progress']);
+    expect([container.querySelector('.ov-word')?.textContent, container.querySelector('.ov-word')?.getAttribute('data-tone')]).toEqual(['Watch', 'warn']);
+    expect(container.querySelector('.ov-story')?.textContent).toBe('12 items shipped in two weeks. 3 items wait in review.');
+    expect(container.querySelector('.ov-story a')?.getAttribute('href')).toBe('/w/harbor?tab=work');
+    expect(container.querySelector('.ov-by')?.textContent).toBe('Drafted from the facts below. Set the word and story yourself');
+    const set = drawIn(<RoomView view={room({ health: { word: 'on track', story: [{ text: 'Calm.' }], set: { by: 'user@example.com', on: '2026-11-20T10:00:00Z', story: true }, edit: false } })} />).container;
+    expect(set.querySelector('.ov-by')?.textContent).toContain('Set by A User');
+    expect(set.querySelector('.ov-by button')).toBeNull();
   });
 
-  test('lists who holds what, the reader first as You, four cards each, and the rest on the board', () => {
-    const { container } = drawIn(<RoomView view={room()} />);
-    const rows = [...container.querySelectorAll('.room-grid .room-row')];
-    expect(rows[0]!.querySelector('.room-you')?.textContent).toBe('You');
-    expect(rows[0]!.querySelectorAll('.room-card')).toHaveLength(4);
-    expect(rows[0]!.querySelector('.room-more')?.textContent).toBe('1 more on the board');
-    expect(rows[1]!.textContent).toContain('Agent for A User. Working on 1 item.');
-    expect(rows[1]!.querySelector('.room-line')?.textContent).toBe('Working now');
+  test('the owner sets the word and story in place, and an empty story asks for the draft', async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      sent.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response('{}', { headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    let refreshed = 0;
+    const { container, getByText } = drawIn(
+      <ActsContext.Provider value={{ act: () => undefined, say: () => undefined, refresh: async () => void refreshed++ }}>
+        <RoomView view={room()} />
+      </ActsContext.Provider>,
+    );
+    fireEvent.click(getByText('Set the word and story yourself'));
+    fireEvent.click(getByText('At risk'));
+    fireEvent.change(container.querySelector('#ov-story')!, { target: { value: '  The signer is down.  ' } });
+    fireEvent.submit(container.querySelector('.ov-form')!);
+    await settle();
+    expect(sent).toEqual([{ url: '/api/v1/workspaces/harbor', body: { settings: { status: { word: 'at risk', story: 'The signer is down.' } } } }]);
+    expect(refreshed).toBe(1);
+    expect(container.querySelector('.ov-form')).toBeNull();
   });
 
-  test('an agent that holds nothing here says where it works now, with its run', () => {
+  test('counts the work by where it is, saying how much of what is in progress sits in review', () => {
     const { container } = drawIn(<RoomView view={room()} />);
-    const away = container.querySelector('.room-away')!;
-    expect(away.textContent).toContain('Holds nothing here. Working SHOP-4 in Shop: claimed it');
-    expect(away.textContent).toContain('$1.50');
-    expect(away.querySelector('a[href="/runs/run-9"]')?.textContent).toBe("See the agent's work");
+    expect([...container.querySelectorAll('.ov-shape > div')].map((d) => d.textContent)).toEqual(['2not started', '3in progress, all of them in review', '12done', '0parked']);
   });
 
-  test('its lanes: up next with a link to all, decided lately with what waits, and the docs', () => {
-    const { container } = drawIn(<RoomView view={room()} />);
-    const lane = (id: string) => container.querySelector(`#${id}`)!.closest('section')!;
-    expect(lane('room-next').querySelector('.room-all')?.textContent).toBe('All 2');
-    expect(lane('room-dec').querySelector('.room-all')?.textContent).toBe('2 records proposed');
-    expect(lane('room-dec').querySelector('time')?.getAttribute('datetime')).toBe('2026-11-20');
-    expect(lane('room-docs').querySelector('a[href="/w/harbor/harbor-map"]')?.textContent).toBe('Harbor map');
-    expect(lane('room-docs').querySelector('.room-m')?.textContent).toBe('Diagram');
+  test('lists Next in order, says when nothing is ordered, and hands the cluster and the order to Sprout', () => {
+    const { container, getByText } = drawIn(<RoomView view={room()} />);
+    expect([...container.querySelectorAll('.ov-next li')].map((l) => l.textContent)).toEqual(['1HBR-7Title of HBR-7S', '2HBR-8Title of HBR-8']);
+    expect(container.querySelector('.ov-order span')?.textContent).toBe('None of the 2 has an order yet, so agents pick the oldest first.');
+    fireEvent.click(getByText('Review them as a set'));
+    fireEvent.click(getByText('Ask Sprout to propose one'));
+    const handed = dock.takeHanded();
+    expect(handed[0]).toBe('Review these 3 items with me as a set: HBR-4, HBR-5, HBR-6.');
+    expect(handed[1]).toContain('Propose an order for the 2 items not started in Harbor');
+    const { review: _r, ...calm } = room().room;
+    expect(drawIn(<RoomView view={room({ room: { ...calm, ordered: true } })} />).container.querySelector('.ov-order, .ov-stuck')).toBeNull();
   });
 
-  test('a space with no work has no boards, no holders, and no up next', () => {
+  test('closes with Decided this week, the agents since last night, and the docs', () => {
+    const { container } = drawIn(<RoomView view={room()} />);
+    const sect = (id: string) => container.querySelector(`#${id}`)!.closest('section')!;
+    expect(sect('ov-dec').querySelector('.ov-ss')?.textContent).toBe('1 this week, 9 in all, 2 proposed');
+    expect(sect('ov-dec').querySelector('time')?.getAttribute('datetime')).toBe('2026-11-20');
+    const runs = [...sect('ov-agents').querySelectorAll('.ov-ra')].map((r) => r.textContent);
+    expect(runs).toEqual(['vantage on laptop-1, for A User. Stopped before it finished. See where it stopped', "vantage on laptop-2, for A User. Shipped the cache. See the agent's work"]);
+    expect(sect('ov-docs').querySelector('a[href="/w/harbor/harbor-map"]')?.textContent).toBe('Harbor map');
+  });
+
+  test('a space with no work has no boards, no Next, and no agents', () => {
     const { container } = drawIn(<RoomView view={room({ hasWork: false })} />);
     expect(container.querySelector('.room-views')).toBeNull();
-    expect(container.querySelector('#room-h')).toBeNull();
-    expect(container.querySelector('#room-next')).toBeNull();
-    expect(container.querySelector('#room-dec')).toBeTruthy();
+    expect(container.querySelector('#ov-next')).toBeNull();
+    expect(container.querySelector('#ov-agents')).toBeNull();
+    expect(container.querySelector('#ov-dec')).toBeTruthy();
   });
 
   test('a visiting admin is told, a copy shows its lock and source, and the scopes close the page', () => {
@@ -114,17 +141,14 @@ describe('the Room', () => {
     expect(container.querySelector('.ws-lock')?.textContent).toBe('Copied from Jira project SHOP. Edit it there until you switch over. New work goes in Shop.');
     expect(container.querySelector('.ws-meta')?.textContent).toContain('Copied from Jira SHOP');
     expect(container.querySelector('.ws-scope p')?.textContent).toBe('Part of Checkout, in Payments');
-    expect(container.querySelector('.ws-scope dd')?.textContent).toBe('Every tool works.Inherited from Acme');
   });
 
-  test("the year's goals show as cards with their weight and an overall bar", () => {
-    const goal = { progress: 0.5, attributed: 0.5, attested: 0 } as ViewOf<'room'>['goals'] extends infer G ? (G extends { goals: readonly (infer R)[] } ? R extends { goal: infer V } ? V : never : never) : never;
-    const goals = { workspace: 'harbor', year: 2026, kinds: [{ address: 'harbor/goals', name: 'Harbor goals' }], goals: [{ key: 'HGL-1', title: 'Ship faster', state: 'Open', class: 'in-progress' as const, weight: 60, goal, children: [] }], total: 1, years: [2026, 2027] };
-    const { container } = drawIn(<RoomView view={room({ goals })} />);
-    expect(container.querySelector('#room-goals')?.textContent).toContain('Goals for 2026');
-    expect(container.querySelector('.room-next-year')?.getAttribute('href')).toBe('/w/harbor/goals?year=2027');
-    expect(container.querySelector('.room-gcards .room-size')?.textContent).toBe('60%');
-    expect(container.querySelector('.room-gsum .gl-bar')?.getAttribute('aria-label')).toBe('Goals for 2026: 50%, 50% attributed, 0% attested');
+  test("the year's goals show against its pace, behind ones first", () => {
+    const goals = { workspace: 'harbor', year: 2026, kinds: [], goals: [], total: 1, years: [2026] };
+    const pace = { year: 2026, pace: 0.94, daysLeft: 21, rows: [{ key: 'HGL-1', title: 'Ship faster', href: '/w/harbor/work/HGL-1', progress: 0.5, behind: true }] };
+    const { container } = drawIn(<RoomView view={room({ goals, pace })} />);
+    expect(container.querySelector('#ov-goals')?.textContent).toBe('2026 goals');
+    expect(container.querySelector('.td-goals li.behind .td-gbar')?.getAttribute('aria-label')).toBe('50% done against 94% of the year');
   });
 });
 

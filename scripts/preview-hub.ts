@@ -118,7 +118,7 @@ async function seed(t: TestApp): Promise<void> {
       { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform', steward: ada.email },
       { id: 'comet', name: 'Comet', kind: 'program', parent: 'platform', steward: ada.email },
     ],
-    workspaces: { [acme.slug]: 'acme', [technology.slug]: 'technology', [beacon.slug]: 'platform', [comet.slug]: 'platform', [platform.slug]: 'platform', [payments.slug]: 'payments' },
+    workspaces: { [acme.slug]: 'acme', [technology.slug]: 'technology', [beacon.slug]: 'beacon', [comet.slug]: 'comet', [platform.slug]: 'platform', [payments.slug]: 'payments' },
   });
   for (const [ws, program] of [[beacon, 'beacon'], [comet, 'comet']] as const) await setWorkspaceProgram(t.ctx.db, DEFAULT_ORG, ws.id, program);
   for (const ws of [beacon.slug, comet.slug, platform.slug]) for (const who of [sam, bob, cy, dee]) await call(t, ada.headers, 'POST', `/workspaces/${ws}/grants`, { role: 'author', subjectKind: 'user', subjectId: who.id });
@@ -257,6 +257,16 @@ async function seed(t: TestApp): Promise<void> {
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example');
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
+  // Ada's goals, last so the roadmap keeps its keys: for the year, measured: two near the year's pace and one well behind it.
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon goals kind', yaml: 'title: Beacon goals\nkind: { prefix: BGL, name: Beacon goals, base: goal }\nviews: []\n' });
+  for (const [i, [title, value]] of ([['Every store reads prices from the cache', 92], ['Checkout answers in under a second', 85], ['Half the stores print their own labels', 40]] as const).entries()) {
+    const goal = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title, owner: ada.email, labels: { year: new Date().getUTCFullYear(), weight: 30 + i * 5, baseline: 0, target: 100 } })) as { key: string };
+    await call(t, ada.headers, 'POST', `/items/${goal.key}/measure`, { value, note: 'Read from the store report.' });
+  }
+  // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
+  await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
+  // Runs started through the morning, so the day's timeline on Agents spreads them out.
+  await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await createWorker(t.ctx).drain();
 }
 

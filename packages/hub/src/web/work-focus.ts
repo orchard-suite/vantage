@@ -64,8 +64,8 @@ export async function focusOf(ctx: AppContext, p: Principal, ws: AccessibleWorks
   const desk = (await deskOf(ctx, p, (s) => s)).desk.rows.filter((r) => ITEM_FORMS.has(r.form) && r.space === ws.slug);
   const [yours, moving, up, ...counts] = await Promise.all([
     desk.length ? read({ keys: desk.map((r) => r.key) }, desk.length) : Promise.resolve({ rows: [], total: 0 }),
-    read({ classes: ['in-progress'] }, FOCUS_ROWS),
-    read({ classes: ['not-started'], ...(first ? { labels: { horizon: first } } : {}) }, FOCUS_ROWS),
+    read({ classes: ['in-progress'] }, FOCUS_ROWS + desk.length),
+    read({ classes: ['not-started'], ...(first ? { labels: { horizon: first } } : {}) }, FOCUS_ROWS + desk.length),
     ...later.map((c) => read({ classes: ['not-started'], labels: { horizon: c } }, 1)),
     ...(horizon ? [read({ classes: ['not-started'], labelSet: { horizon: false } }, 1)] : []),
     read({ classes: ['done'] }, 1),
@@ -75,11 +75,16 @@ export async function focusOf(ctx: AppContext, p: Principal, ws: AccessibleWorks
   const mine = [...yours.rows].sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0));
   const shown = mine.slice(0, FOCUS_ROWS);
   const asks = Object.fromEntries(desk.filter((r) => shown.some((x) => x.key === r.key)).map((r) => [r.key, r.asks ?? r.what]));
+  // An item that waits on the reader shows there alone: Moving now and Up leave it out, and their counts with it.
+  const held = new Set(mine.map((r) => r.key));
+  const others = (got: { rows: readonly Row[]; total: number }, has: (r: Row) => boolean): { rows: Row[]; total: number } => ({ rows: got.rows.filter((r) => !held.has(r.key)).slice(0, FOCUS_ROWS), total: Math.max(0, got.total - mine.filter(has).length) });
+  const movingOnly = others(moving, (r) => r.class === 'in-progress');
+  const upOnly = others(up, (r) => r.class === 'not-started' && (!first || r.labels['horizon'] === first));
   const upText = first ? `Up ${first}, not started` : 'Not started';
   const sections: FocusSection[] = [
     { id: 'yours', title: 'Waiting on you', keys: shown.map((r) => r.key), total: mine.length, ...(mine.length > FOCUS_ROWS ? { all: '/' } : {}), asks },
-    { id: 'moving', title: 'Moving now', keys: moving.rows.map((r) => r.key), total: moving.total, all: list('class: in-progress') },
-    { id: 'up', title: upText, keys: up.rows.map((r) => r.key), total: up.total, all: list(first ? `class: not-started label: horizon=${first}` : 'class: not-started') },
+    { id: 'moving', title: 'Moving now', keys: movingOnly.rows.map((r) => r.key), total: movingOnly.total, all: list('class: in-progress') },
+    { id: 'up', title: upText, keys: upOnly.rows.map((r) => r.key), total: upOnly.total, all: list(first ? `class: not-started label: horizon=${first}` : 'class: not-started') },
   ];
   const n = (i: number): number => counts[i]?.total ?? 0;
   const shelf: FocusShelf[] = [
@@ -89,6 +94,6 @@ export async function focusOf(ctx: AppContext, p: Principal, ws: AccessibleWorks
     { text: 'set aside', n: n(counts.length - 1), href: list('class: parked') },
   ].filter((s) => s.n > 0);
   const seen = new Set<string>();
-  const rows = [...shown, ...moving.rows, ...up.rows].filter((r) => !seen.has(r.key) && !!seen.add(r.key));
+  const rows = [...shown, ...movingOnly.rows, ...upOnly.rows].filter((r) => !seen.has(r.key) && !!seen.add(r.key));
   return { focus: { sections, shelf }, rows };
 }

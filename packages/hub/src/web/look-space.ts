@@ -2,13 +2,13 @@
 export const SPACE_CSS = `
 .space{display:flex;flex-direction:column;gap:26px}
 .sp-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
-.sp-head .ws-mark{width:44px;height:44px;font:650 17px var(--display);letter-spacing:.01em;border-radius:var(--r-l)}
+.sp-head .ws-mark{width:44px;height:44px;font:400 22px var(--display);letter-spacing:0;border-radius:var(--r-l)}
 .sp-words{flex:1 1 360px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .sp-words h1{margin:0;font:var(--w-strong) var(--fs-3xl)/1.15 var(--font);letter-spacing:var(--tight)}
 .sp-words p{margin:0;color:var(--muted);max-width:720px}
 .sp-words .ws-meta{margin:0}
 .sp-pulse{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line)}
-.sp-say{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0;font:500 17px/1.4 var(--display);color:var(--ink2);letter-spacing:-.005em}
+.sp-say{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:0;font:400 22px/1.3 var(--display);color:var(--ink2);letter-spacing:-.005em}
 .sp-say b{color:var(--ink);font-weight:650}
 .sp-say>.ring,.sp-say>.seal{align-self:center;transform:scale(1.15);margin-right:4px}
 .sp-bar{margin-left:26px}

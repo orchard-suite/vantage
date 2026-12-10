@@ -57,7 +57,7 @@ async function seeded() {
   };
   /** A row's stage, or undefined when it no longer waits. */
   const stage = async (row: string): Promise<StageView | undefined> => {
-    const at = (await desk(`/?open=${encodeURIComponent(row)}`)).stage;
+    const at = (await desk(`/inbox?open=${encodeURIComponent(row)}`)).stage;
     return 'stage' in at ? at.stage : undefined;
   };
   /** Sends an act as the stage does: its body, the note in its field, and the ticked parts. */
@@ -68,8 +68,8 @@ async function seeded() {
 describe('the Desk', () => {
   test('is home: the queue by what the reader must do, the first row on the stage, the Floor beside it', async () => {
     const s = await seeded();
-    const home = await s.desk('/');
-    expect(home.tab).toBe('all');
+    const home = await s.desk('/inbox');
+    expect(home).toMatchObject({ tab: 'needs', view: 'inbox' });
     expect(home.desk.counts.all).toBe(3);
     // Approve, then Answer, then Decide (VAN-5024).
     expect(ids(home)).toEqual(['item:ADA-2', 'item:ADA-1', 'record:SHOP-3001']);
@@ -81,14 +81,36 @@ describe('the Desk', () => {
     // The Floor shows the agent at work, which may be steered and stopped.
     expect(home.floor.working).toMatchObject([{ id: 'run-1', claimed: true, agent: { name: 'vantage', host: 'laptop-1' }, item: { key: 'ADA-3' } }]);
     // A tab narrows the queue; an old address lands on the Desk.
-    const answer = await s.desk('/?tab=answer');
-    expect(answer.tab).toBe('answer');
+    const answer = await s.desk('/inbox?tab=answer');
+    expect(answer).toMatchObject({ tab: 'needs', lane: 'answer' });
     expect(answer.desk.rows.filter((r) => r.lane === 'answer').map((r) => r.id)).toEqual(['item:ADA-1']);
-    for (const [from, to] of [['/work', '/'], ['/?show=mentions', '/?tab=mentioned']] as const) {
+    for (const [from, to] of [['/work', '/mine'], ['/?show=mentions', '/inbox?tab=mentioned']] as const) {
       const r = await s.t.app.request(from, { headers: s.browser });
       expect(r.status).toBe(301);
       expect(r.headers.get('location')).toBe(to);
     }
+  });
+
+  test('is the Inbox at its own address: the tab an old Desk link names, the view the reader keeps, and the asks alone in its count', async () => {
+    const s = await seeded();
+    const inbox = await s.desk('/inbox');
+    expect(inbox).toMatchObject({ tab: 'needs', view: 'inbox', upkeep: [] });
+    // Home is Today now (VAN-5044 point 1): its asks are the Inbox's, heaviest first, and an old Desk address opens the Inbox.
+    const home = (await (await s.t.app.request('/', { headers: { ...s.browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    if (home.view.kind !== 'today') throw new Error(`the home page drew ${home.view.kind}`);
+    expect(home.view.counts.asks).toBe(3);
+    expect(home.view.asks.map((a) => a.row.id).sort()).toEqual(ids(inbox).sort());
+    const old = await s.t.app.request('/?tab=answer&open=item%3AADA-1', { headers: s.browser });
+    expect([old.status, old.headers.get('location')]).toEqual([301, '/inbox?tab=answer&open=item%3AADA-1']);
+    expect(await s.desk('/inbox?tab=check')).toMatchObject({ tab: 'upkeep' });
+    expect(await s.desk('/inbox?tab=mentioned')).toMatchObject({ tab: 'updates' });
+    // Updates opens no card of its own; the panel's parts show there.
+    expect((await s.desk('/inbox?tab=updates')).open).toBeUndefined();
+    await s.call(s.ada.headers, 'PUT', '/me/prefs', { 'inbox.view': 'focus' });
+    expect((await s.desk('/inbox')).view).toBe('focus');
+    expect((await s.desk('/inbox?view=list')).view).toBe('list');
+    const r = await s.t.app.request('/inbox', { headers: { ...s.browser, [PAGE_HEADER]: '1' } });
+    expect(((await r.json()) as PageModel).title).toBe('Inbox (3)');
   });
 
   test('names the agent that asked and let go as stopped, and says what answering frees', async () => {
@@ -99,7 +121,7 @@ describe('the Desk', () => {
     await s.call(s.run, 'POST', '/items/ADA-3/release', {});
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
     await s.call(s.ada.headers, 'POST', '/items/ADA-4/links', { rel: 'waits-on', target: 'ADA-3' });
-    const home = await s.desk('/?tab=answer');
+    const home = await s.desk('/inbox?tab=answer');
     const answers = home.desk.rows.filter((r) => r.lane === 'answer');
     // The heavier question comes first in its lane.
     expect(answers.map((r) => r.id)).toEqual(['item:ADA-3', 'item:ADA-1']);
@@ -121,7 +143,7 @@ describe('the Desk', () => {
     expect(acts.map((a) => [a.api, a.note, a.needsNote ?? false])).toEqual([['/api/v1/decisions/SHOP-3001/rule', 'note', false], ['/api/v1/decisions/SHOP-3001/rule', 'decline', true]]);
     expect((await s.send(acts[0]!)).status).toBe(200);
     expect(((await s.t.json('/api/v1/decisions/SHOP-3001', { headers: s.ada.headers })).body['decision'] as { status: string }).status).toBe('accepted');
-    expect(ids(await s.desk('/'))).not.toContain('record:SHOP-3001');
+    expect(ids(await s.desk('/inbox'))).not.toContain('record:SHOP-3001');
   });
 
   test('answers a question, which clears it and leaves the item where it was (VAN-3137)', async () => {
@@ -134,7 +156,7 @@ describe('the Desk', () => {
     expect((await s.t.json(st.card.api, { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ question: st.card.id, text: 'A day is enough.' }) })).status).toBe(200);
     const item = (await s.t.json('/api/v1/items/ADA-1', { headers: s.ada.headers })).body['card'] as { state: string };
     expect(item.state).toBe('doing');
-    expect(ids(await s.desk('/'))).not.toContain('item:ADA-1');
+    expect(ids(await s.desk('/inbox'))).not.toContain('item:ADA-1');
   });
 
   test('accepts the ticked parts of a proposal', async () => {
@@ -155,7 +177,7 @@ describe('the Desk', () => {
     // The card's Stop posts to the run's own route.
     const r = await s.t.json('/api/v1/runs/run-1/stop', { method: 'POST', headers: s.browser });
     expect(r.status).toBe(200);
-    const after = await s.desk('/');
+    const after = await s.desk('/inbox');
     expect(after.floor.working).toEqual([]);
     expect(after.floor.stopped).toMatchObject([{ id: 'run-1', state: 'stopped', claimed: false }]);
   });
@@ -165,7 +187,7 @@ describe('the Desk', () => {
     const quiet = await s.t.bearer('cy');
     const own = ((await s.t.json('/api/v1/workspaces', { headers: quiet.headers })).body['workspaces'] as { slug: string }[])[0]!;
     expect((await s.t.json(`/api/v1/workspaces/${own.slug}/documents`, { method: 'POST', headers: quiet.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) })).status).toBe(201);
-    const home = await s.desk('/', quiet.headers);
+    const home = await s.desk('/inbox', quiet.headers);
     expect(home.desk.counts.all).toBe(0);
     expect(home.stage).toEqual({ empty: true, gone: false });
   });
@@ -188,7 +210,7 @@ describe('the Desk', () => {
     const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'The cache misses half its reads', owner: 'ada@example.com' });
-    expect(ids(await s.desk('/'))).toContain('check:ADA-4');
+    expect(ids(await s.desk('/inbox'))).toContain('check:ADA-4');
     const st = (await s.stage('check:ADA-4'))!;
     expect(st.form).toBe('insight');
     const [dismiss] = st.acts;
@@ -220,6 +242,6 @@ describe('the Desk', () => {
 
   test('says a row that stopped waiting no longer waits', async () => {
     const s = await seeded();
-    expect((await s.desk('/?open=item%3ASW-99')).stage).toEqual({ empty: true, gone: true });
+    expect((await s.desk('/inbox?open=item%3ASW-99')).stage).toEqual({ empty: true, gone: true });
   });
 });

@@ -1,8 +1,9 @@
 /**
- * The top bar over every page (VAN-5017): the breadcrumb from the scope
- * path, up to three page acts, the search field that opens the palette,
- * and "+ New" that opens create. On a phone the bar shows the parent and
- * the page's name. While an admin views as someone, the banner above it
+ * The top bar over every page (VAN-5017): the Spaces panel's toggle, the
+ * breadcrumb from the scope path, up to three page acts, the search field
+ * that opens the palette, and "+ New" that opens create. On a narrow screen
+ * the breadcrumb keeps only the page's name, with a way back to its parent,
+ * and the search field is its icon (VAN-5044 point 6). While an admin views as someone, the banner above it
  * says so (VAN-2019).
  */
 import { Fragment } from 'react';
@@ -117,11 +118,14 @@ function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: strin
   );
 }
 
-export function TopBar({ list, close, actions, creates, settings, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+export function TopBar({ list, close, actions, creates, settings, panelOpen, onPanel, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly creates: boolean; readonly settings: boolean; readonly panelOpen: boolean; readonly onPanel: () => void; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   const parent = list.length > 1 ? list[list.length - 2] : undefined;
   const last = list[list.length - 1];
   return (
     <header className="topbar">
+      <button type="button" className="ib panel-tg" aria-controls="spaces" aria-pressed={panelOpen} aria-label="Spaces" title="Spaces  [" onClick={onPanel}>
+        <Icon name="panel" size={16} />
+      </button>
       <nav className="crumb" aria-label="Breadcrumb">
         {list.map((c, i) => (
           <Fragment key={i}>
@@ -132,9 +136,8 @@ export function TopBar({ list, close, actions, creates, settings, onPalette, onC
       </nav>
       <div className="crumb-ph">
         {parent?.href ? (
-          <a href={parent.href}>
-            <Icon name="left" size={14} />
-            <span>{parent.label}</span>
+          <a href={parent.href} aria-label={`Back to ${parent.label}`} title={`Back to ${parent.label}`}>
+            <Icon name="left" size={16} />
           </a>
         ) : null}
         {last ? <Step c={last} last /> : null}
@@ -147,9 +150,9 @@ export function TopBar({ list, close, actions, creates, settings, onPalette, onC
           ))}
         </div>
       ) : null}
-      <button type="button" className="kbtn" aria-haspopup="dialog" onClick={onPalette}>
+      <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search, filter, or ask" onClick={onPalette}>
         <Icon name="search" size={14} />
-        <span className="sp">Search or run a command</span>
+        <span className="sp">Search, filter, or ask</span>
         <kbd>⌘K</kbd>
       </button>
       {creates && !settings ? (

@@ -854,7 +854,7 @@ export interface IndexTarget {
   scope, its level never changes, and only the admin's switch archives
   it. Its person sees it as a line of Your space in the Spaces panel, named
   Restricted, shown like the space's other lines only while that space or
-  the area is open, and its Room and settings keep none of a team space's
+  the area is open, and its Overview and settings keep none of a team space's
   setup. It takes no grants and no new owner. It is in no admin list. Nothing in it
   leaves the hub: no guest link, publication, export, or search index. A
   thing leaves it only when its person moves it out in their own session,
@@ -874,7 +874,7 @@ export interface IndexTarget {
   document's menu): a new document in their personal space without those
   blocks, by their own hand, never an agent or a background run, audited
   as `document.open-copy`. Journal is a line of a space's panel beside
-  Room, never under More.
+  Overview, never under More.
   Turning the area off archives it whole; turning it on again brings it
   back.
 - Roles: org admin (everything), org reader, workspace author, workspace
@@ -889,19 +889,21 @@ export interface IndexTarget {
   admin's or reader's wider reach opens a place a read names (a space, a
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
-- The hub's pages share one shell (VAN-5010, VAN-5017): a narrow rail with
-  Desk, Floor, Spaces, Library, and Search, and Settings and the person's
-  face at its foot; beside it the Spaces panel, a flat list: the
+- The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044): a narrow
+  rail with Today, Inbox, My work, Programs (`/map`), Agents (`/floor`),
+  Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
+  Sprout's working face while the dock is shut, and Settings and the
+  person's face at its foot; nothing floats over the content; beside it the Spaces panel, a flat list: the
   person's own space (with no star: it always sits first), Starred, then,
   under a rule and an All spaces heading (VAN-5034), one heading per scope that owns a
   space they see, the organization first and the rest A to Z, never
   nested. A heading is the scope's team space, the space it owns that
-  bears its name, and opens its Room. A space serving a program sits
+  bears its name, and opens its Overview. A space serving a program sits
   under the nearest scope above the program; a space no scope owns sits
   under the organization; a mirror follows its sister. Each person hides
   any space from the panel (`spaces.hidden`); a mirror they hold no item
   in starts hidden; hidden spaces wait under Show hidden at the foot,
-  and search, the palette, and links still find them. The open space shows its Room; its Boards, one per kind,
+  and search, the palette, and links still find them. The open space shows its Overview; its Boards, one per kind,
   named without the space's own name,
   and folded unless the page is one of them; a space whose author pinned
   a board (`settings.board`, VAN-5034) makes Boards a link to that board,
@@ -911,28 +913,44 @@ export interface IndexTarget {
   `/w/<slug>/goals`); its Records, its Standard, its Docs (one line to the space's
   documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
-  pages share. The panel folds from the rail or
+  pages share. The panel folds from its toggle at the top bar's start or
   with `[`, and the hub keeps that per person (the preferences below); at
   1100px and below it lays over the page. One place is current: a rail
-  place, or a row in the panel, never both. The top bar holds the
-  breadcrumb from the scope path (a key as a key chip), up to three page
-  actions, the search field that opens the palette, and "+ New" that opens
-  create (not on Settings). On a phone a bottom bar holds Desk, Floor, a
-  round Create, Spaces (the panel as a sheet), and Search, and the top bar
-  shows the parent and the page's name.
-- The palette (Cmd K, `/`, or the search field): live results as the
-  person types, a few each of spaces, items, records, documents, and
-  people they may see, from `/api/v1/palette` (a key matches as it
-  begins, a word anywhere in a name or title), then the commands that
-  match (go to a place, create, switch the look, fold the panel). Enter
+  place, or a row in the panel, never both. The top bar holds the panel's
+  toggle, the breadcrumb from the scope path (a key as a key chip), up to
+  three page actions, the search field that opens the palette, and "+ New"
+  that opens create (not on Settings). On a narrow screen the breadcrumb
+  keeps only the page's name, with a way back to its parent, and the
+  search field is its icon. On a phone a bottom bar, the same on every
+  page, holds Today, Inbox, My work, Programs, Sprout, and More; More
+  opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
+  and New, and is lit on Agents, Library, and Settings.
+- The palette (Cmd K, `/`, or the search field) answers a typed phrase
+  four ways in one box. Its first row asks Sprout the phrase, with `?`
+  as its key; a phrase that starts with `?` or reads as a sentence has
+  that row chosen. Then live results, a few each of what the person may
+  see, from `/api/v1/palette` (a key matches as it begins, a word
+  anywhere in a name or title): Work (items, each with its state mark
+  and its state in its kind's words), Docs (records and documents),
+  Filter (the phrase as a filter on the work list on the page), and Go
+  to (spaces, people, and the commands that match: go to a place,
+  create, switch the look, fold the panel). Tab turns the chosen result
+  into a clause on that list's query: an item narrows it to what sits
+  under it, a record to what rests on it, a space to its items, a person
+  to what they own. Enter
   with nothing chosen opens the full search, `/search?q=`: everything the
   words find by kind (items, records, documents, people, spaces), each
   kind with its count, narrowed to a space on request; documents and
   records match by name and by their text, with the passage under the
   title. It replaced the home page's `/?q=`, which is sent there.
-- The Library (`/library`) holds every document the person may open,
-  grouped by the space that holds it, as picture cards or rows, narrowed
-  by kind, space, owner, starred, and shared with them. It replaced All
+- The Library (`/library`) is one list of every document the person may
+  open and the records decided lately: shared documents that changed
+  today, then the records accepted lately (newest decision first), then
+  the rest, newest first or by name. The person's own pages sit apart in
+  one folded line, so they never bury the shared ones. Filters down the
+  side, each with its count, narrow it by kind (a form of document, or
+  Records), by space, and to starred or shared with them; on a phone they
+  are rows of chips. It replaced All
   documents, Starred, and Shared with you (`/?show=all|starred|shared`)
   and each space's Documents tab (`/w/:space?tab=documents`); each old
   address is sent there. Narrowed to a space it is that space's Docs:
@@ -962,7 +980,7 @@ export interface IndexTarget {
   /api/v1/me/prefs`, each name with its own shape, an unknown name or a
   value of the wrong shape refused. The first is `spaces.open`; the look
   stays on the account (`/api/v1/me/theme`).
-- The Desk's side panel has four parts, one shown at a time (VAN-3135,
+- The Inbox's Updates has four parts, one shown at a time (VAN-3135,
   VAN-5040):
   Shipped, the reader's own items that reached a shipped state (done, or
   a state entered only on proof) in the last two weeks, each with its
@@ -1033,7 +1051,58 @@ export interface IndexTarget {
   template and outcome). Ask on a run opens Sprout seeded with the run:
   how it ended, what it made and moved, and what the person undid, so
   they correct it as themselves (VAN-5039).
-- Home is the Desk (VAN-5017, VAN-5024): a queue of what waits on the
+- The Inbox (`/inbox`, VAN-5044) holds only what asks the person for
+  something: Approve, Answer, Decide, and Do, each lane under its colored
+  diamond, beside the open row's card. Its tabs are Needs you, Upkeep,
+  Updates, and Snoozed, each with its count. Upkeep (what the hub found to
+  tidy: work free to start, shipped and unclosed, runs that stopped, old
+  links, what Vantage noticed, done but unproven, and due soon) shows as
+  one batch per kind, each a sentence that counts it and one act that
+  clears every row of it in one call (`POST /api/v1/desk/upkeep/:form`:
+  start, close, give back, update the links, dismiss, or snooze), and
+  never counts toward the asks or the page title, nor toward the badge
+  unless the person chose a badge that counts it (`badge.counts`). Updates
+  holds the week's notices, the mentions that ask nothing, and the parts
+  below. Each person keeps how it shows (`inbox.view`): the list beside the
+  card, the card alone (Focus, the list under it), or the list alone, where
+  a row opens as Focus for that visit; with too little room every view is
+  Focus, so a phone opens on the card. One quiet line above the list says
+  what is ahead: agents at work, what is free to start, what is due, runs
+  that stopped, what the person owns, and their load in weeks at their
+  pace, each opening where it lives. An old Desk address (`/?tab=<lane>`,
+  `/?tab=check`, `/?tab=mentioned`, `/?open=`) opens the Inbox tab that
+  holds it now.
+- Home is Today (`/`, VAN-5044): a short written brief of the person's
+  day. The date, then one sentence whose numbers are links (what waits on
+  them opens the Inbox; what shipped today and the goals behind pace open
+  their sections). Then, in sections: the asks that free the most (five,
+  with the rest in the Inbox), each with the acts that need nothing
+  pressed in place and a question answered in its own form; a bar of
+  questions for Sprout built from the page's numbers; each program the
+  person stewards, as a sentence with its health and a bar of its work by
+  class; the year's goals, each a bar with a tick at the year's pace, one
+  more than 12 points under it reading behind; their agents and jobs
+  since yesterday, a failed run in red; upkeep in batches; and what
+  shipped today. Arrange this page orders and hides the sections, kept for
+  each person (`today.sections`). The start page (`start.page`) is Today
+  by default; a person may pick the Inbox, My work, or a program's space,
+  which opens when they come from outside the hub. A person with nothing yet meets the
+  Welcome.
+- My work (`/mine`, VAN-5044) shows what is coming for the person, from
+  now to later. The year's goals sit in one line on top, behind pace
+  counted, that opens to every goal against pace. Under it the person's
+  work in columns, laid out by a lens kept for each person
+  (`mine.lens`): by when (Now: their asks, their agents, and work in
+  flight; This week: freed, stopped, due soon, and ready now; Next: the
+  horizon next; Later: the rest not started), by whose move (theirs,
+  their agents', someone else's, nobody's yet), or by program. Each item
+  shows once. Two or more items in review rise as one cluster with one
+  act that hands them to Sprout as a set. Later shows its pile: how many,
+  what the newest lack (a size, an area, a horizon), where they sit, how
+  long it lasts at the person's pace, and an act that hands Sprout the
+  sorting. On a phone the first column opens and the rest fold. `/work`
+  opens it.
+- The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
   org admin, connectors and publications that wait for approval
@@ -1046,7 +1115,7 @@ export interface IndexTarget {
   only they can do, each a task an agent or a plan filed under the work it
   serves, which waits on it (VAN-3139), with one act, Done, and a note if
   they like, that says what finishing frees; Decide: proposed
-  records and conflicts they rule on; Review: what the hub noticed (an
+  records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
   reason), work released and not reported, marked done with nothing that shows it works,
@@ -1054,7 +1123,7 @@ export interface IndexTarget {
   that moves the most work comes first: the item and every open item it
   frees along waits-on links, each by its horizon or priority, then the
   nearest milestone, then the oldest; each row says what it frees, and
-  Review folds the rows nothing waits on. A review stage draws the
+  Upkeep folds the rows nothing waits on. A review stage draws the
   selected row on why it is here (what it frees, up to the milestone),
   what it changes, and how it got here (the newest agent run that acted on its
   item: its steps, how long it ran, and what it cost, as the run's page
@@ -1064,8 +1133,8 @@ export interface IndexTarget {
   proposal, an answer, a reply); and the Floor of their agents at work,
   each card with Steer (a note on the item) and Stop (letting go of the
   claim). Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
-  notices of the week fold under Updates, and `/work` and
-  `/?show=mentions` land on the Desk. Every card about an item says who
+  notices of the week sit under Updates, and
+  `/?show=mentions` lands on the Inbox. Every card about an item says who
   is on the other end first (an agent's run that works it or waits on the
   answer, an agent that asked and let go or whose session ended, a
   person, or nobody), what each act will cause before it is pressed (the
@@ -1099,13 +1168,11 @@ export interface IndexTarget {
   follows. Send back is only a move to an earlier state. Ask opens
   a Sprout conversation on the card's item, seeded with what the card
   shows; it moves nothing and wakes nothing. A note box on an item's page
-  says the same before a note is sent. On every screen the Desk is one
-  card at a time, with the lanes as chips over it and the next three rows
-  under it: the card leads with a question in plain words (Do we take
+  says the same before a note is sent. The card leads with a question in plain words (Do we take
   this on? Approve it? Is it done?), then who asks, the item's own words,
   and a strip of verdicts, each with its key and the line it leads to (to
   Ready, back to its writer, never raised again); a verdict that needs
-  values or a note opens them before it sends. Every row folds under All.
+  values or a note opens them before it sends.
   A new item that is not started names the open item of its kind it may
   repeat: an agent's `suggested` repeat first, else the open item of the
   same kind whose title shares most of its words, with no link between
@@ -1116,15 +1183,19 @@ export interface IndexTarget {
   notes and links and closes it as a duplicate), or link them as related,
   so the pair is never offered again (VANR-391). A link a card asks for
   is picked by searching titles, never by typing a key. A
-  workspace opens on its Room (`/w/<slug>`): its goals for the year
-  (next year's while this year holds none), together by weight and the
-  heaviest as cards, each with its progress (VAN-3085); its work by class
-  as one bar, never counting goals, then who holds what now, one row per person and per agent with the
-  open items each holds, and each agent that worked there lately but holds
-  nothing there now with the run it works elsewhere (from the Floor), then
-  what is next and nobody holds, what it
-  accepted lately, and its newest documents; the boards by state are one
-  switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
+  workspace opens on its Overview (`/w/<slug>`, VAN-5044): a health word
+  and a short story first. Its owner sets them (`status` in the space's
+  settings, on `PATCH /workspaces/:workspace`); until they do, the word is
+  the health of the program the space serves, and the story is drafted
+  from the page's facts, its numbers as links. Then its work by class as
+  four counts, never counting goals, with how much in progress sits in
+  review; its goals for the year (next year's while this year holds none)
+  against the year's pace (VAN-3085); what is next in order (work not
+  started that nobody holds), saying when none of it is ordered, with Sprout
+  to propose an order; the work in review as one cluster with one act;
+  what it accepted this week; the agents on its work since last night;
+  and its newest documents. Titles wrap and never cut: a narrower page
+  stacks the columns. The boards by state are one switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
   (who rules them under the ruling policy, what waits on the reader first,
   ruled from its row, then each category, each row naming who approved
   it, its owner when the hub never saw it accepted, or who a proposed one
@@ -1136,10 +1207,14 @@ export interface IndexTarget {
   by line), and one exception is
   `/w/<slug>/standard/exceptions/<n>`, which its steward renews or ends.
   An old `?tab=decisions` link leads to the records. Items and records
-  read as case files: a record leads with its decision sentence, with a
-  side column for what it changes in the standard, its relations as key
-  chips, and who rules it, and Accept or Decline with a note in a bar at
-  its foot when it waits on the reader; an item is one column: its
+  read as case files: a record opens with what it decides in a sentence,
+  the rule it adds to the standard, and the work it owes with each
+  item's state; beside that, a small picture of the records it leans on
+  and the boxes and views that use it (a list on a phone), and who rules
+  it; then its text with contents beside it that name every section
+  (context, decision, consequences, alternatives, cited by, history, and
+  comments), and Accept or Decline with a note in a bar at its foot when
+  it waits on the reader; an item is one column: its
   title, a track of its kind's states that lead to done with the ones it
   passed filled and the one it stands in ringed (an item parked aside of
   them shows its state instead), a band that says whose move it is with
@@ -1203,9 +1278,18 @@ export interface IndexTarget {
   page: Your account (Preferences, Notifications, Tokens and connections),
   Spaces you own (each space's settings), then Admin for org admins.
   `/settings` lists every page, and on a phone the nav gives way to it.
-  - Preferences (`/settings/preferences`): the look (on the account), and
-    in the preference store density, the start page, Desk, Floor, and
-    Library in the rail (Desk and Floor also "when badged") and Starred in
+  - Preferences (`/settings/preferences`, VAN-5044 point 5) opens on
+    where the person starts and the pages they open first: Home as four
+    cards with a small picture each (Today, the Inbox, My work, or a
+    program's space); the Inbox (shown in the rail or not, always or only
+    while something waits, how it opens, and whether its badge counts the
+    real asks alone or the upkeep too, each choice with the number it
+    would show); Today's sections, in an order the person drags (or moves
+    with the arrow keys on a grip), each one switched on or off; and the
+    lens My work opens in. Each pick saves at once to the account. Then
+    the look (on the account), and
+    in the preference store density, Agents, and
+    Library in the rail (Agents also "when badged") and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
     the device's, or a named one), the first day of a week, how names
     read in rows, and key hints; and the person's deputy. A person's own
@@ -1218,7 +1302,7 @@ export interface IndexTarget {
     on the picked day, a rail place or Starred the person hid leaves the
     frame, a row's person reads as full name, first name, or face, and
     opening the hub from outside it (a bookmark, a typed address) lands
-    on the picked space. Where the hub runs Sprout, the page also holds
+    on the picked start page. Where the hub runs Sprout, the page also holds
     the person's standing instructions for their own Sprout
     (`sprout.instructions`, at most 4,000 characters), and the persona
     their conversations follow when they pick none (`sprout.persona`).
@@ -1226,11 +1310,12 @@ export interface IndexTarget {
     either (`/api/v1/admin/prefs` refuses them), and only the person,
     signed in, sets or clears them (a token, which an agent may hold, is
     refused). The standing instructions ride on no page's frame.
-  - The rail's badges: Desk counts what waits on the reader as the Desk
-    queue counts it, and Floor the reader's agents at work now, both read
+  - The rail's badges: Inbox counts the asks that wait on the reader as the
+    Inbox counts them, with upkeep only for a person whose badge counts it
+    (`badge.counts`), and Agents the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
-    other systems hold, as last read, beside it; the Desk page hands in
-    the count it read, so nothing is read twice.
+    other systems hold, as last read, beside it; a page that read the
+    queue (Today, the Inbox) hands in the count it read, so nothing is read twice.
   - Notifications (`/settings/notifications`): each kind as one row with
     its channel: Desk and email, Desk only, or off. The `job` row says
     that email there is the opt in to email from the person's jobs.
@@ -1680,8 +1765,8 @@ export interface IndexTarget {
   alone, with a deep link to the view and the first box; when the workspace
   is connected to Dispatch it is sent there as a `vantage.mention` event
   addressed to their own email, without the request waiting on it. Workspace
-  notification lists leave person-addressed rows out. The Desk's mentions filter
-  (`/?tab=mentioned`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
+  notification lists leave person-addressed rows out. The Inbox's Updates
+  (`/inbox?tab=updates`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
   where the signed-in person was mentioned, in documents and records they
   may still read.
 - Reactions for review sessions: a reader puts a thumbs up, "looks wrong",
@@ -1795,7 +1880,7 @@ export interface IndexTarget {
   more, is sent `/compact` by the hub then, so the next message reads it
   short; the chat shows that compaction as the hub's, never as a message
   of the person's. The rail has a Sprout place that opens
-  `/sprout`. Sprout's face, two leaves on a stem, is drawn for each state
+  the dock; the dock goes full screen to `/sprout`. Sprout's face, two leaves on a stem, is drawn for each state
   (resting, opened, turned to a thing handed over, working, done, failed)
   and moves once when its state changes. None of it shows while a diagram
   presents. An answer reads as formatted text
@@ -2744,7 +2829,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is every program the person belongs to, or under the space's scope,
   top outcomes first and every level once a lane opens. Finished work
   stays 90 days behind today. A person's map is their own: Map on the
-  rail beside the Desk (`/map`). A space's is its Roadmap line in the
+  rail as Programs (`/map`). A space's is its Roadmap line in the
   Spaces panel (`/w/<space>/map`), above its Boards, which its roadmap
   kinds leave. Far out a lane is a program, its top outcomes as bars; a
   lane opens to its outcomes, and an outcome to its path. Wait lines,
@@ -3223,7 +3308,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   space code grows from their sign-in name, a team's from its name. A restricted area keeps none of its own, and a project
   started in a new space writes its own kinds and queues none. Every
   space's panel shows its Roadmap line, since every space has a Map. New project (the Desk,
-  the empty Desk, the Welcome, a space's Room and pages, and create's
+  the empty Desk, the Welcome, a space's Overview and pages, and create's
   Project form) takes a name and a starter, blank (one task list) or a
   plan (outcomes on `roadmap-item` whose parts are a task list, and an
   unknowns kind when the space keeps none), in a new team space or one
@@ -3325,10 +3410,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its state, since when, who owns, holds, and works it; a warning when
   the forecast waits on an item that has not started or is parked; the
   moves open to the reader; where its commits went; when it should be
-  done as two dates and where they come from; the work itself; and then
-  its fields, notes, links, files, and history. Every date and time reads
-  on the hub's clock, and every sentence is worked out from what the hub
-  keeps.
+  done (VAN-5044) as a heading in words, its range on a line from today,
+  and what the range rests on, each item it counts from named by its
+  title; an item in review says it is done when it is approved, and its
+  range is only what happens if it is sent back; the work it waits on
+  and the work it frees, each with its state; its Done when as one
+  checklist with a meter and each met line's proof under it; the work
+  itself; and then its activity (the agent's runs, newest heard first,
+  then its history), links, fields, and files. The trail of what it is
+  part of names each step by its title. Every date and time reads on the
+  hub's clock, and every sentence is worked out from what the hub keeps.
 - **Item notices.** An item event becomes a notification for the people
   the item names for it, stored on the workspace and sent to Dispatch
   addressed to each person (VAN-6001): assigned to you (the owner),
@@ -3483,10 +3574,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the reader's own runs; without it, everyone's runs, holding only items
   the reader may open, so a run that worked nothing they may open is not
   listed.
-- **The Floor and agents as members (VAN-5017).** `/floor` shows every
-  run the reader may see at work now, one Floor card each, grouped by its
-  agent, then the runs that stopped before they finished, then today's
-  finished runs folded; it narrows by the person the agents act for, a
+- **The Floor and agents as members (VAN-5017).** `/floor` is Agents
+  (VAN-5044): one sentence of how many agents work now, how many runs
+  stopped before they finished, and how many ran today; every run the
+  reader may see at work now, one Floor card each, with Steer and Stop;
+  every run of the day on one timeline, a bar from its start to the last
+  time the hub heard it, by state, a stopped run's bar ending in a dashed
+  tail to when its claim ended; the runs that stopped, each with its last
+  act, Restart (resume a run a person stopped, else hand its item back to
+  its person's agents, so the next run takes it up where it stopped), and
+  its notes; and the reader's delivered jobs, newest first, with the day
+  for any not from today. It narrows by the person the agents act for, a
   program's scope, or a space. The old Runs addresses (`/runs/~`,
   `/runs/estate`, `/runs/<scope>`, a workspace's Runs tab) lead there. A
   person steers a run (a note on the item it claims), stops it (every
@@ -3895,7 +3993,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its reviews.
 - **Discard.** An item made by mistake is discarded (VAN-3109): a
   `discarded` event keeps it whole, read only, and out of every list,
-  search, query, count, queue, rollup, roadmap, goals page, Room, and
+  search, query, count, queue, rollup, roadmap, goals page, Overview, and
   notice, and a read of its key answers one line naming what replaced
   it. Only a closed item nothing needs: a live item's `part-of`,
   `waits-on`, `toward`, or `proof` link to it refuses it, and nothing
@@ -4123,7 +4221,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   link as a column. A saved query has a name, an owner, and a link
   (`/queries/<slug>`, `queries/<slug>` in the text space); anyone in the
   organization opens it as themselves, only its owner changes it, and a
-  roadmap view names it as its items. A query, `|`, and a change is a
+  roadmap view names it as its items. It is its owner's own view, or
+  shared in a space its owner writes (`space:` in its header, VAN-5044),
+  whose Work tab lists it for everyone; Settings lists a person's own.
+  A query, `|`, and a change is a
   command: each change an event through the gate, fifty items a call in
   key order, never a report of done on a kind its proof moves. An agent
   tool refuses an argument it does not take, so a query sent under the

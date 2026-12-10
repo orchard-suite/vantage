@@ -3,7 +3,7 @@ export const CONFLICT_CSS = `
 .cf-page{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
 .cf-head{display:flex;flex-direction:column;gap:8px}
 .cf-eyebrow{margin:0;font:510 var(--fs-xs) var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.cf-lead{margin:0;font:600 26px/34px var(--display);letter-spacing:var(--tight);text-wrap:balance}
+.cf-lead{margin:0;font:400 30px/36px var(--display);letter-spacing:-.01em;text-wrap:balance}
 .cf-lead a.key{font-size:.8em;color:var(--ink);vertical-align:baseline;min-height:0}
 .cf-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px;color:var(--muted)}
 .cf-sure{display:inline-flex;align-items:center;gap:6px}

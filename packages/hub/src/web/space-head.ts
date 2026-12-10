@@ -3,7 +3,7 @@
  * name and kind, the line under its title, its level and the reader's
  * access as pills, a locked space's lock line, a mirror's source and the
  * copies under it, and the owner's and program's scopes with their
- * profiles. The Room and an empty space share it.
+ * profiles. The Overview and an empty space share it.
  */
 import { workspaceLock, type AccessibleWorkspace, type WorkspaceKind } from '../authz.ts';
 import type { MirrorView } from '../workspace-mirror.ts';

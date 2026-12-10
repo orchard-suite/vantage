@@ -3,11 +3,15 @@
  * on its own (a bare `.name` rule) belongs to that file. A second file that
  * styles the same bare class reshapes the first file's markup wherever it
  * loads later. A file that needs another's class scopes it under its own.
+ * A bare class is a part's own name: a state or a variant of another part
+ * (`.tl-tag.agent`) never reuses one, or the part's whole look lands on it
+ * (VAN-5045).
  */
 import { describe, expect, test } from 'bun:test';
 import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { kitCss } from '@vantage/render';
 
 const DIR = import.meta.dir;
 
@@ -53,6 +57,9 @@ function split(list: string): string[] {
   return parts;
 }
 
+/** States that mean the same thing on every part that wears them. */
+const SAME_STATE = new Set(['dragging']);
+
 const BARE = /^\.([a-z][\w-]*)(?::[\w-]+)*(?:::[\w-]+)?$/;
 
 /** Each bare class, with the files that style it. */
@@ -70,7 +77,39 @@ function owners(): Map<string, Set<string>> {
   return map;
 }
 
+/** Every sheet of the page, the kit's among them, by where it comes from. */
+function allSheets(): [string, string][] {
+  const out: [string, string][] = [['kit', kitCss('system').replace(/\/\*[\s\S]*?\*\//g, '')]];
+  for (const f of new Glob('**/*.ts').scanSync(DIR)) if (!f.endsWith('.test.ts')) for (const css of sheets(readFileSync(join(DIR, f), 'utf8'))) out.push([f, css]);
+  return out;
+}
+
+/** The classes a selector adds to another class on one element: `.tl-tag.agent` adds `agent`. */
+function added(sel: string): string[] {
+  const out: string[] = [];
+  for (const compound of sel.replace(/\([^)]*\)/g, '').replace(/\[[^\]]*\]/g, '').split(/[\s>+~]+/)) {
+    const names = [...compound.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]!);
+    out.push(...names.slice(1));
+  }
+  return out;
+}
+
 describe('the hub sheet', () => {
+  test('never adds another file\'s part name to a part', () => {
+    const bare = new Map<string, string>();
+    const adds: [string, string, string][] = [];
+    for (const [f, css] of allSheets())
+      for (const sel of selectors(css))
+        for (const one of split(sel)) {
+          const name = BARE.exec(one)?.[1];
+          if (name) bare.set(name, f);
+          for (const a of added(one)) adds.push([a, one, f]);
+        }
+    // A file may join two parts it owns; a part another file owns is never a state here.
+    const clash = adds.filter(([a, , f]) => bare.has(a) && bare.get(a) !== f && !SAME_STATE.has(a)).map(([a, sel, f]) => `.${a} in ${sel} (${f})`);
+    expect(clash).toEqual([]);
+  });
+
   test('reads the rules it guards', () => {
     expect(owners().get('item-links')).toEqual(new Set(['look-item.ts']));
   });

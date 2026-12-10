@@ -4,13 +4,17 @@
  * what they have typed so far. A key matches as it begins ("VANR-1"
  * finds VANR-12); a word matches anywhere in a name or title. Every list
  * reads through the reader's own access: their workspaces, and the item
- * reach the tracker's find applies.
+ * reach the tracker's find applies. An item says its state in its kind's
+ * words, and a hit that narrows a work list names the clause it adds
+ * (VAN-5044): items under an item, items resting on a record, items in a
+ * space, items a person owns.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { likeText } from '../db/db.ts';
 import { find } from '../tracking/read.ts';
+import { kindsIn, stateOf } from '../tracking/kinds.ts';
 import { refOf } from '../decisions/repo.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { itemUrl } from '../web/work-views.ts';
@@ -37,6 +41,10 @@ export interface PaletteHit {
   readonly href: string;
   /** Where it lives: its space's name. */
   readonly where?: string;
+  /** An item's state, in its kind's words. */
+  readonly state?: string;
+  /** The clause it adds to a work list's query, when it narrows one: `under: BCN-4`. */
+  readonly filter?: string;
   readonly mark: PaletteMark;
 }
 
@@ -68,9 +76,9 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     .filter((w) => names.get(w.slug)!.toLowerCase().includes(lower) || w.slug.includes(lower))
     .sort((a, b) => Number(!names.get(a.slug)!.toLowerCase().startsWith(lower)) - Number(!names.get(b.slug)!.toLowerCase().startsWith(lower)) || names.get(a.slug)!.localeCompare(names.get(b.slug)!))
     .slice(0, each)
-    .map((w) => ({ title: names.get(w.slug)!, href: `/w/${encodeURIComponent(w.slug)}`, mark: { space: w.slug, letter: names.get(w.slug)!.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase(), fam: familyFor(w.slug) } }));
+    .map((w) => ({ title: names.get(w.slug)!, href: `/w/${encodeURIComponent(w.slug)}`, filter: `workspace: ${w.slug}`, mark: { space: w.slug, letter: names.get(w.slug)!.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase(), fam: familyFor(w.slug) } }));
 
-  const [items, records, docs, people] = await Promise.all([
+  const [items, records, docs, people, kinds] = await Promise.all([
     find(ctx, p, { typed: q, limit: each, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
     ids.length
       ? ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string }>(
@@ -95,18 +103,24 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
         order by coalesce(u.display_name, u.email) limit $3`,
       [p.orgId, like, each],
     ),
+    kindsIn(ctx.dbRead, p.orgId, ids),
   ]);
+  const defs = new Map(kinds.map((k) => [k.address, k.definition]));
+  const stateWords = (kind: string, state: string): string => {
+    const def = defs.get(kind);
+    return (def && stateOf(def, state)?.text) ?? state;
+  };
 
   return {
     q,
     spaces,
-    items: items.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, mark: { ring: r.class } })),
-    records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, mark: { seal: r.status } })),
+    items: items.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, state: stateWords(r.kind, r.state), filter: `under: ${r.key}`, mark: { ring: r.class } })),
+    records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, filter: `rests-on: ${refOf(r)}`, mark: { seal: r.status } })),
     docs: docs.map((d) => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })),
     // A person's own page is the admin's; anyone else searches for what names them.
     people: people.map((u) => {
       const name = u.name || u.email || 'Someone';
-      return { title: name, href: p.admin ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, mark: { person: u.email ?? name, initials: initials(name), fam: familyFor(name) } };
+      return { title: name, href: p.admin ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: u.email ?? name, initials: initials(name), fam: familyFor(name) } };
     }),
   };
 }

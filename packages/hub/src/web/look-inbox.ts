@@ -1,0 +1,65 @@
+/**
+ * The Inbox's layout (VAN-5044, VAN-5045). The head and the line of what is
+ * ahead run the full width; under them the tabs and the list sit beside the
+ * open card, each scrolling on its own. Focus puts the card first with the
+ * list under it, and List shows the list alone. With too little room every
+ * view shows as Focus, so a phone opens on the card.
+ */
+export const INBOX_CSS = `
+.main:has(>.wrap>.inbox){height:100vh;height:100dvh}
+.wrap:has(>.inbox){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
+.inbox{display:flex;flex-direction:column;height:100%;min-height:0}
+.ib-head{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:16px clamp(16px,3vw,28px) 14px;border-bottom:1px solid var(--line)}
+.ib-head h1{margin:0;font:400 var(--fs-3xl)/1 var(--display);letter-spacing:-.01em;color:var(--ink)}
+.ib-ahead{flex:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 20px;padding:9px clamp(16px,3vw,28px);border-bottom:1px solid var(--line);font-size:var(--fs-m);color:var(--muted)}
+.ib-al{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ib-ahead a{display:inline-flex;align-items:baseline;gap:5px;min-height:24px;color:var(--muted);text-decoration:none}
+.ib-ahead a:hover span{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.ib-ahead b{font-weight:var(--w-strong);color:var(--ink);font-variant-numeric:tabular-nums}
+.ib-ahead a.over b{color:var(--warn-ink)}
+.ib-ahead a.ib-more{display:none;color:var(--ink2)}
+.ib-split{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(340px,420px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"tabs pane" "list pane"}
+.ib-tabs{grid-area:tabs;display:flex;flex-wrap:wrap;gap:0 18px;padding:14px 18px 0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ib-tabs a{display:inline-flex;align-items:baseline;min-height:32px;padding:0 0 9px;box-sizing:border-box;border-bottom:2px solid transparent;color:var(--muted);font:var(--w-medium) var(--fs-m)/1.4 var(--font);text-decoration:none;white-space:nowrap}
+.ib-tabs a:hover{color:var(--ink)}
+.ib-tabs a[aria-current]{color:var(--ink);border-color:var(--accent)}
+.ib-tabs span{margin-left:5px;font:400 var(--fs-xs)/1 var(--mono);color:var(--faint)}
+.ib-list{grid-area:list;min-width:0;overflow:auto;border-right:1px solid var(--line);padding-bottom:28px}
+.ib-pane{grid-area:pane;min-width:0;overflow:auto;padding:26px clamp(20px,3vw,40px) 48px}
+.ib-pane>*{max-width:780px;margin-left:auto;margin-right:auto}
+.ib-up{margin-top:8px}
+.ib-batches{list-style:none;margin:2px 12px 0;padding:0;border-radius:var(--r-l);box-shadow:inset 0 0 0 1px var(--line)}
+.ib-batch{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:11px 12px}
+.ib-batch+.ib-batch{border-top:1px solid var(--line)}
+.ib-bt{font-size:var(--fs-m);color:var(--ink);overflow-wrap:anywhere}
+.ib-bt b{margin-right:6px;font:400 22px/1 var(--display);color:var(--ink);font-variant-numeric:lining-nums}
+.ib-bl{grid-column:1;font-size:var(--fs-s);color:var(--muted);overflow-wrap:anywhere}
+.ib-batch>.btn{grid-column:2;grid-row:1/span 2;white-space:nowrap}
+.inbox[data-view=focus] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;grid-template-areas:"tabs" "pane" "list";overflow:auto}
+.inbox[data-view=list] .ib-split{grid-template-columns:minmax(0,1fr);grid-template-areas:"tabs" "list"}
+.inbox[data-view=list] .ib-pane{display:none}
+.inbox[data-view=focus] :is(.ib-tabs,.ib-list),.inbox[data-view=list] :is(.ib-tabs,.ib-list){border-right:0}
+.inbox[data-view=focus] :is(.ib-list,.ib-pane){overflow:visible}
+.inbox[data-view=focus] .ib-tabs,.inbox[data-view=list] .ib-tabs,.inbox[data-view=focus] .ib-list,.inbox[data-view=list] .ib-list{padding-left:max(18px,calc((100% - 780px) / 2));padding-right:max(18px,calc((100% - 780px) / 2))}
+.inbox[data-view=focus] .ib-list{border-top:1px solid var(--line)}
+@container main (max-width:899px){
+.main:has(>.wrap>.inbox){height:auto}
+.wrap:has(>.inbox){flex:none}
+.inbox{height:auto}
+.ib-split,.inbox[data-view] .ib-split{display:flex;flex-direction:column;overflow:visible}
+.ib-tabs,.inbox[data-view] .ib-tabs{order:1;border-right:0;padding:10px 16px 0}
+.ib-pane,.inbox[data-view] .ib-pane{order:2;display:block;overflow:visible;padding:18px 16px 24px}
+.ib-list,.inbox[data-view] .ib-list{order:3;overflow:visible;border-right:0;border-top:1px solid var(--line);padding:0}
+.ib-head .ib-views{display:none}
+}
+@container main (max-width:599px){
+.ib-head h1{font-size:var(--fs-2xl)}
+.ib-ahead{gap:0 14px}
+.ib-ahead a:nth-of-type(n+3){display:none}
+.ib-ahead a.ib-more{display:inline-flex}
+.ib-ahead a,.ib-tabs a{min-height:44px;align-items:center}
+.ib-tabs a{padding-bottom:0}
+.ib-batch>.btn{min-height:44px}
+.dq-gh a{display:inline-flex;align-items:center;min-height:44px}
+}
+`;

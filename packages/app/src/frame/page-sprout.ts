@@ -27,11 +27,11 @@ const page =
   (kind: string, acts: readonly PageActKind[] = READS) =>
   (_view: View, title: string): PageDecl => ({ things: [{ kind, title }], acts });
 
-/** The work list's filters: each menu's choices and the saved views, by their words, to the address each opens. */
+/** The work list's filters: each menu's choices and the views, by their words, to the address each opens. */
 function workFilters(view: ViewOf<'work'>): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const m of view.work.filter.menus) for (const i of m.items) out[`${m.label}: ${i.label}`] = i.href;
-  for (const s of view.work.filter.saved) out[`Saved: ${s.label}`] = s.href;
+  for (const s of [...view.work.views.built, ...view.work.views.saved]) out[`View: ${s.text}`] = s.href;
   if (view.work.filter.clear) out['Clear filters'] = view.work.filter.clear;
   return out;
 }
@@ -40,8 +40,10 @@ export const DECLARATIONS: Declarations = {
   desk: (v) => {
     const open = v.desk.rows.find((r) => r.id === v.open);
     const cards = v.desk.rows.slice(0, 8).map((r): PageThing => ({ kind: 'card', title: r.title, address: r.key }));
-    return { things: [{ kind: 'desk', title: 'Desk' }, ...(open ? [{ kind: 'open card', title: open.title, address: open.key }] : []), ...cards].slice(0, 12), acts: READS };
+    return { things: [{ kind: 'desk', title: 'Inbox' }, ...(open ? [{ kind: 'open card', title: open.title, address: open.key }] : []), ...cards].slice(0, 12), acts: READS };
   },
+  today: (v) => ({ things: [{ kind: 'today', title: 'Today' }, ...v.asks.map((a): PageThing => ({ kind: 'card', title: a.row.title, address: a.row.key }))].slice(0, 12), acts: READS }),
+  mine: (v) => ({ things: [{ kind: 'my work', title: 'My work' }, ...v.columns.flatMap((c) => c.groups.flatMap((g) => g.rows)).slice(0, 10).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))], acts: READS }),
   doc: (v, title) => ({ things: [{ kind: 'diagram', title, address: v.file }], acts: READS }),
   text: (v) => ({ things: [{ kind: 'document page', title: v.title, address: v.ref }], acts: READS }),
   record: (v) => ({ things: [{ kind: 'record', title: v.title, address: v.ref }], acts: READS }),

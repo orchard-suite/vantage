@@ -29,7 +29,7 @@ export const NEW_CSS = `
 .filters select.field.on{border-color:var(--accent);color:var(--accent-ink);background-color:var(--accent-soft)}
 .new{display:flex;flex-direction:column;gap:18px}
 .new [hidden]{display:none!important}
-.new-head h1{margin:0;font:700 30px/34px var(--display);letter-spacing:-.02em}
+.new-head h1{margin:0;font:400 38px/40px var(--display);letter-spacing:-.015em}
 .new-head p{margin:6px 0 0;color:var(--muted);max-width:620px}
 .new-from{display:flex;gap:8px;flex-wrap:wrap}
 .new-from a{text-decoration:none}

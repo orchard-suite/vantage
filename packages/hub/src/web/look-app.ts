@@ -17,7 +17,7 @@ export const APP_CSS = `
 .fills{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column}
 .map-bar{flex:none;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-bottom:1px solid var(--line)}
 .map-bar h1{margin:0;font-size:var(--fs-m);font-weight:650;line-height:1;white-space:nowrap}
-.map-bar .seg{flex-wrap:nowrap;padding:1px}.map-bar .seg>a{height:22px;padding:0 8px}
+.map-bar .seg{flex-wrap:nowrap;padding:1px}.map-bar .seg>a{height:24px;padding:0 8px}
 .map-page>.rm-mount{flex:1 1 0;height:auto;min-height:0;margin:0;border-top:0}
 .agent .way{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
 .agent .way-name{font-size:12.5px;font-weight:510;color:var(--ink)}
@@ -112,7 +112,7 @@ export const APP_CSS = `
 .ws-head{display:flex;flex-direction:column;gap:16px;margin-bottom:-8px}
 .ws-title{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .ws-title h1{margin:0;font-size:var(--fs-2xl);line-height:26px;font-weight:590;letter-spacing:var(--tight)}
-.ws-mark{width:52px;height:52px;flex:none;border-radius:var(--r-l);display:inline-flex;align-items:center;justify-content:center;background:var(--f-fill);color:var(--f-text);border:1px solid var(--line);font:700 22px var(--display)}
+.ws-mark{width:52px;height:52px;flex:none;border-radius:var(--r-l);display:inline-flex;align-items:center;justify-content:center;background:var(--f-fill);color:var(--f-text);border:1px solid var(--line);font:400 28px var(--display)}
 .ws-meta{display:flex;align-items:center;gap:10px;margin-top:4px;font-size:12.5px;color:var(--muted)}
 .ws-scopes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
 .ws-scope{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
@@ -225,7 +225,7 @@ export const APP_CSS = `
 .use-limits,.use-add,.own form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
 .use-add{padding:12px 16px;border-top:1px solid var(--line)}
 .cap{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-xs);color:var(--muted)}
-.cap.check{flex-direction:row;align-items:center;gap:6px;height:28px}
+.cap.cap-check{flex-direction:row;align-items:center;gap:6px;height:28px}
 .own{position:relative}
 .own summary{list-style:none;cursor:pointer}
 .own summary::-webkit-details-marker{display:none}

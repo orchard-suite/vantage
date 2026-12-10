@@ -37,7 +37,7 @@ describe('the work display', () => {
     expect(await view(ada, '&view=path')).toBe('focus');
   });
 
-  test('Focus shows what waits on you, what moves, and what has not started, a few rows each, and counts the rest', async () => {
+  test('Focus shows what waits on you, what moves, and what has not started, a few rows each, each item once, and counts the rest', async () => {
     const { t, page, ada } = await seeded();
     const call = (who: { headers: Record<string, string> }, path: string, body: unknown) => t.json(`/api/v1${path}`, { method: 'POST', headers: { ...who.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
     expect((await call(ada, '/items/SHOP-1/move', { to: 'doing' })).status).toBeLessThan(300);
@@ -46,7 +46,8 @@ describe('the work display', () => {
     expect(f?.sections.map((s) => [s.id, s.title, s.keys, s.total])).toEqual([
       ['yours', 'Waiting on you', ['SHOP-2'], 1],
       ['moving', 'Moving now', ['SHOP-1'], 1],
-      ['up', 'Not started', ['SHOP-2'], 1],
+      // SHOP-2 waits on the reader, so it shows there alone (VAN-5044).
+      ['up', 'Not started', [], 0],
     ]);
     expect(f?.sections[0]?.asks?.['SHOP-2']).toBe('Which size is it?');
     expect(f?.shelf.map((x) => [x.text, x.n])).toEqual([]);

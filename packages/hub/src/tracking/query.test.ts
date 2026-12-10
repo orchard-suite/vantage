@@ -271,7 +271,11 @@ describe('queries on the pages', () => {
     expect(refused.filter.error).toContain('colour is not a field a query names');
     expect(titles(refused)).toContain('Price the basket');
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web' }) });
-    expect((await work('/w/author?tab=work&kind=SW&look=list')).filter.saved.map((q) => q.label)).toEqual(['Web work']);
+    expect((await work('/w/author?tab=work&kind=SW&look=list')).views.saved.map((q) => q.text)).toEqual(['Web work']);
+    // Shared with the space, it lists for everyone who opens the space's Work tab.
+    await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web', space: 'author' }) });
+    expect((await work('/w/author?tab=work&kind=SW&look=list')).views.saved.map((q) => [q.text, q.shared])).toEqual([['Web work', true]]);
+    expect((await work(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`)).filter.tokens.map((x) => [x.field, x.value])).toEqual([['label', 'area=web']]);
     const roadmap = (await pageModel(t, '/queries/web-work', me.headers, 'query')).view;
     expect([roadmap.look, roadmap.mount.query]).toEqual(['roadmap', { query: 'saved: web-work', title: 'Web work' }]);
     const saved = (await pageModel(t, '/queries/web-work?look=list', me.headers, 'query')).view;

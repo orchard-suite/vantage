@@ -13,7 +13,7 @@ test('a card in Shaping names Shape it with Sprout', async () => {
   expect((await bob('PUT', '/items', { kind: 'SW', title: 'Queue the orders', owner: 'me' })).status).toBeLessThan(300);
   expect((await bob('POST', '/items/SW-1/move', { to: 'shaping' })).status).toBe(200);
   const stage = async (key: string) => {
-    const m = (await (await s.t.app.request(`/?open=${encodeURIComponent(`item:${key}`)}`, { headers: { 'x-forwarded-user': 'bob', 'x-forwarded-email': 'bob@example.com', origin: 'http://hub.test', [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const m = (await (await s.t.app.request(`/inbox?open=${encodeURIComponent(`item:${key}`)}`, { headers: { 'x-forwarded-user': 'bob', 'x-forwarded-email': 'bob@example.com', origin: 'http://hub.test', [PAGE_HEADER]: '1' } })).json()) as PageModel;
     if (m.view.kind !== 'desk' || !('stage' in m.view.stage)) throw new Error(`no stage for ${key}`);
     return m.view.stage.stage;
   };

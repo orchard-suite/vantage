@@ -6,6 +6,7 @@
  * model, and the frame's, already inside, so the first page draws with no
  * second request.
  */
+import type { DeskCount } from './rail-badges.ts';
 import type { Context } from 'hono';
 import type { HubEnv } from './env.ts';
 import type { AppContext } from '../context.ts';
@@ -17,10 +18,10 @@ import { appShellHtml } from './app-shell.ts';
 import { unauthorized } from '../http.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 
-export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
+export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'inbox' } | { readonly kind: 'work' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
 
 /**
- * The row of the open space a page is: its Room, a kind's work, its
+ * The row of the open space a page is: its Overview, a kind's work, its
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */
@@ -77,8 +78,8 @@ export function wantsModel(c: Context<HubEnv>): boolean {
   return c.req.header(PAGE_HEADER) === '1';
 }
 
-/** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's count when the page read it already. */
-export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: number): Promise<Response> {
+/** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's counts when the page read it already. */
+export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: DeskCount): Promise<Response> {
   const headers = { [PAGE_HEADER]: '1', vary: PAGE_HEADER, 'cache-control': 'no-store' };
   if (wantsModel(c)) return c.json(model, 200, headers);
   const p = c.get('principal');

@@ -3,6 +3,7 @@
  * rail, the Spaces panel, create, and the palette offer them. The app reads
  * it once and again when something of the reader's moves, never per page.
  */
+import type { DeskCount } from './rail-badges.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -72,8 +73,8 @@ export interface FrameModel {
   readonly sprout: { readonly configured: boolean };
 }
 
-/** The reader's frame. desk is the Desk's count when the page read it already, so the rail's badge asks nothing again. */
-export async function frameModel(ctx: AppContext, p: Principal, csrf: string | undefined, desk?: number): Promise<FrameModel> {
+/** The reader's frame. desk is the Desk's counts when the page read it already, so the rail's badge asks nothing again. */
+export async function frameModel(ctx: AppContext, p: Principal, csrf: string | undefined, desk?: DeskCount): Promise<FrameModel> {
   const workspaces = await memberWorkspaces(ctx.db, p);
   const [identity, documents, makes, favorites, shell, viewing, people] = await Promise.all([
     readerIdentity(ctx.db, p),

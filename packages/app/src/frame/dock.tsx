@@ -1,14 +1,15 @@
 /**
  * Sprout where a person meets it on every page (VAN-5042 points 1 to 3):
- * the dock, a panel at the side of the page, and the pill at the foot of
- * the content that opens it. The frame mounts both once, so the dock keeps
+ * the dock, a panel at the side of the page, and Sprout's place in the rail
+ * and the phone's bar, which opens it (VAN-5044 point 6: nothing floats over
+ * the content). The frame mounts both once, so the dock keeps
  * its conversation, its draft, and a turn at work as the person moves
  * between pages. The dock shows any conversation, and goes full screen to
  * Sprout's own page and back with nothing lost: the draft and the stream
  * live in the chat's stores, not in the dock. The dock opens on the person's
  * conversation for today, where Sprout is their chief of staff; its first
  * message of the day makes it (VAN-5042 point 5). Sprout never speaks first: the
- * dock and the pill wait for a person to open them. On a phone the dock is
+ * dock waits for a person to open it. On a phone the dock is
  * a sheet over the page, above the tab bar (look-dock.ts).
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -43,7 +44,7 @@ export function goFull(conversation: string | null, from: DockStore = dock): voi
   navigate(conversation && conversation !== NEW_CHAT ? addressOf(conversation) : SPROUT_PAGE);
 }
 
-/** Back from full screen: the dock opens on the conversation shown, over the page it left, or the Desk. */
+/** Back from full screen: the dock opens on the conversation shown, over the page it left, or Today. */
 export function goDocked(conversation: string | null, from: DockStore = dock): void {
   const back = from.get().back;
   from.open(conversation);
@@ -217,24 +218,40 @@ export function SproutDock({ configured, page, from = dock, inPane = false }: { 
 }
 
 /**
- * The pill at the foot of the content: Sprout's mark and the thing the
- * reader is on. It opens the dock. While the dock is shut and Sprout works,
- * its face says so.
+ * Sprout's place in the rail (`rail`) and on the phone's bar (`tab`). It
+ * opens and shuts the dock; while the dock is shut and Sprout works, its
+ * face says so. On Sprout's own page it is that page, lit.
  */
-export function SproutPill({ thing, from = dock }: { readonly thing: string | undefined; readonly from?: DockStore }) {
+export function SproutButton({ form, at, from = dock }: { readonly form: 'rail' | 'tab'; readonly at: boolean; readonly from?: DockStore }) {
   const state = useDock(from);
   const { conversations } = useConversationList();
   const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
-  const held = useConversation(state.open ? null : state.conversation === null ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation);
-  if (state.open) return null;
-  const face = faceOf(held?.conversation.state, false, false);
-  const says = thing ? `Ask Sprout about ${thing}` : 'Ask Sprout';
+  const held = useConversation(state.open || at ? null : state.conversation === null ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation);
+  const face = state.open || at ? 'resting' : faceOf(held?.conversation.state, false, false);
+  const inner =
+    form === 'rail' ? (
+      <>
+        <span className="ri">
+          <SproutFace state={face} size={19} />
+        </span>
+        <span className="lbl">Sprout</span>
+      </>
+    ) : (
+      <>
+        <SproutFace state={face} size={20} />
+        <span>Sprout</span>
+      </>
+    );
+  const cls = form === 'rail' ? 'rb' : undefined;
+  if (at)
+    return (
+      <a className={cls} href={SPROUT_PAGE} data-rail="sprout" aria-current="page" title="Sprout: today's conversation and your others">
+        {inner}
+      </a>
+    );
   return (
-    <button type="button" className="spill" aria-label={face === 'resting' ? says : `${says}. ${FACE_SAYS[face]}`} title={says} onClick={() => from.open()}>
-      <SproutFace state={face} size={18} />
-      <span className="spill-t">
-        Ask Sprout{thing ? <> about <b dir="auto">{thing}</b></> : null}
-      </span>
+    <button type="button" className={cls} data-rail="sprout" aria-pressed={state.open} aria-label={face === 'resting' ? 'Sprout' : `Sprout. ${FACE_SAYS[face]}`} title={state.open ? 'Close Sprout' : 'Open Sprout beside this page'} onClick={() => from.toggle()}>
+      {inner}
     </button>
   );
 }

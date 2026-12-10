@@ -3006,7 +3006,7 @@ A line about something a person sees is proved by a picture of it
 An item made by mistake (a copy an import made twice, an item filed in
 the wrong kind) is discarded, never deleted (VAN-3109). It is kept whole,
 with its history, read only, and it leaves every list, search, query,
-count, queue, rollup, roadmap, goals page, Room, and notice. A read of
+count, queue, rollup, roadmap, goals page, Overview, and notice. A read of
 its key answers one line: that it is discarded, when, by whom, why, and
 the item that replaced it.
 
@@ -3096,7 +3096,12 @@ the item that replaced it.
   tab has a chip for each. Nobody sets them; move, label, or link
   the item and the fact follows.
 - The Work tab narrows a kind with the item query (see Queries below),
-  typed in its bar, and lists the saved queries as chips. A person who
+  typed in its bar, where each clause stands as a chip a person changes
+  or removes (VAN-5044). Its views sit on its left: Moving now, Next,
+  Mine, and Everything, then the reader's own saved views and the ones
+  shared in the space; the bar saves what is typed as either. Each row
+  sits in one group, says how long since it last moved (late past a
+  week), and a list groups by any of its fields. A person who
   writes the workspace selects many cards and assigns, delegates, moves,
   or labels them at once: each card is its own call through the same
   gate, and a refusal stays with its card.
@@ -3455,8 +3460,10 @@ name; a patch changes it, and an empty query removes it. `queries` lists
 them, yours first. `vantage_read queries/<slug>` is its text and
 `vantage_outline queries/<slug>` its items. Anyone in the organization
 opens it, at `/queries/<slug>` or as `saved: <slug>`, and reads it as
-themselves; only its owner changes it. Over HTTP: `GET /queries`,
-`GET` and `PUT /queries/<slug>`.
+themselves; only its owner changes it. A saved query is its owner's
+own view, or shared in a space they write with `space: <slug>` in its
+header: that space's Work tab then lists it as a view for everyone who
+opens it. Over HTTP: `GET /queries`, `GET` and `PUT /queries/<slug>`.
 
 ```markdown
 ---
@@ -4086,10 +4093,10 @@ runs.
   `runs/<run>#events@<position>`.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
-  and a person sees them on the Floor (`/floor`): one card per run at
-  work, the runs that stopped before they finished, and today's finished
-  runs, with each run's page at `/runs/<run>` and each agent's at
-  `/agents/<agent>`.
+  and a person sees them on Agents (`/floor`): one card per run at work,
+  every run of the day on one timeline, and the runs that stopped before
+  they finished, with each run's page at `/runs/<run>` and each agent's
+  at `/agents/<agent>`.
 
 ### Analytics
 
@@ -5557,8 +5564,8 @@ and files stay with the child's own readers.
   It names the other years to read: each year the workspace holds goals
   in, and this year and next.
   People read the same at `/w/<workspace>/goals?year=2027`, the space's
-  Goals line in the Spaces panel, and its Room shows the year's goals
-  with their progress; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
+  Goals line in the Spaces panel, and its Overview shows the year's goals
+  against the year's pace; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
 - **My goals.** On a personal workspace the same view is its owner's
   goals for the year, in every workspace (VAN-3108), in two groups:
   Department (goals in team workspaces) and Personal (goals in their own
@@ -5566,7 +5573,7 @@ and files stay with the child's own readers.
   the view sums the weights and says when they miss 100, names the
   months of the reviews, and folds dropped goals away
   (`?dropped=1` shows them). It is the personal workspace's Goals page,
-  its Spaces panel line, and its Room; the answer's `person` block over
+  its Spaces panel line, and its Overview; the answer's `person` block over
   HTTP, and `~#goals:2027` in the text space. A manager reads each
   direct report's at the report's personal workspace
   (`/w/<report>/goals`, `<report>#goals:2027`), read only, and their own
@@ -5598,8 +5605,8 @@ and files stay with the child's own readers.
   kind: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>
   label: year=2026` for a workspace's (guide#queries). Every view draws a
-  goal as one bar in two shades, attributed then attested: its page, the
-  goals view, and the Room. A goal's page also charts both parts over
+  goal as one bar in two shades, attributed then attested: its page and
+  the goals view. A goal's page also charts both parts over
   time, lists its owner's attestations with the work each names, offers
   a field to measure it and, to its owner alone, a field to attest, and
   shows its children and its owner's own work by share, and what works
@@ -6678,7 +6685,7 @@ lane's counts and the keys that wait on the reader.
 
 The Map gives the timeline the whole frame: one thin bar above names
 it and switches its mode, and one thin bar below holds the navigator,
-Not dated, Gaps, and Layers. On the hub a person's map is Map on the rail, beside the Desk, at
+Not dated, Gaps, and Layers. On the hub a person's map is Programs on the rail, at
 `/map`; a space's is its Roadmap line in the Spaces panel, at
 `/w/<space>/map`, and a space's roadmap kinds leave its Boards for that
 line. Far out each lane is a place (`byPlace` in the answer), its top

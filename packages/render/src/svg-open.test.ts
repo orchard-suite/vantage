@@ -3,6 +3,7 @@ import { loadModelFromText, type NodeOpenItem } from '@vantage/model';
 import { layoutView } from '@vantage/layout';
 import { renderSvg } from './render-svg.ts';
 import { buildBundle } from './bundle.ts';
+import { LIGHT } from './tokens.ts';
 
 const item = (severity: NodeOpenItem['severity'], stale = false): NodeOpenItem => ({ kind: 'issue', title: `a ${severity}`, ...(severity ? { severity } : {}), source: 'jira', observed: '2026-11-01T00:00:00Z', ...(stale ? { stale: true } : {}) });
 
@@ -27,7 +28,7 @@ describe('open item badges', () => {
     const on = model(true);
     const svg = renderSvg(on.layout);
     expect(svg).toContain('class="v-open" data-open="2" data-severity="critical"');
-    expect(svg).toContain('#c62828');
+    expect(svg).toContain(LIGHT.severity.critical);
     expect(svg).toContain('class="v-open v-open-stale" data-open="1" data-severity="medium"');
     expect(renderSvg(off.layout, { openItems: true })).toContain('data-open="2"');
   });

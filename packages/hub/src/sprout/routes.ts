@@ -106,7 +106,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     title: conversation?.title || 'Sprout',
     place: { kind: 'other' },
     crumbs: [{ label: 'Sprout' }],
-    over: about ? { label: about.title.charAt(0).toUpperCase() + about.title.slice(1), href: about.href } : { label: 'Desk', href: '/' },
+    over: about ? { label: about.title.charAt(0).toUpperCase() + about.title.slice(1), href: about.href } : { label: 'Today', href: '/' },
     view: { kind: 'sprout', configured: sproutConfigured(ctx.config), keeping: keepingLine(await recordsSettings(ctx.db, orgId), await retentionDays(ctx, orgId)), ...(conversation ? { conversation } : {}) },
   });
 

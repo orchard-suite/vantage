@@ -1,53 +1,51 @@
 import { describe, expect, test } from 'bun:test';
-import { awayAgents, groupRoom } from './room.ts';
+import { lastNight, reviewCluster, roomRun } from './room.ts';
+import { draftStory, paceGoals, statusOf } from './overview.ts';
+import { dayStart } from '../day.ts';
 import type { FloorRun } from '../floor/read.ts';
+import type { GoalsView } from '../tracking/goals-view.ts';
 import type { Row } from '../tracking/read.ts';
 
-const row = (key: string, over: Partial<Row> = {}): Row => ({ key, title: `Work ${key}`, state: 'building', class: 'in-progress', kind: 'shop/work', kindName: 'Work', workspace: 'shop', holders: [], labels: {}, updated: '2026-11-30', ...over });
+const row = (key: string, over: Partial<Row> = {}): Row => ({ key, title: `Work ${key}`, state: 'Building', class: 'in-progress', kind: 'shop/work', kindName: 'Work', workspace: 'shop', holders: [], labels: {}, updated: '2026-11-30', ...over });
+const run = (id: string, over: Partial<FloorRun> = {}): FloorRun => ({ id, name: id, agent: { id: 'a1', name: 'shop', host: 'laptop', client: 'claude-code' }, person: { id: 'u1', name: 'Avery Example' }, state: 'working', live: true, item: { key: 'SHOP-1', workspace: 'shop', title: 'Ship it', state: 'building', class: 'in-progress' }, claimed: true, items: 1, last: null, started: '2026-12-01T09:00:00Z', heard: '2026-12-01T10:00:00Z', ended: null, stop: null, spend: null, asks: null, summary: 'Shipped the cache.', resumed: false, ...over });
 
-describe("the Room's rows (VAN-5017)", () => {
-  test('groups held items by who holds them, an agent run under its agent, the reader first', () => {
-    const rows = [
-      row('SHOP-1', { holders: ['avery@example.com'] }),
-      row('SHOP-2', { holders: ['blake@example.com'] }),
-      row('SHOP-3', { holders: ['blake@example.com'] }),
-      row('SHOP-4', { holders: ['avery@example.com'], agent: 'shop on a laptop', agentFor: 'avery@example.com', run: 'shop on a laptop for avery@example.com working now', beats: true }),
-      row('SHOP-5', { holders: ['avery@example.com', 'blake@example.com'] }),
-    ];
-    const members = groupRoom(rows, ['avery@example.com']);
-    expect(members.map((m) => [m.kind, m.who, m.held.map((r) => r.key)])).toEqual([
-      ['person', 'avery@example.com', ['SHOP-1', 'SHOP-5']],
-      ['person', 'blake@example.com', ['SHOP-2', 'SHOP-3', 'SHOP-5']],
-      ['agent', 'shop on a laptop', ['SHOP-4']],
-    ]);
-    expect(members[2]).toMatchObject({ for: 'avery@example.com', live: true });
+describe("the Overview's model (VAN-5044)", () => {
+  test('raises two or more items in review as one cluster with one act, and none for one', () => {
+    const c = reviewCluster([row('SHOP-1', { state: 'In review' }), row('SHOP-2'), row('SHOP-3', { state: 'Verifying' })]);
+    expect(c).toEqual({ n: 2, keys: ['SHOP-1', 'SHOP-3'], ask: 'Review these 2 items with me as a set: SHOP-1, SHOP-3.' });
+    expect(reviewCluster([row('SHOP-1', { state: 'In review' })])).toBeUndefined();
   });
 
-  test('without the reader among them, people and agents order by how much they hold, then by name', () => {
-    const members = groupRoom([row('SHOP-1', { holders: ['casey@example.com'] }), row('SHOP-2', { holders: ['blake@example.com'] }), row('SHOP-3', { holders: ['blake@example.com'] })]);
-    expect(members.map((m) => m.who)).toEqual(['blake@example.com', 'casey@example.com']);
+  test('lists an agent run with its item, and its summary only once it finished', () => {
+    expect(roomRun(run('r1'))).toEqual({ id: 'r1', agent: 'shop on laptop', for: 'Avery Example', state: 'working', live: true, item: { key: 'SHOP-1', title: 'Ship it', workspace: 'shop' }, at: '2026-12-01T10:00:00Z' });
+    expect(roomRun(run('r2', { state: 'finished', item: null })).summary).toBe('Shipped the cache.');
   });
 
-  test('a run whose claim no longer works it leaves the item with the people who hold it', () => {
-    const members = groupRoom([row('SHOP-1', { holders: ['casey@example.com'], agent: 'shop on a laptop', resume: 'held for shop on a laptop to resume' })]);
-    expect(members.map((m) => [m.kind, m.who])).toEqual([['person', 'casey@example.com']]);
+  test('last night is six in the evening before today', () => {
+    const now = Date.now();
+    expect(dayStart(now).getTime() - lastNight(now).getTime()).toBe(6 * 3_600_000);
   });
 });
 
-describe('agents that work elsewhere (VAN-5017)', () => {
-  const run = (id: string, agent: string, over: Partial<FloorRun> = {}): FloorRun => ({ id, name: id, agent: { id: agent, name: agent, host: 'laptop', client: 'claude-code' }, person: { id: 'u1', name: 'Avery Example' }, state: 'working', live: true, item: { key: 'SHOP-1', workspace: 'shop', title: 'Ship it', state: 'building', class: 'in-progress' }, claimed: true, items: 1, last: { what: 'moved it', key: 'SW-1', workspace: 'w', at: '2026-12-01T10:00:00Z' }, started: '2026-12-01T09:00:00Z', heard: '2026-12-01T10:00:00Z', ended: null, stop: null, spend: null, asks: null, summary: null, resumed: false, ...over });
-
-  test('an agent that worked here and holds nothing here shows the run it works in another space', () => {
-    const here = [run('r1', 'shop', { state: 'finished', claimed: false })];
-    const elsewhere = run('r2', 'shop', { item: { key: 'OPS-7', workspace: 'ops', title: 'Run the kit', state: 'building', class: 'in-progress' } });
-    const away = awayAgents(here, [elsewhere], [], 'shop');
-    expect(away.map((a) => [a.agent, a.for, a.run.item?.key])).toEqual([['shop on laptop', 'Avery Example', 'OPS-7']]);
+describe('the story (VAN-5044)', () => {
+  test('drafts a sentence for each fact with something to say, its numbers as links', () => {
+    const parts = draftStory({ shipped: 12, decided: 6, newest: { ref: 'SHOP-6047', title: 'Builds its own collector', href: '/r' }, review: { n: 23, href: '/w' }, next: 21, ordered: false, goals: { behind: 7, total: 13, daysLeft: 22, href: '/g' } });
+    expect(parts.map((p) => p.text).join('')).toBe('12 items shipped in two weeks, and 6 decisions this week, the newest SHOP-6047 (Builds its own collector). 23 items wait in review. 21 are next, with no order. 7 of 13 goals are behind pace, with 22 days left in the year.');
+    expect(parts.filter((p) => p.href).map((p) => p.href)).toEqual(['/r', '/w', '/g']);
+    expect(draftStory({ shipped: 0, decided: 0, review: { n: 0, href: '/w' }, next: 0, ordered: false, goals: { behind: 0, total: 1, daysLeft: 1, href: '/g' } }).map((p) => p.text).join('')).toBe('Nothing shipped in two weeks. The one goal is on pace, with 1 day left in the year.');
   });
 
-  test('an agent that holds something here, or works nowhere now, is not one of them', () => {
-    const here = [run('r1', 'shop', { state: 'finished', claimed: false }), run('r3', 'ops', { state: 'finished', claimed: false })];
-    const holder = { kind: 'agent' as const, who: 'shop on laptop', held: [] };
-    expect(awayAgents(here, [run('r2', 'shop', { item: { key: 'OPS-7', workspace: 'ops', title: 'x', state: 'building', class: 'in-progress' } })], [holder], 'shop')).toEqual([]);
-    expect(awayAgents(here, [run('r4', 'ops', { state: 'finished' })], [], 'shop')).toEqual([]);
+  test("reads the owner's word and story from the settings, and nothing when neither is set", () => {
+    expect(statusOf({ status: { word: 'watch', story: 'Busy.', by: 'u1', on: '2026-12-01T00:00:00Z' } })).toEqual({ word: 'watch', story: 'Busy.', by: 'u1', on: '2026-12-01T00:00:00Z' });
+    expect(statusOf({ status: { word: 'fine', by: 'u1' } })).toBeUndefined();
+    expect(statusOf({})).toBeUndefined();
+  });
+
+  test("puts the goals against the year's pace, the furthest behind first; next year's start at nothing gone", () => {
+    const goal = (key: string, progress: number, state = 'Open') => ({ key, title: key, state, class: 'in-progress' as const, goal: { progress, attested: 0, basis: 'measure' as const, attestations: { count: 0, points: 0 }, measure: {} }, children: [] });
+    const v = { workspace: 'shop', year: 2026, kinds: [], goals: [goal('SG-1', 0.9), goal('SG-2', 0.4), goal('SG-3', 0, 'dropped')], total: 3, years: [2026] } as unknown as GoalsView;
+    const g = paceGoals(v, '2026-12-10');
+    expect([g.daysLeft, g.rows.map((r) => [r.key, r.behind, r.href])]).toEqual([21, [['SG-2', true, '/w/shop/work/SG-2'], ['SG-1', false, '/w/shop/work/SG-1']]]);
+    expect(paceGoals({ ...v, year: 2027 }, '2026-12-10').pace).toBe(0);
   });
 });

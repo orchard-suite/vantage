@@ -1,6 +1,7 @@
 /**
  * The Library's model from what the reader may open (VAN-5017): every
- * document of theirs but a kind's definition, each space they belong to
+ * document of theirs but a kind's definition, the records decided lately,
+ * each space they belong to
  * with where it sits, and the narrowed space's folders. The page narrows
  * and groups it (library-model.ts).
  */
@@ -11,7 +12,7 @@ import type { ShellScope } from './shell-data.ts';
 import type { BundleCard } from '../bundles/cards.ts';
 import { partsLabel } from '../documents/form-words.ts';
 import { isMine, isOwn, spaceName } from './library.ts';
-import type { LibraryDoc, LibraryForm, LibraryModel, LibraryQuery, LibrarySpace } from './library-model.ts';
+import type { LibraryDoc, LibraryForm, LibraryModel, LibraryQuery, LibraryRecord, LibrarySpace } from './library-model.ts';
 
 export interface LibrarySource {
   readonly userId: string;
@@ -26,6 +27,9 @@ export interface LibrarySource {
   /** The narrowed space's folders. */
   readonly folders?: readonly WorkspaceFolder[];
   readonly bundles: readonly BundleCard[];
+  readonly records: readonly LibraryRecord[];
+  /** The first instant of today on the hub's clock. */
+  readonly todayStart: Date;
 }
 
 /** Where a space sits: the scopes above it, root first. */
@@ -54,7 +58,6 @@ function doc(d: HomeDocument, w: AccessibleWorkspace, m: LibrarySource): Library
     starred: d.starred,
     updatedAt: d.updatedAt.toISOString(),
     ...(who ? { who } : {}),
-    ...(d.owner ? { owner: d.owner } : {}),
     held: partsLabel(d.form, d.parts),
     thumb: d.hasThumb && d.form !== 'roadmap',
     rendered: d.rendered,
@@ -73,6 +76,8 @@ export function libraryModel(m: LibrarySource): LibraryModel {
   return {
     query: m.query,
     documents,
+    records: m.records,
+    todayStart: m.todayStart.toISOString(),
     spaces: m.workspaces.map((w) => space(w, m)),
     starredSpaces: m.starredSpaces,
     ...(m.folders ? { folders: m.folders.map((f) => ({ id: f.id, name: f.name, count: f.count, tree: f.tree })) } : {}),

@@ -33,8 +33,8 @@ async function seeded() {
   expect((await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work.', decidedOn: '2026-11-01' }) })).status).toBe(201);
   const settle = (key: string, body: unknown) => t.json(`/api/v1/insights/${key}/settle`, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
   const record = async (ref: string): Promise<Decision> => (await t.json(`/api/v1/decisions/${ref}`, { headers: ada.headers })).body['decision'] as Decision;
-  /** The Desk's model, as the app reads it. */
-  const desk = async () => (await pageModel(t, '/', ada.headers, 'desk')).view;
+  /** The Inbox's Upkeep tab, as the app reads it: stale links are upkeep (VAN-5044 point 3). */
+  const desk = async () => (await pageModel(t, '/inbox?tab=upkeep', ada.headers, 'desk')).view;
   return { t, ada, ws, desk, settle, record };
 }
 

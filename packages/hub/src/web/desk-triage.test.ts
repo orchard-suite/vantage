@@ -22,7 +22,7 @@ test('where the triage agent is installed, the card offers Triage first, asks fo
   const bob = (method: string, path: string, body?: unknown) => s.t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...s.bob.headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   expect((await bob('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' })).status).toBeLessThan(300);
   const page = async (path: string) => (await (await s.t.app.request(path, { headers: { 'x-forwarded-user': 'bob', 'x-forwarded-email': 'bob@example.com', origin: 'http://hub.test', [PAGE_HEADER]: '1' } })).json()) as PageModel;
-  const m = await page(`/?open=${encodeURIComponent('item:REQ-1')}`);
+  const m = await page(`/inbox?open=${encodeURIComponent('item:REQ-1')}`);
   if (m.view.kind !== 'desk' || !('stage' in m.view.stage)) throw new Error('no stage for REQ-1');
   const st: StageView = m.view.stage.stage;
   const send = st.acts[0]!;

@@ -40,7 +40,7 @@ async function world(on = true) {
   await setOrgSetting(t.ctx.db, ada.principal.orgId, 'sprout', { desk_read: { on, usd_max: 0.25 } });
   await t.ctx.db.query("insert into person_prefs (user_id, name, value) values ($1, 'sprout.desk-read', 'true'::jsonb)", [ada.principal.userId]);
   const stage = async () => {
-    const m = (await (await t.app.request('/?open=item%3AADA-1', { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const m = (await (await t.app.request('/inbox?open=item%3AADA-1', { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
     const at = (m.view as DeskModel).stage;
     return 'stage' in at ? at.stage : undefined;
   };

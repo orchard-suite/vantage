@@ -225,7 +225,7 @@ export function Runs({ p }: { readonly p: RunsShown }) {
   const [newest, ...earlier] = p.rounds;
   const works = p.live?.outcome === null && !p.question;
   return (
-    <section className="cs-card item-runs" id="runs" aria-labelledby="w-runs">
+    <section className="item-runs" id="runs" aria-labelledby="w-runs">
       <h2 id="w-runs">Agent work</h2>
       {newest ? <RoundView r={newest} working={works} /> : null}
       {p.author && p.rounds.length ? <SayForm url={`${p.api}/notes`} body={{ to: 'run' }} id="run-note" placeholder={works ? 'Write to the agent' : "Write to the agent's next try"} label="Send to the agent" /> : null}

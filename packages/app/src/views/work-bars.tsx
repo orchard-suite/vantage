@@ -1,13 +1,15 @@
 /**
- * The Work tab's bars (work-bulk.ts, work-board-views.ts): the one filter
- * bar, which narrows with the item query as a plain address and saves a
- * query by name; the bar above a board, which picks a shared view, toggles
+ * The Work tab's bars (work-bulk.ts, work-saved.ts, work-board-views.ts):
+ * the one filter bar, its query as chips that narrow as a plain address;
+ * the views down the left, and Save view, which keeps the query in force
+ * as the reader's own view or shares it with the space; the bar above a board, which picks a shared view, toggles
  * Mine, and lets an author save or remove a view; and the bar of acts on
  * the picked rows, which sends one call per row through the same gate as a
  * single move and says which landed and which were refused.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { BulkBar, FilterBar } from '../../../hub/src/web/work-bulk.ts';
+import type { WorkViews } from '../../../hub/src/web/work-saved.ts';
 import type { BoardBar } from '../../../hub/src/web/work-board-views.ts';
 import { MenuButton } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -15,57 +17,145 @@ import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { here, navigate } from '../lib/router.ts';
 import { MarkView } from './list/cells.tsx';
+import { useListFilter } from '../frame/list-filter.ts';
 
-/** Saves the typed query under a slug made from its name, and says its link. */
-function SaveQuery({ query }: { readonly query: string }) {
+/** A slug made from a view's name. */
+const slugOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+
+/** Saves the query in force as a view: the reader's own, or shared with the space for everyone who opens its Work tab. */
+export function SaveView({ s }: { readonly s: NonNullable<WorkViews['save']> }) {
+  const [open, setOpen] = useState(false);
   const [said, setSaid] = useState('');
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    const name = String(new FormData(e.currentTarget).get('name') ?? '').trim();
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+    const data = new FormData(e.currentTarget);
+    const name = String(data.get('name') ?? '').trim();
+    const slug = slugOf(name);
     if (!slug) return setSaid('Give it a name with a letter or a digit.');
-    send<{ url?: string }>('PUT', `/api/v1/queries/${encodeURIComponent(slug)}`, { name, query })
-      .then((j) => setSaid(`Saved. Its link: ${j.url ?? ''}`))
+    const share = data.get('share') === 'space' && s.space ? { space: s.space.slug } : {};
+    send<{ url?: string }>('PUT', `/api/v1/queries/${encodeURIComponent(slug)}`, { name, query: s.query, ...share })
+      .then(() => {
+        const u = new URL(here(), location.origin);
+        u.searchParams.set('query', `saved: ${slug}`);
+        navigate(`${u.pathname}${u.search}`);
+      })
       .catch((err: unknown) => setSaid(err instanceof Error ? err.message : 'It was not saved.'));
   };
+  if (!open)
+    return (
+      <button type="button" className="btn ghost sm" onClick={() => setOpen(true)}>
+        Save view
+      </button>
+    );
   return (
-    <form className="wf wq-save" aria-label="Save this query" onSubmit={submit}>
-      <input className="field" name="name" placeholder="Name it to save it" aria-label="Name for the saved query" required />
+    <form className="wk-save" aria-label="Save this view" onSubmit={submit}>
+      <input className="field" name="name" placeholder="Name the view" aria-label="Name for the view" required autoFocus />
+      {s.space ? (
+        <select className="field" name="share" aria-label="Who sees it" defaultValue="me">
+          <option value="me">Just me</option>
+          <option value="space">Share with {s.space.name}</option>
+        </select>
+      ) : null}
       <button className="btn sm">Save</button>
-      <span className="wq-say" role="status">
-        {said}
-      </span>
+      <button type="button" className="btn ghost sm" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+      {said ? (
+        <span className="wq-say" role="status">
+          {said}
+        </span>
+      ) : null}
     </form>
   );
 }
 
-export function FilterBarView({ f, open }: { readonly f: FilterBar; readonly open: boolean }) {
-  const submit = (e: FormEvent<HTMLFormElement>): void => {
-    e.preventDefault();
+/** The views down the left: the four the hub keeps with their counts, then the saved ones. */
+export function ViewsAside({ v }: { readonly v: WorkViews }) {
+  const list = (links: WorkViews['built']) => (
+    <ul>
+      {links.map((l) => (
+        <li key={l.href}>
+          <a href={l.href} {...(l.on ? { 'aria-current': 'page' as const } : {})}>
+            <span>{l.text}</span>
+            {l.shared ? <em>shared</em> : null}
+            {l.n !== undefined ? <i>{l.n}</i> : null}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <nav className="wk-views" aria-label="Views">
+      <div>
+        <h3>Views</h3>
+        {list(v.built)}
+      </div>
+      {v.saved.length ? (
+        <div>
+          <h3>Saved</h3>
+          {list(v.saved)}
+        </div>
+      ) : null}
+    </nav>
+  );
+}
+
+/** The query in force as chips, each removed by its ×, or taken back into the input by a click to change it; the input adds to them. */
+export function FilterBarView({ f }: { readonly f: FilterBar }) {
+  // The palette's Tab narrows this list (VAN-5044).
+  useListFilter(f);
+  const [chips, setChips] = useState<readonly string[]>(f.tokens.map((t) => t.text));
+  const [typed, setTyped] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const go = (query: string): void => {
     const p = new URLSearchParams(f.keep);
-    const q = String(new FormData(e.currentTarget).get('query') ?? '').trim();
-    if (q) p.set('query', q);
+    if (query) p.set('query', query);
     navigate(`${f.action}?${p.toString()}`);
   };
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    go([...chips, typed.trim()].filter(Boolean).join(' '));
+  };
+  const edit = (i: number): void => {
+    setTyped(chips[i] ?? '');
+    setChips(chips.filter((_, j) => j !== i));
+    input.current?.focus();
+  };
+  const shown = f.tokens.filter((t) => chips.includes(t.text));
   return (
-    <div className="work-bar" id="work-bar" role="search" hidden={!open}>
+    <div className="work-bar" id="work-bar" role="search">
       <form className="wf" aria-label="Filter the items" onSubmit={submit}>
-        <label className="wq">
-          <span className="sr-only">Query</span>
-          <input className="field" id="wq" name="query" defaultValue={f.query} key={f.query} placeholder="owner: me label: size=L sort: age" spellCheck={false} autoFocus={open && !f.query} />
-        </label>
-        <button className="btn sm">Filter</button>
+        <div className="wq">
+          {shown.map((t) => (
+            <span key={t.text} className="wq-chip">
+              <button type="button" className="wq-t" title="Change this filter" onClick={() => edit(chips.indexOf(t.text))}>
+                {t.field ? (
+                  <>
+                    <i>{t.not ? `not ${t.field}` : t.field}</i> {t.value}
+                  </>
+                ) : (
+                  t.value
+                )}
+              </button>
+              <a className="wq-x" href={t.drop} aria-label={`Remove ${t.text}`}>
+                <Icon name="close" size={12} />
+              </a>
+            </span>
+          ))}
+          <label className="wq-in">
+            <span className="sr-only">Query</span>
+            <input ref={input} className="field" id="wq" name="query" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={f.hint} spellCheck={false} />
+          </label>
+        </div>
       </form>
       {f.menus.map((m) => (
         <MenuButton key={m.label} label={m.items.find((i) => i.checked)?.label ?? m.label} ariaLabel={m.label} align="left" items={m.items.map((i) => ({ label: i.label, href: i.href, ...(i.lead ? { lead: <MarkView m={i.lead} /> } : {}) }))} />
       ))}
-      {f.saved.length ? <MenuButton label="Saved queries" ariaLabel="Saved queries" align="left" items={f.saved} /> : null}
       {f.clear ? (
         <a className="btn ghost sm" href={f.clear}>
           Clear
         </a>
       ) : null}
-      {f.save ? <SaveQuery query={f.save} /> : null}
       {f.error ? (
         <p className="wq-err" role="alert">
           {f.error}

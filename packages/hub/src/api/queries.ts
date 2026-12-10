@@ -19,7 +19,7 @@ import { QUERY_MAX } from '../tracking/query.ts';
 import { queryRoadmap } from '../tracking/roadmap-view.ts';
 
 const CommandBody = z.object({ command: z.string().min(1).max(QUERY_MAX) }).strict();
-const SavedBody = z.object({ name: z.string().min(1).max(200).optional(), query: z.string().max(QUERY_MAX) }).strict();
+const SavedBody = z.object({ name: z.string().min(1).max(200).optional(), query: z.string().max(QUERY_MAX), space: z.string().trim().min(1).max(64).optional() }).strict();
 
 const idem = (c: Context<HubEnv>): string => {
   const k = c.req.header('idempotency-key')?.trim();
@@ -54,11 +54,11 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ query: { ...q, url: savedLink(ctx, q.slug) } });
   });
 
-  reg.add({ method: 'put', path: '/queries/:slug', summary: "Save a query by its slug: make it, or rewrite the caller's own; an empty query removes it", tag: 'items', params: ['slug'], body: { name: 'name', query: 'the query text' }, auth: 'user' });
+  reg.add({ method: 'put', path: '/queries/:slug', summary: "Save a query by its slug: make it, or rewrite the caller's own; an empty query removes it. Named with a space, it is shared there as a view", tag: 'items', params: ['slug'], body: { name: 'name', query: 'the query text', space: "a space the caller writes, by slug, to share it there as a view on its Work tab; absent, it is the caller's own" }, auth: 'user' });
   app.put('/queries/:slug', async (c) => {
     const b = await body(c, SavedBody);
     const slug = c.req.param('slug');
-    const r = await writeSaved(ctx, principal(c), slug, `---\n${b.name ? `name: ${b.name}\n` : ''}---\n\n${b.query}`);
+    const r = await writeSaved(ctx, principal(c), slug, `---\n${b.name ? `name: ${b.name}\n` : ''}${b.space ? `space: ${b.space}\n` : ''}---\n\n${b.query}`);
     return c.json({ ...r, url: savedLink(ctx, slug) }, r.status === 'created' ? 201 : 200);
   });
 

@@ -2,8 +2,9 @@
  * The Work tab's one filter bar and its acts on many rows. The bar
  * narrows a kind with the item query (VAN-3042), the one language every
  * list, roadmap, and agent reads, as a plain GET; a link made before with
- * owner, holder, scope, or label reads as the same query. Saved queries
- * sit in a menu beside it, and the bar saves the one typed. A person who
+ * owner, holder, scope, or label reads as the same query. The query shows
+ * as chips, one per clause, each a link without it, and the bar saves the
+ * query in force as a view (work-saved.ts). A person who
  * writes the workspace selects rows and moves, assigns, delegates, or
  * labels them at once: the page sends one call per row, each its own event
  * through the same gate as a single move, and says which landed and which
@@ -12,8 +13,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { DueFilter } from '../tracking/due.ts';
-import type { SavedQuery } from '../tracking/saved-query.ts';
-import { allOf } from '../tracking/query.ts';
+import { allOf, parseQuery, queryText } from '../tracking/query.ts';
 import type { Fact } from '../tracking/facts.ts';
 import type { Mark } from './list/model.ts';
 
@@ -47,42 +47,86 @@ export interface FilterKeep {
 /** A menu of links the bar offers beside the query, the one in force checked. */
 export type FilterMenu = readonly { readonly label: string; readonly href: string; readonly checked: boolean; readonly lead?: Mark }[];
 
+/** One clause of the query in force, as a chip: its field and value, the text it adds back, and the address without it. */
+export interface FilterToken {
+  readonly field?: string;
+  readonly value: string;
+  readonly not?: true;
+  readonly text: string;
+  readonly drop: string;
+}
+
+/**
+ * The query split into the pieces a person changes one at a time: each
+ * clause, each word, each group of alternatives, and the order. A query
+ * that does not parse is one piece, as typed, so the bar never loses it.
+ */
+export function queryPieces(query: string | undefined): { readonly field?: string; readonly value: string; readonly not?: true; readonly text: string }[] {
+  if (!query?.trim()) return [];
+  try {
+    const q = parseQuery(query);
+    if (q.change.length || q.columns.length || q.limit !== undefined || q.page !== undefined || q.after) return [{ value: query, text: query }];
+    const one = (b: Parameters<typeof queryText>[0]): string => queryText(b);
+    return [
+      ...q.clauses.map((c) => ({ field: c.field, value: c.value, ...(c.not ? { not: true as const } : {}), text: one({ clauses: [c], words: [], columns: [] }) })),
+      ...q.words.map((w) => ({ value: w, text: one({ clauses: [], words: [w], columns: [] }) })),
+      ...(q.any ?? []).map((alts) => {
+        const text = one({ clauses: [], words: [], any: [alts], columns: [] });
+        return { value: text, text };
+      }),
+      ...(q.sort ? [{ field: 'sort', value: `${q.sort.desc ? '-' : ''}${q.sort.by}`, text: `sort: ${q.sort.desc ? '-' : ''}${q.sort.by}` }] : []),
+    ];
+  } catch {
+    return [{ value: query, text: query }];
+  }
+}
+
 /** The one filter bar, as the page draws it. */
 export interface FilterBar {
   /** Where the query goes, as a plain GET, with the fields it keeps. */
   readonly action: string;
   readonly keep: Readonly<Record<string, string>>;
   readonly query: string;
+  /** The query in force as chips; the input adds to them. */
+  readonly tokens: readonly FilterToken[];
+  /** What the empty input says: the fields this list reads. */
+  readonly hint: string;
   /** The menus beside it: states, owner, holder, due dates. */
   readonly menus: readonly { readonly label: string; readonly items: FilterMenu }[];
-  readonly saved: readonly { readonly label: string; readonly href: string }[];
-  /** The query typed, which the bar offers to save. */
-  readonly save?: string;
   readonly clear?: string;
   readonly error?: string;
-  /** It starts folded until the reader opens it. */
-  readonly folded: boolean;
 }
 
+/** The label fields the input's hint names first, when the list reads them. */
+const HINTED = ['area', 'size', 'priority', 'horizon'];
+
 /**
- * The one filter bar: the item query as a plain GET that keeps the view and
- * the narrowing in force, a menu of the kind's states, a menu of due dates
- * for a kind that reads them, the saved queries, and saving the one typed.
+ * The one filter bar: the item query as chips and a plain GET that keeps
+ * the view and the narrowing in force, a menu of the kind's states, a menu
+ * of due dates for a kind that reads them, and Clear.
  */
-export function filterBar(ws: Pick<AccessibleWorkspace, 'slug'>, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, saved: readonly SavedQuery[], menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly owner?: FilterMenu; readonly holder?: FilterMenu; readonly clear?: string; readonly folded: boolean }, error?: string): FilterBar {
-  const kept = Object.fromEntries(Object.entries({ tab: 'work', kind: k?.address, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact }).filter((e): e is [string, string] => Boolean(e[1])));
-  const base = `/w/${encodeURIComponent(ws.slug)}?tab=work${k ? `&kind=${encodeURIComponent(k.address.slice(k.address.indexOf('/') + 1))}` : ''}${keep.view ? `&view=${encodeURIComponent(keep.view)}` : ''}${keep.look ? `&look=${encodeURIComponent(keep.look)}` : ''}`;
+export function filterBar(ws: Pick<AccessibleWorkspace, 'slug'>, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly owner?: FilterMenu; readonly holder?: FilterMenu; readonly clear?: string }, error?: string): FilterBar {
+  const kept = Object.fromEntries(Object.entries({ tab: 'work', kind: k ? k.address.slice(k.address.indexOf('/') + 1) : undefined, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact }).filter((e): e is [string, string] => Boolean(e[1])));
+  const action = `/w/${encodeURIComponent(ws.slug)}`;
+  const pieces = queryPieces(f.query);
+  const without = (i: number): string => {
+    const p = new URLSearchParams(kept);
+    const rest = pieces.filter((_, j) => j !== i).map((x) => x.text).join(' ');
+    if (rest) p.set('query', rest);
+    return `${action}?${p.toString()}`;
+  };
+  const labels = (k?.definition.labels ?? []).map((l) => l.name);
+  const hint = `Add a filter: ${[...HINTED.filter((n) => labels.includes(n)).map((n) => `${n}:`), 'holder:', 'state:'].slice(0, 3).join(', ')}`;
   const named: [string, FilterMenu | undefined][] = [['Any state', menus.states], ['Any owner', menus.owner], ['Anyone working on it', menus.holder], ['Any due date', menus.due]];
   return {
-    action: `/w/${encodeURIComponent(ws.slug)}`,
+    action,
     keep: kept,
     query: f.query ?? '',
+    tokens: pieces.map((x, i) => ({ ...x, drop: without(i) })),
+    hint,
     menus: named.filter((m): m is [string, FilterMenu] => Boolean(m[1]?.length)).map(([label, items]) => ({ label, items })),
-    saved: saved.map((x) => ({ label: x.name, href: `${base}&query=${encodeURIComponent(`saved: ${x.slug}`)}` })),
-    ...(f.query ? { save: f.query } : {}),
     ...(menus.clear ? { clear: menus.clear } : {}),
     ...(error ? { error } : {}),
-    folded: menus.folded,
   };
 }
 
@@ -107,12 +151,18 @@ export function bulkBar(k: KindRow, hand?: { readonly agent: string; readonly na
 
 export const WORK_BULK_CSS = `
 .wf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 420px;min-width:0;margin:0}
-.wq{flex:1 1 260px;min-width:0;display:flex}
-.wq .field{width:100%;height:30px;font-family:var(--mono)}
+.wq{flex:1 1 260px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:40px;padding:4px 6px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bg)}
+.wq:focus-within{border-color:var(--ink2)}
+.wq-chip{display:inline-flex;align-items:stretch;max-width:100%;border-radius:var(--r-s);background:var(--press);color:var(--ink)}
+.wq-t{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 4px 0 8px;border:0;background:none;font:inherit;font-size:var(--fs-s);color:inherit;cursor:text;text-align:left;overflow-wrap:anywhere}
+.wq-t i{font-style:normal;color:var(--muted)}
+.wq-x{display:inline-flex;align-items:center;justify-content:center;min-width:28px;border-left:1px solid var(--line);color:var(--muted)}
+.wq-x:hover{color:var(--ink)}
+.wq-in{flex:1 1 180px;min-width:0;display:flex}
+.wq-in .field{width:100%;height:28px;border:0;background:none;box-shadow:none;outline:0}
 .wq-err{margin:0;color:var(--bad-ink);flex-basis:100%}
 .wq-say{color:var(--muted);font-size:var(--fs-s)}
-.wq-save{flex:0 1 auto}
-.wq-save .field{height:30px;min-width:140px}
+@media (max-width:640px){.wq-t,.wq-in .field{min-height:44px}.wq-x{min-width:44px}}
 .wb{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:30;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;max-width:calc(100% - 32px);padding:8px 12px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
 .wb[hidden]{display:none}
 .wb-g{display:flex;gap:6px;align-items:center}

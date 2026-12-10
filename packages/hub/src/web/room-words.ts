@@ -1,7 +1,8 @@
 /**
- * The Room's words and limits (VAN-5017), pure so the hub's model and the
- * app's page read the same ones: the classes the work bar counts, how many
- * cards and rows each part shows, and what each document form is called.
+ * The Overview's words and limits (VAN-5017, VAN-5044), pure so the hub's
+ * model and the app's page read the same ones: the classes it counts, how
+ * far back it looks, how many rows each part shows, and what each document
+ * form is called.
  */
 import type { DocumentForm } from '../documents/form-words.ts';
 
@@ -10,16 +11,12 @@ export type RoomClass = (typeof CLASSES)[number];
 
 export const CLASS_WORD: Record<RoomClass, string> = { 'not-started': 'not started', 'in-progress': 'in progress', done: 'done', parked: 'parked' };
 
-/** How far back Decided lately looks. */
-export const DECIDED_DAYS = 14;
-/** How many rows Next and Decided lately show. */
+/** How far back Decided looks: this week. */
+export const DECIDED_DAYS = 7;
+/** How far back the story counts what shipped. */
+export const SHIPPED_DAYS = 14;
+/** How many rows Next, Decided, and Agents on it show. */
 export const LANE = 6;
-/** How many of a member's items the Room shows before it sends the reader to the board. */
-export const SHOWN = 4;
-/** How many top goals the Room shows before it sends the reader to the goals page. */
-export const GOALS_SHOWN = 8;
-/** How many faces the header shows. */
-export const FACES = 8;
 
 /** How a scope card names its axis: its label for a screen reader, and the verb before its name. */
 export const SCOPE_AXIS = { owner: ['Area', 'Part of'], program: ['Program', 'Serves'] } as const;

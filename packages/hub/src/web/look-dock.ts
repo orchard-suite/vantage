@@ -21,11 +21,6 @@ export const DOCK_CSS = `
 .sdock-chat{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .sdock .chat-lane{padding-inline:.75rem}
 ::highlight(sprout-mark){background:var(--accent-soft);color:var(--ink)}
-.spill-row{position:sticky;bottom:0;height:0;display:flex;justify-content:center;overflow:visible;z-index:34;pointer-events:none}
-.spill{pointer-events:auto;transform:translateY(calc(-100% - 16px));display:inline-flex;align-items:center;gap:8px;max-width:min(420px,calc(100% - 32px));height:36px;padding:0 14px 0 10px;border:1px solid var(--line2);border-radius:var(--r-pill);background:var(--raise);color:var(--ink2);box-shadow:var(--shadow2);font:var(--w-medium) var(--fs-s) var(--font);cursor:pointer}
-.spill:hover{border-color:var(--accent);color:var(--ink)}
-.spill-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.spill-t b{font-weight:var(--w-strong);color:var(--ink)}
 .sface{display:block;color:var(--muted);overflow:visible}
 .sface .sf-plant{transform-origin:12px 22px;transition:transform var(--d-2) var(--ease)}
 .sface .sf-l{transform-origin:12px 15px;transition:transform var(--d-2) var(--ease)}
@@ -44,9 +39,10 @@ export const DOCK_CSS = `
 .sface[data-state=failed]{color:var(--bad-ink)}
 .sface[data-state=failed] .sf-l{transform:rotate(-42deg)}
 .sface[data-state=failed] .sf-r{transform:rotate(56deg)}
-.rb[aria-current=page] .sface{color:var(--ink)}
+.rb[aria-current=page] .sface,.rb[aria-pressed=true] .sface{color:var(--ink)}
+.rb[aria-pressed=true] .ri{background:var(--press)}
 @media (prefers-reduced-motion:reduce){.sface .sf-plant,.sface .sf-l,.sface .sf-r,.sface .sf-bud{transition:none}}
-body:has(.v-present) .sdock,body:has(.v-present) .spill-row{display:none}
+body:has(.v-present) .sdock{display:none}
 body:has(.v-present) .shell.dock-open{grid-template-columns:56px minmax(0,1fr)}
 body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:56px 256px minmax(0,1fr)}
 @media (max-width:1100px){
@@ -57,8 +53,6 @@ body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:56px 256p
 .shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:minmax(0,1fr)}
 .sdock{left:0;right:0;width:auto;top:auto;bottom:calc(64px + env(safe-area-inset-bottom));height:min(78dvh,calc(100dvh - 120px));border-left:0;border-top:1px solid var(--line);border-radius:var(--r-xl) var(--r-xl) 0 0;--dock-inset:0px}
 .sdock-head .ib{width:44px;height:44px}
-.spill-row{bottom:calc(64px + env(safe-area-inset-bottom))}
-.spill{height:44px}
 }
 .spane{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--panel)}
 .spane .sdock{position:static;inset:auto;flex:1;width:auto;height:auto;min-height:0;border:0;border-radius:0;box-shadow:none}

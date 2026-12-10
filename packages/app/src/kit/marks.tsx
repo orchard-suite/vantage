@@ -148,7 +148,7 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
   switch (t.form) {
     case 'space':
       return (
-        <span className={`ptile space fam-${familyFor(t.slug)}`} aria-hidden="true">
+        <span className={`ptile ptile-space fam-${familyFor(t.slug)}`} aria-hidden="true">
           {(t.letter ?? t.name.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)).toUpperCase()}
         </span>
       );

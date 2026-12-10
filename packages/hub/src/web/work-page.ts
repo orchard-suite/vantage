@@ -19,6 +19,7 @@ import { displayWords, type Display, type Source, type ViewId } from './list/dis
 import type { ListSource, RoadmapMount } from './list/model.ts';
 import { viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import { whoMenus, type Who } from './work-who.ts';
+import { workViews, type WorkViews } from './work-saved.ts';
 import { boardBar, type BoardBar, type BoardViews } from './work-board-views.ts';
 
 export { itemUrl };
@@ -69,7 +70,10 @@ export interface WorkTabModel {
   /** The agent that starts on an item of the kind handed to agents; absent where no delegation covers it (VAN-5043). */
   readonly starts?: { readonly agent: string; readonly name: string };
   readonly filters: WorkFilters;
+  /** The saved views the tab lists: the reader's own and those shared in the space. */
   readonly saved: readonly SavedQuery[];
+  /** How many each view the hub keeps holds, by its id. */
+  readonly viewCounts?: Readonly<Record<string, number>>;
   readonly error?: string | undefined;
 }
 
@@ -98,8 +102,8 @@ export interface WorkView {
   /** The facts in words, for a phone. */
   readonly factWords: string;
   readonly filter: FilterBar;
-  /** How many filters are in force, for the Filter button. */
-  readonly narrowed: number;
+  /** The views down the left, and Save view. */
+  readonly views: WorkViews;
   readonly pop?: WorkPop;
   /** A request kind's front door, by its space (VAN-3029). */
   readonly door?: { readonly slug: string; /** The lines its declines quote, the most hit first, each with the declined requests that quote it. */ readonly declines?: readonly { readonly ref: string; readonly quote: string; readonly n: number; readonly keys: readonly { readonly key: string; readonly href: string }[] }[] };
@@ -164,9 +168,9 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const tabs = workTabList(ws, kind, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.filters.query } });
   const head = workHeadModel({ ...(kind ? { kind } : {}), spaceName: ws.name, words, tabs });
   const f = facts(ws, m, view);
-  const open = narrowed > 0 || Boolean(m.error);
-  const filter = filterBar(ws, cur, m.filters, { view, state: m.state, due: m.due, fact: m.fact, ...(m.all?.lineup ? { look: 'lineup' } : {}) }, m.saved, { ...menus(ws, m, view), folded: !open }, m.error);
-  const base = { head, facts: f.chips, factWords: f.words, filter, narrowed };
+  const filter = filterBar(ws, cur, m.filters, { view, state: m.state, due: m.due, fact: m.fact, ...(m.all?.lineup ? { look: 'lineup' } : {}) }, menus(ws, m, view), m.error);
+  const views = workViews(ws, cur?.address, view, m.filters.query, m.viewCounts ?? {}, m.saved);
+  const base = { head, facts: f.chips, factWords: f.words, filter, views };
   if (!cur && !m.all) return { ...base, none: { href: `/w/${encodeURIComponent(ws.slug)}/flow/new` } };
   if (m.all?.lineup) return { ...base, lineup: { ...(m.all.steer ? { steer: m.all.steer } : {}), ...(m.all.dept ? { dept: m.all.dept } : {}), ...(m.lineupMount ? { mount: m.lineupMount } : {}) } };
   if (!src || !d) return base;

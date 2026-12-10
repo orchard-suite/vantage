@@ -112,7 +112,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const key = c.req.query('key') ?? '';
     const found = key ? await keptApproval(ctx, p, key) : undefined;
-    return sendPage(ctx, c, { title: found?.title ?? 'Approval', place: { kind: 'home' }, crumbs: [{ label: 'Desk', href: '/' }, { label: found?.source ?? 'Approval' }], view: { kind: 'approval', approval: approvalModel(found) } });
+    return sendPage(ctx, c, { title: found?.title ?? 'Approval', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox', href: '/inbox' }, { label: found?.source ?? 'Approval' }], view: { kind: 'approval', approval: approvalModel(found) } });
   });
 
   // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.

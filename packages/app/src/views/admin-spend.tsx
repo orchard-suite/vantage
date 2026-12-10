@@ -222,7 +222,7 @@ function UseLine({ r }: { readonly r: UseRow }) {
           <CallForm className="" method="PUT" url={r.url} body={ownBody} button="Save">
             <Cap name="daily" label="Dollars per day" value={r.own?.dailyUsd} fallback="Default" />
             <Cap name="monthly" label="Dollars per month" value={r.own?.monthlyUsd} fallback="Default" />
-            <label className="cap check">
+            <label className="cap cap-check">
               <input type="checkbox" name="blocked" defaultChecked={r.own?.blocked ?? false} />
               <span>Block</span>
             </label>
@@ -334,7 +334,7 @@ function Usage({ u }: { readonly u: Use }) {
           </select>
           <Cap name="daily" label="Dollars per day" value={undefined} fallback="Default" />
           <Cap name="monthly" label="Dollars per month" value={undefined} fallback="Default" />
-          <label className="cap check">
+          <label className="cap cap-check">
             <input type="checkbox" name="blocked" />
             <span>Block</span>
           </label>

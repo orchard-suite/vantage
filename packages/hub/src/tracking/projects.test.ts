@@ -117,11 +117,11 @@ describe('New project', () => {
     await work();
     expect(offersProject(await page('/'))).toBe(true);
     await send('PUT', '/api/v1/me/prefs', { 'welcome.seen': true });
-    // An empty Desk, and one with work on it, offer it too.
+    // An empty home, and Today with work on it, offer it too.
     expect(offersProject(await page('/'))).toBe(true);
     await send('PUT', '/api/v1/items', { kind: 'ada/tasks', title: 'Call the bank', owner: 'me' }, 'k0');
     const desk = await page('/');
-    expect(bootOf(desk).page.view.kind).toBe('desk');
+    expect(bootOf(desk).page.view.kind).toBe('today');
     expect(offersProject(desk)).toBe(true);
     expect(PROJECT_STARTERS.map((s) => s.id)).toEqual(['tasks', 'plan']);
     expect(createData(desk).newSpace).toBe(true);

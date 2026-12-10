@@ -1,11 +1,14 @@
 /**
- * The narrow rail (VAN-5017): Desk, Map, Floor, Sprout (its full-screen
- * view, VAN-5042 point 4), Spaces (folds the panel), Library, and Search, with Settings and the reader's face at its foot; and
- * on a phone, the bottom bar in its place: Desk, Floor, Create, Spaces,
- * Search. Each place's address is one constant.
+ * The narrow rail (VAN-5044 point 6): Today, Inbox, My work, Programs,
+ * Agents, Library, and Sprout (the dock, VAN-5042), with Settings and the
+ * reader's face at its foot; and on a phone, the bottom bar in its place:
+ * Today, Inbox, My work, Programs, Sprout, and More, which holds Agents,
+ * Library, Settings, the Spaces sheet, and New. Each place's address is
+ * one constant.
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { FramePlace } from '../../../hub/src/web/app-page.ts';
+import type { RailBadges } from '../../../hub/src/web/rail-badges.ts';
 import { READER_THEMES, type ReaderTheme } from '../../../hub/src/theme.ts';
 import { markSvg } from '../../../render/src/kit.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
@@ -15,12 +18,14 @@ import { named } from '../lib/people.ts';
 import { send } from '../lib/api.ts';
 import type { FrameModel } from '../lib/frame.ts';
 import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
-import { SproutFace } from './sprout-face.tsx';
 
 /** Where each rail place opens. */
-export const RAIL = { desk: '/', map: '/map', floor: '/floor', sprout: SPROUT_PAGE, library: '/library', search: '/search', settings: '/settings' } as const;
+export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', programs: '/map', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, search: '/search', settings: '/settings' } as const;
 
-export type RailPlace = 'desk' | 'map' | 'floor' | 'sprout' | 'library' | 'search' | 'settings';
+export type RailPlace = keyof typeof RAIL;
+
+/** The places the phone's More holds; More is lit on each. */
+const IN_MORE: readonly RailPlace[] = ['agents', 'library', 'settings'];
 
 /** Whether an address is Sprout's full-screen view or one of its conversations. */
 export const atSprout = (path: string): boolean => path === SPROUT_PAGE || path.startsWith(`${SPROUT_PAGE}/`) || path.startsWith(`${SPROUT_PAGE}?`);
@@ -31,13 +36,16 @@ export function railOf(place: FramePlace, searching: boolean, path = ''): RailPl
   if (atSprout(path)) return 'sprout';
   switch (place.kind) {
     case 'home':
-    case 'work':
+      return 'today';
+    case 'inbox':
     case 'mentions':
-      return 'desk';
+      return 'inbox';
+    case 'work':
+      return 'mine';
     case 'map':
-      return 'map';
+      return 'programs';
     case 'runs':
-      return 'floor';
+      return 'agents';
     case 'library':
     case 'shared':
     case 'starred':
@@ -175,40 +183,25 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
   );
 }
 
-/** The rail beside the Spaces panel. */
-export function Rail({ frame, on, panelOpen, onPanel, onPalette }: { readonly frame: FrameModel; readonly on: RailPlace | undefined; readonly panelOpen: boolean; readonly onPanel: () => void; readonly onPalette: () => void }) {
+/** The rail beside the Spaces panel. `sprout` is Sprout's button, which opens the dock. */
+export function Rail({ frame, on, sprout }: { readonly frame: FrameModel; readonly on: RailPlace | undefined; readonly sprout: ReactNode }) {
   const prefs = frame.shell.prefs;
   const badges = frame.shell.badges;
-  // Desk, Floor, and Library show unless the reader hid them, or (Desk and Floor) asked for them only while their badge counts something; the place they are on always shows.
-  const shown = (place: 'desk' | 'floor' | 'library'): boolean => {
+  // Inbox, Agents, and Library show unless the reader hid them, or (Inbox and Agents) asked for them only while their badge counts something; the place they are on always shows.
+  const shown = (place: 'inbox' | 'agents' | 'library'): boolean => {
     const pick = prefs[`rail.${place}`] ?? 'show';
     return on === place || pick === 'show' || (pick === 'badged' && place !== 'library' && badges[place] > 0);
   };
   return (
     <nav className="rail" aria-label="Main">
-      <a className="logo" href={RAIL.desk} aria-label="Vantage, your Desk" dangerouslySetInnerHTML={{ __html: MARK }} />
-      {shown('desk') ? <RailLink place="desk" icon="desk" label="Desk" on={on} badge={badges.desk} says="wait on you" /> : null}
-      <RailLink place="map" icon="road" label="Map" on={on} />
-      {shown('floor') ? <RailLink place="floor" icon="floor" label="Floor" on={on} badge={badges.floor} says="of your agents at work" /> : null}
-      <a className="rb" href={RAIL.sprout} data-rail="sprout" {...(on === 'sprout' ? { 'aria-current': 'page' as const } : {})} title="Sprout: today's conversation and your others">
-        <span className="ri">
-          <SproutFace state="resting" size={19} />
-        </span>
-        <span className="lbl">Sprout</span>
-      </a>
-      <button type="button" className="rb" aria-controls="spaces" aria-pressed={panelOpen} title="Spaces  [ " onClick={onPanel}>
-        <span className="ri">
-          <Icon name="spaces" size={18} />
-        </span>
-        <span className="lbl">Spaces</span>
-      </button>
+      <a className="logo" href={RAIL.today} aria-label="Vantage, Today" dangerouslySetInnerHTML={{ __html: MARK }} />
+      <RailLink place="today" icon="home" label="Today" on={on} />
+      {shown('inbox') ? <RailLink place="inbox" icon="inbox" label="Inbox" on={on} badge={badges.inbox} says="wait on you" /> : null}
+      <RailLink place="mine" icon="clock" label="My work" on={on} />
+      <RailLink place="programs" icon="road" label="Programs" on={on} />
+      {shown('agents') ? <RailLink place="agents" icon="floor" label="Agents" on={on} badge={badges.agents} says="of your agents at work" /> : null}
       {shown('library') ? <RailLink place="library" icon="book" label="Library" on={on} /> : null}
-      <button type="button" className="rb" data-rail="search" {...(on === 'search' ? { 'aria-current': 'page' as const } : {})} title="Search  Cmd K" onClick={onPalette}>
-        <span className="ri">
-          <Icon name="search" size={18} />
-        </span>
-        <span className="lbl">Search</span>
-      </button>
+      {sprout}
       <div className="foot">
         <a className="rb" href={RAIL.settings} data-rail="settings" {...(on === 'settings' ? { 'aria-current': 'page' as const } : {})} title="Settings" aria-label="Settings">
           <span className="ri">
@@ -221,42 +214,76 @@ export function Rail({ frame, on, panelOpen, onPanel, onPalette }: { readonly fr
   );
 }
 
-/** The phone's bottom bar: Desk, Floor, a round Create, Spaces (the panel as a sheet), and Search. */
-export function TabBar({ on, inSpace, badges, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly inSpace: boolean; readonly badges: { readonly desk: number; readonly floor: number }; readonly onPanel: () => void; readonly onCreate: () => void }) {
-  const b = (n: number) =>
-    n > 0 ? (
-      <span className="rb-badge" aria-hidden="true">
-        {badgeText(n)}
-      </span>
-    ) : null;
-  const cur = (p: RailPlace) => (on === p ? { 'aria-current': 'page' as const } : {});
+const tabBadge = (n: number) =>
+  n > 0 ? (
+    <span className="rb-badge" aria-hidden="true">
+      {badgeText(n)}
+    </span>
+  ) : null;
+
+/** More on the phone's bar: Agents, Library, and Settings, then the Spaces sheet and New. */
+function More({ on, agents, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly agents: number; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+  const [open, setOpen] = useState(false);
+  const at = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), at);
+  const lit = on !== undefined && IN_MORE.includes(on);
+  const go = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  const link = (place: RailPlace, icon: IconName, label: string, badge = 0) => (
+    <a role="menuitem" href={RAIL[place]} {...(on === place ? { 'aria-current': 'page' as const } : {})} onClick={() => setOpen(false)}>
+      <Icon name={icon} size={18} />
+      {label}
+      {badge ? <span className="rb-badge">{badgeText(badge)}</span> : null}
+    </a>
+  );
+  return (
+    <div className="tb-more" ref={at}>
+      <button type="button" aria-haspopup="menu" aria-expanded={open} {...(lit ? { 'aria-current': 'page' as const } : {})} onClick={() => setOpen(!open)}>
+        <Icon name="more" size={20} />
+        {tabBadge(agents)}
+        <span>More</span>
+      </button>
+      {open ? (
+        <div className="menu tb-sheet open" role="menu" aria-label="More">
+          {link('agents', 'floor', 'Agents', agents)}
+          {link('library', 'book', 'Library')}
+          {link('settings', 'gear', 'Settings')}
+          <div role="separator" />
+          <button type="button" role="menuitem" aria-controls="spaces" onClick={go(onPanel)}>
+            <Icon name="spaces" size={18} />
+            Spaces
+          </button>
+          {creates ? (
+            <button type="button" role="menuitem" onClick={go(onCreate)}>
+              <Icon name="plus" size={18} />
+              New
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The phone's bottom bar, the same on every page: Today, Inbox, My work, Programs, Sprout, and More. */
+export function TabBar({ on, badges, sprout, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly badges: RailBadges; readonly sprout: ReactNode; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+  const tab = (place: RailPlace, icon: IconName, label: string, badge = 0) => (
+    <a href={RAIL[place]} {...(on === place ? { 'aria-current': 'page' as const } : {})}>
+      <Icon name={icon} size={20} />
+      {tabBadge(badge)}
+      <span>{label}</span>
+    </a>
+  );
   return (
     <nav className="tabbar" aria-label="Main">
-      <a href={RAIL.desk} {...cur('desk')}>
-        <Icon name="desk" size={20} />
-        {b(badges.desk)}
-        <span>Desk</span>
-      </a>
-      <a href={RAIL.map} {...cur('map')}>
-        <Icon name="road" size={20} />
-        <span>Map</span>
-      </a>
-      <a href={RAIL.floor} {...cur('floor')}>
-        <Icon name="floor" size={20} />
-        {b(badges.floor)}
-        <span>Floor</span>
-      </a>
-      <button type="button" className="tb-create" aria-label="Create" onClick={onCreate}>
-        <Icon name="plus" size={22} />
-      </button>
-      <button type="button" aria-controls="spaces" {...(inSpace ? { 'aria-current': 'page' as const } : {})} onClick={onPanel}>
-        <Icon name="spaces" size={20} />
-        <span>Spaces</span>
-      </button>
-      <a href={RAIL.search} {...cur('search')}>
-        <Icon name="search" size={20} />
-        <span>Search</span>
-      </a>
+      {tab('today', 'home', 'Today')}
+      {tab('inbox', 'inbox', 'Inbox', badges.inbox)}
+      {tab('mine', 'clock', 'My work')}
+      {tab('programs', 'road', 'Programs')}
+      {sprout}
+      <More on={on} agents={badges.agents} creates={creates} onPanel={onPanel} onCreate={onCreate} />
     </nav>
   );
 }

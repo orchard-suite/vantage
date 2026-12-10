@@ -1,4 +1,4 @@
-/** A space's own pages (VAN-5017): the Room, its records, its standard and an exception, and the old tab links that lead there. */
+/** A space's own pages (VAN-5017): the Overview, its records, its standard and an exception, and the old tab links that lead there. */
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { frameOf, pageModel, settleModels, testApp, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
@@ -33,18 +33,31 @@ describe("a space's pages", () => {
     await settleModels(t.ctx);
   }, 60_000);
 
-  test('a space opens on its Room: who holds what, then what is next, decided, and its docs', async () => {
+  test('a space opens on its Overview: a drafted story, what is next, decided, and its docs', async () => {
     const m = await pageModel(t, '/w/beacon', ada.headers, 'room');
     expect(m.node).toBe('room');
     expect(m.view.hasWork).toBe(true);
-    // The reader comes first, then the others by how much they hold.
-    expect(m.view.room.members.map((x) => [x.kind, x.who.split('@')[0], x.held.map((r) => r.key)])).toEqual([
-      ['person', 'ada', ['BCN-1']],
-      ['person', 'blake', ['BCN-2']],
-    ]);
-    expect(m.view.me).toContain('ada@example.com');
-    expect(m.view.room.nextTotal).toBe(1);
-    expect(m.view.room.next.map((r) => r.key)).toEqual(['BCN-3']);
+    // It serves no program and its owner set nothing, so it has no word and a drafted story.
+    expect(m.view.health).toEqual({ story: [{ text: 'Nothing shipped in two weeks' }, { text: '. ' }, { text: '1 is next.' }], edit: true });
+    // Next is work not started that nobody holds; Ada holds BCN-1, and BCN-2 is under way.
+    expect([m.view.room.next.map((r) => r.key), m.view.room.nextTotal, m.view.room.ordered]).toEqual([['BCN-3'], 1, false]);
+    expect(m.view.room.review).toBeUndefined();
+  });
+
+  test('its owner says how it is going; an author who is not the owner may not', async () => {
+    const patch = (body: unknown, headers = ada.headers) => t.json('/api/v1/workspaces/beacon', { method: 'PATCH', headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, body: JSON.stringify(body) });
+    const blake = await t.bearer('blake');
+    expect((await patch({ settings: { status: { word: 'watch' } } }, blake.headers)).status).toBe(403);
+    expect((await patch({ settings: { status: { word: 'watch', story: 'The signer is down, so releases wait.' } } })).status).toBe(200);
+    const set = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view.health;
+    expect([set.word, set.story, set.set?.by, set.set?.story]).toEqual(['watch', [{ text: 'The signer is down, so releases wait.' }], 'ada@example.com', true]);
+    expect((await pageModel(t, '/w/beacon', blake.headers, 'room')).view.health.edit).toBe(false);
+    // Clearing the story keeps the word and brings back the draft; clearing both brings back all of it.
+    await patch({ settings: { status: { story: null } } });
+    const word = (await pageModel(t, '/w/beacon', ada.headers, 'room')).view.health;
+    expect([word.word, word.set?.story, word.story.at(-1)]).toEqual(['watch', false, { text: '1 is next.' }]);
+    await patch({ settings: { status: { word: null } } });
+    expect((await pageModel(t, '/w/beacon', ada.headers, 'room')).view.health.set).toBeUndefined();
   });
 
   test('every count of a space comes from one place, so the panel and the pages agree', async () => {

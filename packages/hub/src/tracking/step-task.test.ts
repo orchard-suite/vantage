@@ -42,7 +42,7 @@ async function seeded() {
     return m.view;
   };
   const stage = async (row: string): Promise<StageView | undefined> => {
-    const at = (await desk(`/?open=${encodeURIComponent(row)}`)).stage;
+    const at = (await desk(`/inbox?open=${encodeURIComponent(row)}`)).stage;
     return 'stage' in at ? at.stage : undefined;
   };
   const send = async (a: Act, note = '') => t.json(a.api, { method: 'POST', headers: { ...browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(actBody(a, note, [], 0)) });
@@ -79,7 +79,7 @@ describe('a step a person must do', () => {
     const before = await leftOf(t.ctx, ada.principal, 'run-aaaa1111');
     expect(before.person.map((x) => x.key)).toEqual(['ADA-2']);
     expect(before.after.map((x) => x.key)).toEqual(['ADA-1']);
-    const d = await desk('/?tab=do');
+    const d = await desk('/inbox?tab=do');
     const row = d.desk.rows.find((r) => r.id === 'item:ADA-2')!;
     expect([row.lane, row.form]).toEqual(['do', 'task']);
     expect(d.desk.counts.do).toBe(1);
@@ -94,7 +94,7 @@ describe('a step a person must do', () => {
     const notes = await t.ctx.db.query<{ note: string }>("select data ->> 'note' as note from item_events where item_id = $1 and type = 'moved'", [step.id]);
     expect(notes.map((n) => n.note)).toEqual(['Deleted it; the disk has room now.']);
     expect(await hasFact(t.ctx.db, (await item('ADA-1')).id, 'blocked')).toBe(false);
-    expect((await desk('/?tab=do')).desk.counts.do).toBe(0);
+    expect((await desk('/inbox?tab=do')).desk.counts.do).toBe(0);
     // The run that holds the item hears it on its next beat, once, and its hand-out is its own again.
     const heard = await beat(t.ctx, session, undefined);
     expect(heard.done).toEqual([{ item: 'ADA-1', step: 'ADA-2', by: expect.any(String), text: 'Deleted it; the disk has room now.' }]);

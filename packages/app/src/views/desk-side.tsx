@@ -1,18 +1,16 @@
 /**
- * The Desk's side panel (VAN-3135 point 8, VANR-396, VAN-5040): four
- * parts, one shown at a time. Shipped is the reader's work that shipped
+ * The Inbox's Updates (VAN-3135 point 8, VANR-396, VAN-5040, VAN-5044):
+ * four parts, one shown at a time, beside the notices. Shipped is the reader's work that shipped
  * lately, to look at, never to act on. Working now is the Floor. Delivered
  * is what their jobs made (desk-delivered.tsx). Timeline is what the
  * reader and their agents did, newest first, filtered by who, what, and
- * where; a job's run is one line there that opens its delivery. On a
- * phone the Desk's own bar reaches each part in one tap.
+ * where; a job's run is one line there that opens its delivery.
  */
 import { useState } from 'react';
 import { stateWord, type DeskModel, type EntryView, type ShippedView } from '../../../hub/src/web/desk-model.ts';
 import { money, spendOf } from '../../../hub/src/floor/words.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
-import { Icon, type IconName } from '../kit/icon.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { RAIL } from '../frame/rail.tsx';
 import { Ago } from './desk-marks.tsx';
@@ -125,7 +123,7 @@ function Working({ m }: { readonly m: DeskModel }) {
       <p className="df-sum">
         <span>{f.working.length ? `${f.working.length} at work` : 'Nobody at work'}</span>
         {spend ? <span className="df-spend">{spend}</span> : null}
-        <a className="link" href={RAIL.floor}>
+        <a className="link" href={RAIL.agents}>
           All runs
         </a>
       </p>
@@ -241,30 +239,5 @@ export function DeskSide({ m, part, onPart }: { readonly m: DeskModel; readonly 
       <Segmented label="Show" className="df-parts" options={SIDE_PARTS.map((s) => ({ label: s.label, value: s.part, pressed: s.part === part, ...(counts[s.part] !== undefined ? { count: counts[s.part]! } : {}) }))} onPick={(v) => onPart(SIDE_PARTS.find((s) => s.part === v)?.part ?? part)} />
       {part === 'shipped' ? <Shipped list={m.shipped} /> : part === 'working' ? <Working m={m} /> : part === 'delivered' ? <Delivered list={m.delivered} open={m.side?.run} /> : <Timeline list={m.timeline} />}
     </aside>
-  );
-}
-
-const JUMP_ICON = { shipped: 'check', working: 'floor', delivered: 'inbox', timeline: 'clock' } as const satisfies Readonly<Record<SidePart, IconName>>;
-
-/** The phone's bar: each part of the panel in one tap, opened and scrolled to. */
-export function SideJump({ part, onPart }: { readonly part: SidePart; readonly onPart: (p: SidePart) => void }) {
-  return (
-    <nav className="df-jump" aria-label="Jump to">
-      {SIDE_PARTS.map((s) => (
-        <button
-          key={s.part}
-          type="button"
-          className="btn sm ghost"
-          aria-pressed={s.part === part}
-          onClick={() => {
-            onPart(s.part);
-            requestAnimationFrame(() => document.getElementById(SIDE_ID)?.scrollIntoView({ block: 'start' }));
-          }}
-        >
-          <Icon name={JUMP_ICON[s.part]} size={14} />
-          {s.label}
-        </button>
-      ))}
-    </nav>
   );
 }

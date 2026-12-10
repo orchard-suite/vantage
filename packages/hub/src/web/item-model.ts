@@ -46,6 +46,7 @@ import { goalModel, type GoalModel } from './goal-model.ts';
 import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
+import { forecastOf, type ItemForecast } from './item-forecast.ts';
 
 export interface KeyRef {
   readonly key: string;
@@ -174,7 +175,9 @@ export interface ItemModel {
   readonly links?: { readonly groups: readonly LinkGroup[]; readonly hidden: number };
   readonly files: readonly { readonly name: string; readonly href: string; readonly size: string }[];
   readonly timeline: TimelineModel;
-  readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox; readonly when?: { readonly tiles: readonly { readonly label: string; readonly day: string }[]; readonly basis: Prose } };
+  /** When it should be done, leading the page (item-forecast.ts). */
+  readonly forecast?: ItemForecast;
+  readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox };
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
@@ -187,7 +190,10 @@ const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, 
 
 /** The runs as the page draws them: each round with what it brought; the question goes to the chat's question card as it was asked (VAN-3142). */
 function runsShown(r: RunsPanel, m: ItemPageModel, api: string): RunsShown {
-  return { ...r, rounds: r.rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })) };
+  // Newest first by when the hub last heard from each: a round that still reports leads one started after it and gone quiet.
+  const heard = (x: RunsPanel['rounds'][number]): string => [x.at, x.end?.at, x.acted?.at, x.steps[x.steps.length - 1]?.at].filter((t): t is string => !!t).sort().pop() ?? x.at;
+  const rounds = [...r.rounds].sort((a, b) => heard(b).localeCompare(heard(a)));
+  return { ...r, rounds: rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })) };
 }
 
 /** An item's alignment as its page draws it. */
@@ -208,19 +214,6 @@ function waitsProse(c: Card, keys: KeyLinks): Prose | undefined {
   const one = (w: Waited): string => (w.title ? `${keyedHtml(w.key, keys)}, ${escapeHtml(w.title.replace(/`/g, '').replace(/[.\s]+$/, ''))},` : escapeHtml(w.key));
   const first = c.class === 'in-progress' ? 'This work is under way, but it cannot finish before ' : 'It cannot finish before ';
   return { html: `<b>Waits on ${list(blockers.map((w) => keyedHtml(w.key, keys)))}</b>${list(blockers.map((w) => `${one(w)} ${STANDS[w.class!]}`))}. ${first}${blockers.length > 1 ? 'they do' : 'that does'}.` };
-}
-
-/** When it should be done: the forecast's two dates, where they come from, and what they count from. */
-function whenOf(c: Card, keys: KeyLinks): ItemModel['side']['when'] {
-  const o = c.outlook;
-  if (!o) return undefined;
-  const open = o.waits.filter((w) => w.class !== 'done');
-  const after = open.length ? ` Counted from when ${list(open.map((w) => keyedHtml(w.key, keys)))} ${open.length > 1 ? 'finish' : 'finishes'}.` : '';
-  const last = c.related.parts.find((x) => x.setsDate);
-  const sets = last ? ` <a href="${escapeHtml(last.url)}" title="${escapeHtml(last.title)}">${escapeHtml(last.key)}</a>, ${escapeHtml(last.title.replace(/[.\s]+$/, ''))}, is the last to finish and sets the date.` : '';
-  const basis = o.fromParts ? escapeHtml(named(o.basis)).replace(/(\d+ open parts?)/, '<a href="#parts">$1</a>') + sets : escapeHtml(named(o.basis));
-  const tiles = o.p50 === o.p85 ? [{ label: 'Almost surely by', day: dayText(o.p50) }] : [{ label: 'Likely by', day: dayText(o.p50) }, { label: 'Almost surely by', day: dayText(o.p85) }];
-  return { tiles, basis: { html: `${basis}${after}` } };
 }
 
 /** The side column's properties: who answers for it and works it, its plan, and where it comes from. */
@@ -348,6 +341,9 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const shaped = shapeOf(m, movesOf(m));
   const moves = shaped.moves;
   const ask = shaped.ask ?? askOf(m, moves);
+  // The reader approves it when a move open to them takes it to a done state.
+  const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
+  const forecast = forecastOf(c, m.keys, approves);
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
   return {
@@ -431,6 +427,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     // Its showcase opens inside Vantage, where it downloads too; every other file downloads.
     files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes` })),
     timeline: timelineModel(entries, m.older, m.keys, m.me),
-    side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}), ...(c.outlook ? { when: whenOf(c, m.keys)! } : {}) },
+    ...(forecast ? { forecast } : {}),
+    side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },
   };
 }

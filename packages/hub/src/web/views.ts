@@ -7,6 +7,8 @@ import type { SearchModel } from './search-model.ts';
 import type { LibraryModel } from './library-model.ts';
 import type { BundleView } from '../bundles/view.ts';
 import type { DeskModel } from './desk-model.ts';
+import type { TodayModel } from './today-model.ts';
+import type { MineModel } from './mine-model.ts';
 import type { StartModel, WelcomeModel } from './home-model.ts';
 import type { EmptySpaceView, RoomView } from './room-page.ts';
 import type { SpaceHead } from './space-head.ts';
@@ -67,6 +69,8 @@ export type View =
   | ({ readonly kind: 'search' } & SearchModel)
   | ({ readonly kind: 'library' } & LibraryModel) | ({ readonly kind: 'bundle' } & BundleView)
   | ({ readonly kind: 'desk' } & DeskModel)
+  | ({ readonly kind: 'today' } & TodayModel)
+  | ({ readonly kind: 'mine' } & MineModel)
   | ({ readonly kind: 'welcome' } & WelcomeModel)
   | ({ readonly kind: 'start' } & StartModel)
   | ({ readonly kind: 'room' } & RoomView)

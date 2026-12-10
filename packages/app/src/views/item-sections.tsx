@@ -223,13 +223,21 @@ export function Body({ b }: { readonly b: Of<'body'> }) {
 }
 
 /** Mark an open criterion met with one piece of evidence. */
-function Tick({ api, n }: { readonly api: string; readonly n: number }) {
+/** One form under the list that marks a line met with its proof: the line, what met it, and the evidence. */
+function Tick({ api, open }: { readonly api: string; readonly open: readonly { readonly n: number; readonly text: string }[] }) {
   const w = useWrite();
-  const submit = submitWith((d) => w.run('POST', `${api}/ticks`, { criterion: n, [text(d, 'kind')]: text(d, 'value') }));
+  const submit = submitWith((d) => w.run('POST', `${api}/ticks`, { criterion: Number(text(d, 'line')), [text(d, 'kind')]: text(d, 'value') }));
   return (
     <details className="crit-tick">
-      <summary>Mark met</summary>
+      <summary>Mark a line met</summary>
       <form className="work-tick" onSubmit={submit}>
+        <select className="field" name="line" aria-label="Which line">
+          {open.map((x) => (
+            <option key={x.n} value={x.n}>
+              {x.n}. {x.text.length > 60 ? `${x.text.slice(0, 59)}…` : x.text}
+            </option>
+          ))}
+        </select>
         <select className="field" name="kind" aria-label="What met it">
           <option value="commit">Commit</option>
           <option value="check">Check</option>
@@ -246,26 +254,41 @@ function Tick({ api, n }: { readonly api: string; readonly n: number }) {
   );
 }
 
-/** Its Done when: each criterion met with its evidence, or open; a person who writes it ticks one or opens it again. */
+/** Its Done when as one checklist: a meter of lines met, each line with its proof under it, and one way to mark a line met. */
 export function Criteria({ api, c, author }: { readonly api: string; readonly c: Of<'criteria'>; readonly author: boolean }) {
+  const open = c.rows.filter((x) => !x.met);
+  const met = c.rows.length - open.length;
   return (
-    <section className="item-sec" id="criteria" aria-labelledby="w-criteria">
-      <h2 id="w-criteria">
-        Done when <span className="ct">{c.words}</span>
-      </h2>
+    <section className="item-sec crit-sec" id="criteria" aria-labelledby="w-criteria">
+      <div className="crit-h">
+        <h2 id="w-criteria">Done when</h2>
+        <span className="crit-meter" role="meter" aria-valuemin={0} aria-valuemax={c.rows.length} aria-valuenow={met} aria-label={`${met} of ${c.rows.length} met`}>
+          {c.rows.map((x) => (
+            <i key={x.n} data-met={x.met ? true : undefined} />
+          ))}
+        </span>
+        <span className="ct">{open.length ? c.words : `${c.words}, each with its proof`}</span>
+      </div>
       <ol className="crit-list">
         {c.rows.map((x) => (
           <li key={x.n} className={x.met ? 'crit met' : 'crit'}>
-            <span className="crit-mark" aria-hidden="true">
+            <span className="crit-mark" aria-label={x.met ? 'Met' : 'Open'}>
               {x.met ? <Icon name="check" size={14} /> : null}
             </span>
-            <span className="crit-t">{x.text}</span>
-            <span className="crit-ev">{x.met ?? 'open'}</span>
-            {x.picture ? <CritPicture src={x.picture.src} name={x.picture.name} /> : null}
-            {author ? x.met ? <ActButton url={`${api}/ticks`} body={{ criterion: x.n, open: true }} label="Open again" title="It is not met after all" /> : <Tick api={api} n={x.n} /> : null}
+            <div className="crit-b">
+              <span className="crit-t">{x.text}</span>
+              {x.met ? (
+                <span className="crit-proof">
+                  <span className="crit-ev">{x.met}</span>
+                  {author ? <ActButton url={`${api}/ticks`} body={{ criterion: x.n, open: true }} label="Open again" title="It is not met after all" /> : null}
+                </span>
+              ) : null}
+              {x.picture ? <CritPicture src={x.picture.src} name={x.picture.name} /> : null}
+            </div>
           </li>
         ))}
       </ol>
+      {author && open.length ? <Tick api={api} open={open} /> : null}
     </section>
   );
 }

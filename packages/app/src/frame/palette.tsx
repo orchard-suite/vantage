@@ -1,10 +1,13 @@
 /**
- * The palette (VAN-5017): Cmd K or `/` anywhere, or the search field in the
- * top bar. Live results as the reader types, from /api/v1/palette, grouped
- * by kind with their marks and key chips, then commands that match. Arrow
- * keys move, Enter opens; Enter with nothing chosen opens the full search.
- * A sentence typed is offered to Sprout first: it goes into the dock's open
- * conversation (VAN-5042 point 7).
+ * The palette (VAN-5017, VAN-5044): Cmd K or `/` anywhere, or the search
+ * field in the top bar. One box answers what is typed four ways. The first
+ * row asks Sprout the phrase, in the dock's open conversation (VAN-5042
+ * point 7); a phrase that starts with ? or reads as a sentence has it
+ * chosen. Then live results from /api/v1/palette under Work (each item
+ * with its state), Docs, Filter (the phrase as a filter on the work list
+ * on the page), and Go to (spaces, people, and the commands that match).
+ * Arrow keys move, Enter opens, and Tab turns the chosen result into a
+ * filter on the list; Enter with nothing chosen opens the full search.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PaletteAnswer, PaletteHit, PaletteMark } from '../../../hub/src/palette/search.ts';
@@ -14,6 +17,7 @@ import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { RAIL } from './rail.tsx';
 import { dock } from './dock-store.ts';
+import { filterHref, listFilter, phraseClause } from './list-filter.ts';
 
 export type CreateForm = 'item' | 'record' | 'diagram' | 'page';
 export type PaletteAct = 'theme' | 'panel' | `create:${CreateForm}`;
@@ -27,13 +31,16 @@ interface Command {
 }
 
 export const COMMANDS: readonly Command[] = [
-  { label: 'Go to your Desk', icon: 'desk', href: RAIL.desk },
-  { label: 'Go to the Floor', icon: 'floor', href: RAIL.floor },
+  { label: 'Go to Today', icon: 'home', href: RAIL.today },
+  { label: 'Go to the Inbox', icon: 'inbox', href: RAIL.inbox },
+  { label: 'Go to My work', icon: 'clock', href: RAIL.mine },
+  { label: 'Go to Programs', icon: 'road', href: RAIL.programs },
+  { label: 'Go to Agents', icon: 'floor', href: RAIL.agents },
   { label: 'Go to the Library', icon: 'book', href: RAIL.library },
   { label: 'Open my starred documents', icon: 'star', href: '/library?show=starred' },
   { label: 'Go to Settings', icon: 'gear', href: RAIL.settings },
-  { label: 'Open what waits for my answer', icon: 'check', href: '/?tab=answer' },
-  { label: 'Open mentions of me', icon: 'at', href: '/?tab=mentioned' },
+  { label: 'Open what waits for my answer', icon: 'check', href: '/inbox?tab=answer' },
+  { label: 'Open mentions of me', icon: 'at', href: '/inbox?tab=mentioned' },
   { label: 'Open what others shared with me', icon: 'users', href: '/library?show=shared' },
   { label: 'Open analytics across my spaces', icon: 'chart', href: '/analytics/~' },
   { label: 'Open the showcases of finished work', icon: 'book', href: '/showcases' },
@@ -67,17 +74,17 @@ export function HitMark({ m }: { readonly m: PaletteMark }) {
   return <Icon name={m.icon} size={14} />;
 }
 
-type Row = { readonly hit: PaletteHit } | { readonly cmd: Command } | { readonly ask: string };
+type Row = { readonly hit: PaletteHit } | { readonly cmd: Command } | { readonly ask: string } | { readonly filter: string };
 
-/** Words with a space in them read as a sentence, which the palette offers to Sprout. */
-export const asksSprout = (q: string): boolean => /\S\s+\S/.test(q);
-const GROUPS: readonly (readonly [keyof Omit<PaletteAnswer, 'q'>, string])[] = [
-  ['spaces', 'Spaces'],
-  ['items', 'Items'],
-  ['records', 'Records'],
-  ['docs', 'Docs'],
-  ['people', 'People'],
-];
+/** A phrase that starts with ?, or words with a space in them, read as a question for Sprout. */
+export const asksSprout = (q: string): boolean => q.startsWith('?') || /\S\s+\S/.test(q);
+/** The phrase without the ? that marks it a question. */
+const phraseOf = (typed: string): string => typed.trim().replace(/^\?\s*/, '');
+type Found = keyof Omit<PaletteAnswer, 'q'>;
+/** Where each kind of result sits: Work, Docs, and Go to; Filter sits between Docs and Go to. */
+const WORK: readonly Found[] = ['items'];
+const DOCS: readonly Found[] = ['records', 'docs'];
+const GO: readonly Found[] = ['spaces', 'people'];
 
 /** The commands whose words hold what was typed. */
 export const commandsFor = (q: string): Command[] => COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()));
@@ -99,9 +106,11 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
     } else if (!open && d.open) d.close();
   }, [open, start]);
   // Asks a little after the reader pauses, and drops an answer that arrives after a newer question.
-  const q = typed.trim();
+  const q = phraseOf(typed);
+  const asking = asksSprout(typed.trim());
+  const list = open ? listFilter() : null;
   useEffect(() => {
-    setSel(-1);
+    setSel(asking ? 0 : -1);
     if (!open || !q) {
       setAnswer(null);
       return;
@@ -116,7 +125,7 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
       clearTimeout(t);
       stop.abort();
     };
-  }, [q, open]);
+  }, [q, open, asking]);
   const rows: Row[] = [];
   const parts: ReactNode[] = [];
   const option = (r: Row, body: ReactNode): ReactNode => {
@@ -127,67 +136,78 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
       </div>
     );
   };
-  if (asksSprout(q))
+  const head = (key: string, name: string): void => {
+    parts.push(
+      <div key={key} className="gh">
+        {name}
+      </div>,
+    );
+  };
+  if (q)
     parts.push(
       option(
         { ask: q },
         <>
-          <span className="mk">
+          <span className="mk ask">
             <Icon name="chat" size={14} />
           </span>
           <span className="t">
             Ask Sprout: <b>{q}</b>
           </span>
-          <span className="r">Sprout</span>
+          <kbd className="r">?</kbd>
         </>,
       ),
     );
-  if (answer && answer.q === q) {
-    for (const [k, name] of GROUPS) {
-      const list = answer[k];
-      if (!list.length) continue;
-      parts.push(
-        <div key={k} className="gh">
-          {name}
-        </div>,
-      );
-      for (const h of list)
-        parts.push(
-          option(
-            { hit: h },
+  const hits = (kinds: readonly Found[]): PaletteHit[] => (answer && answer.q === q ? kinds.flatMap((k) => answer[k]) : []);
+  const hitRow = (h: PaletteHit) =>
+    option(
+      { hit: h },
+      <>
+        <span className="mk">
+          <HitMark m={h.mark} />
+        </span>
+        <span className="t">
+          {h.key ? (
             <>
-              <span className="mk">
-                <HitMark m={h.mark} />
-              </span>
-              <span className="t">
-                {h.key ? (
-                  <>
-                    <a className="key" href={h.href} tabIndex={-1}>
-                      <Lit text={h.key} q={q} />
-                    </a>{' '}
-                  </>
-                ) : null}
-                <Lit text={h.title} q={q} />
-              </span>
-              <span className="r">{h.where ?? ''}</span>
-            </>,
-          ),
-        );
-    }
-    if (!GROUPS.some(([k]) => answer[k].length))
-      parts.push(
-        <p key="none" className="none">
-          Nothing you can open matches. Press Enter to search everything.
-        </p>,
-      );
+              <a className="key" href={h.href} tabIndex={-1}>
+                <Lit text={h.key} q={q} />
+              </a>{' '}
+            </>
+          ) : null}
+          <Lit text={h.title} q={q} />
+        </span>
+        <span className="r">{h.state ?? h.where ?? ''}</span>
+      </>,
+    );
+  const group = (key: string, name: string, list: readonly PaletteHit[]): void => {
+    if (!list.length) return;
+    head(key, name);
+    for (const h of list) parts.push(hitRow(h));
+  };
+  group('work', 'Work', hits(WORK));
+  group('docs', 'Docs', hits(DOCS));
+  if (q && list) {
+    head('filter', 'Filter');
+    parts.push(
+      option(
+        { filter: phraseClause(q) },
+        <>
+          <span className="mk">
+            <Icon name="filter" size={14} />
+          </span>
+          <span className="t">
+            This list, by <b>{q}</b>
+          </span>
+          <kbd className="r">Tab</kbd>
+        </>,
+      ),
+    );
   }
   const cmds = commandsFor(q);
-  if (cmds.length) {
-    parts.push(
-      <div key="cmds" className="gh">
-        Commands
-      </div>,
-    );
+  const go = hits(GO);
+  if (go.length || cmds.length) {
+    head('go', 'Go to');
+    for (const h of go) parts.push(hitRow(h));
     for (const c of cmds)
       parts.push(
         option(
@@ -204,13 +224,22 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
         ),
       );
   }
+  if (answer && answer.q === q && !hits([...WORK, ...DOCS, ...GO]).length && !cmds.length)
+    parts.push(
+      <p key="none" className="none">
+        Nothing you can open matches. Press Enter to search everything.
+      </p>,
+    );
   function run(r: Row): void {
     onClose();
     if ('ask' in r) return dock.handOver(r.ask);
+    if ('filter' in r) return list ? navigate(filterHref(list, r.filter)) : undefined;
     const href = 'hit' in r ? r.hit.href : r.cmd.href;
     if (href) navigate(href);
     else if ('cmd' in r && r.cmd.act) onAct(r.cmd.act);
   }
+  /** The clause the chosen row adds to the list, or the phrase's when nothing is chosen. */
+  const clauseOf = (r: Row | undefined): string | undefined => (!r ? (q ? phraseClause(q) : undefined) : 'filter' in r ? r.filter : 'hit' in r ? r.hit.filter : undefined);
   const keys = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -218,6 +247,12 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSel(Math.max(-1, sel - 1));
+    } else if (e.key === 'Tab' && !e.shiftKey && list) {
+      const clause = clauseOf(rows[sel]);
+      if (!clause) return;
+      e.preventDefault();
+      onClose();
+      navigate(filterHref(list, clause));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const r = rows[sel];
@@ -232,7 +267,7 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
     if (sel >= 0) document.getElementById(`pal-${sel}`)?.scrollIntoView?.({ block: 'nearest' });
   }, [sel]);
   return (
-    <dialog className="pal" id="palette" aria-label="Search or run a command" ref={dialog} onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}>
+    <dialog className="pal" id="palette" aria-label="Search, filter, or ask" ref={dialog} onClose={onClose} onClick={(e) => e.target === dialog.current && onClose()}>
       <div className="pin">
         <Icon name="search" size={16} />
         <input
@@ -243,13 +278,13 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
           aria-controls="pal-res"
           aria-autocomplete="list"
           {...(sel >= 0 ? { 'aria-activedescendant': `pal-${sel}` } : {})}
-          placeholder="Search or run a command"
+          placeholder="Search, filter, or ask"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
           onKeyDown={keys}
           autoComplete="off"
           spellCheck={false}
-          aria-label="Search or run a command"
+          aria-label="Search, filter, or ask"
         />
         <kbd>esc</kbd>
       </div>
@@ -263,8 +298,13 @@ export function Palette({ open, start, onClose, onAct }: { readonly open: boolea
         <span>
           <kbd>↵</kbd> open
         </span>
+        {list ? (
+          <span>
+            <kbd>Tab</kbd> filter this list by it
+          </span>
+        ) : null}
         <span>
-          <kbd>↵</kbd> with nothing chosen searches everything
+          <kbd>?</kbd> ask Sprout
         </span>
       </div>
     </dialog>
