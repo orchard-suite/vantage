@@ -10,6 +10,7 @@ import { linkCommits } from './commits.ts';
 import { showcase } from './showcase.ts';
 import { showcasesOf } from './showcases.ts';
 import { attach, hold, move, put } from './write.ts';
+import { runAction } from '../mcp/item-tools.ts';
 
 const KINDS = 'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item, parts: [SW, PLAN] }\nviews: []\n';
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -131,5 +132,14 @@ describe('the Showcases list', () => {
 
     // An item with no page sends the reader to the item.
     expect(await draw(`/w/shop-floor/showcases/${plain}`)).toEqual({ status: 302, location: `/w/shop-floor/work/${plain}` });
+  });
+
+  test('a page an agent attaches by its file, with no type given, is HTML and becomes the showcase', async () => {
+    const s = await world();
+    const item = (await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Labels print' }, s.key())).key!;
+    await move(s.t.ctx, s.p, item, { to: 'reported', note: 'done', on: '2026-11-20' }, s.key());
+    await runAction(s.t.ctx, s.p, { item, attach: { name: 'page.html', data: Buffer.from(PAGE).toString('base64') } });
+    expect((await s.t.ctx.db.query<{ content_type: string }>("select content_type from item_files where name = 'page.html'"))[0]!.content_type).toBe('text/html');
+    expect((await showcase(s.t.ctx, s.p, item, { file: 'page.html', sentence: 'Each order prints its own label.' }, s.key())).line).toContain('showcase');
   });
 });

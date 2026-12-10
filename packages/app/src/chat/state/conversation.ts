@@ -4,6 +4,7 @@
  * leaves the last one whole, so a reader holding one never sees it change.
  */
 import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import { personaLine } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -29,7 +30,9 @@ export type Entry =
   /** The hub's engine was replaced under the turn, and another copy went on with it. */
   | (Placed & { readonly kind: 'moved'; readonly turn: string; readonly why: TurnMove })
   /** The conversation is a copy of `from` up to here, and goes on from here on its own. */
-  | (Placed & { readonly kind: 'forked'; readonly from: string; readonly title: string });
+  | (Placed & { readonly kind: 'forked'; readonly from: string; readonly title: string })
+  /** The conversation follows another persona from here: the person picked it, or the one it followed could not be followed (VAN-5046). */
+  | (Placed & { readonly kind: 'persona'; readonly line: string });
 
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K }>;
 
@@ -75,6 +78,8 @@ export interface Conversation {
   readonly mode: ConversationMode;
   /** The level the person picked; none is the model's default. */
   readonly effort?: Effort;
+  /** The persona it follows; none before its first turn names one. */
+  readonly persona?: string;
   readonly entries: readonly Entry[];
   readonly turns: readonly Turn[];
   readonly queue: readonly Queued[];
@@ -89,8 +94,8 @@ export interface Conversation {
 }
 
 /** A conversation before its first event; what its summary says stands until the events say otherwise. */
-export function emptyConversation(summary?: Pick<ConversationSummary, 'title' | 'state' | 'model' | 'mode' | 'effort'>): Conversation {
-  return { seq: 0, title: summary?.title ?? '', state: summary?.state ?? 'done', model: summary?.model ?? '', mode: summary?.mode ?? 'default', ...(summary?.effort ? { effort: summary.effort } : {}), entries: [], turns: [], queue: [], todos: [], tasks: [] };
+export function emptyConversation(summary?: Pick<ConversationSummary, 'title' | 'state' | 'model' | 'mode' | 'effort' | 'persona'>): Conversation {
+  return { seq: 0, title: summary?.title ?? '', state: summary?.state ?? 'done', model: summary?.model ?? '', mode: summary?.mode ?? 'default', ...(summary?.effort ? { effort: summary.effort } : {}), ...(summary?.persona ? { persona: summary.persona } : {}), entries: [], turns: [], queue: [], todos: [], tasks: [] };
 }
 
 /** The list with its last item that passes `is` swapped for what `change` makes of it; the same list when none passes. */
@@ -209,6 +214,13 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, state: e.state };
     case 'model':
       return { ...c, ...at, model: e.model };
+    case 'persona': {
+      const { persona: _was, ...rest } = c;
+      const next = { ...rest, ...at, ...(e.persona ? { persona: e.persona } : {}) };
+      // The first persona a conversation follows is where it began: only a change says so.
+      if (!e.fell && (c.persona === undefined || c.persona === e.persona)) return next;
+      return { ...next, entries: [...c.entries, { kind: 'persona', id: `persona:${e.seq}`, seq: e.seq, at: e.at, line: personaLine(e.persona, e.fell) }] };
+    }
     case 'mode':
       return { ...c, ...at, mode: e.mode };
     case 'effort': {

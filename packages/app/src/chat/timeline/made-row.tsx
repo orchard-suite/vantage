@@ -3,20 +3,32 @@
  * link, never its text. Open shows the thing beside the chat, drawn by the
  * hub's own page for it, with the conversation still beside it. A document
  * Sprout changed takes Undo: its version before the change comes back as a
- * new version, and only while nobody changed it since. A document is
- * dragged by its card to a space or a folder to keep it there. The chat's
- * own card: T3 Code has no thing for it to open.
+ * new version, and only while nobody changed it since; a file in the
+ * person's own store takes the same Undo from the versions its store keeps
+ * (VAN-5028 point 11). A document is dragged by its card to a space or a
+ * folder to keep it there, and a file into the chat's box as a mention.
+ * The chat's own card: T3 Code has no thing for it to open.
  */
 import { createContext, use, useEffect, useState } from 'react';
 import { send } from '../../lib/api.ts';
 import { navigate } from '../../lib/router.ts';
-import { carryThing, documentAt } from '../../lib/thing-drag.ts';
+import { carryThing, documentAt, fileAt } from '../../lib/thing-drag.ts';
+import { COMPOSER_MENTION_DRAG_TYPE } from '../composer/mention-drag.ts';
+import { mentionSource } from '../composer/menu-items.ts';
 import { Button } from '../ui/button.tsx';
-import { DiagramIcon, OpenIcon, RecordIcon, UndoIcon } from '../ui/icons.tsx';
+import { DiagramIcon, FileIcon, OpenIcon, RecordIcon, UndoIcon } from '../ui/icons.tsx';
 import type { TimelineRowOf } from './rows.ts';
 
 /** How a card opens its thing: the page moves to it and the chat stays beside it. The full-screen chat moves into the dock first. */
 export const OpenThingCtx = createContext<(href: string) => void>((href) => navigate(href));
+
+/** What Undo reads of a thing: its name, the version it holds, the version before it, and how that one comes back. */
+interface Undoable {
+  readonly name: string;
+  readonly current: string | null;
+  readonly before: string | null;
+  readonly restore: (to: string, expected: string) => Promise<unknown>;
+}
 
 interface DocHead {
   readonly id: string;
@@ -24,41 +36,59 @@ interface DocHead {
   readonly headVersion: { readonly id: string; readonly parent: string | null } | null;
 }
 
-type Undo = { readonly state: 'ready'; readonly to: string } | { readonly state: 'moved' | 'busy' | 'undone' } | { readonly state: 'refused'; readonly why: string };
+interface FileCard {
+  readonly file: { readonly name: string; readonly version: string };
+  /** Newest first: the first is the version it holds. */
+  readonly versions: readonly { readonly id: string }[];
+}
 
-const docApi = (workspace: string, doc: string): string => `/api/v1/workspaces/${encodeURIComponent(workspace)}/documents/${encodeURIComponent(doc)}`;
+/** Reads a document or a store's file for Undo; null for a thing that keeps no versions here. */
+async function undoable(address: string): Promise<Undoable | null> {
+  const at = documentAt(address);
+  if (at) {
+    const d = await send<DocHead>('GET', `/api/v1/workspaces/${encodeURIComponent(at.workspace)}/documents/${encodeURIComponent(at.doc)}`);
+    return { name: d.name, current: d.headVersion?.id ?? null, before: d.headVersion?.parent ?? null, restore: (version, expectedVersion) => send('POST', `/api/v1/documents/${d.id}/restore`, { version, expectedVersion }) };
+  }
+  const file = fileAt(address);
+  if (!file) return null;
+  const api = `/api/v1/files/${encodeURIComponent(file)}`;
+  const c = await send<FileCard>('GET', api);
+  return { name: c.file.name, current: c.file.version, before: c.versions[1]?.id ?? null, restore: (version, expected) => send('POST', `${api}/restore`, { version, expected }) };
+}
+
+type Undo = { readonly state: 'ready'; readonly to: string } | { readonly state: 'moved' | 'busy' | 'undone' } | { readonly state: 'refused'; readonly why: string };
 
 export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
   const open = use(OpenThingCtx);
   const { thing } = row;
   const at = documentAt(thing.address);
-  const [head, setHead] = useState<DocHead | null>(null);
+  const file = fileAt(thing.address);
+  const [head, setHead] = useState<Undoable | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
 
   useEffect(() => {
-    if (!at) return;
     let live = true;
-    send<DocHead>('GET', docApi(at.workspace, at.doc)).then(
-      (d) => {
-        if (!live) return;
-        setHead(d);
-        // Undo stands while the version this change saved is still the head, and there was one before it.
-        if (thing.version && d.headVersion?.parent) setUndo(d.headVersion.id === thing.version ? { state: 'ready', to: d.headVersion.parent } : { state: 'moved' });
+    undoable(thing.address).then(
+      (u) => {
+        if (!live || !u) return;
+        setHead(u);
+        // Undo stands while the version this change saved is still the newest, and there was one before it.
+        if (thing.version && u.before) setUndo(u.current === thing.version ? { state: 'ready', to: u.before } : { state: 'moved' });
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [at?.workspace, at?.doc, thing.version]);
+  }, [thing.address, thing.version]);
 
   const title = thing.title ?? head?.name ?? thing.address;
-  const changed = thing.verb === 'saved' && thing.version !== undefined && Boolean(head?.headVersion?.parent);
+  const changed = thing.verb === 'saved' && thing.version !== undefined && Boolean(head?.before);
 
   const undoIt = (): void => {
     if (undo?.state !== 'ready' || !head || !thing.version) return;
     setUndo({ state: 'busy' });
-    send('POST', `/api/v1/documents/${head.id}/restore`, { version: undo.to, expectedVersion: thing.version }).then(
+    head.restore(undo.to, thing.version).then(
       () => setUndo({ state: 'undone' }),
       (e: unknown) => setUndo({ state: 'refused', why: e instanceof Error && e.message ? e.message : 'That did not work.' }),
     );
@@ -69,11 +99,18 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
       className="flex items-center gap-2.5 rounded-m border border-line bg-raise px-3 py-2"
       data-row="made"
       aria-label={`${changed ? 'Changed' : 'Made'}: ${title}`}
-      draggable={at !== null}
-      onDragStart={(e) => at && carryThing(e.dataTransfer, { address: thing.address, title }, row.href)}
+      draggable={at !== null || file !== null}
+      onDragStart={(e) => {
+        if (at) carryThing(e.dataTransfer, { address: thing.address, title }, row.href);
+        else if (file) {
+          e.dataTransfer.setData(COMPOSER_MENTION_DRAG_TYPE, mentionSource(thing.address));
+          e.dataTransfer.setData('text/plain', title);
+          e.dataTransfer.effectAllowed = 'copy';
+        }
+      }}
     >
       <span className="text-muted" aria-hidden="true">
-        {at ? <DiagramIcon /> : <RecordIcon />}
+        {at ? <DiagramIcon /> : file ? <FileIcon /> : <RecordIcon />}
       </span>
       <div className="min-w-0 flex-1">
         <a

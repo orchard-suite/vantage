@@ -3,6 +3,8 @@ import { alive, atEnd, end } from './life.ts';
 
 describe("the viewer's lifetime on a page", () => {
   test('ending it takes down every listener and runs every stop once, newest first', () => {
+    // A fresh life under this file's globals: an earlier file in the process may have loaded the module under a test browser's.
+    end();
     const target = new EventTarget();
     const heard: string[] = [];
     target.addEventListener('ping', () => heard.push('ping'), { signal: alive() });

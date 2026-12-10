@@ -118,4 +118,17 @@ describe('a tooltip', () => {
     expect(showing('Settle conversation')).toBe(false);
     expect(showing('Conversation details')).toBe(false);
   });
+
+  test('a disabled item that says why shows its reason on hover, when it opts in', async () => {
+    const view = render(
+      <SharedTooltipProvider>
+        <SharedTooltipTrigger label="Unavailable in a side chat" disabled={false} render={<div role="option" aria-disabled="true" {...({ disabled: true } as object)} />}>
+          Disabled item
+        </SharedTooltipTrigger>
+      </SharedTooltipProvider>,
+    );
+    hover(view.getByRole('option', { name: 'Disabled item' }));
+    await settle(REST_MS);
+    expect(showing('Unavailable in a side chat')).toBe(true);
+  });
 });

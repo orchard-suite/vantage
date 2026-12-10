@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/lib/assistantCitationNavigation.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code apps/web/src/lib/assistantCitationNavigation.ts@2d4fe89052d351bc99153ba25b3adf5bd1ad082e
 /**
  * Where a quote leads: its conversation's address with the quote in the
  * hash, base64url so the address keeps the quote's whitespace and ids as
@@ -7,12 +7,12 @@
  */
 import { useSyncExternalStore } from 'react';
 import { SPROUT_PAGE } from '../../../../hub/src/sprout/contract.ts';
-import { formatQuoteHref, isPageQuote, parseQuoteHref, type Quote } from '../../../../hub/src/sprout/quotes.ts';
+import { formatQuoteHref, isPageQuote, MAX_QUOTE_HREF_LENGTH, parseQuoteHref, type Quote } from '../../../../hub/src/sprout/quotes.ts';
 import { navigate, useHash } from '../../lib/router.ts';
 
 const QUOTE_HASH_PREFIX = 'assistant-citation=';
-/** A hash longer than the longest quote's link can hold is not read. */
-const QUOTE_HASH_MAX_LENGTH = 140_000;
+/** A hash longer than the longest quote's link can hold is not read: its link in base64url, which takes four characters for each three. */
+const QUOTE_HASH_MAX_LENGTH = QUOTE_HASH_PREFIX.length + Math.ceil(MAX_QUOTE_HREF_LENGTH / 3) * 4;
 
 function encodeBase64Url(text: string): string {
   let binary = '';

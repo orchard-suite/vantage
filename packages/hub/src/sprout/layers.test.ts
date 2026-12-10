@@ -26,7 +26,7 @@ describe("Sprout's instruction layers", () => {
   const ran: (string | undefined)[] = [];
   const run = async (o: SuiteOptions): Promise<SuiteResult> => {
     ran.push(o.estate);
-    expect(o).toMatchObject({ runs: 1, atOnce: 1, ownEstateOnly: true });
+    expect(o).toMatchObject({ runs: 1, atOnce: 1, ownLayersOnly: true });
     return next;
   };
   const state = async (version: number): Promise<string | undefined> => (await t.ctx.db.query<{ state: string }>('select state from sprout_layers where workspace_id is null and version = $1', [version]))[0]?.state;
@@ -34,8 +34,8 @@ describe("Sprout's instruction layers", () => {
   const check = async (version: number): Promise<string | undefined> => {
     const c = layerChecks(t.ctx, { run });
     await c.start();
-    // Settled, or held back for a later try after a fault.
-    await until(async () => (await state(version)) !== 'checking' || (await t.ctx.db.query("select 1 from sprout_layers where checker_until > now() + interval '1 minute'")).length > 0, Boolean);
+    // Settled, or held back for a later try after a fault: longer than a copy holds a check it runs.
+    await until(async () => (await state(version)) !== 'checking' || (await t.ctx.db.query("select 1 from sprout_layers where checker_until > now() + interval '11 minutes'")).length > 0, Boolean);
     await c.stop();
     return state(version);
   };
@@ -59,7 +59,7 @@ describe("Sprout's instruction layers", () => {
     const mine = await admin.call('vantage_read', { addresses: ['instructions/@me'] });
     expect(mine).toContain("## Kernel: Vantage's own, in its code");
     expect(mine).not.toContain('## Estate');
-    expect(await sessionLayers(t.ctx, adminP)).toEqual({ estate: '', workspaces: [] });
+    expect(await sessionLayers(t.ctx, adminP)).toEqual({ estate: '', persona: { name: 'default', version: 0, text: '' }, workspaces: [] });
   });
 
   test("only an admin changes the estate's layer, and a new text waits for Sprout's evals before it goes live", async () => {

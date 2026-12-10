@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/ui/shared-tooltip.tsx@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code apps/web/src/components/ui/shared-tooltip.tsx@685b2416d7a9347d9f7cce69a6bd09390fc3a863
 import {
   cloneElement,
   isValidElement,
@@ -493,8 +493,9 @@ export function withSharedTooltip<Props>(
     : cloneElement(element, merged as Partial<Props>, children);
 }
 
-// A disabled control gets no pointer events, so its tooltip is unreachable anyway; treating it as a
-// disabled trigger also closes a tooltip that was open when the control became disabled.
+// A disabled control usually gets no pointer events, so treating it as an inactive trigger also
+// closes a tooltip that was open when it became disabled. A caller whose disabled item keeps
+// pointer events (a tooltip that says why it is disabled) opts in with `disabled={false}`.
 function renderedDisabled(element: ReactElement): boolean {
   const props = element.props as { disabled?: unknown; render?: unknown };
   if (props.disabled === true) return true;
@@ -512,7 +513,7 @@ export function SharedTooltipTrigger({
   holdPositionOnExit = false,
   variant,
   className,
-  disabled = false,
+  disabled,
 }: {
   render: ReactElement;
   children?: ReactNode;
@@ -525,7 +526,7 @@ export function SharedTooltipTrigger({
   className?: SharedTooltipContent["className"];
   disabled?: boolean | undefined;
 }) {
-  const inactive = disabled === true || renderedDisabled(render);
+  const inactive = disabled ?? renderedDisabled(render);
   const tooltip = useSharedTooltip(
     {
       render: () => label,

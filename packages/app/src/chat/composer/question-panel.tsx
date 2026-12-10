@@ -1,12 +1,15 @@
-// upstream: t3code asks.questions@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code asks.questions@0aa73de7a841c1bdd6dc64141f893f20e37b956a
 /**
  * The question Sprout waits on, in a card above the message box: its
  * header, the question, and its choices, one question at a time. A choice
  * picked from a single choice moves to the next question by itself; the
  * box below takes the person's own words instead. Digits 1 to 9 pick a
- * choice while the focus is not in a field.
+ * choice while the focus is not in a field; in the message box, where a
+ * bare digit types, Option or Alt with the digit picks it, and the badges
+ * say so.
  */
-import { memo, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { memo, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { isMac } from './dispatch.ts';
 import { ChatMarkdown } from '../markdown/chat-markdown.tsx';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { cn } from '../ui/cn.ts';
@@ -27,6 +30,39 @@ export interface QuestionPanelProps {
 
 /** How long a picked single choice shows before the next question. */
 const ADVANCE_MS = 200;
+
+/** Whether the focus is in this conversation's message box, not a side chat's. */
+function isAnswerBox(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-side-chat-pane]') === null && target.closest('[data-testid="composer-editor"]') !== null;
+}
+
+function subscribeToFocus(onChange: () => void): () => void {
+  document.addEventListener('focusin', onChange);
+  document.addEventListener('focusout', onChange);
+  return () => {
+    document.removeEventListener('focusin', onChange);
+    document.removeEventListener('focusout', onChange);
+  };
+}
+
+const answerBoxFocused = (): boolean => isAnswerBox(document.activeElement);
+
+/**
+ * The digit a key picks from the message box: Option or Alt with it, and
+ * Control with it on a Mac, read from the key's place so a layout's own
+ * character does not matter. The number pad is left out, since Alt with
+ * it types a character on Windows; on a Mac, Option with a digit that
+ * types a printable character keeps typing it.
+ */
+export function answerBoxShortcutDigit(event: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'key' | 'code'>, mac: boolean): number {
+  if (event.metaKey || event.shiftKey) return Number.NaN;
+  const optionDigit = event.altKey && !event.ctrlKey;
+  const controlDigit = event.ctrlKey && !event.altKey && mac;
+  if (!optionDigit && !controlDigit) return Number.NaN;
+  if (optionDigit && mac && /^[!-/:-~]$/.test(event.key)) return Number.NaN;
+  const match = /^Digit([1-9])$/.exec(event.code);
+  return match ? Number(match[1]) : Number.NaN;
+}
 
 function isEditable(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"]') !== null);
@@ -73,13 +109,20 @@ export const QuestionPanel = memo(function QuestionPanel({ questions, answers, q
 
   // How many options a digit answers now; the message box leaves those digits to the question (data-pending-user-input-options).
   const shortcutOptionCount = active && !responding && !collapsed ? Math.min(active.options.length, 9) : 0;
+  const inAnswerBox = useSyncExternalStore(subscribeToFocus, answerBoxFocused, () => false);
+  const badgePrefix = shortcutOptionCount > 0 && inAnswerBox ? (isMac() ? '⌥' : 'Alt+') : '';
 
   useEffect(() => {
     if (!active || shortcutOptionCount === 0) return;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isEditable(event.target)) return;
-      if (event.target instanceof HTMLElement && event.target.closest('[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]')) return;
-      const digit = Number.parseInt(event.key, 10);
+      if (event.defaultPrevented) return;
+      let digit: number;
+      if (isAnswerBox(event.target)) digit = answerBoxShortcutDigit(event, isMac());
+      else {
+        if (event.metaKey || event.ctrlKey || event.altKey || isEditable(event.target)) return;
+        if (event.target instanceof HTMLElement && event.target.closest('[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]')) return;
+        digit = Number.parseInt(event.key, 10);
+      }
       const option = Number.isNaN(digit) || digit < 1 || digit > 9 ? undefined : active.options[digit - 1];
       if (!option) return;
       event.preventDefault();
@@ -135,8 +178,8 @@ export const QuestionPanel = memo(function QuestionPanel({ questions, answers, q
                       {option.description && option.description !== option.label ? <span className="text-faint text-xs">{option.description}</span> : null}
                     </span>
                     {index < 9 ? (
-                      <span className="flex h-5 w-6 shrink-0 items-center justify-center">
-                        <Kbd>{index + 1}</Kbd>
+                      <span className="flex h-5 min-w-6 shrink-0 items-center justify-end">
+                        <Kbd>{`${badgePrefix}${index + 1}`}</Kbd>
                       </span>
                     ) : null}
                   </button>

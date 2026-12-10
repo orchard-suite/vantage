@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/AssistantCitationChip.browser.test.tsx@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code apps/web/src/components/chat/AssistantCitationChip.browser.test.tsx@dc31290b8dd3e173eb221723c46d6f9b8328d9f1
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -69,6 +69,29 @@ describe('quote comment Enter shortcuts', () => {
     fireEvent.keyDown(textarea()!, { key: 'Enter' });
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith('draft');
+  });
+});
+
+describe('quote comment discard', () => {
+  test('asks before Escape or Cancel throws away a typed comment', async () => {
+    const onSave = mock((_comment: string) => true);
+    mount(setup(), onSave);
+    fireEvent.change(textarea()!, { target: { value: 'Check the second source' } });
+    textarea()!.focus();
+    textarea()!.setSelectionRange(2, 8);
+    fireEvent.keyDown(textarea()!, { key: 'Escape' });
+    expect(textarea()?.value).toBe('Check the second source');
+    expect(document.activeElement?.textContent).toBe('Keep editing');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(textarea());
+    expect([textarea()!.selectionStart, textarea()!.selectionEnd]).toEqual([2, 8]);
+    fireEvent.click(page().getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(page().getByRole('button', { name: 'Keep editing' }));
+    expect(document.activeElement).toBe(textarea());
+    fireEvent.click(page().getByRole('button', { name: 'Cancel' }));
+    await act(async () => fireEvent.click(page().getByRole('button', { name: 'Discard' })));
+    expect(textarea()).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/components/chat/pageScrollController.ts@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code apps/web/src/components/chat/pageScrollController.ts@03fbf6a0afab53d2c206d52341335b6775d6a438
 const PAGE_SCROLL_ANIMATION_MS = 150;
 const PAGE_SCROLL_ACCELERATION_MS = 400;
 const PAGE_SCROLL_MAX_MULTIPLIER = 2;
@@ -247,7 +247,8 @@ export function createPageScrollController({
         return;
       }
 
-      const deltaMs = now - state.lastFrameTime;
+      // A frame's time can come before the time the hold began, so the first frame never moves backward.
+      const deltaMs = Math.max(0, now - state.lastFrameTime);
       state.lastFrameTime = now;
 
       const velocityPxPerMs = getPageScrollVelocityPxPerMs({

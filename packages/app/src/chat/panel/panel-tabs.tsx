@@ -100,7 +100,7 @@ export function PanelTabs(props: PanelTabsProps) {
                   <MenuShortcut>{action.shortcut}</MenuShortcut>
                 </MenuItem>
               );
-              return action.available ? item : <SharedTooltipTrigger key={action.label} label={action.disabledReason} render={item} />;
+              return action.available ? item : <SharedTooltipTrigger key={action.label} label={action.disabledReason} render={item} disabled={false} />;
             })}
           </MenuPopup>
         </Menu>

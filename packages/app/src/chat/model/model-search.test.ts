@@ -1,4 +1,4 @@
-// upstream: t3code packages/client-runtime/src/modelSearch.test.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code packages/client-runtime/src/modelSearch.test.ts@3fcb5a5d98c7f0016b25b8ae4ad55603139d4c90
 import { describe, expect, it } from "bun:test";
 
 import { rankModelPickerSearch, scoreModelPickerSearch } from "./model-search.ts";
@@ -142,5 +142,21 @@ describe("rankModelPickerSearch", () => {
     expect(search("gpt-6 sol").slice(0, 2)).toEqual(["GPT-6 Sol", "GPT-6.1 Sol"]);
     expect(search("claude opus 5").slice(0, 2)).toEqual(["Claude Opus 5", "Claude Opus 5.5"]);
     expect(search("Grok 4.6")[0]).toBe("Grok 4.6");
+  });
+
+  it("weighs provider matches the same whether or not a model has a sub-provider", () => {
+    const openCode = { driverKind: "opencode", providerDisplayName: "OpenCode" };
+    expect(
+      search("opencode", [
+        { ...openCode, name: "Kimi K3", subProvider: "Moonshot" },
+        { ...openCode, name: "Big Pickle" },
+      ]),
+    ).toEqual(["Kimi K3", "Big Pickle"]);
+    expect(
+      search("work", [
+        { driverKind: "acp", providerDisplayName: "Network", name: "Beta" },
+        { driverKind: "acp", providerDisplayName: "Work", name: "Alpha", subProvider: "Acme" },
+      ]),
+    ).toEqual(["Alpha", "Beta"]);
   });
 });

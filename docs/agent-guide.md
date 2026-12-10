@@ -1670,6 +1670,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
+| `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -4223,14 +4224,27 @@ what it is told, and the skills it may load.
 
 #### Its instructions
 
-Sprout is told its instructions in four
-layers, each set by someone else (VAN-5042 points 14 and 15). The kernel
-is the hub's own and says only how to work the hub. Below it:
+Sprout is told its instructions in five
+layers, each set by someone else (VAN-5042 points 14 and 15, VAN-5046).
+The kernel is the hub's own and says only how to work the hub. Below it:
 
 - `instructions`: the estate's layer. Anyone reads it; only an admin
-  writes it. A new text waits while Sprout's own evals run under it, and
-  goes live only when they pass; a read's header says `checking` until
-  then, and a version that failed says which case fell and why.
+  writes it. A new text waits while Sprout's own evals run under it,
+  once under each persona that is on, and goes live only when they pass;
+  a read's header says `checking` until then, and a version that failed
+  says which case fell and why. Its header also lists every persona.
+- `instructions/persona/<name>`: a persona, a named voice: tone, voice,
+  and how Sprout takes feedback, never a tool, a power, or a model.
+  Anyone reads it; only an admin writes it, and writing a new name makes
+  one. Its text is checked like the estate's, under the estate's layer.
+  Its header's `on` and `teams` (team workspaces by slug; none is
+  everyone) change no text and run no check. A hub starts with one empty
+  persona, `default`; `persona:` at `sprout` names the organization's
+  default. A conversation follows the persona picked in it, else the
+  person's own default (their `sprout.persona` preference) when it is on
+  and open to them, else the organization's. It keeps that persona; when
+  it is turned off or closed to the person, the next turn falls back and
+  the conversation says so.
 - `instructions/<workspace>`: a team workspace's layer, for the people
   in it. Its owner or an admin writes it, and it is live as it is saved.
 - The person's own: their `sprout.instructions` preference, which only
@@ -5071,7 +5085,8 @@ never fires a run (ORC-4007):
   save.
 - `{"on": "turns"}`, for a personal job only: a person's finished turns
   (guide#the-journal-job) fire their run once their conversations have
-  been still for 5 minutes, once for each burst. It runs only while the
+  been still for 5 minutes, once for each burst, and never later than 30
+  minutes after the oldest waiting turn arrived. It runs only while the
   person lets background runs write their journal. Its trigger names
   `waiting`, how many turns wait.
 - `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
@@ -5747,7 +5762,8 @@ sends a turn the person started when it ends, with the person's prompt
 and the agent's own messages, never tool output. The agent never writes
 the journal in the turn itself. Install it on `{"on": "turns"}`: it fires
 once a person's conversations have been still for 5 minutes, once for
-each burst of turns. It acts as its person, through its own agent
+each burst of turns, and never later than 30 minutes after the oldest
+waiting turn arrived, so busy agents never hold it off. It acts as its person, through its own agent
 identity, so a day's versions name the job. Its person turns on
 background writers for their journal (guide#journal); while that is
 off it does not run.
@@ -6393,11 +6409,13 @@ document.
 - A kind may draw its delivery path (VAN-3059): a lifecycle state names
   the `evidence` that puts an item there, a list where any entry is
   enough: `{branch: main}` or `{branch: release/*}` (a branch that carries
-  the commit), `{release: v*}` (a release tag), `{deployment: production}`
+  the commit), `{release: v*}` (a release whose tag matches; `**` takes
+  any release the repository's own rule names, a landing too, as the
+  bases do), `{deployment: production}`
   (a deployment to that environment, read from the catalog by an `orrery`
   connector with `deployments` set). `undeployed: true` on a branch or
   release entry applies it only to a repository with no deployments, so
-  a library ships on its tag. The hub walks an item forward from where
+  a library ships on its release. The hub walks an item forward from where
   it stands, through each evidence state whose evidence carries every
   commit naming it, and stops at a gate (an approval move). Send back
   returns it to building; evidence that carries every commit, one of them

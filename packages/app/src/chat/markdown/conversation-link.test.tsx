@@ -87,7 +87,8 @@ describe('a link to a conversation', () => {
   test('a conversation that is gone, or is not theirs, says so and is no link', async () => {
     draw();
     await hub.answer(404, { error: 'not found' });
-    expect(page().getByText('Conversation no longer available')).toBeTruthy();
+    // The answer draws on a later turn of the page, later still on a busy machine.
+    expect(await page().findByText('Conversation no longer available')).toBeTruthy();
     expect(page().queryByRole('link')).toBeNull();
   });
 });

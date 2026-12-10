@@ -1,10 +1,11 @@
-// upstream: t3code apps/web/src/lib/assistantTextSelection.ts@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code apps/web/src/lib/assistantTextSelection.ts@1dec48e1f21b92f3c1c4684824a6e67faef0f78d
 /**
  * Reads a selection in one of Sprout's answers as a quote selector, and
  * finds a quote's text in an answer again as a range.
  */
 import { createQuoteSelector, findQuoteText, isPageQuote, splitsSurrogatePair, type Quote, type QuoteSelector } from '../../../../hub/src/sprout/quotes.ts';
 import { mathWrapperOf } from '../markdown/clipboard-tables.ts';
+import { MARKDOWN_CHROME_SELECTOR } from '../markdown/clipboard-serialize.ts';
 
 export type QuoteSourceAnchor = {
   source: HTMLElement;
@@ -24,7 +25,7 @@ export function findQuoteSourceAnchor(document: Document, quote: Quote): QuoteSo
 }
 
 const CONTROL_SELECTOR = 'button, input, textarea, select, [role=button], [contenteditable]';
-const EXCLUDED_SELECTOR = `${CONTROL_SELECTOR}, [hidden], [aria-hidden=true], script, style, template, noscript, svg`;
+const EXCLUDED_SELECTOR = `${CONTROL_SELECTOR}, ${MARKDOWN_CHROME_SELECTOR}, [hidden], [aria-hidden=true], script, style, template, noscript, svg`;
 const BLOCK_SELECTOR =
   'address, article, aside, blockquote, dd, div, dl, dt, figcaption, figure, footer, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, td, th, tr, ul';
 
@@ -93,6 +94,7 @@ function isUsableRange(root: HTMLElement, range: Range): boolean {
 
 function isUnselectable(text: Text): boolean {
   const element = mathWrapperOf(text.parentElement) ?? text.parentElement;
+  if (element?.closest(MARKDOWN_CHROME_SELECTOR)) return true;
   const view = element?.ownerDocument?.defaultView;
   return !!element && !!view && view.getComputedStyle(element).userSelect === 'none';
 }

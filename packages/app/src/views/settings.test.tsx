@@ -184,7 +184,7 @@ describe('Preferences', () => {
   test("the reader writes their Sprout's standing instructions where the hub runs Sprout, saves them, and clears them", async () => {
     expect(drawIn(<PrefsView view={view()} />).container.querySelector('#sprout')).toBeNull();
     const sent = wire();
-    const c = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false }, prefs: { ...defaultPrefs(), 'sprout.instructions': 'Answer in French.' }, sources: sources({ 'sprout.instructions': 'yours' }) })} />).container;
+    const c = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false, personas: { open: ['default'], org: 'default' } }, prefs: { ...defaultPrefs(), 'sprout.instructions': 'Answer in French.' }, sources: sources({ 'sprout.instructions': 'yours' }) })} />).container;
     const form = c.querySelector('#sprout form') as HTMLFormElement;
     const box = form.querySelector('textarea')!;
     const save = form.querySelector('button')!;
@@ -199,8 +199,23 @@ describe('Preferences', () => {
     await settle();
     expect(sent[1]).toMatchObject({ url: '/api/v1/me/prefs/sprout.instructions', method: 'DELETE' });
     // With nothing written there is nothing to clear.
-    const empty = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false } })} />).container;
+    const empty = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false, personas: { open: ['default'], org: 'default' } } })} />).container;
     expect([empty.querySelector('#sprout .st-yours'), empty.querySelector('#sprout textarea')?.textContent]).toEqual([null, '']);
+  });
+
+  test("the reader picks their default persona where more than one is open to them, and clears it to the organization's", async () => {
+    const one = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false, personas: { open: ['default'], org: 'default' } } })} />).container;
+    expect(one.querySelector('#sprout select')).toBeNull();
+    const sent = wire();
+    const c = drawIn(<PrefsView view={view({ sprout: { max: 4000, deskRead: false, personas: { open: ['default', 'engineer'], org: 'default' } } })} />).container;
+    const pick = c.querySelector('#sprout select') as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual(["The organization's (default)", 'default', 'engineer']);
+    fireEvent.change(pick, { target: { value: 'engineer' } });
+    await settle();
+    expect(sent[0]).toEqual({ url: '/api/v1/me/prefs', method: 'PUT', body: { 'sprout.persona': 'engineer' } });
+    fireEvent.change(pick, { target: { value: '' } });
+    await settle();
+    expect(sent[1]).toMatchObject({ url: '/api/v1/me/prefs/sprout.persona', method: 'DELETE' });
   });
 
   test('the sample names the reader as they picked to read names', () => {

@@ -1,4 +1,4 @@
-// upstream: t3code timeline.minimap@81067ae2c3be73c6986eb40c315527df1d700d67
+// upstream: t3code timeline.minimap@6bf0941c9a070d2fedd63d683c51b645a20ec65d
 /**
  * What the minimap reads off the timeline as the reader scrolls: which
  * turns are in view, which one they are on, whether they are at the end,

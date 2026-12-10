@@ -39,10 +39,16 @@ export function droppedThing(dt: DataTransfer | null): CarriedThing | null {
   }
 }
 
-/** Where a document lives, from its address; null for anything else, such as a record. */
+/** Where a document lives, from its address; null for anything else, such as a record or a file in a person's own store (`files/<id>`). */
 export function documentAt(address: string): { readonly workspace: string; readonly doc: string } | null {
   const [workspace, doc, ...rest] = address.split('/');
-  return workspace && doc && !rest.length ? { workspace, doc } : null;
+  return workspace && doc && !rest.length && workspace !== 'files' ? { workspace, doc } : null;
+}
+
+/** A file in a person's own store, from its address (`files/<id>`); null for anything else. */
+export function fileAt(address: string): string | null {
+  const id = address.startsWith('files/') ? address.slice('files/'.length) : '';
+  return id && !id.includes('/') ? id : null;
 }
 
 /** Keeps the thing in a space, and in one of its folders when named; answers where it is now. */

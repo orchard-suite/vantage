@@ -35,4 +35,14 @@ describe('produce', () => {
     const none = await produce({ ...base, formats: ['svg'], roadmaps: {} });
     expect(none.files).toEqual([]);
   });
+
+  test('a deck leaves as PowerPoint, and a document with none says so', async () => {
+    const yaml = 'title: Shop review\nviews:\n  - id: review\n    kind: deck\n    title: The shop in five minutes\n    text: |\n      # The shop\n\n      ---\n\n      ## What is next\n\n      - Till 4.2\n';
+    const out = await produce({ ...input({}), yaml, formats: ['pptx'], views: [] });
+    expect(out.error).toBeUndefined();
+    expect(out.files.map((f) => [f.kind, f.viewId, f.filename, f.contentType])).toEqual([['pptx', 'review', 'sample.review.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']]);
+    expect(new TextDecoder().decode(out.files[0]!.bytes.slice(0, 2))).toBe('PK');
+    const none = await produce({ ...input({}), formats: ['pptx'] });
+    expect(none.warnings).toContain('pptx skipped: the document has no deck');
+  });
 });

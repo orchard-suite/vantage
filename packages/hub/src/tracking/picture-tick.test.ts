@@ -61,13 +61,4 @@ describe('a picture line', () => {
     expect((await t.ctx.db.query<{ content_type: string }>("select content_type from item_files where name = 'board.png'"))[0]!.content_type).toBe('image/png');
     expect((await tick(t.ctx, p, 'AUTH-1', { criterion: 2, picture: 'board.png' }, 'k1')).line).toContain('AUTH-1 criterion 2 met (picture board.png)');
   });
-
-  test('a page an agent attaches by its file, with no type given, is a page by its name', async () => {
-    const { t, p } = await building();
-    const data = Buffer.from('<h1>Prices answer in under a second</h1>').toString('base64');
-    await runAction(t.ctx, p, { item: 'AUTH-1', attach: { name: 'showcase.html', data } });
-    await runAction(t.ctx, p, { item: 'AUTH-1', attach: { name: 'notes.html', data, contentType: 'text/plain' } });
-    const types = await t.ctx.db.query<{ name: string; content_type: string }>("select name, content_type from item_files where name like '%.html' order by name");
-    expect(types).toEqual([{ name: 'notes.html', content_type: 'text/plain' }, { name: 'showcase.html', content_type: 'text/html' }]);
-  });
 });

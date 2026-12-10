@@ -2,9 +2,27 @@
  * The person's own switch for the Desk's morning read (VAN-5042 point 13):
  * Sprout reads their Desk each morning and writes its pick and reason on
  * each card. It shows only where an admin turned the read on for the hub.
+ * Beside it, the person's default persona.
  */
 import { Switch } from '../kit/controls.tsx';
 import { Row } from '../kit/settings.tsx';
+
+/** The persona a new conversation of the person's follows when they pick none in it (VAN-5046 point 7). It shows when more than one is open to them. */
+export function PersonaRow({ open, org, mine, onPick }: { readonly open: readonly string[]; readonly org: string; readonly mine: string; readonly onPick: (persona: string) => void }) {
+  if (open.length < 2 && !mine) return null;
+  return (
+    <Row label="Default persona" small="The persona a new conversation of yours follows until you pick another in it. A persona an admin turns off or closes to you falls back to the organization's.">
+      <select className="field" aria-label="Default persona" value={mine} onChange={(e) => onPick(e.target.value)}>
+        <option value="">The organization's ({org})</option>
+        {open.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
 
 export function DeskReadRow({ allowed, on, onFlip }: { readonly allowed: boolean; readonly on: boolean; readonly onFlip: (on: boolean) => void }) {
   if (!allowed) return null;

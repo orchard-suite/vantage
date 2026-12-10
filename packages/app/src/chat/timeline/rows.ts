@@ -1,4 +1,4 @@
-// upstream: t3code timeline.messages@3a9e9d0d643526c50a35f3b52dd281cdcfdf3070
+// upstream: t3code timeline.messages@04b3b6b2b9f200239a4b6a443add5031b71d4613
 /**
  * The conversation as the rows the timeline draws, in order: what the
  * person said, what Sprout answered, what it did on the way, and the rows
@@ -91,7 +91,9 @@ export type TimelineEvent =
   /** Where the hub's engine was replaced under the turn: what Sprout did about it, in one line. */
   | { readonly type: 'moved'; readonly label: string }
   /** Where the conversation was forked from another: what came before is a copy. */
-  | { readonly type: 'forked'; readonly from: string; readonly title: string };
+  | { readonly type: 'forked'; readonly from: string; readonly title: string }
+  /** Where the conversation began to follow another persona, in one line. */
+  | { readonly type: 'persona'; readonly label: string };
 
 export type TimelineRowOf<K extends TimelineRow['kind']> = Extract<TimelineRow, { readonly kind: K }>;
 export type UserMessageRow = Extract<TimelineRow, { readonly role: 'user' }>;
@@ -178,6 +180,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
           return { kind: 'about', id: entry.id, entry };
         case 'forked':
           return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'forked', from: entry.from, title: entry.title } };
+        case 'persona':
+          return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'persona', label: entry.line } };
       }
     };
 

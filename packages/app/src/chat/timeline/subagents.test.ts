@@ -1,6 +1,6 @@
-// upstream: t3code packages/client-runtime/src/state/subagentDisplay.test.ts@83fdc346498f86cfb4ddbd74172da6e28effa0c9
+// upstream: t3code packages/client-runtime/src/state/subagentDisplay.test.ts@04b3b6b2b9f200239a4b6a443add5031b71d4613
 import { describe, expect, it } from 'bun:test';
-import { formatSubagentElapsed, subagentCardDetail, subagentDetailPreview, subagentGroupSummary, subagentGroupTiming, summarizeSubagentStatuses } from './subagents.ts';
+import { formatSubagentElapsed, subagentCardDetail, subagentCardPreview, subagentDetailPreview, subagentGroupSummary, subagentGroupTiming, summarizeSubagentStatuses } from './subagents.ts';
 
 describe('subagentDetailPreview', () => {
   it('prefers progress for live work and results for settled work', () => {
@@ -45,5 +45,29 @@ describe('a subagent card', () => {
     expect(formatSubagentElapsed({ status: 'running', startedAt: start, completedAt: null }, Date.parse(start) + 42_000)).toBe('42s');
     expect(formatSubagentElapsed({ status: 'completed', startedAt: start, completedAt: '2026-01-05T09:03:05.000Z' }, 0)).toBe('3m 05s');
     expect(formatSubagentElapsed({ status: 'stopped', startedAt: start, completedAt: null }, 0)).toBeNull();
+  });
+});
+
+describe('subagent card text', () => {
+  it('drops Markdown syntax and keeps the words', () => {
+    const result = 'Summary.\n\n## Follow-up\n**Result:** fixed *all* of `snake_case`\n- see [docs](https://example.com)';
+    const text = 'Summary. Follow-up Result: fixed all of snake_case see docs';
+    expect(subagentCardDetail(result)).toBe(text);
+    expect(subagentCardPreview({ status: 'completed', result })).toBe(text);
+    expect(subagentCardPreview({ status: 'running', progress: '_Reading_ files' })).toBe('Reading files');
+  });
+
+  it('keeps characters that are not Markdown syntax', () => {
+    for (const literal of ['The parser treats # as a comment marker.', 'Issue #12: 2 * 3 * 4 = 24 and a*b*c', 'Matched src/**/*.ts and test/**/*.ts, then *.ts,*.js', 'Renamed my_var_name in __init__.py and _private_ones']) {
+      expect(subagentCardDetail(literal)).toBe(literal);
+      expect(subagentCardPreview({ status: 'completed', result: literal })).toBe(literal);
+    }
+    expect(subagentCardDetail('**Added** `__init__.py` under `src/**/*.ts`')).toBe('Added __init__.py under src/**/*.ts');
+  });
+
+  it('hides the placeholder a child task ends with', () => {
+    const result = 'Child task ended with status completed';
+    expect(subagentCardDetail(result)).toBeNull();
+    expect(subagentCardPreview({ status: 'completed', result })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-// upstream: t3code apps/web/src/threadSelectionStore.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
+// upstream: t3code apps/web/src/threadSelectionStore.ts@7b91631361d87254c4af8f543d36694baa103621
 /**
  * The conversations a person selected in the list, to settle, snooze, pin,
  * or delete together. Cmd-click adds or drops one, Shift-click takes the run
@@ -44,7 +44,9 @@ export class SelectionStore {
       next.add(id);
     } else if (next.has(id)) next.delete(id);
     else next.add(id);
-    this.set({ selected: next, anchor: next.has(id) ? id : this.state.anchor });
+    // A conversation Cmd-click deselected is no longer where a Shift-click range starts.
+    const kept = this.state.anchor === id ? null : this.state.anchor;
+    this.set({ selected: next, anchor: next.has(id) ? id : kept });
   }
 
   /** Every conversation from the anchor to this one, in the list's order, kept beside what was selected already. */

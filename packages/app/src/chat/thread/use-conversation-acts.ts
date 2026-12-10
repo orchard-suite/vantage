@@ -1,6 +1,6 @@
 /**
  * What the chat asks the hub to do to the conversation shown, besides a
- * message: stop its turn, work its queue, change its mode, model, or level,
+ * message: stop its turn, work its queue, change its mode, model, level, or persona,
  * answer a held act or a secret, and resume a turn the hub cut short. Each
  * act on the new chat changes only what its first message will start with.
  * A refusal is told as a notice.
@@ -21,6 +21,7 @@ export interface NewChatChoices {
   readonly setMode: (mode: ConversationMode) => void;
   readonly setModel: (model: string) => void;
   readonly setEffort: (effort: Effort | undefined) => void;
+  readonly setPersona: (persona: string) => void;
 }
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
@@ -49,6 +50,11 @@ export function useConversationActs(input: { readonly shown: string | null; read
     api.send(shown, { type: 'effort', effort: next }).catch(tell('The level did not change'));
   });
 
+  const changePersona = useStableCallback((next: string): void => {
+    if (shown === null) return newChat.setPersona(next);
+    api.send(shown, { type: 'persona', persona: next }).catch(tell('The persona did not change'));
+  });
+
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
   const act = useStableCallback((id: string, go: boolean): Promise<unknown> => on((c) => api.send(c, { type: 'act', act: id, send: go })));
   const saveAsked = useStableCallback((ask: string, value: string): Promise<unknown> => on((c) => api.secret(c, ask, value)));
@@ -70,5 +76,5 @@ export function useConversationActs(input: { readonly shown: string | null; read
     );
   });
 
-  return { stop, forceStop, sendQueuedNow, removeQueued, changeMode, changeModel, changeEffort, act, saveAsked, declineAsked, resumable, resume };
+  return { stop, forceStop, sendQueuedNow, removeQueued, changeMode, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume };
 }

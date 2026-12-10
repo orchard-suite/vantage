@@ -50,6 +50,8 @@ export interface SproutCase {
   readonly runs?: number;
   /** The estate's layer of instructions the case runs under; a check of an estate's layer runs only the cases that name none, under the layer it checks. */
   readonly estate?: string;
+  /** The persona's text the case runs under, as the organization's default (VAN-5046); a check of a layer runs only the cases that name neither. */
+  readonly persona?: string;
   /** The person Sprout works for: ada@example.com, a member unless `admin`. */
   readonly admin?: boolean;
   /** What the hub holds before Sprout starts. */

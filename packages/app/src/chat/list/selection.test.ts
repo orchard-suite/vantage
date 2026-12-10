@@ -20,6 +20,13 @@ describe('the selection', () => {
   });
 
   describe('rangeSelectTo', () => {
+    it('does not reselect a conversation that Cmd-click deselected', () => {
+      const store = new SelectionStore();
+      store.toggle('dock', 'harbor');
+      store.toggle('dock', 'harbor');
+      store.rangeSelectTo('till', ORDERED, 'harbor');
+      expect([...store.getState().selected].sort()).toEqual(['harbor', 'till']);
+    });
     it('keeps what was selected outside the range', () => {
       const store = new SelectionStore();
       store.toggle('harbor');

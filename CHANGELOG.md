@@ -2,6 +2,43 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.101.0](https://github.com/orchard-suite/vantage/compare/v5.100.0...v5.101.0) (2026-12-10)
+
+### Features
+
+* **vantage:** office files read and write as text ([32ff936](https://github.com/orchard-suite/vantage/commit/32ff9361af19f1fb049e31324819c20366d8834b))
+* **vantage:** office files beside sprout's chat ([e3f57ef](https://github.com/orchard-suite/vantage/commit/e3f57efdde896465fb710e5a4f8d55d540bd951d))
+
+### Bug Fixes
+
+* **vantage:** a gone conversation's test waits ([73db977](https://github.com/orchard-suite/vantage/commit/73db9772a245a4b31529d707c9ee1fc75389d657))
+
+## [5.100.0](https://github.com/orchard-suite/vantage/compare/v5.99.4...v5.100.0) (2026-12-10)
+
+### Features
+
+* **vantage:** sprout follows personas ([1aa3b45](https://github.com/orchard-suite/vantage/commit/1aa3b458fa7b308a8eb8286023f8cfae62286c3b))
+* **vantage:** pick and keep sprout personas ([ab634c1](https://github.com/orchard-suite/vantage/commit/ab634c16f5d155bd61b8be1b47fa52262a4af8cf))
+
+### Bug Fixes
+
+* **vantage:** share the quote link size limits ([95a66af](https://github.com/orchard-suite/vantage/commit/95a66af9618ae7694d8c575e41f553bd34554c4d))
+* **vantage:** port eleven t3 code fixes ([650a4c1](https://github.com/orchard-suite/vantage/commit/650a4c148fff5a7fa218567596771fe41db7b8f2))
+
+## [5.99.4](https://github.com/orchard-suite/vantage/compare/v5.99.3...v5.99.4) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** a base ships on any release ([3f44e1e](https://github.com/orchard-suite/vantage/commit/3f44e1e8b1d45ab8c785c46953ef122ed0e2bcfb))
+* **vantage:** an attached page stays html ([6ffdf46](https://github.com/orchard-suite/vantage/commit/6ffdf468a6694dfb64d8d246b448b82380b8d89e))
+* **vantage:** the life test starts a fresh life ([86e95c5](https://github.com/orchard-suite/vantage/commit/86e95c5604960d407a40a0e47fbf6f629216d767))
+
+## [5.99.3](https://github.com/orchard-suite/vantage/compare/v5.99.2...v5.99.3) (2026-12-10)
+
+### Bug Fixes
+
+* **vantage:** fire waiting turns within 30 minutes ([6d62a5f](https://github.com/orchard-suite/vantage/commit/6d62a5f4ed7109eaa4114612b65e6d4ba7d8580d))
+
 ## [5.99.2](https://github.com/orchard-suite/vantage/compare/v5.99.1...v5.99.2) (2026-12-10)
 
 ### Bug Fixes

@@ -1,4 +1,4 @@
-// upstream: t3code markdown.render@7c6d78336c9655ac43953bbe0d82c0fa165269a2
+// upstream: t3code markdown.render@04b3b6b2b9f200239a4b6a443add5031b71d4613
 /**
  * The engine's dialect, in the shapes an agent writes it. The cases are
  * T3 Code's engine test, kept where the dialect is ours too: this engine

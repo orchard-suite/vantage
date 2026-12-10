@@ -1,5 +1,5 @@
 // upstream: t3code composer.stash@5860bfcc94085d5f1496f85ad251960f8606aa6e
-// upstream: t3code apps/web/src/promptStashStore.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
+// upstream: t3code apps/web/src/promptStashStore.ts@bb3d32f7cd7f8e1251c07dc931a5baec6de9bd9c
 /**
  * Drafts set aside for later, newest first, kept in this browser. A write
  * lands in storage before the box is cleared, so a closed tab never loses
@@ -55,7 +55,10 @@ export function createPromptStashStore(storage: DraftStorage | undefined): Promp
   const listeners = new Set<() => void>();
   const readStored = (): ReadonlyArray<PromptStashEntry> | null => {
     try {
-      return readStashEntries(storage?.getItem(PROMPT_STASH_STORAGE_KEY) ?? null);
+      const raw = storage?.getItem(PROMPT_STASH_STORAGE_KEY);
+      // Nothing stored means the stash was cleared, as when site data is cleared; storage that throws keeps what this page holds.
+      if (raw === null) return [];
+      return readStashEntries(raw ?? null);
     } catch {
       return null;
     }
@@ -102,7 +105,7 @@ export function createPromptStashStore(storage: DraftStorage | undefined): Promp
       return { entry, durable };
     },
     sync() {
-      if (storage) set(readStored() ?? []);
+      if (storage) set(readStored() ?? entries);
     },
     subscribe(listener) {
       listeners.add(listener);
