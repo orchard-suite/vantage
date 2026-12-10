@@ -137,9 +137,11 @@ since `origin/main`; they need the lander's Claude credential, so they
 gate the landing, never CI. One gate runs on a machine at a time; a
 second landing's gate waits for the first to end. The gate fails a case only when it stays
 below its own recent scores (VAN-5014). A fault of the machinery (the
-Claude usage limit, a failed API or judge call, a suite cut short) is
-never a score: the gate stops on it before it judges a case, keeps no
-score, and exits 75, so the landing simply runs again. It keeps them on the lander's
+Claude usage limit, a failed API or judge call, a mocked answer changed
+on its way) is never a score: the run counts as none and its case runs
+again. A fault on that second look, or a suite cut short, stops the
+gate before it judges a case; it keeps no score and exits 75, so the
+landing simply runs again. It keeps them on the lander's
 machine, in `~/.cache/vantage/eval-scores.json`, and never writes the
 tree; `evals/baseline.json` is only the seed for a case that file lacks. The program evals (`evals/program-*`) share
 the stand-in hub in `evals/mocks/`; every other case brings its own
