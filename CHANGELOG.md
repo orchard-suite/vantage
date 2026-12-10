@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.101.0](https://github.com/orchard-suite/vantage/compare/v5.100.0...v5.101.0) (2026-12-10)
+
+### Features
+
+* **vantage:** office files read and write as text ([32ff936](https://github.com/orchard-suite/vantage/commit/32ff9361af19f1fb049e31324819c20366d8834b))
+* **vantage:** office files beside sprout's chat ([e3f57ef](https://github.com/orchard-suite/vantage/commit/e3f57efdde896465fb710e5a4f8d55d540bd951d))
+
+### Bug Fixes
+
+* **vantage:** a gone conversation's test waits ([73db977](https://github.com/orchard-suite/vantage/commit/73db9772a245a4b31529d707c9ee1fc75389d657))
+
 ## [5.100.0](https://github.com/orchard-suite/vantage/compare/v5.99.4...v5.100.0) (2026-12-10)
 
 ### Features
