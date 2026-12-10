@@ -962,7 +962,7 @@ export interface IndexTarget {
   /api/v1/me/prefs`, each name with its own shape, an unknown name or a
   value of the wrong shape refused. The first is `spaces.open`; the look
   stays on the account (`/api/v1/me/theme`).
-- The Desk's side panel has four parts, one shown at a time (VAN-3135,
+- The Inbox's Updates has four parts, one shown at a time (VAN-3135,
   VAN-5040):
   Shipped, the reader's own items that reached a shipped state (done, or
   a state entered only on proof) in the last two weeks, each with its
@@ -1033,6 +1033,26 @@ export interface IndexTarget {
   template and outcome). Ask on a run opens Sprout seeded with the run:
   how it ended, what it made and moved, and what the person undid, so
   they correct it as themselves (VAN-5039).
+- The Inbox (`/inbox`, VAN-5044) holds only what asks the person for
+  something: Approve, Answer, Decide, and Do, each lane under its colored
+  diamond, beside the open row's card. Its tabs are Needs you, Upkeep,
+  Updates, and Snoozed, each with its count. Upkeep (what the hub found to
+  tidy: work free to start, shipped and unclosed, runs that stopped, old
+  links, what Vantage noticed, done but unproven, and due soon) shows as
+  one batch per kind, each a sentence that counts it and one act that
+  clears every row of it in one call (`POST /api/v1/desk/upkeep/:form`:
+  start, close, give back, update the links, dismiss, or snooze), and
+  never counts toward the asks, the page title, or the badge. Updates
+  holds the week's notices, the mentions that ask nothing, and the parts
+  below. Each person keeps how it shows (`inbox.view`): the list beside the
+  card, the card alone (Focus, the list under it), or the list alone, where
+  a row opens as Focus for that visit; with too little room every view is
+  Focus, so a phone opens on the card. One quiet line above the list says
+  what is ahead: agents at work, what is free to start, what is due, runs
+  that stopped, what the person owns, and their load in weeks at their
+  pace, each opening where it lives. An old Desk address (`/?tab=<lane>`,
+  `/?tab=check`, `/?tab=mentioned`, `/?open=`) reads as the Inbox tab that
+  holds it now.
 - Home is the Desk (VAN-5017, VAN-5024): a queue of what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
@@ -1046,7 +1066,7 @@ export interface IndexTarget {
   only they can do, each a task an agent or a plan filed under the work it
   serves, which waits on it (VAN-3139), with one act, Done, and a note if
   they like, that says what finishing frees; Decide: proposed
-  records and conflicts they rule on; Review: what the hub noticed (an
+  records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
   reason), work released and not reported, marked done with nothing that shows it works,
@@ -1054,7 +1074,7 @@ export interface IndexTarget {
   that moves the most work comes first: the item and every open item it
   frees along waits-on links, each by its horizon or priority, then the
   nearest milestone, then the oldest; each row says what it frees, and
-  Review folds the rows nothing waits on. A review stage draws the
+  Upkeep folds the rows nothing waits on. A review stage draws the
   selected row on why it is here (what it frees, up to the milestone),
   what it changes, and how it got here (the newest agent run that acted on its
   item: its steps, how long it ran, and what it cost, as the run's page
@@ -1064,8 +1084,8 @@ export interface IndexTarget {
   proposal, an answer, a reply); and the Floor of their agents at work,
   each card with Steer (a note on the item) and Stop (letting go of the
   claim). Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
-  notices of the week fold under Updates, and `/work` and
-  `/?show=mentions` land on the Desk. Every card about an item says who
+  notices of the week sit under Updates, and `/work` and
+  `/?show=mentions` land on the Inbox. Every card about an item says who
   is on the other end first (an agent's run that works it or waits on the
   answer, an agent that asked and let go or whose session ended, a
   person, or nobody), what each act will cause before it is pressed (the
@@ -1099,13 +1119,11 @@ export interface IndexTarget {
   follows. Send back is only a move to an earlier state. Ask opens
   a Sprout conversation on the card's item, seeded with what the card
   shows; it moves nothing and wakes nothing. A note box on an item's page
-  says the same before a note is sent. On every screen the Desk is one
-  card at a time, with the lanes as chips over it and the next three rows
-  under it: the card leads with a question in plain words (Do we take
+  says the same before a note is sent. The card leads with a question in plain words (Do we take
   this on? Approve it? Is it done?), then who asks, the item's own words,
   and a strip of verdicts, each with its key and the line it leads to (to
   Ready, back to its writer, never raised again); a verdict that needs
-  values or a note opens them before it sends. Every row folds under All.
+  values or a note opens them before it sends.
   A new item that is not started names the open item of its kind it may
   repeat: an agent's `suggested` repeat first, else the open item of the
   same kind whose title shares most of its words, with no link between
@@ -1226,8 +1244,8 @@ export interface IndexTarget {
     either (`/api/v1/admin/prefs` refuses them), and only the person,
     signed in, sets or clears them (a token, which an agent may hold, is
     refused). The standing instructions ride on no page's frame.
-  - The rail's badges: Desk counts what waits on the reader as the Desk
-    queue counts it, and Floor the reader's agents at work now, both read
+  - The rail's badges: Desk counts the asks that wait on the reader as the
+    Inbox counts them, never upkeep, and Floor the reader's agents at work now, both read
     from the reader's Desk row (see Read models), with the approvals
     other systems hold, as last read, beside it; the Desk page hands in
     the count it read, so nothing is read twice.
@@ -1680,8 +1698,8 @@ export interface IndexTarget {
   alone, with a deep link to the view and the first box; when the workspace
   is connected to Dispatch it is sent there as a `vantage.mention` event
   addressed to their own email, without the request waiting on it. Workspace
-  notification lists leave person-addressed rows out. The Desk's mentions filter
-  (`/?tab=mentioned`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
+  notification lists leave person-addressed rows out. The Inbox's Updates
+  (`/inbox?tab=updates`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
   where the signed-in person was mentioned, in documents and records they
   may still read.
 - Reactions for review sessions: a reader puts a thumbs up, "looks wrong",

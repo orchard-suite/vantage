@@ -62,7 +62,8 @@ import { spacePage } from './room-page.ts';
 import { startsProjects } from './create-model.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
-import { deskModel, deskRoutes } from './desk-routes.ts';
+import { deskModel, deskRoutes, inboxAsk } from './desk-routes.ts';
+import { INBOX, type DeskModel } from './desk-model.ts';
 import { newProject, sendPage, type PageAction } from './app-page.ts';
 import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
@@ -114,8 +115,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     // Mentions are the Desk's now: the ones that ask something wait under Answer, the rest under Mentioned.
     if (show === 'mentions') return c.redirect('/?tab=mentioned', 301);
-    const desk = await deskModel(ctx, p, { workspaces, documents, tab: c.req.query('tab'), open: c.req.query('open'), part: c.req.query('part'), run: c.req.query('run') });
-    if (desk) return sendPage(ctx, c, { title: desk.desk.counts.all ? `Desk (${desk.desk.counts.all})` : 'Desk', place: { kind: 'home' }, crumbs: [{ label: 'Desk' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, desk.desk.counts.all);
+    const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, documents, prefs['inbox.view']));
+    if (desk) return sendInbox(c, desk);
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
     const own = workspaces.find((w) => isMine(w, p.userId));
@@ -124,6 +125,21 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const writable = workspaces.filter((w) => w.role === 'author');
     const first = writable.find((w) => isMine(w, p.userId)) ?? writable[0];
     return sendPage(ctx, c, { title: 'Vantage', place: { kind: 'home' }, actions: [newProject()], view: { kind: 'start', ...(first ? { own: first.slug } : {}), examples: first ? startExamples() : [] } });
+  });
+
+  /** The Inbox page: what asks the reader for something, with its count in the title and the badge. */
+  const sendInbox = (c: Context<HubEnv>, desk: DeskModel): Promise<Response> | Response =>
+    sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'home' }, crumbs: [{ label: 'Inbox' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, desk.desk.counts.all);
+
+  app.get(INBOX, async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
+    const prefs = await readPrefs(ctx.dbRead, p.userId);
+    const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, documents, prefs['inbox.view']));
+    // A first run with nothing yet lands on the home page, which greets it.
+    return desk ? sendInbox(c, desk) : c.redirect('/');
   });
 
   app.get('/w/:workspace', async (c) => {

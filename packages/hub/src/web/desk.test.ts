@@ -69,7 +69,7 @@ describe('the Desk', () => {
   test('is home: the queue by what the reader must do, the first row on the stage, the Floor beside it', async () => {
     const s = await seeded();
     const home = await s.desk('/');
-    expect(home.tab).toBe('all');
+    expect(home).toMatchObject({ tab: 'needs', view: 'inbox' });
     expect(home.desk.counts.all).toBe(3);
     // Approve, then Answer, then Decide (VAN-5024).
     expect(ids(home)).toEqual(['item:ADA-2', 'item:ADA-1', 'record:SHOP-3001']);
@@ -82,13 +82,29 @@ describe('the Desk', () => {
     expect(home.floor.working).toMatchObject([{ id: 'run-1', claimed: true, agent: { name: 'vantage', host: 'laptop-1' }, item: { key: 'ADA-3' } }]);
     // A tab narrows the queue; an old address lands on the Desk.
     const answer = await s.desk('/?tab=answer');
-    expect(answer.tab).toBe('answer');
+    expect(answer).toMatchObject({ tab: 'needs', lane: 'answer' });
     expect(answer.desk.rows.filter((r) => r.lane === 'answer').map((r) => r.id)).toEqual(['item:ADA-1']);
-    for (const [from, to] of [['/work', '/'], ['/?show=mentions', '/?tab=mentioned']] as const) {
+    for (const [from, to] of [['/work', '/inbox'], ['/?show=mentions', '/?tab=mentioned']] as const) {
       const r = await s.t.app.request(from, { headers: s.browser });
       expect(r.status).toBe(301);
       expect(r.headers.get('location')).toBe(to);
     }
+  });
+
+  test('is the Inbox at its own address: the tab an old Desk link names, the view the reader keeps, and the asks alone in its count', async () => {
+    const s = await seeded();
+    const inbox = await s.desk('/inbox');
+    expect(inbox).toMatchObject({ tab: 'needs', view: 'inbox', upkeep: [] });
+    expect(ids(inbox)).toEqual(ids(await s.desk('/')));
+    expect(await s.desk('/inbox?tab=check')).toMatchObject({ tab: 'upkeep' });
+    expect(await s.desk('/inbox?tab=mentioned')).toMatchObject({ tab: 'updates' });
+    // Updates opens no card of its own; the panel's parts show there.
+    expect((await s.desk('/inbox?tab=updates')).open).toBeUndefined();
+    await s.call(s.ada.headers, 'PUT', '/me/prefs', { 'inbox.view': 'focus' });
+    expect((await s.desk('/inbox')).view).toBe('focus');
+    expect((await s.desk('/inbox?view=list')).view).toBe('list');
+    const r = await s.t.app.request('/inbox', { headers: { ...s.browser, [PAGE_HEADER]: '1' } });
+    expect(((await r.json()) as PageModel).title).toBe('Inbox (3)');
   });
 
   test('names the agent that asked and let go as stopped, and says what answering frees', async () => {

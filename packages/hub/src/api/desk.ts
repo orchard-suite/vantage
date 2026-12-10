@@ -15,6 +15,8 @@ import { feedbackPlan, ROWS_MAX, sendFeedback, type FeedbackRow } from '../desk/
 import { PROBLEM_IDS } from '../desk/feedback-words.ts';
 import { dismissAct, look, undoAct } from '../desk/acts.ts';
 import { lookAt, undoDelivery, undoPreview } from '../desk/delivery.ts';
+import { clearUpkeep, UPKEEP_FORMS } from '../desk/upkeep.ts';
+import { randomId } from '../crypto.ts';
 
 export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -30,6 +32,9 @@ export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     await dismissAct(ctx, principal(c), c.req.param('act'));
     return c.json({ state: 'dismissed' });
   });
+
+  reg.add({ method: 'post', path: '/desk/upkeep/:form', summary: `Clear one kind of upkeep in one call (VAN-5044 point 3): every row of it in your Inbox's Upkeep tab, each by its own act as yours. form is one of ${UPKEEP_FORMS.join(', ')}: start what is free, close what shipped, give back stopped runs, update old links, dismiss what Vantage noticed, or snooze unproven and due work`, tag: 'desk', params: ['form'], auth: 'viewer', responses: { '200': 'how many cleared, and a line for each that would not', '400': 'not a kind of upkeep' } });
+  app.post('/desk/upkeep/:form', async (c) => c.json(await clearUpkeep(ctx, principal(c), c.req.param('form'), c.req.header('idempotency-key')?.trim() || randomId())));
 
   reg.add({ method: 'post', path: '/desk/look', summary: 'Say you have seen your job runs: your Desk lists only later ones (VAN-5022)', tag: 'jobs', auth: 'viewer', responses: { '200': 'kept' } });
   app.post('/desk/look', async (c) => {

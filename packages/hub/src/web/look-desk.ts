@@ -1,27 +1,9 @@
 /**
- * The Desk's look, which the app's Desk wears. Wide, two panes that scroll
- * on their own under the bar: one card at a time with what comes next under
- * it, and the side panel. With less room the side panel sits under the
- * card; on a phone each verdict takes the full width.
+ * The Inbox's rows, its card, and its Updates parts (look-inbox.ts lays
+ * them out). On a phone each verdict takes the full width.
  */
 export const DESK_CSS = `
-.main:has(>.wrap>.desk){height:100vh;height:100dvh}
-.wrap:has(>.desk){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
-.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);grid-template-rows:minmax(0,1fr);grid-template-areas:"s f";height:100%;min-height:0}
-.ds{grid-area:s;overflow:auto;min-width:0;padding:28px clamp(20px,4vw,56px) 40px;display:flex;flex-direction:column;gap:18px}
-.ds>*{width:100%;max-width:780px;margin-left:auto;margin-right:auto;box-sizing:border-box}
-.dq-head{display:flex;flex-direction:column;gap:10px}
-.dq-head h1{margin:0;font:400 var(--fs-3xl)/1.1 var(--display);color:var(--ink);letter-spacing:-.01em}
-.dq-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.dq-tabs a{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 12px 0 10px;border-radius:var(--r-pill);font-size:var(--fs-s);color:var(--ink2);text-decoration:none;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);transition:background-color var(--d-1) var(--ease),box-shadow var(--d-1) var(--ease)}
-.dq-tabs a:hover{background:var(--hover)}
-.dq-tabs a[aria-current]{background:var(--raise);box-shadow:inset 0 0 0 1.5px var(--lane,var(--line2))}
-.dq-tabs i{width:7px;height:7px;border-radius:var(--r-2xs);transform:rotate(45deg);background:var(--lane)}
-.dq-tabs b{font-weight:var(--w-strong);font-variant-numeric:tabular-nums;color:var(--ink)}
-.tb-approve{--lane:var(--lane-approve)}.tb-answer{--lane:var(--lane-answer)}.tb-decide{--lane:var(--lane-decide)}.tb-do{--lane:var(--lane-do)}.tb-check{--lane:var(--lane-tidy)}
-.dq-tabs .dq-all{background:none;box-shadow:none;color:var(--muted)}
 .ds-card{position:relative}
-.ds-card[data-more]>.stage{box-shadow:0 7px 0 -3px var(--panel),0 7px 0 -2px var(--line),0 14px 0 -7px var(--sunken),0 14px 0 -6px var(--line)}
 .stage{display:flex;flex-direction:column;gap:14px;padding:22px 24px 18px;border-radius:var(--r-xl);background:var(--raise);border:1px solid var(--line2)}
 .sg-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--fs-s);color:var(--muted)}
 .sg-tag{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;border-radius:var(--r-pill);font:var(--w-medium) var(--fs-s)/1 var(--font);background:color-mix(in srgb,currentColor 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent)}
@@ -69,17 +51,14 @@ export const DESK_CSS = `
 .cmp-text ins{text-decoration:none;color:var(--warn-ink);background:var(--warn-bg);border-radius:var(--r-2xs);padding:0 2px}
 .cmp-acts{display:flex;flex-wrap:wrap;gap:8px}
 .cmp-says{margin:0;font-size:var(--fs-s);color:var(--muted)}
-.dq-next .dq-gh{padding:0 12px 6px}
-.dq-next .dq-list,.dq-everything .dq-list{padding:0}
-.dq{display:flex;flex-direction:column;gap:4px}
-.dq-everything>summary{padding-left:12px}
-.ds[aria-busy]{opacity:.6;transition:opacity var(--d-2) var(--ease)}
-.df{grid-area:f;overflow:auto;min-width:0;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px;padding:18px 16px 24px;background:var(--sunken)}
 .dq-filter{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 18px 0;font-size:var(--fs-s);color:var(--muted)}
 .dq-filter .link{display:inline-flex;align-items:center;gap:4px}
 .dq-grp{margin-top:6px}
-.dq-gh{display:flex;align-items:baseline;gap:8px;margin:0;padding:14px 18px 6px;font:var(--w-strong) var(--fs-s)/1.2 var(--font);color:var(--ink)}
-.dq-gc{font-weight:400;color:var(--faint);font-variant-numeric:tabular-nums}
+.dq-gh{display:flex;align-items:center;gap:8px;margin:0;padding:16px 18px 6px;font:var(--w-medium) var(--fs-m)/1.2 var(--font);color:var(--ink2)}
+.dq-gn{color:var(--ink2);text-decoration:none}a.dq-gn:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.dq-gd{flex:none;width:8px;height:8px;border-radius:var(--r-2xs);transform:rotate(45deg);background:var(--lane,var(--faint))}
+.ln-approve{--lane:var(--lane-approve)}.ln-answer{--lane:var(--lane-answer)}.ln-decide{--lane:var(--lane-decide)}.ln-do{--lane:var(--lane-do)}.ln-check{--lane:var(--lane-tidy)}
+.dq-gc{font:400 var(--fs-xs)/1 var(--mono);color:var(--faint)}
 .dq-gs{margin-left:auto;font:400 var(--fs-xs)/1.2 var(--font);color:var(--faint)}
 .dq-list{list-style:none;margin:0;padding:0 6px}
 .dq-row{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;padding:9px 12px 10px 12px;border-radius:var(--r-m);transition:background-color var(--d-1) var(--ease)}
@@ -118,12 +97,9 @@ export const DESK_CSS = `
 .dq-fold>summary:hover{background:var(--hover);color:var(--ink2)}
 .dq-fold[open]>summary>svg{transform:rotate(90deg)}
 .dq-fold>.dq-list{padding:0}
-.dq-none,.dq-more,.dq-load{margin:0;padding:14px 18px;color:var(--muted);font-size:var(--fs-s);display:flex;align-items:center;gap:6px}
-.dq-load{margin-top:auto;border-top:1px solid var(--line)}.dq-load.over{color:var(--warn-ink)}
-.dq-told{margin:0;padding:10px 20px;border-top:1px solid var(--line);font-size:var(--fs-s);color:var(--muted)}
-.dq-told>summary{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer;list-style:none}.dq-told>summary::-webkit-details-marker{display:none}
-.dq-told>summary>span{margin-left:auto;font-variant-numeric:tabular-nums}
-.dq-told ul{list-style:none;margin:6px 0 4px;padding:0;display:flex;flex-direction:column;gap:10px}
+.dq-none,.dq-more{margin:0;padding:14px 18px;color:var(--muted);font-size:var(--fs-s);display:flex;align-items:center;gap:6px}
+.dq-told{margin:0;padding:0 0 10px;font-size:var(--fs-s);color:var(--muted)}
+.dq-told ul{list-style:none;margin:4px 0 0;padding:0 18px;display:flex;flex-direction:column;gap:10px}
 .dq-told li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
 .dq-told-t{color:var(--ink2);overflow-wrap:anywhere}.dq-told-w{grid-column:1;overflow-wrap:anywhere}.dq-told time{grid-column:2;grid-row:1}.dq-told li>.ib{grid-column:2;grid-row:2;justify-self:end}
 .dq-snoozed li{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}.dq-snoozed .dq-told-w{grid-column:2}.dq-snoozed li>.btn{grid-column:3;grid-row:1/span 2}
@@ -230,7 +206,8 @@ export const DESK_CSS = `
 .dj-by,.dj-n{color:var(--muted)}
 .dj-acts{display:flex;gap:6px}
 .dj-seen{align-self:flex-start}
-.df-parts{position:sticky;top:-18px;z-index:1;align-self:stretch;background:var(--sunken)}.vt-seg.df-parts{flex-wrap:wrap;width:auto}.df-parts>button{flex:1 1 auto}
+.df{display:flex;flex-direction:column;gap:12px;min-width:0}
+.df-parts{position:sticky;top:-26px;z-index:1;align-self:stretch;background:var(--bg)}.vt-seg.df-parts{flex-wrap:wrap;width:auto}.df-parts>button{flex:1 1 auto}
 .df-sum{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-size:var(--fs-s)}.df-sum .link{margin-left:auto}
 .dj-lines summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s)}.dj-lines .crit-list{margin:6px 0 0}
 .dj-pics{display:flex;gap:6px;flex-wrap:wrap}.dj-pics img{display:block;width:72px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:var(--r-s)}
@@ -242,15 +219,6 @@ export const DESK_CSS = `
 .dv-things{display:flex;flex-direction:column;gap:4px;margin:0 0 6px}.dv-kind{display:flex;flex-wrap:wrap;gap:4px 10px}
 .dv-acts{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
 .dv-undo{display:flex;flex-direction:column;gap:6px}.dv-plan{margin:0;padding-left:18px;color:var(--muted)}
-.df-jump{display:none}
-@container main (max-width:1099px){
-.main:has(>.wrap>.desk){height:auto}
-.wrap:has(>.desk){flex:none}
-.desk{display:flex;flex-direction:column;height:auto}
-.ds{overflow:visible;padding:20px 16px 8px}
-.df{max-height:none;overflow:visible;border:0;margin-top:8px;background:none;padding:12px 16px 24px}
-.df-jump{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 8px}.df-jump .btn{min-height:44px;flex:1 0 auto}.df-jump [aria-pressed="true"]{color:var(--ink);border-color:var(--line)}
-.df-parts{position:static}
 }
 @container main (max-width:599px){
 .stage{padding:16px;gap:12px}
@@ -266,7 +234,6 @@ export const DESK_CSS = `
 .dv-run>summary{min-height:44px}
 .dq-row{padding:12px}
 .dq-q{white-space:normal}
-.dq-tabs a{min-height:44px}
-.desk :is(.fc-item,.sg-card>header,.sg-meta,.sg-step,.df-head,.sg-head,.sg-twin) a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+.inbox :is(.fc-item,.sg-card>header,.sg-meta,.sg-step,.df-head,.sg-head,.sg-twin) a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 }
 `;

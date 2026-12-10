@@ -1,45 +1,61 @@
 /**
- * The Desk, the hub's home (VAN-5017, VAN-5024): one thing at a time. A
- * sentence says how many wait, each lane's count in its color, which
- * filters to it; one card holds the open row; the next few wait under it,
- * and everything else folds below by lane, heaviest first. The side panel
- * keeps what shipped, the reader's agents at work, and a timeline. A row
- * opens its card in place and keeps the address, so a reload or a shared
- * link opens the same row. When an act goes through, its row leaves and
- * the next one opens. j and k step through the rows.
+ * The Inbox (VAN-5017, VAN-5024, VAN-5044): only what asks the reader for
+ * something, grouped by lane, beside the open row's card. Upkeep sits apart
+ * in batches, each cleared by one act; Updates holds what the hub told the
+ * reader and what their agents and jobs did; Snoozed what comes back
+ * later. One quiet line above keeps what is ahead in sight. Each person
+ * keeps how it shows: the list beside the card, the card alone (Focus), or
+ * the list alone; with too little room it shows as Focus. A row opens its
+ * card in place and keeps the address, so a reload or a shared link opens
+ * the same row. When an act goes through, its row leaves and the next one
+ * opens. j and k step through the rows.
  */
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
+import type { UpkeepBatch } from '../../../hub/src/desk/upkeep.ts';
 import { LANES, LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
-import { HINT, deskHref, detailOf, foldAt, lookOf, rowsOf, withoutRows, type DeskModel, type DeskTab } from '../../../hub/src/web/desk-model.ts';
-import { plural } from '../../../hub/src/web/library-model.ts';
+import { HINT, INBOX_VIEWS, deskHref, detailOf, foldAt, lookOf, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
+import { MINE } from '../../../hub/src/web/inbox-ahead.ts';
+import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
+import { useFrame } from '../lib/frame.ts';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { Segmented } from '../kit/controls.tsx';
 import { Ago, AskerLine, DeskGlyph, WhyTokens } from './desk-marks.tsx';
 import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
 import { typing } from '../lib/keys.ts';
-import { DeskSide, firstPart, SideJump, type SidePart } from './desk-side.tsx';
+import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { dock } from '../frame/dock-store.ts';
 
+/** Where a row, a tab, or a lane opens: the visit's own view rides along when it is not the reader's kept one. */
+interface Here {
+  readonly tab: InboxTab;
+  readonly lane?: Lane | undefined;
+  readonly view?: InboxView | undefined;
+}
+
+const hrefOf = (h: Here, open?: string): string => deskHref(h.tab, open, { lane: h.lane, view: h.view });
+
 /** One row: its mark, what it asks, how long it waited, its key and state, who asked, and why it sits here. */
-function Row({ r, tab, open }: { readonly r: DeskRow; readonly tab: DeskTab; readonly open: string | undefined }) {
+function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; readonly open: string | undefined }) {
   const look = lookOf(r);
   const detail = detailOf(r);
+  const href = hrefOf(here, r.id);
   return (
-    <li className="dq-row" data-row={r.id} aria-current={r.id === open ? 'true' : undefined}>
+    <li className="dq-row" data-row={r.id} data-lane={r.lane} aria-current={r.id === open ? 'true' : undefined}>
       <DeskGlyph g={look.glyph} tone={look.tone} />
       <a
         className="dq-open"
-        href={deskHref(tab, r.id)}
+        href={href}
         onClick={(e) => {
           if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
           e.preventDefault();
-          navigate(deskHref(tab, r.id), { replace: true });
+          navigate(href, { replace: true });
         }}
       >
         {r.title}
@@ -73,21 +89,22 @@ function Row({ r, tab, open }: { readonly r: DeskRow; readonly tab: DeskTab; rea
   );
 }
 
-/** One lane: its heading with its count and order, its rows, and its tail folded. */
-function LaneGroup({ lane, rows, tab, open }: { readonly lane: Lane; readonly rows: readonly DeskRow[]; readonly tab: DeskTab; readonly open: string | undefined }) {
+/** One lane: its diamond, its name and count, its order, its rows, and its tail folded. */
+function LaneGroup({ lane, rows, here, open, name }: { readonly lane: Lane; readonly rows: readonly DeskRow[]; readonly here: Here; readonly open: string | undefined; readonly name?: string }) {
   if (!rows.length) return null;
   const at = foldAt(rows, lane);
   const rest = rows.slice(at);
   return (
-    <section className="dq-grp" aria-label={LANE_WORD[lane]}>
+    <section className={`dq-grp ln-${lane}`} aria-label={LANE_WORD[lane]}>
       <h2 className="dq-gh">
-        <span className="dq-gn">{LANE_WORD[lane]}</span>
+        <i className="dq-gd" />
+        {lane === 'check' || here.lane ? <span className="dq-gn">{name ?? LANE_WORD[lane]}</span> : <a className="dq-gn" href={hrefOf({ ...here, lane })}>{LANE_WORD[lane]}</a>}
         <span className="dq-gc">{rows.length}</span>
         <span className="dq-gs">{HINT[lane]}</span>
       </h2>
       <ol className="dq-list">
         {rows.slice(0, at).map((r) => (
-          <Row key={r.id} r={r} tab={tab} open={open} />
+          <Row key={r.id} r={r} here={here} open={open} />
         ))}
       </ol>
       {rest.length ? (
@@ -98,7 +115,7 @@ function LaneGroup({ lane, rows, tab, open }: { readonly lane: Lane; readonly ro
           </summary>
           <ol className="dq-list">
             {rest.map((r) => (
-              <Row key={r.id} r={r} tab={tab} open={open} />
+              <Row key={r.id} r={r} here={here} open={open} />
             ))}
           </ol>
         </details>
@@ -107,67 +124,56 @@ function LaneGroup({ lane, rows, tab, open }: { readonly lane: Lane; readonly ro
   );
 }
 
-/** How a lane's count reads in the head's sentence. */
-const LANE_COUNT: Record<Lane, string> = { approve: 'to approve', answer: 'to answer', do: 'to do', decide: 'to decide', check: 'to review' };
-
-/** The head: how many wait, as a sentence, and each lane's count in its color, which filters to it. */
-function Head({ m }: { readonly m: DeskModel }) {
-  const c = m.desk.counts;
-  const all = m.tab === 'all' || m.tab === 'mentioned';
+/** Upkeep in batches: how many of each kind, the keys, and one act that clears them all in one call. */
+function Upkeep({ batches, here }: { readonly batches: readonly UpkeepBatch[]; readonly here: Here }) {
+  const { refresh, say } = useActs();
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!batches.length) return null;
+  const n = batches.reduce((a, b) => a + b.n, 0);
+  const clear = (b: UpkeepBatch): void => {
+    setBusy(b.form);
+    send<{ done: number; refused: readonly string[] }>('POST', `/api/v1/desk/upkeep/${b.form}`, {}, { 'idempotency-key': crypto.randomUUID() })
+      .then((a) => {
+        say(a.refused.length ? `${a.done} cleared; ${a.refused.length} would not: ${a.refused[0]}` : `${a.done} cleared.`);
+        return refresh();
+      })
+      .catch((e: Error) => say(e.message || 'That did not work.'))
+      .finally(() => setBusy(null));
+  };
   return (
-    <header className="dq-head">
-      <h1>{c.all ? `${c.all} ${c.all === 1 ? 'thing waits' : 'things wait'} on you.` : 'Nothing waits on you.'}</h1>
-      {c.all ? (
-        <nav className="dq-tabs" aria-label="What waits on you">
-          {LANES.filter((l) => c[l]).map((l) => (
-            <a key={l} className={`tb-${l}`} href={m.tab === l ? '/' : deskHref(l)} aria-current={m.tab === l ? 'page' : undefined}>
-              <i />
-              <b>{c[l]}</b>
-              {LANE_COUNT[l]}
-            </a>
-          ))}
-          {all ? null : (
-            <a className="dq-all" href="/">
-              Show all
-            </a>
-          )}
-        </nav>
-      ) : null}
-    </header>
-  );
-}
-
-/** The few rows after the open one, each one line, so the reader sees what comes next without choosing. */
-function UpNext({ list, m }: { readonly list: readonly DeskRow[]; readonly m: DeskModel }) {
-  // The card shows the open row, or the queue's first when none is open.
-  const shown = 'stage' in m.stage ? m.stage.stage.row.id : m.open;
-  const i = list.findIndex((r) => r.id === shown);
-  const next = [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))].slice(0, NEXT);
-  if (!next.length) return null;
-  return (
-    <section className="dq-next" aria-label="Up next">
-      <h2 className="dq-gh">Up next</h2>
-      <ol className="dq-list">
-        {next.map((r) => (
-          <Row key={r.id} r={r} tab={m.tab} open={m.open} />
+    <section className="ib-up" aria-label="Upkeep">
+      <h2 className="dq-gh">
+        {here.tab === 'upkeep' ? <span className="dq-gn">Upkeep</span> : <a className="dq-gn" href={hrefOf({ tab: 'upkeep', view: here.view })}>Upkeep</a>}
+        <span className="dq-gc">{n}</span>
+        <span className="dq-gs">Clear in batches</span>
+      </h2>
+      <ul className="ib-batches">
+        {batches.map((b) => (
+          <li key={b.form} className="ib-batch" data-form={b.form}>
+            <span className="ib-bt">
+              <b>{b.n}</b>
+              {b.title}
+            </span>
+            <span className="ib-bl">{b.line}</span>
+            <button type="button" className="btn sm" disabled={busy !== null} title={`${b.act}: ${b.result}`} onClick={() => clear(b)}>
+              {b.act}
+            </button>
+          </li>
         ))}
-      </ol>
+      </ul>
     </section>
   );
 }
 
-/** How many rows Up next shows. */
-const NEXT = 3;
-
-/** What the hub told the reader this week: news, never an act, so it sits under the queue. */
+/** What the hub told the reader this week: news, never an act. */
 function Told({ m }: { readonly m: DeskModel }) {
   if (!m.told.length) return null;
   return (
-    <details className="dq-told" data-sprout-panel="Updates">
-      <summary>
-        <Icon name="chat" size={14} />
-        Updates<span>{m.told.length}</span>
-      </summary>
+    <section className="dq-told" data-sprout-panel="Updates" aria-label="What the hub told you">
+      <h2 className="dq-gh">
+        <span className="dq-gn">This week</span>
+        <span className="dq-gc">{m.told.length}</span>
+      </h2>
       <ul>
         {m.told.map((t, i) => (
           <li key={i}>
@@ -180,19 +186,15 @@ function Told({ m }: { readonly m: DeskModel }) {
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   );
 }
 
 /** What the reader snoozed, or what snoozed itself, with the time each comes back and Unsnooze (VAN-3141). */
 function SnoozedList({ m }: { readonly m: DeskModel }) {
-  if (!m.snoozed.length) return null;
+  if (!m.snoozed.length) return <p className="dq-none">Nothing snoozed.</p>;
   return (
-    <details className="dq-told dq-snoozed">
-      <summary>
-        <Icon name="clock" size={14} />
-        Snoozed<span>{m.snoozed.length}</span>
-      </summary>
+    <section className="dq-told dq-snoozed" aria-label="Snoozed">
       <ul>
         {m.snoozed.map((s) => (
           <li key={s.key}>
@@ -205,48 +207,81 @@ function SnoozedList({ m }: { readonly m: DeskModel }) {
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   );
 }
 
-/** Everything that waits, by lane, folded under Up next; then the mentions, the news, what is snoozed, and the reader's load. */
-function Queue({ m, list }: { readonly m: DeskModel; readonly list: readonly DeskRow[] }) {
+/** How many each tab holds. */
+function tabCounts(m: DeskModel): Readonly<Record<InboxTab, number>> {
+  return { needs: m.desk.counts.all, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length };
+}
+
+const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed' };
+
+/** The tabs, each with its count. */
+function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
+  const n = tabCounts(m);
+  return (
+    <nav className="ib-tabs" aria-label="Inbox">
+      {(Object.keys(TAB_WORD) as InboxTab[]).map((t) => (
+        <a key={t} href={hrefOf({ tab: t, view: here.view })} aria-current={m.tab === t ? 'page' : undefined}>
+          {TAB_WORD[t]}
+          <span>{n[t]}</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** The list a tab shows. */
+function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonly DeskRow[]; readonly here: Here }) {
   const d = m.desk;
   return (
-    <section className="dq" aria-label="Queue">
-      {list.length > 1 ? (
-        <details className="dq-fold dq-everything" open={m.tab === 'mentioned' || undefined}>
-          <summary>
-            <Icon name="right" size={12} />
-            <span>{m.tab === 'mentioned' ? `${plural(list.length, 'mention')}, no reply needed` : `All ${list.length}`}</span>
-          </summary>
-          {m.tab === 'mentioned' ? (
-            <ol className="dq-list" aria-label="Mentions, no reply needed">
-              {list.map((r) => (
-                <Row key={r.id} r={r} tab={m.tab} open={m.open} />
-              ))}
-            </ol>
-          ) : (
-            LANES.filter((l) => m.tab === 'all' || m.tab === l).map((l) => <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} tab={m.tab} open={m.open} />)
-          )}
-        </details>
-      ) : null}
-      {m.tab === 'mentioned' && !list.length ? <p className="dq-none">No mentions here.</p> : null}
-      {(m.tab === 'all' || m.tab === 'mentioned') && d.mentioned.length ? (
-        <p className="dq-filter">
-          {m.tab === 'mentioned' ? (
-            <a className="link" href="/">
-              <Icon name="left" size={12} />
-              Everything that waits
-            </a>
-          ) : (
-            <a className="link" href={deskHref('mentioned')}>
-              <Icon name="at" size={12} />
-              {`${plural(d.mentioned.length, 'mention')}, no reply needed`}
-            </a>
-          )}
-        </p>
-      ) : null}
+    <section className="ib-list" aria-label={TAB_WORD[m.tab]}>
+      {m.tab === 'needs' ? (
+        <>
+          {m.lane ? (
+            <p className="dq-filter">
+              <a className="link" href={hrefOf({ tab: 'needs', view: here.view })}>
+                <Icon name="left" size={12} />
+                Every ask
+              </a>
+            </p>
+          ) : null}
+          {LANES.filter((l) => l !== 'check').map((l) => (
+            <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} here={here} open={m.open} />
+          ))}
+          {list.length ? null : <p className="dq-none">Nothing asks you for anything.</p>}
+          {m.lane ? null : <Upkeep batches={m.upkeep} here={here} />}
+        </>
+      ) : m.tab === 'upkeep' ? (
+        <>
+          <Upkeep batches={m.upkeep} here={here} />
+          <LaneGroup lane="check" rows={list} here={here} open={m.open} name="One at a time" />
+          {list.length ? null : <p className="dq-none">Nothing to tidy.</p>}
+        </>
+      ) : m.tab === 'updates' ? (
+        <>
+          <Told m={m} />
+          {list.length ? (
+            <section className="dq-grp" aria-label="Mentions, no reply needed">
+              <h2 className="dq-gh">
+                <span className="dq-gn">Mentions</span>
+                <span className="dq-gc">{list.length}</span>
+                <span className="dq-gs">No reply needed</span>
+              </h2>
+              <ol className="dq-list">
+                {list.map((r) => (
+                  <Row key={r.id} r={r} here={here} open={m.open} />
+                ))}
+              </ol>
+            </section>
+          ) : null}
+          {list.length || m.told.length ? null : <p className="dq-none">No news this week.</p>}
+        </>
+      ) : (
+        <SnoozedList m={m} />
+      )}
       {d.more ? (
         <p className="dq-more">
           <Icon name="chevron" size={12} />
@@ -259,14 +294,51 @@ function Queue({ m, list }: { readonly m: DeskModel; readonly list: readonly Des
           {`Approvals from other systems are not shown: ${m.elsewhere}.`}
         </p>
       ) : null}
-      {m.tab === 'all' ? <Told m={m} /> : null}
-      {m.tab === 'all' ? <SnoozedList m={m} /> : null}
-      {m.load ? (
-        <p className={`dq-load${m.load.over ? ' over' : ''}`} title="Your open items, against how fast you usually finish.">
-          {`Your load: ${m.load.text}${m.load.over ? '. More than you usually finish soon.' : ''}`}
-        </p>
-      ) : null}
     </section>
+  );
+}
+
+/** What is ahead, one quiet line above the list (VAN-5044 point 1). */
+function Ahead({ m }: { readonly m: DeskModel }) {
+  if (!m.ahead.length) return null;
+  return (
+    <nav className="ib-ahead" aria-label="Ahead of you">
+      <span className="ib-al">Ahead</span>
+      {m.ahead.map((f) => (
+        <a key={f.text} href={f.href} className={f.over ? 'over' : undefined}>
+          <b>{f.n}</b>
+          <span>{f.text}</span>
+        </a>
+      ))}
+      {m.ahead.length > 2 ? (
+        <a className="ib-more" href={MINE}>
+          <span>{`${m.ahead.length - 2} more ahead`}</span>
+        </a>
+      ) : null}
+    </nav>
+  );
+}
+
+const VIEW_WORD: Readonly<Record<InboxView, string>> = { inbox: 'Inbox', focus: 'Focus', list: 'List' };
+
+/** The head: the page's name and the switch for how it shows, which the reader keeps. */
+function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; readonly open: string | undefined }) {
+  const { refresh, say } = useActs();
+  const pick = (v: string): void => {
+    const view = INBOX_VIEWS.find((x) => x === v);
+    if (!view) return;
+    send('PUT', '/api/v1/me/prefs', { 'inbox.view': view })
+      .then(() => {
+        navigate(hrefOf({ tab: here.tab, lane: here.lane }, open), { replace: true });
+        return refresh();
+      })
+      .catch((e: Error) => say(e.message || 'That did not work.'));
+  };
+  return (
+    <header className="ib-head">
+      <h1>Inbox</h1>
+      <Segmented label="How the Inbox shows, kept for you" className="ib-views" options={INBOX_VIEWS.map((v) => ({ label: VIEW_WORD[v], value: v, pressed: m.view === v }))} onPick={pick} />
+    </header>
   );
 }
 
@@ -292,12 +364,17 @@ function useGone(desk: ViewOf<'desk'>['desk']): readonly [ReadonlySet<string>, (
 
 export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   const { refresh } = useActs();
+  const kept = useFrame().shell.prefs['inbox.view'];
   const [gone, setGone] = useGone(view.desk);
   const held = 'stage' in view.stage && gone.has(view.stage.stage.row.id);
   const m: DeskModel = { ...view, desk: withoutRows(view.desk, gone), ...(held ? { stage: { empty: true, gone: false } } : {}) };
-  const list = m.tab === 'mentioned' || !('stage' in m.stage) || !m.stage.stage.row.plain ? rowsOf(m.desk, m.tab) : rowsOf(m.desk, 'mentioned');
+  const plain = 'stage' in m.stage && m.stage.stage.row.plain;
+  const list = rowsOf(m.desk, plain ? 'updates' : m.tab, m.lane);
+  // A row opened from the list alone opens as Focus for this visit; the reader's kept view stays as it is.
+  const here: Here = { tab: m.tab, lane: m.lane, view: m.view !== kept ? m.view : undefined };
+  const rowHere: Here = m.view === 'list' ? { ...here, view: 'focus' } : here;
 
-  // j and k step through the rows, in the order the queue lists them.
+  // j and k step through the rows, in the order the list shows them.
   useEffect(() => {
     const press = (e: KeyboardEvent): void => {
       if ((e.key !== 'j' && e.key !== 'k') || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
@@ -305,16 +382,16 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
       const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'j' ? 1 : -1)))];
       if (!next || next.id === m.open) return;
       e.preventDefault();
-      navigate(deskHref(m.tab, next.id), { replace: true });
+      navigate(hrefOf(here, next.id), { replace: true });
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, [list, m.open, m.tab]);
+  }, [list, m.open, here.tab, here.lane, here.view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The row that went through leaves; the one after it opens, or the one before when it was last.
   const [said, setSaid] = useState<Said | null>(null);
   const [part, setPart] = useState<SidePart>(() => firstPart(view));
-  // A notice that opens a delivery names the part; the Desk may already be open.
+  // A notice that opens a delivery names the part; the Inbox may already be open.
   const asked = view.side?.run ?? view.side?.part;
   useEffect(() => {
     if (view.side) setPart(view.side.part);
@@ -324,23 +401,30 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
     const i = list.findIndex((r) => r.id === m.open);
     const next = list[i + 1] ?? list[i - 1];
     if (m.open) setGone(new Set([...gone, m.open]));
-    navigate(deskHref(m.tab, next?.id), { replace: true });
+    navigate(hrefOf(here, next?.id), { replace: true });
     void refresh();
   };
 
   return (
-    <div className="desk" data-tab={m.tab}>
-      <div className="ds">
-        <Head m={m} />
-        <div className="ds-card" id="desk-stage" aria-live="polite" data-more={list.length > 1 || undefined}>
-          {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
-          <DeskStage at={m.stage} onDone={done} />
-        </div>
-        <UpNext list={list} m={m} />
-        <Queue m={m} list={list} />
+    <div className="inbox" data-view={m.view} data-tab={m.tab}>
+      <Head m={m} here={here} open={m.open} />
+      <Ahead m={m} />
+      <div className="ib-split">
+        <Tabs m={m} here={here} />
+        <List m={m} list={list} here={rowHere} />
+        <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
+          {m.tab === 'updates' && !m.open ? (
+            <DeskSide m={m} part={part} onPart={setPart} />
+          ) : m.tab === 'snoozed' ? (
+            <p className="dq-none">Each comes back to your Inbox on its day.</p>
+          ) : (
+            <div className="ds-card" id="desk-stage" aria-live="polite">
+              {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
+              <DeskStage at={m.stage} onDone={done} />
+            </div>
+          )}
+        </section>
       </div>
-      <SideJump part={part} onPart={setPart} />
-      <DeskSide m={m} part={part} onPart={setPart} />
     </div>
   );
 }

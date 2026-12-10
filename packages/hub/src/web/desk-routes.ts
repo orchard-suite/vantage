@@ -1,10 +1,10 @@
 /**
- * The Desk's model and routes (VAN-5017). `/` is the Desk, read by
- * `deskModel` for the home route, with the open row's stage inside it;
- * `/work` (My work) and the old `/?show=mentions` land on the Desk, whose
- * queue and Mentioned filter now hold what they listed.
+ * The Inbox's model and routes (VAN-5017, VAN-5044). `/inbox` is the
+ * Inbox, read by `deskModel`, with the open row's stage inside it. An old
+ * Desk address names a lane as its tab, or Mentioned; each reads as the
+ * Inbox tab that holds it now.
  */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -14,7 +14,9 @@ import { HttpError } from '../http.ts';
 import { spaceName } from './library.ts';
 import { unansweredMentions } from '../desk/read.ts';
 import { deskOf } from '../desk/held.ts';
-import { ITEM_FORMS, LANES, type Desk, type DeskRow } from '../desk/queue.ts';
+import { ITEM_FORMS, LANES, type Desk, type DeskRow, type Lane } from '../desk/queue.ts';
+import { upkeepBatches } from '../desk/upkeep.ts';
+import { aheadOf } from './inbox-ahead.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import { stageOf } from '../desk/stage.ts';
 import { sproutPickOf } from '../sprout/desk-read.ts';
@@ -27,10 +29,18 @@ import { floorGroups, floorRuns } from '../floor/read.ts';
 import { forWhom, noticeParts, spoken } from './marks.ts';
 import { loadText } from '../people/load.ts';
 import { stageView } from './desk-stage.ts';
-import { rowsOf, type DeskModel, type DeskTab, type Told } from './desk-model.ts';
+import { INBOX_TABS, INBOX_VIEWS, rowsOf, type DeskModel, type InboxTab, type InboxView, type Told } from './desk-model.ts';
 import type { StageAt } from './desk-stage-model.ts';
 
-const TABS: readonly DeskTab[] = ['all', ...LANES, 'mentioned'];
+/** The Inbox tab an address names, an old Desk tab among them: a lane of asks, upkeep (`check`), or Mentioned. */
+export function tabOf(asked: string | undefined): { readonly tab: InboxTab; readonly lane?: Lane } {
+  const tab = INBOX_TABS.find((t) => t === asked);
+  if (tab) return { tab };
+  if (asked === 'mentioned') return { tab: 'updates' };
+  if (asked === 'check') return { tab: 'upkeep' };
+  const lane = LANES.find((l) => l === asked);
+  return lane ? { tab: 'needs', lane } : { tab: 'needs' };
+}
 
 /** How long a notice stays on the Desk. */
 const TOLD_DAYS = 7;
@@ -82,22 +92,37 @@ export interface DeskAsk {
   readonly workspaces: readonly AccessibleWorkspace[];
   readonly documents: readonly HomeDocument[];
   readonly tab?: string | undefined;
+  /** The lane the asks narrow to. */
+  readonly lane?: string | undefined;
   readonly open?: string | undefined;
+  /** The reader's kept view, and the one this visit asked for. */
+  readonly view: InboxView;
+  readonly asView?: string | undefined;
   /** The side panel's part to open, and the run whose delivery to open in it: a job's notice links here. */
   readonly part?: string | undefined;
   readonly run?: string | undefined;
+}
+
+/** What an Inbox address asks for. */
+export function inboxAsk(c: Context<HubEnv>, workspaces: readonly AccessibleWorkspace[], documents: readonly HomeDocument[], view: InboxView): DeskAsk {
+  const q = (n: string): string | undefined => c.req.query(n);
+  return { workspaces, documents, tab: q('tab'), lane: q('lane'), open: q('open'), part: q('part'), run: q('run'), view, asView: q('view') };
 }
 
 /** The Desk, or undefined on a first run: nothing waits, no agent works, and the reader has no document yet. */
 export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskModel | undefined> {
   const { desk, mine } = await deskOf(ctx, p, namesOf(i.workspaces, p.userId));
   if (!desk.rows.length && !desk.mentioned.length && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && i.documents.every((d) => d.form === 'kind')) return undefined;
-  const tab = TABS.find((t) => t === i.tab) ?? 'all';
-  const list = rowsOf(desk, tab);
+  // A job's notice opens its delivery, which Updates holds.
+  const named = tabOf(i.tab ?? (i.part ? 'updates' : undefined));
+  const tab = named.tab;
+  const lane = named.lane ?? (tab === 'needs' ? LANES.find((l) => l !== 'check' && l === i.lane) : undefined);
+  const list = rowsOf(desk, tab, lane);
   // An open row that left the queue still asks for its stage, which says it no longer waits.
   const asked = i.open ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
-  const row = asked ?? (i.open ? undefined : list[0]);
-  const among = asked?.plain ? rowsOf(desk, 'mentioned') : list;
+  // Updates and Snoozed open no card of their own: what happened shows until the reader opens a mention.
+  const row = asked ?? (i.open || tab === 'updates' || tab === 'snoozed' ? undefined : list[0]);
+  const among = asked?.plain ? rowsOf(desk, 'updates') : asked ? rowsOf(desk, asked.lane === 'check' ? 'upkeep' : 'needs') : list;
   const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row, i.workspaces), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
   const delivered = await deliveriesOf(ctx, p, jobRuns);
   const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts, delivered })]);
@@ -106,6 +131,10 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
   return {
     desk,
     tab,
+    ...(lane ? { lane } : {}),
+    view: INBOX_VIEWS.find((v) => v === i.asView) ?? i.view,
+    upkeep: upkeepBatches(desk.rows),
+    ahead: aheadOf(desk, mine),
     ...(row ? { open: row.id } : {}),
     stage,
     told: toldOf(told, Date.now()),
@@ -123,7 +152,7 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
 
 export function deskRoutes(): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-  // My work's lists are the Desk's queue and Floor now.
-  app.get('/work', (c) => c.redirect('/', 301));
+  // The old My work's lists are the Inbox's and the Floor's now.
+  app.get('/work', (c) => c.redirect('/inbox', 301));
   return app;
 }

@@ -112,6 +112,7 @@ export interface Desk {
   readonly rows: readonly DeskRow[];
   /** Mentions that ask nothing, for the mentions filter. */
   readonly mentioned: readonly DeskRow[];
+  /** Each lane's rows; `all` counts the asks alone (approve, answer, do, decide), never upkeep (`check`). */
   readonly counts: Readonly<Record<Lane | 'all', number>>;
   /** Rows that wait but were not read, past each list's page. */
   readonly more: number;
@@ -250,7 +251,8 @@ export function deskQueue(i: DeskInput): Desk {
   decide.push(...moves.filter((r) => r.lane === 'decide'));
   const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), do: todo.sort(byWeight), check: check.sort(byWeight) };
   const rows = LANES.flatMap((l) => lanes[l]);
-  const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, check: check.length };
+  // The asks a person acts on count; upkeep keeps its own count and never reaches the badge (VAN-5044 point 3).
+  const counts = { all: rows.length - check.length, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, check: check.length };
   const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
   return { rows, mentioned: mentions.filter((m) => m.plain).map((m) => weigh(m)).sort(byAge), counts, more };
 }

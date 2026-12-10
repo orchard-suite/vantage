@@ -1,29 +1,53 @@
 /**
- * The Desk's model (VAN-5017, VAN-5024): the queue of what waits on the
- * reader by what they must do, heaviest first; the open row's stage; what
- * the hub told them this week; their load; their jobs; and their agents at
- * work. A row says what it is by its mark and one colored word, and why it
- * sits where it does. Pure, so the Desk in the browser draws it.
+ * The Inbox's model (VAN-5017, VAN-5024, VAN-5044): only what asks the
+ * reader for something, by lane, heaviest first, beside the open row's
+ * card; upkeep in batches apart from it; what the hub told them under
+ * Updates; what they snoozed; and one line of what is ahead. A row says
+ * what it is by its mark and one colored word, and why it sits where it
+ * does. Pure, so the Inbox in the browser draws it.
  */
 import type { Desk, DeskRow } from '../desk/queue.ts';
+import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { Lane } from '../desk/words.ts';
 import type { StageAt } from './desk-stage-model.ts';
 
-export type DeskTab = Lane | 'all' | 'mentioned';
+/** The Inbox's tabs (VAN-5044 point 2): the asks, upkeep, news, and what is snoozed. */
+export const INBOX_TABS = ['needs', 'upkeep', 'updates', 'snoozed'] as const;
+export type InboxTab = (typeof INBOX_TABS)[number];
 
-/** The Desk's address with a tab and a row open. */
-export function deskHref(tab: DeskTab, open?: string): string {
+/** How the Inbox shows, kept for each person (`inbox.view`): the list beside the card, the card alone, or the list alone. */
+export const INBOX_VIEWS = ['inbox', 'focus', 'list'] as const;
+export type InboxView = (typeof INBOX_VIEWS)[number];
+
+/** The Inbox's address. */
+export const INBOX = '/inbox';
+
+/** The Inbox's address with a tab, a row open, a lane to narrow the asks to, and a view for this visit. */
+export function deskHref(tab: InboxTab, open?: string, o: { readonly lane?: Lane | undefined; readonly view?: InboxView | undefined } = {}): string {
   const p = new URLSearchParams();
-  if (tab !== 'all') p.set('tab', tab);
+  if (tab !== 'needs') p.set('tab', tab);
+  if (o.lane) p.set('lane', o.lane);
+  if (o.view) p.set('view', o.view);
   if (open) p.set('open', open);
   const q = p.toString();
-  return q ? `/?${q}` : '/';
+  return q ? `${INBOX}?${q}` : INBOX;
 }
 
-/** The rows a tab lists. */
-export function rowsOf(desk: Desk, tab: DeskTab): readonly DeskRow[] {
-  return tab === 'all' ? desk.rows : tab === 'mentioned' ? desk.mentioned : desk.rows.filter((r) => r.lane === tab);
+/** The rows a tab lists: the asks (one lane of them when narrowed), upkeep, or the mentions that ask nothing. */
+export function rowsOf(desk: Desk, tab: InboxTab, lane?: Lane): readonly DeskRow[] {
+  if (tab === 'upkeep') return desk.rows.filter((r) => r.lane === 'check');
+  if (tab === 'updates') return desk.mentioned;
+  if (tab === 'snoozed') return [];
+  return desk.rows.filter((r) => r.lane !== 'check' && (!lane || r.lane === lane));
+}
+
+/** One fact on the line of what is ahead: a number, what it counts, and where it opens; `over` when it reads as too much. */
+export interface AheadFact {
+  readonly n: string;
+  readonly text: string;
+  readonly href: string;
+  readonly over?: true;
 }
 
 /**
@@ -37,7 +61,7 @@ export function withoutRows(desk: Desk, done: ReadonlySet<string>): Desk {
   const counts = { ...desk.counts };
   for (const r of desk.rows) if (done.has(r.id)) {
     counts[r.lane]--;
-    counts.all--;
+    if (r.lane !== 'check') counts.all--;
   }
   return { ...desk, rows: left, mentioned: desk.mentioned.filter((r) => !done.has(r.id)), counts };
 }
@@ -179,7 +203,15 @@ export function stateWord(state: string): { readonly word: string; readonly tone
 
 export interface DeskModel {
   readonly desk: Desk;
-  readonly tab: DeskTab;
+  readonly tab: InboxTab;
+  /** The lane the asks are narrowed to, when they are. */
+  readonly lane?: Lane;
+  /** How the Inbox shows: the reader's pick, or the one this visit asked for. */
+  readonly view: InboxView;
+  /** Upkeep as batches, each cleared by one act (VAN-5044 point 3). */
+  readonly upkeep: readonly UpkeepBatch[];
+  /** What is ahead, one quiet line above the list. */
+  readonly ahead: readonly AheadFact[];
   /** The open row's id. */
   readonly open?: string;
   readonly stage: StageAt;

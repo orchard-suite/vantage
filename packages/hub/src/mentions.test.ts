@@ -59,7 +59,7 @@ describe('mentions', () => {
     expect(((await t.json('/api/v1/me/mentions', { headers: author.headers })).body['mentions'] as unknown[]).length).toBe(0);
     const page = await pageModel(t, '/?tab=mentioned', reader.headers, 'desk');
     expect(page.place).toEqual({ kind: 'home' });
-    expect(page.view.tab).toBe('mentioned');
+    expect(page.view.tab).toBe('updates');
     const listed = JSON.stringify(page.view.desk.mentioned);
     expect(listed).toContain(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);
     expect(listed).toContain('please check @reader');

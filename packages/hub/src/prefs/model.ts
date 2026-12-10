@@ -42,6 +42,8 @@ export const PREFS = {
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
   /** What opening the hub shows: the Desk, or one space by slug (`space:<slug>`). */
   'start.page': { schema: z.string().regex(/^(desk|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'desk' },
+  /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
+  'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   /** Desk and Floor in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */
   'rail.desk': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   'rail.floor': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },

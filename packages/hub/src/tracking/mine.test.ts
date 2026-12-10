@@ -91,7 +91,7 @@ describe('my work', () => {
     expect(stage).toContain('"text":"Which cache?"');
     expect(stage).toContain('/api/v1/items/ADA-4/answer');
     expect(page.place).toEqual({ kind: 'home' });
-    expect(page.view.tab).toBe('answer');
+    expect(page.view).toMatchObject({ tab: 'needs', lane: 'answer' });
   });
 
   test('reads what waits on a person in the same number of queries however many items name them', async () => {
