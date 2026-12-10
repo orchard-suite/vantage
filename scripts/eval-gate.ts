@@ -1,47 +1,39 @@
 /**
- * The eval gate (VAN-5014), run by hand and never by a landing (VAN-5047). It runs every case, and a
- * case fails only when it falls clearly below its own recent scores: a
- * case scoring under its baseline less a margin, or under a floor, runs
- * again, and fails only if the score of every run it finished stays low.
- * A run the harness threw out counts as none. On a pass the gate adds each
- * case's score to the lander's own record of scores, outside the tree, so
- * the check never changes what it proves. `evals/baseline.json` seeds a
- * case that record does not hold yet.
+ * The eval gate's judge (VAN-5014): it runs eval cases and says which fell
+ * clearly below their own recent scores. A case scoring under its baseline
+ * less a margin, or under a floor, runs again, and fails only if the score
+ * of every run it finished stays low. A run the harness threw out counts as
+ * none. An eval run (scripts/eval-run.ts) calls it after a landing, or by
+ * hand, and never a landing itself (VAN-5047).
  *
  * A fault of the machinery is never a score. A run stopped by the Claude
  * usage limit, an overloaded or failed API call, or a process that could not
  * start, a mocked answer changed on its way to the run, or a grader whose
  * judge call threw counts as none, and its case runs again. A fault on that
- * second look, or a suite cut short, stops the gate before it judges
- * anything: no case fails and no score is kept. The run is simply started
- * again later.
+ * second look, or a suite cut short, stops the judge before it judges
+ * anything: no case fails and no score is kept.
  *
- * Two suites run. The cases in evals/ talk to stand-in hubs (mocks). The
+ * Three suites. The cases in evals/ talk to stand-in hubs (mocks). The
  * cases in evals-hub/ read more than a stand-in can copy, so each run gets
  * a real hub of its own from the eval hub (scripts/eval-hub.ts), which the
- * gate starts for that suite: the plugin's own MCP server talks to it.
+ * judge starts for that suite: the plugin's own MCP server talks to it.
+ * Sprout's own cases (packages/hub/src/sprout/evals/cases) run Sprout itself
+ * (VAN-5042 point 21): its runner (scripts/sprout-eval.ts) starts the real
+ * engine on a hub in memory for each run.
  *
- * The suite runs in a copy of the tree: the files git tracks and the new
- * ones it does not ignore, with the checkout's node_modules linked in. The
- * harness walks the whole plugin folder and refuses a large one, and a
- * checkout can hold other sessions' worktrees.
+ * The suites run in a tree of their own, never a checkout: the harness walks
+ * the whole plugin folder and refuses a large one, and a checkout can hold
+ * other sessions' worktrees. A run of some cases keeps only those in it.
  *
- * A third suite, Sprout's own cases (packages/hub/src/sprout/evals/cases),
- * runs Sprout itself (VAN-5042 point 21): its runner (scripts/sprout-eval.ts)
- * starts the real engine on a hub in memory for each run, and the gate
- * judges its scores the same way.
- *
- * One gate runs on a machine at a time. A second waits for the first to
+ * One judge runs on a machine at a time. A second waits for the first to
  * end, so two runs never share the machine's processors and its model
  * limits, and no score is judged under another run's load. The lock is the
- * test pool's slot with one place (`test-slots.ts`); a gate that dies frees
+ * test pool's slot with one place (`test-slots.ts`); a judge that dies frees
  * it.
- *
- *   bun scripts/eval-gate.ts [--skills] [--sprout]   run the suites named, or every one, and judge them
  */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { EVAL_HUB_PORT_ENV, EVAL_HUB_PORT_FILE } from './eval-hub.ts';
 import { Slots } from './test-slots.ts';
 // A run error that the machinery raised, not the skill under test: one pattern for every suite.
@@ -55,7 +47,7 @@ export const FLOOR = 0.5;
 export const KEEP = 5;
 /** How many runs a case gets at first, and again when it looks low. */
 export const RUNS = 3;
-/** The exit status of a gate stopped by a fault (EX_TEMPFAIL): the run can start again as it is. */
+/** The exit status of a run stopped by a fault (EX_TEMPFAIL): it can start again as it is. */
 export const FAULT_EXIT = 75;
 /** How the harness marks a grader that never reached a verdict. */
 const THREW = 'grader threw:';
@@ -86,11 +78,13 @@ interface Grader {
 
 interface Run {
   readonly score: number;
+  readonly judgeCostUsd?: number;
   readonly error?: string | null;
   readonly graders?: readonly Grader[];
 }
 
 interface Aggregate {
+  readonly costUsd?: number;
   readonly partial?: boolean;
   readonly partialReason?: string;
   readonly cases: readonly { readonly name: string; readonly arms: { readonly with: readonly Run[] } }[];
@@ -109,6 +103,13 @@ export interface RunFault {
 export interface Outcome {
   readonly runs: readonly CaseRuns[];
   readonly faults: readonly RunFault[];
+  /** What the runs cost at list price, agent and judge together. */
+  readonly usd?: number;
+}
+
+/** What a harness result cost: its agent runs, and the judge calls its graders made. */
+export function costOf(result: Aggregate): number {
+  return (result.costUsd ?? 0) + result.cases.reduce((sum, c) => sum + c.arms.with.reduce((s, r) => s + (r.judgeCostUsd ?? 0), 0), 0);
 }
 
 const unjudged = (r: Run): boolean => (r.graders ?? []).some((g) => g.explanation.startsWith(THREW));
@@ -190,12 +191,11 @@ export function table(verdicts: readonly Verdict[]): string {
   return rows.join('\n');
 }
 
-const root = join(import.meta.dir, '..');
-const SEED = join(root, 'evals', 'baseline.json');
-/** The lander's record of scores, beside the gate's record of passed inputs. */
-const SCORES = process.env['VANTAGE_EVAL_SCORES'] ?? join(homedir(), '.cache', 'vantage', 'eval-scores.json');
+/** The lander's record of scores, beside the run's own state. */
+export const SCORES = process.env['VANTAGE_EVAL_SCORES'] ?? join(homedir(), '.cache', 'vantage', 'eval-scores.json');
 
-function own(): Baseline | undefined {
+/** The scores this machine holds, when it holds any. */
+export function ownScores(): Baseline | undefined {
   try {
     return JSON.parse(readFileSync(SCORES, 'utf8')) as Baseline;
   } catch {
@@ -204,7 +204,7 @@ function own(): Baseline | undefined {
 }
 
 /** A fault of the machinery: the gate stops on it without judging a case. */
-class Fault extends Error {
+export class Fault extends Error {
   constructor(readonly faults: readonly string[]) {
     super(faults.join('; '));
   }
@@ -229,19 +229,22 @@ export function copyTree(from: string, to: string): void {
   }
 }
 
-/** A copy of the tree to run the suite in, with the viewer built once. */
-function treeCopy(): string {
+/** A tree to run the suites in: a copy of the checkout at `from`, with the viewer built once. */
+export function treeCopy(from: string): string {
   const dir = join(mkdtempSync(join(tmpdir(), 'vantage-eval-tree-')), 'vantage');
-  copyTree(root, dir);
-  const built = Bun.spawnSync(['bun', 'run', 'build'], { cwd: dir, stdout: 'ignore', stderr: 'inherit' });
-  if (built.exitCode !== 0) throw new Fault([`the viewer did not build in the copy of the tree (exit ${built.exitCode})`]);
+  copyTree(from, dir);
+  build(dir);
   return dir;
 }
 
-let tree: string | undefined;
+/** Builds the viewer in a tree the suites run in; a tree that does not build is a fault. */
+export function build(tree: string): void {
+  const built = Bun.spawnSync(['bun', 'run', 'build'], { cwd: tree, stdout: 'ignore', stderr: 'inherit' });
+  if (built.exitCode !== 0) throw new Fault([`the viewer did not build in the tree the evals run in (exit ${built.exitCode})`]);
+}
 
 /** A suite of cases: where they live and what the harness needs to run them. */
-interface Suite {
+export interface Suite {
   readonly dir: string;
   /** What runs the suite: Claude Code's plugin eval harness, or Sprout's own runner (scripts/sprout-eval.ts). */
   readonly runner: 'harness' | 'sprout';
@@ -258,12 +261,11 @@ const SUITES: readonly Suite[] = [
   { dir: 'packages/hub/src/sprout/evals/cases', runner: 'sprout', flags: [] },
 ];
 
-/** The suites a run takes: `--skills` and `--sprout` name them, and none names them all. */
-export function suitesOf(argv: readonly string[]): readonly Suite[] {
-  const skills = argv.includes('--skills');
-  const sprout = argv.includes('--sprout');
-  if (!skills && !sprout) return SUITES;
-  return SUITES.filter((s) => (s.runner === 'sprout' ? sprout : skills));
+/** The suite whose cases live in a folder. */
+export function suiteIn(dir: string): Suite {
+  const suite = SUITES.find((s) => s.dir === dir);
+  if (!suite) throw new Error(`no suite runs the cases in ${dir}`);
+  return suite;
 }
 
 /** A port nothing listens on now: the system's pick, let go at once. */
@@ -283,18 +285,19 @@ function awaitReady(url: string): void {
   throw new Fault([`${url} never answered`]);
 }
 
-/** The suite that holds a case: the deepest folder that has it, as a folder or, for Sprout's, a file. */
-function suiteOf(name: string): Suite {
-  return [...SUITES].reverse().find((s) => existsSync(join(root, s.dir, name)) || existsSync(join(root, s.dir, `${name}.ts`))) ?? SUITES[0]!;
+/** The suite that holds a case in a tree: the deepest folder that has it, as a folder or, for Sprout's, a file. */
+function suiteOf(tree: string, name: string): Suite {
+  return [...SUITES].reverse().find((s) => existsSync(join(tree, s.dir, name)) || existsSync(join(tree, s.dir, `${name}.ts`))) ?? SUITES[0]!;
 }
 
 /** Sprout's runner's result as the gate reads a harness's: a run that faulted is a fault, never a score. */
-export function sproutRuns(result: { readonly cases: readonly { readonly name: string; readonly runs: readonly { readonly score?: number; readonly fault?: string }[] }[] }): Outcome {
+export function sproutRuns(result: { readonly cases: readonly { readonly name: string; readonly runs: readonly { readonly score?: number; readonly fault?: string; readonly usd?: number }[] }[] }): Outcome {
   const faults = result.cases.flatMap((c) => c.runs.flatMap((r, i) => (r.fault ? [{ name: c.name, why: `run ${i + 1}: ${r.fault}` }] : [])));
-  return { runs: result.cases.map((c) => ({ name: c.name, scores: c.runs.flatMap((r) => (r.score === undefined ? [] : [r.score])) })), faults };
+  const usd = result.cases.reduce((sum, c) => sum + c.runs.reduce((s, r) => s + (r.usd ?? 0), 0), 0);
+  return { runs: result.cases.map((c) => ({ name: c.name, scores: c.runs.flatMap((r) => (r.score === undefined ? [] : [r.score])) })), faults, usd };
 }
 
-/** Runs Sprout's own cases in the copy of the tree. */
+/** Runs Sprout's own cases, or one of them, in the tree. */
 function evaluateSprout(cwd: string, out: string, only?: string): Outcome {
   const run = Bun.spawnSync(['bun', 'scripts/sprout-eval.ts', '--json', out, ...(only ? ['--case', only] : [])], { cwd, stdout: 'inherit', stderr: 'inherit' });
   let text: string;
@@ -306,9 +309,8 @@ function evaluateSprout(cwd: string, out: string, only?: string): Outcome {
   return sproutRuns(JSON.parse(text) as Parameters<typeof sproutRuns>[0]);
 }
 
-/** Runs a suite, or one case of it, and answers each case's finished runs and the runs the machinery broke; a suite cut short throws. */
-function evaluate(suite: Suite, only?: string): Outcome {
-  tree ??= treeCopy();
+/** Runs a suite in the tree, or one case of it, and answers each case's finished runs and the runs the machinery broke; a suite cut short throws. */
+function evaluate(tree: string, suite: Suite, only?: string): Outcome {
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
   if (suite.runner === 'sprout') return evaluateSprout(tree, out, only);
   const filter = only ? ['--case', only] : [];
@@ -329,50 +331,67 @@ function evaluate(suite: Suite, only?: string): Outcome {
     const result = JSON.parse(text) as Aggregate;
     const short = cutShort(result);
     if (short) throw new Fault([short]);
-    return { runs: runsOf(result), faults: faultsOf(result) };
+    return { runs: runsOf(result), faults: faultsOf(result), usd: costOf(result) };
   } finally {
     beside?.kill();
   }
 }
 
-function main(): number {
-  try {
-    return gate();
-  } catch (e) {
-    if (!(e instanceof Fault)) throw e;
-    console.log(`\neval gate: a fault in the eval machinery, not in a skill, stopped the run; no case was judged and no score was kept:\n${e.faults.map((f) => `  ${f}`).join('\n')}\nRun the landing again once the fault has passed.`);
-    return FAULT_EXIT;
-  } finally {
-    keepReports();
+/** The cases of one suite a run takes: every case the tree holds there, or the ones named. */
+export interface Take {
+  readonly suite: Suite;
+  /** The cases named; none takes every case in the suite's folder. */
+  readonly cases?: readonly string[];
+}
+
+/** Leaves only the named cases in a harness suite's folder of the tree, so the harness runs those and no other. */
+export function keepOnly(tree: string, suite: Suite, cases: readonly string[]): void {
+  const dir = join(tree, suite.dir);
+  for (const name of readdirSync(dir)) {
+    const isCase = existsSync(join(dir, name, 'prompt.md')) || existsSync(join(dir, name, 'case.yaml'));
+    if (isCase && !cases.includes(name)) rmSync(join(dir, name), { recursive: true, force: true });
   }
 }
 
-/** Moves the copy's reports into the checkout's results folders, where a person looks, and removes the copy. */
-function keepReports(): void {
-  if (!tree) return;
-  for (const suite of SUITES) {
-    const results = join(tree, suite.dir, 'results');
-    if (existsSync(results)) cpSync(results, join(root, suite.dir, 'results'), { recursive: true });
-  }
-  rmSync(dirname(tree), { recursive: true, force: true });
+/** What the judge answered: every case it ran, judged, and what the runs cost. */
+export interface Judged {
+  readonly verdicts: readonly Verdict[];
+  readonly usd: number;
 }
 
-function gate(): number {
-  const baseline = historyOf(JSON.parse(readFileSync(SEED, 'utf8')) as Baseline, own());
-  const first = settle(suitesOf(process.argv).map((suite) => evaluate(suite)), (name) => evaluate(suiteOf(name), name));
+/**
+ * Runs what was taken in the tree and judges each case against its
+ * baseline: a case the machinery broke a run of runs again, and a low case
+ * is checked again before it fails. Throws a Fault when the machinery, not a
+ * skill, stopped it.
+ */
+export function judged(tree: string, takes: readonly Take[], baseline: Baseline): Judged {
+  let usd = 0;
+  const run = (suite: Suite, only?: string): Outcome => {
+    const outcome = evaluate(tree, suite, only);
+    usd += outcome.usd ?? 0;
+    return outcome;
+  };
+  const again = (name: string): Outcome => run(suiteOf(tree, name), name);
+  const outcomes = takes.flatMap((take) => {
+    if (!take.cases) return [run(take.suite)];
+    if (take.suite.runner === 'sprout') return take.cases.map((name) => run(take.suite, name));
+    keepOnly(tree, take.suite, take.cases);
+    return [run(take.suite)];
+  });
+  const first = settle(outcomes, again);
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
   if (low.length) console.log(`\neval gate: ${low.join(', ')} scored under its bar; running ${low.length === 1 ? 'it' : 'them'} ${RUNS} more times\n`);
-  const verdicts = judge(low.length ? pooled(first, settle(low.map((name) => evaluate(suiteOf(name), name)))) : first, baseline);
-  console.log(`\n${table(verdicts)}\n`);
-  const failed = verdicts.filter((v) => !v.ok);
-  if (failed.length) {
-    console.log(`eval gate: ${failed.map((v) => v.name).join(', ')} stayed under its own recent scores; the run fails (VAN-5014)`);
-    return 1;
+  const verdicts = judge(low.length ? pooled(first, settle(low.map(again))) : first, baseline);
+  return { verdicts, usd };
+}
+
+/** Copies a tree's reports into a folder a person can open. */
+export function keepReports(tree: string, to: string): void {
+  for (const suite of SUITES) {
+    const results = join(tree, suite.dir, 'results');
+    if (existsSync(results)) cpSync(results, join(to, suite.dir), { recursive: true });
   }
-  mkdirSync(dirname(SCORES), { recursive: true });
-  writeFileSync(SCORES, `${JSON.stringify(recorded(baseline, verdicts), null, 2)}\n`);
-  console.log(`eval gate: passed; ${SCORES} now holds these scores`);
-  return 0;
 }
 
 /** Where the one gate a machine runs at a time holds its place. */
@@ -388,4 +407,3 @@ export async function oneAtATime<T>(work: () => T | Promise<T>, dir = EVAL_LOCK,
   }
 }
 
-if (import.meta.main) process.exit(await oneAtATime(main));

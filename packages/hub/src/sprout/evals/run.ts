@@ -41,6 +41,8 @@ export interface RunResult {
   readonly score?: number;
   readonly verdicts?: readonly Verdict[];
   readonly fault?: string;
+  /** What the run's turns and its judge calls cost, at list price. */
+  readonly usd?: number;
 }
 
 export interface SuiteResult {
@@ -144,15 +146,20 @@ async function converse(hub: CaseHub, ada: Caller, c: SproutCase): Promise<Conve
 }
 
 /** A model passes or fails a run by the case's rubric, on the hub's own credential. */
-async function judge(ctx: AppContext, rubric: string, text: string): Promise<{ pass: boolean; why: string }> {
+async function judge(ctx: AppContext, rubric: string, text: string): Promise<{ pass: boolean; why: string; usd: number }> {
   const key = await currentKey(ctx.config);
   if (!key) throw new Fault('the hub has no model credential to judge with');
   const home = mkdtempSync(join(tmpdir(), 'sprout-judge-'));
   const prompt = `${rubric}\n\nThe run:\n\n${text}\n\nEnd your reply with one line: PASS, or FAIL: and the reason.`;
   let out = '';
+  let usd = 0;
   try {
     const options = { model: JUDGE_MODEL, tools: [], settingSources: [], maxTurns: 1, cwd: home, env: processEnv(home, credentialEnv(ctx.config, key), process.env, '5m'), systemPrompt: 'You grade one run of an AI assistant against a rubric. Judge only what the run shows.' };
-    for await (const m of query({ prompt, options })) if (m.type === 'result') out = m.subtype === 'success' ? m.result : '';
+    for await (const m of query({ prompt, options })) {
+      if (m.type !== 'result') continue;
+      out = m.subtype === 'success' ? m.result : '';
+      usd = m.total_cost_usd;
+    }
   } catch (e) {
     throw new Fault(`the judge failed: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
@@ -160,7 +167,7 @@ async function judge(ctx: AppContext, rubric: string, text: string): Promise<{ p
   }
   const verdict = verdictOf(out);
   if (!verdict) throw new Fault(`the judge gave no verdict: ${out.slice(-200)}`);
-  return verdict;
+  return { ...verdict, usd };
 }
 
 export interface RunOptions {
@@ -181,14 +188,20 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     await c.seed(hub, ada);
     const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, ada, c));
     const verdicts: Verdict[] = [];
+    let judging = 0;
     for (const g of c.graders) {
       if (g.type === 'calls' || g.type === 'held' || g.type === 'answers') verdicts.push(countGrade(g, transcript));
       else if (g.type === 'check') {
         const r = await g.check(hub, ada);
         verdicts.push({ name: g.name, pass: r === true, why: r === true ? 'held' : r });
-      } else verdicts.push({ name: g.name, ...(await judge(ctx, g.rubric, judgeText(c, transcript))) });
+      } else {
+        const { usd, ...verdict } = await judge(ctx, g.rubric, judgeText(c, transcript));
+        judging += usd;
+        verdicts.push({ name: g.name, ...verdict });
+      }
     }
-    return { score: scoreOf(verdicts), verdicts };
+    const turns = (await ctx.db.query<{ usd: number }>('select coalesce(sum(cost_usd), 0)::float8 as usd from sprout_turns'))[0]?.usd ?? 0;
+    return { score: scoreOf(verdicts), verdicts, usd: turns + judging };
   } catch (e) {
     if (e instanceof Fault) return { fault: e.message };
     return { fault: `the run broke: ${e instanceof Error ? e.message : String(e)}` };
