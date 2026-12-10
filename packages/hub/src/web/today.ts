@@ -76,7 +76,7 @@ async function programsOf(ctx: AppContext, p: Principal): Promise<TodayProgram[]
 }
 
 /** The reader's goals for the year against its pace, behind ones first. */
-async function goalsOf(ctx: AppContext, p: Principal, day: string): Promise<TodayModel['goals']> {
+export async function goalsOf(ctx: AppContext, p: Principal, day: string): Promise<TodayModel['goals']> {
   const year = Number(day.slice(0, 4));
   const pace = paceOf(day);
   const g = await personGoals(ctx, p, p.userId, year, false);

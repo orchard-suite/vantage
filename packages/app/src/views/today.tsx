@@ -186,23 +186,30 @@ function Programs({ m }: { readonly m: TodayModel }) {
 function Goals({ m }: { readonly m: TodayModel }) {
   const g = m.goals;
   if (!g.rows.length) return null;
+  return (
+    <Section id="goals" title={`Goals for ${g.year}`} count={g.rows.length} hint={`${Math.round(g.pace * 100)}% of the year gone, ${plural(g.daysLeft, 'day', 'days')} left`}>
+      <GoalBars g={g} />
+    </Section>
+  );
+}
+
+/** Each goal as a bar against the year's pace, the ones behind it marked. */
+export function GoalBars({ g }: { readonly g: TodayModel['goals'] }) {
   const pace = Math.round(g.pace * 100);
   return (
-    <Section id="goals" title={`Goals for ${g.year}`} count={g.rows.length} hint={`${pace}% of the year gone, ${plural(g.daysLeft, 'day', 'days')} left`}>
-      <ul className="td-goals">
-        {g.rows.map((r) => (
-          <li key={r.key} className={r.behind ? 'behind' : undefined}>
-            <a href={r.href}>{r.title}</a>
-            <span className="td-gbar" role="img" aria-label={`${Math.round(r.progress * 100)}% done against ${pace}% of the year`}>
-              <i style={{ width: `${Math.round(r.progress * 100)}%` }} />
-              <b style={{ left: `${pace}%` }} />
-            </span>
-            <span className="td-gp">{`${Math.round(r.progress * 100)}%`}</span>
-            {r.behind ? <span className="td-behind">Behind</span> : null}
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <ul className="td-goals">
+      {g.rows.map((r) => (
+        <li key={r.key} className={r.behind ? 'behind' : undefined}>
+          <a href={r.href}>{r.title}</a>
+          <span className="td-gbar" role="img" aria-label={`${Math.round(r.progress * 100)}% done against ${pace}% of the year`}>
+            <i style={{ width: `${Math.round(r.progress * 100)}%` }} />
+            <b style={{ left: `${pace}%` }} />
+          </span>
+          <span className="td-gp">{`${Math.round(r.progress * 100)}%`}</span>
+          {r.behind ? <span className="td-behind">Behind</span> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 

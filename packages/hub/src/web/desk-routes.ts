@@ -149,10 +149,3 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     snoozed: (mine.snoozed ?? []).map((s) => ({ key: s.key, title: s.title, href: `/w/${encodeURIComponent(s.workspace)}/work/${encodeURIComponent(s.key)}`, until: untilText(s.until), auto: !!s.auto })),
   };
 }
-
-export function deskRoutes(): Hono<HubEnv> {
-  const app = new Hono<HubEnv>();
-  // The old My work's lists are the Inbox's and the Floor's now.
-  app.get('/work', (c) => c.redirect('/inbox', 301));
-  return app;
-}

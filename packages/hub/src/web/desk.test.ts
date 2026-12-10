@@ -84,7 +84,7 @@ describe('the Desk', () => {
     const answer = await s.desk('/inbox?tab=answer');
     expect(answer).toMatchObject({ tab: 'needs', lane: 'answer' });
     expect(answer.desk.rows.filter((r) => r.lane === 'answer').map((r) => r.id)).toEqual(['item:ADA-1']);
-    for (const [from, to] of [['/work', '/inbox'], ['/?show=mentions', '/inbox?tab=mentioned']] as const) {
+    for (const [from, to] of [['/work', '/mine'], ['/?show=mentions', '/inbox?tab=mentioned']] as const) {
       const r = await s.t.app.request(from, { headers: s.browser });
       expect(r.status).toBe(301);
       expect(r.headers.get('location')).toBe(to);

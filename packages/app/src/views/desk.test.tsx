@@ -1,6 +1,6 @@
 import { withDom } from '../testing/dom.ts';
 import { dock } from '../frame/dock-store.ts';
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -62,6 +62,12 @@ function wire(answer: unknown = {}, status = 200): { readonly sent: { url: strin
 }
 
 const real = globalThis.fetch;
+// The dock is one store for the process: start each test with it closed on no conversation, whatever a file before this one left.
+beforeEach(() => {
+  dock.show(null);
+  dock.close();
+  dock.takeHanded();
+});
 afterEach(() => {
   globalThis.fetch = real;
   history.replaceState(null, '', '/');

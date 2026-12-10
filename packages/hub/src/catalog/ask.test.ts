@@ -79,7 +79,7 @@ describe('approvals from other systems', () => {
     expect(asked.headers['authorization']).toBe('Bearer ask-123');
     const work = await s.t.app.request('/work', { headers: s.browser });
     expect(work.status).toBe(301);
-    expect(work.headers.get('location')).toBe('/inbox');
+    expect(work.headers.get('location')).toBe('/mine');
   });
 
   test('are never asked for by a page, and the rail counts them beside the Desk rows the hub keeps', async () => {

@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { PERSONA_NAME } from '../sprout/personas.ts';
 import { TODAY_SECTIONS } from './today.ts';
+import { MINE_LENSES } from './mine.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
 /** Today's sections a person placed and hid (prefs/today.ts). */
@@ -52,6 +53,8 @@ export const PREFS = {
   'today.sections': { schema: TodaySectionsSchema, fallback: { order: [], hidden: [] } },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
+  // How My work lays out the reader's work: by when, by whose move, or by program (VAN-5044 point 4).
+  'mine.lens': { schema: z.enum(MINE_LENSES), fallback: 'when' },
   /** Desk and Floor in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */
   'rail.desk': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   'rail.floor': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },

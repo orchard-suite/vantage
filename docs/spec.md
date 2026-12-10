@@ -1069,6 +1069,20 @@ export interface IndexTarget {
   by default; a person may pick the Inbox or a space, which opens when
   they come from outside the hub. A person with nothing yet meets the
   Welcome.
+- My work (`/mine`, VAN-5044) shows what is coming for the person, from
+  now to later. The year's goals sit in one line on top, behind pace
+  counted, that opens to every goal against pace. Under it the person's
+  work in columns, laid out by a lens kept for each person
+  (`mine.lens`): by when (Now: their asks, their agents, and work in
+  flight; This week: freed, stopped, due soon, and ready now; Next: the
+  horizon next; Later: the rest not started), by whose move (theirs,
+  their agents', someone else's, nobody's yet), or by program. Each item
+  shows once. Two or more items in review rise as one cluster with one
+  act that hands them to Sprout as a set. Later shows its pile: how many,
+  what the newest lack (a size, an area, a horizon), where they sit, how
+  long it lasts at the person's pace, and an act that hands Sprout the
+  sorting. On a phone the first column opens and the rest fold. `/work`
+  opens it.
 - The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
@@ -1100,8 +1114,8 @@ export interface IndexTarget {
   proposal, an answer, a reply); and the Floor of their agents at work,
   each card with Steer (a note on the item) and Stop (letting go of the
   claim). Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
-  notices of the week sit under Updates, and `/work` and
-  `/?show=mentions` land on the Inbox. Every card about an item says who
+  notices of the week sit under Updates, and
+  `/?show=mentions` lands on the Inbox. Every card about an item says who
   is on the other end first (an agent's run that works it or waits on the
   answer, an agent that asked and let go or whose session ended, a
   person, or nobody), what each act will cause before it is pressed (the

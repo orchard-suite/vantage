@@ -62,7 +62,8 @@ import { spacePage } from './room-page.ts';
 import { startsProjects } from './create-model.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
-import { deskModel, deskRoutes, inboxAsk } from './desk-routes.ts';
+import { deskModel, inboxAsk } from './desk-routes.ts';
+import { mineRoutes } from './mine-page.ts';
 import { INBOX, type DeskModel } from './desk-model.ts';
 import { todayModel } from './today.ts';
 import { newProject, sendPage, type PageAction } from './app-page.ts';
@@ -254,7 +255,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', fileRoutes(ctx));
   app.route('/', governanceRoutes(ctx));
   app.route('/', homesRoutes(ctx));
-  app.route('/', deskRoutes());
+  app.route('/', mineRoutes(ctx));
 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');
