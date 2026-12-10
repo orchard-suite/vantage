@@ -2,9 +2,10 @@
  * The page of one tracked item (VAN-5017), as item-model.ts lays it out,
  * in one column: what it is part of, its title, the track of its kind's
  * states with the one it stands in, a band with the reader's moves as
- * buttons, its facts on one line, then what the work is and when it is
- * done. Its activity, links, and the rest of its record sit in folds at
- * the foot. The page offers only the moves the gate opens to the reader,
+ * buttons, its facts on one line, then when it should be done, what it
+ * waits on and frees, its Done when, and what the work is. Its activity,
+ * with the agent's runs, its other links, and the rest of its record sit
+ * in folds at the foot. The page offers only the moves the gate opens to the reader,
  * and every button calls the same verbs the API and the agents call; a
  * peek of the Work tab draws the same view.
  */
@@ -25,23 +26,7 @@ import { GoalSection } from './item-goal.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
-
-function PartOf({ p }: { readonly p: NonNullable<ItemModel['partOf']> }) {
-  return (
-    <p className="cs-part">
-      <Icon name="layers" size={14} />
-      <span>Part of</span>
-      {p.above.map((x) => (
-        <span key={x.key}>
-          <KeyChip k={x.key} href={x.url} card={{ title: x.title }} />
-          <Icon name="right" size={12} />
-        </span>
-      ))}
-      <KeyChip k={p.parent.key} href={p.parent.url} card={{ title: p.parent.title }} />
-      <a href={p.parent.url}>{p.parent.title}</a>
-    </p>
-  );
-}
+import { CHAIN, Chain, Forecast, PartOf } from './item-lead.tsx';
 
 /** A move that asks for a note opens its form under the band; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
@@ -235,7 +220,6 @@ function Days({ m }: { readonly m: ItemModel }) {
 function Facts({ m }: { readonly m: ItemModel }) {
   // A forecast is a guess that cannot hold while the item waits on an answer or on work not started (VAN-3147).
   const held = m.agents?.runs?.question ? 'Waits on your answer' : m.waits ? 'Waits on other work' : null;
-  const when = held ? [] : (m.side.when?.tiles ?? []);
   return (
     <div className="it-facts" aria-label="Its facts">
       <OwnerFact m={m} />
@@ -251,11 +235,6 @@ function Facts({ m }: { readonly m: ItemModel }) {
         </span>
       ) : null}
       {held ? <span className="it-held">{held}</span> : null}
-      {when.map((t) => (
-        <span key={t.label}>
-          {t.label} <b>{t.day}</b>
-        </span>
-      ))}
       {m.snooze?.until ? (
         <span>
           {m.snooze.auto ? `Snoozed until ${m.snooze.until}, the day its first part starts` : `Snoozed until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
@@ -368,9 +347,9 @@ function Group({ id, title, rows, open }: { readonly id: string; readonly title:
 }
 
 /** A fold at the foot: its title and count, opened to read. */
-function Fold({ id, title, n, children }: { readonly id: string; readonly title: string; readonly n?: number; readonly children: ReactNode }) {
+function Fold({ id, title, n, open, children }: { readonly id: string; readonly title: string; readonly n?: number; readonly open?: boolean; readonly children: ReactNode }) {
   return (
-    <details className="it-fold" id={id} data-sprout-panel={title}>
+    <details className="it-fold" id={id} data-sprout-panel={title} open={open}>
       <summary>
         <Icon name="chevron" size={12} />
         <b>{title}</b>
@@ -381,7 +360,7 @@ function Fold({ id, title, n, children }: { readonly id: string; readonly title:
   );
 }
 
-/** Everything else it has on record, folded: its people, its plan, where it comes from, who it is delegated to, and what its forecast rests on. */
+/** Everything else it has on record, folded: its people, its plan, where it comes from, and who it is delegated to. */
 function Details({ m }: { readonly m: ItemModel }) {
   const s = m.side;
   return (
@@ -390,17 +369,21 @@ function Details({ m }: { readonly m: ItemModel }) {
       <Group id="g-plan" title="Plan" rows={s.plan} open />
       <Group id="g-src" title="Where it comes from" rows={s.whence} open />
       {s.delegation ? <Delegation d={s.delegation} me={m.me} /> : null}
-      {s.when ? <p className="it-basis" dangerouslySetInnerHTML={{ __html: s.when.basis.html }} /> : null}
     </div>
   );
 }
+
+/** A forecast cannot hold while the item waits on an answer or on work not started (VAN-3147). */
+const held = (m: ItemModel): boolean => !!m.agents?.runs?.question || !!m.waits;
 
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const runs = m.agents?.runs;
   // A question leads the page, above the item (VAN-3147).
   const asking = !!runs?.question;
-  const links = m.links ? m.links.groups.reduce((n, g) => n + g.targets.length, 0) : 0;
+  // What it waits on and frees lead the page; the fold keeps the rest of its links.
+  const rest = m.links ? m.links.groups.filter((g) => !CHAIN.has(g.label)) : [];
+  const links = rest.reduce((n, g) => n + g.targets.length, 0);
   return (
     <div className="case item-case">
       {m.partOf ? <PartOf p={m.partOf} /> : null}
@@ -434,17 +417,18 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
         {m.stale ? <Stale s={m.stale} /> : null}
         {m.waits ? <Waits p={m.waits} /> : null}
+        {m.forecast && !held(m) ? <Forecast f={m.forecast} /> : null}
+        {m.links ? <Chain groups={m.links.groups} /> : null}
         {m.feedback ? (
           <div className="item-quiet">
             <FeedbackOpener itemKey={m.key} />
           </div>
         ) : null}
-        {runs ? <Runs p={runs} /> : null}
         {m.standing ? <Standing s={m.standing} /> : null}
         {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}
+        {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} /> : null}
         {m.body ? <Body b={m.body} /> : null}
         {m.goal ? <GoalSection g={m.goal} /> : null}
-        {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} /> : null}
         {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} /> : null}
         {m.chart ? (
           <p className="item-quiet">
@@ -462,7 +446,9 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         <Files files={m.files} />
       </div>
       <div className="it-folds">
-        <Fold id="activity" title="Activity" n={m.timeline.total}>
+        {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
+        <Fold id="activity" title="Activity" n={m.timeline.total} open={!!runs?.rounds.length}>
+          {runs ? <Runs p={runs} /> : null}
           <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
         </Fold>
         {m.alignment ? (
@@ -470,9 +456,9 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
             <Alignment a={m.alignment} />
           </Fold>
         ) : null}
-        {m.links ? (
+        {m.links && (rest.length || m.links.hidden) ? (
           <Fold id="links" title="Links" n={links}>
-            <Links l={m.links} />
+            <Links l={{ ...m.links, groups: rest }} />
           </Fold>
         ) : null}
         <Fold id="details" title="Details">

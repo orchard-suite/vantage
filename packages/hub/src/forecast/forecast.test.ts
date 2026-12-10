@@ -88,7 +88,7 @@ describe('forecasts in the hub', () => {
     expect(part).toContain(`off the path:\n  ADA-10  ${addDays(today, 4)}  slack 4`);
     expect(await outline(t.ctx, a, parseAddress('PLAN#critical-path'))).toContain('ADA-7 Checkout ready forecast');
     // People see the range on the item's page and as a band on the roadmap's timeline, which ends at the milestone at risk.
-    expect((await itemPage(t, `/w/${ws.slug}/work/ADA-9`, ada.headers)).side.when?.tiles).toContainEqual({ label: 'Almost surely by', day: dayText(addDays(today, 8)) });
+    expect((await itemPage(t, `/w/${ws.slug}/work/ADA-9`, ada.headers)).forecast?.head).toBe(`Almost surely by ${dayText(addDays(today, 8))}`);
     const roadmap = await roadmapOf(t.ctx, a, 'PLAN');
     expect(roadmap.items.find((i) => i.key === 'ADA-9')?.forecast).toEqual({ p50: addDays(today, 8), p85: addDays(today, 8) });
     expect(roadmap.milestone).toMatchObject({ key: 'ADA-7', atRisk: true, path: ['ADA-8', 'ADA-9'] });

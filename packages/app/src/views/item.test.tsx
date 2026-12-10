@@ -47,7 +47,11 @@ describe('an item', () => {
 
   test('wears its chain, its title, the track of its states, its moves as buttons, its facts, and its record in folds', () => {
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: item() }} />);
-    expect([...container.querySelectorAll('.cs-part a.key')].map((a) => a.textContent)).toEqual(['SW-1', 'SW-2']);
+    // The trail names each step by its title, its key on hover.
+    expect([...container.querySelectorAll('.cs-part li a')].map((a) => [a.textContent, a.getAttribute('title')])).toEqual([
+      ['Checkout', 'SW-1'],
+      ['Prices', 'SW-2'],
+    ]);
     expect(container.querySelector('h1.l')?.textContent).toBe('Cache the price list');
     expect(container.querySelector('.psub a.key')?.getAttribute('href')).toBe('/w/shop/work/SW-4');
     expect(container.querySelector('.psub a[href="/w/shop/flow/SW"]')?.textContent).toBe('How Shop work flows');
@@ -71,6 +75,31 @@ describe('an item', () => {
     expect(container.querySelector('.rec-props .role')?.textContent).toBe('Holder');
     expect(container.querySelector('.rec-props .pill.bad')?.textContent).toBe('Overdue');
     expect(container.querySelector('.rec-props code')?.textContent).toBe('ABC-9');
+  });
+
+  test('leads with when it should be done, the work it waits on and frees with their states, and keeps its runs in the activity', () => {
+    const forecast: NonNullable<ItemModel['forecast']> = { head: 'Done when you approve it', sub: 'if sent back, likely Dec 14, almost surely by Dec 18', range: { likely: 0.4, surely: 0.8, likelyText: 'Dec 14', surelyText: 'Dec 18' }, basis: { html: 'From 12 finished items.' }, review: true };
+    const links: NonNullable<ItemModel['links']> = {
+      groups: [
+        { label: 'Waits on', targets: [{ text: 'SW-7', url: '/w/shop/work/SW-7', title: 'Load the prices', state: { text: 'Doing', cls: 'in-progress' } }] },
+        { label: 'Frees', targets: [{ text: 'SW-9', url: '/w/shop/work/SW-9', title: 'Show the prices', state: { text: 'Open', cls: 'not-started' } }] },
+        { label: 'Decided by', targets: [{ text: 'SHOP-2001', url: '/w/shop/decisions/SHOP-2001', title: 'Cache prices' }] },
+      ],
+      hidden: 0,
+    };
+    const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true };
+    const { container } = drawIn(<ItemView view={{ kind: 'item', item: item({ forecast, links, agents: { runs } }) }} />);
+    expect(container.querySelector('.it-fc h2')?.textContent).toBe('Done when you approve it');
+    expect(container.querySelector('.it-fc-sub')?.textContent).toBe('if sent back, likely Dec 14, almost surely by Dec 18');
+    expect(container.querySelector('.it-fc-line')?.getAttribute('aria-label')).toBe('Likely Dec 14, almost surely by Dec 18');
+    expect(container.querySelector('.it-fc-basis')?.textContent).toBe('From 12 finished items.');
+    expect([...container.querySelectorAll('.it-chain li')].map((li) => [li.querySelector('.key')?.textContent, li.querySelector('.st')?.textContent])).toEqual([
+      ['SW-7', 'Doing'],
+      ['SW-9', 'Open'],
+    ]);
+    // The rest of its links stay in their fold; the runs have no card of their own.
+    expect([...container.querySelectorAll('#links .cs-group, #links h3')].some((e) => e.textContent?.includes('Waits on'))).toBe(false);
+    expect(container.querySelector('.cs-card .item-runs, .cs-side .item-runs')).toBeNull();
   });
 
   test('an item standing aside of its track shows its state in the band, and a reader with no move sees who holds it', () => {
@@ -172,13 +201,16 @@ describe("an item's sections", () => {
   test('a writer ticks a criterion with its evidence, or opens a met one again', async () => {
     const sent = wire();
     const { container } = drawWith(item({ criteria: { words: '1 of 2 met', rows: [{ n: 1, text: 'It warms.', met: 'commit abc1234, 2026-12-01' }, { n: 2, text: 'It expires.' }] } }));
-    expect(container.querySelector('#w-criteria .ct')?.textContent).toBe('1 of 2 met');
-    expect([...container.querySelectorAll('.crit-ev')].map((e) => e.textContent)).toEqual(['commit abc1234, 2026-12-01', 'open']);
+    expect(container.querySelector('.crit-h .ct')?.textContent).toBe('1 of 2 met');
+    // One checklist: a meter of lines met, and each met line's proof under its text.
+    expect([...container.querySelectorAll('.crit-meter i')].map((i) => i.hasAttribute('data-met'))).toEqual([true, false]);
+    expect([...container.querySelectorAll('.crit-ev')].map((e) => e.textContent)).toEqual(['commit abc1234, 2026-12-01']);
     fireEvent.click([...container.querySelectorAll('.crit button')].find((b) => b.textContent === 'Open again')!);
     await settle();
     expect(sent[0]).toMatchObject({ url: `${api}/ticks`, body: { criterion: 1, open: true } });
     const tick = container.querySelector('form.work-tick')!;
-    fireEvent.change(tick.querySelector('select')!, { target: { value: 'check' } });
+    expect([...tick.querySelectorAll('select[name=line] option')].map((o) => o.textContent)).toEqual(['2. It expires.']);
+    fireEvent.change(tick.querySelector('select[name=kind]')!, { target: { value: 'check' } });
     fireEvent.change(tick.querySelector('input[name=value]')!, { target: { value: 'ci green' } });
     fireEvent.submit(tick);
     await settle();

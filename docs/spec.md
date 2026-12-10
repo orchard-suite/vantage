@@ -3382,10 +3382,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its state, since when, who owns, holds, and works it; a warning when
   the forecast waits on an item that has not started or is parked; the
   moves open to the reader; where its commits went; when it should be
-  done as two dates and where they come from; the work itself; and then
-  its fields, notes, links, files, and history. Every date and time reads
-  on the hub's clock, and every sentence is worked out from what the hub
-  keeps.
+  done (VAN-5044) as a heading in words, its range on a line from today,
+  and what the range rests on, each item it counts from named by its
+  title; an item in review says it is done when it is approved, and its
+  range is only what happens if it is sent back; the work it waits on
+  and the work it frees, each with its state; its Done when as one
+  checklist with a meter and each met line's proof under it; the work
+  itself; and then its activity (the agent's runs, newest heard first,
+  then its history), links, fields, and files. The trail of what it is
+  part of names each step by its title. Every date and time reads on the
+  hub's clock, and every sentence is worked out from what the hub keeps.
 - **Item notices.** An item event becomes a notification for the people
   the item names for it, stored on the workspace and sent to Dispatch
   addressed to each person (VAN-6001): assigned to you (the owner),

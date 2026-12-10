@@ -45,7 +45,7 @@ describe("an item's place among the others (VAN-5011)", () => {
     const part = await hub.call('vantage_read', { addresses: ['AUTH-4'] });
     expect(part).toMatch(/parents:\n {2}- AUTH-1 Ship the basket https?:\S+\n {2}- AUTH-2 Cache the price list https?:\S+/);
     const waiting = await hub.call('vantage_read', { addresses: ['AUTH-2'] });
-    expect(waiting).toMatch(/blocks:\n {4}- AUTH-3 Draw the basket/);
+    expect(waiting).toMatch(/frees:\n {4}- AUTH-3 Draw the basket/);
     const all = await hub.call('vantage_read', { addresses: ['AUTH-1#parts'] });
     expect(all).toContain('AUTH-1 parts: 2, 0 done');
     const links = await hub.call('vantage_read', { addresses: ['AUTH-3#links'] });
@@ -66,6 +66,9 @@ describe("an item's place among the others (VAN-5011)", () => {
     const outcome = await itemPage(t, `/w/${slug}/work/AUTH-1`, me.headers);
     expect([outcome.parts?.done, outcome.parts?.total]).toEqual([0, 2]);
     expect(outcome.links?.groups.map((g) => g.label)).toContain('Relates to');
+    // The work it waits on and frees names each item's state (VAN-5044).
+    const frees = (await itemPage(t, `/w/${slug}/work/AUTH-2`, me.headers)).links?.groups.find((g) => g.label === 'Frees');
+    expect(frees?.targets.map((x) => [x.text, x.state?.text])).toEqual([['AUTH-3', 'Open']]);
     expect(outcome.plan).toBe(`/w/${slug}/work/AUTH-1/plan`);
     const plan = await pageModel(t, `/w/${slug}/work/AUTH-1/plan`, me.headers, 'plan');
     expect(plan.view.mount.query['query']).toBe('under: AUTH-1');

@@ -28,7 +28,7 @@ const TREE: Related = {
   partsHidden: 1,
   links: [
     { label: 'Waits on', targets: [{ text: 'SHOP-49', url: 'https://hub.example.com/w/shop/work/SHOP-49', title: 'Build the pipeline kit' }] },
-    { label: 'Blocks', targets: [{ text: 'SHOP-60', url: 'https://hub.example.com/w/shop/work/SHOP-60', title: 'Retire the old pipeline' }] },
+    { label: 'Frees', targets: [{ text: 'SHOP-60', url: 'https://hub.example.com/w/shop/work/SHOP-60', title: 'Retire the old pipeline' }] },
     { label: 'Decisions', targets: [{ text: 'SHOP-5004', url: 'https://hub.example.com/w/shop/decisions/SHOP-5004', title: 'One pipeline kit' }] },
   ],
   linksHidden: 0,
@@ -82,15 +82,21 @@ describe('an item page in plain words', () => {
     expect(prop(m, 'Working')).toEqual({ kind: 'agent', who: 'an agent for user@example.com', words: 'an agent for user, until today, 8:40 PM CST' });
   });
 
-  test('work it waits on that has not started is a warning, and the forecast reads as two dates', () => {
+  test('work it waits on that has not started is a warning, and the forecast leads with its two dates and its range', () => {
     setSystemTime(new Date('2026-11-29T18:00:00Z'));
     const m = page(card({ outlook: { p50: '2026-12-02', p85: '2026-12-03', basis: 'Based on how long 82 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the pipeline kit.', class: 'not-started' }] } }));
     expect(m.waits?.html).toBe('<b>Waits on <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a></b><a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a>, Build the pipeline kit, has not started. This work is under way, but it cannot finish before that does.');
-    expect(m.side.when?.tiles).toEqual([
-      { label: 'Likely by', day: 'Wed, Dec 2' },
-      { label: 'Almost surely by', day: 'Thu, Dec 3' },
-    ]);
-    expect(m.side.when?.basis.html).toBe('Based on how long 82 past items took. Counted from when <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a> finishes.');
+    expect([m.forecast?.head, m.forecast?.sub, m.forecast?.review]).toEqual(['Likely Wed, Dec 2', 'almost surely by Thu, Dec 3', false]);
+    expect(m.forecast?.range).toEqual({ likely: 0.6, surely: 0.8, likelyText: 'Wed, Dec 2', surelyText: 'Thu, Dec 3' });
+    expect(m.forecast?.basis.html).toBe('Based on how long 82 past items took. Counted from when <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a> (Build the pipeline kit) finishes.');
+  });
+
+  test('an item in review is done when the reader approves it, and its range is only for a send back', () => {
+    setSystemTime(new Date('2026-11-29T18:00:00Z'));
+    const outlook = { p50: '2026-11-30', p85: '2026-12-02', basis: 'Based on how long 45 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the kit', class: 'in-progress' as const }] };
+    const m = page(card({ state: 'review', stateText: 'In review', outlook }));
+    expect([m.forecast?.head, m.forecast?.sub, m.forecast?.review]).toEqual(['Done when it is approved', 'if sent back, likely tomorrow, almost surely by Wed, Dec 2', true]);
+    expect(m.forecast?.basis.html).toBe('Based on how long 45 past items took.');
   });
 
   test('the timeline names who wrote each entry, tags it, and reads each field change old to new', () => {
@@ -140,8 +146,8 @@ describe('an item page in plain words', () => {
   test('a forecast whose two dates agree says the day once', () => {
     setSystemTime(new Date('2026-11-29T18:00:00Z'));
     const m = page(card({ outlook: { p50: '2026-12-04', p85: '2026-12-04', basis: 'Based on how long 33 past items by user@example.com took.', fromParts: false, waits: [] } }));
-    expect(m.side.when?.tiles).toEqual([{ label: 'Almost surely by', day: 'Fri, Dec 4' }]);
-    expect(m.side.when?.basis.html).toContain('33 past items by user took.');
+    expect([m.forecast?.head, m.forecast?.sub]).toEqual(['Almost surely by Fri, Dec 4', undefined]);
+    expect(m.forecast?.basis.html).toContain('33 past items by user took.');
   });
 
   test('work it waits on that is under way warns of nothing, and the raw forecast line is not repeated', () => {
@@ -183,12 +189,12 @@ describe("an item's place among the others (VAN-5011)", () => {
   });
 
   test('links read by relation in both directions', () => {
-    expect(page(card({ related: TREE }), WS).links?.groups.map((g) => g.label)).toEqual(['Waits on', 'Blocks', 'Decisions']);
+    expect(page(card({ related: TREE }), WS).links?.groups.map((g) => g.label)).toEqual(['Waits on', 'Frees', 'Decisions']);
   });
 
   test('a forecast from its parts links to them and names the part that sets the date', () => {
     const m = page(card({ related: TREE, outlook: { p50: '2026-12-08', p85: '2026-12-10', basis: 'It finishes when its last part does, 1 open part.', fromParts: true, waits: [] } }), WS);
-    expect(m.side.when?.basis.html).toBe('It finishes when its last part does, <a href="#parts">1 open part</a>. <a href="https://hub.example.com/w/ops/work/OPS-7" title="Run the kit in the cluster">OPS-7</a>, Run the kit in the cluster, is the last to finish and sets the date.');
+    expect(m.forecast?.basis.html).toBe('It finishes when its last part does, <a href="#parts">1 open part</a>. <a href="https://hub.example.com/w/ops/work/OPS-7" title="Run the kit in the cluster">OPS-7</a>, Run the kit in the cluster, is the last to finish and sets the date.');
   });
 
   test('an item with parts opens its own plan; one with no parts and no links has neither', () => {
