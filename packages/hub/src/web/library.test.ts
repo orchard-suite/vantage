@@ -59,9 +59,27 @@ describe('the Library', () => {
     expect((await t.app.request('/library')).status).toBe(401);
   });
 
+  test('lists the records decided lately, accepted only, newest first', async () => {
+    expect((await t.json(`/api/v1/workspaces/${mine}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'LIB', name: 'Library decisions' }) })).status).toBe(201);
+    const record = (title: string, decidedOn: string, status: string) =>
+      t.json('/api/v1/registries/LIB/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ title, category: 2, status, decidedOn, updatedOn: decidedOn, context: 'Two lamps.', decision: 'One lamp.', consequences: 'Less light.' }) });
+    expect((await record('Light one lamp', '2026-11-01', 'accepted')).status).toBe(201);
+    expect((await record('Light the dock', '2026-11-05', 'accepted')).status).toBe(201);
+    expect((await record('Paint the lamps', '2026-11-09', 'proposed')).status).toBe(201);
+    const m = await model<'library'>('/library');
+    expect(m.view.records.map((r) => [r.title, r.on, r.space, r.registry])).toEqual([
+      ['Light the dock', '2026-11-05', mine, 'Library decisions'],
+      ['Light one lamp', '2026-11-01', mine, 'Library decisions'],
+    ]);
+    expect(m.view.records[0]!.href).toBe(`/w/${mine}/decisions/LIB-2002`);
+    // A registry in the reader's own space stays theirs.
+    const r = await t.app.request('/library', { headers: { ...other.headers, [PAGE_HEADER]: '1' } });
+    expect(((await r.json()) as { view: ViewOf<'library'> }).view.records).toEqual([]);
+  });
+
   test('reads its filters from the address, and a star from the reader', async () => {
-    const decks = await model<'library'>('/library?kind=deck&layout=list&sort=name&show=starred');
-    expect(decks.view.query).toEqual({ kind: 'deck', show: 'starred', sort: 'name', layout: 'list' });
+    const decks = await model<'library'>('/library?kind=deck&sort=name&show=starred');
+    expect(decks.view.query).toEqual({ kind: 'deck', show: 'starred', sort: 'name' });
     expect(decks.title).toBe('Starred');
     expect(decks.place).toEqual({ kind: 'starred' });
     expect((await model<'library'>('/library?show=shared')).place).toEqual({ kind: 'shared' });
@@ -93,7 +111,7 @@ describe('the Library', () => {
     };
     expect(await go('/?show=all')).toBe('/library');
     expect(await go('/?show=starred')).toBe('/library?show=starred');
-    expect(await go(`/?show=shared&in=${mine}&layout=list`)).toBe(`/library?show=shared&space=${mine}&layout=list`);
+    expect(await go(`/?show=shared&in=${mine}`)).toBe(`/library?show=shared&space=${mine}`);
     expect(await go('/?q=harbor%20lamps')).toBe('/search?q=harbor%20lamps');
     expect(await go(`/w/${mine}?tab=documents`)).toBe(`/library?space=${mine}`);
     expect(await go(`/w/${mine}?folder=f1`)).toBe(`/library?space=${mine}&folder=f1`);
@@ -104,9 +122,9 @@ describe('the Library', () => {
   });
 
   test('keeps its filters in its address', () => {
-    const q = libraryQuery({ kind: 'deck', space: 'harbor', folder: 'f', sort: 'name', layout: 'list', show: 'nope' });
-    expect(q).toEqual({ kind: 'deck', space: 'harbor', folder: 'f', sort: 'name', layout: 'list' });
-    expect(libraryHref(q, { space: undefined })).toBe('/library?kind=deck&sort=name&layout=list');
+    const q = libraryQuery({ kind: 'deck', space: 'harbor', folder: 'f', sort: 'name', show: 'nope' });
+    expect(q).toEqual({ kind: 'deck', space: 'harbor', folder: 'f', sort: 'name' });
+    expect(libraryHref(q, { space: undefined })).toBe('/library?kind=deck&sort=name');
     expect(libraryHref(libraryQuery({}))).toBe('/library');
   });
 });

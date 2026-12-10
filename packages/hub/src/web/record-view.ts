@@ -1,10 +1,11 @@
 /**
- * One record's page as a case file (VAN-5017): the decision sentence large,
- * then why and what follows, with a side column for what it changes in
- * the standard, its relations as key chips, and who rules it. When it
- * waits on the reader, Accept and Decline with a note sit in a bar at the
- * foot of the page. On a phone the side column follows the body. This
- * shapes the page; the app draws it.
+ * One record's page (VAN-5017, VAN-5044): it opens with what it decides in
+ * a sentence, the rule it adds to the standard, and the work it owes with
+ * each item's state; beside that, how it connects (the records it leans on
+ * and the boxes that use it) and who rules it. The text follows, with its
+ * contents beside it. When it waits on the reader, Accept and Decline with
+ * a note sit in a bar at the foot of the page. This shapes the page; the
+ * app draws it.
  */
 import type { KeyLinks } from '@vantage/model';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -13,7 +14,7 @@ import type { RecordItem } from '../decisions/items.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { STATUS_LABEL, type Decision, type DecisionStatus, type DecisionStub } from '../decisions/types.ts';
 import { calendarDay, shortDay } from '../day.ts';
-import { splitDecision } from '../decisions/lead.ts';
+import { plainText, splitDecision } from '../decisions/lead.ts';
 import { named } from './marks.ts';
 import { bodyHtml, keyedHtml, waitingWords, type RulingAs } from './decisions-page.ts';
 import type { Prose } from './desk-stage-model.ts';
@@ -77,7 +78,10 @@ export interface RecordView {
   readonly rulers?: string;
   readonly banner?: RecordBanner;
   readonly ruling?: RecordRuling;
-  readonly lead?: Prose;
+  /** What it decides, in a sentence: the decision's lead, or its opening words when it has none. */
+  readonly lead: Prose;
+  /** What the picture draws: the records it leans on, and the boxes and views that use it. */
+  readonly connects: { readonly leans: readonly RailRow[]; readonly used: readonly RailRow[] };
   readonly context: Prose;
   readonly decision?: Prose;
   readonly consequences: Prose;
@@ -174,6 +178,16 @@ function changesOf(d: Decision, standard: string, work: readonly RailRow[]): Rec
 
 const prose = (html: string): Prose => ({ html });
 
+/** How many characters of a decision with no lead sentence the page opens with. */
+const OPENING = 200;
+/** A decision's opening words, cut at a word, for one with no lead sentence. */
+function opening(decision: string): string {
+  const text = plainText(decision);
+  if (text.length <= OPENING) return text;
+  const cut = text.slice(0, OPENING);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), OPENING / 2))}...`;
+}
+
 /** One record's page; `ruling` says the reader is a person it waits on, and `around` is what the hub keeps beside it. */
 export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks, cited: Backlinks, ruling: RulingAs, around: RecordAround, steps?: RecordSteps): RecordView {
   const { lead, rest } = splitDecision(d.decision);
@@ -183,8 +197,6 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
   const hiddenWork = around.shaken?.hidden ? ` ${around.shaken.hidden} more in places you cannot open.` : '';
   const rails: RailList[] = [
     ...(shaken.length || hiddenWork ? [{ id: 'rl-shake', title: 'Approved work this moves', rows: shaken, extra: `Accepting it puts this work out of date. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}` }] : []),
-    { id: 'rl-on', title: 'Relations', rows: buildsOn(d) },
-    { id: 'rl-gov', title: 'Used in', rows: governs },
     { id: 'rl-by', title: 'Cited by', rows: citedBy(d, cited), ...(cited.hidden ? { extra: `${cited.hidden} more in places you cannot open.` } : {}), none: 'Nothing cites it yet.' },
   ];
   const r = rulingOf(d, ruling);
@@ -201,8 +213,9 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     ...(d.status === 'proposed' && d.waitsOn ? { rulers: `Approvers: ${d.waitsOn.rulers.length ? d.waitsOn.rulers.map(named).join(', ') : 'nobody yet'}, ${d.waitsOn.approvals.length} of ${d.waitsOn.needs}` } : {}),
     ...(b ? { banner: b } : {}),
     ...(r ? { ruling: r } : {}),
-    // The lead heads the body, so the decision's text starts after it: the page says it once.
-    ...(lead ? { lead: prose(keyedHtml(lead, links)) } : {}),
+    // The lead heads the page, so the decision's text starts after it: the page says it once.
+    lead: prose(lead ? keyedHtml(lead, links) : keyedHtml(opening(d.decision), links)),
+    connects: { leans: buildsOn(d), used: governs },
     context: prose(bodyHtml(`${d.id}-c`, d.context, links)),
     ...(rest.trim() || !lead ? { decision: prose(bodyHtml(`${d.id}-d`, lead ? rest : d.decision, links)) } : {}),
     consequences: prose(bodyHtml(`${d.id}-q`, d.consequences, links)),

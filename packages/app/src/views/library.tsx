@@ -1,79 +1,74 @@
 /**
- * The Library (VAN-5017): every document the reader may open, grouped by
- * the space that holds it, as picture cards or rows. The kind, space,
- * owner, and show filters are the address; narrowed to one space it is
- * that space's Docs, with its folders.
+ * The Library (VAN-5017, VAN-5044): one list of what the organization knows
+ * and decided. Shared documents that changed today, the records decided
+ * lately, then the rest, newest first; the reader's own pages sit apart so
+ * they never bury the shared ones. The kind, space, and show filters down
+ * the side are the address; narrowed to one space it is that space's Docs,
+ * with its folders.
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import { FORM_WORD, LIBRARY_FORMS, docUrl, groups, libraryHref, narrowed, plural, type LibraryDoc, type LibraryGroup, type LibraryModel, type LibrarySpace } from '../../../hub/src/web/library-model.ts';
+import { FORM_WORD, LIBRARY_FORMS, docUrl, keptRecords, libraryHref, narrowed, plural, sections, type LibraryDoc, type LibraryModel, type LibraryRecord, type LibrarySpace } from '../../../hub/src/web/library-model.ts';
 import { STANDING_WORDS, bundleHref, type BundleCard } from '../../../hub/src/bundles/cards.ts';
+import { shortDay } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader, SpaceTile } from '../kit/marks.tsx';
-import { DisplayPop, MenuButton, Segmented } from '../kit/controls.tsx';
 import { FORM_ICON } from '../frame/spaces.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { useKeepHere } from '../lib/thing-drag.ts';
-import { DocCard, DocRow } from './doc-card.tsx';
+import { DocRow } from './doc-card.tsx';
 
 type Model = ViewOf<'library'>;
 
-/** One space's documents under its head: its tile, name, where it sits, how many, and the way into it. */
-function Group({ g, m }: { readonly g: LibraryGroup; readonly m: LibraryModel }) {
-  const { act } = useActs();
-  const w = g.space;
-  const folders = w.author ? (m.query.space === w.slug ? (m.folders ?? []) : []) : undefined;
-  const open = `/w/${encodeURIComponent(w.slug)}`;
+/** Each form as the Kind filter names its documents. */
+const FORMS_WORD: Record<(typeof LIBRARY_FORMS)[number], string> = { diagram: 'Diagrams', pages: 'Pages', deck: 'Decks', roadmap: 'Roadmaps', style: 'Styles' };
+
+/** One group of the list: its heading, what it holds in a few words, and its rows. */
+function Group({ id, title, hint, children }: { readonly id: string; readonly title: string; readonly hint: string; readonly children: ReactNode }) {
   return (
-    <section className="lgroup" aria-label={w.name}>
-      <div className="lg-head">
-        <SpaceTile slug={w.slug} name={w.name} />
-        <h2>
-          <a href={open}>{w.name}</a>
-        </h2>
-        {w.path.length ? (
-          <span className="lg-path hide-s">
-            {w.path.map((n, i) => (
-              <span key={i}>
-                {i ? <> <Icon name="right" size={10} /> </> : null}
-                {n}
-              </span>
-            ))}
-          </span>
-        ) : null}
-        <span className="lg-ct">{plural(g.documents.length, 'document')}</span>
-        <span className="sp" />
-        <a className="btn sm" href={open}>
-          Open space
-        </a>
-      </div>
-      {m.query.layout === 'list' ? (
-        <ul className="lrows">
-          {g.documents.map((d) => (
-            <DocRow key={d.id} d={d} folders={folders} restricted={w.restricted} />
-          ))}
-        </ul>
-      ) : (
-        <ul className="lcards">
-          {g.documents.map((d) => (
-            <DocCard key={d.id} d={d} folders={folders} restricted={w.restricted} />
-          ))}
-          {w.author ? (
-            <li className="lc lc-new">
-              <button type="button" onClick={() => act(`create:diagram:${w.slug}`)}>
-                <Icon name="plus" size={16} />
-                <span>
-                  <b>New document</b>
-                  <span>in {w.name}</span>
-                </span>
-              </button>
-            </li>
-          ) : null}
-        </ul>
-      )}
+    <section className="lgrp" aria-labelledby={`lg-${id}`}>
+      <h2 className="lgrp-h" id={`lg-${id}`}>
+        {title} <span>{hint}</span>
+      </h2>
+      {children}
     </section>
+  );
+}
+
+/** Documents as rows, each naming the space that holds it. */
+function Rows({ docs, m }: { readonly docs: readonly LibraryDoc[]; readonly m: LibraryModel }) {
+  const spaces = new Map(m.spaces.map((s) => [s.slug, s]));
+  return (
+    <ul className="lrows">
+      {docs.map((d) => {
+        const w = spaces.get(d.space);
+        const folders = w?.author ? (m.query.space === w.slug ? (m.folders ?? []) : []) : undefined;
+        return <DocRow key={d.id} d={d} spaceName={w?.name ?? d.space} folders={folders} restricted={w?.restricted ?? false} />;
+      })}
+    </ul>
+  );
+}
+
+/** A record decided lately, as a row: its mark, its title, its key and registry, and the day. */
+function RecordRow({ r, today }: { readonly r: LibraryRecord; readonly today: string }) {
+  return (
+    <li className="lr">
+      <a className="lr-main" href={r.href}>
+        <span className="lr-ico lr-rec">
+          <Icon name="record" size={15} />
+        </span>
+        <span className="lr-b">
+          <span className="lr-name">{r.title}</span>
+          <span className="lr-m">
+            <span className="key">{r.ref}</span>
+            <span>{r.registry}</span>
+          </span>
+        </span>
+        <span className="lr-when">{shortDay(r.on, today)}</span>
+      </a>
+    </li>
   );
 }
 
@@ -226,53 +221,53 @@ function FolderBar({ m, w, count }: { readonly m: LibraryModel; readonly w: Libr
   );
 }
 
-/** The filter row: the kinds with their counts, then space, owner, and what to show. */
-function Filters({ m, kept }: { readonly m: LibraryModel; readonly kept: readonly LibraryDoc[] }) {
-  const q = m.query;
-  const count = (f: string): number => kept.filter((d) => d.form === f).length;
-  const holding = new Set(m.documents.map((d) => d.space));
-  const spaces = m.spaces.filter((s) => holding.has(s.slug)).sort((a, b) => a.name.localeCompare(b.name));
-  const owners = [...new Set(m.documents.map((d) => d.owner).filter((o): o is string => Boolean(o)))].sort((a, b) => a.localeCompare(b));
+/** One facet down the side: its label and its choices, each with a count you can press. */
+function Facet({ label, items }: { readonly label: string; readonly items: readonly { readonly label: string; readonly href: string; readonly on: boolean; readonly n?: number }[] }) {
   return (
-    <div className="lfilters">
-      <Segmented
-        label="Type"
-        options={[
-          { label: `All ${kept.length}`, href: libraryHref(q, { kind: undefined }), pressed: !q.kind },
-          ...LIBRARY_FORMS.filter((f) => count(f) || q.kind === f).map((f) => ({ label: `${FORM_WORD[f]} ${count(f)}`, icon: FORM_ICON[f], href: libraryHref(q, { kind: f }), pressed: q.kind === f })),
-        ]}
-      />
-      <span className="sp" />
-      {spaces.length > 1 || q.space ? (
-        <MenuButton
-          label={`Space: ${q.space ? (spaces.find((s) => s.slug === q.space)?.name ?? 'Any') : 'Any'}`}
-          current={`Space: ${q.space ? (spaces.find((s) => s.slug === q.space)?.name ?? 'Any') : 'Any'}`}
-          ariaLabel="Space"
-          align="right"
-          items={[{ label: 'In any space', href: libraryHref(q, { space: undefined }), checked: !q.space }, ...spaces.map((s) => ({ label: s.name, href: libraryHref(q, { space: s.slug }), checked: q.space === s.slug }))]}
-        />
-      ) : null}
-      {owners.length > 1 || q.owner ? (
-        <MenuButton
-          label={`Owner: ${q.owner ?? 'Anyone'}`}
-          current={`Owner: ${q.owner ?? 'Anyone'}`}
-          ariaLabel="Owner"
-          align="right"
-          items={[{ label: 'Owned by anyone', href: libraryHref(q, { owner: undefined }), checked: !q.owner }, ...owners.map((o) => ({ label: o, href: libraryHref(q, { owner: o }), checked: q.owner === o }))]}
-        />
-      ) : null}
-      <MenuButton
-        label="Show"
-        current={`Show: ${q.show === 'starred' ? 'Starred' : q.show === 'shared' ? 'Shared with me' : 'Everything'}`}
-        ariaLabel="Show"
-        align="right"
-        items={[
-          { label: 'Every document', href: libraryHref(q, { show: undefined }), checked: !q.show },
-          { label: 'Starred', href: libraryHref(q, { show: 'starred' }), checked: q.show === 'starred' },
-          { label: 'Shared with me', href: libraryHref(q, { show: 'shared' }), checked: q.show === 'shared' },
-        ]}
-      />
+    <div className="lfacet" role="group" aria-label={label}>
+      <span className="caps">{label}</span>
+      {items.map((i) => (
+        <a key={i.href} href={i.href} {...(i.on ? { 'aria-current': 'page' as const } : {})}>
+          {i.label}
+          {i.n !== undefined ? <span>{i.n}</span> : null}
+        </a>
+      ))}
     </div>
+  );
+}
+
+/** The filters down the side: kind and space with their counts, and what to show. */
+function Facets({ m, kept }: { readonly m: LibraryModel; readonly kept: readonly LibraryDoc[] }) {
+  const q = m.query;
+  const { kind: _kind, ...anyKind } = q;
+  const records = keptRecords({ ...m, query: anyKind });
+  const count = (f: string): number => kept.filter((d) => d.form === f).length;
+  const holding = new Set([...m.documents.map((d) => d.space), ...m.records.map((r) => r.space)]);
+  const spaces = m.spaces.filter((s) => holding.has(s.slug)).sort((a, b) => Number(b.own) - Number(a.own) || a.name.localeCompare(b.name));
+  const inSpace = (slug: string): number => m.documents.filter((d) => d.space === slug).length + m.records.filter((r) => r.space === slug).length;
+  return (
+    <aside className="lfacets" aria-label="Narrow it">
+      <Facet
+        label="Kind"
+        items={[
+          { label: 'Everything', href: libraryHref(q, { kind: undefined }), on: !q.kind, n: kept.length + records.length },
+          ...LIBRARY_FORMS.filter((f) => count(f) || q.kind === f).map((f) => ({ label: FORMS_WORD[f], href: libraryHref(q, { kind: f }), on: q.kind === f, n: count(f) })),
+          ...(records.length || q.kind === 'record' ? [{ label: 'Records', href: libraryHref(q, { kind: 'record' }), on: q.kind === 'record', n: records.length }] : []),
+        ]}
+      />
+      {spaces.length > 1 || q.space ? (
+        <Facet label="Space" items={[{ label: 'Every space', href: libraryHref(q, { space: undefined }), on: !q.space }, ...spaces.map((s) => ({ label: s.own && !s.restricted ? 'Your own' : s.name, href: libraryHref(q, { space: s.slug }), on: q.space === s.slug, n: inSpace(s.slug) }))]} />
+      ) : null}
+      <Facet
+        label="Show"
+        items={[
+          { label: 'Newest first', href: libraryHref(q, { show: undefined, sort: undefined }), on: !q.show && q.sort === 'recent' },
+          { label: 'By name', href: libraryHref(q, { show: undefined, sort: 'name' }), on: !q.show && q.sort === 'name' },
+          { label: 'Starred', href: libraryHref(q, { show: 'starred' }), on: q.show === 'starred' },
+          { label: 'Shared with me', href: libraryHref(q, { show: 'shared' }), on: q.show === 'shared' },
+        ]}
+      />
+    </aside>
   );
 }
 
@@ -280,18 +275,15 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
   const { act } = useActs();
   const q = m.query;
   const kept = narrowed(m);
-  const listed = groups(m, kept);
-  const spaceCount = new Set(m.documents.map((d) => d.space)).size;
-  const here = q.space ? m.spaces.find((s) => s.slug === q.space) : undefined;
-  const writable = here?.author ? here : (m.spaces.find((s) => s.author && s.mine) ?? m.spaces.find((s) => s.author));
+  const s = sections(m, kept);
+  const here = q.space ? m.spaces.find((x) => x.slug === q.space) : undefined;
+  const writable = here?.author ? here : (m.spaces.find((x) => x.author && x.mine) ?? m.spaces.find((x) => x.author));
   const inHere = here ? m.documents.filter((d) => d.space === here.slug).length : 0;
-  const filtered = Boolean(q.kind || q.space || q.owner || q.show || q.folder);
-  const newDoc = writable ? (
-    <button type="button" className="btn sm" onClick={() => act(`create:diagram:${writable.slug}`)}>
-      <Icon name="plus" size={14} />
-      New document
-    </button>
-  ) : null;
+  const filtered = Boolean(q.kind || q.space || q.show || q.folder);
+  const today = m.todayStart.slice(0, 10);
+  const mine = m.spaces.find((x) => x.mine);
+  const ownToday = s.own.filter((d) => d.updatedAt >= m.todayStart).length;
+  const empty = !s.today.length && !s.records.length && !s.earlier.length && !s.own.length;
   const actions = (
     <>
       {here ? (
@@ -306,63 +298,81 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
           Import
         </a>
       ) : null}
-      {newDoc}
-      <DisplayPop>
-        <div className="dp-row">
-          <span className="caps">Sort</span>
-          <Segmented
-            label="Sort"
-            options={[
-              { label: 'Last changed', icon: 'clock', href: libraryHref(q, { sort: 'recent' }), pressed: q.sort === 'recent' },
-              { label: 'Name', icon: 'sort', href: libraryHref(q, { sort: 'name' }), pressed: q.sort === 'name' },
-            ]}
-          />
-        </div>
-        <div className="dp-row">
-          <span className="caps">Layout</span>
-          <Segmented
-            label="Layout"
-            options={[
-              { label: 'Cards', icon: 'grid', href: libraryHref(q, { layout: 'grid' }), pressed: q.layout === 'grid' },
-              { label: 'List', icon: 'list', href: libraryHref(q, { layout: 'list' }), pressed: q.layout === 'list' },
-            ]}
-          />
-        </div>
-      </DisplayPop>
+      {writable ? (
+        <button type="button" className="btn sm" onClick={() => act(`create:diagram:${writable.slug}`)}>
+          <Icon name="plus" size={14} />
+          New document
+        </button>
+      ) : null}
     </>
   );
-  const sub = here
-    ? [`${plural(inHere, 'document')} in ${here.name}`, <a key="all" className="link" href="/library">Every space</a>]
-    : [`${plural(m.documents.length, 'document')} you can see`, spaceCount > 1 ? `in ${plural(spaceCount, 'space')}` : ''];
+  const sub = here ? [`${plural(inHere, 'document')} in ${here.name}`, <a key="all" className="link" href="/library">Every space</a>] : ['What the organization knows and decided, newest first.'];
   return (
     <div className="libpage">
       <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} actions={actions} />
-      <Filters m={m} kept={kept} />
-      {filtered ? null : <StarredStrip m={m} />}
-      {filtered ? null : <BundleStrip cards={m.bundles} />}
-      {here ? <FolderBar m={m} w={here} count={inHere} /> : null}
-      {listed.length ? (
-        listed.map((g) => <Group key={g.space.slug} g={g} m={m} />)
-      ) : !m.documents.length ? (
-        <div className="lempty">
-          <b>No documents yet.</b>
-          <p>Diagrams, pages, decks, and roadmaps show up here. Your agent can make one.</p>
-          {writable ? (
-            <button type="button" className="btn primary" onClick={() => act(`create:diagram:${writable.slug}`)}>
-              <Icon name="plus" size={14} />
-              New document
-            </button>
+      <div className="libgrid">
+        <Facets m={m} kept={kept} />
+        <div className="lib-main">
+          {filtered ? null : <StarredStrip m={m} />}
+          {filtered ? null : <BundleStrip cards={m.bundles} />}
+          {here ? <FolderBar m={m} w={here} count={inHere} /> : null}
+          {s.today.length ? (
+            <Group id="today" title="Today" hint={here ? 'changed today' : 'changed today in spaces you share'}>
+              <Rows docs={s.today} m={m} />
+            </Group>
           ) : null}
+          {s.records.length ? (
+            <Group id="decided" title="Decided lately" hint="records, newest first">
+              <ul className="lrows">
+                {s.records.map((r) => (
+                  <RecordRow key={r.ref} r={r} today={today} />
+                ))}
+              </ul>
+            </Group>
+          ) : null}
+          {s.earlier.length ? (
+            <Group id="earlier" title={q.sort === 'name' ? 'By name' : s.today.length ? 'Earlier' : 'Lately'} hint={q.show === 'starred' ? 'starred' : q.show === 'shared' ? 'shared with you' : here ? `in ${here.name}` : 'in spaces you share'}>
+              <Rows docs={s.earlier} m={m} />
+            </Group>
+          ) : null}
+          {s.own.length ? (
+            <Group id="own" title="Your own" hint="kept apart, so they never bury the shared ones">
+              <details className="lown">
+                <summary>
+                  <b>{s.own.length}</b>
+                  <span>{`${s.own.length === 1 ? 'page' : 'pages'} in your own space${ownToday ? `, ${ownToday} changed today` : ''}`}</span>
+                  {mine ? (
+                    <a className="btn sm" href={libraryHref(q, { space: mine.slug })}>
+                      Open your space
+                    </a>
+                  ) : null}
+                </summary>
+                <Rows docs={s.own} m={m} />
+              </details>
+            </Group>
+          ) : null}
+          {!empty ? null : !m.documents.length && !m.records.length ? (
+            <div className="lempty">
+              <b>No documents yet.</b>
+              <p>Diagrams, pages, decks, roadmaps, and records show up here. Your agent can make one.</p>
+              {writable ? (
+                <button type="button" className="btn primary" onClick={() => act(`create:diagram:${writable.slug}`)}>
+                  <Icon name="plus" size={14} />
+                  New document
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="lempty">
+              <b>{q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches these filters.'}</b>
+              <p>{q.show === 'starred' ? 'Star a document from its row and it stays here, and in Starred in the Spaces panel.' : 'Try another kind or space.'}</p>
+              <a className="btn sm" href="/library">
+                Show everything
+              </a>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="lempty">
-          <b>{q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches these filters.'}</b>
-          <p>{q.show === 'starred' ? 'Star a document from its card and it stays here, and in Starred in the Spaces panel.' : 'Try another kind or space.'}</p>
-          <a className="btn sm" href="/library">
-            Show everything
-          </a>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

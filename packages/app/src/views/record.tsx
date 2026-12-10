@@ -1,10 +1,11 @@
 /**
- * One record's page as a case file (VAN-5017): the decision sentence large,
- * then why and what follows, with a side column for what it changes in
- * the standard, its relations as key chips, and who rules it. When it
- * waits on the reader, Accept and Decline with a note sit in a bar at the
- * foot of the page. J opens the next record in its list and K the one
- * before, never while the reader types.
+ * One record's page (VAN-5017, VAN-5044): what it decides in a sentence,
+ * the rule it adds, and the work it owes with each item's state; beside
+ * that, a small picture of how it connects and who rules it. Then the
+ * text, with its contents beside it. When it waits on the reader, Accept
+ * and Decline with a note sit in a bar at the foot of the page. J opens
+ * the next record in its list and K the one before, never while the
+ * reader types.
  */
 import { Fragment, useEffect } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -17,6 +18,7 @@ import { Binding, Comments, Ruling } from '../kit/record.tsx';
 import { navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
+import { RecordMap } from './record-map.tsx';
 
 type Rec = ViewOf<'record'>;
 
@@ -44,7 +46,18 @@ const Rel = ({ r }: { readonly r: RailRow }) => (
   </div>
 );
 
-function Rail({ l }: { readonly l: RailList }) {
+function Rail({ l, bare = false }: { readonly l: RailList; readonly bare?: boolean }) {
+  if (bare)
+    return l.rows.length || l.extra ? (
+      <div className="rc-cited">
+        {l.rows.map((r) => (
+          <Rel key={r.href + r.key} r={r} />
+        ))}
+        {l.extra ? <p className="rl-hidden">{l.extra}</p> : null}
+      </div>
+    ) : (
+      <p className="rl-none">{l.none ?? 'Nothing cites it yet.'}</p>
+    );
   if (!l.rows.length && !l.extra)
     return l.none ? (
       <section className="cs-card">
@@ -155,41 +168,66 @@ function Banner({ m }: { readonly m: Rec }) {
   );
 }
 
-function Changes({ c }: { readonly c: NonNullable<Rec['changes']> }) {
+/** What it decides: the sentence, the rule it adds to the standard, the work it owes with each item's state, and the work accepting it moves. */
+function Says({ m }: { readonly m: Rec }) {
+  const c = m.changes;
+  const shaken = m.rails.find((l) => l.id === 'rl-shake');
   return (
-    <section className="cs-card" aria-labelledby="rl-ch">
-      <h2 id="rl-ch">{c.title}</h2>
-      {c.said ? (
-        <p>
-          {c.standard ? (
-            <>
-              {c.said} <a href={c.standard}>the standard</a>.
-            </>
-          ) : (
-            c.said
-          )}
-        </p>
-      ) : null}
-      {c.line ? (
-        <>
-          <div className={`cs-line${c.line.add ? ' add' : ''}`}>
+    <div className="rc-says">
+      <span className="caps">What it decides</span>
+      <ProseBlock p={m.lead} className="rc-lead cs-lead" />
+      {c?.line ? (
+        <div className={`rc-rule${c.line.add ? ' add' : ''}`}>
+          <span className="caps">
+            {c.said && c.standard ? (
+              <>
+                {c.said} <a href={c.standard}>the standard</a>
+              </>
+            ) : (
+              (c.said ?? 'Its rule')
+            )}
             <Binding word={c.line.binding} />
-            <span>{c.line.text}</span>
-          </div>
-          <p className="cs-binds">{c.line.binds}</p>
-          {c.line.reach ? <p className="cs-binds">{c.line.reach}</p> : null}
-        </>
+          </span>
+          <p>{c.line.text}</p>
+          <small>
+            {c.line.binds}
+            {c.line.reach ? ` ${c.line.reach}` : ''}
+          </small>
+        </div>
       ) : null}
-      {c.work.length ? (
-        <>
-          <h3>Work it led to</h3>
-          {c.work.map((r) => (
-            <Rel key={r.href} r={r} />
-          ))}
-        </>
+      {c?.work.length ? (
+        <div className="rc-owes">
+          <span className="caps">{m.status === 'proposed' ? 'The work it would owe' : 'The work it owes'}</span>
+          <ol>
+            {c.work.map((r) => (
+              <li key={r.href}>
+                <a href={r.href}>
+                  <Mark r={r} />
+                  <span className="key">{r.key}</span>
+                  <span className="rc-wt">{r.title}</span>
+                  {r.note ? <span className="rc-st">{r.note}</span> : null}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : null}
-    </section>
+      {shaken ? <Rail l={shaken} /> : null}
+    </div>
   );
+}
+
+/** The sections of the text, as the contents beside it name them. */
+function sectionsOf(m: Rec): { readonly id: string; readonly title: string }[] {
+  return [
+    { id: 'rc-context', title: 'Context' },
+    ...(m.decision ? [{ id: 'rc-decision', title: 'Decision' }] : []),
+    { id: 'rc-consequences', title: 'Consequences' },
+    ...(m.alternatives.length ? [{ id: 'rc-alternatives', title: 'Alternatives' }] : []),
+    { id: 'rc-cited', title: 'Cited by' },
+    { id: 'rc-history', title: 'History' },
+    { id: 'comments', title: 'Comments' },
+  ];
 }
 
 export function RecordView({ view: m }: { readonly view: Rec }) {
@@ -207,6 +245,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
     return () => document.removeEventListener('keydown', press);
   }, [steps]);
   const r = m.ruling;
+  const cited = m.rails.find((l) => l.id === 'rl-by');
   return (
     <>
       {steps ? (
@@ -220,37 +259,64 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
       <div className={`case rec-case${r ? ' has-acts' : ''}`}>
         <PageHeader tile={{ form: 'record', seal: m.status }} title={m.title} sub={[<KeyChip key="k" k={m.ref} href={m.href} />, <span key="p" className={`pill${m.pill.tone ? ` ${m.pill.tone}` : ''}`}>{m.pill.text}</span>, m.category, m.day, m.rulers]} />
         <Banner m={m} />
-        <div className="cs-body">
-          <div className="cs-main">
-            <article className="dec-body rec-body cs-paper">
-              {m.lead ? <ProseBlock p={m.lead} className="rec-lead cs-lead" /> : null}
+        <div className="rc-sum">
+          <Says m={m} />
+          <div className="rc-conn">
+            <span className="caps">How it connects</span>
+            <RecordMap me={m.ref} leans={m.connects.leans} used={m.connects.used} />
+            <dl className="rec-props" aria-label="Who approves">
+              {m.props.map(([label, v]) => (
+                <Fragment key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <Prop v={v} />
+                  </dd>
+                </Fragment>
+              ))}
+            </dl>
+          </div>
+        </div>
+        <div className="rc-body">
+          <nav className="rc-toc" aria-label="Contents">
+            {sectionsOf(m).map((x) => (
+              <a key={x.id} href={`#${x.id}`}>
+                {x.title}
+              </a>
+            ))}
+          </nav>
+          <article className="dec-body rec-body rc-text">
+            <section id="rc-context">
               <h2>Context</h2>
               <ProseBlock p={m.context} className="cs-prose" />
-              {m.decision ? (
-                <>
-                  <h2>Decision</h2>
-                  <ProseBlock p={m.decision} className="cs-prose" />
-                </>
-              ) : null}
+            </section>
+            {m.decision ? (
+              <section id="rc-decision">
+                <h2>Decision</h2>
+                <ProseBlock p={m.decision} className="cs-prose" />
+              </section>
+            ) : null}
+            <section id="rc-consequences">
               <h2>Consequences</h2>
               <ProseBlock p={m.consequences} className="cs-prose" />
-              {m.alternatives.length ? (
-                <details className="cs-alts">
-                  <summary>
-                    <Icon name="chevron" size={12} />
-                    <b>Alternatives considered</b>
-                    <span>{m.alternatives.length} rejected</span>
-                  </summary>
-                  {m.alternatives.map((a, i) => (
-                    <div key={i} className="dec-alt">
-                      <h3>{a.option}</h3>
-                      <ProseBlock p={a.body} className="cs-prose" />
-                    </div>
-                  ))}
-                </details>
-              ) : null}
-            </article>
-            <section className="rec-around">
+            </section>
+            {m.alternatives.length ? (
+              <section id="rc-alternatives">
+                <h2>
+                  Alternatives <span>{m.alternatives.length} rejected</span>
+                </h2>
+                {m.alternatives.map((a, i) => (
+                  <div key={i} className="dec-alt">
+                    <h3>{a.option}</h3>
+                    <ProseBlock p={a.body} className="cs-prose" />
+                  </div>
+                ))}
+              </section>
+            ) : null}
+            <section id="rc-cited">
+              <h2>Cited by</h2>
+              {cited ? <Rail l={cited} bare /> : <p className="rl-none">Nothing cites it yet.</p>}
+            </section>
+            <section id="rc-history" className="rec-around">
               <h2>History</h2>
               {m.history.length ? (
                 <details className="dec-history" open={m.history.length <= 5} data-sprout-panel="History">
@@ -268,28 +334,11 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
               ) : (
                 <p className="none">No revisions kept.</p>
               )}
+            </section>
+            <section className="rec-around">
               <Comments m={m.comments} />
             </section>
-          </div>
-          <aside className="cs-side" aria-label="About this record">
-            {m.changes ? <Changes c={m.changes} /> : null}
-            {m.rails.map((l) => (
-              <Rail key={l.id} l={l} />
-            ))}
-            <section className="cs-card" aria-label="Who approves">
-              <h2>Who approves</h2>
-              <dl className="rec-props">
-                {m.props.map(([label, v]) => (
-                  <Fragment key={label}>
-                    <dt>{label}</dt>
-                    <dd>
-                      <Prop v={v} />
-                    </dd>
-                  </Fragment>
-                ))}
-              </dl>
-            </section>
-          </aside>
+          </article>
         </div>
         {r ? (
           <div className="work-actions dec-rule cs-acts" aria-label={`Rule on ${m.ref}`}>

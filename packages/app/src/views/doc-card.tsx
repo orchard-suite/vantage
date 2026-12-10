@@ -1,5 +1,5 @@
 /**
- * A document in a list (VAN-5017): its card or its row, its state pill, its
+ * A document in a list (VAN-5017, VAN-5044): its row, its state pill, its
  * star, and its menu (an open copy out of a restricted area, a move to a
  * folder, and a delete that asks once more). Every change goes through the
  * API and then reads the page again.
@@ -8,7 +8,6 @@ import { useRef, useState } from 'react';
 import { clockOf, updatedLabel } from '../../../hub/src/day.ts';
 import { docUrl, type LibraryDoc, type LibraryFolder } from '../../../hub/src/web/library-model.ts';
 import { Icon } from '../kit/icon.tsx';
-import { PersonFace } from '../kit/marks.tsx';
 import { useDismiss } from '../kit/controls.tsx';
 import { FORM_ICON } from '../frame/spaces.tsx';
 import { send } from '../lib/api.ts';
@@ -177,64 +176,23 @@ export function MoreMenu({ d, folders, restricted }: { readonly d: LibraryDoc; r
 
 const firstName = (who: string): string => nameOf(who).split(/\s+/)[0]!;
 
-/** A document as a picture card. */
-export function DocCard({ d, folders, restricted }: { readonly d: LibraryDoc; readonly folders: readonly LibraryFolder[] | undefined; readonly restricted: boolean }) {
-  const url = docUrl(d.space, d.slug);
-  return (
-    <li className="lc">
-      <a className="cover" href={url} aria-label={`Open ${d.name}`} />
-      <div className={`lc-thumb${d.thumb ? '' : ' none'}`}>
-        {d.thumb ? (
-          <img src={`${url}/thumb.svg`} alt="" loading="lazy" decoding="async" />
-        ) : (
-          <span className="lc-mark">
-            <Icon name={FORM_ICON[d.form]} size={28} />
-          </span>
-        )}
-        <StatusPill d={d} />
-      </div>
-      <div className="lc-body">
-        <span className="lc-name">
-          <Icon name={FORM_ICON[d.form]} size={14} />
-          <span title={d.name}>{d.name}</span>
-        </span>
-        <span className="lc-path">
-          {d.space}/{d.slug}
-        </span>
-        <span className="lc-foot">
-          {d.who ? (
-            <>
-              <PersonFace who={d.who} size="sm" />
-              <span className="nm">{firstName(d.who)}</span>
-            </>
-          ) : null}
-          <When at={d.updatedAt} />
-          {d.held ? <span className="hide-s">{d.held}</span> : null}
-        </span>
-      </div>
-      <div className="lc-acts">
-        <MoreMenu d={d} folders={folders} restricted={restricted} />
-        <StarButton d={d} />
-      </div>
-    </li>
-  );
-}
-
-/** A document as a row. */
-export function DocRow({ d, folders, restricted }: { readonly d: LibraryDoc; readonly folders: readonly LibraryFolder[] | undefined; readonly restricted: boolean }) {
+/** A document as a row of the Library's list: its form, its name, where it is, what it holds, who changed it last, and when. */
+export function DocRow({ d, spaceName, folders, restricted }: { readonly d: LibraryDoc; readonly spaceName: string; readonly folders: readonly LibraryFolder[] | undefined; readonly restricted: boolean }) {
   return (
     <li className="lr">
       <a className="lr-main" href={docUrl(d.space, d.slug)}>
         <span className="lr-ico">
-          <Icon name={FORM_ICON[d.form]} size={14} />
+          <Icon name={FORM_ICON[d.form]} size={15} />
         </span>
-        <span className="lr-name">{d.name}</span>
-        <span className="lr-path hide-s">
-          {d.space}/{d.slug}
+        <span className="lr-b">
+          <span className="lr-name">{d.name}</span>
+          <span className="lr-m">
+            <span>{spaceName}</span>
+            {d.held ? <span>{d.held}</span> : null}
+            {d.who ? <span>by {firstName(d.who)}</span> : null}
+          </span>
         </span>
-        <span className="lr-held hide-s">{d.held}</span>
         <StatusPill d={d} />
-        <span className="lr-who hide-s">{d.who ? <PersonFace who={d.who} size="sm" /> : null}</span>
         <span className="lr-when">
           <When at={d.updatedAt} />
         </span>

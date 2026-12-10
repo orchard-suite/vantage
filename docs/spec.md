@@ -935,9 +935,14 @@ export interface IndexTarget {
   kind with its count, narrowed to a space on request; documents and
   records match by name and by their text, with the passage under the
   title. It replaced the home page's `/?q=`, which is sent there.
-- The Library (`/library`) holds every document the person may open,
-  grouped by the space that holds it, as picture cards or rows, narrowed
-  by kind, space, owner, starred, and shared with them. It replaced All
+- The Library (`/library`) is one list of every document the person may
+  open and the records decided lately: shared documents that changed
+  today, then the records accepted lately (newest decision first), then
+  the rest, newest first or by name. The person's own pages sit apart in
+  one folded line, so they never bury the shared ones. Filters down the
+  side, each with its count, narrow it by kind (a form of document, or
+  Records), by space, and to starred or shared with them; on a phone they
+  are rows of chips. It replaced All
   documents, Starred, and Shared with you (`/?show=all|starred|shared`)
   and each space's Documents tab (`/w/:space?tab=documents`); each old
   address is sent there. Narrowed to a space it is that space's Docs:
@@ -1193,10 +1198,14 @@ export interface IndexTarget {
   by line), and one exception is
   `/w/<slug>/standard/exceptions/<n>`, which its steward renews or ends.
   An old `?tab=decisions` link leads to the records. Items and records
-  read as case files: a record leads with its decision sentence, with a
-  side column for what it changes in the standard, its relations as key
-  chips, and who rules it, and Accept or Decline with a note in a bar at
-  its foot when it waits on the reader; an item is one column: its
+  read as case files: a record opens with what it decides in a sentence,
+  the rule it adds to the standard, and the work it owes with each
+  item's state; beside that, a small picture of the records it leans on
+  and the boxes and views that use it (a list on a phone), and who rules
+  it; then its text with contents beside it that name every section
+  (context, decision, consequences, alternatives, cited by, history, and
+  comments), and Accept or Decline with a note in a bar at its foot when
+  it waits on the reader; an item is one column: its
   title, a track of its kind's states that lead to done with the ones it
   passed filled and the one it stands in ringed (an item parked aside of
   them shows its state instead), a band that says whose move it is with

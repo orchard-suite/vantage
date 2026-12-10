@@ -19,38 +19,46 @@ const view = (q: Record<string, string> = {}, o: Partial<ViewOf<'library'>> = {}
   documents: [doc('map', { name: 'Harbor map', thumb: true, held: '3 views', who: 'Ada Lovelace', starred: true }), doc('talk', { name: 'Talk', form: 'deck', held: '1 slide', rendered: false }), doc('dock', { name: 'Dock', space: 'harbor', deletable: false, sources: ['git', 'azure'] })],
   starredSpaces: ['harbor'],
   bundles: [{ slug: 'onboarding', name: 'Onboarding', line: 'Start here', standing: 'reader', public: true }],
+  records: [{ ref: 'HAR-0001', title: 'Use one queue', space: 'harbor', registry: 'decisions', on: '2026-11-02', href: '/w/harbor/decisions/HAR-0001' }],
+  todayStart: new Date(Date.now() - 3_600_000).toISOString(),
   ...o,
 });
 
 describe('the Library page', () => {
-  test('groups the documents by space, your own first, as cards with their state', () => {
+  test('lists shared work changed today, then records decided lately, with your own pages apart', () => {
     const screen = drawIn(<LibraryView view={view()} />);
     const { container } = screen;
-    expect([...container.querySelectorAll('.lgroup')].map((g) => g.getAttribute('aria-label'))).toEqual(['Your space', 'Harbor']);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/w/me/map/thumb.svg');
+    expect([...container.querySelectorAll('.lgrp-h')].map((h) => h.firstChild?.textContent?.trim())).toEqual(['Today', 'Decided lately', 'Your own']);
+    expect(container.querySelector('#lg-today')?.closest('section')?.querySelector('.lr-name')?.textContent).toBe('Dock');
+    expect(screen.getByRole('link', { name: /Use one queue/ }).getAttribute('href')).toBe('/w/harbor/decisions/HAR-0001');
     expect(screen.getByText('Rendering')).toBeTruthy();
     expect(screen.getByText('Live from git +1')).toBeTruthy();
-    expect(screen.getByText('Acme')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'All 3' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Deck 1' }).getAttribute('href')).toBe('/library?kind=deck');
+    expect(screen.getByText('by Ada')).toBeTruthy();
+    // The reader's own pages fold into one line, so the shared ones lead.
+    expect(container.querySelector('details.lown summary b')?.textContent).toBe('2');
+    expect(screen.getByRole('link', { name: 'Open your space' }).getAttribute('href')).toBe('/library?space=me');
+    // The filters down the side carry their counts.
+    expect(screen.getByRole('link', { name: 'Everything 4' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Decks 1' }).getAttribute('href')).toBe('/library?kind=deck');
+    expect(screen.getByRole('link', { name: 'Records 1' }).getAttribute('href')).toBe('/library?kind=record');
+    expect(screen.getByRole('link', { name: 'Harbor 2' }).getAttribute('href')).toBe('/library?space=harbor');
     // Starred and the bundles sit above an unfiltered Library.
     expect(container.querySelector('.lstar-row a[href="/w/harbor"]')).toBeTruthy();
     expect(screen.getByText('You may read it, public: Start here')).toBeTruthy();
-    // The reader's own space takes a new document; a space they only read does not.
-    expect(container.querySelectorAll('.lc-new')).toHaveLength(1);
   });
 
-  test('lists rows, and a filtered page drops the strips', () => {
-    const { container } = drawIn(<LibraryView view={view({ layout: 'list', kind: 'diagram' })} />);
-    expect(container.querySelectorAll('li.lr')).toHaveLength(2);
+  test('a kind keeps its own, and a filtered page drops the strips', () => {
+    const { container } = drawIn(<LibraryView view={view({ kind: 'diagram' })} />);
+    expect([...container.querySelectorAll('.lr-name')].map((n) => n.textContent)).toEqual(['Dock', 'Harbor map']);
     expect(container.querySelector('.lstar')).toBeNull();
-    expect(container.querySelector('.lc-new')).toBeNull();
+    const recs = drawIn(<LibraryView view={view({ kind: 'record' })} />).container;
+    expect([...recs.querySelectorAll('.lr-name')].map((n) => n.textContent)).toEqual(['Use one queue']);
   });
 
   test('says why nothing shows', () => {
     expect(drawIn(<LibraryView view={view({ show: 'starred', space: 'harbor' })} />).getByText('No starred documents here.')).toBeTruthy();
-    expect(drawIn(<LibraryView view={view({ owner: 'nobody' })} />).getByText('Nothing matches these filters.')).toBeTruthy();
-    expect(drawIn(<LibraryView view={view({}, { documents: [] })} />).getByText('No documents yet.')).toBeTruthy();
+    expect(drawIn(<LibraryView view={view({ kind: 'style' })} />).getByText('Nothing matches these filters.')).toBeTruthy();
+    expect(drawIn(<LibraryView view={view({}, { documents: [], records: [] })} />).getByText('No documents yet.')).toBeTruthy();
   });
 
   test('narrowed to a space it is that space\'s Docs, with its folders, export, and import', () => {
@@ -76,7 +84,7 @@ describe('the Library page', () => {
     expect(asked).toEqual(['create:diagram:me']);
   });
 
-  test('a card\'s menu moves to a folder and asks once more before a delete', () => {
+  test('a row\'s menu moves to a folder and asks once more before a delete', () => {
     const screen = drawIn(<LibraryView view={view({ space: 'me' }, { folders: [{ id: 'f1', name: 'Networks', count: 0, tree: ['f1'] }] })} />);
     fireEvent.click(screen.getByLabelText('More for Harbor map'));
     expect(screen.getByRole('menuitem', { name: 'Networks' })).toBeTruthy();
