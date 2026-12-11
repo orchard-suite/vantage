@@ -9,6 +9,7 @@
  * page in the browser draws it.
  */
 import type { DeskRow } from '../desk/queue.ts';
+import { byWeight } from '../desk/order.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { TodaySection } from '../prefs/today.ts';
 import type { StageView } from './desk-stage-model.ts';
@@ -93,12 +94,12 @@ export interface TodayModel {
   readonly shipped: readonly TodayShipped[];
 }
 
-/** The asks, heaviest first: what each frees, then its lane's order. */
+/** The asks in the Inbox's own order (VAN-5024): an approval another system waits on first, then what each frees, then its lane's order. */
 export function rankAsks(rows: readonly DeskRow[]): DeskRow[] {
   return rows
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => r.lane !== 'check')
-    .sort((a, b) => b.r.weight.score - a.r.weight.score || a.i - b.i)
+    .sort((a, b) => byWeight(a.r, b.r) || a.i - b.i)
     .map(({ r }) => r);
 }
 

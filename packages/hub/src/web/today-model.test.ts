@@ -20,6 +20,12 @@ describe('Today', () => {
     expect(rankAsks([row('a', 1), row('b', 5), row('c', 5), row('d', 9, 'check')]).map((r) => r.id)).toEqual(['b', 'c', 'a']);
   });
 
+  test('puts an approval another system waits on, and a held gate, above heavier asks, as the Inbox does', () => {
+    const approval: DeskRow = { ...row('orrery', 0, 'approve'), form: 'approval' };
+    const gate: DeskRow = { ...row('gate', 0, 'approve'), form: 'gate' };
+    expect(rankAsks([row('a', 9), approval, row('b', 5), gate]).map((r) => r.id)).toEqual(['orrery', 'gate', 'a', 'b']);
+  });
+
   test("builds Sprout's questions from the page's own numbers, the most pressing first", () => {
     const quiet = { counts: { asks: 0, upkeep: 0, shipped: 0, behind: 0 }, programs: [], agents: { runs: [], stopped: 0 }, upkeep: [] };
     expect(questionsOf(quiet)).toEqual(['What should I work on today?']);

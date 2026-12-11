@@ -25,6 +25,7 @@ import type { Approval } from '../catalog/ask.ts';
 import { plainText } from '../decisions/lead.ts';
 import { gateId, GATES_HREF, type Gate } from './gates.ts';
 import { NO_WEIGHT, type Weight } from './weight.ts';
+import { byAge, byWeight } from './order.ts';
 import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 import { staleReference } from '../insights/detectors/stale-reference.ts';
 
@@ -196,22 +197,6 @@ function checkRow(r: Row, form: 'orphan' | 'unproven' | 'freed' | 'stopped' | 'd
     due: { what: r.due?.overdue ? 'overdue' : 'due soon', where: `${where}, due ${r.due?.date ?? ''}`.trim() },
   }[form];
   return { id: `check:${r.key}`, lane: 'check', form, key: r.key, keyHref: itemHref(r), title: r.title, what: words.what, who: itemAsker(r), where: words.where, space: where, at: r.updated, href: itemHref(r) };
-}
-
-/** Newest first; a day without a time reads as its start. */
-const byAge = (a: Pick<DeskRow, 'at'>, b: Pick<DeskRow, 'at'>): number => Date.parse(b.at) - Date.parse(a.at);
-
-/** The day a row's nearest milestone is due, or one after every day when it has none. */
-const dueDay = (r: DeskRow): string => r.weight.milestone?.date ?? '9999-12-31';
-
-/**
- * The order inside a lane (VAN-5024): an approval another system waits on,
- * and a connector or publication held at the gate, first, then the row that moves the most work, then the nearest
- * milestone, then the one that has waited longest.
- */
-export function byWeight(a: DeskRow, b: DeskRow): number {
-  const elsewhere = (r: DeskRow): number => (r.form === 'approval' || r.form === 'gate' ? 0 : 1);
-  return elsewhere(a) - elsewhere(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
