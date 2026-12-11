@@ -4,8 +4,9 @@
  * this telling me?" without moving anything. The hub writes the card's
  * facts as an `about` event: the thing and its link, who is on the other
  * end, the question and the last note, and what each answer would cause.
- * Sprout reads it once, before the person's first words. Opening it moves
- * nothing and wakes nothing.
+ * Sprout reads it once, before its first turn. Opening it moves nothing
+ * and wakes nothing. It carries facts only, never what to do with them
+ * (VAN-5042 point 14): what the hub refuses Sprout, the gate refuses.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -13,8 +14,10 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { findItem } from '../tracking/access.ts';
 import { people } from '../tracking/read.ts';
-import { stateOf } from '../tracking/kinds.ts';
-import { membersOf, openMoves } from '../tracking/gate.ts';
+import { stateOf, type KindDef } from '../tracking/kinds.ts';
+import { membersOf, openMoves, type Caller, type Members } from '../tracking/gate.ts';
+import type { ItemState } from '../tracking/state.ts';
+import { SPROUT_AGENT } from './principal.ts';
 import { workspaceSlug } from '../text/links.ts';
 import { lastNoteOf, questionOf } from '../desk/stage.ts';
 import { otherEndOf, outcomeOf } from '../desk/other-end.ts';
@@ -24,23 +27,32 @@ import { listed, planOfItem, stepJob, type PlanReady, type StepJob } from '../tr
 import type { About, AboutRef } from './contract.ts';
 import { runHref } from '../floor/words.ts';
 
-/** What Sprout is told to do with a card it was opened from. */
-const HOW =
-  'The person opened this conversation from the card above, to ask about it. Opening it moved nothing and woke nothing. Explain what the card asks and what each answer would cause, in plain words. When they tell you their answer, or a change, make that call as them with the hub tools and say what it caused. Never accept a record, approve a proposal, or rule on anything for them: those stay acts on the Desk.';
+/** The hub's own message that starts Sprout's first turn on a step: the person wrote nothing. */
+export const STEP_OPENED = "The person pressed the step's button.";
 
-/** What Sprout is told to do with the step it was opened on (VAN-5043): the step's work, ended by its move on the person's yes. */
-function stepHow(key: string, job: StepJob, plan: PlanReady | undefined): string[] {
+/** What opening a conversation from a card did: nothing beyond the conversation itself. */
+const OPENED = 'The person opened this conversation from the card above. Opening it moved nothing and woke nothing.';
+
+/** The facts of the step a conversation was opened on (VAN-5043): its job, its plan, the move that ends it, and whether an agent may make that move here. */
+function stepFacts(key: string, job: StepJob, plan: PlanReady | undefined, agentMay: boolean): string[] {
   const ends = job.ends;
   return [
     '',
     `## The step: ${job.step}`,
     ...(job.asks ? [job.asks] : []),
     ...(plan ? [plan.ready ? 'Its plan is ready: it has all the move into Ready needs.' : `Its plan is not ready: it needs ${listed(plan.missing)}.`] : []),
-    ...(job.guide ? [`How the step is done: read ${job.guide} with vantage_read.`] : []),
-    ...(ends ? [`The move that ends it: ${ends.label}, to ${ends.text} (${ends.to}).`] : []),
+    ...(ends ? [`The move that ends it: ${ends.label}, to ${ends.text} (${ends.to}). ${agentMay ? 'At this step\'s level an agent may make it, as the person.' : 'At this step\'s level only a person makes it: the hub refuses it to an agent.'}`] : []),
+    ...(job.instructions ? ['', '## How this program does the step', job.instructions] : job.guide ? [`The guide's topic on how the step is done: ${job.guide}.`] : []),
     '',
-    `The person pressed ${job.button} on ${key} to do this step's work with you. Opening it moved nothing and woke nothing. Help them do the step: write what it lacks into the item as them with the hub tools, one change at a time, and say what each change did.${ends ? ` When the step's work is done, ask them in one line whether to ${ends.label} it; on their yes, make that move as them and say what it caused.` : ''} Never make the move before they say yes, and never accept a record, approve a proposal, or rule on anything else for them.`,
+    `The person pressed ${job.button} on ${key}. Opening it moved nothing and woke nothing else.`,
   ];
+}
+
+/** Whether Sprout, acting for this caller, may make the move that ends the step: the gate's own answer at the step's level (VAN-3135). */
+function sproutMay(job: StepJob, def: KindDef, item: ItemState, caller: Caller, members: Members): boolean {
+  if (!job.ends) return false;
+  const to = job.ends.to;
+  return openMoves(def, item, { ...caller, agent: true, agentId: SPROUT_AGENT.id }, members).some((m) => m.to === to);
 }
 
 /** A card's item as Sprout reads it; on a step, with that step's work. */
@@ -53,7 +65,8 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   const q = waits ? await questionOf(ctx, p, f) : null;
   const end = await otherEndOf(ctx, f, q?.by ?? null, (ids) => people(ctx, ids));
   const note = await lastNoteOf(ctx, f);
-  const moves = openMoves(def, s, f.caller, await membersOf(ctx.dbRead, p.orgId, def));
+  const members = await membersOf(ctx.dbRead, p.orgId, def);
+  const moves = openMoves(def, s, f.caller, members);
   const answer = waits ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : null;
   const job = step ? stepJob(def, s.state) : undefined;
   const lines = [
@@ -63,16 +76,15 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     `Who is on the other end: ${end.line}`,
     ...(q ? ['', `## The question it asks: ${q.card.header}${q.card.multi ? ', several picks' : ''}`, ...(q.card.why ? [`Why now: ${q.card.why}`] : []), q.card.text, ...q.card.choices.map((c, i) => `${i + 1}. ${c.label}${c.pick ? ` (the asker's pick${c.because ? `, because ${c.because}` : ''})` : ''}${c.line ? `: ${c.line}` : ''}`)] : []),
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),
-    ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is. Only the person answers it, on the card or the item's page; you never answer for them.`] : []),
+    ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
-    ...(job ? stepHow(s.key, job, await planOfItem(ctx, def, s)) : ['', HOW]),
+    ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', OPENED]),
   ];
   return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n') };
 }
 
-/** What Sprout is told to do with a job's run it was opened from. */
-const HOW_RUN =
-  'The person opened this conversation from a run of one of their jobs, to ask about it or to correct it. Opening it moved nothing and woke nothing. Explain what the run did and made, in plain words. When they want something it made or moved changed, make that change as them with the hub tools and say what it caused. A move the run made is put back with Undo on the Desk; say so when they ask to reverse one. Never accept a record, approve a proposal, or rule on anything for them.';
+/** What opening a conversation from a job's run did, and how its moves are put back. */
+const OPENED_RUN = 'The person opened this conversation from a run of one of their jobs. Opening it moved nothing and woke nothing. A move the run made is put back with Undo on the Desk.';
 
 /** A job's run as Sprout reads it: how it ended, what it made, and each move it made with whether it still stands (VAN-5022). */
 async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<About> {
@@ -88,7 +100,7 @@ async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<Abo
     ...(r.moves.length ? ['', '## What it moved or ticked for them', ...r.moves.map((m) => `- [${m.title}](${m.href})`)] : []),
     ...(r.undone ? [`The person already undid ${r.undone} of its moves.`] : []),
     '',
-    HOW_RUN,
+    OPENED_RUN,
   ];
   return { href: r.open ?? r.report ?? '/', title: `a run of ${r.template}`, text: lines.join('\n') };
 }

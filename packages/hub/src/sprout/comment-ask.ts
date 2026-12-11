@@ -26,7 +26,7 @@ export interface CommentPlace {
   readonly link: string;
 }
 
-/** What Sprout is told to do with the comment. */
+/** The comment that called Sprout, as facts: where it is, and where a reply to it is kept. */
 export function commentAbout(c: Pick<CommentRow, 'id' | 'text' | 'reply_to' | 'view_id' | 'targets'>, at: CommentPlace): About {
   const on = [c.view_id ? `view ${c.view_id}` : '', c.targets.length ? `boxes ${c.targets.join(', ')}` : ''].filter(Boolean).join(', ');
   return {
@@ -35,8 +35,7 @@ export function commentAbout(c: Pick<CommentRow, 'id' | 'text' | 'reply_to' | 'v
     text: [
       `The person wrote a comment on ${at.title} (${at.address}${on ? `, ${on}` : ''}) that calls you, comment ${c.id}${c.reply_to ? `, in the thread of comment ${c.reply_to}` : ''}. Its words are their message below.`,
       '',
-      `Answer it as a reply under it: vantage_comment with ${at.names}, reply_to: ${c.reply_to ?? c.id}. The reply is kept on the thing for everyone who reads it, so write it for them, in a few short sentences. Read what you need first, as the person; what they cannot read, you cannot either, and you say so.`,
-      'End the reply with what you read, each as a link: the documents, views, records, and items, by the links the hub gave you. Change nothing else unless the comment asks you to.',
+      `They read the comment's thread, not this conversation. A reply in the thread is vantage_comment with ${at.names}, reply_to: ${c.reply_to ?? c.id}; everyone who reads ${at.title} reads it.`,
     ].join('\n'),
   };
 }
