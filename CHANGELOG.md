@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.109.1](https://github.com/orchard-suite/vantage/compare/v5.109.0...v5.109.1) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** show a job run's times as a list ([afa27c1](https://github.com/orchard-suite/vantage/commit/afa27c1f166e93cbb0caf608ec59bd62aff1cefc))
+
 ## [5.109.0](https://github.com/orchard-suite/vantage/compare/v5.108.0...v5.109.0) (2026-12-11)
 
 ### Features
