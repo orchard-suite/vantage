@@ -2,15 +2,16 @@
  * Sizes against runs (VAN-0007). A size promises that an item fits one
  * sitting, and its run records say whether it did: each finished run
  * writes one, and the item counts them. Each run also says how long the
- * size takes: the seconds its record gives, or, when it gives none, the
- * time from the item's first claim after its last run to this record.
- * That time is the estimate an agent quotes (VAN-3124). An estimate an
- * agent sent with its claim is scored against that time: estimate over
- * real time, per item. A run that ships several items of a kind is a
- * sitting, and its time per item is what a plan of several items takes
- * each: items share a sitting's start and its waits, so adding up the
- * time per size overstates a plan. Read per kind and size from the
- * items, never stored and never judged by a model.
+ * size takes, two ways. Its agent time is the seconds its record gives:
+ * the estate's meter fills them with the minutes the agent worked since
+ * it claimed the item, so a test suite or a person awaited is not counted.
+ * Its clock time, read when the record gives none, runs from the item's
+ * first claim after its last run to this record, waits and all. Agent
+ * time is the estimate an agent quotes, and the one a plan of several
+ * items may add up (VAN-3124); clock time only bounds it. An estimate an
+ * agent sent with its claim is scored against the run's time: estimate
+ * over real time, per item. Read per kind and size from the items, never
+ * stored and never judged by a model.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -24,10 +25,15 @@ export const SIZE_DAYS = 90;
 export const SIZE_SAMPLE = 5;
 /** How many times its real time a kind's estimates may run, at the median, before an insight says they run high. */
 export const ESTIMATE_HIGH = 2;
-/** How many items of a kind a run must ship to count as a sitting of several. */
-export const SITTING_ITEMS = 2;
 /** The most open items over one run a read names. */
 const OPEN_ROWS = 20;
+
+/** How many items a time was read from, and its median and 85th percentile, in seconds. */
+export interface Spread {
+  readonly timed: number;
+  readonly median: number;
+  readonly p85: number;
+}
 
 /** One size of one kind: its finished items that runs worked, how many took more than one, and its open items already past one. */
 export interface SizeRow {
@@ -35,19 +41,13 @@ export interface SizeRow {
   readonly finished: number;
   readonly over: number;
   readonly median: number;
-  /** Agent time per finished item, its runs' time summed, over the items whose every run is timed (VAN-3124). */
-  readonly time: { readonly timed: number; readonly median: number; readonly p85: number } | null;
+  /** Agent time per finished item, its runs' seconds summed, over the items whose every record gave seconds (VAN-3124). */
+  readonly time: Spread | null;
+  /** Clock time per finished item, over the items timed from a claim for some run: waits included, so it only bounds the agent time. */
+  readonly clock: Spread | null;
   /** The finished items whose claims carried an estimate, and the median of estimate over real time (VAN-3124). */
   readonly estimates: { readonly scored: number; readonly ratio: number } | null;
   readonly open: readonly { readonly key: string; readonly title: string; readonly state: string; readonly runs: number }[];
-}
-
-/** The runs that shipped several items of a kind: their time per item, from the run's first claim to its last run record, and the run that shipped the most. */
-export interface Sittings {
-  readonly count: number;
-  readonly median: number;
-  readonly p85: number;
-  readonly largest: { readonly items: number; readonly seconds: number };
 }
 
 /** Whether a kind's estimates run high: a median past ESTIMATE_HIGH, on enough items to say so. */
@@ -60,21 +60,23 @@ export const overruns = (finished: number, over: number): boolean => finished >=
  * A select of one run record `e`'s sitting: its time, as `seconds`, what
  * the record gives, else the time from the item's first claim since its
  * run before this one to the record, null when the run took no claim;
- * and its `estimate`, in seconds, the first a claim in the sitting carried.
+ * `given`, whether the record gave it; and its `estimate`, in seconds, the
+ * first a claim in the sitting carried.
  */
 const RUN_SQL = (e: string): string =>
-  `select coalesce((${e}.data -> 'run' ->> 'seconds')::float8, extract(epoch from ${e}.at - s.start)::float8) as seconds, s.estimate
+  `select coalesce((${e}.data -> 'run' ->> 'seconds')::float8, extract(epoch from ${e}.at - s.start)::float8) as seconds, ${e}.data -> 'run' ? 'seconds' as given, s.estimate
      from (select min(c.at) as start, (array_agg((c.data ->> 'estimate')::float8 order by c.position) filter (where c.data ? 'estimate'))[1] as estimate
              from item_events c where c.item_id = ${e}.item_id and c.type = 'claimed' and c.position < ${e}.position
               and c.position > coalesce((select max(q.position) from item_events q where q.item_id = ${e}.item_id and q.type = 'ran' and q.position < ${e}.position), 0)) s`;
 
 /**
  * A lateral select of item `i`'s time over its run records: `seconds`,
- * summed, when every run has a time; and `ratio`, its estimates over the
- * time of the runs that carried one, when any did.
+ * summed, when every run has a time; `measured`, whether every record gave
+ * its seconds, so the sum is agent time and not clock time; and `ratio`,
+ * its estimates over the time of the runs that carried one, when any did.
  */
 export const ITEM_TIME_SQL = (i: string): string =>
-  `select case when count(*) = count(t.seconds) then sum(t.seconds) end as seconds,
+  `select case when count(*) = count(t.seconds) then sum(t.seconds) end as seconds, bool_and(t.given) as measured,
           sum(t.estimate) filter (where t.seconds > 0) / nullif(sum(t.seconds) filter (where t.estimate is not null and t.seconds > 0), 0) as ratio
      from item_events e cross join lateral (${RUN_SQL('e')}) t where e.item_id = ${i}.id and e.type = 'ran'`;
 
@@ -84,9 +86,10 @@ export async function sizesOf(ctx: AppContext, p: Principal, kind: { readonly id
   const sized = "i.kind_id = $1 and i.labels ? 'size'";
   const [vd, vo] = [visibleWhere(reach, 3), visibleWhere(reach, 2)];
   const [done, open] = await Promise.all([
-    ctx.dbRead.query<{ size: string; finished: number; over: number; median: number; timed: number; t50: number | null; t85: number | null; scored: number; ratio: number | null }>(
+    ctx.dbRead.query<{ size: string; finished: number; over: number; median: number; timed: number; t50: number | null; t85: number | null; clocked: number; c50: number | null; c85: number | null; scored: number; ratio: number | null }>(
       `select i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over, percentile_disc(0.5) within group (order by i.runs) as median,
-              count(r.seconds)::int as timed, percentile_cont(0.5) within group (order by r.seconds) as t50, percentile_cont(0.85) within group (order by r.seconds) as t85,
+              count(r.seconds) filter (where r.measured)::int as timed, percentile_cont(0.5) within group (order by r.seconds) filter (where r.measured) as t50, percentile_cont(0.85) within group (order by r.seconds) filter (where r.measured) as t85,
+              count(r.seconds) filter (where not r.measured)::int as clocked, percentile_cont(0.5) within group (order by r.seconds) filter (where not r.measured) as c50, percentile_cont(0.85) within group (order by r.seconds) filter (where not r.measured) as c85,
               count(r.ratio)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio
          from items i left join lateral (${ITEM_TIME_SQL('i')}) r on true
         where ${sized} and i.runs > 0 and i.class = 'done' and i.state_since > now() - make_interval(days => $2) and ${vd.sql} group by 1`,
@@ -102,53 +105,34 @@ export async function sizesOf(ctx: AppContext, p: Principal, kind: { readonly id
   return sizes.map((size) => {
     const d = done.find((x) => x.size === size);
     const time = d && Number(d.timed) ? { timed: Number(d.timed), median: Number(d.t50), p85: Number(d.t85) } : null;
+    const clock = d && Number(d.clocked) ? { timed: Number(d.clocked), median: Number(d.c50), p85: Number(d.c85) } : null;
     const estimates = d && Number(d.scored) ? { scored: Number(d.scored), ratio: Number(d.ratio) } : null;
-    return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, estimates, open: open.filter((o) => o.size === size).map(({ size: _, ...o }) => ({ ...o, runs: Number(o.runs) })) };
+    return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, clock, estimates, open: open.filter((o) => o.size === size).map(({ size: _, ...o }) => ({ ...o, runs: Number(o.runs) })) };
   });
-}
-
-/** The sittings of one kind's items the caller may see, over SIZE_DAYS; null when no run shipped SITTING_ITEMS of them. */
-export async function sittingsOf(ctx: AppContext, p: Principal, kindId: string): Promise<Sittings | null> {
-  const v = visibleWhere(await reachOf(ctx, p), 3);
-  const [row] = await ctx.dbRead.query<{ count: number; median: number | null; p85: number | null; items: number | null; seconds: number | null }>(
-    `with s as (
-       select e.run, count(distinct e.item_id) filter (where e.type = 'ran')::int as shipped,
-              extract(epoch from max(e.at) filter (where e.type = 'ran') - min(e.at) filter (where e.type = 'claimed'))::float8 as seconds
-         from item_events e join items i on i.id = e.item_id
-        where e.kind_id = $1 and e.run is not null and e.type in ('claimed', 'ran') and e.at > now() - make_interval(days => $2) and ${v.sql}
-        group by e.run)
-     select count(*)::int as count, percentile_cont(0.5) within group (order by seconds / shipped) as median, percentile_cont(0.85) within group (order by seconds / shipped) as p85,
-            (array_agg(shipped order by shipped desc, seconds))[1] as items, (array_agg(seconds order by shipped desc, seconds))[1] as seconds
-       from s where shipped >= ${SITTING_ITEMS} and seconds > 0`,
-    [kindId, SIZE_DAYS, ...v.params],
-  );
-  if (!row || !Number(row.count)) return null;
-  return { count: Number(row.count), median: Number(row.median), p85: Number(row.p85), largest: { items: Number(row.items), seconds: Number(row.seconds) } };
 }
 
 const rank = (choices: readonly string[], size: string): number => (choices.includes(size) ? choices.indexOf(size) : choices.length);
 
-/** `<KIND>#sizes`: per size, what its finished items took, and its open items already past one run; then what a sitting of several items took per item. */
-export function sizesText(prefix: string, def: KindDef, rows: readonly SizeRow[], sittings: Sittings | null): string {
-  const sat = sittings ? [sittingsText(sittings)] : [];
-  if (!def.labels.some((l) => l.name === 'size')) return [`${prefix} has no size label, so nothing measures its sizes against runs`, ...sat].join('\n');
-  const head = `${prefix} sizes against runs: finished in the last ${SIZE_DAYS} days with a run record, the agent time they took (a run's seconds, else claim to finish), how far estimates sent with a claim were off, and open items past one run. Quote a size's agent time as the estimate of one item (VAN-3124)`;
-  if (!rows.length) return [head, 'none yet: no sized item has a run record', ...sat].join('\n');
+/** `<KIND>#sizes`: per size, what its finished items took, and its open items already past one run. */
+export function sizesText(prefix: string, def: KindDef, rows: readonly SizeRow[]): string {
+  if (!def.labels.some((l) => l.name === 'size')) return `${prefix} has no size label, so nothing measures its sizes against runs`;
+  const head = `${prefix} sizes against runs: finished in the last ${SIZE_DAYS} days with a run record, the agent time they took (the seconds the record gives: the minutes the agent worked), their clock time where no record gave seconds (claim to finish, waits included), how far estimates sent with a claim were off, and open items past one run. Quote a size's agent time as the estimate of one item; a plan of several adds up agent time, never clock time (VAN-3124)`;
+  if (!rows.length) return `${head}\nnone yet: no sized item has a run record`;
   return [
     head,
     ...rows.flatMap((r) => [
       `${r.size}: ${r.finished} finished, ${r.over} took more than one run${r.finished ? `, median ${r.median}` : ''}${overruns(r.finished, r.over) ? '; most take more than one, so split items of this size or change what it means here' : ''}`,
-      ...(r.time ? [`  agent time: median ${tookText(r.time.median * 1000)}, 85% within ${tookText(r.time.p85 * 1000)} (${r.time.timed} timed)`] : r.finished ? ['  agent time: not measured yet, no run on it gave seconds or took a claim'] : []),
+      ...(r.time ? [`  agent time: median ${spreadText(r.time)} measured)`] : r.finished ? ['  agent time: not measured yet, no record on it gave seconds'] : []),
+      ...(r.clock ? [`  clock time: median ${spreadText(r.clock)} timed from claim to finish, waits included${r.time ? '' : '; it only bounds the agent time, so never add it up for a plan'})`] : []),
       ...(r.estimates ? [`  estimates: ${r.estimates.scored} scored, median ${timesText(r.estimates.ratio)} the real time${estimatesHigh(r.estimates.scored, r.estimates.ratio) ? '; they run high, so quote the agent time above' : ''}`] : []),
       ...r.open.map((o) => `  ${o.key}  ${o.state}  ${o.runs} runs  ${o.title}`),
     ]),
-    ...sat,
   ].join('\n');
 }
 
-/** The sittings line: what a plan of several items quotes, per item, in place of the time per size added up. */
-const sittingsText = (s: Sittings): string =>
-  `sittings: ${s.count} ${s.count === 1 ? 'run' : 'runs'} shipped ${SITTING_ITEMS} or more items; per item, median ${tookText(s.median * 1000)}, 85% within ${tookText(s.p85 * 1000)}; the largest shipped ${s.largest.items} in ${tookText(s.largest.seconds * 1000)}. A plan of several items is its count times the median per item here, never the agent time per size added up`;
+
+/** A time's median and 85th percentile and its count, in words: "12 m, 85% within 30 m (7". */
+const spreadText = (t: Spread): string => `${tookText(t.median * 1000)}, 85% within ${tookText(t.p85 * 1000)} (${t.timed}`;
 
 /** An estimate over its real time, in words: "2.1 times". */
 export const timesText = (ratio: number): string => `${(Math.round(ratio * 10) / 10).toFixed(1)} times`;

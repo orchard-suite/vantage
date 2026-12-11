@@ -62,10 +62,10 @@ lifecycle moves it through, and the people and runs that hold it. Read
    number with the claim, in minutes: `"claim": true, "estimate": 45`.
    The hub scores it against the time the sitting takes (VAN-3124).
    Send the number you said, never one made up later. Before you
-   estimate, read `<KIND>#sizes`: the agent time each size took, how
-   far estimates there ran off, and what a sitting took per item. A
-   plan of several items quotes its count times a sitting's median per
-   item; never add up the time per size.
+   estimate, read `<KIND>#sizes`: the agent time each size took, its
+   clock time apart, and how far estimates there ran off. A plan of
+   several items adds up agent time, never clock time, and gives the
+   waits apart.
 3. Read the item (`vantage_read SW-12`) and only the parts you need: the
    state's page, `SW-12#notes`, `SW-12#files`. Its card names the moves
    open to you; a refused move names them too, so you never read the

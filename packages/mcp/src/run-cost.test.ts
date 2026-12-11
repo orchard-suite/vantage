@@ -20,17 +20,21 @@ describe('the run cost meter (VAN-3010)', () => {
     expect(sessionRun({})).toBeUndefined();
   });
 
-  test('a cost is an amount, a currency, and its tokens, from the last line', () => {
-    expect(parseCost('{"level":"info"}\n{"amount":1.25,"currency":"USD","tokens":4200}\n')).toEqual({ amount: 1.25, currency: 'USD', tokens: 4200 });
-    expect(parseCost('{"amount":0.5,"currency":"EUR"}')).toEqual({ amount: 0.5, currency: 'EUR' });
+  test('a cost is an amount, a currency, and its tokens, with the seconds worked when given, from the last line', () => {
+    expect(parseCost('{"level":"info"}\n{"amount":1.25,"currency":"USD","tokens":4200}\n')).toEqual({ cost: { amount: 1.25, currency: 'USD', tokens: 4200 } });
+    expect(parseCost('{"amount":0.5,"currency":"EUR","seconds":900.4}')).toEqual({ cost: { amount: 0.5, currency: 'EUR' }, seconds: 900 });
+    expect(parseCost('{"amount":0.5,"currency":"EUR","seconds":-1}')).toEqual({ cost: { amount: 0.5, currency: 'EUR' } });
     for (const bad of ['', 'not json', '{"amount":-1,"currency":"USD"}', '{"amount":"1","currency":"USD"}', '{"amount":1,"currency":"dollars"}', '[1]']) expect(parseCost(bad)).toBeUndefined();
   });
 
-  test('the command runs with the run id last, and any failure leaves the cost out', async () => {
+  test('the command runs with the run id, then the claim time when known, and any failure leaves the cost out', async () => {
     const logs: string[] = [];
-    const meter = script('echo "{\\"amount\\":2,\\"currency\\":\\"USD\\",\\"tokens\\":10,\\"run\\":\\"$2\\"}"');
+    // Worked 600 seconds over the whole run, 120 since the claim.
+    const meter = script('if [ -n "$3" ]; then s=120; else s=600; fi; echo "{\\"amount\\":2,\\"currency\\":\\"USD\\",\\"tokens\\":10,\\"seconds\\":$s,\\"run\\":\\"$2\\"}"');
     const ask = costCommand(`${meter} cost`, (l) => logs.push(l))!;
-    expect(await ask(RUN)).toEqual({ amount: 2, currency: 'USD', tokens: 10 });
+    expect(await ask(RUN)).toEqual({ cost: { amount: 2, currency: 'USD', tokens: 10 }, seconds: 600 });
+    expect(await ask(RUN, '2026-12-11T12:00:00.000Z')).toEqual({ cost: { amount: 2, currency: 'USD', tokens: 10 }, seconds: 120 });
+    expect(await ask(RUN, 'yesterday')).toBeUndefined();
     expect(await ask('a b')).toBeUndefined();
     expect(await costCommand(script('exit 3'), (l) => logs.push(l))!(RUN)).toBeUndefined();
     expect(await costCommand(script('sleep 5'), (l) => logs.push(l), 200)!(RUN)).toBeUndefined();

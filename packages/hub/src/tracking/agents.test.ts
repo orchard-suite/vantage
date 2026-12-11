@@ -106,21 +106,25 @@ describe('agents on items', () => {
     expect(await one.call('vantage_item', { actions: [{ item: 'AUTH-3', renew: true }] })).toContain('more minutes');
   });
 
-  test("a laptop's run is its runtime's session, and a finish with no cost carries the estate's meter's", async () => {
+  test("a laptop's run is its runtime's session, and a finish with no cost or seconds carries the estate's meter's", async () => {
     const { t, me } = await seeded();
-    const asked: string[] = [];
-    const lap = await laptop(t, { url: 'http://hub.test', token: me.token }, { run: 'session-7', costOf: async (run) => (asked.push(run), { amount: 1.5, currency: 'USD', tokens: 9000 }) });
+    const asked: [string, boolean][] = [];
+    const costOf = async (run: string, since?: string) => (asked.push([run, since !== undefined]), { cost: { amount: 1.5, currency: 'USD', tokens: 9000 }, seconds: 420 });
+    const lap = await laptop(t, { url: 'http://hub.test', token: me.token }, { run: 'session-7', costOf });
     expect(await lap.call('vantage_item', { actions: [{ item: 'AUTH-3', claim: true }] })).toContain('is claimed by you');
     expect((await findItem(t.ctx, me.principal, 'AUTH-3')).item.claim).toMatchObject({ run: 'session-7' });
     expect(await lap.call('vantage_item', { actions: [{ item: 'AUTH-3', finish: { summary: 'Priced it.' } }] })).toContain('run recorded');
-    expect(asked).toEqual(['session-7']);
+    // Its cost came with it, so the meter is asked only how long the run worked since the claim.
     await lap.call('vantage_item', { actions: [{ item: 'AUTH-2', claim: true }] });
     await lap.call('vantage_item', { actions: [{ item: 'AUTH-2', finish: { summary: 'Mine.', cost: { amount: 0.2, currency: 'USD' } } }] });
-    expect(asked).toEqual(['session-7']);
-    const costs = await t.ctx.db.query<{ key: string; cost: unknown }>("select i.key, e.data -> 'run' -> 'cost' as cost from item_events e join items i on i.id = e.item_id where e.type = 'ran' and i.key in ('AUTH-2', 'AUTH-3') order by i.key");
-    expect(costs).toEqual([
-      { key: 'AUTH-2', cost: { amount: 0.2, currency: 'USD' } },
-      { key: 'AUTH-3', cost: { amount: 1.5, currency: 'USD', tokens: 9000 } },
+    // Claimed outside this session: the meter knows no claim time, so it gives the cost and no seconds.
+    await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'c-away');
+    await lap.call('vantage_item', { actions: [{ item: 'AUTH-1', finish: { summary: 'Theirs.', seconds: 60, cost: { amount: 0.1, currency: 'USD' } } }] });
+    expect(asked).toEqual([['session-7', true], ['session-7', true]]);
+    const runs = await t.ctx.db.query<{ key: string; cost: unknown; seconds: unknown }>("select i.key, e.data -> 'run' -> 'cost' as cost, e.data -> 'run' -> 'seconds' as seconds from item_events e join items i on i.id = e.item_id where e.type = 'ran' and i.key in ('AUTH-2', 'AUTH-3') order by i.key");
+    expect(runs).toEqual([
+      { key: 'AUTH-2', cost: { amount: 0.2, currency: 'USD' }, seconds: 420 },
+      { key: 'AUTH-3', cost: { amount: 1.5, currency: 'USD', tokens: 9000 }, seconds: 420 },
     ]);
   });
 

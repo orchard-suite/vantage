@@ -6806,10 +6806,13 @@ anyone for an estimate.
   `vantage_outline SW#sizes` reads, for each size of the kind, how many
   items finished in the last 90 days with a run record, how many took
   more than one run and the median, the agent time they took (the
-  median and 85th percentile of each item's runs summed: a run's
-  `seconds`, or, when its record gives none, the time from its claim to
-  its record), and
-  the open items already past one. Read it before you size new work.
+  median and 85th percentile of each item's runs' `seconds` summed,
+  over items whose every record gave seconds), their clock time apart
+  (the time from a claim to its record, where a record gave none, waits
+  included), and the open items already past one. A laptop's bridge
+  fills `seconds` from the estate's meter when you send none: the
+  minutes the run used tokens since it claimed the item, so a test
+  suite or a person awaited is not counted. Read it before you size new work.
   That agent time is the estimate (VAN-3124): when you size work, or
   someone asks how long it will take, quote the measured time for its
   size, in agent clock time. With no measure for a size, say so and
@@ -6821,14 +6824,12 @@ anyone for an estimate.
   per size, how many items were scored and the median of estimate over
   real time, and the insight `estimate-high` flags a kind whose
   estimates ran more than twice the real time over 5 items or more.
-- **Sittings.** A run that ships two or more items of a kind is a
-  sitting. `#sizes` ends with what its sittings took per item: the time
-  from the run's first claim to its last run record, over the items it
-  shipped, at the median and 85th percentile, and the largest sitting.
-  Items in one sitting share its start and its waits, so each costs
-  less than an item worked alone. A plan of several items is one
-  sitting: quote its count times the median per item there. Never add
-  up the agent time per size; that sum ran three to four times high.
+- **A plan of several items.** Add up the agent time of its items'
+  sizes, and give the machine waits and the person's steps apart. Never
+  add up clock time: each item's clock counts its own waits and the
+  hours its sitting sat idle, and a plan summed that way ran three to
+  four times high. With only clock time for a size, say it is an upper
+  bound.
   Milestones, risks, requests, proposals, and insights are not work a
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by

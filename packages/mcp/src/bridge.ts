@@ -268,16 +268,26 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   };
   // The session's hand-out rides on its first claim that carries none, until one lands.
   let handout = opts.handout;
+  // When this session claimed each item it holds: a finish asks the meter how long the run worked since then.
+  const claimedAt = new Map<string, string>();
   laptop.registerTool(ITEM.name, { description: `${ITEM.description} A file to attach is given by its path.`, inputSchema: ITEM.laptopShape }, (args) =>
     guarded(async () => {
-      // A finish that names no cost carries what the estate's meter says the run cost, when it can say.
+      const now = new Date().toISOString();
+      for (const a of args.actions) if (a.item && a.claim && !claimedAt.has(a.item)) claimedAt.set(a.item, now);
+      // A finish that names no cost carries what the estate's meter says the run cost, and one that names no
+      // seconds how long the run worked since this session claimed the item, when the meter can say (VAN-3124).
       const priced = await Promise.all(
         args.actions.map(async (a) => {
-          if (!a.finish || a.finish.cost || !opts.costOf) return a;
-          const cost = await opts.costOf(run);
-          return cost ? { ...a, finish: { ...a.finish, cost } } : a;
+          if (!a.finish || !opts.costOf) return a;
+          const since = a.item ? claimedAt.get(a.item) : undefined;
+          const timed = a.finish.seconds === undefined && since !== undefined;
+          if (a.finish.cost && !timed) return a;
+          const m = await opts.costOf(run, timed ? since : undefined);
+          if (!m) return a;
+          return { ...a, finish: { ...a.finish, ...(a.finish.cost ? {} : { cost: m.cost }), ...(timed && m.seconds !== undefined ? { seconds: m.seconds } : {}) } };
         }),
       );
+      for (const a of args.actions) if (a.item && a.finish) claimedAt.delete(a.item);
       const handed = handout ? priced.findIndex((a) => a.claim && !a.handout) : -1;
       // The bridge makes each action's key, so a call it sends again lands once.
       const actions = priced.map(({ attach, ...a }, i) => ({
