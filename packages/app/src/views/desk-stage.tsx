@@ -60,7 +60,16 @@ function Verdicts({ s, on, all, busy, picked, can, choose }: { readonly s: Stage
   if (!s.acts.length) return null;
   return (
     <div className="sg-verdicts" role="group" aria-label="Your answer">
-      {s.acts.map((a) => (
+      {s.acts.map((a) =>
+        a.href ? (
+          <a key={a.label} className={`sg-v${a.primary ? ' primary' : ''}`} href={a.href} target="_blank" rel="noopener">
+            <span className="sg-vl">
+              {a.label}
+              <Icon name="out" size={12} />
+            </span>
+            {a.result ? <span className="sg-vr">{a.result}</span> : null}
+          </a>
+        ) : (
         <button key={a.label} type="button" className={`sg-v${a.primary ? ' primary' : ''}`} aria-pressed={picked === a} disabled={busy || Boolean(a.ticks && !on) || !can(a)} onClick={() => choose(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
           <span className="sg-vl">
             {a.ticks ? tickLabel(on, all) : a.label}
@@ -68,7 +77,8 @@ function Verdicts({ s, on, all, busy, picked, can, choose }: { readonly s: Stage
           </span>
           {a.result ? <span className="sg-vr">{a.result}</span> : null}
         </button>
-      ))}
+        ),
+      )}
     </div>
   );
 }
@@ -124,6 +134,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   };
   // A verdict that needs words or values opens its form; one that needs nothing goes now.
   const choose = (a: Act): void => {
+    if (a.href) return void window.open(a.href, '_blank', 'noopener');
     if (asks(a) && picked !== a) return setPicked(a);
     run(a);
   };

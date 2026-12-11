@@ -23,7 +23,7 @@ export const ASK_TIMEOUT_MS = 2_000;
 const ROWS = 50;
 
 const InputSchema = z.object({ type: z.string(), title: z.string().optional(), description: z.string().optional(), required: z.boolean().optional(), values: z.union([z.array(z.string()), z.string()]).optional(), many: z.boolean().optional() }).loose();
-const ActionSchema = z.object({ id: z.string(), title: z.string(), description: z.string().default(''), approval: z.union([z.boolean(), z.literal('self')]), inputs: z.record(z.string(), InputSchema).default({}) });
+const ActionSchema = z.object({ id: z.string(), title: z.string(), description: z.string().default(''), approval: z.union([z.boolean(), z.literal('self')]), inputs: z.record(z.string(), InputSchema).default({}), ownSignIn: z.literal(true).optional() });
 const RowSchema = z.object({ key: z.string(), title: z.string(), fields: z.record(z.string(), z.unknown()).default({}), requester: z.string().nullable().default(null), updatedAt: z.string(), actions: z.array(ActionSchema).default([]) });
 const WaitingSchema = z.object({ blueprint: z.string().nullable(), waiting: z.number(), rows: z.array(RowSchema).default([]) });
 

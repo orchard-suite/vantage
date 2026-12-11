@@ -4341,7 +4341,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   set, what waits on them in the estate's approvals inbox from other
   systems joins Waits on you, decided on the Desk's stage by running the
   record's own row action for them, so the owning system's rules decide
-  (VAN-5013). No page asks the catalog: the hub keeps what the catalog
+  (VAN-5013). An act the catalog marks as needing the person's own
+  sign-in (a run made as whoever approves it) is a link to the record's
+  page in the owning system, never a button that would be refused. No page asks the catalog: the hub keeps what the catalog
   last said waits on each person, and reads it again when the catalog's
   event `orrery.approvals.changed` names them at the event door, after
   they act on one, the first time a page of theirs finds none kept, and

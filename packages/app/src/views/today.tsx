@@ -118,11 +118,18 @@ function AskCard({ a }: { readonly a: TodayAsk }) {
         <WhyTokens w={r.weight} />
       </div>
       <div className="td-acts" role="group" aria-label="Your answer">
-        {acts.map((act) => (
-          <button key={act.label} type="button" className={`btn sm${act.primary ? ' primary' : ''}`} disabled={busy} title={act.outcome?.before ?? act.result} onClick={() => press(act)}>
-            {act.label}
-          </button>
-        ))}
+        {acts.map((act) =>
+          act.href ? (
+            <a key={act.label} className={`btn sm${act.primary ? ' primary' : ''}`} href={act.href} target="_blank" rel="noopener" title={act.result}>
+              {act.label}
+              <Icon name="out" size={12} />
+            </a>
+          ) : (
+            <button key={act.label} type="button" className={`btn sm${act.primary ? ' primary' : ''}`} disabled={busy} title={act.outcome?.before ?? act.result} onClick={() => press(act)}>
+              {act.label}
+            </button>
+          ),
+        )}
         <a className="btn sm ghost" href={open}>
           {acts.length || question ? 'Open' : 'Review'}
         </a>

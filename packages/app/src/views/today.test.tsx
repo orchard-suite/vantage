@@ -86,6 +86,21 @@ describe('Today', () => {
     expect([said, refreshed]).toEqual([['SHOP-3001: Accept, done.'], 1]);
   });
 
+  test("an approval only the reader's own sign-in makes opens its page, and sends nothing", () => {
+    const { sent } = wire();
+    const a = row('approval:orrery/run/r1', { form: 'approval', key: 'orrery/run/r1' });
+    const stage: StageView = { form: 'approval', row: a, ask: 'Approve this run?', facts: [], reason: null, elsewhere: null, acts: [{ label: 'Approve in orrery', icon: 'enter', method: 'POST', api: '/api/v1/approvals/act', body: {}, primary: true, href: 'https://catalog.example.com/actions/runs/r1', result: 'with your own sign-in' }] };
+    const { container } = drawIn(
+      <ActsContext.Provider value={acts()}>
+        <TodayView view={today({ asks: [{ row: a, stage }] })} />
+      </ActsContext.Provider>,
+    );
+    expect(container.querySelectorAll('.td-acts button')).toHaveLength(0);
+    const link = container.querySelector<HTMLAnchorElement>('.td-acts a.primary')!;
+    expect([link.textContent, link.getAttribute('href'), link.getAttribute('target')]).toEqual(['Approve in orrery', 'https://catalog.example.com/actions/runs/r1', '_blank']);
+    expect(sent).toHaveLength(0);
+  });
+
   test("hands a question to Sprout, and keeps the reader's arrangement through prefs", async () => {
     const { sent } = wire();
     const { container } = drawIn(<TodayView view={today({ sections: ['asks', 'goals'], hidden: ['ask', 'programs', 'agents', 'upkeep', 'shipped'] })} />);

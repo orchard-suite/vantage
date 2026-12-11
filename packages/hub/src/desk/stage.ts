@@ -58,6 +58,8 @@ export interface Act {
   readonly result?: string;
   /** What its move needs that the item lacks: inputs the card shows, and what only the item's page gives (VANR-392). */
   readonly needs?: ActNeeds;
+  /** Where it is done instead of pressed here: the owning system's page, for an act only the person's own sign-in there makes. */
+  readonly href?: string;
 }
 
 /** Who is on the other end of an item's card, and the moves the reader may expect and may not make (VAN-5039). */
@@ -350,10 +352,17 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   return { form: 'check', row, item, run: await runOf(ctx, f), proof, acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, row.who)) };
 }
 
-/** The approval's acts the Desk can run: those that ask nothing, or one line of words the note box gives. */
+/**
+ * The approval's acts the Desk can run: those that ask nothing, or one line of words the note box gives. One the catalog
+ * says needs the person's own sign-in leads to the record's page, where their sign-in makes it.
+ */
 function approvalActs(a: Approval): Act[] {
   const out: Act[] = [];
   a.actions.forEach((act, i) => {
+    if (act.ownSignIn) {
+      if (a.url) out.push({ label: `${act.title} in ${a.source}`, ...(i === 0 ? { primary: true } : {}), icon: 'enter', method: 'POST', api: '/api/v1/approvals/act', body: { key: a.key, action: act.id, inputs: {} }, href: a.url, result: 'with your own sign-in' });
+      return;
+    }
     const inputs = Object.entries(act.inputs);
     const text = inputs.length === 1 && !inputs[0]![1].many && ['string', 'text', 'markdown'].includes(inputs[0]![1].type) ? inputs[0]! : undefined;
     if (inputs.length && !text) return;
