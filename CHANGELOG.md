@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.0.0](https://github.com/orchard-suite/vantage/compare/v5.120.0...v6.0.0) (2026-12-11)
+
+### ⚠ BREAKING CHANGES
+
+* **vantage:** add system reader and system admin ([a3226d1](https://github.com/orchard-suite/vantage/commit/a3226d1647da0d9cc3da3187bf89a765e1d8071f))
+
+### Features
+
+* **vantage:** add system reader and system admin ([a3226d1](https://github.com/orchard-suite/vantage/commit/a3226d1647da0d9cc3da3187bf89a765e1d8071f))
+
 ## [5.120.0](https://github.com/orchard-suite/vantage/compare/v5.119.3...v5.120.0) (2026-12-11)
 
 ### Features
