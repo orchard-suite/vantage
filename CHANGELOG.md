@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.111.2](https://github.com/orchard-suite/vantage/compare/v5.111.1...v5.111.2) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** today shows outside approvals first ([ed62f67](https://github.com/orchard-suite/vantage/commit/ed62f670966a0571a167439c67afc602c4d771aa))
+
 ## [5.111.1](https://github.com/orchard-suite/vantage/compare/v5.111.0...v5.111.1) (2026-12-11)
 
 ### Bug Fixes
