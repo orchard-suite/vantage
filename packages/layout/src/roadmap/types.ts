@@ -158,6 +158,8 @@ export type Mark =
   | ({ readonly t: 'outcome'; readonly key?: string; readonly url?: string; readonly hue: number; readonly name: Label; readonly facts: Label; readonly meter?: Rect & { readonly share: number }; /** The outcome's own plan and its forecast band, shaded behind its parts (VAN-3053). */ readonly plan?: { readonly x: number; readonly w: number }; readonly band?: { readonly x: number; readonly w: number } } & Rect)
   /** One part on the scale: solid to `solid`, its landing window striped, dashed when not started, and its name on it. */
   | ({ readonly t: 'span'; readonly hue: number; readonly kind: SpanKind; readonly solid?: number; readonly window?: { readonly x: number; readonly w: number }; readonly blocked: boolean; readonly opens: boolean; readonly label: Label } & Linked & Rect)
+  /** One item in the flow of waits: its title, the work, on up to two lines, and its key under it in its outcome's color. */
+  | ({ readonly t: 'card'; readonly hue: number; readonly kind: SpanKind; readonly blocked: boolean; readonly opens: boolean; readonly lines: readonly Label[]; readonly id: Label } & Linked & Rect)
   /** A stop on an outcome's path; the first not finished is marked here. */
   | ({ readonly t: 'stop'; readonly hue: number; readonly kind: SpanKind; readonly here: boolean; readonly blocked: boolean; readonly x: number; readonly y: number; readonly r: number; readonly name: Label; readonly date: Label } & Linked)
   /** The line between two stops, travelled up to where the path stands. */

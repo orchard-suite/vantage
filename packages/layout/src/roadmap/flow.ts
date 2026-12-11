@@ -8,6 +8,7 @@
  * draws.
  */
 import { RULES } from '../style.ts';
+import { wrapText } from '../text/measure.ts';
 import { fit, isOpen } from './common.ts';
 import { hueOf, nameOf } from './outcomes.ts';
 import type { Mark, RoadmapData, RoadmapItem, RoadmapLayout, SpanKind } from './types.ts';
@@ -149,9 +150,12 @@ export function layoutFlow(data: RoadmapData): RoadmapLayout {
   const x0 = R.pad + F.head;
   const right = x0 + plan.cols * F.col;
   const at = new Map<string, { x: number; y: number }>();
+  // A card holds its title's lines and its key under them; a row adds the room for the Next to move mark above it.
+  const card = 2 * F.cardPad + F.titleLines * T.line + T.small;
+  const row = card + F.mark;
   let y = R.pad;
   for (const lane of plan.lanes) {
-    const h = Math.max(F.laneMin, lane.rows * F.row + 2 * F.lanePad);
+    const h = Math.max(F.laneMin, lane.rows * row + 2 * F.lanePad);
     const room = F.head - R.timeline.stripe - R.gap * 2;
     const inset = R.pad + R.timeline.stripe;
     const factsY = y + F.lanePad + T.head + R.gap * 2 + T.small;
@@ -170,26 +174,30 @@ export function layoutFlow(data: RoadmapData): RoadmapLayout {
     if (lane.item) boxes.push({ id: lane.item.key, name: `${lane.item.key} ${lane.item.title}`, x: R.pad, y, w: F.head, h });
     for (const c of lane.cards) {
       const cx = x0 + c.col * F.col;
-      const cy = y + F.lanePad + c.row * F.row + (F.row - F.bar);
+      const cy = y + F.lanePad + c.row * row + F.mark;
+      const inner = F.card - 2 * F.cardPad;
+      const title = wrapText(c.item.title, T.body, c.opens ? 'semibold' : 'medium', inner, F.titleLines);
+      const first = cy + F.cardPad + T.body;
+      const keyY = cy + F.cardPad + F.titleLines * T.line + T.small;
       const blockRoom = c.blocked ? R.outcomes.blockRoom : 0;
-      const name = `${c.item.key} ${nameOf(c.item).text}`;
       marks.push({
-        t: 'span',
+        t: 'card',
         key: c.item.key,
         ...(c.item.url ? { url: c.item.url } : {}),
         hue: lane.hue,
         kind: flowKind(c.item),
         blocked: c.blocked,
         opens: c.opens,
-        label: { x: cx + R.outcomes.labelPad + blockRoom, y: cy + F.bar / 2 + T.small / 2 - 1, text: fit(name, T.small, c.opens ? 'semibold' : 'medium', F.card - 2 * R.outcomes.labelPad - blockRoom) },
+        lines: title.lines.map((text, k) => ({ x: cx + F.cardPad, y: first + k * T.line, text })),
+        id: { x: cx + F.cardPad + blockRoom, y: keyY, text: c.blocked ? `${c.item.key} · waits` : c.item.key },
         x: cx,
         y: cy,
         w: F.card,
-        h: F.bar,
+        h: card,
       });
       if (c.item.key === plan.next) marks.push({ t: 'note', label: { x: cx + R.nudge, y: cy - R.nudge, text: 'Next to move' }, tone: 'in-progress' });
-      boxes.push({ id: c.item.key, name: `${c.item.key} ${c.item.title}`, x: cx, y: cy, w: F.card, h: F.bar });
-      at.set(c.item.key, { x: cx, y: cy + F.bar / 2 });
+      boxes.push({ id: c.item.key, name: `${c.item.key} ${c.item.title}`, x: cx, y: cy, w: F.card, h: card });
+      at.set(c.item.key, { x: cx, y: cy + card / 2 });
     }
     y += h + F.laneGap;
   }

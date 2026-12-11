@@ -1345,7 +1345,9 @@ drawn from the same items (VAN-3125). It has three looks:
 - `flow`: what waits on what, with no calendar. Each outcome is a lane,
   with a last lane for work under no outcome, and each open item stands
   in a column after every item it waits on, across lanes too, so a chain
-  of waits reads left to right. A line joins each wait. Finished work is
+  of waits reads left to right. A card leads with the item's title, the
+  work, on up to two lines, with its key under it in the outcome's color,
+  marked `waits` when it waits. A line joins each wait. Finished work is
   counted in its lane's head, not drawn. The open item that waits on
   nothing and frees the most other work is marked Next to move. Undated
   work stands where its waits put it, so it suits a plan with few dates.
