@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.1.0](https://github.com/orchard-suite/vantage/compare/v6.0.1...v6.1.0) (2026-12-11)
+
+### Features
+
+* **vantage:** make a saved instruction text live ([d50276a](https://github.com/orchard-suite/vantage/commit/d50276af92fe757c31e1247de07cf25e297533e3))
+
 ## [6.0.1](https://github.com/orchard-suite/vantage/compare/v6.0.0...v6.0.1) (2026-12-11)
 
 ### Bug Fixes
