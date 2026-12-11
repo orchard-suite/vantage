@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.0.1](https://github.com/orchard-suite/vantage/compare/v6.0.0...v6.0.1) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** judge a goal by its own period's pace ([ef7b45b](https://github.com/orchard-suite/vantage/commit/ef7b45b7f1ca177338fa1613b668fafc88757cd0))
+
 ## [6.0.0](https://github.com/orchard-suite/vantage/compare/v5.120.0...v6.0.0) (2026-12-11)
 
 ### ⚠ BREAKING CHANGES
