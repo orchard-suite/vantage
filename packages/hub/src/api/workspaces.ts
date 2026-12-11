@@ -19,6 +19,7 @@ import { archiveWorkspace } from '../workspace-lifecycle.ts';
 import { transferOwner } from '../workspace-owner.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
+import { turnsSaved } from '../jobs/fire.ts';
 import { bindingOf } from '../standards/inherit.ts';
 import { scopeName } from '../standards/model.ts';
 import { STANDARD } from '../standards/text.ts';
@@ -127,6 +128,8 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     // Kept as the kind's name in the space, whatever name the caller gave it.
     else if (board !== undefined) settings['board'] = pinned ? pinned.address.slice(pinned.address.indexOf('/') + 1) : board;
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
+    // Let write, the journal job takes up the turns that waited while its writes would have been refused.
+    if (input.settings?.journalBackgroundWriters === 'on' && ws.settings['journalBackgroundWriters'] !== 'on') await turnsSaved(ctx, p.orgId, p.userId);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.update', surface: p.surface, target: `workspace:${ws.id}`, details: { name: input.name ?? null, settings: input.settings ?? null } });
     return c.json({ id: ws.id, slug: ws.slug, name: input.name ?? ws.name, settings });
   });

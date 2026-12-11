@@ -115,20 +115,22 @@ export async function journalSaved(ctx: AppContext, orgId: string, userId: strin
 const journalKey = (install: string, person: string, day: string): string => `journal:${install}:${person}:${day}`;
 
 /**
- * A person's turn arrived (JNL-5002): each personal job on for them that
- * starts on finished turns checks once their conversations have been
- * quiet for `TURNS_QUIET_MINUTES`. Each new turn moves the check later, so
- * a burst is one run; but never past `TURNS_MOST_MINUTES` after the oldest
- * waiting turn arrived, so a person whose agents never go quiet still gets
- * their journal.
+ * A person's turns wait (JNL-5002): a turn arrived, their job on finished
+ * turns was turned on, or they let background runs write their journal.
+ * Each personal job on for them that starts on finished turns checks once
+ * their conversations have been quiet for `TURNS_QUIET_MINUTES`. Each new
+ * turn moves the check later, so a burst is one run; but never past
+ * `TURNS_MOST_MINUTES` after the oldest waiting turn arrived, so a person
+ * whose agents never go quiet still gets their journal. With no turn
+ * waiting, nothing is queued.
  */
 export async function turnsSaved(ctx: AppContext, orgId: string, userId: string, now = new Date()): Promise<number> {
   if (!jobRunner(ctx.config)) return 0;
   const installs = (await installsNaming(ctx.db, orgId, userId)).filter((i) => i.trigger.on === 'turns' && isOn(i, userId));
   if (!installs.length) return 0;
-  const oldest = await maybe<{ at: Date }>(ctx.db, "select min(received_at) as at from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, userId]);
-  const quiet = now.getTime() + TURNS_QUIET_MINUTES * 60_000;
-  const runAt = new Date(oldest?.at ? Math.min(quiet, new Date(oldest.at).getTime() + TURNS_MOST_MINUTES * 60_000) : quiet);
+  const oldest = await maybe<{ at: Date | null }>(ctx.db, "select min(received_at) as at from journal_turns where org_id = $1 and user_id = $2 and state = 'waiting'", [orgId, userId]);
+  if (!oldest?.at) return 0;
+  const runAt = new Date(Math.min(now.getTime() + TURNS_QUIET_MINUTES * 60_000, new Date(oldest.at).getTime() + TURNS_MOST_MINUTES * 60_000));
   for (const i of installs) await queueCheck(ctx.db, orgId, { install: i.id, person: userId, turns: true }, `job-check:${i.id}:${userId}:turns`, runAt, true);
   return installs.length;
 }

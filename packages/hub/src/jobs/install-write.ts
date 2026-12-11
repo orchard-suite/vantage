@@ -21,6 +21,7 @@ import type { EventType } from '../tracking/state.ts';
 import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, isOn, JOB_EVENTS, jobSettings, newInstallId, type Install, type InstallData, type JobTrigger, type Settings } from './install.ts';
 import { queueGrant } from './grant.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
+import { turnsSaved } from './fire.ts';
 import { treeOf } from '../steering/rules.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
@@ -317,6 +318,8 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
     if (!found.people.some((x) => x.user === userId)) throw forbidden(`${found.template} in this workspace does not name ${person ?? 'you'}; an org admin names whom it serves`);
     const flipped = await flip(ctx, p, id, on, userId);
     if (on) await queueGrant(ctx, ctx.db, p.orgId, userId);
+    // Turned on, a job on finished turns takes up the turns already waiting, with no new turn to wake it.
+    if (on && flipped.trigger.on === 'turns') await turnsSaved(ctx, p.orgId, userId);
     return flipped;
   }
   if (person) throw badRequest('a workspace job is on or off for the whole workspace; it takes no person');
