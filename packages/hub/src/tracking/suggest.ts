@@ -60,8 +60,8 @@ export interface Suggestion {
 
 type Data = { readonly from: string; readonly to: string } & Pick<Suggestion, 'values' | 'why' | 'duplicate' | 'unsure'>;
 
-/** The needs a move names, each alternative on its own. */
-const needNames = (needs: readonly string[] | undefined): string[] => (needs ?? []).flatMap((n) => n.split('|'));
+/** The values a suggestion may fill: each need a move names, alternatives on their own, and a note, which every move takes. */
+const needNames = (needs: readonly string[] | undefined): string[] => [...new Set([...(needs ?? []).flatMap((n) => n.split('|')), 'note'])];
 
 /** One value, as the need takes it, or a refusal that says what it takes. */
 async function valueOf(ctx: AppContext, p: Principal, def: KindDef, workspaceId: string, need: string, v: string): Promise<LabelValue> {
@@ -110,7 +110,7 @@ export async function suggest(ctx: AppContext, p: Principal, ref: string, input:
   const needs = needNames(move.needs);
   const values: Record<string, LabelValue> = {};
   for (const [need, v] of Object.entries(input.values ?? {})) {
-    if (!needs.includes(need)) throw badRequest(`${move.label ?? move.to} needs ${needs.join(', ') || 'nothing'}; ${need} is not one of them`);
+    if (!needs.includes(need)) throw badRequest(`${move.label ?? move.to} takes ${needs.join(', ')}; ${need} is not one of them`);
     values[need] = await valueOf(ctx, p, def, s.workspaceId, need, v);
   }
   const why: Record<string, string> = {};
