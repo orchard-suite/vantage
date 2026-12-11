@@ -5712,6 +5712,15 @@ and files stay with the child's own readers.
 - Work links `toward` a goal, as it does a milestone:
   `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}`.
   `vantage_read GOAL-3#toward` lists what works toward it.
+- **A goal's pace is its own period's** (VAN-3159): the share of the
+  days from its `start` to its `end` (or of its `year`) that have
+  passed, nothing before the period and all of it after. A goal reads
+  behind when its progress is more than 12 points under that pace. So a
+  goal for one quarter is judged on the quarter, never on the calendar
+  year. A goal with no period has no pace and is never behind. The
+  card's `goal:` line says it after the parts, `pace 51% of its period,
+  behind`, and Today, My work, a space's Overview, the goals page, and
+  the goal's own page all read that same pace.
 - The card's `goal:` line is worked out on each read: the total, then
   each part, `80% (65% attributed by measure, 15% attested)`. On a goal
   with no children, the attributed part is the measure's share of the
@@ -5750,8 +5759,8 @@ and files stay with the child's own readers.
   It names the other years to read: each year the workspace holds goals
   in, and this year and next.
   People read the same at `/w/<workspace>/goals?year=2027`, the space's
-  Goals line in the Spaces panel, and its Overview shows the year's goals
-  against the year's pace; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
+  Goals line in the Spaces panel, and its Overview shows the year's goals,
+  each against its own period's pace; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
 - **My goals.** On a personal workspace the same view is its owner's
   goals for the year, in every workspace (VAN-3108), in two groups:
   Department (goals in team workspaces) and Personal (goals in their own

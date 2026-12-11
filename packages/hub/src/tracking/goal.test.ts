@@ -12,7 +12,8 @@ import { ingestBatch } from '../sources/ingest.ts';
 import { get } from './read.ts';
 import { link, move, note, put } from './write.ts';
 import { measure } from './measure.ts';
-import { measureShare, weightsText } from './goal.ts';
+import { goalOf, measureShare, weightsText } from './goal.ts';
+import { findItem } from './access.ts';
 import { goalsView } from './goals-view.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -170,6 +171,27 @@ describe('goals', () => {
     await move(t.ctx, a, 'ADA-1', { to: 'active' }, 'v1');
     expect((await card(t, a, 'ADA-1')).due).toEqual({ date: '2020-06-30', overdue: true, soon: false });
     expect(await outline(t.ctx, a, parseAddress('DEPT#overdue'))).toContain('ADA-1');
+  });
+
+  test("a goal is judged against its own period's pace, and one with no period has none (VAN-3159)", async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Cut cloud spend', labels: { start: '2026-01-01', end: '2026-03-31', baseline: 0, target: 10 } }, 'g1');
+    await measure(t.ctx, a, 'ADA-1', { value: 3, note: 'Three done.' }, 'm1');
+    const { item } = await findItem(t.ctx, a, 'ADA-1');
+    const mid = await goalOf(t.ctx, a, item, '2026-02-15');
+    expect([mid.progress, mid.pace, mid.behind]).toEqual([0.3, 46 / 90, true]);
+    const early = await goalOf(t.ctx, a, item, '2026-01-20');
+    expect([Math.round(early.pace! * 100), early.behind]).toEqual([22, undefined]);
+    const before = await goalOf(t.ctx, a, item, '2025-12-31');
+    expect([before.pace, before.behind]).toEqual([0, undefined]);
+    // Its card and its text read the same pace: the period is over, so all of it has passed.
+    expect((await card(t, a, 'ADA-1')).goal).toMatchObject({ pace: 1, behind: true });
+    expect((await readText(t.ctx, a, ['ADA-1'])).text).toContain('pace 100% of its period, behind');
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Find a second oven', labels: { baseline: 0, target: 10 } }, 'g2');
+    const none = (await card(t, a, 'ADA-2')).goal!;
+    expect([none.pace, none.behind]).toEqual([undefined, undefined]);
+    expect((await readText(t.ctx, a, ['ADA-2'])).text).not.toContain('of its period');
   });
 
   test('a note names where it came from, and the goal shows the newest note from each place', async () => {

@@ -8,6 +8,7 @@
 import type { GoalView } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
 import { valueText } from '../tracking/goal.ts';
+import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
 import { itemUrl } from './work-views.ts';
 import type { GoalPage } from './goal-view.ts';
 
@@ -25,6 +26,8 @@ export interface GoalModel {
   readonly key: string;
   readonly api: string;
   readonly parts: Parts;
+  /** How much of its own period has passed, 0 to 1, and its period in words (VAN-3159); absent for a goal with no period. */
+  readonly pace?: PaceMark & { readonly period: string };
   readonly basis: string;
   /** Part of these goals, each with its share of it. */
   readonly up: readonly GoalRef[];
@@ -51,11 +54,13 @@ export function goalModel(key: string, g: GoalView, page: GoalPage, workspace: s
   const m = g.measure;
   const tile = (label: string, v: number | undefined): { label: string; value?: string } => ({ label, ...(v === undefined ? {} : { value: valueText(v, m.unit) }) });
   const year = g.period?.end.slice(0, 4);
+  const mark = paceMark(g);
   const parts = (p: { readonly attributed?: number; readonly attested: number }): Parts => ({ ...(p.attributed !== undefined ? { attributed: p.attributed } : {}), attested: p.attested });
   return {
     key,
     api: `/api/v1/items/${encodeURIComponent(key)}`,
     parts: parts(g),
+    ...(mark && g.period ? { pace: { ...mark, period: `${g.period.start} to ${g.period.end}` } } : {}),
     basis: BASIS[g.basis],
     up: g.parents.map((x) => ({ key: x.key, title: x.title, url: itemUrl(x.workspace, x.key), ...(x.share !== undefined ? { share: x.share } : {}) })),
     ...(year ? { year: { year, href: `/w/${encodeURIComponent(workspace)}/goals?year=${year}` } } : {}),

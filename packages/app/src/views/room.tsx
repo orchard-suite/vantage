@@ -2,7 +2,7 @@
  * A space's Overview (VAN-5017, VAN-5044 point 5; room-page.ts reads it).
  * It opens on how it is going: a health word and a short story, which the
  * owner may set and the hub drafts until they do. Then its work by where
- * it is, with how much sits in review; its goals against the year's pace;
+ * it is, with how much sits in review; its goals, each against its own period's pace;
  * what is next in order, or that nothing is ordered; the work stuck in
  * review as one cluster with one act; and, to close, what was decided
  * this week, the agents on it since last night, and the newest docs.
@@ -229,7 +229,7 @@ export function RoomView({ view: m }: { readonly view: Room }) {
       <div className="ov-cols">
         <div>
           {m.pace && m.goals ? (
-            <Sect id="ov-goals" title={`${m.pace.year} goals`} sub={`${plural(m.pace.daysLeft, 'day')} left; the tick is where the year is`} all={{ href: `${base}/goals?year=${m.pace.year}`, text: 'All goals' }}>
+            <Sect id="ov-goals" title={`${m.pace.year} goals`} sub={`${plural(m.pace.daysLeft, 'day')} left; each tick is where that goal's own period stands`} all={{ href: `${base}/goals?year=${m.pace.year}`, text: 'All goals' }}>
               {m.pace.rows.length ? <GoalBars g={m.pace} /> : <p className="ov-none">{`No goals for ${m.pace.year} yet.`}</p>}
             </Sect>
           ) : null}

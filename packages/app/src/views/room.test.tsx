@@ -143,12 +143,13 @@ describe('the Overview', () => {
     expect(container.querySelector('.ws-scope p')?.textContent).toBe('Part of Checkout, in Payments');
   });
 
-  test("the year's goals show against its pace, behind ones first", () => {
-    const goals = { workspace: 'harbor', year: 2026, kinds: [], goals: [], total: 1, years: [2026] };
-    const pace = { year: 2026, pace: 0.94, daysLeft: 21, rows: [{ key: 'HGL-1', title: 'Ship faster', href: '/w/harbor/work/HGL-1', progress: 0.5, behind: true }] };
+  test("the year's goals show each against its own period's pace, behind ones marked (VAN-3159)", () => {
+    const goals = { workspace: 'harbor', year: 2026, kinds: [], goals: [], total: 2, years: [2026] };
+    const pace = { year: 2026, daysLeft: 21, rows: [{ key: 'HGL-1', title: 'Ship faster', href: '/w/harbor/work/HGL-1', progress: 0.5, pace: 0.94, behind: true }, { key: 'HGL-2', title: 'Hire a pilot', href: '/w/harbor/work/HGL-2', progress: 0.1, behind: false }] };
     const { container } = drawIn(<RoomView view={room({ goals, pace })} />);
     expect(container.querySelector('#ov-goals')?.textContent).toBe('2026 goals');
-    expect(container.querySelector('.td-goals li.behind .td-gbar')?.getAttribute('aria-label')).toBe('50% done against 94% of the year');
+    expect([...container.querySelectorAll('.td-goals .td-gbar')].map((b) => b.getAttribute('aria-label'))).toEqual(['50% done against 94% of its period', '10% done, no period set']);
+    expect(container.querySelectorAll('.td-goals li.behind').length).toBe(1);
   });
 });
 

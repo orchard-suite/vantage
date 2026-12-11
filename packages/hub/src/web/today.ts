@@ -29,7 +29,7 @@ import { personGoals } from '../tracking/my-goals.ts';
 import { dayOf, dayStart } from '../day.ts';
 import { TODAY_SECTIONS, sectionsOf, type TodaySection, type TodaySections } from '../prefs/today.ts';
 import type { Mine } from '../tracking/mine.ts';
-import { daysLeftIn, isBehind, paceOf, questionsOf, rankAsks, type TodayAsk, type TodayModel, type TodayProgram, type TodayRun } from './today-model.ts';
+import { daysLeftIn, questionsOf, rankAsks, todayGoal, type TodayAsk, type TodayModel, type TodayProgram, type TodayRun } from './today-model.ts';
 
 /** How many asks Today shows with their cards; the Inbox holds the rest. */
 export const TODAY_ASKS = 5;
@@ -76,18 +76,12 @@ async function programsOf(ctx: AppContext, p: Principal): Promise<TodayProgram[]
   return rows.sort((a, b) => b.weight - a.weight).map(({ weight: _w, ...r }) => r);
 }
 
-/** The reader's goals for the year against its pace, behind ones first. */
+/** The reader's goals for the year, each against its own period's pace (VAN-3159), the least done first. */
 export async function goalsOf(ctx: AppContext, p: Principal, day: string): Promise<TodayModel['goals']> {
   const year = Number(day.slice(0, 4));
-  const pace = paceOf(day);
   const g = await personGoals(ctx, p, p.userId, year, false);
-  const rows = [...g.department, ...g.personal]
-    .map((r) => {
-      const progress = r.goal.progress ?? 0;
-      return { key: r.key, title: r.title, href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`, progress, behind: isBehind(progress, pace) };
-    })
-    .sort((a, b) => a.progress - b.progress);
-  return { year, pace, daysLeft: daysLeftIn(day), rows };
+  const rows = [...g.department, ...g.personal].map(todayGoal).sort((a, b) => a.progress - b.progress);
+  return { year, daysLeft: daysLeftIn(day), rows };
 }
 
 /** A job's run as a line: how it stands, what it made, or why it waits; every one opens its run's page. */

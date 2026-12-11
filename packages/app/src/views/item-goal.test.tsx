@@ -82,6 +82,17 @@ describe('a goal on its page', () => {
     expect(sourced.querySelector('.gl-src')?.textContent).toBe('Updated from catalog:svc#open each time its connector runs.');
   });
 
+  test("a tick stands where the goal's own period is, and a goal behind it says so (VAN-3159)", () => {
+    const c = draw({ ...GOAL, pace: 46 / 90, behind: true });
+    const bar = c.querySelector('.gl-head .gl-bar.behind')!;
+    expect(bar.querySelector<HTMLElement>('.gl-pace')?.style.left).toBe('51.1%');
+    expect(bar.getAttribute('aria-label')).toContain('51% of its period gone, behind its pace');
+    expect(c.querySelector('.gl-pacew.behind')?.textContent).toBe('Behind its pace: 51% of its period gone (2027-01-01 to 2027-12-31)');
+    // On pace, the tick stays and nothing reads behind; with no period there is no tick.
+    expect(draw({ ...GOAL, pace: 0.5 }).querySelector('.gl-pacew')?.textContent).toBe('50% of its period gone (2027-01-01 to 2027-12-31)');
+    expect(draw(GOAL).querySelector('.gl-pace, .gl-pacew')).toBeNull();
+  });
+
   test('nothing measured reads in words, and an attested part alone still draws', () => {
     expect(drawIn(<ProgressBar p={{ attested: 0 }} label="x" />).container.textContent).toBe('Not measured yet');
     expect(draw(GOAL, { ...PAGE, history: [] }).querySelector('.gl-chart + p, p.gl-none')?.textContent).toBe("No measure or owner's word yet.");

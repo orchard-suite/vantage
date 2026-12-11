@@ -13,7 +13,7 @@ function mine(o: Partial<ViewOf<'mine'>> = {}): ViewOf<'mine'> {
   return {
     kind: 'mine',
     lens: 'when',
-    goals: { year: 2026, pace: 0.94, daysLeft: 22, rows: [{ key: 'SG-1', title: 'Open the shop', href: '/w/shop/work/SG-1', progress: 0.5, behind: true }, { key: 'SG-2', title: 'Hire a baker', href: '/w/shop/work/SG-2', progress: 1, behind: false }] },
+    goals: { year: 2026, daysLeft: 22, rows: [{ key: 'SG-1', title: 'Open the shop', href: '/w/shop/work/SG-1', progress: 0.5, pace: 0.94, behind: true }, { key: 'SG-2', title: 'Hire a baker', href: '/w/shop/work/SG-2', progress: 1, behind: false }] },
     columns: [
       { id: 'now', title: 'Now', n: 3, hint: 'needs you, or moving', groups: [{ title: 'Needs you', n: 1, rows: [{ key: 'SW-1', title: 'Cache the prices', href: '/inbox?open=a', where: 'Shop', state: 'Needs your answer', tone: 'ask' }] }], cluster: { n: 2, keys: ['SW-5', 'SW-6'], ask: 'Review these 2 items with me as a set: SW-5, SW-6.' } },
       { id: 'week', title: 'This week', n: 1, hint: 'ready to start', groups: [{ title: 'Ready now', n: 8, rows: [{ key: 'SW-8', title: 'Ship the order', href: '/w/shop/work/SW-8', where: 'Shop', state: 'Open', size: 'M' }] }] },
