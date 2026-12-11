@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.111.0](https://github.com/orchard-suite/vantage/compare/v5.110.1...v5.111.0) (2026-12-11)
+
+### Features
+
+* **vantage:** time runs by the minutes worked ([38773d5](https://github.com/orchard-suite/vantage/commit/38773d5e366572cf20728290e32626f899a578d5))
+
 ## [5.110.1](https://github.com/orchard-suite/vantage/compare/v5.110.0...v5.110.1) (2026-12-11)
 
 ### Bug Fixes
