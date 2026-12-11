@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.5.0](https://github.com/orchard-suite/vantage/compare/v6.4.0...v6.5.0) (2026-12-11)
+
+### Features
+
+* **vantage:** a goal kind names its checkpoints ([c968ca8](https://github.com/orchard-suite/vantage/commit/c968ca8f6d45917129af7f4ec658a31756beb5c7))
+
+### Bug Fixes
+
+* **vantage:** keep today in its statement budget ([ea198e0](https://github.com/orchard-suite/vantage/commit/ea198e02a7e16eaf4aef29c26893a0189f097375))
+
 ## [6.4.0](https://github.com/orchard-suite/vantage/compare/v6.3.0...v6.4.0) (2026-12-11)
 
 ### Features
