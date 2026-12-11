@@ -2,6 +2,7 @@ import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import type { GoalView } from '../../../hub/src/tracking/goal.ts';
 import type { GoalPage } from '../../../hub/src/web/goal-view.ts';
+import type { GoalSight, SightGoal } from '../../../hub/src/tracking/goal-sight.ts';
 import { goalModel } from '../../../hub/src/web/goal-model.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { GoalSection, ProgressBar } from './item-goal.tsx';
@@ -91,6 +92,36 @@ describe('a goal on its page', () => {
     // On pace, the tick stays and nothing reads behind; with no period there is no tick.
     expect(draw({ ...GOAL, pace: 0.5 }).querySelector('.gl-pacew')?.textContent).toBe('50% of its period gone (2027-01-01 to 2027-12-31)');
     expect(draw(GOAL).querySelector('.gl-pace, .gl-pacew')).toBeNull();
+  });
+
+  test('its line of sight runs from the top down to it, with the goals beside each row folded (VAN-2035)', () => {
+    const up = (key: string, title: string, o: Partial<SightGoal> = {}): SightGoal => ({ key, title, workspace: 'org', state: 'active', class: 'in-progress', owner: 'ada@example.com', attributed: 0.5, attested: 0, progress: 0.5, pace: 0.6, ...o });
+    const sight: GoalSight = {
+      key: 'DEPT-1',
+      above: [{ goal: up('ORG-2', 'Run lean', { closed: true }), share: 25, carries: 0.25, beside: [{ goal: up('DEPT-2', 'Hire well'), share: 50 }, { share: 25 }], more: 0, above: [{ goal: up('ORG-1', 'Grow the business'), share: 40, carries: 0.4, beside: [], more: 0, above: [] }] }],
+      tops: [{ goal: up('ORG-1', 'Grow the business'), carries: 0.1 }],
+    };
+    const c = draw(GOAL, { ...PAGE, sight });
+    expect(c.querySelector('.gl-line h3')?.textContent).toBe('Line of sight');
+    expect(c.querySelector('.gl-line .gl-basis')?.textContent).toBe('This goal carries 10% of ORG-1 Grow the business.');
+    const rows = [...c.querySelectorAll('.gl-steps > .gl-step')];
+    expect(rows.map((r) => [r.querySelector('.gl-step-row .k')?.textContent, r.querySelector('.gl-step-row .m')?.textContent, (r as HTMLElement).style.getPropertyValue('--depth'), r.classList.contains('self')])).toEqual([
+      ['ORG-1', 'ada@example.com', '0', false],
+      ['ORG-2', '40% of ORG-1', '1', false],
+      ['DEPT-1', '25% of ORG-2', '2', true],
+    ]);
+    // A goal the reader may not open has no link; one they may does.
+    expect([rows[0]!.querySelector('a.k')?.getAttribute('href'), rows[1]!.querySelector('a.k')]).toEqual(['/w/org/work/ORG-1', null]);
+    // The goals beside this one under ORG-2: one named, one in a protected area, counted and never named.
+    const beside = rows[2]!.querySelector('.gl-beside')!;
+    expect(beside.querySelector('summary')?.textContent).toBe('2 beside it');
+    expect([...beside.querySelectorAll('li')].map((li) => [li.querySelector('.k')?.textContent ?? null, li.querySelector('.t')?.textContent, li.querySelector('.m')?.textContent])).toEqual([
+      ['DEPT-2', 'Hire well', 'share 50'],
+      [null, 'A goal in a protected area', 'share 25'],
+    ]);
+    // A goal that is part of no goal draws no line.
+    expect(draw(GOAL, { ...PAGE, sight: { key: 'DEPT-1', above: [], tops: [] } }).querySelector('.gl-line')).toBeNull();
+    expect(draw({ ...GOAL, children: { ...GOAL.children, hidden: 2 } }).querySelector('.gl-kids li.gl-none')?.textContent).toBe('2 more in a protected area, counted here and not named');
   });
 
   test('nothing measured reads in words, and an attested part alone still draws', () => {

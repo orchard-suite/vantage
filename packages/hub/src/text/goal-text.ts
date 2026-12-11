@@ -13,6 +13,9 @@ import { agentLabels } from '../auth/agents.ts';
 import type { Found } from '../tracking/access.ts';
 import { dayOf } from '../day.ts';
 import { goalOf, goalText, historyOf, isGoal, partsText, readingsOf, towardItems, valueText, type GoalReading } from '../tracking/goal.ts';
+import { sightOf, type SightGoal, type SightStep } from '../tracking/goal-sight.ts';
+import { paceText } from '../tracking/goal-pace.ts';
+import { partsWords, pct } from '../tracking/goal-parts.ts';
 import { goalsView, type GoalRow } from '../tracking/goals-view.ts';
 import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
 import { reviewsText } from '../tracking/goal-settings.ts';
@@ -26,7 +29,6 @@ function goalOnly(f: Found, part: string): void {
 /** How many points of a goal's history `#measure` names in its head. */
 const HISTORY_SHOWN = 12;
 
-const pct = (x: number): string => `${Math.round(x * 100)}%`;
 
 /** A goal's measures and its owner's attestations, newest first, a page at a time, under both parts and their history (VAN-3105). */
 export async function measurePart(ctx: AppContext, p: Principal, f: Found, before: number | undefined): Promise<string> {
@@ -88,6 +90,43 @@ function personText(v: PersonGoals, workspace: string, years: readonly number[])
     ...(v.closed ? [`${v.closed} more you may not open`] : []),
     ...(v.reports.length ? [`your reports: ${v.reports.map((r) => `${r.name} at ${r.workspace}#goals:${v.year}`).join(', ')}`] : []),
     `read one: vantage_read <key>. ${years.length ? `Another year: ${years.map((y) => `${workspace}#goals:${y}`).join(', ')}` : ''}`,
+  ].join('\n');
+}
+
+const sightParts = (g: SightGoal): string => (g.progress === undefined ? 'not measured yet' : `${pct(g.progress)} (${partsWords(g)})`);
+
+/** A goal on a line, in one line: the little a reader of another goal sees of it (VAN-2035). */
+const sightLine = (g: SightGoal): string =>
+  `${g.key}  ${g.state}  ${g.title}${g.owner ? `  owner ${g.owner}` : '  no owner'}${g.period ? `  ${g.period.start} to ${g.period.end}` : ''}  ${sightParts(g)}${g.pace !== undefined ? `, ${paceText(g.pace, g.behind === true)}` : ''}${g.closed ? '  (you may not open it)' : ''}`;
+
+const HIDDEN = 'a goal in a protected area, counted and not named';
+const shareText = (share: number | undefined): string => (share !== undefined ? `share ${share}` : 'no share');
+const carriesText = (x: number): string => `${Math.round(x * 1000) / 10}%`;
+
+/**
+ * A goal's line of sight, `GOAL-3#line` (VAN-2035): every goal above it,
+ * through every parent, to the top, and the goals beside it under each
+ * parent, with what it carries of each goal at the top.
+ */
+export async function linePart(ctx: AppContext, p: Principal, f: Found): Promise<string> {
+  goalOnly(f, 'line');
+  const s = await sightOf(ctx, p, f.item);
+  const key = f.item.key;
+  if (!s.above.length) return `${key} is part of no goal, so it is the top of its own line; put it under one with vantage_item {"actions":[{"item":"${key}","link":{"rel":"part-of","target":"<goal>","share":25}}]}`;
+  const step = (below: string, x: SightStep, depth: number): string[] => {
+    const pad = '  '.repeat(depth);
+    const name = x.goal?.key ?? 'that goal';
+    return [
+      `${pad}${x.goal ? sightLine(x.goal) : HIDDEN}; ${below} is ${shareText(x.share)} of it, ${carriesText(x.carries)} of it by the rollup`,
+      ...(x.beside.length ? [`${pad}  beside ${below} under ${name}: ${x.beside.length + x.more}`, ...x.beside.map((b) => `${pad}    ${b.goal ? sightLine(b.goal) : HIDDEN}; ${shareText(b.share)}`), ...(x.more ? [`${pad}    ${x.more} more not listed`] : [])] : [`${pad}  nothing beside ${below} under ${name}`]),
+      ...(x.above.length ? [`${pad}  above ${name}:`, ...x.above.flatMap((a) => step(name, a, depth + 2))] : []),
+    ];
+  };
+  return [
+    `${key} line of sight: it carries ${s.tops.map((t) => `${carriesText(t.carries)} of ${t.goal ? `${t.goal.key} (${t.goal.title})` : HIDDEN}`).join(', ')}`,
+    `above ${key}:`,
+    ...s.above.flatMap((x) => step(key, x, 1)),
+    'each goal here shows its key, state, title, owner, period, and progress, and nothing else of it; read one you may open with vantage_read <key>',
   ].join('\n');
 }
 

@@ -24,8 +24,8 @@ export function isGoal(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'goal';
 }
 
-/** How deep a rollup reads children of children; a deeper tree rolls up as far as this. */
-const DEPTH = 6;
+/** How deep a rollup reads children of children, and how high a line of sight climbs; a deeper tree is read as far as this. */
+export const DEPTH = 6;
 /** The most children a card lists; the rest are counted. */
 export const CHILDREN_MAX = 50;
 /** The most readings a chart draws; a goal measured more often draws its newest. */
@@ -116,8 +116,8 @@ export interface GoalView {
     readonly readings: number;
     readonly last?: string;
   };
-  /** Its children, and the total they and its owner's own work roll up to by share; `closed` counts those the reader may not open. */
-  readonly children: { readonly total: number; readonly closed: number; readonly rolled?: number; readonly rows: readonly ChildView[] };
+  /** Its children, and the total they and its owner's own work roll up to by share; `closed` counts those the reader may not open, and `hidden` those in a protected area the reader is not cleared for, which are counted and never named (VAN-2035). */
+  readonly children: { readonly total: number; readonly closed: number; readonly hidden?: number; readonly rolled?: number; readonly rows: readonly ChildView[] };
   /** The goals it is part of, the first its place in the tree, each with its share of that parent (VAN-3104). */
   readonly parents: readonly ParentView[];
   readonly toward: TowardView;
@@ -170,10 +170,10 @@ export function towardShare(t: TowardView): number | undefined {
 const DROPPED = 'dropped';
 const GOAL_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'";
 
-async function childrenOf(db: Db, ids: readonly string[]): Promise<(Omit<ChildRow, 'visible'> & { parent: string; workspace_id: string; owned: boolean })[]> {
+export async function childrenOf(db: Db, ids: readonly string[]): Promise<(Omit<ChildRow, 'visible'> & { parent: string; workspace_id: string; owned: boolean; area: boolean })[]> {
   if (!ids.length) return [];
   return db.query(
-    `select i.id, i.key, i.title, i.state, i.class, i.labels, i.workspace_id, w.slug as workspace, l.target as parent, l.share, i.owner_id is not null as owned
+    `select i.id, i.key, i.title, i.state, i.class, i.labels, i.workspace_id, w.slug as workspace, w.kind = 'area' as area, l.target as parent, l.share, i.owner_id is not null as owned
        from item_links l join items i on i.id = l.item_id join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
       where l.rel = 'part-of' and l.target = any($1::text[]) and ${GOAL_ROOT} and i.state <> '${DROPPED}'
       order by i.key`,
@@ -181,7 +181,7 @@ async function childrenOf(db: Db, ids: readonly string[]): Promise<(Omit<ChildRo
   );
 }
 
-async function towardOf(db: Db, ids: readonly string[]): Promise<Map<string, TowardView>> {
+export async function towardOf(db: Db, ids: readonly string[]): Promise<Map<string, TowardView>> {
   const out = new Map<string, TowardView>();
   if (!ids.length) return out;
   const rows = await db.query<{ target: string; class: StateClass; n: number }>("select l.target, i.class, count(*)::int as n from item_links l join items i on i.id = l.item_id where l.rel = 'toward' and l.target = any($1::text[]) group by l.target, i.class", [[...ids]]);
@@ -202,7 +202,7 @@ export function ownOf(labels: Readonly<Record<string, LabelValue>>, toward: Towa
 type GoalParts = Parts & { readonly rolled?: Parts };
 
 /** Each goal's two parts, read down its tree to `DEPTH`: a measure never stops the rollup (VAN-3105). */
-async function partsTree(db: Db, goals: readonly { id: string; labels: Readonly<Record<string, LabelValue>>; owned: boolean }[], depth = 0): Promise<Map<string, GoalParts>> {
+export async function partsTree(db: Db, goals: readonly { id: string; labels: Readonly<Record<string, LabelValue>>; owned: boolean }[], depth = 0): Promise<Map<string, GoalParts>> {
   const out = new Map<string, GoalParts>();
   if (!goals.length) return out;
   const ids = [...new Set(goals.map((g) => g.id))];
@@ -217,7 +217,7 @@ async function partsTree(db: Db, goals: readonly { id: string; labels: Readonly<
 }
 
 /** A child's share of one parent: its link's share alone (VAN-3108); a child's `weight` is its owner's review weight and never rolls up. */
-const shareUnder = (k: { share: number | null }): number | undefined => (k.share !== null ? Number(k.share) : undefined);
+export const shareUnder = (k: { share: number | null }): number | undefined => (k.share !== null ? Number(k.share) : undefined);
 const weightOf = (w: number | undefined): { weight?: number } => (w === undefined ? {} : { weight: w });
 
 /** The shares beside a goal under each of its parents, itself among them, its parent's owner's `own` share among them once it is set (VAN-3105). */
@@ -266,6 +266,9 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day
     const share = shareUnder(k);
     return { key: k.key, title: k.title, state: k.state, workspace: k.workspace, ...(share !== undefined ? { share } : {}), ...(total !== undefined ? { progress: total } : {}), ...parts, ...(seen.has(k.id) ? {} : { closed: true as const }) };
   });
+  // A child in a protected area the reader is not cleared for rolls up like any other, and is counted, never named (VAN-2035).
+  const hidden = new Set(kids.filter((k) => k.area && !seen.has(k.id)).map((k) => k.key));
+  const named = children.filter((c) => !hidden.has(c.key));
   const own = ownOf(labels, toward, item.owner !== null);
   const parts = partsOf(own, children.map((c) => ({ ...(c.attributed !== undefined ? { attributed: c.attributed } : {}), attested: c.attested, ...weightOf(c.share) })));
   const share = measureShare(labels);
@@ -285,7 +288,7 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day
     .map((s) => weightsText(s.weights, s.among, s.under))
     .filter((x): x is string => !!x)
     .join('; ') || undefined;
-  const parents = await parentsOf(db, item);
+  const parents = await parentsOf(db, item, vis);
   const category = kind ? categoryText(labels, goalSettings(kind.definition)) : undefined;
   const period = periodOf(labels);
   const pace = paceIn(period, day);
@@ -308,7 +311,7 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day
       readings: measures.n,
       ...(measures.last ? { last: measures.last } : {}),
     },
-    children: { total: children.length, closed: children.filter((c) => c.closed).length, ...(rolled !== undefined ? { rolled } : {}), rows: children.slice(0, CHILDREN_MAX) },
+    children: { total: children.length, closed: named.filter((c) => c.closed).length, ...(hidden.size ? { hidden: hidden.size } : {}), ...(rolled !== undefined ? { rolled } : {}), rows: named.slice(0, CHILDREN_MAX) },
     parents,
     toward,
     ...(weights ? { weights } : {}),
@@ -350,14 +353,23 @@ export async function historyOf(db: Db, item: Pick<ItemState, 'id' | 'labels' | 
 /** The most measures and attestations a history replays across a goal's tree. */
 const HISTORY_EVENTS = 5000;
 
-/** The goals an item is part of, in the order it was linked to them, each with its share; one the caller may not see is left out by its key alone. */
-async function parentsOf(db: Db, item: Pick<ItemState, 'links'>): Promise<ParentView[]> {
+/**
+ * The goals an item is part of, in the order it was linked to them, each
+ * with its share. One in a protected area the reader is not cleared for is
+ * left out: its line of sight counts it and never names it (VAN-2035).
+ * `vis` is the reader's visibility condition, its parameters from $2.
+ */
+async function parentsOf(db: Db, item: Pick<ItemState, 'links'>, vis: { sql: string; params: unknown[] }): Promise<ParentView[]> {
   const up = item.links.filter((l) => l.rel === 'part-of');
   if (!up.length) return [];
-  const rows = new Map((await db.query<{ id: string; key: string; title: string; workspace: string }>('select i.id, i.key, i.title, w.slug as workspace from items i join workspaces w on w.id = i.workspace_id where i.id = any($1::text[])', [up.map((l) => l.target)])).map((r) => [r.id, r]));
+  const found = await db.query<{ id: string; key: string; title: string; workspace: string; shut: boolean }>(
+    `select i.id, i.key, i.title, w.slug as workspace, (w.kind = 'area' and not ${vis.sql}) as shut from items i join workspaces w on w.id = i.workspace_id where i.id = any($1::text[])`,
+    [up.map((l) => l.target), ...vis.params],
+  );
+  const rows = new Map(found.map((r) => [r.id, r]));
   return up.flatMap((l) => {
     const r = rows.get(l.target);
-    return r ? [{ key: r.key, title: r.title, workspace: r.workspace, ...(l.share !== undefined ? { share: l.share } : {}) }] : [];
+    return r && !r.shut ? [{ key: r.key, title: r.title, workspace: r.workspace, ...(l.share !== undefined ? { share: l.share } : {}) }] : [];
   });
 }
 
@@ -390,7 +402,7 @@ export function goalText(g: GoalView, inList = false): string {
   if (g.pace !== undefined) parts.push(paceText(g.pace, g.behind === true));
   if (m.target !== undefined) parts.push(`${m.current !== undefined ? valueText(m.current, m.unit) : 'no value yet'} toward ${valueText(m.target, m.unit)} from ${valueText(m.baseline ?? 0, m.unit)}${m.readings ? `, ${m.readings} measure${m.readings === 1 ? '' : 's'}, last ${m.last!.slice(0, 10)}` : ''}${m.how === 'source' ? `, read from ${m.reads ?? 'no source named'}` : ''}`);
   if (g.attestations.count) parts.push(`${g.attestations.count} attestation${g.attestations.count === 1 ? '' : 's'} by its owner, ${g.attestations.points} points in all, last ${g.attestations.last!.slice(0, 10)}`);
-  if (g.children.total) parts.push(`${g.children.total} child goal${g.children.total === 1 ? '' : 's'}${g.own ? `, its owner's own work ${g.own.progress !== undefined ? pct(g.own.progress) : 'not measured yet'}${g.own.share !== undefined ? ` at a share of ${g.own.share}` : ''}` : ''}${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} rolled up by share` : ''}`);
+  if (g.children.total) parts.push(`${g.children.total} child goal${g.children.total === 1 ? '' : 's'}${g.children.hidden ? ` (${g.children.hidden} in a protected area, counted and not named)` : ''}${g.own ? `, its owner's own work ${g.own.progress !== undefined ? pct(g.own.progress) : 'not measured yet'}${g.own.share !== undefined ? ` at a share of ${g.own.share}` : ''}` : ''}${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} rolled up by share` : ''}`);
   if (g.toward.total) parts.push(`${g.toward.total} item${g.toward.total === 1 ? '' : 's'} toward it, ${g.toward.done} done`);
   if (g.parents.length) parts.push(`part of ${g.parents.map((x) => `${x.key}${x.share !== undefined ? ` (share ${x.share})` : ''}`).join(', ')}`);
   const weights = inList ? g.shares : g.weights;

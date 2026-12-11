@@ -4198,7 +4198,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   workspace; and a contributor goal, a personal goal linked `part-of` a
   department goal. A person's manager reads the goals in their personal
   workspace and nothing else there, read only, and a parent's readers
-  see each child's title, share, and progress. A personal workspace's
+  see each child's title, share, and progress. Sight runs up and across
+  too (VAN-2035): a reader of a goal sees its line of sight, every goal
+  above it through every parent to the top and the goals beside it under
+  each parent, as a key, title, owner, state, period, share, and
+  progress with its pace, and nothing else, at `<goal>#line` and on the
+  goal's page. The line opens no goal. A goal in a protected area the
+  reader is not cleared for is counted with its share and never named,
+  on the line, among a parent's children, and among a goal's parents.
+  What a goal carries of each goal at the top is its fraction by the
+  rollup's own share rule, multiplied up each line. A personal workspace's
   Goals page is My goals: the owner's goals for the year in every
   workspace, Department and Personal, with their review weights summed
   and the dropped folded. A goal kind's `goals:` block names its

@@ -36,28 +36,38 @@ export function totalOf(p: Parts): number | undefined {
 }
 
 /**
+ * The share rule: the fraction of a parent each contributor counts for, 0
+ * to 1, from the weights beside it. With none weighted, each counts the
+ * same; once any is, one with no weight counts for nothing. Empty when the
+ * weights sum to nothing. The rollup and a goal's line of sight both use
+ * it, so what a goal carries of a parent is what the parent's rollup gives
+ * it.
+ */
+export function fractions(weights: readonly (number | undefined)[]): number[] {
+  const weighted = weights.some((w) => w !== undefined);
+  const each = weights.map((w) => (weighted ? (w ?? 0) : 1));
+  const sum = each.reduce((s, w) => s + w, 0);
+  return sum > 0 ? each.map((w) => w / sum) : [];
+}
+
+/**
  * Contributors rolled up by share, each part on its own: each slot's
- * attributed part times its weight over the weights, and the same for its
- * attested part. With no slot weighted, each counts the same; once any is,
- * one with no weight counts for nothing. A slot nothing measures adds
- * nothing and keeps its weight, so it holds its parent down.
+ * attributed part times its fraction of the parent, and the same for its
+ * attested part. A slot nothing measures adds nothing and keeps its
+ * weight, so it holds its parent down.
  */
 export function rollupParts(slots: readonly Slot[]): Parts | undefined {
-  if (!slots.length) return undefined;
-  const weighted = slots.some((s) => s.weight !== undefined);
-  let weights = 0;
+  const by = fractions(slots.map((s) => s.weight));
+  if (!by.length) return undefined;
   let a = 0;
   let t = 0;
   let measured = false;
-  for (const s of slots) {
-    const w = weighted ? (s.weight ?? 0) : 1;
-    weights += w;
-    a += w * (s.attributed ?? 0);
-    t += w * s.attested;
+  slots.forEach((s, i) => {
+    a += by[i]! * (s.attributed ?? 0);
+    t += by[i]! * s.attested;
     measured ||= s.attributed !== undefined;
-  }
-  if (weights <= 0) return undefined;
-  return held(measured ? a / weights : undefined, t / weights);
+  });
+  return held(measured ? a : undefined, t);
 }
 
 /** One goal's own inputs, read from its labels and what links toward it. */

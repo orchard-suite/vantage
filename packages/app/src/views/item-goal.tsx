@@ -11,6 +11,7 @@ import type { PaceMark } from '../../../hub/src/tracking/goal-pace.ts';
 import { CHART_H, CHART_PAD, CHART_W, goalChart } from '../../../hub/src/web/goal-chart.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { LineOfSight } from './item-goal-line.tsx';
 
 /** A goal's pace in words: how much of its own period has passed, and whether it is behind. */
 const paceWords = (pace: PaceMark): string => `${pct(pace.at)} of its period gone${pace.behind ? ', behind its pace' : ''}`;
@@ -144,6 +145,7 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
           ))}
         </p>
       ) : null}
+      {g.line ? <LineOfSight line={g.line} /> : null}
       {g.year ? (
         <p>
           <a className="gl-all" href={g.year.href}>
@@ -220,6 +222,7 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
                 <ProgressBar p={c.parts} label={c.key} />
               </li>
             ))}
+            {g.children.hidden ? <li className="gl-none">{`${g.children.hidden} more in a protected area, counted here and not named`}</li> : null}
           </ul>
         </>
       ) : null}
