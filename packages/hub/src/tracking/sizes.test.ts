@@ -11,6 +11,7 @@ import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 import { move, put } from './write.ts';
 import { claim, finish } from './work.ts';
+import { createAgent } from '../auth/agents.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -110,5 +111,24 @@ describe('sizes against runs', () => {
     expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('  estimates: 5 scored, median 4.0 times the real time; they run high, so quote the agent time above');
     const found = estimateHigh.detect(await gatherFacts(t.ctx.db, p.orgId));
     expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:ada/shop-work', 'ada/work/shop-work estimates ran 4.0 times the real time']]);
+  });
+
+  test('a run that shipped several items is a sitting, read per item, apart from the time per size', async () => {
+    const { t, p } = await world();
+    const laptop = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const session = (run: string): Principal => ({ ...p, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
+    // Run a ships three items over 90 m, run b two over 120 m, and run c only one, so it is no sitting.
+    for (const [run, items, minutes] of [['run-a', 3, 90], ['run-b', 2, 120], ['run-c', 1, 30]] as const) {
+      for (let i = 0; i < items; i++) {
+        const key = (await put(t.ctx, p, { kind: 'SW', title: `Work of ${run}, ${i}`, labels: { size: 'small' }, scope: 'payments' }, `p${n++}`)).key;
+        await move(t.ctx, p, key, { to: 'doing' }, `m${n++}`);
+        await claim(t.ctx, session(run), key, undefined, `c${n++}`);
+        await finish(t.ctx, session(run), key, { move: 'done', run: { summary: 'Worked it.', proof: [] } }, `f${n++}`);
+      }
+      await t.ctx.db.query(`update item_events set at = now() - make_interval(mins => $2) where run = $1 and type = 'claimed'`, [run, minutes]);
+    }
+    const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
+    expect(sizes).toContain('sittings: 2 runs shipped 2 or more items; per item, median 45 m, 85% within');
+    expect(sizes).toContain('the largest shipped 3 in 1 h 30 m. A plan of several items is its count times the median per item here, never the agent time per size added up');
   });
 });
