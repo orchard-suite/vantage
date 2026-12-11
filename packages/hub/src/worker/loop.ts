@@ -12,6 +12,7 @@ import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
+import { orderPass } from '../tracking/order-check.ts';
 import { stalePass } from '../jobs/stale.ts';
 import { releasedPass } from '../jobs/released.ts';
 import { showcasePass } from '../jobs/showcase.ts';
@@ -172,6 +173,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
+    // Orders (VAN-5049): a pass over the item events carries each open order they touch.
+    if (job.kind === 'order-pass') return orderPass(ctx, job.org_id);
     if (job.kind === 'job-stale') return stalePass(ctx, job.org_id);
     if (job.kind === 'job-released') return releasedPass(ctx, job.org_id);
     if (job.kind === 'job-showcase') return showcasePass(ctx, job.org_id);

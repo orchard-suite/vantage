@@ -150,6 +150,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `heard that ${d.target} it waits on ${endedWords(d)}${!d.well && d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':
       return `removed the link to ${relWords(d.rel)}`;
+    case 'told':
+      return `told the conversation that wrote it: ${line(d.news)}`;
     case 'woke':
       return `woke the session that waited on it${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that session to resume until ${clockOf(d.until)}`;
     case 'split':

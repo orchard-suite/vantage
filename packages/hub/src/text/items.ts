@@ -20,6 +20,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { headingOutline } from '@vantage/mcp';
 import { kindNamed, takesPart, type KindDef } from '../tracking/kinds.ts';
+import { kindToFile } from '../tracking/projects.ts';
 import { horizonOf } from '../tracking/rank.ts';
 import { partDaysText, spanText } from '../tracking/dates.ts';
 import { dueText, type DueFilter } from '../tracking/due.ts';
@@ -358,7 +359,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
   const touches = next.touches;
   if (target.create) {
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
-    const kind = await kindNamed(ctx.db, p.orgId, target.prefix);
+    const kind = await kindToFile(ctx, p, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
     const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);

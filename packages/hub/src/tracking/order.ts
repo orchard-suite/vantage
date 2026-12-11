@@ -1,0 +1,62 @@
+/**
+ * An order (VAN-5049): what a person asked to have done, kept on the hub
+ * as an item of the shipped kind `order`. Its goals are the items it
+ * waits on, in the order the links were made. The hub stamps where it was
+ * written, and keeps whose move it is and how often its goal was tried;
+ * the check in order-check.ts carries it.
+ */
+import type { Principal } from '../auth/principal.ts';
+import { rootOf, type KindDef } from './kinds.ts';
+import type { LabelValue, Owner } from './state.ts';
+
+export function isOrder(def: Pick<KindDef, 'base' | 'root'>): boolean {
+  return rootOf(def) === 'order';
+}
+
+/** Whose move an open order is: a run's, the person's machine's, or the person's. */
+export const MOVES = ['run', 'machine', 'person'] as const;
+export type OrderMove = (typeof MOVES)[number];
+
+/** Where an order runs its goals when it names no agent template. */
+export const MACHINE = 'machine';
+/** The value of `together` that runs every ready goal at once. */
+export const TOGETHER = 'together';
+
+/** Where an order was written: a Sprout conversation in the hub, or an agent run on a person's machine. */
+export type OrderFrom = { readonly conversation: string } | { readonly run: string };
+
+const SPROUT = 'sprout:';
+const RUN = 'run:';
+
+/** The `from` label for what a principal writes from, or none when it writes from neither. */
+export function fromLabel(p: Pick<Principal, 'conversation' | 'run'>): string | undefined {
+  if (p.conversation) return `${SPROUT}${p.conversation}`;
+  if (p.run) return `${RUN}${p.run}`;
+  return undefined;
+}
+
+/** Where an order was written, from its `from` label. */
+export function fromOf(v: LabelValue | undefined): OrderFrom | undefined {
+  if (typeof v !== 'string') return undefined;
+  if (v.startsWith(SPROUT) && v.length > SPROUT.length) return { conversation: v.slice(SPROUT.length) };
+  if (v.startsWith(RUN) && v.length > RUN.length) return { run: v.slice(RUN.length) };
+  return undefined;
+}
+
+/**
+ * A new order's labels: the hub stamps where it was written over any the
+ * caller gave, and keeps whose move it is and its tries itself.
+ */
+export function orderLabels(def: Pick<KindDef, 'base' | 'root'>, p: Pick<Principal, 'conversation' | 'run'>, labels: Record<string, LabelValue>): void {
+  if (!isOrder(def)) return;
+  const from = fromLabel(p);
+  if (from) labels['from'] = from;
+  else delete labels['from'];
+  delete labels['move'];
+  delete labels['tries'];
+}
+
+/** An order is its person's own: with no owner named, the person who gave it owns it, never its scope's steward. A module that files one names its owner. */
+export function orderOwner(def: Pick<KindDef, 'base' | 'root'>, p: Pick<Principal, 'userId' | 'module'>): Owner | undefined {
+  return isOrder(def) && !p.module ? { kind: 'user', id: p.userId } : undefined;
+}

@@ -97,13 +97,19 @@ export interface ListenerWake {
   readonly run: string;
   readonly seat: Seat;
   readonly until: string;
+  /** What moved, when an order's news woke the session that wrote it (VAN-5049). */
+  readonly news?: string;
 }
+
+/** The item (aliased `i`, its kind `k`) is an order: its wake is news for the session that wrote it, read even once it is done, and nobody ever claims it. */
+const ORDER = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order'";
 
 /**
  * A listener's beat (ORCR-233): keeps that the listener on this machine is
  * awake, and when it beats after a silence, since when; answers the wakes
  * that hold an item for a session this person started on this machine
- * and that no session has claimed since.
+ * and that no session has claimed since, and the news of each order a
+ * session on this machine wrote.
  */
 export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly userId: string; readonly machine: string; readonly apps: readonly string[] }): Promise<ListenerWake[]> {
   await db.query(
@@ -112,13 +118,15 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
          awake_since = case when listeners.seen_at < now() - make_interval(secs => ${LOST_SECONDS}) then now() else listeners.awake_since end`,
     [c.orgId, c.userId, c.machine, JSON.stringify(c.apps)],
   );
-  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date }>(
-    `select i.key, i.title, i.resume_run as run, r.seat, i.resume_until as until from items i join runs r on r.org_id = i.org_id and r.id = i.resume_run
-      where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and ${UNCLAIMED} and i.class not in ('done', 'parked') and ${WAKE_HELD}
+  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; news: string | null }>(
+    `select i.key, i.title, i.resume_run as run, r.seat, i.resume_until as until,
+            case when ${ORDER} then (select e.data ->> 'news' from item_events e where e.item_id = i.id and e.type = 'told' order by e.position desc limit 1) end as news
+       from items i join item_kinds k on k.id = i.kind_id join runs r on r.org_id = i.org_id and r.id = i.resume_run
+      where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and (${ORDER} or (${UNCLAIMED} and i.class not in ('done', 'parked'))) and ${WAKE_HELD}
       order by i.resume_until limit 50`,
     [c.orgId, c.userId, c.machine],
   );
-  return rows.map((r) => ({ item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString() }));
+  return rows.map((r) => ({ item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString(), ...(r.news ? { news: r.news } : {}) }));
 }
 
 /** A listener goes: its person opted out on this machine. */

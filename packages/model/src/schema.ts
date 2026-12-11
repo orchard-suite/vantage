@@ -479,7 +479,7 @@ export const KindLabelSchema = z
   .strict();
 
 /** The kinds the hub ships, which a kind may build on. */
-export const BASE_KINDS = ['agentic-work', 'people-work', 'work-item', 'roadmap-item', 'milestone', 'goal', 'proposal', 'risk', 'request', 'insight', 'unknown', 'follow-up', 'task', 'delivery-expedited', 'delivery-gated'] as const;
+export const BASE_KINDS = ['agentic-work', 'people-work', 'work-item', 'roadmap-item', 'milestone', 'goal', 'proposal', 'risk', 'request', 'insight', 'unknown', 'follow-up', 'order', 'task', 'delivery-expedited', 'delivery-gated'] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
 
 export const KindSchema = z
@@ -487,7 +487,7 @@ export const KindSchema = z
     prefix: z.string().optional().describe('Leave it out. A kind has no prefix: its space holds one key code for all its work, and the kind is named by its address, space/document. A code an older file carries stays a name for the kind, and a team space with no code yet takes it as its own'),
     name: z.string().min(1).describe('The kind as people say it: Vantage work'),
     base: z
-      .union([z.enum(BASE_KINDS), z.string().regex(KIND_REF, 'a shipped kind (agentic-work, people-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, task, delivery-expedited, delivery-gated) or another kind\'s address, space/kind')])
+      .union([z.enum(BASE_KINDS), z.string().regex(KIND_REF, 'a shipped kind (agentic-work, people-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, order, task, delivery-expedited, delivery-gated) or another kind\'s address, space/kind')])
       .optional()
       .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; people-work, the tracker's workflow for work people do by hand; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind by its address (space/kind) in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),

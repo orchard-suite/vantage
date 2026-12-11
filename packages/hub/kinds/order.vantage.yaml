@@ -1,0 +1,27 @@
+vantage: 1
+title: Order
+description: The kind of order the hub ships (VAN-5049). An order is what a person asked to have done, kept on the hub so nothing they asked for is lost. Its goals are the items it waits on, worked in their roadmap order, one at a time unless together says otherwise. Its seat says where a goal runs, an agent template's name or machine. The hub stamps from, the conversation that wrote it, and keeps move, whose move it is now. A plain check carries it, and the hub moves it to done when its last goal closes. A space keeps one Orders list, made with its first order.
+kind:
+  prefix: ORDER
+  name: Order
+  labels:
+    - { name: move, type: choice, title: Whose move, choices: [run, machine, person] }
+    - { name: seat, type: text, title: Runs on }
+    - { name: together, type: choice, title: Goals run, choices: [one at a time, together] }
+    - { name: from, type: text, title: Written in }
+    - { name: tries, type: number, title: Tries }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How an order moves
+    question: When is an order done, and who stops it?
+    direction: down
+    states:
+      - { id: open, text: Working, class: in-progress, description: "The hub is carrying it; whose move it is says who acts next" }
+      - { id: done, text: Done, class: done, description: "Every goal it waits on closed" }
+      - { id: stopped, text: Stopped, class: parked, description: "Its person stopped it; its note says why" }
+    moves:
+      - { from: open, to: done, label: finish, who: [proof] }
+      - { from: open, to: stopped, label: stop, who: [author, owner], needs: [note] }
+      - { from: stopped, to: open, label: restart, who: [author, owner], needs: [note] }

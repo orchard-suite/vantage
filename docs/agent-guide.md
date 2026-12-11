@@ -5331,7 +5331,7 @@ its own model key, is not built. Every job runs in the outside runtime.
 
 A program keeps its risks and its front door beside its work, in kinds
 built on the shipped `risk` and `request`. A space keeps one kind for
-each of request, risk, insight, proposal, goal, unknown, and follow-up: before you add one,
+each of request, risk, insight, proposal, goal, unknown, follow-up, and order: before you add one,
 outline the space, and add your labels to the kind it has. The hub
 refuses a second and names the first.
 
@@ -5464,6 +5464,38 @@ kind: { name: Follow-ups, base: follow-up }
   with a `vantage_write` to the kind's list, and link the journal
   day's line to its key. A follow-up can be restricted on its own.
 - A forecast neither measures nor forecasts a follow-up.
+
+### Orders
+
+An order is what a person asked to have done, kept on the hub so
+nothing they asked for is lost (VAN-5049), in a space's Orders list
+(`<space>/orders`), which the first order filed there makes. The hub
+carries an order with a plain check: you write it, and you do not watch
+it.
+
+- Write one when a person says to work one goal or several: a
+  `vantage_write` of a new item to `<space>/orders`, then a `waits-on`
+  link to each goal, in the order the person gave. Name only the goals
+  they named, each a roadmap item.
+- `seat` says where a goal runs: an agent template's name, or `machine`
+  (the default) for a worker on the person's own machine. `together:
+  together` starts every goal that waits on nothing at once; one at a
+  time is the default.
+- The hub stamps `from` (the conversation or run that wrote it) and
+  keeps `move` (whose move it is: `run`, `machine`, or `person`) and
+  `tries`. Do not set them.
+- When a goal closes, the hub starts the next; a run that stops starts
+  once more, and a second stop asks the person; a goal's question makes
+  the order the person's move. When the last goal closes, the order is
+  done.
+- When it moves, the hub tells the conversation that wrote it what moved
+  (a `told` event). In that turn, read the order and its goals, act on
+  what is yours (on a machine seat, open the worker for the goal that is
+  next), and tell the person in a few lines what shipped, what is next,
+  and what waits on them.
+- A person changes an order in words: you edit its goals or links. They
+  stop it with the `stop` move and a note.
+- Their open orders across spaces: `vantage_outline {"address": "?base: order owner: me state: open"}`.
 
 ### Tasks
 

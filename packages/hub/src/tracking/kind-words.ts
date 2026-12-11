@@ -6,4 +6,4 @@ import type { BaseKind } from '@vantage/model';
  * inboxes, by the shipped kind each builds on, with what the job reads as
  * inside its own space.
  */
-export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', unknown: 'Unknowns', 'follow-up': 'Follow-ups' };
+export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals', unknown: 'Unknowns', 'follow-up': 'Follow-ups', order: 'Orders' };
