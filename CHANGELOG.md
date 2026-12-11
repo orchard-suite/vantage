@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.119.1](https://github.com/orchard-suite/vantage/compare/v5.119.0...v5.119.1) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** say why a day has no microsoft 365 ([7f0934a](https://github.com/orchard-suite/vantage/commit/7f0934a5019ff5c5c563a8f48128e69f6b1a3c9d))
+
 ## [5.119.0](https://github.com/orchard-suite/vantage/compare/v5.118.0...v5.119.0) (2026-12-11)
 
 ### Features
