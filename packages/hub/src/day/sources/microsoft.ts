@@ -195,7 +195,8 @@ export const microsoftSource: DaySource = {
   live: true,
   async read(ctx, p, w, tools) {
     const call = tools.reads(GRAPH);
-    if (!call) return { activity: [], ...(tools.gap ? { gap: tools.gap } : {}) };
+    // Tools that are on but none at Graph are a gap too, never an empty day.
+    if (!call) return { activity: [], gap: tools.gap ?? 'unreached' };
     const now = Date.now();
     // Each part stands alone: one the person's tools cannot reach leaves the rest of the day.
     const parts = await Promise.allSettled([mailIn(call, w), mailOut(call, w), meetings(call, w, now), calls(call, w, tools.person)]);

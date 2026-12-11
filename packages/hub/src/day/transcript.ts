@@ -57,7 +57,7 @@ export async function readTranscript(ctx: AppContext, p: Principal, ref: string)
   const { meeting, transcript } = refParts(ref);
   if (p.viewAs) throw forbidden("a transcript is read only as its own person, never as someone viewing as them");
   const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId });
-  if (!opened) throw new HttpError(409, 'no tools of yours read meetings: an admin switches on the mail template in Sprout\'s tools');
+  if (!opened) throw new HttpError(409, 'no tools of yours read meetings: an admin switches on a personal template with Microsoft 365 tools in Sprout\'s tools');
   if ('failed' in opened) throw new HttpError(503, `your tools could not be reached: ${opened.failed}`);
   const live = opened.open;
   const log = ctx.log.child({ task: 'day.transcript', userId: p.userId });

@@ -261,7 +261,8 @@ function Between({ c, clock, folds }: { readonly c: GapChapter; readonly clock: 
 
 const GAP_SAYS: Readonly<Record<DayGap['gap'], string>> = {
   'sign-in': 'Sign in for your tools to see your mail, meetings, and calls here.',
-  off: 'Your mail, meetings, and calls show here once an admin switches on the mail template in Sprout’s tools.',
+  off: 'Your mail, meetings, and calls show here once an admin switches on a personal template with Microsoft 365 tools in Sprout’s tools.',
+  unreached: 'Your mail, meetings, and calls show here once a tool switched on for you reads Microsoft 365. None does yet.',
   failed: 'Your mail, meetings, and calls could not be read just now. Today tries again each minute.',
 };
 
