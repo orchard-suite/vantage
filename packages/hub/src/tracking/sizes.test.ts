@@ -11,7 +11,6 @@ import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 import { move, put } from './write.ts';
 import { claim, finish } from './work.ts';
-import { createAgent } from '../auth/agents.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -67,7 +66,7 @@ describe('sizes against runs', () => {
     expect(program).toContain(`${open}](http://hub.test/w/ada/work/${open}) A large change, 2 runs (open): 2 runs, sized large`);
   });
 
-  test('a size reads the agent time its items took, summed over their runs: the seconds a record gives, else claim to finish', async () => {
+  test('a size reads the agent time its records gave, summed over their runs, apart from the clock time of items timed from their claim', async () => {
     const { t, p } = await world();
     // Timed by their records: 10 m, 20 m (two runs of 10 m), and 60 m.
     await worked(t, p, 'small', 1, true, 600);
@@ -79,10 +78,15 @@ describe('sizes against runs', () => {
     // A run that took no claim says nothing of its time.
     const unclaimed = await worked(t, p, 'medium', 1);
     await t.ctx.db.query("update item_events set type = 'noted' where type = 'claimed' and item_id = (select id from items where key = $1)", [unclaimed]);
+    // A size with only clock time says it bounds the agent time and is never added up.
+    const clocked = await worked(t, p, 'large', 1);
+    await t.ctx.db.query("update item_events set at = at - interval '2 hours' where type = 'claimed' and item_id = (select id from items where key = $1)", [clocked]);
     const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
-    expect(sizes).toContain('(a run\'s seconds, else claim to finish)');
-    expect(sizes).toContain('small: 4 finished, 1 took more than one run, median 1\n  agent time: median 30 m, 85% within 51 m (4 timed)');
-    expect(sizes).toContain('medium: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no run on it gave seconds or took a claim');
+    expect(sizes).toContain('a plan of several adds up agent time, never clock time');
+    expect(sizes).toContain('large: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no record on it gave seconds\n  clock time: median 2 h, 85% within 2 h (1 timed from claim to finish, waits included; it only bounds the agent time, so never add it up for a plan)');
+    // Agent time from the three records that gave seconds; the one timed from its claim reads apart, waits and all.
+    expect(sizes).toContain('small: 4 finished, 1 took more than one run, median 1\n  agent time: median 20 m, 85% within 48 m (3 measured)\n  clock time: median 40 m, 85% within 40 m (1 timed from claim to finish, waits included)\n');
+    expect(sizes).toContain('medium: 1 finished, 0 took more than one run, median 1\n  agent time: not measured yet, no record on it gave seconds');
   });
 
   test('a kind whose sized items have no run record yet says so', async () => {
@@ -111,24 +115,5 @@ describe('sizes against runs', () => {
     expect(await outline(t.ctx, p, parseAddress('SW#sizes'))).toContain('  estimates: 5 scored, median 4.0 times the real time; they run high, so quote the agent time above');
     const found = estimateHigh.detect(await gatherFacts(t.ctx.db, p.orgId));
     expect(found.map((f) => [f.subject, f.title])).toEqual([['payments:ada/shop-work', 'ada/work/shop-work estimates ran 4.0 times the real time']]);
-  });
-
-  test('a run that shipped several items is a sitting, read per item, apart from the time per size', async () => {
-    const { t, p } = await world();
-    const laptop = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
-    const session = (run: string): Principal => ({ ...p, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
-    // Run a ships three items over 90 m, run b two over 120 m, and run c only one, so it is no sitting.
-    for (const [run, items, minutes] of [['run-a', 3, 90], ['run-b', 2, 120], ['run-c', 1, 30]] as const) {
-      for (let i = 0; i < items; i++) {
-        const key = (await put(t.ctx, p, { kind: 'SW', title: `Work of ${run}, ${i}`, labels: { size: 'small' }, scope: 'payments' }, `p${n++}`)).key;
-        await move(t.ctx, p, key, { to: 'doing' }, `m${n++}`);
-        await claim(t.ctx, session(run), key, undefined, `c${n++}`);
-        await finish(t.ctx, session(run), key, { move: 'done', run: { summary: 'Worked it.', proof: [] } }, `f${n++}`);
-      }
-      await t.ctx.db.query(`update item_events set at = now() - make_interval(mins => $2) where run = $1 and type = 'claimed'`, [run, minutes]);
-    }
-    const sizes = await outline(t.ctx, p, parseAddress('SW#sizes'));
-    expect(sizes).toContain('sittings: 2 runs shipped 2 or more items; per item, median 45 m, 85% within');
-    expect(sizes).toContain('the largest shipped 3 in 1 h 30 m. A plan of several items is its count times the median per item here, never the agent time per size added up');
   });
 });

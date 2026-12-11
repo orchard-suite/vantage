@@ -48,7 +48,7 @@ import { trackerName } from '../tracking/mirrored.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
-import { sittingsOf, sizesOf, sizesText } from '../tracking/sizes.ts';
+import { sizesOf, sizesText } from '../tracking/sizes.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -179,7 +179,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   if (part === 'critical-path') return kindCriticalPath(ctx, p, kind);
   // What an agent names the list by: `<space>/work/<kind>`.
   const at = listAddress(kind.address);
-  if (part === 'sizes') return sizesText(at, def, ...(await Promise.all([sizesOf(ctx, p, kind), sittingsOf(ctx, p, kind.id)])));
+  if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
   const within = (await kindsFor(ctx, p)).filter((k) => k.id !== kind.id && takesPart(k, kind)).map((k) => listAddress(k.address));
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};

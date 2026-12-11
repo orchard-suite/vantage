@@ -201,11 +201,14 @@ file.
 The bridge names its session's run (`X-Vantage-Run`) by the agent
 runtime's own session id when it has one (`CLAUDE_CODE_SESSION_ID`), so an
 estate's cost meter knows the run by the id it already counts. With
-`VANTAGE_RUN_COST` set to a command, a run that finishes with no cost
-carries what that command prints: it runs with the run id last and prints
-one JSON line, `{"amount": 1.25, "currency": "USD", "tokens": 4200}`. A
-command that fails, takes more than ten seconds, or prints no cost leaves
-the cost out and never holds the finish. With `VANTAGE_HANDOUT` set, the
+`VANTAGE_RUN_COST` set to a command, a run that finishes with no cost or
+no seconds carries what that command prints: it runs with the run id,
+then the time this session claimed the item when it did, and prints one
+JSON line, `{"amount": 1.25, "currency": "USD", "tokens": 4200,
+"seconds": 900}`. `seconds` is how long the run worked since that claim,
+the minutes it used tokens in; the record keeps it as the run's agent
+time. A command that fails, takes more than ten seconds, or prints no
+cost leaves both out and never holds the finish. With `VANTAGE_HANDOUT` set, the
 session's first claim carries it as the run's hand-out (VAN-3074): JSON
 with `words` and optional `name`, `items`, `query`, `by`, and `from`, or
 plain words.
