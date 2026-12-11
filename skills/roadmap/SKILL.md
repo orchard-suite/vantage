@@ -1,7 +1,7 @@
 ---
 name: roadmap
-description: "Plan a roadmap in Vantage at your level and the ones above and below it: outcomes, sizes, order, parts. Use to plan, prioritise, or sequence work, or to check a roadmap's health (--review)."
-argument-hint: "[--review | --chart <item>] [kind or program]"
+description: "Plan a roadmap in Vantage at your level and the ones above and below it: outcomes, sizes, order, parts. Use to plan or sequence work, check a roadmap's health (--review), or map what this conversation's work waits on (here)."
+argument-hint: "[here | --review | --chart <item>] [kind or program]"
 ---
 
 # Roadmap
@@ -11,7 +11,7 @@ workspace. Read `guide#roadmaps` and `guide#working-with-items` once per
 session: they hold the text form, the labels, and the links. Vantage is
 the ledger. There is no local copy to sync and no tracker to write.
 
-Three modes, never mixed in one pass:
+Four modes, never mixed in one pass:
 
 - **Plan** (`/roadmap`, the default): shape what the roadmap should say,
   show it, and write it once the person says yes.
@@ -20,6 +20,9 @@ Three modes, never mixed in one pass:
   card whose `for the next run:` note says to plan the item.
 - **Review** (`/roadmap --review`): read only. Report what is unhealthy and
   write nothing.
+- **Here** (`/roadmap here`): the roadmap of the work this conversation
+  touched, with what blocks it and what it blocks, live on the hub and
+  drawn in the reply (step 10). Run it at any moment, as often as you like.
 
 An agent that runs a program for its owner under a standing delegation,
 started by an event, keeps its plan true with the `vantage-program`
@@ -312,6 +315,45 @@ on its page; the card then says so for the next run.
 7. Read `<ITEM>#frontier` again and end with it: what to find out first,
    and who holds each `talk` unknown. A delegated run ends with a handoff
    that says the same.
+
+## 10. The roadmap here
+
+The work one conversation touched, and only that work, drawn from the
+hub so it is true when it is read (VAN-0002). Never draw it from memory.
+
+1. **Gather the keys.** Every item key the conversation named, by you or
+   the person, from your own context; with a session claim, the items of
+   your run's hand-out (`vantage_read runs/<run>`) too. Group them by
+   hub: a key from another estate's hub is read on that hub, as the
+   estate's rules say.
+2. **Track what is untracked.** Work the conversation started or handed
+   out (a delegated task, a thread, a job another machine runs) that has
+   no item is filed now, in the kind where its work belongs, as
+   `guide#writing-an-item` says, and linked `waits-on` where it waits.
+   Search the kind first, so a second run files nothing twice. Never file
+   ideas the person only weighed or declined.
+3. **Ask the hub for the work around them.** `vantage_outline "?around:
+   <keys joined by commas>"` answers the items, their parents up to the
+   outcome, their parts, and up to four waits each way. Save it once per
+   conversation as `queries/<slug>` (`vantage_write`, named for what the
+   conversation is about); a second run patches its text with the new
+   keys. Its page, `/queries/<slug>`, is the live roadmap timeline with
+   its wait lines: the link the person keeps.
+4. **Sort every item into one group**, by what the hub answered:
+   - **In scope**: an item the conversation named, or a part of one.
+   - **Upstream**: an open item that in-scope work waits on. A blocker
+     that is not moving (no holder, or waiting on a person) says so.
+   - **Downstream**: an open item that waits on in-scope work.
+   - **Closed**: done or dropped since the conversation began.
+   - **Out of scope**: an outcome above the work, shown only as its lane.
+5. **Draw it twice from the one answer.** On the hub, the saved query's
+   page. In the reply, one picture: a lane per outcome, each item a card
+   with its key and short title, its state as its color, and an arrow
+   for each wait. Where the host shows HTML inline, draw it as HTML;
+   otherwise as a short list per group. Two hubs share one picture, each
+   card marked with its hub. Every key is a link with its title.
+6. **End with what moves next**: the first open item on the longest
+   chain of waits, and who holds each blocker. Write nothing else.
 
 ## Gaps
 
