@@ -12,6 +12,7 @@ import { reviewsText } from '../tracking/goal-settings.ts';
 import { weightsText } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
 import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
+import type { GoalSight } from '../tracking/goal-sight.ts';
 import type { Row } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
 import { kindSlug } from '../tracking/kinds.ts';
@@ -30,6 +31,8 @@ export interface GoalPage {
   readonly author: boolean;
   /** The reader is the goal's owner, by their own hand (VAN-3105). */
   readonly attests: boolean;
+  /** Its line of sight (VAN-2035): the goals above it and beside it. */
+  readonly sight?: GoalSight | undefined;
 }
 
 /** One goal as a line of the list: its key, title, state, review weight, and progress, nested by depth. */

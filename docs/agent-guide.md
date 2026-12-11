@@ -5641,6 +5641,28 @@ A reader of a parent goal sees each child's key, title, state, share,
 and progress, even a child they may not open; its body, notes, measures,
 and files stay with the child's own readers.
 
+**The line of sight** (VAN-2035). Sight also runs up and across. A
+reader of a goal sees every goal above it by `part-of`, through every
+parent, to the top, and the goals beside it under each parent:
+
+```
+vantage_read GOAL-3#line
+```
+
+It answers what the goal carries of each goal at the top (`it carries
+7.5% of ORG-1`), then each goal above it with the goals beside it. Each
+goal there shows its key, state, title, owner, period, its share of
+that parent, and its progress with its pace, and nothing else. A goal
+the reader may not open is marked so, and stays closed: its body,
+notes, measures, attestations, files, and the work toward it are its
+own readers'. A goal in a protected area the reader is not cleared for
+is counted with its share and never named, on the line, among a
+parent's children, and among a goal's parents. What a goal carries of a
+parent is its fraction by the rollup's own share rule: its share over
+the shares beside it, or the same as each when none is set, multiplied
+up each line and added where two lines meet. People read the same on
+the goal's own page, under Line of sight.
+
 - A goal is not work: it takes no lane and no forecast. Its labels:
   `year`, or a period with `start` and `end`; `weight`, its owner's
   review weight, in percent (0 to 100); `category`, a review system's
@@ -5956,7 +5978,7 @@ the run has:
 |---|---|---|
 | Read the day | `vantage_read ~/journal/<day>` | `GET /text/read?address=~/journal/<day>` |
 | Find the goals | `vantage_outline ?base: goal owner: me (label: year=<year> or label: year=<year+1> state: draft)` | `GET /items?query=` the same query, URL-encoded |
-| Read a goal | `vantage_read GOAL-3`, `GOAL-3#measure` | `GET /text/read?address=GOAL-3` (or `GOAL-3%23measure`) |
+| Read a goal | `vantage_read GOAL-3`, `GOAL-3#measure`, `GOAL-3#line` | `GET /text/read?address=GOAL-3` (or `GOAL-3%23measure`, `GOAL-3%23line`) |
 | Note | `vantage_item` `{"item": "GOAL-3", "note": "...", "from": "..."}` | `POST /items/GOAL-3/notes` `{"text": "...", "from": "..."}` |
 | Measure | `vantage_item` `{"item": "GOAL-3", "measure": 42, "note": "..."}` | `POST /items/GOAL-3/measure` `{"value": 42, "note": "..."}` |
 

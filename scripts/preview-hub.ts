@@ -277,10 +277,19 @@ async function seed(t: TestApp): Promise<void> {
     ['Half the stores print their own labels', 40, { year }],
     ['Ten stores try the new shelf labels', 20, season],
   ];
+  const goalKeys: string[] = [];
   for (const [i, [title, value, period]] of goals.entries()) {
     const goal = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title, owner: ada.email, labels: { ...period, weight: 25 + i * 5, baseline: 0, target: 100 } })) as { key: string };
     await call(t, ada.headers, 'POST', `/items/${goal.key}/measure`, { value, note: 'Read from the store report.' });
+    goalKeys.push(goal.key);
   }
+  // A line of sight three goals long (VAN-2035): the three year goals under one for the company, and the season's goal under the labels goal, beside one of Sam's.
+  const top = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Every store sells at the right price', owner: ada.email, labels: { year } })) as { key: string };
+  for (const [i, share] of [50, 30, 20].entries()) await call(t, ada.headers, 'POST', `/items/${goalKeys[i]}/links`, { rel: 'part-of', target: top.key, share });
+  const crews = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Train the store crews on the printers', owner: sam.email, labels: { ...season, baseline: 0, target: 12 } })) as { key: string };
+  await call(t, ada.headers, 'POST', `/items/${crews.key}/measure`, { value: 3, note: 'Three crews trained.' });
+  await call(t, ada.headers, 'POST', `/items/${goalKeys[3]}/links`, { rel: 'part-of', target: goalKeys[2], share: 60 });
+  await call(t, ada.headers, 'POST', `/items/${crews.key}/links`, { rel: 'part-of', target: goalKeys[2], share: 40 });
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.

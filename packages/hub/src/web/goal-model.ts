@@ -11,6 +11,7 @@ import { valueText } from '../tracking/goal.ts';
 import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
 import { itemUrl } from './work-views.ts';
 import type { GoalPage } from './goal-view.ts';
+import { lineModel, type LineModel } from './goal-line-model.ts';
 
 const BASIS: Record<GoalView['basis'], string> = { measure: 'by its measure', children: "by its children and its owner's own work, by share", toward: 'by the work toward it', none: 'nothing measures it yet' };
 
@@ -31,6 +32,8 @@ export interface GoalModel {
   readonly basis: string;
   /** Part of these goals, each with its share of it. */
   readonly up: readonly GoalRef[];
+  /** Its line of sight (VAN-2035): each line from a top goal down to it, and the goals beside each one. */
+  readonly line?: LineModel;
   /** Every goal of its year, on its space's goals page. */
   readonly year?: { readonly year: string; readonly href: string };
   /** Its baseline, now, and target, while it has a target or a value. */
@@ -45,23 +48,25 @@ export interface GoalModel {
   readonly weights?: string;
   readonly category?: string;
   readonly vouched?: { readonly points: number; readonly rows: readonly { readonly day: string; readonly points: number; readonly note: string }[] };
-  readonly children?: { readonly rolled?: number; readonly own?: { readonly share?: number; readonly parts: Parts }; readonly rows: readonly (GoalRef & { readonly parts: Parts })[] };
+  readonly children?: { readonly rolled?: number; /** Children in a protected area the reader is not cleared for: counted, never named (VAN-2035). */ readonly hidden?: number; readonly own?: { readonly share?: number; readonly parts: Parts }; readonly rows: readonly (GoalRef & { readonly parts: Parts })[] };
   readonly toward?: { readonly total: number; readonly done: number };
 }
 
 /** A goal's section, laid out for the app. */
-export function goalModel(key: string, g: GoalView, page: GoalPage, workspace: string): GoalModel {
+export function goalModel(key: string, g: GoalView, page: GoalPage, workspace: string, title = key): GoalModel {
   const m = g.measure;
   const tile = (label: string, v: number | undefined): { label: string; value?: string } => ({ label, ...(v === undefined ? {} : { value: valueText(v, m.unit) }) });
   const year = g.period?.end.slice(0, 4);
   const mark = paceMark(g);
   const parts = (p: { readonly attributed?: number; readonly attested: number }): Parts => ({ ...(p.attributed !== undefined ? { attributed: p.attributed } : {}), attested: p.attested });
+  const line = page.sight ? lineModel(page.sight, { title, parts: parts(g), pace: mark }) : undefined;
   return {
     key,
     api: `/api/v1/items/${encodeURIComponent(key)}`,
     parts: parts(g),
     ...(mark && g.period ? { pace: { ...mark, period: `${g.period.start} to ${g.period.end}` } } : {}),
     basis: BASIS[g.basis],
+    ...(line ? { line } : {}),
     up: g.parents.map((x) => ({ key: x.key, title: x.title, url: itemUrl(x.workspace, x.key), ...(x.share !== undefined ? { share: x.share } : {}) })),
     ...(year ? { year: { year, href: `/w/${encodeURIComponent(workspace)}/goals?year=${year}` } } : {}),
     ...(m.target !== undefined || m.current !== undefined ? { tiles: [tile('Baseline', m.baseline), tile(g.own ? "Owner's own, now" : 'Now', m.current), tile('Target', m.target)] } : {}),
@@ -76,6 +81,7 @@ export function goalModel(key: string, g: GoalView, page: GoalPage, workspace: s
       ? {
           children: {
             ...(g.children.rolled !== undefined ? { rolled: g.children.rolled } : {}),
+            ...(g.children.hidden ? { hidden: g.children.hidden } : {}),
             ...(g.own ? { own: { ...(g.own.share !== undefined ? { share: g.own.share } : {}), parts: { ...(g.own.progress !== undefined ? { attributed: g.own.progress } : {}), attested: 0 } } } : {}),
             rows: g.children.rows.map((c) => ({ key: c.key, title: c.title, ...(c.closed ? {} : { url: itemUrl(c.workspace, c.key) }), ...(c.share !== undefined ? { share: c.share } : {}), parts: parts(c) })),
           },

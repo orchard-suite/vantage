@@ -191,6 +191,17 @@ export const GOAL_CSS = `
 .gl-form [name=note]{flex:1;min-width:min(220px,100%)}
 .gl-warn{margin:6px 0;padding:8px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s)}
 .gl h3{margin:14px 0 6px;font-size:var(--fs-m)}
+.gl-line{margin:0 0 12px}
+.gl-steps{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.gl-step{margin-left:calc(var(--depth) * 20px)}
+.gl-step-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel)}
+.gl-step.self>.gl-step-row{border-color:var(--accent);border-left-width:3px}
+.gl-step-row .k{font:510 var(--fs-s) var(--mono)}
+.gl-step-row .t{flex:1;min-width:min(200px,100%)}
+.gl-step-row .m{color:var(--muted);font-size:var(--fs-s)}
+.gl-beside{margin:4px 0 0 20px;font-size:var(--fs-s)}
+.gl-beside summary{color:var(--muted);cursor:pointer}
+.gl-beside ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
 .gl-kids,.gl-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .gl-kids li,.gl-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel)}
 .gl-row{margin-left:calc(var(--depth) * 20px)}

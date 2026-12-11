@@ -326,7 +326,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const horizon = label('horizon');
   const size = label('size');
   const offer = m.agents?.offer;
-  const goal = c.goal ? goalModel(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, r.workspace) : undefined;
+  const goal = c.goal ? goalModel(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, r.workspace, c.title) : undefined;
   // A goal lists its children in its own section; its Parts keep only the way to add one.
   const shownParts = c.goal ? [] : r.parts;
   const partsTotal = c.goal ? 0 : r.partsTotal;
