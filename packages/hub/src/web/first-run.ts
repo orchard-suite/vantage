@@ -20,7 +20,7 @@ export interface DeskHolds {
 /** Whether a reader meets the Welcome: they never skipped it, may open no team space, have saved nothing (the task list the hub gives their space is not theirs), and nothing is on their Desk. */
 export function firstRun(workspaces: readonly AccessibleWorkspace[], documents: readonly HomeDocument[], desk: DeskHolds, seen: boolean): boolean {
   const m = desk.mine;
-  const lists = [m.owned, m.running, m.stopped, m.waiting, m.waiting.records, m.waiting.conflicts, m.watched, m.due];
+  const lists = [m.owned, m.running, m.stopped, m.machine, m.waiting, m.waiting.records, m.waiting.conflicts, m.watched, m.due];
   // A hub that reads another system's approvals shows them on every Desk, so that Desk is never empty.
   const elsewhere = m.elsewhere !== undefined;
   return !seen && workspaces.every((w) => w.kind !== 'team') && documents.every((d) => d.form === 'kind') && lists.every((l) => l.total === 0) && !m.waiting.insights.length && !desk.told.length && !desk.mentions.length && !elsewhere;

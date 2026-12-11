@@ -14,8 +14,10 @@ import { beat } from './liveness.ts';
 import { link, move, put } from './write.ts';
 import { append, HUB, stateById } from './store.ts';
 import { listenerBeat } from './wake.ts';
-import { orderPass } from './order-check.ts';
+import { NUDGE_MINUTES, nudgeRanOut, orderPass } from './order-check.ts';
 import { orderMeasures } from './order-measures.ts';
+import { mine } from './mine.ts';
+import { inventoryOf } from '../catalog/inventory.ts';
 import type { EventData } from './state.ts';
 
 const opened: TestApp[] = [];
@@ -130,6 +132,20 @@ describe('the check carries an order', () => {
     expect((await w.item(w.two)).delegate).toBeFalsy();
     expect((await w.item(key)).labels['move']).toBe('machine');
     expect((await w.news(key)).at(-1)).toBe(`The run on ${w.one} (Cache the prices) stopped. Wake the session that held it, or open a new worker on it.`);
+    // The person's own work says the order waits on their machine, as the Desk's line ahead does.
+    expect((await mine(w.t.ctx, w.p)).machine.rows.map((r) => r.key)).toEqual([key]);
+  });
+
+  test('an order in a team space is a row in the catalog, with its state and whose move it is', async () => {
+    const w = await world();
+    expect((await w.t.json('/api/v1/workspaces', { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
+    const { key } = await put(w.t.ctx, w.session, { kind: 'shop/orders', title: 'Ship the shop cache' }, 'o-shop');
+    await link(w.t.ctx, w.session, key, { rel: 'waits-on', target: w.one }, 'l-shop');
+    await w.pass();
+    const rows = await inventoryOf(w.t.ctx.db, w.p.orgId, 'https://hub.example');
+    const row = rows.find((e) => e.blueprint.endsWith('item') && e.title.startsWith(`${key} `));
+    expect(row?.fields).toMatchObject({ state: 'open', class: 'in-progress' });
+    expect(row?.fields['labels']).toContain('move=machine');
   });
 
   test('next: together starts every goal that waits on nothing', async () => {
@@ -194,7 +210,7 @@ describe('the check carries an order', () => {
     expect((await w.item(key)).labels['tries']).toBe(1);
     // A start on a template, and a first stop it mends itself, tell the conversation nothing.
     expect(await w.news(key)).toEqual([]);
-    await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lost' });
+    await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lapsed' });
     await w.pass();
     const o = await w.item(key);
     expect([o.labels['move'], o.labels['tries']]).toEqual(['person', 2]);
@@ -204,6 +220,51 @@ describe('the check carries an order', () => {
     await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
     await w.pass();
     expect((await w.item(key)).state).toBe('done');
+  });
+
+  test('mend: a run that goes quiet is nudged, then its goal starts again, then the person is asked', async () => {
+    const w = await world();
+    await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
+    const key = await w.order(w.session, [w.one], { seat: 'builder' });
+    await w.pass();
+    const until = new Date(Date.now() + 60_000).toISOString();
+    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, until, run: 'sandbox-1' });
+    await w.pass();
+    // Nudge: the quiet run hears a note on its next beat, and the order looks back once the nudge runs out.
+    await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lost' });
+    await w.pass();
+    const notes = await w.t.ctx.db.query<{ text: string; to: string }>("select e.data ->> 'text' as text, e.data ->> 'to' as to from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'noted'", [w.one]);
+    expect(notes).toEqual([{ text: `The order ${key} (Ship the price cache) waits on this. Carry on, or say what stops you.`, to: 'sandbox-1' }]);
+    const job = await w.t.ctx.db.query<{ payload: { order: string; goal: string }; wait: number }>("select payload, extract(epoch from run_at - now()) as wait from jobs where kind = 'order-pass' and payload ? 'goal'");
+    expect(job.length).toBe(1);
+    expect(Number(job[0]!.wait)).toBeGreaterThan((NUDGE_MINUTES - 1) * 60);
+    expect([(await w.item(key)).labels['move'], (await w.item(key)).labels['tries'] ?? 0]).toEqual(['run', 0]);
+    // Resume: the run never came back, so its goal starts again on its template.
+    await nudgeRanOut(w.t.ctx, w.p.orgId, job[0]!.payload.order, job[0]!.payload.goal);
+    expect((await w.item(key)).labels['tries']).toBe(1);
+    expect(await w.news(key)).toEqual([]);
+    // Ask: it stops again, and the person is asked.
+    await w.happen(w.one, { type: 'run-ended', run: 'sandbox-2', outcome: 'failed' });
+    await w.pass();
+    const o = await w.item(key);
+    expect([o.labels['move'], o.labels['tries']]).toEqual(['person', 2]);
+    expect(o.questions).toHaveLength(1);
+  });
+
+  test('mend: a quiet run that comes back before its nudge runs out is left be', async () => {
+    const w = await world();
+    await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
+    const key = await w.order(w.session, [w.one], { seat: 'builder' });
+    await w.pass();
+    const until = new Date(Date.now() + 60_000).toISOString();
+    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, until, run: 'sandbox-1' });
+    await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lost' });
+    await w.pass();
+    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, until, run: 'sandbox-1', back: true });
+    await w.pass();
+    await nudgeRanOut(w.t.ctx, w.p.orgId, (await w.item(key)).id, (await w.item(w.one)).id);
+    const o = await w.item(key);
+    expect([o.labels['move'], o.labels['tries'] ?? 0]).toEqual(['run', 0]);
   });
 
   test('ask: a goal\'s question makes the order the person\'s move, and its words reach the session', async () => {
