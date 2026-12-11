@@ -284,7 +284,8 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
           if (a.finish.cost && !timed) return a;
           const m = await opts.costOf(run, timed ? since : undefined);
           if (!m) return a;
-          return { ...a, finish: { ...a.finish, ...(a.finish.cost ? {} : { cost: m.cost }), ...(timed && m.seconds !== undefined ? { seconds: m.seconds } : {}) } };
+          // No minute worked reads as the meter not knowing yet, never as a run that took no time.
+          return { ...a, finish: { ...a.finish, ...(a.finish.cost ? {} : { cost: m.cost }), ...(timed && m.seconds ? { seconds: m.seconds } : {}) } };
         }),
       );
       for (const a of args.actions) if (a.item && a.finish) claimedAt.delete(a.item);

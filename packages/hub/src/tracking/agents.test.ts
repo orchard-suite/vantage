@@ -119,13 +119,19 @@ describe('agents on items', () => {
     await lap.call('vantage_item', { actions: [{ item: 'AUTH-2', finish: { summary: 'Mine.', cost: { amount: 0.2, currency: 'USD' } } }] });
     // Claimed outside this session: the meter knows no claim time, so it gives the cost and no seconds.
     await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'c-away');
-    await lap.call('vantage_item', { actions: [{ item: 'AUTH-1', finish: { summary: 'Theirs.', seconds: 60, cost: { amount: 0.1, currency: 'USD' } } }] });
+    await lap.call('vantage_item', { actions: [{ item: 'AUTH-1', finish: { summary: 'Theirs.', cost: { amount: 0.1, currency: 'USD' } } }] });
     expect(asked).toEqual([['session-7', true], ['session-7', true]]);
     const runs = await t.ctx.db.query<{ key: string; cost: unknown; seconds: unknown }>("select i.key, e.data -> 'run' -> 'cost' as cost, e.data -> 'run' -> 'seconds' as seconds from item_events e join items i on i.id = e.item_id where e.type = 'ran' and i.key in ('AUTH-2', 'AUTH-3') order by i.key");
     expect(runs).toEqual([
       { key: 'AUTH-2', cost: { amount: 0.2, currency: 'USD' }, seconds: 420 },
       { key: 'AUTH-3', cost: { amount: 1.5, currency: 'USD', tokens: 9000 }, seconds: 420 },
     ]);
+    // A meter that counts no minute worked has not caught up: the record gives no seconds rather than none worked.
+    const idle = await laptop(t, { url: 'http://hub.test', token: me.token }, { run: 'session-8', costOf: async () => ({ cost: { amount: 0, currency: 'USD' }, seconds: 0 }) });
+    await idle.call('vantage_item', { actions: [{ item: 'AUTH-2', claim: true }] });
+    await idle.call('vantage_item', { actions: [{ item: 'AUTH-2', finish: { summary: 'Quick.' } }] });
+    const quick = await t.ctx.db.query<{ given: boolean }>("select e.data -> 'run' ? 'seconds' as given from item_events e join items i on i.id = e.item_id where e.type = 'ran' and i.key = 'AUTH-2' order by e.position desc limit 1");
+    expect(quick).toEqual([{ given: false }]);
   });
 
   test('a claimant\'s own call renews a claim past its half, with no heartbeat from the model', async () => {
