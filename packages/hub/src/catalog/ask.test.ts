@@ -23,9 +23,11 @@ const RUN = {
 const OWN = { key: 'vantage/acme/proposal/PLAN-7', title: 'PLAN-7', fields: { source: 'vantage' }, requester: null, updatedAt: '2026-11-30T17:00:00Z', actions: [] };
 
 /** A catalog that answers what waits on a person and runs an action for them, as the given state; `rows` is what waits now. */
-function catalog(opts: { down?: boolean; ran?: string } = {}) {
+function catalog(opts: { down?: boolean; ran?: string; own?: boolean } = {}) {
   const calls: FakeCall[] = [];
-  const waiting = { rows: [RUN, OWN] as unknown[] };
+  // `own`: approving the run needs the person's own sign-in, which a read for them never carries.
+  const run = opts.own ? { ...RUN, actions: RUN.actions.map((a) => (a.id === 'approve_in_inbox' ? { ...a, ownSignIn: true } : a)) } : RUN;
+  const waiting = { rows: [run, OWN] as unknown[] };
   const fetch = Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -39,7 +41,7 @@ function catalog(opts: { down?: boolean; ran?: string } = {}) {
   return { fetch, calls, waiting };
 }
 
-async function seeded(opts: { ask?: boolean; down?: boolean; ran?: string; kept?: boolean } = {}) {
+async function seeded(opts: { ask?: boolean; down?: boolean; ran?: string; kept?: boolean; own?: boolean } = {}) {
   const net = catalog(opts);
   const t = await testApp({ env: opts.ask === false ? {} : { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
   const ada = await t.bearer('ada@example.com');
@@ -168,6 +170,21 @@ describe('approvals from other systems', () => {
     ]);
     expect(JSON.stringify(stage)).not.toContain('pick_window');
     expect(stage.elsewhere?.source).toBe('orrery');
+  });
+
+  test("lead to the record's page for an act only the reader's own sign-in there makes, on the stage and its page", async () => {
+    const s = await seeded({ own: true });
+    const m = (await (await s.t.app.request(`/inbox?open=${encodeURIComponent('approval:orrery/run/r1')}`, { headers: { ...s.browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
+    const at = m.view.kind === 'desk' ? m.view.stage : undefined;
+    const stage = at && 'stage' in at ? at.stage : undefined;
+    if (stage?.form !== 'approval') throw new Error('no approval on the stage');
+    expect(stage.acts.map((a) => [a.label, a.href ?? null])).toEqual([
+      ['Approve in orrery', 'https://catalog.example.com/actions/runs/r1'],
+      ['Decline', null],
+    ]);
+    const page = (await pageModel(s.t, '/approval?key=orrery%2Frun%2Fr1', s.browser, 'approval')).view.approval;
+    if (!page.found) throw new Error('the approval was not found');
+    expect(page.acts.find((a) => a.id === 'approve_in_inbox')).toEqual({ id: 'approve_in_inbox', title: 'Approve', out: 'https://catalog.example.com/actions/runs/r1' });
   });
 
   test('open on a page with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {

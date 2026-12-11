@@ -4,7 +4,8 @@
  * the acts its system opens to the reader. Each act runs the record's own
  * row action for them through the catalog, so every rule stays with the
  * system that owns the approval. An act that asks for an input this page
- * does not draw sends the reader to that system's page.
+ * does not draw, or that needs the reader's own sign-in there, sends the
+ * reader to that system's page.
  */
 import type { Approval, ApprovalAction, ApprovalInput } from '../catalog/ask.ts';
 import { whyOf } from './approval-why.ts';
@@ -52,7 +53,8 @@ function field(name: string, def: ApprovalInput): ApprovalField | undefined {
 
 function act(a: Approval, x: ApprovalAction, i: number): ApprovalAct | undefined {
   const fields = Object.entries(x.inputs).map(([name, def]) => field(name, def));
-  if (fields.some((f) => f === undefined)) return a.url ? { id: x.id, title: x.title, out: a.url } : undefined;
+  // Only the person's own sign-in in the owning system makes it, so it opens there.
+  if (x.ownSignIn || fields.some((f) => f === undefined)) return a.url ? { id: x.id, title: x.title, out: a.url } : undefined;
   return { id: x.id, title: x.title, ...(x.description ? { hint: x.description } : {}), primary: i === 0, fields: fields as ApprovalField[] };
 }
 

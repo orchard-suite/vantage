@@ -19,7 +19,7 @@ export const DESK_CSS = `
 .sg-twin>span:nth-child(2){flex:1;min-width:0}
 .sg-twin-eq{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,currentColor 18%,transparent);font:var(--w-strong) var(--fs-m)/1 var(--font)}
 .sg-verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:4px}
-.sg-v{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:56px;padding:10px 14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color var(--d-1) var(--ease),border-color var(--d-1) var(--ease)}
+.sg-v{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:56px;padding:10px 14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel);color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:background-color var(--d-1) var(--ease),border-color var(--d-1) var(--ease)}
 .sg-v:hover:not(:disabled){background:var(--hover);border-color:var(--faint)}
 .sg-v:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sg-v:disabled{opacity:.5;cursor:default}
