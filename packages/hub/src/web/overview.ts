@@ -8,7 +8,7 @@
  */
 import type { Grade } from '../program/rollup.ts';
 import type { GoalsView } from '../tracking/goals-view.ts';
-import { daysLeftIn, isBehind, paceOf, type TodayModel } from './today-model.ts';
+import { daysLeftIn, todayGoal, type TodayModel } from './today-model.ts';
 import { plural } from './library-model.ts';
 
 export { HEALTH_WORD, HEALTH_WORDS, STORY_MAX, statusOf, type SetStatus } from '../space-status.ts';
@@ -63,17 +63,11 @@ export function draftStory(f: StoryFacts): StoryPart[] {
   return out;
 }
 
-/** The space's goals for the year against its pace, the furthest behind first; a dropped goal is left out. */
+/** The space's goals for the year, each against its own period's pace (VAN-3159), the least done first; a dropped goal is left out. */
 export function paceGoals(v: GoalsView, day: string): TodayModel['goals'] {
-  const now = Number(day.slice(0, 4));
-  // Next year's goals, shown while this year holds none, start at nothing of their year gone.
-  const pace = v.year > now ? 0 : v.year < now ? 1 : paceOf(day);
   const rows = (v.person ? [...v.person.department, ...v.person.personal] : v.goals.map((g) => ({ ...g, workspace: v.workspace })))
     .filter((g) => g.state !== 'dropped')
-    .map((g) => {
-      const progress = g.goal.progress ?? 0;
-      return { key: g.key, title: g.title, href: `/w/${encodeURIComponent(g.workspace)}/work/${encodeURIComponent(g.key)}`, progress, behind: isBehind(progress, pace) };
-    })
+    .map(todayGoal)
     .sort((a, b) => a.progress - b.progress);
-  return { year: v.year, pace, daysLeft: daysLeftIn(day, v.year), rows };
+  return { year: v.year, daysLeft: daysLeftIn(day, v.year), rows };
 }

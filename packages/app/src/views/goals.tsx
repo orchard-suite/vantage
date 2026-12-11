@@ -30,7 +30,7 @@ function Line({ g }: { readonly g: GoalLine }) {
       <span className="m" title="Its owner's review weight">
         {g.weight !== undefined ? `${g.weight}%` : 'No weight'}
       </span>
-      <ProgressBar p={g.parts} label={g.key} />
+      <ProgressBar p={g.parts} label={g.key} pace={g.pace} />
       {g.warn ? <span className="gl-warn">{g.warn}</span> : null}
     </li>
   );

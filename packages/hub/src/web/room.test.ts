@@ -41,11 +41,10 @@ describe('the story (VAN-5044)', () => {
     expect(statusOf({})).toBeUndefined();
   });
 
-  test("puts the goals against the year's pace, the furthest behind first; next year's start at nothing gone", () => {
-    const goal = (key: string, progress: number, state = 'Open') => ({ key, title: key, state, class: 'in-progress' as const, goal: { progress, attested: 0, basis: 'measure' as const, attestations: { count: 0, points: 0 }, measure: {} }, children: [] });
-    const v = { workspace: 'shop', year: 2026, kinds: [], goals: [goal('SG-1', 0.9), goal('SG-2', 0.4), goal('SG-3', 0, 'dropped')], total: 3, years: [2026] } as unknown as GoalsView;
+  test("puts each goal against its own period's pace, the least done first, and leaves a dropped one out", () => {
+    const goal = (key: string, progress: number, pace: number | undefined, behind: boolean, state = 'Open') => ({ key, title: key, state, class: 'in-progress' as const, goal: { progress, ...(pace !== undefined ? { pace } : {}), ...(behind ? { behind: true } : {}), attested: 0, basis: 'measure' as const, attestations: { count: 0, points: 0 }, measure: {} }, children: [] });
+    const v = { workspace: 'shop', year: 2026, kinds: [], goals: [goal('SG-1', 0.9, 0.94, false), goal('SG-2', 0.4, 1, true), goal('SG-3', 0, 0.94, true, 'dropped'), goal('SG-4', 0.1, undefined, false)], total: 4, years: [2026] } as unknown as GoalsView;
     const g = paceGoals(v, '2026-12-10');
-    expect([g.daysLeft, g.rows.map((r) => [r.key, r.behind, r.href])]).toEqual([21, [['SG-2', true, '/w/shop/work/SG-2'], ['SG-1', false, '/w/shop/work/SG-1']]]);
-    expect(paceGoals({ ...v, year: 2027 }, '2026-12-10').pace).toBe(0);
+    expect([g.daysLeft, g.rows.map((r) => [r.key, r.pace, r.behind, r.href])]).toEqual([21, [['SG-4', undefined, false, '/w/shop/work/SG-4'], ['SG-2', 1, true, '/w/shop/work/SG-2'], ['SG-1', 0.94, false, '/w/shop/work/SG-1']]]);
   });
 });

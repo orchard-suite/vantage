@@ -3,7 +3,8 @@
  * reader's day. A sentence whose numbers are links; the asks that free the
  * most, with their acts in place; questions for Sprout built from the
  * page's own numbers; the reader's programs, each a sentence with its
- * health and its split of work; the year's goals against its pace; their
+ * health and its split of work; the year's goals, each against its own
+ * period's pace (VAN-3159); their
  * agents since yesterday; upkeep in batches; and what shipped today. Each
  * person orders and hides the sections (`today.sections`). Pure, so the
  * page in the browser draws it.
@@ -13,20 +14,7 @@ import { byWeight } from '../desk/order.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { TodaySection } from '../prefs/today.ts';
 import type { StageView } from './desk-stage-model.ts';
-
-/** A goal reads behind when its progress is more than this many points under the year's pace. */
-export const BEHIND_POINTS = 12;
-
-/** Whether a goal's progress (0 to 1) is behind the year's pace (0 to 1). */
-export const isBehind = (progress: number, pace: number): boolean => Math.round(progress * 100) < Math.round(pace * 100) - BEHIND_POINTS;
-
-/** How much of the year has passed on a day (`YYYY-MM-DD`): 0 on the first, 1 at the end of the last. */
-export function paceOf(day: string): number {
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  const start = Date.UTC(y, 0, 1);
-  const days = (Date.UTC(y + 1, 0, 1) - start) / 86_400_000;
-  return (Date.UTC(y, m - 1, d) - start) / 86_400_000 / days + 1 / days;
-}
+import type { GoalView } from '../tracking/goal.ts';
 
 /** The days left from a day (`YYYY-MM-DD`) to the end of a year, that day not counted; the day's own year by default. */
 export const daysLeftIn = (day: string, year = Number(day.slice(0, 4))): number => Math.max(0, Math.round((Date.UTC(year + 1, 0, 1) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) - 1);
@@ -54,7 +42,14 @@ export interface TodayGoal {
   readonly href: string;
   /** 0 to 1. */
   readonly progress: number;
+  /** How much of its own period has passed, 0 to 1; absent for a goal with no period, which is never behind. */
+  readonly pace?: number;
   readonly behind: boolean;
+}
+
+/** A goal as Today's bars draw it: its progress, and its own pace as its card reads it. */
+export function todayGoal(r: { readonly key: string; readonly title: string; readonly workspace: string; readonly goal: Pick<GoalView, 'progress' | 'pace' | 'behind'> }): TodayGoal {
+  return { key: r.key, title: r.title, href: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`, progress: r.goal.progress ?? 0, ...(r.goal.pace !== undefined ? { pace: r.goal.pace } : {}), behind: r.goal.behind === true };
 }
 
 /** One run of the reader's since yesterday: an agent's or a job's. */
@@ -88,7 +83,7 @@ export interface TodayModel {
   /** Questions for Sprout, built from the page's own numbers. */
   readonly questions: readonly string[];
   readonly programs: readonly TodayProgram[];
-  readonly goals: { readonly year: number; readonly pace: number; readonly daysLeft: number; readonly rows: readonly TodayGoal[] };
+  readonly goals: { readonly year: number; readonly daysLeft: number; readonly rows: readonly TodayGoal[] };
   readonly agents: { readonly runs: readonly TodayRun[]; readonly stopped: number };
   readonly upkeep: readonly UpkeepBatch[];
   readonly shipped: readonly TodayShipped[];

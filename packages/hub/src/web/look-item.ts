@@ -158,7 +158,10 @@ form.it-note .field{flex:1 1 220px;height:30px}
 export const GOAL_CSS = `
 .gl-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
 .gl-bar{display:inline-flex;align-items:center;gap:8px;min-width:140px}
-.gl-track{display:inline-flex;width:120px;height:8px;border-radius:var(--r-pill);background:var(--well);overflow:hidden}
+.gl-track{position:relative;display:inline-flex;width:120px;height:8px;border-radius:var(--r-pill);background:var(--well);overflow:hidden}
+.gl-pace{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
+.gl-bar.behind b,.gl-pacew.behind{color:var(--warn-ink)}
+.gl-pacew{color:var(--muted);font-size:var(--fs-s)}
 .gl-track i{display:block;height:100%}
 .gl-a,.gl-parts .gl-a{background:var(--accent)}
 .gl-t,.gl-parts .gl-t{background:color-mix(in srgb,var(--accent) 45%,var(--panel))}

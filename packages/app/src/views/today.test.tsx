@@ -28,7 +28,7 @@ function today(o: Partial<ViewOf<'today'>> = {}): ViewOf<'today'> {
     asks: [{ row: accept.row, stage: accept }],
     questions: ['Why is 1 goal behind pace?'],
     programs: [{ scope: 'shop', name: 'Shop', href: '/program/shop', grade: 'watch', why: '2 asks waiting on people', split: { 'not-started': 3, 'in-progress': 2, done: 5, parked: 0 } }],
-    goals: { year: 2026, pace: 0.94, daysLeft: 22, rows: [{ key: 'SG-1', title: 'Open the shop', href: '/w/shop/work/SG-1', progress: 0.5, behind: true }] },
+    goals: { year: 2026, daysLeft: 22, rows: [{ key: 'SG-1', title: 'Open the shop', href: '/w/shop/work/SG-1', progress: 0.5, pace: 0.94, behind: true }, { key: 'SG-2', title: 'Print the menu', href: '/w/shop/work/SG-2', progress: 0.2, pace: 0.25, behind: false }, { key: 'SG-3', title: 'Find a second oven', href: '/w/shop/work/SG-3', progress: 0.1, behind: false }] },
     agents: { runs: [{ id: 'r1', kind: 'job', who: 'Budget agent', state: 'failed', at: AT, text: 'failed', href: '/runs/r1' }], stopped: 2 },
     upkeep: [{ form: 'freed', n: 2, title: 'are free to start', line: 'SW-1, SW-2', act: 'Start all 2', result: 'each moves to its first step', keys: ['SW-1', 'SW-2'] }],
     shipped: [{ key: 'SW-9', title: 'Cache the prices', href: '/w/shop/work/SW-9' }],
@@ -64,6 +64,9 @@ describe('Today', () => {
     // A program reads as a sentence with its health; a goal behind pace says so; a failed run reads failed.
     expect(container.querySelector('.td-ps')!.textContent).toBe('Shop is watch: 2 asks waiting on people');
     expect(container.querySelector('.td-goals li.behind .td-behind')?.textContent).toBe('Behind');
+    // Each goal's tick stands at its own period's pace; a goal with no period has none (VAN-3159).
+    const ticks = [...container.querySelectorAll('.td-goals li')].map((li) => li.querySelector<HTMLElement>('.td-gbar b')?.style.left ?? null);
+    expect(ticks).toEqual(['94%', '25%', null]);
     expect(container.querySelector('.td-runs li[data-state=failed] .td-rs.failed')?.textContent).toBe('Failed');
     expect(container.querySelector('#agents .td-note')?.textContent).toContain('2 agents stopped before finishing');
   });

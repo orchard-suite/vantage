@@ -7,20 +7,26 @@
 import type { FormEvent } from 'react';
 import type { GoalModel } from '../../../hub/src/web/goal-model.ts';
 import { partsWords, pct, totalOf, type Parts } from '../../../hub/src/tracking/goal-parts.ts';
+import type { PaceMark } from '../../../hub/src/tracking/goal-pace.ts';
 import { CHART_H, CHART_PAD, CHART_W, goalChart } from '../../../hub/src/web/goal-chart.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 
-/** One bar in two shades: the attributed part, then the attested part its owner adds; nothing while neither says anything. */
-export function ProgressBar({ p, label }: { readonly p: Parts; readonly label: string }) {
+/** A goal's pace in words: how much of its own period has passed, and whether it is behind. */
+const paceWords = (pace: PaceMark): string => `${pct(pace.at)} of its period gone${pace.behind ? ', behind its pace' : ''}`;
+
+/** One bar in two shades: the attributed part, then the attested part its owner adds, with a tick where its own period's pace stands; nothing while neither part says anything. */
+export function ProgressBar({ p, label, pace }: { readonly p: Parts; readonly label: string; readonly pace?: PaceMark | undefined }) {
   const total = totalOf(p);
   if (total === undefined) return <span className="gl-none">Not measured yet</span>;
   const w = (x: number): string => `${(x * 100).toFixed(1)}%`;
+  const words = `${partsWords(p)}${pace ? `; ${paceWords(pace)}` : ''}`;
   return (
-    <span className="gl-bar" role="img" aria-label={`${label}: ${pct(total)}, ${partsWords(p)}`} title={partsWords(p)}>
+    <span className={pace?.behind ? 'gl-bar behind' : 'gl-bar'} role="img" aria-label={`${label}: ${pct(total)}, ${words}`} title={words}>
       <span className="gl-track">
         <i className="gl-a" style={{ width: w(p.attributed ?? 0) }} />
         {p.attested > 0 ? <i className="gl-t" style={{ width: w(p.attested) }} /> : null}
+        {pace ? <span className="gl-pace" style={{ left: w(pace.at) }} /> : null}
       </span>
       <b>{pct(total)}</b>
     </span>
@@ -110,7 +116,8 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
     <section className="item-sec gl" id="goal" aria-labelledby="w-goal">
       <h2 id="w-goal">Goal</h2>
       <div className="gl-head">
-        <ProgressBar p={g.parts} label={`${g.key} progress`} />
+        <ProgressBar p={g.parts} label={`${g.key} progress`} pace={g.pace} />
+        {g.pace ? <span className={g.pace.behind ? 'gl-pacew behind' : 'gl-pacew'}>{`${g.pace.behind ? 'Behind its pace: ' : ''}${pct(g.pace.at)} of its period gone (${g.pace.period})`}</span> : null}
       </div>
       <p className="gl-parts">
         <span>

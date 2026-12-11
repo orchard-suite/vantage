@@ -264,10 +264,21 @@ async function seed(t: TestApp): Promise<void> {
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example');
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
-  // Ada's goals, last so the roadmap keeps its keys: for the year, measured: two near the year's pace and one well behind it.
+  // Ada's goals, last so the roadmap keeps its keys, each measured. Three run the year: two near its pace and one well behind it.
+  // One runs three months from the first of this month, so its tick stands at its own period's pace, far from the year's (VAN-3159).
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon goals kind', yaml: 'title: Beacon goals\nkind: { prefix: BGL, name: Beacon goals, base: goal }\nviews: []\n' });
-  for (const [i, [title, value]] of ([['Every store reads prices from the cache', 92], ['Checkout answers in under a second', 85], ['Half the stores print their own labels', 40]] as const).entries()) {
-    const goal = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title, owner: ada.email, labels: { year: new Date().getUTCFullYear(), weight: 30 + i * 5, baseline: 0, target: 100 } })) as { key: string };
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const dayAt = (month: number, day: number): string => new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
+  const season = { start: dayAt(now.getUTCMonth(), 1), end: dayAt(now.getUTCMonth() + 3, 0) };
+  const goals: readonly (readonly [string, number, Record<string, string | number>])[] = [
+    ['Every store reads prices from the cache', 92, { year }],
+    ['Checkout answers in under a second', 85, { year }],
+    ['Half the stores print their own labels', 40, { year }],
+    ['Ten stores try the new shelf labels', 20, season],
+  ];
+  for (const [i, [title, value, period]] of goals.entries()) {
+    const goal = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title, owner: ada.email, labels: { ...period, weight: 25 + i * 5, baseline: 0, target: 100 } })) as { key: string };
     await call(t, ada.headers, 'POST', `/items/${goal.key}/measure`, { value, note: 'Read from the store report.' });
   }
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.

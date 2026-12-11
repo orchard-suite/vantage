@@ -1098,8 +1098,9 @@ export interface IndexTarget {
   Teams posts it; a bar of
   questions for Sprout built from the page's numbers; each program the
   person stewards, as a sentence with its health and a bar of its work by
-  class; the year's goals, each a bar with a tick at the year's pace, one
-  more than 12 points under it reading behind; their agents and jobs
+  class; the year's goals, each a bar with a tick at its own period's
+  pace (VAN-3159), one more than 12 points under it reading behind, and
+  a goal with no period drawn with no tick; their agents and jobs
   since yesterday, a failed run in red; upkeep in batches; and what
   shipped today. Arrange this page orders and hides the sections, kept for
   each person (`today.sections`). The start page (`start.page`) is Today
@@ -1211,8 +1212,8 @@ export interface IndexTarget {
   the health of the program the space serves, and the story is drafted
   from the page's facts, its numbers as links. Then its work by class as
   four counts, never counting goals, with how much in progress sits in
-  review; its goals for the year (next year's while this year holds none)
-  against the year's pace (VAN-3085); what is next in order (work not
+  review; its goals for the year (next year's while this year holds none),
+  each against its own period's pace (VAN-3085, VAN-3159); what is next in order (work not
   started that nobody holds), saying when none of it is ordered, with Sprout
   to propose an order; the work in review as one cluster with one act;
   what it accepted this week; the agents on its work since last night;
@@ -4181,7 +4182,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   points of the way with a note naming the work it covers, made only by
   the owner by hand, never by an agent or a job. The total is the two
   added, held at the target; a parent rolls up each part on its own, and
-  every view draws one bar in two shades with each part's history. Share
+  every view draws one bar in two shades with each part's history. A
+  goal's pace is the share of its own period that has passed, nothing
+  before it and all of it after, and a goal more than 12 points under
+  its pace reads behind; a goal with no period has no pace and is never
+  behind, and no goal is judged against the calendar year (VAN-3159).
+  One function works the pace out for every reader: the card, the text,
+  Today, My work, a space's Overview, and the goals page. Share
   alone rolls a goal up, and with no share set each child counts the
   same; a child's weight never enters a rollup. The shares under one
   parent, and one owner's review weights for a year across every

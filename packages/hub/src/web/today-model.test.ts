@@ -2,18 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { NO_WEIGHT } from '../desk/weight.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import { sectionsOf, TODAY_SECTIONS } from '../prefs/today.ts';
-import { isBehind, paceOf, questionsOf, rankAsks } from './today-model.ts';
+import { questionsOf, rankAsks, todayGoal } from './today-model.ts';
 
 const row = (id: string, score: number, lane: DeskRow['lane'] = 'answer'): DeskRow => ({ id, lane, form: lane === 'check' ? 'freed' : 'question', key: id, keyHref: '/', title: id, what: 'question', who: { kind: 'hub' }, where: 'Shop', at: '2026-12-01', href: '/', weight: { ...NO_WEIGHT, score } });
 
 describe('Today', () => {
-  test("reads the year's pace from the day, and a goal more than 12 points under it as behind", () => {
-    expect(paceOf('2026-01-01')).toBeCloseTo(1 / 365);
-    expect(paceOf('2026-12-31')).toBe(1);
-    expect(paceOf('2024-07-01')).toBeCloseTo(183 / 366);
-    expect(isBehind(0.5, 0.6)).toBe(false);
-    expect(isBehind(0.47, 0.6)).toBe(true);
-    expect(isBehind(0.48, 0.6)).toBe(false);
+  test("draws a goal with its own pace as its card reads it, and none for a goal with no period", () => {
+    expect(todayGoal({ key: 'SG-1', title: 'Open the shop', workspace: 'shop', goal: { progress: 0.3, pace: 0.51, behind: true } })).toEqual({ key: 'SG-1', title: 'Open the shop', href: '/w/shop/work/SG-1', progress: 0.3, pace: 0.51, behind: true });
+    expect(todayGoal({ key: 'SG-2', title: 'Hire a baker', workspace: 'shop', goal: {} })).toEqual({ key: 'SG-2', title: 'Hire a baker', href: '/w/shop/work/SG-2', progress: 0, behind: false });
   });
 
   test('ranks the asks by what each frees and leaves upkeep out', () => {

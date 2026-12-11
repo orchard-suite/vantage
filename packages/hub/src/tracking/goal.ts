@@ -12,6 +12,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
+import { dayOf } from '../day.ts';
+import { isBehind, paceIn, paceText } from './goal-pace.ts';
 import { kindById, rootOf, type KindDef } from './kinds.ts';
 import { categoryText, goalSettings } from './goal-settings.ts';
 import { reachOf, visibleWhere } from './access.ts';
@@ -126,6 +128,10 @@ export interface GoalView {
   /** Its category, when its kind lists categories and this is not one of them (VAN-3108). */
   readonly category?: string;
   readonly period?: { readonly start: string; readonly end: string };
+  /** How much of its own period has passed, 0 to 1 (VAN-3159); absent for a goal with no period. */
+  readonly pace?: number;
+  /** Its progress is behind its own pace. */
+  readonly behind?: true;
 }
 
 /** A goal's period: its start and end, or its year. */
@@ -245,7 +251,7 @@ async function weightChecks(db: Db, item: Pick<ItemState, 'orgId' | 'labels' | '
 }
 
 /** One goal as its card shows it. */
-export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Promise<GoalView> {
+export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day: string = dayOf()): Promise<GoalView> {
   const db = ctx.dbRead;
   const labels = item.labels;
   const kids = await childrenOf(db, [item.id]);
@@ -282,6 +288,7 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Pr
   const parents = await parentsOf(db, item);
   const category = kind ? categoryText(labels, goalSettings(kind.definition)) : undefined;
   const period = periodOf(labels);
+  const pace = paceIn(period, day);
   const text = (k: string): string | undefined => (typeof labels[k] === 'string' ? (labels[k] as string) : undefined);
   return {
     ...(progress !== undefined ? { progress } : {}),
@@ -308,6 +315,8 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Pr
     ...(shares ? { shares } : {}),
     ...(category ? { category } : {}),
     ...(period ? { period } : {}),
+    ...(pace !== undefined ? { pace } : {}),
+    ...(isBehind(progress ?? 0, pace) ? { behind: true as const } : {}),
   };
 }
 
@@ -378,6 +387,7 @@ export function partsText(g: Pick<GoalView, 'progress' | 'attributed' | 'atteste
 export function goalText(g: GoalView, inList = false): string {
   const m = g.measure;
   const parts: string[] = [partsText(g)];
+  if (g.pace !== undefined) parts.push(paceText(g.pace, g.behind === true));
   if (m.target !== undefined) parts.push(`${m.current !== undefined ? valueText(m.current, m.unit) : 'no value yet'} toward ${valueText(m.target, m.unit)} from ${valueText(m.baseline ?? 0, m.unit)}${m.readings ? `, ${m.readings} measure${m.readings === 1 ? '' : 's'}, last ${m.last!.slice(0, 10)}` : ''}${m.how === 'source' ? `, read from ${m.reads ?? 'no source named'}` : ''}`);
   if (g.attestations.count) parts.push(`${g.attestations.count} attestation${g.attestations.count === 1 ? '' : 's'} by its owner, ${g.attestations.points} points in all, last ${g.attestations.last!.slice(0, 10)}`);
   if (g.children.total) parts.push(`${g.children.total} child goal${g.children.total === 1 ? '' : 's'}${g.own ? `, its owner's own work ${g.own.progress !== undefined ? pct(g.own.progress) : 'not measured yet'}${g.own.share !== undefined ? ` at a share of ${g.own.share}` : ''}` : ''}${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} rolled up by share` : ''}`);

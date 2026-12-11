@@ -11,6 +11,7 @@ import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
 import { reviewsText } from '../tracking/goal-settings.ts';
 import { weightsText } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
+import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
 import type { Row } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
 import { kindSlug } from '../tracking/kinds.ts';
@@ -40,6 +41,8 @@ export interface GoalLine {
   readonly state: string;
   readonly weight?: number;
   readonly parts: Parts;
+  /** Where its own period's pace stands (VAN-3159); absent for a goal with no period. */
+  readonly pace?: PaceMark;
   readonly depth: number;
   /** The goals it is part of outside this view, each with its share. */
   readonly under?: string;
@@ -79,6 +82,10 @@ export interface GoalsModel {
   readonly body: GoalsBody;
 }
 
+const paceOf = (g: GoalView): { pace?: PaceMark } => {
+  const pace = paceMark(g);
+  return pace ? { pace } : {};
+};
 const partsOf = (g: GoalView): Parts => ({ ...(g.attributed !== undefined ? { attributed: g.attributed } : {}), attested: g.attested });
 
 /** The goals a goal is part of, each with its share of that parent when its link names one (VAN-3104). */
@@ -95,6 +102,7 @@ function spaceLines(r: GoalRow, workspace: string, depth: number): GoalLine[] {
     state: r.state,
     ...(r.weight !== undefined ? { weight: r.weight } : {}),
     parts: partsOf(r.goal),
+    ...paceOf(r.goal),
     depth,
     ...(r.above ? { under: parentsText(r.goal.parents) } : {}),
     ...(warn ? { warn } : {}),
@@ -102,7 +110,7 @@ function spaceLines(r: GoalRow, workspace: string, depth: number): GoalLine[] {
   return [self, ...r.children.flatMap((c) => spaceLines(c, workspace, depth + 1))];
 }
 
-const personLine = (r: PersonGoalRow): GoalLine => ({ key: r.key, url: itemUrl(r.workspace, r.key), title: r.title, cls: r.class, state: r.state, ...(r.weight !== undefined ? { weight: r.weight } : {}), parts: partsOf(r.goal), depth: 0, where: r.workspace });
+const personLine = (r: PersonGoalRow): GoalLine => ({ key: r.key, url: itemUrl(r.workspace, r.key), title: r.title, cls: r.class, state: r.state, ...(r.weight !== undefined ? { weight: r.weight } : {}), parts: partsOf(r.goal), ...paceOf(r.goal), depth: 0, where: r.workspace });
 
 const goalsHref = (workspace: string, year: number): string => `/w/${encodeURIComponent(workspace)}/goals?year=${year}`;
 

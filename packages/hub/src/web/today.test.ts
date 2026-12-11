@@ -41,8 +41,20 @@ describe('Today', () => {
     expect(m.programs).toMatchObject([{ scope: 'shop', name: 'Shop', href: '/program/shop', split: { 'in-progress': 2 } }]);
     expect(m.goals.year).toBe(YEAR);
     expect(m.goals.rows).toMatchObject([{ title: 'Open the shop', progress: 0 }]);
-    expect(m.goals.rows[0]!.behind).toBe(m.goals.pace > 0.12);
+    expect(m.goals.rows[0]!.behind).toBe(m.goals.rows[0]!.pace! > 0.125);
     expect(m.questions).toContain('Which ask should I clear first?');
+  });
+
+  test("judges each goal against its own period's pace, never the year's (VAN-3159)", async () => {
+    const { ada, call, today } = await seeded();
+    // One whose period ended on the year's first day, and one whose period starts on its last.
+    await call(ada.headers, 'PUT', '/items', { kind: 'SG', title: 'Paint the sign', owner: 'ada@example.com', labels: { start: `${YEAR}-01-01`, end: `${YEAR}-01-01` } });
+    await call(ada.headers, 'PUT', '/items', { kind: 'SG', title: 'Plan the fair', owner: 'ada@example.com', labels: { start: `${YEAR}-12-31`, end: `${YEAR + 1}-12-31` } });
+    const rows = new Map((await today()).goals.rows.map((r) => [r.title, r]));
+    expect(rows.get('Paint the sign')).toMatchObject({ pace: 1, behind: true });
+    expect(rows.get('Plan the fair')!.pace).toBeLessThan(0.01);
+    expect(rows.get('Plan the fair')!.behind).toBe(false);
+    expect((await today()).counts.behind).toBe([...rows.values()].filter((r) => r.behind).length);
   });
 
   test('keeps the order and the hidden sections a person picked', async () => {
