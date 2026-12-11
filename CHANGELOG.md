@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.116.0](https://github.com/orchard-suite/vantage/compare/v5.115.0...v5.116.0) (2026-12-11)
+
+### Features
+
+* **vantage:** suggest a ruling on a record ([4fd7203](https://github.com/orchard-suite/vantage/commit/4fd720315bc809abf9a1c8594f0a7ffdfb43a1f0))
+
 ## [5.115.0](https://github.com/orchard-suite/vantage/compare/v5.114.0...v5.115.0) (2026-12-11)
 
 ### Features
