@@ -179,7 +179,7 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   }
   if (working(s.live)) return { reach: 'run', before: `${word} goes to the agent on ${s.live.runtime} working on ${s.key}.`, after: `Sent to the agent working on ${s.key}.`, href: runHref(s.live.run) };
   const fires = await routineFor(ctx, f, e);
-  if (fires) return { reach: 'routine', before: `${word} starts ${fires.agent} on ${s.key} now, by ${fires.r.name}.`, after: `${fires.agent} starts on ${s.key}. Watch it on the Floor.`, href: '/floor' };
+  if (fires) return { reach: 'routine', before: `${word} starts ${fires.agent} on ${s.key} now, by ${fires.r.name}.`, after: `${fires.agent} starts on ${s.key}. Watch it under Agents.`, href: '/floor' };
   if (e.type === 'answered') {
     const back = await answerGoes(ctx, s, word);
     if (back) return back;
@@ -207,7 +207,7 @@ export async function partsOutcome(ctx: AppContext, f: Found): Promise<string> {
   const s = f.item;
   const agent = s.delegate?.agentId;
   const fires = agent ? await routineFor(ctx, f, { type: 'delegated', agentId: agent }) : undefined;
-  if (fires) return `Each becomes a new item, linked to ${s.key}, and goes to ${fires.agent}, which starts on each now. Watch it on the Floor.`;
+  if (fires) return `Each becomes a new item, linked to ${s.key}, and goes to ${fires.agent}, which starts on each now. Watch it under Agents.`;
   return `Each becomes a new item, linked to ${s.key}, and goes to your agents. None starts now; your agents pick them up next time.`;
 }
 

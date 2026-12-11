@@ -5295,8 +5295,16 @@ for it (VAN-6006):
   person it serves: the person a personal job serves, or each admin of
   the workspace for a workspace job. A run that made something tells them once, opening its delivery,
   live in an open hub; a run that failed says so; a run that finished
-  with nothing made, or with only an item's showcase, tells nobody. A run the catalog never shows ended
+  with nothing made, or with only an item's showcase, tells nobody. A run the
+  runtime withdrew or replaced tells nobody either. A run the catalog never shows ended
   within a day is let go untold.
+- **Every job run has a page**, `/runs/<run>`, even one the runtime never
+  started: where it stands in one word (Waiting, Working, Done, Failed,
+  Withdrawn, Held back, Not run) and why it waits, when it was fired,
+  started, and ended, what it cost and made, and links to its report, its
+  runtime, and its log. Today's agents list and a notice for a run that
+  made nothing open it; a notice for a run that made something opens its
+  delivery.
 - Every notice a run causes, of any kind (a mention, a question, an item
   that waits), reaches the inbox and the Desk only. A call is the run's
   when it names the run (`x-vantage-run`) and its install

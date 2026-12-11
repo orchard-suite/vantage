@@ -14,6 +14,7 @@ import { addMonths, monthKey, monthStart } from '../day.ts';
 import { catalogAsk } from '../catalog/setting.ts';
 import { ASK_TIMEOUT_MS } from '../catalog/ask.ts';
 import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
+import { runStand } from './run-state.ts';
 
 /** The catalog blueprint the runtime records each run in. */
 export const RUN_BLUEPRINT = 'agent_run';
@@ -22,7 +23,7 @@ export const METER_TTL_MS = 60_000;
 /** How many months a meter reads back. */
 export const METER_MONTHS = 6;
 
-const COLUMNS = ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id'] as const;
+const COLUMNS = ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id', 'started_at', 'ended_at', 'summary', 'url', 'log_url', 'held'] as const;
 
 /** One run of an installed job, as the catalog has it. */
 export interface JobRun {
@@ -34,6 +35,16 @@ export interface JobRun {
   readonly cost: number | null;
   readonly at: string;
   readonly run: string | null;
+  /** When its first sandbox started and when it ended, while the runtime said. */
+  readonly started: string | null;
+  readonly ended: string | null;
+  /** How it ended, in its agent's words. */
+  readonly summary: string | null;
+  /** Its page and its log at the runtime. */
+  readonly url: string | null;
+  readonly log: string | null;
+  /** Why the runtime holds it back from starting, while it waits its turn. */
+  readonly held: string | null;
 }
 
 /** What one install's runs did, over the months the meter reads. */
@@ -96,11 +107,11 @@ export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()):
     const ours = new Set((await ctx.db.query<{ id: string }>('select id from job_installs where org_id = $1', [orgId])).map((r) => r.id));
     const rows: JobRun[] = [];
     for (const r of answer.rows) {
-      const [install, person, state, cost, at, run] = COLUMNS.map((_, n) => r.values[n]);
+      const [install, person, state, cost, at, run, started, ended, summary, url, log, held] = COLUMNS.map((_, n) => r.values[n]);
       const id = text(install);
       const when = text(at);
       if (!id || !when || !ours.has(id)) continue;
-      rows.push({ install: id, person: text(person)?.toLowerCase() ?? null, state: text(state) ?? 'unknown', cost: num(cost), at: new Date(when).toISOString(), run: text(run) });
+      rows.push({ install: id, person: text(person)?.toLowerCase() ?? null, state: text(state) ?? 'unknown', cost: num(cost), at: new Date(when).toISOString(), run: text(run), started: text(started), ended: text(ended), summary: text(summary), url: text(url), log: text(log), held: text(held) });
     }
     if (answer.truncated) log.warn('jobs.meter.truncated', { rows: rows.length });
     log.info('jobs.meter.read', { rows: rows.length, ms: Date.now() - started });
@@ -117,11 +128,11 @@ export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()):
 /** What one install's runs spent since a moment: the part of its budget's window it used. */
 export const spentSince = (rows: readonly JobRun[], install: string, since: Date): number => rows.reduce((sum, r) => (r.install === install && new Date(r.at) >= since ? sum + (r.cost ?? 0) : sum), 0);
 
-const DONE = new Set(['done', 'succeeded', 'accepted', 'landed', 'released']);
-const FAILED = new Set(['failed', 'stalled', 'withdrawn', 'declined', 'refused', 'cancelled']);
-
-/** How a run ended, by its state in the catalog: done, failed, or undefined while it goes on. */
-export const runEnd = (state: string): 'done' | 'failed' | undefined => (DONE.has(state) ? 'done' : FAILED.has(state) ? 'failed' : undefined);
+/** How a run ended, by its state in the catalog: done, failed, withdrawn, or undefined while it goes on. */
+export function runEnd(state: string): 'done' | 'failed' | 'withdrawn' | undefined {
+  const s = runStand(state);
+  return s === 'done' || s === 'withdrawn' ? s : s === 'failed' || s === 'refused' ? 'failed' : undefined;
+}
 
 /** Folds the runs into one meter per install. */
 export function metersOf(rows: readonly JobRun[], now = new Date()): Map<string, InstallMeter> {
@@ -132,9 +143,10 @@ export function metersOf(rows: readonly JobRun[], now = new Date()): Map<string,
     const m = out.get(r.install) ?? { runs: 0, done: 0, failed: 0, open: 0, month: 0, unpriced: 0, byMonth: new Map(months.map((k) => [k, { spent: 0, runs: 0 }])), people: new Map() };
     out.set(r.install, m);
     m.runs++;
-    if (DONE.has(r.state)) m.done++;
-    else if (FAILED.has(r.state)) m.failed++;
-    else m.open++;
+    const end = runEnd(r.state);
+    if (end === 'done') m.done++;
+    else if (end === 'failed') m.failed++;
+    else if (!end) m.open++;
     if (r.cost === null) m.unpriced++;
     const k = monthKey(r.at);
     const slot = m.byMonth.get(k);

@@ -11,6 +11,9 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { whenText } from '../day.ts';
 import { tookText } from '../tracking/took.ts';
 import { agentName, money, runStatus, shortWhen } from '../floor/words.ts';
+import type { DeskRun } from '../desk/acts.ts';
+import { stateWord } from './desk-model.ts';
+import { ended, runStand } from '../jobs/run-state.ts';
 
 /** Where the run's session stood in git when it last beat. */
 export interface RunPlace {
@@ -30,6 +33,8 @@ export interface RunInput {
   readonly reader: string;
   /** The address that reads its steps after the last one shown. */
   readonly more?: string;
+  /** The job fire it ran for, when an install fired it. */
+  readonly job?: DeskRun;
 }
 
 /** A key as a chip: where it leads and its title on hover, when the reader may open it. */
@@ -64,6 +69,81 @@ export interface RunView {
   /** Its Floor card, while it has not finished. */
   readonly floor: FloorRun | null;
   readonly reader: string;
+  /** What a job's run did, when an install fired it (VAN-3082). */
+  readonly job: JobRunView | null;
+}
+
+/** A job's run as its page shows it: where it stands and why, when, what it cost and made, and where its runtime keeps it. */
+export interface JobRunView {
+  readonly template: string;
+  readonly status: { readonly text: string; readonly tone: string };
+  readonly why: string | null;
+  readonly summary: string | null;
+  readonly times: readonly { readonly label: string; readonly at: string }[];
+  readonly cost: string | null;
+  readonly made: readonly { readonly title: string; readonly href: string }[];
+  readonly moved: number;
+  readonly undone: number;
+  readonly report: string | null;
+  readonly runtime: string | null;
+  readonly log: string | null;
+}
+
+/** A job's run as its page shows it. */
+export function jobRunView(j: DeskRun): JobRunView {
+  const w = stateWord(j.state);
+  const t = j.runtime;
+  const times = [
+    { label: 'Fired', at: j.at.toISOString() },
+    ...(t?.started ? [{ label: 'Started', at: t.started }] : []),
+    ...(t?.ended ? [{ label: 'Ended', at: t.ended }] : []),
+  ];
+  return {
+    template: j.template,
+    status: { text: w.word, tone: w.tone },
+    why: j.why,
+    summary: t?.summary ?? null,
+    times,
+    cost: t?.cost != null ? money(t.cost, 'USD') : null,
+    made: j.made.map((m) => ({ title: m.title, href: m.href })),
+    moved: j.moved,
+    undone: j.undone,
+    report: j.report,
+    runtime: t?.url ?? null,
+    log: t?.log ?? null,
+  };
+}
+
+/** The page of a job's run the hub never saw at work: its job's facts, and no steps. */
+export function jobOnlyView(j: DeskRun, reader: string): RunView {
+  const job = jobRunView(j);
+  const t = j.runtime;
+  const end = t?.ended ?? (ended(runStand(j.state)) ? null : new Date().toISOString());
+  const from = t?.started ?? j.at.toISOString();
+  return {
+    title: j.space ? `${j.template} in ${j.space}` : j.template,
+    agent: { name: j.template, live: false },
+    sub: `Work by the job ${j.template}${j.space ? ` for ${j.space}` : ''}`,
+    on: [],
+    onMore: 0,
+    started: whenText(j.at.toISOString()),
+    status: { text: job.status.text, tone: job.status.tone === 'ok' || job.status.tone === 'info' ? 'ok' : job.status.tone === 'warn' ? 'wait' : 'quiet' },
+    took: end ? tookText(Math.max(0, Date.parse(end) - Date.parse(from))) : '',
+    total: 0,
+    spend: job.cost,
+    handout: null,
+    steps: [],
+    items: [],
+    filed: [],
+    summaries: [],
+    proofs: [],
+    facts: { id: j.run.slice(-12), person: '', client: null, window: `${shortWhen(from)} to ${end ? shortWhen(end) : 'now'}`, where: null },
+    before: null,
+    after: null,
+    floor: null,
+    reader,
+    job,
+  };
 }
 
 export function runView(v: RunInput): RunView {
@@ -106,5 +186,6 @@ export function runView(v: RunInput): RunView {
     after: r.after ? `/runs/${encodeURIComponent(r.after.id)}` : null,
     floor: f && f.state !== 'finished' ? f : null,
     reader: v.reader,
+    job: v.job ? jobRunView(v.job) : null,
   };
 }

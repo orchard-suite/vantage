@@ -17,6 +17,7 @@ import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { deliveredWords, deliveryHref } from '../desk/delivery.ts';
 import { clockOf } from '../day.ts';
 import { jobRuns, runEnd } from './meter.ts';
+import { runHref } from '../floor/words.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
 
 /** How long a sent run waits to be seen ended before it is let go untold. */
@@ -37,7 +38,6 @@ interface OpenRun {
   readonly slug: string;
   readonly space: string;
   readonly owner: string | null;
-  readonly page: boolean;
 }
 
 /** The organizations with a sent run not yet told: what the scheduler's net looks at. */
@@ -55,8 +55,7 @@ export interface Told {
 export async function endsPass(ctx: AppContext, orgId: string, now = new Date()): Promise<Told> {
   const log = ctx.log.child({ task: 'jobs.ends', orgId });
   const open = await ctx.db.query<OpenRun>(
-    `select f.run, f.key, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner,
-            exists (select 1 from runs r where r.org_id = f.org_id and r.id = f.run) as page
+    `select f.run, f.key, i.template, i.mode, f.person, f.at, f.report, w.id as workspace_id, w.slug, w.name as space, w.owner_user_id as owner
        from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
       where f.org_id = $1 and f.sent_at is not null and f.told_at is null order by f.at limit $2`,
     [orgId, PASS_RUNS],
@@ -78,7 +77,8 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
       dropped++;
       continue;
     }
-    await tell(ctx, orgId, r, end);
+    // A run withdrawn before it started, such as one a newer fire of its job replaced, did nothing to tell of.
+    if (end !== 'withdrawn') await tell(ctx, orgId, r, end);
     await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
     told++;
     freed ||= r.key?.startsWith('showcase:') ?? false;
@@ -116,7 +116,8 @@ async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'f
     return;
   }
   const base = ctx.config.PUBLIC_URL;
-  const link = made ? `${base}${deliveryHref(r.run)}` : r.page ? `${base}/runs/${encodeURIComponent(r.run)}` : r.mode === 'personal' ? `${base}/settings/jobs` : `${base}/w/${encodeURIComponent(r.slug)}/jobs`;
+  // What it made waits on the Desk with its undo; anything else, the run's own page says.
+  const link = `${base}${made ? deliveryHref(r.run) : runHref(r.run)}`;
   const started = clockOf(r.at);
   const job = r.mode === 'workspace' ? `${r.template} in ${r.space}` : r.template;
   const title = end === 'done' ? `${job} finished its run` : `${job} ended its run with work left`;

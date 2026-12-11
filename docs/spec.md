@@ -1037,7 +1037,12 @@ export interface IndexTarget {
   (VAN-5022, VAN-5040): each job run (how it ended, what it made, and
   Ask), the runs since they last looked marked new with Mark seen, and
   each move a job made for them with Undo and Dismiss, in its run's
-  delivery, or in the timeline when no delivery holds it. A job's run that makes a document,
+  delivery, or in the timeline when no delivery holds it. Each job run
+  has its own page at `/runs/<run>`, also when the runtime never started
+  it: its state in the one set of words every page uses
+  (`packages/hub/src/jobs/run-state.ts`), why it waits, its times, cost,
+  what it made, and its report, runtime, and log. Today's agents list
+  opens it. A job's run that makes a document,
   writes a journal day, or moves a document to another workspace leaves
   an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
   run's fire. A run that ticks lines of an item's Done when leaves one

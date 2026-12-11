@@ -61,7 +61,8 @@ export interface TodayRun {
   readonly id: string;
   readonly kind: 'agent' | 'job';
   readonly who: string;
-  readonly state: 'working' | 'stopped' | 'finished' | 'failed';
+  /** A job's run the runtime has not started reads waiting. */
+  readonly state: 'working' | 'waiting' | 'stopped' | 'finished' | 'failed';
   readonly at: string;
   readonly text: string;
   readonly href: string;

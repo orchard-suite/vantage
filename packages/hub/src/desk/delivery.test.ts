@@ -12,7 +12,7 @@ import { recentRuns } from './acts.ts';
 import { deliveriesOf, deliveryHref, deliveryWords } from './delivery.ts';
 import { timelineOf } from './panel.ts';
 import { saveDocument } from '../documents/save.ts';
-import { SAMPLE_YAML } from '../testing.ts';
+import { SAMPLE_YAML, pageModel } from '../testing.ts';
 
 const WORK = 'title: Home work\nkind: { prefix: HW, name: Home work, base: work-item }\nviews: []\n';
 
@@ -125,5 +125,15 @@ describe("a job's delivery", () => {
     expect(jobs.length).toBe(1);
     expect(jobs[0]!.body).toContain('It made a note');
     expect(jobs[0]!.body).toContain(`${t.ctx.config.PUBLIC_URL}${deliveryHref('run-1')}`);
+  });
+
+  test("a job's run has a page of its own, even when the runtime never reached the hub", async () => {
+    const { t, bob, fire } = await world();
+    await fire('run-1');
+    const { view } = await pageModel(t, '/runs/run-1', bob.headers, 'run');
+    expect(view.job?.template).toBe('day-brief');
+    expect(view.job?.status.text).toBe('Waiting');
+    expect(view.job?.times.map((x) => x.label)).toEqual(['Fired']);
+    expect(view.steps).toEqual([]);
   });
 });

@@ -282,7 +282,7 @@ export function SaidLine({ said, onClose }: { readonly said: Said; readonly onCl
           <>
             {' '}
             <a className="link" href={said.href}>
-              {said.href === '/floor' ? 'Open the Floor' : 'See the agent\'s work'}
+              {said.href === '/floor' ? 'Open Agents' : 'See the agent\'s work'}
             </a>
           </>
         ) : null}
@@ -305,7 +305,7 @@ export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDon
       <article className="stage sg-empty">
         <h2 className="sg-ask">{at.gone ? 'This no longer waits on you.' : 'All clear.'}</h2>
         <p className="sg-meta">
-          <span>{at.gone ? 'Someone answered it, or it moved. The next one is below.' : 'Nothing waits on you. Your agents keep working on the Floor.'}</span>
+          <span>{at.gone ? 'Someone answered it, or it moved. The next one is below.' : 'Nothing waits on you. Your agents keep working.'}</span>
         </p>
         {at.gone ? null : (
           <p className="sg-end">

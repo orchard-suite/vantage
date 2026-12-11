@@ -14,7 +14,7 @@ import type { Act } from '../../../hub/src/web/desk-stage-model.ts';
 import { actBody } from '../../../hub/src/web/desk-stage-model.ts';
 import { deskHref, detailOf, lookOf } from '../../../hub/src/web/desk-model.ts';
 import { SECTION_WORD, type TodaySection } from '../../../hub/src/prefs/today.ts';
-import type { TodayAsk, TodayModel, TodayProgram } from '../../../hub/src/web/today-model.ts';
+import type { TodayAsk, TodayModel, TodayProgram, TodayRun } from '../../../hub/src/web/today-model.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { dock } from '../frame/dock-store.ts';
@@ -213,14 +213,14 @@ export function GoalBars({ g }: { readonly g: TodayModel['goals'] }) {
   );
 }
 
-const RUN_WORD: Readonly<Record<'working' | 'stopped' | 'finished' | 'failed', string>> = { working: 'Working', stopped: 'Stopped', finished: 'Finished', failed: 'Failed' };
+const RUN_WORD: Readonly<Record<TodayRun['state'], string>> = { working: 'Working', waiting: 'Waiting', stopped: 'Stopped', finished: 'Finished', failed: 'Failed' };
 
 /** The reader's agents and jobs since yesterday; a failed run in red. */
 function Agents({ m }: { readonly m: TodayModel }) {
   const a = m.agents;
   if (!a.runs.length && !a.stopped) return null;
   return (
-    <Section id="agents" title={SECTION_WORD.agents} hint="Since yesterday" more={{ href: '/floor', text: 'The Floor' }}>
+    <Section id="agents" title={SECTION_WORD.agents} hint="Since yesterday" more={{ href: '/floor', text: 'All agents' }}>
       <ul className="td-runs">
         {a.runs.map((r) => (
           <li key={r.id} data-state={r.state}>

@@ -29,6 +29,63 @@ const Keys = ({ keys, sep = ' ' }: { readonly keys: readonly RunKey[]; readonly 
 
 const TONE = { ok: 'ok', wait: 'warn', quiet: '' } as const;
 
+/** What a job's run did: where it stands and why, when, what it made, and where its runtime keeps it. */
+function JobBox({ j }: { readonly j: NonNullable<ViewOf<'run'>['job']> }) {
+  return (
+    <section className="rn-box" aria-labelledby="rn-job">
+      <h2 id="rn-job">
+        The job <span>{j.template}</span>
+      </h2>
+      <p>
+        <span className={`pill${j.status.tone ? ` ${j.status.tone}` : ''}`}>{j.status.text}</span>
+        {j.why ? ` ${j.why}` : null}
+      </p>
+      {j.summary ? <p className="rn-sum">{j.summary.split('\n')[0]!.slice(0, 400)}</p> : null}
+      <ol className="rn-steps">
+        {j.times.map((t) => (
+          <li key={t.label}>
+            <span className="rn-what">{t.label}</span>
+            <Time at={t.at} title={whenText(t.at)}>
+              {shortWhen(t.at)}
+            </Time>
+          </li>
+        ))}
+      </ol>
+      {j.made.length ? (
+        <p className="rn-filed">
+          Made:{' '}
+          {j.made.map((m, i) => (
+            <Fragment key={m.href}>
+              {i ? ', ' : null}
+              <a href={m.href}>{m.title}</a>
+            </Fragment>
+          ))}
+        </p>
+      ) : null}
+      {j.moved ? <p className="fl-note">{`It moved or ticked ${j.moved} thing${j.moved === 1 ? '' : 's'}${j.undone ? `, ${j.undone} undone since` : ''}.`}</p> : null}
+      {j.report || j.runtime || j.log ? (
+        <div className="rn-beside">
+          {j.report ? (
+            <a className="btn sm" href={j.report}>
+              Its report
+            </a>
+          ) : null}
+          {j.runtime ? (
+            <a className="btn sm" href={j.runtime} target="_blank" rel="noreferrer">
+              Open in its runtime
+            </a>
+          ) : null}
+          {j.log ? (
+            <a className="btn sm" href={j.log} target="_blank" rel="noreferrer">
+              Its log
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
   const sub = (
     <>
@@ -55,6 +112,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
       </div>
       <div className="ag-cols">
         <div className="ag-main">
+          {m.job ? <JobBox j={m.job} /> : null}
           {h ? (
             <section className="rn-box" aria-labelledby="rn-h">
               <h2 id="rn-h">
@@ -73,109 +131,113 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
               ) : null}
             </section>
           ) : null}
-          <section aria-labelledby="rn-steps">
-            <h2 className="fl-h" id="rn-steps">
-              Steps <span>{`${m.total}, one line each`}</span>
-            </h2>
-            {m.steps.length ? (
-              <>
-                <ol className="rn-steps">
-                  {m.steps.map((s, i) => (
-                    <li key={i}>
-                      <span className="rn-n">{i + 1}</span>
-                      <span className="rn-what">
-                        <Key k={s.key} /> {s.what}
-                      </span>
-                      <Time at={s.at} title={whenText(s.at)}>
-                        {shortWhen(s.at)}
-                      </Time>
-                    </li>
-                  ))}
-                </ol>
-                {m.more ? (
-                  <p className="fl-note">
-                    <a href={m.more}>More steps</a>
+          {m.job && !m.total && !m.items.length ? null : (
+            <>
+              <section aria-labelledby="rn-steps">
+                <h2 className="fl-h" id="rn-steps">
+                  Steps <span>{`${m.total}, one line each`}</span>
+                </h2>
+                {m.steps.length ? (
+                  <>
+                    <ol className="rn-steps">
+                      {m.steps.map((s, i) => (
+                        <li key={i}>
+                          <span className="rn-n">{i + 1}</span>
+                          <span className="rn-what">
+                            <Key k={s.key} /> {s.what}
+                          </span>
+                          <Time at={s.at} title={whenText(s.at)}>
+                            {shortWhen(s.at)}
+                          </Time>
+                        </li>
+                      ))}
+                    </ol>
+                    {m.more ? (
+                      <p className="fl-note">
+                        <a href={m.more}>More steps</a>
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="fl-note">It took no step on an item you can see.</p>
+                )}
+              </section>
+              <section aria-labelledby="rn-changed">
+                <h2 className="fl-h" id="rn-changed">
+                  What it changed <span>{`${m.items.length} item${m.items.length === 1 ? '' : 's'}`}</span>
+                </h2>
+                {m.items.length ? (
+                  <div className="ag-tablebox">
+                    <table className="rn-items">
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          <th>Title</th>
+                          <th>Where it stands</th>
+                          <th>Released in</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {m.items.map((i) => (
+                          <tr key={i.key.k}>
+                            <td>
+                              <Key k={i.key} />
+                            </td>
+                            <td className="rn-title">{i.title}</td>
+                            <td>{i.stands}</td>
+                            <td>
+                              {i.releases.length ? (
+                                i.releases.map((r, n) => (
+                                  <Fragment key={r}>
+                                    {n ? ' ' : null}
+                                    <span className="pill ok">{r}</span>
+                                  </Fragment>
+                                ))
+                              ) : (
+                                <span className="nobody">None yet</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="fl-note">It changed no item you can see.</p>
+                )}
+                {m.filed.length ? (
+                  <p className="rn-filed">
+                    Filed while it worked: <Keys keys={m.filed} />
                   </p>
                 ) : null}
-              </>
-            ) : (
-              <p className="fl-note">It took no step on an item you can see.</p>
-            )}
-          </section>
-          <section aria-labelledby="rn-changed">
-            <h2 className="fl-h" id="rn-changed">
-              What it changed <span>{`${m.items.length} item${m.items.length === 1 ? '' : 's'}`}</span>
-            </h2>
-            {m.items.length ? (
-              <div className="ag-tablebox">
-                <table className="rn-items">
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Title</th>
-                      <th>Where it stands</th>
-                      <th>Released in</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {m.items.map((i) => (
-                      <tr key={i.key.k}>
-                        <td>
-                          <Key k={i.key} />
-                        </td>
-                        <td className="rn-title">{i.title}</td>
-                        <td>{i.stands}</td>
-                        <td>
-                          {i.releases.length ? (
-                            i.releases.map((r, n) => (
-                              <Fragment key={r}>
-                                {n ? ' ' : null}
-                                <span className="pill ok">{r}</span>
-                              </Fragment>
-                            ))
-                          ) : (
-                            <span className="nobody">None yet</span>
-                          )}
-                        </td>
-                      </tr>
+              </section>
+              <section aria-labelledby="rn-proof">
+                <h2 className="fl-h" id="rn-proof">
+                  Results
+                </h2>
+                {m.summaries.length || m.proofs.length ? (
+                  <>
+                    {m.summaries.map((s) => (
+                      <p key={s.key.k} className="rn-sum">
+                        <Key k={s.key} /> {s.text}
+                      </p>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="fl-note">It changed no item you can see.</p>
-            )}
-            {m.filed.length ? (
-              <p className="rn-filed">
-                Filed while it worked: <Keys keys={m.filed} />
-              </p>
-            ) : null}
-          </section>
-          <section aria-labelledby="rn-proof">
-            <h2 className="fl-h" id="rn-proof">
-              Results
-            </h2>
-            {m.summaries.length || m.proofs.length ? (
-              <>
-                {m.summaries.map((s) => (
-                  <p key={s.key.k} className="rn-sum">
-                    <Key k={s.key} /> {s.text}
-                  </p>
-                ))}
-                {m.proofs.length ? (
-                  <ul className="rn-proof">
-                    {m.proofs.map((x, i) => (
-                      <li key={i}>
-                        <Key k={x.key} /> <code>{x.proof}</code>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </>
-            ) : (
-              <p className="fl-note">Nothing finished yet.</p>
-            )}
-          </section>
+                    {m.proofs.length ? (
+                      <ul className="rn-proof">
+                        {m.proofs.map((x, i) => (
+                          <li key={i}>
+                            <Key k={x.key} /> <code>{x.proof}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="fl-note">Nothing finished yet.</p>
+                )}
+              </section>
+            </>
+          )}
         </div>
         <aside className="ag-side">
           {m.floor ? (
@@ -194,10 +256,14 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
               </dd>
               <dt>Agent</dt>
               <dd>{m.agent.href ? <a href={m.agent.href}>{m.agent.name}</a> : m.agent.name}</dd>
-              <dt>For</dt>
-              <dd>
-                <PersonLine who={m.facts.person} />
-              </dd>
+              {m.facts.person ? (
+                <>
+                  <dt>For</dt>
+                  <dd>
+                    <PersonLine who={m.facts.person} />
+                  </dd>
+                </>
+              ) : null}
               {m.facts.client ? (
                 <>
                   <dt>Through</dt>

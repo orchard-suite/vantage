@@ -19,7 +19,7 @@ import { requireWorkspaceById } from '../authz.ts';
 import { inSession } from '../areas/area.ts';
 import { documentById } from '../documents/repo.ts';
 import { moveDocument } from '../documents/move.ts';
-import { jobRuns } from '../jobs/meter.ts';
+import { jobRuns, type JobRun } from '../jobs/meter.ts';
 import { fireOf } from '../jobs/fire.ts';
 import { passageBack, type PassageBack } from '../journal/passage.ts';
 import { undoRun } from '../tracking/undo.ts';
@@ -164,6 +164,10 @@ export interface DeskRun {
   readonly fresh?: boolean;
   /** The workspace a workspace job ran for, by name; null for a job that ran for the reader. */
   readonly space: string | null;
+  /** Why it never ran or waits: the hub's reason it refused or held the fire, else the runtime's reason it holds the run back. */
+  readonly why: string | null;
+  /** What its runtime said of it in the catalog, once it took the run. */
+  readonly runtime: Omit<JobRun, 'install' | 'person' | 'state' | 'at' | 'run'> | null;
 }
 
 type FireRow = { run: string; template: string; at: Date; held: string | null; refused: string | null; report: string | null; area: string | null; space: string | null; fresh?: boolean };
@@ -192,16 +196,17 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
     jobRuns(ctx, p.orgId),
     ctx.db.query<{ id: string }>('select id from runs where org_id = $1 and id = any($2::text[])', [p.orgId, ids]),
   ]);
-  const stateOf = new Map((catalog?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r.state]));
+  const told = new Map((catalog?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r]));
   const pages = new Set(seen.map((r) => r.id));
   const out: DeskRun[] = [];
   for (const f of fires) {
     const mine = acts.filter((a) => a.run === f.run);
+    const c = told.get(f.run);
     out.push({
       run: f.run,
       template: f.template,
       at: f.at,
-      state: f.refused ? 'refused' : f.held ? 'held' : (stateOf.get(f.run) ?? 'sent'),
+      state: f.refused ? 'refused' : f.held ? 'held' : (c?.state ?? 'sent'),
       made: await shown(ctx.db, mine.filter((a) => a.kind === 'made')),
       moved: mine.filter((a) => a.kind !== 'made').length,
       report: f.report && f.area ? `/w/${encodeURIComponent(f.area)}/${encodeURIComponent(f.report)}` : null,
@@ -210,6 +215,8 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]):
       undone: mine.filter((a) => a.undone_at).length,
       ...(f.fresh !== undefined ? { fresh: f.fresh } : {}),
       space: f.space,
+      why: f.refused ?? f.held ?? c?.held ?? null,
+      runtime: c ? { cost: c.cost, started: c.started, ended: c.ended, summary: c.summary, url: c.url, log: c.log, held: c.held } : null,
     });
   }
   return out;

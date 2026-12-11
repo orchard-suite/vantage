@@ -16,6 +16,8 @@ import { actorRows } from '../models/actor-events.ts';
 import { parseCarrierTarget } from '../tracking/commit-target.ts';
 import { criteriaOf, evidenceText, pictureSrc } from '../tracking/criteria.ts';
 import { stateById } from '../tracking/store.ts';
+import { runHref } from '../floor/words.ts';
+import { ended, runStand } from '../jobs/run-state.ts';
 
 /** How far back the panel reads. */
 export const PANEL_DAYS = 14;
@@ -206,16 +208,18 @@ async function itemEntries(ctx: AppContext, p: Principal, delivered: ReadonlySet
   }));
 }
 
-/** A job's run as one entry, new when it ran after the reader last looked; a run that made something opens its delivery. */
+/** A job's run as one entry, new when it ran after the reader last looked; a run that made something opens its delivery, any other its own page. */
 function runEntry(r: DeskRun, d: Delivery | undefined): Entry {
+  const stand = runStand(r.state);
+  const did = d ? `made ${d.words}` : ended(stand) ? 'ran' : stand === 'working' ? 'is working' : 'waits';
   return {
     id: `r${r.run}`,
     at: r.at,
     kind: 'job',
     who: jobWho(r.template),
     space: null,
-    text: `${r.template}${r.space ? ` in ${r.space}` : ''} ${d ? `made ${d.words}` : 'ran'}`,
-    href: d ? deliveryHref(r.run) : r.open,
+    text: `${r.template}${r.space ? ` in ${r.space}` : ''} ${did}`,
+    href: d ? deliveryHref(r.run) : runHref(r.run),
     ask: r.run,
     run: { state: r.state, made: d ? d.words : null },
     ...((d ? d.fresh : r.fresh) ? { fresh: true as const } : {}),

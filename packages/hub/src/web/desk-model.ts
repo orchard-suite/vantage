@@ -12,6 +12,7 @@ import type { AdminAsk } from '../desk/admin-asks.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { Lane } from '../desk/words.ts';
 import type { StageAt } from './desk-stage-model.ts';
+import { runStand, STAND_WORD } from '../jobs/run-state.ts';
 
 /** The Inbox's tabs (VAN-5044 point 2): the asks, an admin's own (VAN-5048 point 5), upkeep, news, and what is snoozed. */
 export const INBOX_TABS = ['needs', 'admin', 'upkeep', 'updates', 'snoozed'] as const;
@@ -191,16 +192,8 @@ export interface DeliveryView {
   readonly space: string | null;
 }
 
-/** How a run's state reads to a person. */
-export function stateWord(state: string): { readonly word: string; readonly tone: string } {
-  const s = state.toLowerCase();
-  if (s === 'done' || s === 'succeeded' || s === 'completed') return { word: 'Done', tone: 'ok' };
-  if (s === 'failed' || s === 'error') return { word: 'Failed', tone: 'bad' };
-  if (s === 'refused') return { word: 'Not run', tone: 'bad' };
-  if (s === 'held') return { word: 'Held back', tone: 'warn' };
-  if (s === 'sent' || s === 'queued') return { word: 'Sent', tone: '' };
-  return { word: 'Running', tone: 'info' };
-}
+/** How a job run's state reads to a person, by the one list of run states. */
+export const stateWord = (state: string): { readonly word: string; readonly tone: string } => STAND_WORD[runStand(state)];
 
 export interface DeskModel {
   readonly desk: Desk;

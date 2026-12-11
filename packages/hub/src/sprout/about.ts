@@ -22,6 +22,7 @@ import { deskRun } from '../desk/acts.ts';
 import { stateWord } from '../web/desk-model.ts';
 import { listed, planOfItem, stepJob, type PlanReady, type StepJob } from '../tracking/plan-ready.ts';
 import type { About, AboutRef } from './contract.ts';
+import { runHref } from '../floor/words.ts';
 
 /** What Sprout is told to do with a card it was opened from. */
 const HOW =
@@ -79,8 +80,9 @@ async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<Abo
   const state = stateWord(r.state).word;
   const lines = [
     `# A run of ${r.template}`,
-    ...(r.open ? [`Link: ${r.open}`] : []),
-    `Ran: ${r.at.toISOString()}. It ${state.toLowerCase() === 'sent' ? 'was sent and has not reported yet' : `reads ${state}`}.`,
+    `Link: ${runHref(r.run)}`,
+    `Fired: ${r.at.toISOString()}. It reads ${state}${r.why ? `, because ${r.why}` : ''}.`,
+    ...(r.runtime?.summary ? ['', '## How it ended', r.runtime.summary] : []),
     ...(r.report ? [`Its report: ${r.report}`] : []),
     ...(r.made.length ? ['', '## What it made', ...r.made.map((m) => `- [${m.title}](${m.href})`)] : []),
     ...(r.moves.length ? ['', '## What it moved or ticked for them', ...r.moves.map((m) => `- [${m.title}](${m.href})`)] : []),
