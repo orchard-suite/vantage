@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.120.0](https://github.com/orchard-suite/vantage/compare/v5.119.3...v5.120.0) (2026-12-11)
+
+### Features
+
+* **vantage:** check a switched tool as yourself ([255443f](https://github.com/orchard-suite/vantage/commit/255443fc1ed4372aa4554f30f9bca701df713676))
+
 ## [5.119.3](https://github.com/orchard-suite/vantage/compare/v5.119.2...v5.119.3) (2026-12-11)
 
 ### Bug Fixes
