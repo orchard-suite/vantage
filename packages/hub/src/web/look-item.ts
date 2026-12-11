@@ -189,6 +189,14 @@ export const GOAL_CSS = `
 .gl-form .field{height:30px;min-width:min(160px,100%)}
 .gl-form [name=value],.gl-form [name=points]{flex:0 1 200px}
 .gl-form [name=note]{flex:1;min-width:min(220px,100%)}
+.gl-conf{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-s);color:var(--ink2);white-space:nowrap}
+.gl-conf-steps{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.gl-conf-steps i{width:4px;border-radius:var(--r-2xs);background:var(--line2)}
+.gl-conf-steps i:nth-child(1){height:5px}.gl-conf-steps i:nth-child(2){height:8px}.gl-conf-steps i:nth-child(3){height:12px}
+.gl-conf.high .on{background:var(--ok-ink)}.gl-conf.medium .on{background:var(--warn-ink)}.gl-conf.low .on{background:var(--bad-ink)}
+.gl-conf.low{color:var(--bad-ink)}
+.gl-sure{margin:0 0 10px;font-size:var(--fs-s)}
+.gl-conf-pick{display:inline-flex;gap:4px}
 .gl-warn{margin:6px 0;padding:8px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s)}
 .gl h3{margin:14px 0 6px;font-size:var(--fs-m)}
 .gl-line{margin:0 0 12px}

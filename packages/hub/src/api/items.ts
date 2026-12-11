@@ -28,6 +28,8 @@ import { RUN_ACTS } from '../tracking/state.ts';
 import { queue } from '../tracking/queue.ts';
 import { measure } from '../tracking/measure.ts';
 import { attest } from '../tracking/attest.ts';
+import { setConfidence } from '../tracking/confidence.ts';
+import { CONFIDENCES } from '../tracking/goal-owner.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
 import { reshape } from '../tracking/reshape.ts';
@@ -83,6 +85,7 @@ const WithdrawBody = z.object({ note: z.string(), question: z.string().max(64).o
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
+const ConfidenceBody = z.object({ level: z.enum(CONFIDENCES), note: z.string().optional() }).strict();
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
 const MergeBody = z.object({ into: z.string().min(1), note: z.string().optional() }).strict();
@@ -290,6 +293,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/items/:item/attest', summary: "attest: the goal's owner adds points of the way on top of what the record shows, with a note naming the work it covers (VAN-3105); a negative takes some back. Only the owner, by their own hand: an agent, a job, or an automation token is refused", tag: 'items', params: ['item'], body: { points: 'points of the way, -100 to 100', note: 'the work it covers' }, auth: 'author' });
   app.post('/items/:item/attest', async (c) => answer(c, await attest(ctx, principal(c), item(c), await body(c, AttestBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/confidence', summary: "confidence: the goal's owner says how sure they are of it, high, medium, or low (VAN-3161); medium and low say what is in the way. Only the owner, by their own hand: an agent, a job, or an automation token is refused", tag: 'items', params: ['item'], body: { level: 'high, medium, or low', note: 'why; needed below high' }, auth: 'author' });
+  app.post('/items/:item/confidence', async (c) => answer(c, await setConfidence(ctx, principal(c), item(c), await body(c, ConfidenceBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/discard', summary: "discard: an item made by mistake (VAN-3109), kept whole and read only, out of every list, search, query, count, queue, rollup, roadmap, goals page, and Room; a read of its key answers one line. Only a closed item, by its owner, its kind's workspace owner, or a Platform admin, never a background run; refused only while a live item links it part-of, waits-on, toward, or proof; a record or a document that cites it stays as written and reads as the pointer. to names the item that replaced it; dryRun says what it would hide, what blocks it, and what cites it", tag: 'items', params: ['item'], body: { note: 'why', to: 'optional: the item that replaced it', dryRun: 'optional: true changes nothing' }, auth: 'viewer', responses: { '409': 'open, or something still needs it' } });
   app.post('/items/:item/discard', async (c) => answer(c, await discard(ctx, principal(c), item(c), await body(c, DiscardBody), idempotencyKey(c))));

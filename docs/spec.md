@@ -4188,7 +4188,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   points of the way with a note naming the work it covers, made only by
   the owner by hand, never by an agent or a job. The total is the two
   added, held at the target; a parent rolls up each part on its own, and
-  every view draws one bar in two shades with each part's history. A
+  every view draws one bar in two shades with each part's history.
+  Confidence is how sure the owner is of the goal (VAN-3161): high,
+  medium, or low, a `confidence` event made only by the owner by hand,
+  never by an agent or a job, with what is in the way when it is not
+  high. It shows beside the goal's progress on its page, in its text, and
+  on the goals views, each with the day it was said. A
   goal's pace is the share of its own period that has passed, nothing
   before it and all of it after, and a goal more than 12 points under
   its pace reads behind; a goal with no period has no pace and is never

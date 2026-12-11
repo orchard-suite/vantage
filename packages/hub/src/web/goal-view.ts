@@ -12,6 +12,7 @@ import { reviewsText } from '../tracking/goal-settings.ts';
 import { weightsText } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
 import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
+import type { Confidence } from '../tracking/goal-owner.ts';
 import type { GoalSight } from '../tracking/goal-sight.ts';
 import type { Row } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
@@ -46,6 +47,8 @@ export interface GoalLine {
   readonly parts: Parts;
   /** Where its own period's pace stands (VAN-3159); absent for a goal with no period. */
   readonly pace?: PaceMark;
+  /** How sure its owner is of it, and the day they said it (VAN-3161). */
+  readonly confidence?: { readonly level: Confidence; readonly day: string };
   readonly depth: number;
   /** The goals it is part of outside this view, each with its share. */
   readonly under?: string;
@@ -85,9 +88,9 @@ export interface GoalsModel {
   readonly body: GoalsBody;
 }
 
-const paceOf = (g: GoalView): { pace?: PaceMark } => {
+const paceOf = (g: GoalView): Pick<GoalLine, 'pace' | 'confidence'> => {
   const pace = paceMark(g);
-  return pace ? { pace } : {};
+  return { ...(pace ? { pace } : {}), ...(g.confidence ? { confidence: { level: g.confidence.level, day: g.confidence.at.slice(0, 10) } } : {}) };
 };
 const partsOf = (g: GoalView): Parts => ({ ...(g.attributed !== undefined ? { attributed: g.attributed } : {}), attested: g.attested });
 

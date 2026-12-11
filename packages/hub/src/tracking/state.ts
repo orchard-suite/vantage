@@ -14,6 +14,7 @@ import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts'
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
+import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
 export type { Choice, QuestionShape };
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
@@ -247,6 +248,8 @@ export type EventData =
   | { readonly type: 'measured'; readonly value: number; readonly note?: string; readonly from?: string }
   /** What a goal's owner vouches for on top of what the record shows (VAN-3105): points of the way, a negative takes some back, and a note naming the work it covers. Only an attestation sets `attested`. */
   | { readonly type: 'attested'; readonly points: number; readonly note: string }
+  /** How sure a goal's owner is of it (VAN-3161): only this sets its `confidence`, and only its owner makes one. */
+  | { readonly type: 'confidence'; readonly level: Confidence; readonly note?: string }
   /** `shot` says what a picture shows (VAN-3143): its screen, before or after the change, and the data it was taken on. */
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string; readonly shot?: Shot }
   /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */
@@ -528,6 +531,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, labels: { ...before.labels, current: d.value }, notes: before.notes + (d.note ? 1 : 0) };
     case 'attested':
       return { ...s, labels: { ...before.labels, attested: attestedAfter(before.labels['attested'], d.points) }, notes: before.notes + 1 };
+    case 'confidence':
+      return { ...s, labels: { ...before.labels, ...confidenceLabels(d.level, e.at) } };
     case 'attached':
       return { ...s, files: before.files + 1 };
     case 'showcased': {
@@ -575,12 +580,6 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
 }
 
 export const ERASED = '(erased)';
-
-/** A goal's attested points after one more attestation, held from 0 to 100. */
-export function attestedAfter(was: LabelValue | undefined, points: number): number {
-  const sum = (typeof was === 'number' ? was : 0) + points;
-  return Math.round(Math.min(100, Math.max(0, sum)) * 100) / 100;
-}
 
 /** The item a log folds to. */
 export function replay(events: readonly ItemEvent[], orgId: string): ItemState | undefined {

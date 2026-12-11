@@ -123,6 +123,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `finished its try: ${RUN_ENDED[d.outcome]}${d.summary ? `. ${line(d.summary)}` : ''}`;
     case 'run-acted':
       return `${RUN_ACTED[d.act]} the agent`;
+    case 'confidence':
+      return `said confidence is ${d.level}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'attested':
       return `added ${d.points > 0 ? '+' : ''}${d.points} points: ${line(d.note)}`;
     case 'measured':

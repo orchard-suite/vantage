@@ -9,6 +9,7 @@ import type { GoalView } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
 import { valueText } from '../tracking/goal.ts';
 import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
+import type { Confidence } from '../tracking/goal-owner.ts';
 import { itemUrl } from './work-views.ts';
 import type { GoalPage } from './goal-view.ts';
 import { lineModel, type LineModel } from './goal-line-model.ts';
@@ -30,6 +31,8 @@ export interface GoalModel {
   /** How much of its own period has passed, 0 to 1, and its period in words (VAN-3159); absent for a goal with no period. */
   readonly pace?: PaceMark & { readonly period: string };
   readonly basis: string;
+  /** How sure its owner is of it, the day they said it, and why (VAN-3161). */
+  readonly confidence?: { readonly level: Confidence; readonly day: string; readonly note?: string };
   /** Part of these goals, each with its share of it. */
   readonly up: readonly GoalRef[];
   /** Its line of sight (VAN-2035): each line from a top goal down to it, and the goals beside each one. */
@@ -41,7 +44,7 @@ export interface GoalModel {
   readonly history: readonly PartsPoint[];
   /** For a person who writes a goal measured by hand: what the value field asks. */
   readonly measure?: string;
-  /** Its owner may attest points. */
+  /** The reader is its owner, by their own hand: they may attest points and say how sure they are. */
   readonly attests: boolean;
   /** Where a goal read from a source gets its value. */
   readonly source?: string;
@@ -66,6 +69,7 @@ export function goalModel(key: string, g: GoalView, page: GoalPage, workspace: s
     parts: parts(g),
     ...(mark && g.period ? { pace: { ...mark, period: `${g.period.start} to ${g.period.end}` } } : {}),
     basis: BASIS[g.basis],
+    ...(g.confidence ? { confidence: { level: g.confidence.level, day: g.confidence.at.slice(0, 10), ...(g.confidence.note ? { note: g.confidence.note } : {}) } } : {}),
     ...(line ? { line } : {}),
     up: g.parents.map((x) => ({ key: x.key, title: x.title, url: itemUrl(x.workspace, x.key), ...(x.share !== undefined ? { share: x.share } : {}) })),
     ...(year ? { year: { year, href: `/w/${encodeURIComponent(workspace)}/goals?year=${year}` } } : {}),

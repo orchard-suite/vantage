@@ -14,6 +14,7 @@ import type { Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { isBehind, paceIn, paceText } from './goal-pace.ts';
+import { confidenceOf, confidenceText, type ConfidenceMark } from './goal-owner.ts';
 import { kindById, rootOf, type KindDef } from './kinds.ts';
 import { categoryText, goalSettings } from './goal-settings.ts';
 import { reachOf, visibleWhere } from './access.ts';
@@ -105,6 +106,8 @@ export interface GoalView {
   readonly own?: { readonly share?: number; readonly progress?: number };
   /** Its owner's attestations: how many, their points in all (0 to 100), and the newest. */
   readonly attestations: { readonly count: number; readonly points: number; readonly last?: string };
+  /** How sure its owner is of it, as they last said (VAN-3161); absent until they say. */
+  readonly confidence?: ConfidenceMark;
   readonly measure: {
     readonly baseline?: number;
     readonly target?: number;
@@ -275,13 +278,15 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day
   const basis = kids.length ? 'children' : share !== undefined ? 'measure' : own.attributed !== undefined ? 'toward' : 'none';
   const progress = totalOf(parts);
   const rolled = parts.rolled ? totalOf(parts.rolled) : undefined;
-  const counts = await db.query<{ type: string; n: number; last: Date | null }>("select type, count(*)::int as n, max(at) as last from item_events where item_id = $1 and type in ('measured', 'attested') group by type", [item.id]);
+  const counts = await db.query<{ type: string; n: number; last: Date | null; note: string | null }>("select type, count(*)::int as n, max(at) as last, (array_agg(data ->> 'note' order by position desc))[1] as note from item_events where item_id = $1 and type in ('measured', 'attested', 'confidence') group by type", [item.id]);
   const count = (type: string): { n: number; last?: string } => {
     const r = counts.find((x) => x.type === type);
     return { n: Number(r?.n ?? 0), ...(r?.last ? { last: new Date(r.last).toISOString() } : {}) };
   };
   const measures = count('measured');
   const attests = count('attested');
+  const sure = confidenceOf(labels);
+  const why = counts.find((x) => x.type === 'confidence')?.note;
   const under = kids.length ? [{ weights: [...(hasOwnSlot(own) && own.weight !== undefined ? [own.weight] : []), ...children.map((c) => c.share)], among: `the shares under ${item.key}${hasOwnSlot(own) && own.weight !== undefined ? ", its owner's own work among them" : ''}`, under: ` under ${item.key}` }] : [];
   const shares = under.map((s) => weightsText(s.weights, s.among, s.under)).find((x) => !!x);
   const weights = [...(await weightChecks(db, item)).map((s) => ({ ...s, under: '' })), ...under]
@@ -300,6 +305,7 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day
     basis,
     ...(kids.length && hasOwnSlot(own) ? { own: { ...(own.weight !== undefined ? { share: own.weight } : {}), ...(own.attributed !== undefined ? { progress: own.attributed } : {}) } } : {}),
     attestations: { count: attests.n, points: own.points, ...(attests.last ? { last: attests.last } : {}) },
+    ...(sure ? { confidence: { ...sure, ...(why ? { note: why } : {}) } } : {}),
     measure: {
       ...(num(labels['baseline']) !== undefined ? { baseline: num(labels['baseline'])! } : {}),
       ...(num(labels['target']) !== undefined ? { target: num(labels['target'])! } : {}),
@@ -400,6 +406,7 @@ export function goalText(g: GoalView, inList = false): string {
   const m = g.measure;
   const parts: string[] = [partsText(g)];
   if (g.pace !== undefined) parts.push(paceText(g.pace, g.behind === true));
+  if (g.confidence) parts.push(confidenceText(g.confidence));
   if (m.target !== undefined) parts.push(`${m.current !== undefined ? valueText(m.current, m.unit) : 'no value yet'} toward ${valueText(m.target, m.unit)} from ${valueText(m.baseline ?? 0, m.unit)}${m.readings ? `, ${m.readings} measure${m.readings === 1 ? '' : 's'}, last ${m.last!.slice(0, 10)}` : ''}${m.how === 'source' ? `, read from ${m.reads ?? 'no source named'}` : ''}`);
   if (g.attestations.count) parts.push(`${g.attestations.count} attestation${g.attestations.count === 1 ? '' : 's'} by its owner, ${g.attestations.points} points in all, last ${g.attestations.last!.slice(0, 10)}`);
   if (g.children.total) parts.push(`${g.children.total} child goal${g.children.total === 1 ? '' : 's'}${g.children.hidden ? ` (${g.children.hidden} in a protected area, counted and not named)` : ''}${g.own ? `, its owner's own work ${g.own.progress !== undefined ? pct(g.own.progress) : 'not measured yet'}${g.own.share !== undefined ? ` at a share of ${g.own.share}` : ''}` : ''}${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} rolled up by share` : ''}`);

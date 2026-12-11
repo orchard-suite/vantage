@@ -395,6 +395,18 @@
   },
   {
     "method": "post",
+    "path": "/items/:item/confidence",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "level",
+      "note"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/discard",
     "params": [
       "item"
