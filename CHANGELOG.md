@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.112.0](https://github.com/orchard-suite/vantage/compare/v5.111.2...v5.112.0) (2026-12-11)
+
+### Features
+
+* **vantage:** tell sprout facts, and speak first ([5cce5f7](https://github.com/orchard-suite/vantage/commit/5cce5f7e3736182d85a901d7a0e902381c09bdb5))
+* **vantage:** set sprout's work at each step ([4cd2bed](https://github.com/orchard-suite/vantage/commit/4cd2bed64cc5fa25004466792280e5eee581c013))
+* **vantage:** show a space's sprout instructions ([037f7f6](https://github.com/orchard-suite/vantage/commit/037f7f64af3c808fb1ea0a27dd9977377bdb8eeb))
+* **vantage:** ship a short chief of staff ([cd9fa79](https://github.com/orchard-suite/vantage/commit/cd9fa795ddf8d920a002d114e172ca3d749f2eb4))
+
 ## [5.111.2](https://github.com/orchard-suite/vantage/compare/v5.111.1...v5.111.2) (2026-12-11)
 
 ### Bug Fixes
