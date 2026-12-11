@@ -5,6 +5,7 @@
  * its newest lack, and their goals for the year; mine-model.ts lays it
  * out by the lens they keep. `/work`, the old address, opens it.
  */
+import { ordersView } from './orders-model.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -52,7 +53,7 @@ async function withoutArea(ctx: AppContext, p: Principal, rows: readonly Row[]):
 export async function mineModel(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], lens: MineLens): Promise<MineModel> {
   const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
   const ours: FindQuery = { any: [{ owner: 'me' }, { holder: 'me' }], open: true, not: [{ bases: [...NOT_WORK] }] };
-  const [{ desk, mine }, open, later, goals, programOf, me] = await Promise.all([
+  const [{ desk, mine }, open, later, goals, programOf, me, orders] = await Promise.all([
     deskOf(ctx, p, (s) => names.get(s) ?? s),
     find(ctx, p, { ...ours, limit: OPEN_ROWS }),
     // Later: not started, with no horizon that places it sooner.
@@ -60,6 +61,7 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
     goalsOf(ctx, p, dayOf()),
     programsOf(ctx, p, workspaces),
     addressesOf(ctx.dbRead, p.userId),
+    ordersView(ctx, p, { person: true }),
   ]);
   const by = new Map<string, number>();
   for (const r of later.rows) by.set(programOf(r.workspace), (by.get(programOf(r.workspace)) ?? 0) + 1);
@@ -81,7 +83,7 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
     },
   };
   ctx.log.debug('mine.render', { userId: p.userId, lens, open: open.total, later: later.total });
-  return { lens, goals, columns: layOut(input, lens) };
+  return { lens, goals, orders, columns: layOut(input, lens) };
 }
 
 export function mineRoutes(ctx: AppContext): Hono<HubEnv> {

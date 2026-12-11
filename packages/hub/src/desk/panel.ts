@@ -4,6 +4,7 @@
  * Floor's own read, never a second count. Shipped work is to look at,
  * never to act on: nothing here waits on the reader.
  */
+import { itemHref } from '../web/item-href.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -55,7 +56,6 @@ export interface Shipped {
 }
 
 /** An item's page. */
-export const itemHref = (slug: string, key: string): string => `/w/${encodeURIComponent(slug)}/work/${encodeURIComponent(key)}`;
 
 /**
  * Whether an item's state is one it reaches only when its work shipped:

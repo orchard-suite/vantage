@@ -6,6 +6,8 @@
  * what is next in order, or that nothing is ordered; the work stuck in
  * review as one cluster with one act; and, to close, what was decided
  * this week, the agents on it since last night, and the newest docs.
+ * The orders that wait on its work sit under Next, each with whose move
+ * it is and the newest line of its log.
  * Titles wrap and never cut: on a narrower screen the columns stack.
  */
 import { useState } from 'react';
@@ -26,10 +28,11 @@ import { nameOf } from '../lib/people.ts';
 import { Scopes, SpaceAbove, SpaceBadges, SpaceHeader } from './space-head.tsx';
 import { GoalBars } from './today.tsx';
 import { Time } from '../kit/time.tsx';
+import { itemHref } from '../../../hub/src/web/item-href.ts';
+import { movesText, OrderList } from './orders.tsx';
 
 type Room = ViewOf<'room'>;
 
-const itemHref = (ws: string, key: string): string => `/w/${encodeURIComponent(ws)}/work/${encodeURIComponent(key)}`;
 const TONE = { 'on track': 'ok', watch: 'warn', 'at risk': 'bad' } as const;
 
 /** The owner sets the word and the story; leaving the story empty brings back the draft. */
@@ -234,6 +237,11 @@ export function RoomView({ view: m }: { readonly view: Room }) {
             </Sect>
           ) : null}
           {m.hasWork ? <Next r={r} work={work} name={h.name} /> : null}
+          {m.orders ? (
+            <Sect id="ov-orders" title="Orders" sub={`on this space's work: ${movesText(m.orders)}`}>
+              <OrderList v={m.orders} />
+            </Sect>
+          ) : null}
         </div>
         <div>
           <Sect id="ov-dec" title="Decided" sub={`${r.decidedTotal} this week, ${r.accepted} in all${r.proposed ? `, ${r.proposed} proposed` : ''}`} all={{ href: `${base}/records`, text: 'Records' }}>

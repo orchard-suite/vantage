@@ -18,6 +18,7 @@ import { NUDGE_MINUTES, nudgeRanOut, orderPass } from './order-check.ts';
 import { orderMeasures } from './order-measures.ts';
 import { mine } from './mine.ts';
 import { inventoryOf } from '../catalog/inventory.ts';
+import { ordersView } from '../web/orders-model.ts';
 import type { EventData } from './state.ts';
 
 const opened: TestApp[] = [];
@@ -57,8 +58,10 @@ async function world(env?: Record<string, string>) {
     });
   };
   /** What the hub told the conversation that wrote the order, oldest first. */
-  const news = async (key: string) => (await t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [key])).map((r) => r.news);
-  return { t, ada, p, own, session, one, two, order, item, pass, happen, news };
+  const news = async (key: string) => (await t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' and not (e.data ? 'quiet') order by e.position", [key])).map((r) => r.news);
+  /** The order's whole log: every line the check wrote, told or not, oldest first. */
+  const log = async (key: string) => (await t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [key])).map((r) => r.news);
+  return { t, ada, p, own, session, one, two, order, item, pass, happen, news, log };
 }
 
 describe('the order kind', () => {
@@ -148,6 +151,32 @@ describe('the check carries an order', () => {
     expect(row?.fields['labels']).toContain('move=machine');
   });
 
+  test('one log at three heights: the order keeps it whole, and its person and the space of its goals read its newest line', async () => {
+    const w = await world();
+    const key = await w.order(w.session, [w.one, w.two]);
+    await w.pass();
+    const mineView = await ordersView(w.t.ctx, w.p, { person: true });
+    expect(mineView.rows.map((o) => [o.key, o.move, o.goals.total])).toEqual([[key, 'machine', 2]]);
+    expect(mineView.rows[0]!.line?.text).toBe(`${w.one} (Cache the prices) is next. Open a worker on it on this machine.`);
+    expect(mineView.moves).toEqual({ run: 0, machine: 1, person: 0 });
+    // The space its goals live in lists it too; a space it touches nothing of lists none.
+    const space = await ordersView(w.t.ctx, w.p, { workspace: (await w.item(w.one)).workspaceId });
+    expect(space.rows.map((o) => o.key)).toEqual([key]);
+    expect((await w.t.json('/api/v1/workspaces', { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ name: 'Bakery' }) })).status).toBe(201);
+    const bakery = (await w.t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'bakery'"))[0]!.id;
+    expect((await ordersView(w.t.ctx, w.p, { workspace: bakery })).rows).toEqual([]);
+  });
+
+  test('an order whose goals are already under way logs why its move is what it is, and tells no one', async () => {
+    const w = await world();
+    await put(w.t.ctx, w.p, { item: w.one, delegate: true }, 'd-one');
+    const key = await w.order(w.session, [w.one]);
+    await w.pass();
+    expect((await w.item(key)).labels['move']).toBe('machine');
+    expect(await w.log(key)).toEqual([`${w.one} (Cache the prices) is under way.`]);
+    expect(await w.news(key)).toEqual([]);
+  });
+
   test('next: together starts every goal that waits on nothing', async () => {
     const w = await world();
     await w.order(w.session, [w.one, w.two], { together: 'together' });
@@ -210,6 +239,8 @@ describe('the check carries an order', () => {
     expect((await w.item(key)).labels['tries']).toBe(1);
     // A start on a template, and a first stop it mends itself, tell the conversation nothing.
     expect(await w.news(key)).toEqual([]);
+    // But the order's own log keeps each act and why.
+    expect(await w.log(key)).toEqual([`${w.one} (Cache the prices) is next, and it starts on builder.`, `The run on ${w.one} (Cache the prices) stopped, so it starts again on builder.`]);
     await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lapsed' });
     await w.pass();
     const o = await w.item(key);

@@ -267,7 +267,7 @@ export type EventData =
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
   /** The wait an agent run made ended (ORC-1021): the run's session resumes the item. */
   | ({ readonly type: 'woke' } & Woke)
-  | { readonly type: 'told'; /** What moved on an order, as the hub told the conversation that wrote it (VAN-5049). */ readonly news: string }
+  | { readonly type: 'told'; /** What moved on an order and why, its log line (VAN-5049); `quiet` when the conversation that wrote it was not told. */ readonly news: string; readonly quiet?: true }
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
   | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
   /** The item weighed against what its program wrote down (VAN-3151); it changes nothing. */

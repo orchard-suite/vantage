@@ -5574,8 +5574,10 @@ it.
   asks the person; a goal's question makes
   the order the person's move. When the last goal closes, the order is
   done.
-- When it moves, the hub tells the conversation that wrote it what moved
-  (a `told` event). In that turn, read the order and its goals, act on
+- Each step the hub takes is a line in the order's history (a `told`
+  event, marked `quiet` when nobody was told). When it moves on one of
+  the four events, the hub tells the conversation that wrote it what
+  moved. In that turn, read the order and its goals, act on
   what is yours (on a machine seat, open the worker for the goal that is
   next), and tell the person in a few lines what shipped, what is next,
   and what waits on them.

@@ -3487,7 +3487,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   history), and a session on a machine gets a `woke` event its listener
   resumes, with the news. While an order's move is the machine's, the
   Desk's line ahead counts it as an order that waits on the person's
-  machine. An order is not work to a forecast. The hub's
+  machine. Every pass that acts appends one `told` event, the order's
+  log line: what it did and why. A pass that does not speak marks its
+  line `quiet`, and only a spoken line reaches the conversation. The log
+  reads at three heights from those events alone: the order's page shows
+  them whole, a space's Overview lists every order that waits on its work
+  or lives in it, and My work lists the reader's own orders across every
+  program, each with whose move it is, its goals so far, and its newest
+  line. An order is not work to a forecast. The hub's
   telemetry counts open orders by whose move, their tries, and the
   longest wait on a machine.
 - **Start one like this.** Any item with parts copies as a new plan

@@ -6,7 +6,7 @@
  */
 import type { Desk } from '../desk/queue.ts';
 import type { Mine } from '../tracking/mine.ts';
-import { itemHref } from '../desk/panel.ts';
+import { itemHref } from './item-href.ts';
 import { deskHref, type AheadFact } from './desk-model.ts';
 
 /** My work's address, where what is coming lives. */

@@ -61,7 +61,7 @@ function runFields(d: EventData): Record<string, unknown> {
     case 'reworded':
       return { question: d.asked };
     case 'told':
-      return { news: d.news };
+      return { news: d.news, ...(d.quiet ? { quiet: true } : {}) };
     case 'woke':
       return { run: d.run, session: d.session ?? d.run, ...(d.seat ? { seat: d.seat } : {}), until: d.until };
     case 'claimed':

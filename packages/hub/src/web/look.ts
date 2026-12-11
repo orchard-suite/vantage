@@ -15,6 +15,7 @@ import { MINE_CSS } from './look-mine.ts';
 import { FEEDBACK_CSS } from './look-feedback.ts';
 import { SPACE_CSS } from './look-space.ts';
 import { ROOM_CSS } from './look-room.ts';
+import { ORDERS_CSS } from './look-orders.ts';
 import { RECORDS_CSS } from './look-records.ts';
 import { CASE_CSS } from './look-case.ts';
 import { RUNS_CSS } from './item-runs-view.ts';
@@ -88,7 +89,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ROWS_CSS}${DESK_CSS}${INBOX_CSS}${TODAY_CSS}${MINE_CSS}${FEEDBACK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${HUB_CSS}${LOAD_CSS}${MONEY_CSS}${ORG_CSS}${PEOPLE_CSS}${KEYS_CSS}${CONNECTORS_CSS}${SPROUT_ROOM_CSS}${LIFECYCLE_CSS}${HUB_SETTINGS_CSS}${RECORDS_ROOM_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${CONFLICT_CSS}${FILES_CSS}${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_SAVED_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}${WORK_CSS}${ITEM_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${RAIL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${RUNS_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}${SPROUT_CSS}${DOCK_CSS}${KIT_CSS}
+${APP_CSS}${ROWS_CSS}${DESK_CSS}${INBOX_CSS}${TODAY_CSS}${MINE_CSS}${FEEDBACK_CSS}${SPACE_CSS}${ROOM_CSS}${ORDERS_CSS}${RECORDS_CSS}${ADMIN_CSS}${HUB_CSS}${LOAD_CSS}${MONEY_CSS}${ORG_CSS}${PEOPLE_CSS}${KEYS_CSS}${CONNECTORS_CSS}${SPROUT_ROOM_CSS}${LIFECYCLE_CSS}${HUB_SETTINGS_CSS}${RECORDS_ROOM_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${CONFLICT_CSS}${FILES_CSS}${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_SAVED_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}${WORK_CSS}${ITEM_CSS}${CRITERIA_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${RAIL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${RUNS_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}${SPROUT_CSS}${DOCK_CSS}${KIT_CSS}
 `;
   return shell;
 }

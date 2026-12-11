@@ -8,6 +8,7 @@
  * act for), and which program or space their items are under. It
  * replaces the Runs pages, whose addresses lead here.
  */
+import { itemHref } from './item-href.ts';
 import type { AgentCard } from '../floor/agents.ts';
 import { floorGroups, type FloorRun } from '../floor/read.ts';
 import { agentName, runHref, shortWhen } from '../floor/words.ts';
@@ -108,7 +109,6 @@ export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space'>, chan
 }
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
-const itemHref = (workspace: string, key: string): string => `/w/${encodeURIComponent(workspace)}/work/${encodeURIComponent(key)}`;
 
 /** The page's sentence: how many agents work now, how many runs stopped before they finished, and how many ran today. */
 export function floorHead(runs: readonly FloorRun[], today: Date): HeadPart[] {

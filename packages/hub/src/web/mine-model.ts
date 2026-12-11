@@ -7,6 +7,7 @@
  * sits in review rises as one cluster, and Later says what its pile
  * lacks. Pure, so the page in the browser draws it.
  */
+import type { OrdersView } from './orders-model.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import type { Row } from '../tracking/read.ts';
 import type { TodayModel } from './today-model.ts';
@@ -71,6 +72,8 @@ export interface MineColumn {
 
 export interface MineModel {
   readonly lens: MineLens;
+  /** The reader's orders across every program, one row each (VAN-5049 point 17). */
+  readonly orders: OrdersView;
   readonly goals: TodayModel['goals'];
   readonly columns: readonly MineColumn[];
 }
