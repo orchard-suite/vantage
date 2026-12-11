@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.115.0](https://github.com/orchard-suite/vantage/compare/v5.114.0...v5.115.0) (2026-12-11)
+
+### Features
+
+* **vantage:** today tells your day in chapters ([672c225](https://github.com/orchard-suite/vantage/commit/672c225f5d7350229fff93889bea5b62e238b7a2))
+
 ## [5.114.0](https://github.com/orchard-suite/vantage/compare/v5.113.2...v5.114.0) (2026-12-11)
 
 ### Features
