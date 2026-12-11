@@ -4,11 +4,13 @@
  * workspace's authors, the editor that writes the kind's own document. A
  * new kind starts from a template on its own page. The picture is drawn on
  * the server from the same states and moves the gate reads; the app draws
- * the page and runs the editor.
+ * the page and runs the editor. Last, the steps a person does with
+ * Sprout, each with its button and how this program does it (VAN-5043).
  */
 import type { AccessibleWorkspace } from '../authz.ts';
-import type { KindRow } from '../tracking/kinds.ts';
-import type { LifecycleMove, LifecycleState } from '@vantage/model';
+import type { KindDef, KindRow } from '../tracking/kinds.ts';
+import { planMove, stepJob } from '../tracking/plan-ready.ts';
+import type { LifecycleMove, LifecycleState, StepLevel } from '@vantage/model';
 import { escapeHtml } from './html.ts';
 import { chipsFor, gateText, railSvg } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec, type Template } from '../flow/shape.ts';
@@ -29,6 +31,8 @@ export interface FlowPageModel {
   readonly workspaceSelf: boolean;
   /** The kind document's head version, which a save starts from. */
   readonly version?: string | undefined;
+  /** Who approves the plan here, at the stricter of the kind's and the space's levels (VAN-3135). */
+  readonly plan?: StepLevel<'plan'> | undefined;
   /** The kind's document, to read or edit its YAML. */
   readonly documentUrl?: string | undefined;
 }
@@ -81,6 +85,39 @@ export interface FlowView {
   /** Each stage after the first as the rule the hub keeps; the stage names are bold. */
   readonly rules: readonly Prose[];
   readonly editor?: FlowEditorModel;
+  /** Sprout's work at each step a person does with it (VAN-5043 point 7). */
+  readonly sprout?: SproutStepsModel;
+}
+
+/** Sprout's work at the steps of a kind, as its flow page shows and edits it. */
+export interface SproutStepsModel {
+  readonly address: string;
+  /** The kind document's head version a save starts from; null when the kind ships with the hub, which nobody edits. */
+  readonly version: string | null;
+  readonly author: boolean;
+  readonly steps: readonly SproutStep[];
+}
+
+/** One step a person does with Sprout: its button, the program's instructions, and how it ends. */
+export interface SproutStep {
+  readonly state: string;
+  readonly step: string;
+  readonly button: string;
+  readonly instructions: string;
+  /** What Sprout reads with no instructions: the guide's topic. */
+  readonly guide?: string;
+  /** How the step ends and who may end it, in a line. */
+  readonly ends?: string;
+}
+
+/** The steps a person does with Sprout, each with how it ends: at the plan's level, an agent or a person approves. */
+export function sproutSteps(def: KindDef, plan: StepLevel<'plan'> | undefined): SproutStep[] {
+  return def.states.flatMap((st) => {
+    const job = stepJob(def, st.id);
+    if (!job) return [];
+    const approves = job.ends && planMove(def, st.id) ? ` Plan approved by ${plan === 'person' ? 'a person, so Sprout asks before it' : 'the agent, so Sprout makes it on a ready plan'}.` : '';
+    return [{ state: st.id, step: job.step, button: job.button, instructions: def.stepRules?.[st.id] ?? '', ...(job.guide ? { guide: job.guide } : {}), ...(job.ends ? { ends: `Ends with ${job.ends.label}, to ${job.ends.text}.${approves}` } : {}) }];
+  });
 }
 
 /** What the editor starts from: the path as it holds it (null when the lifecycle is one it does not write), the templates, the known environments, and the version a save starts from. */
@@ -98,6 +135,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
   const k = m.kind;
   const def = k.definition;
   const kind = { address: k.address, name: k.name };
+  const steps = sproutSteps(def, m.plan);
   const origin: FlowView['origin'] = m.follows ? { follows: m.follows.replace('delivery-', ''), address: k.address } : def.drawnIn.shipped ? { shipped: def.drawnIn.shipped.replace('-', ' ') } : m.documentUrl ? { document: m.documentUrl } : {};
   return {
     // The lifecycle wears the head every view of the kind wears (VAN-5017).
@@ -120,6 +158,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
           },
         }
       : {}),
+    ...(steps.length ? { sprout: { address: k.address, version: k.document_id ? (m.version ?? null) : null, author: m.author, steps } } : {}),
   };
 }
 
@@ -150,5 +189,11 @@ export const FLOW_CSS = `
 .fl-pick{display:flex;gap:10px;border:1px solid var(--line);border-radius:var(--r-m);padding:12px;background:var(--panel);cursor:pointer}
 .fl-pick span span{display:block;color:var(--muted);font-size:var(--fs-s)}
 .fl-field{display:flex;flex-direction:column;gap:4px}
-@media (max-width:760px){.fl-stage-row{grid-template-columns:1fr}.fl-ev{grid-template-columns:1fr 1fr}.fl-gate-opts{grid-template-columns:1fr}.fl-row-acts{justify-content:flex-start}}
+.fl-sprout{margin-bottom:16px}
+.fl-sprout-step{grid-template-columns:minmax(160px,220px) minmax(0,1fr);align-items:start}
+.fl-sprout-step .fl-field:nth-of-type(2),.fl-sprout-step .fl-sprout-save,.fl-sprout-step .work-error{grid-column:2}
+.fl-sprout-step textarea.field{width:100%;min-height:120px;resize:vertical}
+.fl-sprout-save{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+.fl-sprout-save small{color:var(--muted);font-size:var(--fs-s)}
+@media (max-width:760px){.fl-stage-row,.fl-sprout-step{grid-template-columns:1fr}.fl-sprout-step>*{grid-column:auto!important}.fl-ev{grid-template-columns:1fr 1fr}.fl-gate-opts{grid-template-columns:1fr}.fl-row-acts{justify-content:flex-start}}
 `;

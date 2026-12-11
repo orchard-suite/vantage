@@ -10,6 +10,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { useWrite } from '../lib/write.ts';
 import { navigate } from '../lib/router.ts';
 import { FlowEditor } from './flow-editor.tsx';
+import { SproutSteps } from './flow-sprout.tsx';
 import { WorkHeader } from './work-head.tsx';
 
 type Flow = ViewOf<'flow'>;
@@ -70,6 +71,7 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
         </ol>
         <p className="none">Items move only along these arrows. Some move on their own when work ships.</p>
       </section>
+      {m.sprout ? <SproutSteps m={m.sprout} /> : null}
       {m.editor ? <FlowEditor key={m.editor.version ?? ''} m={m.editor} onPicture={redraw} /> : null}
     </div>
   );

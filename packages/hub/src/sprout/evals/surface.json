@@ -1,11 +1,11 @@
 {
   "kernel": {
-    "member": "994a8a55004dd181",
-    "admin": "53f87330f8bc8101",
-    "outside": "6e307bf0ac6479e9",
-    "standing": "6d469c980d3db552",
-    "layers": "83e11cf69dfe44fe",
-    "chief": "6772c26fa9841fdd"
+    "member": "dc6331e59c249e28",
+    "admin": "ed3eb0ac3220612e",
+    "outside": "b928bb3ef294717c",
+    "standing": "8d3cc146a42e074d",
+    "layers": "e8211b937e1b4cf0",
+    "chief": "d0b27b6495ac848c"
   },
   "claudeCode": [
     "AskUserQuestion",
@@ -19,7 +19,7 @@
       "WebSearch",
       "WebFetch"
     ],
-    "kernel": "6423b6a0b1dd7bf1",
+    "kernel": "b40d9ca4b86a6882",
     "note": "1b15d88c0a8b0a15"
   },
   "front": {

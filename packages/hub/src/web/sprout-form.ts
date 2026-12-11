@@ -21,14 +21,14 @@ export interface SproutForm {
   readonly keepDays: number | null;
   readonly persona: string;
   readonly personas: readonly string[];
-  readonly skills: { readonly workspaces: readonly string[]; readonly chief: string; readonly teams: readonly { readonly slug: string; readonly name: string }[]; readonly chiefs: readonly string[] };
+  readonly skills: { readonly workspaces: readonly string[]; readonly chief: string; readonly teams: readonly { readonly slug: string; readonly name: string }[]; readonly chiefs: readonly string[]; readonly shipped: string };
   readonly seat: { readonly name: string; readonly usdMonth: number | null; readonly bought: number | null; readonly notRenewed: number | null };
   /** What stays in the text: the marketplace and how conversations are kept, in words. */
   readonly kept: readonly string[];
 }
 
 /** The form from the settings' text, with the choices beside it. */
-export function sproutForm(t: { readonly version: string; readonly text: string }, c: { readonly refused?: string | undefined; readonly personas: readonly string[]; readonly teams: readonly { readonly slug: string; readonly name: string }[]; readonly chiefs: readonly string[] }): SproutForm {
+export function sproutForm(t: { readonly version: string; readonly text: string }, c: { readonly refused?: string | undefined; readonly personas: readonly string[]; readonly teams: readonly { readonly slug: string; readonly name: string }[]; readonly chiefs: readonly string[]; readonly shipped: string }): SproutForm {
   const s = SproutSettingsSchema.parse(parse(t.text) ?? {});
   const m = s.skills.marketplace;
   return {
@@ -39,7 +39,7 @@ export function sproutForm(t: { readonly version: string; readonly text: string 
     keepDays: s.keep_days ?? null,
     persona: s.persona,
     personas: c.personas,
-    skills: { workspaces: s.skills.workspaces, chief: s.skills.chief ?? '', teams: c.teams, chiefs: c.chiefs },
+    skills: { workspaces: s.skills.workspaces, chief: s.skills.chief ?? '', teams: c.teams, chiefs: c.chiefs, shipped: c.shipped },
     seat: { name: s.seat?.name ?? '', usdMonth: s.seat?.usd_month ?? null, bought: s.seat?.bought ?? null, notRenewed: s.seat?.not_renewed ?? null },
     kept: [m ? `Skills come from the marketplace ${m.repository}${m.ref ? ` at ${m.ref}` : ''}.` : 'No marketplace.', s.records?.mode === 'records' ? 'Conversations are kept as records.' : 'Conversations are private.'],
   };

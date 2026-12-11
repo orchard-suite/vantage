@@ -52,6 +52,8 @@ export interface KindDef {
   readonly goals?: GoalKindSettings;
   /** Who does each step of its work (VAN-3135), at the stricter of its own and its base's levels; the space's setting lays over it the same way. */
   readonly steps?: SomeLevels;
+  /** How this program does each step it gives Sprout (VAN-5043 point 7), by state id, laid over its base's. */
+  readonly stepRules?: Readonly<Record<string, string>>;
 }
 
 /** What a goal kind may tailor (VAN-3108): its review categories, whether personal goals roll up into it, and its review months. */
@@ -182,6 +184,11 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   const goals = layGoals(base?.goals, k.goals);
   // A kind may turn a step up from its base's level, never down (VAN-3135).
   const steps = laySteps(base?.steps, k.steps);
+  // A kind's word on Sprout's work at a step lays over the step it keeps: its button, and how the program does it (VAN-5043 point 7).
+  const kept = own?.states ?? base!.states;
+  for (const id of Object.keys(k.sprout ?? {})) if (!kept.some((x) => x.id === id)) throw badRequest(`kind ${k.name} sets Sprout's work at ${id}, a state its lifecycle does not draw; its states: ${kept.map((x) => x.id).join(', ')}`);
+  const states = k.sprout ? kept.map((x) => (k.sprout?.[x.id]?.button ? { ...x, sprout: k.sprout[x.id]!.button } : x)) : kept;
+  const stepRules = { ...(base?.stepRules ?? {}), ...Object.fromEntries(Object.entries(k.sprout ?? {}).flatMap(([id, w]) => (w.instructions ? [[id, w.instructions]] : []))) };
   const def: KindDef = {
     name: k.name,
     ...(k.base ? { base: k.base } : {}),
@@ -192,7 +199,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     parts,
     partIds: base?.partIds ?? [],
     drawnIn,
-    states: own?.states ?? base!.states,
+    states,
     moves: own ? (own.free ? withFree(own.states, own.moves) : own.moves) : base!.moves,
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
     ...((own ? own.free : base?.free) ? { free: true as const } : {}),
@@ -201,6 +208,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
     ...(goals ? { goals } : {}),
     ...(steps ? { steps } : {}),
+    ...(Object.keys(stepRules).length ? { stepRules } : {}),
   };
   checkKind(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.

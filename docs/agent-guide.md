@@ -2901,9 +2901,17 @@ its proof:
   (`sprout`, with its `guide` topic): Talk it over with Sprout in
   `triage`, Shape it with Sprout in `shaping`, Check it with Sprout in
   `verifying`. The item's page and its Desk card offer that button in
-  place of Ask. It opens Sprout in the dock on the step's work: what the
-  step asks, this topic, and the move that ends it, which Sprout makes as
-  the person only when they say yes. In `shaping`, a plan that lacks what
+  place of Ask. It opens Sprout in the dock on the step's facts and
+  Sprout speaks first: what the step asks, whether the plan is ready,
+  the move that ends it, and whether the step's level lets an agent make
+  that move as the person (guide#who-does-each-step) or leaves it to a
+  person, which the hub enforces. How the program does the step is the
+  kind's own: `sprout: { shaping: { button: Shape it here,
+  instructions: ... } }` under `kind`, keyed by state, sets a step's
+  button (at most 40 characters) and up to 4000 characters Sprout reads
+  in place of this topic. A key that names no state of the kind is
+  refused. Its authors edit it on the kind's Lifecycle tab, under Sprout
+  on each step, which saves a new version of the kind. In `shaping`, a plan that lacks what
   it needs shows what is missing with no Approve and Shape it with Sprout
   leading; a ready one shows who wrote it with Approve and Send back, a
   note to its writer that says what to change. A state's `sprout` is its

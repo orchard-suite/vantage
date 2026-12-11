@@ -24,7 +24,7 @@ import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
-import { aboutOf, openedFrom } from './about.ts';
+import { aboutOf, openedFrom, STEP_OPENED } from './about.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -158,7 +158,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
     const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
     if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: `About ${about.title}`.slice(0, 200) }]);
-    ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}) });
+    // A step's button does the step's work, so Sprout speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).
+    const step = input.about && 'item' in input.about && input.about.step === true;
+    if (about && step) await enqueue(ctx.db, row.id, STEP_OPENED, { scheduled: true, ...(input.zone ? { zone: input.zone } : {}) });
+    ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}), ...(step ? { started: true } : {}) });
     ctx.metrics.sproutOpened.add(1, { from: input.about ? ('item' in input.about ? (input.about.step ? 'step' : 'item') : 'run') : 'new' });
     return c.json(summaryOf(about ? await ownConversation(ctx.db, o, row.id) : row), 201);
   });

@@ -14,6 +14,7 @@ import { PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall, type Again } from '../kit/settings.tsx';
+import { SpaceSproutSec } from './space-sprout.tsx';
 import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
 
 type Space = ViewOf<'space-settings'>;
@@ -468,6 +469,7 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.members ? <MembersSec slug={m.slug} m={m.members} /> : null}
       {m.kinds ? <KindsSec slug={m.slug} k={m.kinds} /> : null}
       {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
+      {m.sprout ? <SpaceSproutSec key={m.sprout.version} s={m.sprout} /> : null}
       {m.connectors ? <ConnectorsSec c={m.connectors} /> : null}
       {m.publications ? <PublicationsSec p={m.publications} /> : null}
       {m.notify ? <NotifySec slug={m.slug} n={m.notify} /> : null}

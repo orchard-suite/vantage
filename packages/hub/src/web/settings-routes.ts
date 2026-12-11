@@ -42,6 +42,7 @@ import { jobsData } from './jobs-data.ts';
 import { jobActsIn } from '../jobs/triage.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
+import { layerVersions, workspaceLayer } from '../sprout/layers.ts';
 import { sproutSettings } from '../sprout/settings.ts';
 import { openPersonas } from '../sprout/persona-follow.ts';
 import { hubPolicy } from '../hub-settings.ts';
@@ -129,7 +130,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
     const owner = isWorkspaceOwner(p, workspace);
-    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs] = await Promise.all([
+    const [workspaces, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes, jobs, layer] = await Promise.all([
       memberWorkspaces(ctx.db, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
@@ -144,6 +145,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       workspace.owner_user_id ? maybe<{ name: string; email: string | null }>(ctx.dbRead, 'select coalesce(display_name, email, subject) as name, email from users where id = $1', [workspace.owner_user_id]) : Promise.resolve(undefined),
       owner ? scopesState(ctx, p).then((s) => s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind }))) : Promise.resolve([]),
       jobActsIn(ctx.dbRead, [workspace.id]),
+      layerVersions(ctx.dbRead, p.orgId, workspaceLayer(workspace.id), 5).then((rows) => rows.find((r) => r.state === 'live')),
     ]);
     ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     const code = await spaceCode(ctx.dbRead, workspace.id);
@@ -164,6 +166,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       guestLinks: ctx.config.GUEST_LINKS,
       triage: (jobs.get(workspace.id) ?? []).includes('triage'),
       levels: levelsOf(undefined, spaceSteps(workspace.settings)),
+      ...(layer ? { sprout: { text: layer.text, version: layer.version, at: layer.created_at, by: layer.author } } : {}),
       ...(ownerPerson ? { ownerPerson } : {}),
       ...(members ? { members } : {}),
       ...(invites ? { invites } : {}),

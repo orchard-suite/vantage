@@ -6,7 +6,10 @@ import { SPROUT_API, SPROUT_PAGE, type ConversationSummary } from './contract.ts
 import { pageModel, testApp } from '../testing.ts';
 import type { SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
-import { aboutText, untoldAbout } from './about.ts';
+import { aboutText, STEP_OPENED, untoldAbout } from './about.ts';
+
+/** The orders a text gives Sprout: the opening text carries facts, never what to do with them (VAN-5042 point 14). */
+const ordersIn = (text: string): string[] => ['Explain', 'Never ', 'never ', 'Help them', 'ask them', 'Ask them', 'say what it caused', 'make that move as them'].filter((w) => text.includes(w));
 
 const ANA = { 'x-forwarded-user': 'ana@example.com' };
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -47,7 +50,8 @@ describe('a conversation opened from a card', () => {
     expect(about?.title).toBe('ANA-1: Cache the prices');
     expect(about?.href).toContain('/work/ANA-1');
     expect(about?.text).toContain('Who is on the other end: Nobody is on ANA-1.');
-    expect(about?.text).toContain('Never accept a record, approve a proposal, or rule on anything for them');
+    expect(about?.text).toContain('Opening it moved nothing and woke nothing.');
+    expect(ordersIn(about!.text)).toEqual([]);
     expect(aboutText(about!)).toStartWith('[Opened from ANA-1: Cache the prices]');
 
     // Once a turn starts, it has been told.
@@ -64,7 +68,7 @@ describe('a conversation opened from a card', () => {
     expect((await call(SPROUT_API, 'POST', { about: { item: 'SW-9' } })).status).toBe(404);
   });
 
-  test("a step's button opens Sprout on the step's work: what it asks, its guide, and the move that ends it on the person's yes", async () => {
+  test("a step's button starts Sprout's first turn on the step's facts: what it asks, its plan, its rules, and who may make the move that ends it", async () => {
     const { t, call } = await hub();
     expect((await call('/api/v1/items', 'PUT', { kind: 'TW', title: 'Queue the orders', owner: 'me' })).status).toBeLessThan(300);
     expect((await call('/api/v1/items/ANA-1/move', 'POST', { to: 'shaping' })).status).toBeLessThan(300);
@@ -72,13 +76,22 @@ describe('a conversation opened from a card', () => {
     const opened = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
     expect(opened.status).toBe(201);
     expect((await call('/api/v1/items/ANA-1')).body['card']).toEqual(before);
-    const text = (await untoldAbout(t.ctx.db, (opened.body as unknown as ConversationSummary).id))!.text;
+    const id = (opened.body as unknown as ConversationSummary).id;
+    const text = (await untoldAbout(t.ctx.db, id))!.text;
     expect(text).toContain('## The step: Shaping');
     expect(text).toContain('Its plan is not ready: it needs a Done when list and a size.');
-    expect(text).toContain('read guide#the-base-for-agentic-work with vantage_read');
-    expect(text).toContain('The move that ends it: approve, to Ready (ready).');
+    expect(text).toContain("The guide's topic on how the step is done: guide#the-base-for-agentic-work.");
+    expect(text).toContain("The move that ends it: approve, to Ready (ready). At this step's level an agent may make it, as the person.");
     expect(text).toContain('The person pressed Shape it with Sprout on ANA-1');
-    expect(text).toContain('on their yes, make that move as them');
+    expect(ordersIn(text)).toEqual([]);
+    // Sprout speaks first: the hub queued the turn's message itself, and the person wrote nothing.
+    const queued = await t.ctx.db.query<{ text: string; scheduled: boolean }>('select text, scheduled from sprout_queue where conversation_id = $1', [id]);
+    expect([...queued]).toEqual([{ text: STEP_OPENED, scheduled: true }]);
+    // Where the space has a person approve plans, the hub refuses the move to an agent, and the facts say so.
+    const slug = ((await call('/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!.slug;
+    expect((await call(`/api/v1/workspaces/${slug}`, 'PATCH', { settings: { steps: { plan: 'person' } } })).status).toBeLessThan(300);
+    const strict = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
+    expect((await untoldAbout(t.ctx.db, (strict.body as unknown as ConversationSummary).id))!.text).toContain("At this step's level only a person makes it: the hub refuses it to an agent.");
     // A step is asked for with true, or not at all.
     expect((await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: 'yes' } })).status).toBe(400);
   });

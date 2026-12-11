@@ -4,6 +4,7 @@ import { pageModel, testApp, type TestApp } from '../testing.ts';
 import { createConversation, deleteConversations, enqueue } from '../sprout/store.ts';
 import { recordTurn } from '../sprout/usage.ts';
 import { monthKey } from '../day.ts';
+import { CHIEF_OF_STAFF } from '../sprout/instructions.ts';
 
 describe("Sprout's admin page", () => {
   let t: TestApp;
@@ -29,6 +30,16 @@ describe("Sprout's admin page", () => {
   });
   afterAll(async () => {
     await t.ctx.db.close();
+  });
+
+  test('shows the chief of staff that ships with Vantage, and a copy saved as the estate\'s own skill becomes a choice for its slot', async () => {
+    const before = (await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view.form.skills;
+    expect(before.shipped).toBe(CHIEF_OF_STAFF);
+    expect(before.chiefs).not.toContain('estate:chief-of-staff');
+    const text = `---\nname: chief-of-staff\ndescription: Plans a person's day as their chief of staff, across every program they run.\n---\n\n${CHIEF_OF_STAFF}\n`;
+    const r = await t.json('/api/v1/text/write', { method: 'POST', headers: admin.headers, body: JSON.stringify({ writes: [{ address: 'skills/estate/chief-of-staff', text }] }) });
+    expect((r.body['results'] as { status: string }[])[0]!.status).toBe('saved');
+    expect((await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view.form.skills.chiefs).toContain('estate:chief-of-staff');
   });
 
   test('is for admins only', async () => {

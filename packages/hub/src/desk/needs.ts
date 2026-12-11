@@ -9,7 +9,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
-import type { LabelType } from '../../../model/src/schema.ts';
+import type { LabelType } from '../../../model/src/schema-labels.ts';
 import type { Ground } from '../tracking/ground.ts';
 import { unmetNeeds, type Members } from '../tracking/gate.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
