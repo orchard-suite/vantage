@@ -52,14 +52,13 @@ export interface SproutUseRow {
   readonly pct: number;
 }
 
-/** One version of an instruction layer: its state, when and by whom, and what its check said. */
+/** One version of an instruction layer: its state, and when and by whom. */
 export interface LayerHistoryRow {
   readonly version: number;
   readonly state: string;
   readonly at: string;
   readonly by: string;
   readonly live: boolean;
-  readonly said: string;
 }
 
 /** A persona on the admin page (VAN-5046 point 4). */
@@ -84,9 +83,9 @@ export interface StackLayer {
   readonly who: string;
   /** Its live version and when, or that it has none. */
   readonly version: string;
-  /** What its check said, or why it has none. */
-  readonly check: string;
-  readonly tone: 'good' | 'bad' | 'info' | '';
+  /** Whose conversations it reaches. */
+  readonly reach: string;
+  readonly tone: 'good' | 'info' | '';
   /** Where it is edited. */
   readonly href?: string;
 }
@@ -237,23 +236,16 @@ const TAB_WORDS: Readonly<Record<SproutTab, string>> = { overview: 'Overview', s
 /** The layers top to bottom: Sprout's own rules, the organization's, each persona, each workspace's, and each person's own. */
 function stackOf(d: SproutAdminData, history: (v: SproutAdminData['layers']['estate']) => LayerHistoryRow[]): StackLayer[] {
   const liveOf = (rows: LayerHistoryRow[]) => rows.find((h) => h.live);
-  const waiting = (rows: LayerHistoryRow[]) => rows.find((h) => h.state === 'checking');
-  const checked = (rows: LayerHistoryRow[]): Pick<StackLayer, 'version' | 'check' | 'tone'> => {
+  const live = (rows: LayerHistoryRow[]): Pick<StackLayer, 'version' | 'tone'> => {
     const on = liveOf(rows);
-    const next = waiting(rows);
-    const failed = rows[0]?.state === 'failed' ? rows[0] : undefined;
-    return {
-      version: on ? `Version ${on.version}, live since ${on.at}` : 'No text yet',
-      check: next ? `Version ${next.version} waits for its check` : failed ? `Version ${failed.version} failed its check: ${failed.said}` : on?.said || (on ? 'Live' : 'Nothing to check'),
-      tone: failed ? 'bad' : next ? 'info' : on ? 'good' : '',
-    };
+    return { version: on ? `Version ${on.version}, live since ${on.at}` : 'No text yet', tone: on ? 'good' : '' };
   };
   return [
-    { id: 'kernel', title: "Sprout's own rules", who: 'Ship with Vantage; nobody edits them here', version: 'This hub’s release', check: 'Checked before each release', tone: 'good' },
-    { id: 'estate', title: "The organization's", who: 'An admin writes it; a new version goes live when Sprout’s evals pass', ...checked(history(d.layers.estate)), href: sproutHref('instructions') },
-    ...d.personas.rows.map((p) => ({ id: `persona-${p.name}`, title: `Persona: ${p.name}${p.name === d.personas.default ? ' (the default)' : ''}`, who: `${p.on ? 'On' : 'Off'}, for ${p.teams.length ? p.teams.join(', ') : 'everyone'}; checked as the organization's is`, ...checked(history(p.versions)), href: sproutHref('personas') })),
-    ...d.layers.workspaces.map((w) => ({ id: `ws-${w.slug}`, title: `Workspace: ${w.name}`, who: 'Its owner writes it; it is live as saved', version: `Version ${w.version}, ${day(w.at)}`, check: 'No check: a workspace’s words reach only its own conversations', tone: 'info' as const, href: `/w/${w.slug}` })),
-    { id: 'person', title: "Each person's own", who: 'Each person writes theirs in their settings', version: 'Read at the start of each of their conversations', check: 'No check: their words reach only them', tone: '' },
+    { id: 'kernel', title: "Sprout's own rules", who: 'Ship with Vantage; nobody edits them here', version: 'This hub’s release', reach: 'Every conversation', tone: 'good' },
+    { id: 'estate', title: "The organization's", who: 'An admin writes it; it is live as saved', reach: 'Every conversation, from the next one that starts', ...live(history(d.layers.estate)), href: sproutHref('instructions') },
+    ...d.personas.rows.map((p) => ({ id: `persona-${p.name}`, title: `Persona: ${p.name}${p.name === d.personas.default ? ' (the default)' : ''}`, who: `${p.on ? 'On' : 'Off'}, for ${p.teams.length ? p.teams.join(', ') : 'everyone'}; live as saved`, reach: 'The conversations that follow it', ...live(history(p.versions)), href: sproutHref('personas') })),
+    ...d.layers.workspaces.map((w) => ({ id: `ws-${w.slug}`, title: `Workspace: ${w.name}`, who: 'Its owner writes it; it is live as saved', version: `Version ${w.version}, ${day(w.at)}`, reach: 'Only its own conversations', tone: 'info' as const, href: `/w/${w.slug}` })),
+    { id: 'person', title: "Each person's own", who: 'Each person writes theirs in their settings', version: 'Read at the start of each of their conversations', reach: 'Only their own conversations', tone: '' },
   ];
 }
 
@@ -267,7 +259,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
   const monthMax = Math.max(0.01, ...d.months.map((x) => x.usd));
   const skillMax = Math.max(1, ...d.bySkill.map((s) => s.uses));
   const live = d.layers.estate.find((l) => l.state === 'live')?.version;
-  const history = (versions: SproutAdminData['layers']['estate']): LayerHistoryRow[] => versions.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.state === 'live', said: l.said }));
+  const history = (versions: SproutAdminData['layers']['estate']): LayerHistoryRow[] => versions.map((l) => ({ version: l.version, state: l.state, at: day(l.at), by: l.by ?? 'the hub', live: l.state === 'live' }));
   const teamName = new Map(d.personas.teams.map((t) => [t.slug, t.name]));
   return {
     tab,

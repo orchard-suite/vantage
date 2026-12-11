@@ -2414,15 +2414,9 @@ export interface IndexTarget {
   which only an admin changes; a workspace's is at
   `instructions/<workspace>`, which its owner or an admin changes; both
   are read and written with the five verbs, at most 8,000 characters
-  each. Every version is kept (`sprout_layers`). A workspace's version is
-  live as it is saved. A new estate version waits in `checking` while a
-  copy that runs Sprout runs Sprout's own eval cases under it, one run of
-  each on a hub in memory, on the hub's own credential; it goes live only
-  when every case scores at least 0.5, the eval gate's floor, and its read
-  shows which case fell and why otherwise. A check the machinery stopped
-  judges nothing and is taken again later. A text that was live before
-  goes live at once, so `restore: <version>` in the header goes back in
-  one act, and a newer version replaces one still checking.
+  each. Every version is kept (`sprout_layers`). Every saved version is
+  live at once, and nothing runs on a save: the next session that opens
+  reads it. `restore: <version>` in the header goes back in one act.
   `instructions/@me` reads what a session of the caller's is told, each
   part under the layer it came from. A session reads every layer when it
   opens: a new conversation follows what was written since, and an open
@@ -2433,12 +2427,10 @@ export interface IndexTarget {
 - Sprout's personas (VAN-5046, `packages/hub/src/sprout/personas.ts`,
   `persona-follow.ts`). A persona is a named voice an admin keeps: its
   text is a layer in `sprout_layers` under its name, at
-  `instructions/persona/<name>`, versioned, restored, and checked like
-  the estate's (its check runs under the estate's live layer), and a new
-  estate text is checked under each persona that is on and says
-  something. Whether it is on, and the team workspaces it is open to
-  (none is everyone), are kept beside it (`sprout_personas`), change no
-  text, and run no check; each change is in the audit log. A hub has one
+  `instructions/persona/<name>`, versioned, restored, and live as saved
+  like the estate's. Whether it is on, and the team workspaces it is open
+  to (none is everyone), are kept beside it (`sprout_personas`) and change
+  no text; each change is in the audit log. A hub has one
   empty persona, `default`, before any is written, and `persona` at
   `sprout` names the organization's default. A turn follows the
   conversation's persona, else the person's `sprout.persona` preference
@@ -2503,7 +2495,8 @@ export interface IndexTarget {
   since, and merges its fields into the text, keeping every other line.
   The text stays open beneath it. The Instructions tab shows the layers
   as one stack, the kernel, the estate, each persona, each workspace, and
-  a person's own, each with its version and its check.
+  a person's own, each with its version and whose conversations it
+  reaches.
 - Sprout's six measures (VAN-5032, `packages/hub/src/sprout/measures.ts`):
   weekly use, use 30 days after the first turn, the share of turns that
   call a tool outside the hub (each turn records it), drafts held for Send

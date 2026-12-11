@@ -4332,16 +4332,15 @@ layers, each set by someone else (VAN-5042 points 14 and 15, VAN-5046).
 The kernel is the hub's own and says only how to work the hub. Below it:
 
 - `instructions`: the estate's layer. Anyone reads it; only an admin
-  writes it. A new text waits while Sprout's own evals run under it,
-  once under each persona that is on, and goes live only when they pass;
-  a read's header says `checking` until then, and a version that failed
-  says which case fell and why. Its header also lists every persona.
+  writes it. A saved text is live at once: the next conversation that
+  opens follows it, and nothing runs first. Its header also lists every
+  persona.
 - `instructions/persona/<name>`: a persona, a named voice: tone, voice,
   and how Sprout takes feedback, never a tool, a power, or a model.
   Anyone reads it; only an admin writes it, and writing a new name makes
-  one. Its text is checked like the estate's, under the estate's layer.
-  Its header's `on` and `teams` (team workspaces by slug; none is
-  everyone) change no text and run no check. A hub starts with one empty
+  one. Its text is live as saved, like the estate's. Its header's `on`
+  and `teams` (team workspaces by slug; none is everyone) change no
+  text. A hub starts with one empty
   persona, `default`; `persona:` at `sprout` names the organization's
   default. A conversation follows the persona picked in it, else the
   person's own default (their `sprout.persona` preference) when it is on

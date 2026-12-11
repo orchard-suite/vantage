@@ -184,7 +184,7 @@ function Stack({ list }: { readonly list: Model['stack'] }) {
             <small>{l.who}</small>
           </span>
           <span className="spr-layer-ver">{l.version}</span>
-          <span className="spr-layer-check">{l.check}</span>
+          <span className="spr-layer-reach">{l.reach}</span>
         </li>
       ))}
     </ol>
@@ -234,12 +234,12 @@ function Instructions({ m }: { readonly m: Model }) {
       <AdmSec id="h-stack" title="What every conversation follows" note="Top to bottom: a layer below adds to the ones above it and never lifts their rules.">
         <Stack list={m.stack} />
       </AdmSec>
-      <AdmSec id="h-layer" title="The organization's instructions" note="Below Sprout's own rules and above each persona's, workspace's, and person's. A new text goes live when Sprout's evals pass on it.">
+      <AdmSec id="h-layer" title="The organization's instructions" note="Below Sprout's own rules and above each persona's, workspace's, and person's. A saved text is live at once, from the next conversation that opens.">
         <TextEditor key={l.version} t={l} label="The organization's instructions" rows={10} hint="Plain words. Empty is none." />
         <GovTable
-          head={['Version', 'State', 'Saved', 'By', 'Its check', '']}
+          head={['Version', 'State', 'Saved', 'By', '']}
           none="No version yet."
-          rows={l.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.said, h.live ? '' : <Restore key="r" address="instructions" version={h.version} what="the estate's instructions" />])}
+          rows={l.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.live ? '' : <Restore key="r" address="instructions" version={h.version} what="the estate's instructions" />])}
         />
       </AdmSec>
     </>

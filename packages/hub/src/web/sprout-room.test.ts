@@ -48,13 +48,13 @@ describe('the Sprout room', () => {
     expect((await t.json('/api/v1/admin/sprout-settings', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ ...body, version: after.form.version }) })).status).toBe(403);
   });
 
-  test('the instruction layers stand as one stack, top to bottom, each with its version and check', async () => {
+  test('the instruction layers stand as one stack, top to bottom, each with its version and reach', async () => {
     await write('instructions/harbor', 'Answer in short lines.');
     const s = (await room('/admin/sprout?tab=instructions')).stack;
     expect(s.map((l) => l.id)).toEqual(['kernel', 'estate', 'persona-default', 'ws-harbor', 'person']);
     expect(s.find((l) => l.id === 'ws-harbor')).toMatchObject({ title: 'Workspace: Harbor', version: expect.stringMatching(/^Version 1, \d{4}-\d{2}-\d{2}$/), tone: 'info' });
     await write('instructions', 'Say who you are first.');
-    expect((await room('/admin/sprout?tab=instructions')).stack.find((l) => l.id === 'estate')).toMatchObject({ check: expect.stringMatching(/^Version \d+ waits for its check$/), tone: 'info' });
+    expect((await room('/admin/sprout?tab=instructions')).stack.find((l) => l.id === 'estate')).toMatchObject({ version: expect.stringMatching(/^Version \d+, live since /), reach: 'Every conversation, from the next one that starts', tone: 'good' });
   });
 
   test("Sprout's tools are its tools tab, and the old address opens it", async () => {

@@ -25,13 +25,11 @@ export const SPROUT_ROOM_CSS = `
 .spr-stack{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .spr-layer{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(160px,1fr) minmax(200px,1.4fr);gap:12px;align-items:center;padding:10px 16px;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow);font-size:var(--fs-s)}
 .spr-layer.good{box-shadow:var(--shadow),inset 3px 0 0 var(--ok-ink)}
-.spr-layer.bad{box-shadow:var(--shadow),inset 3px 0 0 var(--bad-ink)}
 .spr-layer.info{box-shadow:var(--shadow),inset 3px 0 0 var(--accent)}
 .spr-layer-name{display:flex;flex-direction:column;min-width:0}
 .spr-layer-name b a{color:inherit}
 .spr-layer-name small,.spr-layer-ver{color:var(--muted);font-size:var(--fs-xs)}
-.spr-layer.bad .spr-layer-check{color:var(--bad-ink)}
-.spr-layer.good .spr-layer-check{color:var(--ok-ink)}
+.spr-layer-reach{color:var(--muted)}
 @container main (max-width:900px){
   .spr-layer{grid-template-columns:minmax(0,1fr)}
 }

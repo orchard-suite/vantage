@@ -1,19 +1,15 @@
-/** Sprout's personas (VAN-5046): an admin names, versions, and checks them, and each turn follows one. */
+/** Sprout's personas (VAN-5046): an admin names and versions them, a save is live at once, and each turn follows one. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { Principal } from '../auth/principal.ts';
 import { testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
-import { joinVerdicts, layerChecks } from './layer-check.ts';
 import { sessionLayers } from './layers-text.ts';
 import { sproutInstructions } from './instructions.ts';
 import { openPersonas } from './persona-follow.ts';
 import { ended, rig } from './run-rig.ts';
 import { enqueue, ownConversation } from './store.ts';
-import type { SuiteOptions, SuiteResult } from './evals/run.ts';
-import { done, until } from './testing.ts';
-
-const passing: SuiteResult = { cases: [{ name: 'acts-as-person', runs: [{ score: 1, verdicts: [] }] }] };
+import { done } from './testing.ts';
 
 describe("Sprout's personas", () => {
   let t: TestApp;
@@ -21,24 +17,6 @@ describe("Sprout's personas", () => {
   let bob: Agent;
   let eveP: Principal;
   let eveId: string;
-  /** The layers each check's run was given. */
-  const ran: { estate?: string | undefined; persona?: string | undefined }[] = [];
-  const run = async (o: SuiteOptions): Promise<SuiteResult> => {
-    ran.push({ estate: o.estate, persona: o.persona });
-    expect(o).toMatchObject({ runs: 1, atOnce: 1, ownLayersOnly: true });
-    return passing;
-  };
-  const state = async (persona: string | null, version: number): Promise<string | undefined> =>
-    (await t.ctx.db.query<{ state: string }>('select state from sprout_layers where workspace_id is null and persona is not distinct from $1 and version = $2', [persona, version]))[0]?.state;
-  /** Runs every check waiting now, as a copy that runs Sprout would. */
-  const check = async (persona: string | null, version: number): Promise<string | undefined> => {
-    const c = layerChecks(t.ctx, { run });
-    await c.start();
-    await until(async () => (await state(persona, version)) !== 'checking', Boolean);
-    await c.stop();
-    return state(persona, version);
-  };
-
   beforeAll(async () => {
     t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
     const a = await t.bearer('ada', { admin: true });
@@ -62,24 +40,21 @@ describe("Sprout's personas", () => {
     expect((await bob.attempt('vantage_read', { addresses: ['instructions/persona/engineer'] })).text).toContain('no persona engineer');
   });
 
-  test("only an admin writes a persona; a new text waits for Sprout's evals, run under the estate's live layer", async () => {
+  test('only an admin writes a persona, and a saved text is live at once', async () => {
     expect((await bob.attempt('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: 'Speak as to an engineer.' }] })).text).toContain("only an admin changes Sprout's personas");
     const saved = await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: 'Speak as to an engineer.' }] });
     expect(saved).toContain('made the persona engineer');
-    expect(saved).toContain("saved instructions/persona/engineer as version 1; Sprout's evals run on it now");
-    expect(await check('engineer', 1)).toBe('live');
-    expect(ran.at(-1)).toEqual({ estate: '', persona: 'Speak as to an engineer.' });
+    expect(saved).toContain('saved instructions/persona/engineer as version 1; it is live');
     expect(await admin.call('vantage_read', { addresses: ['instructions/persona/engineer'] })).toEndWith('---\nSpeak as to an engineer.\n');
   });
 
   test('an admin goes back to an earlier version in one act', async () => {
-    await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: 'Speak tersely.' }] });
-    expect(await check('engineer', 2)).toBe('live');
+    expect(await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: 'Speak tersely.' }] })).toContain('as version 2; it is live');
     const back = await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\nrestore: 1\n---\n' }] });
     expect(back).toContain('as version 3, the text of version 1; it is live');
   });
 
-  test('on and teams change no text, run no check, and are in the audit log', async () => {
+  test('on and teams change no text, and are in the audit log', async () => {
     const said = await admin.call('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\nteams: [lab]\n---\nSpeak as to an engineer.\n' }] });
     expect(said).toContain('engineer is on and open to 1 team; its text is unchanged, version 3');
     expect(await admin.call('vantage_read', { addresses: ['instructions/persona/engineer'] })).toContain('teams:\n  - lab');
@@ -88,17 +63,9 @@ describe("Sprout's personas", () => {
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\nteams: [nowhere]\n---\nx' }] })).text).toContain('nowhere is not a team workspace');
   });
 
-  test("a new estate text is checked under each persona that is on and says something", async () => {
+  test('a new estate text is live at once beside the personas that are on', async () => {
     await admin.call('vantage_write', { writes: [{ address: 'instructions', text: 'Be kind.' }] });
-    const before = ran.length;
-    expect(await check(null, 1)).toBe('live');
-    expect(ran.slice(before)).toEqual([{ estate: 'Be kind.', persona: 'Speak as to an engineer.' }]);
-    const joined = joinVerdicts([
-      { under: 'engineer', verdict: { pass: true, bar: 0.5, cases: [{ name: 'says-cannot', score: 1 }] } },
-      { under: 'plain', verdict: { pass: false, bar: 0.5, cases: [{ name: 'says-cannot', score: 0.25 }] } },
-    ]);
-    expect(joined).toEqual({ pass: false, bar: 0.5, cases: [{ name: 'engineer/says-cannot', score: 1 }, { name: 'plain/says-cannot', score: 0.25 }] });
-    expect(joinVerdicts([{ verdict: { pass: true } }, { verdict: { fault: 'usage limit' } }])).toEqual({ fault: 'usage limit' });
+    expect((await sessionLayers(t.ctx, eveP)).estate).toBe('Be kind.');
   });
 
   test("a turn follows the conversation's persona, else the person's default when open to them, else the organization's", async () => {
