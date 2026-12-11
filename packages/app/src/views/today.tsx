@@ -1,7 +1,8 @@
 /**
  * Today (VAN-5044 point 1): home as a short written brief of the reader's
  * day. A sentence whose numbers open what they count; the asks that free
- * the most, each with the acts that need nothing pressed in place; a bar
+ * the most, each with the acts that need nothing pressed in place; their
+ * day so far, told in chapters (VAN-5052, `today-day.tsx`); a bar
  * of questions for Sprout built from the page's numbers; the programs the
  * reader stewards, each a sentence with its health and its split of work;
  * the year's goals against its pace; their agents since yesterday; upkeep
@@ -23,6 +24,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { Ago, DeskGlyph, WhyTokens } from './desk-marks.tsx';
 import { Upkeep } from './desk.tsx';
 import { ItemQuestion } from './item-question.tsx';
+import { YourDay } from './today-day.tsx';
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -314,6 +316,8 @@ function Part({ s, m }: { readonly s: TodaySection; readonly m: TodayModel }) {
           </ul>
         </Section>
       ) : null;
+    case 'day':
+      return <YourDay />;
     case 'ask':
       return <AskBar m={m} />;
     case 'programs':

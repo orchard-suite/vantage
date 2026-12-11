@@ -61,6 +61,14 @@ export async function gateCall(ctx: Pick<AppContext, 'fetch'>, live: Pick<LiveOp
   }
 }
 
+/** One answer the gate passed on from a product: its status, the version stamp it named, and its body. */
+export function answerOf(text: string): { readonly status: number; readonly stamp?: string; readonly body: string } {
+  const lines = text.split('\n');
+  const status = Number(/^(\d{3})\b/.exec(lines[0] ?? '')?.[1] ?? 0);
+  const stamp = lines[1]?.startsWith('stamp: ') ? lines[1].slice('stamp: '.length) : undefined;
+  return { status, ...(stamp ? { stamp } : {}), body: lines.slice(stamp ? 2 : 1).join('\n') };
+}
+
 /** Where a person signs in for the tools that act as them, when the hub has such a page. */
 export const signInLink = (ctx: Pick<AppContext, 'config'>, person: string): string | undefined => passUrl(ctx, person, ctx.config.PUBLIC_URL);
 

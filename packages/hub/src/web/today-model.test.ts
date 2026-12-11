@@ -50,6 +50,6 @@ describe('Today', () => {
 
   test('shows the sections in the order a person placed them, the rest at their default place, and none they hid', () => {
     expect(sectionsOf({ order: [], hidden: [] })).toEqual([...TODAY_SECTIONS]);
-    expect(sectionsOf({ order: ['goals', 'asks'], hidden: ['shipped', 'ask'] })).toEqual(['goals', 'asks', 'programs', 'agents', 'upkeep']);
+    expect(sectionsOf({ order: ['goals', 'asks'], hidden: ['shipped', 'ask'] })).toEqual(['goals', 'asks', 'day', 'programs', 'agents', 'upkeep']);
   });
 });

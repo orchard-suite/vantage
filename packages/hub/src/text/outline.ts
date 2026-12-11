@@ -74,6 +74,7 @@ import { countDays, JOURNAL } from '../journal/store.ts';
 import { isGoal } from '../tracking/goal.ts';
 import { showcasesText } from '../tracking/showcases.ts';
 import { workspaceGoalsText } from './goal-text.ts';
+import { dayAddress, yourDayOutline } from '../day/text.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -328,6 +329,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       const t = await timesheetThing(ctx, p, a.period, a.person);
       return fit(sheetOutline(t), `vantage_read ${t.address}`);
     }
+    case 'day':
+      return fit(await yourDayOutline(ctx, p, a.day), `vantage_read ${dayAddress(a.day)}#<HH:MM>`);
     case 'glossary':
       return fit(await glossaryOutline(ctx, p, a.workspace), `vantage_read ${glossaryAddress(a.workspace)}#<word>`);
     case 'standards':

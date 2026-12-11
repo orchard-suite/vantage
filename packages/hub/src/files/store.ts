@@ -12,7 +12,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest, conflict } from '../http.ts';
-import { answerOf, fileAddress, refused, requireFileId, withStore, type Call } from './files.ts';
+import { fileAddress, refused, requireFileId, withStore, type Call } from './files.ts';
+import { answerOf } from '../live/gate.ts';
 
 const DRIVE = '/v1.0/me/drive';
 const OFFICE = 'application/vnd.openxmlformats-officedocument';

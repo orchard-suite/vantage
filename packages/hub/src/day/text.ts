@@ -1,0 +1,105 @@
+/**
+ * A person's day as text an agent reads (VAN-3157 point 10): `day` is
+ * today and `day/<YYYY-MM-DD>` another day, read as the person who asks.
+ * The read tells the folded day, chapter by chapter, with a link on every
+ * row; a folded group names the part that reads every item in it
+ * (`day#08:00`), and a ready transcript the part that reads it
+ * (`day#transcript:<ref>`). The outline counts each kind and lists the
+ * chapters. Read only: nothing here is the hub's to change.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { badRequest } from '../http.ts';
+import { clockIn, dayOf, timeZone } from '../day.ts';
+import type { Activity, SourceGap } from './activity.ts';
+import { foldDay, topSenders, type Chapter, type DayFold, type Group } from './fold.ts';
+import { readDay } from './read.ts';
+import { readTranscript, transcriptText } from './transcript.ts';
+
+export const DAY = 'day';
+export const dayAddress = (day: string | undefined): string => (day ? `${DAY}/${day}` : DAY);
+
+const hm = (at: string): string => clockIn(timeZone(), Date.parse(at)).clock;
+/** A length in minutes as a person reads it: 45 m, 1 h, 2 h 5 m. */
+export const lengthText = (m: number): string => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} m` : ''}` : `${m} m`);
+const span = (from: string, to: string): string => lengthText(Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000)));
+const link = (a: Activity, base: string): string => (a.href ? `  ${a.href.startsWith('/') ? base + a.href : a.href}` : '');
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+const GAP_WORDS: Readonly<Record<SourceGap, string>> = {
+  'sign-in': 'mail, meetings, and calls start once you visit a page of the hub and sign in for your tools',
+  off: 'mail, meetings, and calls are off: an admin switches on the mail template in Sprout\'s tools',
+  failed: 'mail, meetings, and calls could not be read just now',
+};
+
+function talkLine(a: Activity, ref: string, base: string, justEnded: string | undefined): string {
+  const what = a.kind === 'call' ? `Call ${a.dir === 'out' ? 'to' : 'from'} ${a.title}` : a.title;
+  const people = a.people && a.people > a.who.length ? `${a.who.join(', ')} and ${a.people - a.who.length} more` : a.who.join(', ');
+  const t = a.transcript === 'ready' ? `transcript ready, read it at ${ref}#transcript:${encodeURIComponent(a.transcriptRef ?? '')}` : a.transcript === 'waiting' ? 'transcript not posted yet' : a.transcript === 'none' ? 'not recorded' : '';
+  return `- ${hm(a.at)} to ${hm(a.end ?? a.at)} ${what}${a.id === justEnded ? ' (just ended)' : ''}${people ? `, with ${people}` : ''}${t ? `. ${t}` : ''}${link(a, base)}`;
+}
+
+function groupLine(g: Group, ref: string, base: string): string {
+  const a = g.items[0]!;
+  if (!g.folded) {
+    if (a.kind === 'mail-in') return `- ${hm(a.at)} mail from ${a.who[0] ?? 'someone'}: ${a.title}${link(a, base)}`;
+    if (a.kind === 'mail-out') return `- ${hm(a.at)} sent to ${a.who.join(', ') || 'nobody named'}: ${a.title}${link(a, base)}`;
+    return `- ${hm(a.at)} closed ${a.key} ${a.title}${a.byAgent ? ' (by your agent)' : ''}${link(a, base)}`;
+  }
+  const n = g.items.length;
+  const read = `read them at ${ref}#${hm(g.at)}`;
+  if (a.kind === 'mail-in') return `- ${hm(g.at)} to ${hm(g.end)} ${n} mails in, most from ${topSenders(g.items).map(([w, c]) => `${w} (${c})`).join(', ')}; ${read}`;
+  if (a.kind === 'mail-out') return `- ${hm(g.at)} to ${hm(g.end)} ${n} sent; ${read}`;
+  return `- ${hm(g.at)} to ${hm(g.end)} closed ${g.items.map((i) => i.key).join(', ')}; ${read}`;
+}
+
+function chapterText(c: Chapter, ref: string, base: string, justEnded: string | undefined): string[] {
+  if (c.kind === 'talk') {
+    const head = c.talks.length > 1 ? `${c.talks.length} back to back` : c.talks[0]!.kind === 'call' ? 'Call' : 'Meeting';
+    const ins = c.during.filter((a) => a.kind === 'mail-in').length;
+    const outs = c.during.filter((a) => a.kind === 'mail-out').length;
+    const during = c.during.length ? [`- While you talked: ${[ins ? plural(ins, 'mail') + ' came in' : '', outs ? `you sent ${outs}` : '', c.during.length - ins - outs ? `you closed ${c.during.length - ins - outs}` : ''].filter(Boolean).join(', ')}; read them at ${ref}#${hm(c.at)}`] : [];
+    return [`## ${hm(c.at)} to ${hm(c.end)}, ${head}, ${span(c.at, c.end)}`, '', ...c.talks.map((a) => talkLine(a, ref, base, justEnded)), ...during, ''];
+  }
+  return [`## ${hm(c.at)} to ${hm(c.end)}, mail and work`, '', ...[...c.in, ...c.out, ...c.closed].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((g) => groupLine(g, ref, base)), ''];
+}
+
+const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed`;
+
+async function folded(ctx: AppContext, p: Principal, day: string | undefined) {
+  const read = await readDay(ctx, p, day ?? dayOf());
+  return { read, fold: foldDay(read.activity, Date.now()) };
+}
+
+/** The day read whole, as Markdown. */
+export async function yourDayThing(ctx: AppContext, p: Principal, day: string | undefined): Promise<{ address: string; version: string; text: string }> {
+  const { read, fold } = await folded(ctx, p, day);
+  const ref = dayAddress(day);
+  const base = ctx.config.PUBLIC_URL;
+  const gaps = read.gaps.map((g) => `Note: ${GAP_WORDS[g.gap]}.`);
+  const body = fold.chapters.length ? fold.chapters.flatMap((c) => chapterText(c, ref, base, fold.justEnded)) : ['Nothing yet.'];
+  const text = [`# Your day, ${read.day}`, '', `${countLine(fold)}. Read at ${hm(read.at)}; it reads again each time you ask.`, ...gaps, '', ...body].join('\n');
+  return { address: ref, version: read.at, text };
+}
+
+/** The outline: the counts, then each chapter's head. */
+export async function yourDayOutline(ctx: AppContext, p: Principal, day: string | undefined): Promise<string[]> {
+  const { read, fold } = await folded(ctx, p, day);
+  const ref = dayAddress(day);
+  return [`${ref}: your day ${read.day}, ${countLine(fold)}; vantage_read ${ref} for every chapter, ${ref}#<HH:MM> for one in full`, ...read.gaps.map((g) => `  ${GAP_WORDS[g.gap]}`), ...fold.chapters.map((c) => `  ${hm(c.at)} to ${hm(c.end)}  ${c.kind === 'talk' ? `${plural(c.talks.length, 'conversation')}${c.during.length ? `, ${c.during.length} while you talked` : ''}` : `${[...c.in, ...c.out, ...c.closed].reduce((n, g) => n + g.items.length, 0)} mails and closes`}`)];
+}
+
+/** One part: a chapter in full by its first time (`08:00`), or a ready transcript (`transcript:<ref>`). */
+export async function yourDayPart(ctx: AppContext, p: Principal, day: string | undefined, part: string): Promise<string> {
+  if (part.startsWith('transcript:')) return transcriptText(await readTranscript(ctx, p, decodeURIComponent(part.slice('transcript:'.length))));
+  if (!/^\d{2}:\d{2}$/.test(part)) throw badRequest(`${dayAddress(day)}#${part} is no part of a day; a part is a chapter's first time (#08:00) or a transcript (#transcript:<ref>)`);
+  const { fold } = await folded(ctx, p, day);
+  const base = ctx.config.PUBLIC_URL;
+  const c = fold.chapters.find((x) => hm(x.at) === part || (x.kind === 'gap' && [...x.in, ...x.out, ...x.closed].some((g) => hm(g.at) === part)));
+  if (!c) return `No chapter of ${dayAddress(day)} starts at ${part}; vantage_outline ${dayAddress(day)} lists them.`;
+  const all = c.kind === 'talk' ? [...c.talks, ...c.during] : [...c.in, ...c.out, ...c.closed].flatMap((g) => g.items);
+  return all
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((a) => (a.kind === 'meeting' || a.kind === 'call' ? talkLine(a, dayAddress(day), base, fold.justEnded) : groupLine({ at: a.at, end: a.at, items: [a], folded: false }, dayAddress(day), base)))
+    .join('\n');
+}

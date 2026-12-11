@@ -15,7 +15,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest, conflict, forbidden } from '../http.ts';
-import { gateCall, signInLink, type GateSaid } from '../live/gate.ts';
+import { answerOf, gateCall, signInLink, type GateSaid } from '../live/gate.ts';
 import { endLive, openLive } from '../live/session.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { wordText, writeWord } from '../../../office/src/docx.ts';
@@ -42,14 +42,6 @@ export const fileAddress = (id: string): string => `${FILES}/${id}`;
 export function requireFileId(id: string): string {
   if (!ID.test(id)) throw badRequest(`${FILES}/${id} names no file: a file's address is ${FILES}/<id>, with the id its store gives it`);
   return id;
-}
-
-/** One answer the gate passed on from the store: its status, the version stamp it named, and its body. */
-export function answerOf(text: string): { readonly status: number; readonly stamp?: string; readonly body: string } {
-  const lines = text.split('\n');
-  const status = Number(/^(\d{3})\b/.exec(lines[0] ?? '')?.[1] ?? 0);
-  const stamp = lines[1]?.startsWith('stamp: ') ? lines[1].slice('stamp: '.length) : undefined;
-  return { status, ...(stamp ? { stamp } : {}), body: lines.slice(stamp ? 2 : 1).join('\n') };
 }
 
 /** A file as it was read: its name, its kind, the stamp it was read at, and its bytes. */

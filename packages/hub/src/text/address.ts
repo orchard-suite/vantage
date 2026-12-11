@@ -107,6 +107,8 @@ export type Address =
   | { readonly kind: 'glossary'; readonly workspace?: string; readonly part?: string }
   /** What shapes Sprout (VAN-5042): `sprout` its settings, `instructions[/<workspace>|/@me]` its instruction layers, `skills[/<plugin>/<name>]` its skills. `path` is the whole address. */
   | { readonly kind: 'sprout'; readonly path: string; readonly part?: string }
+  /** The reader's own day (VAN-3157): `day` today, `day/<YYYY-MM-DD>` another; `#<HH:MM>` reads a chapter in full, `#transcript:<ref>` a meeting's transcript. */
+  | { readonly kind: 'day'; readonly day?: string; readonly part?: string }
   /** A Word or Excel file in the reader's own store (VAN-5028): `files/<id>`, by the id the store gives it, read and changed as text through the runtime's gate. */
   | { readonly kind: 'file'; readonly id: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
@@ -186,6 +188,8 @@ export function parseAddress(text: string | undefined): Address {
     if (more.length) throw badRequest(`${raw} is not an address; a timesheet is timesheet/<period> or timesheet/<period>/<person>`);
     return { kind: 'timesheet', ...(period ? { period } : {}), ...(person ? { person } : {}), ...withPart };
   }
+  if (head === 'day') return { kind: 'day', ...withPart };
+  if (head.startsWith('day/') && head.length > 'day/'.length) return { kind: 'day', day: head.slice('day/'.length), ...withPart };
   if (isSproutAddress(head)) return { kind: 'sprout', path: head.replace(/\/+$/, ''), ...withPart };
   if (head.startsWith('files/') && head.length > 'files/'.length) return { kind: 'file', id: head.slice('files/'.length), ...withPart };
   if (head === 'glossary') return { kind: 'glossary', ...withPart };
@@ -328,6 +332,8 @@ export function thingAddress(a: Address): string {
       return a.path;
     case 'file':
       return `files/${a.id}`;
+    case 'day':
+      return a.day ? `day/${a.day}` : 'day';
     case 'mine':
       return MINE;
     case 'ask':

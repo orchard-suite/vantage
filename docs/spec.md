@@ -1088,7 +1088,14 @@ export interface IndexTarget {
   them opens the Inbox; what shipped today and the goals behind pace open
   their sections). Then, in sections: the asks that free the most (five,
   with the rest in the Inbox), each with the acts that need nothing
-  pressed in place and a question answered in its own form; a bar of
+  pressed in place and a question answered in its own form; their day so
+  far (VAN-5052), told in chapters: each conversation or run of them back
+  to back with a card per meeting or Teams call and its transcript, and
+  one sentence for the mail and the items closed between them, whose
+  counts open their rows in place, a burst folded into one count, read
+  live as the person through their tools at the gate and kept nowhere
+  (VAN-3157), and read again each minute so a transcript shows soon after
+  Teams posts it; a bar of
   questions for Sprout built from the page's numbers; each program the
   person stewards, as a sentence with its health and a bar of its work by
   class; the year's goals, each a bar with a tick at the year's pace, one

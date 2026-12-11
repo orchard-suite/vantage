@@ -1669,6 +1669,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `scopes` | the organization's tree of owners, and each workspace's scope (guide#scopes-and-owners) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
+| `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, read live as them and kept nowhere. `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `hub` | the Control room for admins and org readers: the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
@@ -4655,6 +4656,36 @@ from the time system is the plan the timesheet shows beside it.
   cannot be split by task (ORC-4012).
   It names no person and no rate; the catalog's access on the kind decides
   who reads it.
+
+### Your day
+
+`day` is the person's day as Today's "Your day" draws it (VAN-5052), read
+live as the person who asks (VAN-3157). Mail, meetings, calls, and
+transcripts come from their own Microsoft 365 through their tools at the
+gate, once an admin switches on the mail template and the person signs in
+for it; the items they closed come from the hub. Nothing of it is kept: a
+read within 30 seconds answers the same, then it is read again. Another
+day is `day/<YYYY-MM-DD>`.
+
+- `vantage_read day` tells the day in chapters, oldest first. A
+  conversation, or a run of them that follow one another within five
+  minutes, is one chapter, with what came while it ran. The mail and
+  work between two such chapters is one chapter, and a burst in it folds
+  into one line with its count: three or more mails each within 20
+  minutes of the last and within the hour, or two or more closes within
+  30 minutes. A folded line names the part that reads every row in it.
+- `vantage_read day#09:30` reads the chapter, or the folded run, that
+  starts at that time, one row each, with its link.
+- A meeting says its transcript: `transcript ready` with the part that
+  reads it (`day#transcript:<ref>`), `transcript not posted yet`, or `not
+  recorded`. Teams posts a transcript a few minutes after the meeting
+  ends; read the day again to see it. A transcript reads as one line per
+  turn, with who spoke and when.
+- A day that cannot see the person's mail says why in a `Note:` line:
+  the template is off, they have not signed in for their tools, or the
+  tools did not answer.
+- `vantage_outline day` counts each kind and lists the chapters.
+- The day is read only. A phone call outside Teams is not in it.
 
 ### Load and budgets
 

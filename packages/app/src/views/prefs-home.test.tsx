@@ -86,16 +86,16 @@ describe("Preferences: Today's sections and My work", () => {
   test("Today's sections move by their grip and turn on or off", async () => {
     const sent = wire();
     const c = drawIn(<PrefsView view={view({ 'today.sections': { order: [], hidden: ['upkeep'] } })} />).container;
-    expect(texts(c, '#today .st-order li > span')).toEqual(['Clear these first', 'Ask Sprout', 'Your programs', 'Goals', 'Your agents', 'Tidy up', 'Shipped today']);
+    expect(texts(c, '#today .st-order li > span')).toEqual(['Clear these first', 'Your day', 'Ask Sprout', 'Your programs', 'Goals', 'Your agents', 'Tidy up', 'Shipped today']);
     expect(c.querySelector('#today li[data-on=false] > span')?.textContent).toBe('Tidy up');
     fireEvent.keyDown(c.querySelector('#today [aria-label="Move Clear these first"]')!, { key: 'ArrowDown' });
     await settle();
-    expect(texts(c, '#today .st-order li > span').slice(0, 2)).toEqual(['Ask Sprout', 'Clear these first']);
+    expect(texts(c, '#today .st-order li > span').slice(0, 2)).toEqual(['Your day', 'Clear these first']);
     fireEvent.click(c.querySelector('#today [role=switch][aria-label="Tidy up"]')!);
     await settle();
     expect(sent.map((s) => s.body)).toEqual([
-      { 'today.sections': { order: ['ask', 'asks', 'programs', 'goals', 'agents', 'upkeep', 'shipped'], hidden: ['upkeep'] } },
-      { 'today.sections': { order: ['ask', 'asks', 'programs', 'goals', 'agents', 'upkeep', 'shipped'], hidden: [] } },
+      { 'today.sections': { order: ['day', 'asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'], hidden: ['upkeep'] } },
+      { 'today.sections': { order: ['day', 'asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'], hidden: [] } },
     ]);
   });
 
