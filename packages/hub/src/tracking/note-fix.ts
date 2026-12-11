@@ -4,9 +4,10 @@
  * event's position and keeps what it said before, and a retraction is a
  * `note-retracted` event that takes it out of the notes, the item page,
  * and every count. The history keeps both, with who made them. The note's
- * author, the item's owner, the owner of its kind's workspace, or an org
+ * author, the item's owner, the owner of its kind's workspace, or a Platform
  * admin may change a note; anyone else is refused.
  */
+import { overrides } from '../roles.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -39,11 +40,11 @@ async function targetOf(tx: Db, s: ItemState, id: number): Promise<Target> {
 }
 
 /** Who asks to change a note. */
-export type NoteChanger = Pick<Principal, 'userId' | 'teamIds' | 'admin'>;
+export type NoteChanger = Pick<Principal, 'userId' | 'teamIds' | 'system'>;
 
-/** Whether the caller may change a note written by `author`: its author, the item's owner, its kind's workspace owner, or an org admin. */
+/** Whether the caller may change a note written by `author`: its author, the item's owner, its kind's workspace owner, or a Platform admin. */
 export async function mayChangeNote(db: Db, p: NoteChanger, f: Pick<Found, 'item' | 'kind'>, author: { readonly actorId: string | null; readonly said?: string | null }): Promise<boolean> {
-  if (p.admin) return true;
+  if (overrides(p)) return true;
   if (author.actorId === p.userId || (author.said ?? null) === p.userId) return true;
   if (isOwner(f.item.owner, p)) return true;
   const ws = await maybe<{ owner: string | null }>(db, 'select owner_user_id as owner from workspaces where id = $1', [f.kind.workspace_id]);
@@ -55,7 +56,7 @@ async function requireChange(tx: Db, p: Principal, f: Found, t: Target, verb: 'e
   if (await mayChangeNote(tx, p, f, { actorId: t.actorId, said })) return;
   // An app acts as itself: it changes only the notes it wrote.
   if (t.actorId === actorOf(p).userId) return;
-  throw forbidden(`only the note's author, ${f.item.key}'s owner, the owner of its kind's workspace, or an org admin may ${verb} note ${t.position}`);
+  throw forbidden(`only the note's author, ${f.item.key}'s owner, the owner of its kind's workspace, or a Platform admin may ${verb} note ${t.position}`);
 }
 
 async function found(ctx: AppContext, p: Principal, ref: string): Promise<{ f: Found; named: (s: ItemState) => ReturnType<typeof namedBy> }> {

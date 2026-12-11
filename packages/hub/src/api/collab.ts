@@ -12,8 +12,10 @@ import { documentReaders, editComment, postComment, recordMentionScope } from '.
 import { mentionScope } from './review.ts';
 import { createGuestLink, guestLinksAllowed, listGuestLinks, publicGuestLink, revokeGuestLink } from '../guest.ts';
 import { listAudit } from '../audit.ts';
-import { requireAdmin, requireWorkspace } from '../authz.ts';
+import { requireWorkspace } from '../authz.ts';
+import { requireRoom } from '../roles.ts';
 import { forbidden } from '../http.ts';
+import { overrides } from '../roles.ts';
 
 const DOC = '/workspaces/:workspace/documents/:doc';
 const RECORD = '/decisions/:ref';
@@ -52,7 +54,7 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const s = await scopedDocument(ctx, c, 'viewer');
     const input = await body(c, z.object({ text: TEXT }));
     const existing = await commentOn(ctx.db, onDocument(s.document.id), c.req.param('comment'));
-    if (existing && existing.author_user_id !== s.p.userId && !s.p.admin) throw forbidden('only the author may edit a comment');
+    if (existing && existing.author_user_id !== s.p.userId && !overrides(s.p)) throw forbidden('only the author may edit a comment');
     return c.json(publicComment((await editComment(ctx, actor(s.p), mentionScope(s), c.req.param('comment'), input.text)).comment));
   });
 
@@ -101,7 +103,7 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const s = await recordMentionScope(ctx, p, c.req.param('ref'), 'viewer');
     const input = await body(c, z.object({ text: TEXT }));
     const existing = await commentOn(ctx.db, onRecord(s.record.id), c.req.param('comment'));
-    if (existing && existing.author_user_id !== p.userId && !p.admin) throw forbidden('only the author may edit a comment');
+    if (existing && existing.author_user_id !== p.userId && !overrides(p)) throw forbidden('only the author may edit a comment');
     return c.json(publicComment((await editComment(ctx, actor(p), s, c.req.param('comment'), input.text)).comment));
   });
 
@@ -155,7 +157,7 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
       const rows = (await listAudit(ctx.db, p.orgId, { limit: 500, ...(before ? { before } : {}) })).filter((r) => r.target === `workspace:${ws.id}` || docIds.some((d) => r.target === `document:${d}`)).slice(0, limit);
       return c.json({ audit: rows });
     }
-    requireAdmin(p);
+    requireRoom(p, 'changes', 'read');
     return c.json({ audit: await listAudit(ctx.db, p.orgId, { limit, ...(c.req.query('target') ? { target: c.req.query('target')! } : {}), ...(before ? { before } : {}) }) });
   });
 

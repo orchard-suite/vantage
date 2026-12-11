@@ -11,7 +11,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { badRequest } from '../http.ts';
-import { requireAdmin } from '../authz.ts';
+import { requireRoom } from '../roles.ts';
 import { changeLayer, changePolicies, parsePoliciesText, policiesDoc, policiesThing, type PoliciesDoc } from '../decisions/policy-text.ts';
 import { PolicySchema, type Policy } from '../decisions/policy-schema.ts';
 import { governance } from '../governance/model.ts';
@@ -123,13 +123,13 @@ export function policyRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
 
   reg.add({ method: 'get', path: '/governance', summary: 'Every layer and its policy, who rules each workspace, proposals waiting, policy changes, and findings (VAN-2017); admins only', tag: 'admin' });
   app.get('/governance', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'organization', 'read');
     return c.json(await governance(ctx.dbRead, p.orgId));
   });
 
   reg.add({ method: 'get', path: '/governance/access', summary: "People, teams, grants, tokens, delegations, and deputies; with person, that person's whole reach (VAN-2017); admins only", tag: 'admin', query: ['person'] });
   app.get('/governance/access', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'organization', 'read');
     const a = await access(ctx.dbRead, p.orgId);
     const person = c.req.query('person');
     return c.json(person ? { reach: (await reachOf(ctx.dbRead, p.orgId, a, person)) ?? null } : a);

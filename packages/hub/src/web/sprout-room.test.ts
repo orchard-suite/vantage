@@ -34,12 +34,14 @@ describe('the Sprout room', () => {
     expect(JSON.stringify((await write('sprout', text)).body)).toContain('saved');
     const read = (await room('/admin/sprout?tab=settings')).form;
     expect(read.kept).toContain('Conversations are kept as records.');
-    const body = { version: read.version, web: { on: false, allow: [], block: ['example.com'] }, desk_read: { on: true, usd_max: 0.5 }, limits: { daily_usd: 3, monthly_usd: 50, org_monthly_usd: 400 }, keep_days: 60, persona: 'default', skills: { workspaces: ['harbor'], chief: '' }, seat: { name: 'Bought helper', usd_month: 30, bought: 12, not_renewed: null } };
+    const body = { version: read.version, web: { on: false, allow: [], block: ['example.com'] }, desk_read: { on: true, usd_max: 0.5 }, limits: { daily_usd: 3, monthly_usd: 50, org_monthly_usd: 400 }, turns: { turn_usd: 1.5, turn_steps: 30, background_usd: 15, background_steps: 300 }, keep_days: 60, persona: 'default', skills: { workspaces: ['harbor'], chief: '' }, seat: { name: 'Bought helper', usd_month: 30, bought: 12, not_renewed: null } };
     const saved = await put(body);
     expect([saved.status, saved.body['status']]).toEqual([200, 'saved']);
     const after = await room('/admin/sprout?tab=settings');
     expect([after.form.web.block, after.form.deskRead, after.form.limits, after.form.keepDays, after.form.skills.workspaces, after.form.seat]).toEqual([['example.com'], { on: true, usdMax: 0.5 }, { daily: 3, monthly: 50, org: 400 }, 60, ['harbor'], { name: 'Bought helper', usdMonth: 30, bought: 12, notRenewed: null }]);
     expect(after.settings.text).toContain('bob@example.com');
+    // What one turn may spend is Sprout's now (VAN-2034), saved into the hub's policy.
+    expect(after.form.turns).toEqual({ usd: 1.5, steps: 30, backgroundUsd: 15, backgroundSteps: 300 });
     expect((await put(body)).status).toBe(409);
     const audit = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from audit where what = 'sprout.settings.save'");
     expect(audit[0]!.n).toBeGreaterThanOrEqual(2);

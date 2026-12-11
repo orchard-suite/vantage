@@ -74,12 +74,6 @@ function PolicyForm({ m }: { readonly m: Model }) {
         <NumberRow f={{ label: 'Versions each document keeps', unit: 'versions', min: 1, max: 1000, step: 1 }} value={s.keeping.versions} deployment={d.keeping.versions} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, versions: n } }))} />
         <NumberRow f={{ label: 'Days a deleted workspace waits for its purge', unit: 'days', min: 0, max: 365, step: 1 }} value={s.keeping.purge_grace_days} deployment={d.keeping.purge_grace_days} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, purge_grace_days: n } }))} />
       </Sec>
-      <Sec id="sprout-caps" title="Sprout's caps" lead="What one turn may spend. A turn stops at its cap and says so.">
-        <NumberRow f={{ label: 'One turn may cost', unit: 'US dollars', min: 0.01, max: 1_000_000, step: 0.01 }} value={s.sprout.turn_usd} deployment={d.sprout.turn_usd} set={(n) => edit((x) => ({ ...x, sprout: { ...x.sprout, turn_usd: n } }))} />
-        <NumberRow f={{ label: 'One turn may take', unit: 'steps', min: 1, max: 200, step: 1 }} value={s.sprout.turn_steps} deployment={d.sprout.turn_steps} set={(n) => edit((x) => ({ ...x, sprout: { ...x.sprout, turn_steps: n } }))} />
-        <NumberRow f={{ label: 'A background turn may cost', unit: 'US dollars', min: 0.01, max: 1_000_000, step: 0.01 }} value={s.sprout.background_usd} deployment={d.sprout.background_usd} set={(n) => edit((x) => ({ ...x, sprout: { ...x.sprout, background_usd: n } }))} />
-        <NumberRow f={{ label: 'A background turn may take', unit: 'steps', min: 1, max: 2000, step: 1 }} value={s.sprout.background_steps} deployment={d.sprout.background_steps} set={(n) => edit((x) => ({ ...x, sprout: { ...x.sprout, background_steps: n } }))} />
-      </Sec>
       {touches ? (
         <section className="hs-touch" aria-labelledby="hs-touch-h">
           <h3 id="hs-touch-h">Before it saves, this change touches</h3>

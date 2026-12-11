@@ -7,7 +7,7 @@ import { body, principal } from './common.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { isPersonal, isPrefName, PREF_NAMES, PrefsPatchSchema, type PrefName } from '../prefs/model.ts';
 import { clearOrgPref, clearPref, readOrgPrefs, readPrefs, writeOrgPrefs, writePrefs } from '../prefs/repo.ts';
-import { requireAdmin } from '../authz.ts';
+import { requireRoom } from '../roles.ts';
 
 /** The personal preferences among some names: the ones only the person, signed in, sets, and no organization keeps a default for. */
 const personal = (names: readonly string[]): PrefName[] => names.filter(isPrefName).filter(isPersonal);
@@ -48,13 +48,13 @@ export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/admin/prefs', summary: "The organization's defaults for everyone's preferences: each name an admin set. A person's own value wins over these, and these over the hub's", tag: 'admin', auth: 'admin', responses: { '200': '{ prefs: { <name>: value } }' } });
   app.get('/admin/prefs', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'hub', 'read');
     return c.json({ prefs: await readOrgPrefs(ctx.dbRead, p.orgId) });
   });
 
   reg.add({ method: 'put', path: '/admin/prefs', summary: "Set the organization's defaults named, for everyone who never set their own; an unknown name, a value of the wrong shape, or a preference that is each person's own is refused. Admins only", tag: 'admin', auth: 'admin', body: { '<name>': `the value, by name: ${PREF_NAMES.join(', ')}` }, responses: { '200': '{ prefs }', '400': 'an unknown name or a value of the wrong shape', '403': 'not an admin' } });
   app.put('/admin/prefs', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'hub', 'act');
     if (p.connector || p.token?.kind === 'automation' || p.module || p.agent) throw forbidden("an organization's defaults are set by an admin in person");
     const patch = await body(c, PrefsPatchSchema);
     const mine = personal(Object.keys(patch));
@@ -66,7 +66,7 @@ export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'delete', path: '/admin/prefs/:name', summary: "Take one organization default away; everyone who never set their own follows the hub's default again. Admins only", tag: 'admin', auth: 'admin', responses: { '200': '{ prefs }', '400': 'a name the hub does not know', '403': 'not an admin' } });
   app.delete('/admin/prefs/:name', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'hub', 'act');
     if (p.connector || p.token?.kind === 'automation' || p.module || p.agent) throw forbidden("an organization's defaults are set by an admin in person");
     const name = c.req.param('name');
     if (!isPrefName(name)) throw badRequest(`${name} is not a preference; the hub knows ${PREF_NAMES.join(', ')}`);

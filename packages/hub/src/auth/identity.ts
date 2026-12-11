@@ -4,7 +4,7 @@
  * workspace on first contact, and syncs the identity provider groups to
  * teams. A first sign-in by an address a pending person holds makes that
  * person's row the user's. The first person in an organization becomes
- * its admin.
+ * its Platform admin (VAN-2034).
  */
 import { queueRules } from '../jobs/rule-queue.ts';
 import { queueLists } from '../tracking/projects.ts';
@@ -17,6 +17,7 @@ import { acceptInvites } from '../library/invites.ts';
 import { slug } from '@vantage/model';
 import { addressesIn, holdersOf, pendingPerson, type AddressSource } from './people.ts';
 import { handOver } from '../tracking/hand-over.ts';
+import type { SystemRole } from './principal.ts';
 
 export interface UserRow {
   readonly id: string;
@@ -27,7 +28,8 @@ export interface UserRow {
   /** The address the hub names them by: their account's sign-in name (accountAddress), else the address the tree named them by. */
   readonly email: string | null;
   readonly display_name: string | null;
-  readonly is_admin: boolean;
+  /** Their role in the Control room (VAN-2034); null for everyone else. */
+  readonly system_role: SystemRole | null;
   /** An org reader: every workspace opens to them as a viewer (VAN-3081). */
   readonly is_reader: boolean;
   /** When the scope tree named them, while they have not signed in; null for a person who has. */
@@ -96,9 +98,9 @@ export async function ensureUser(db: Db, log: Logger, orgId: string, signIn: Sig
       const count = await tx.query<{ n: string }>('select count(*)::text as n from users where org_id = $1 and pending_since is null', [orgId]);
       const first = Number(count[0]?.n ?? '0') === 0;
       const id = randomId();
-      await tx.query('insert into users (id, org_id, subject, person_id, email, display_name, is_admin) values ($1, $2, $3, $4, $5, $6, $7)', [id, orgId, signIn.subject, signIn.person ?? null, signIn.email ?? null, signIn.name ?? null, first]);
+      await tx.query('insert into users (id, org_id, subject, person_id, email, display_name, system_role) values ($1, $2, $3, $4, $5, $6, $7)', [id, orgId, signIn.subject, signIn.person ?? null, signIn.email ?? null, signIn.name ?? null, first ? 'platform' : null]);
       user = (await maybe<UserRow>(tx, 'select * from users where id = $1', [id]))!;
-      log.info('identity.user.created', { userId: id, admin: first, reason: first ? 'first user in org' : 'regular' });
+      log.info('identity.user.created', { userId: id, platform: first, reason: first ? 'first user in org' : 'regular' });
     } else if ((signIn.email && signIn.email !== user.email) || (signIn.name && signIn.name !== user.display_name)) {
       await tx.query('update users set email = coalesce($2, email), display_name = coalesce($3, display_name) where id = $1', [user.id, signIn.email ?? null, signIn.name ?? null]);
       log.debug('identity.user.updated', { userId: user.id });

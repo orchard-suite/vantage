@@ -22,6 +22,7 @@ import { checkTree, parseScopesText, scopesState, scopesText, scopesVersion, SCO
 import { rebuildNow } from '../standards/publish.ts';
 import { builtText } from '../standards/write.ts';
 import { unplaced } from '../areas/area.ts';
+import { can } from '../roles.ts';
 
 export interface ScopesWrite {
   readonly status: 'saved' | 'unchanged';
@@ -36,7 +37,7 @@ const sameTree = (a: readonly Scope[], b: readonly Scope[]): boolean => {
 };
 
 function requireAdmin(p: Principal, what: string): void {
-  if (!p.admin) throw forbidden(`only an admin changes ${what}`);
+  if (!can(p, 'organization', 'act')) throw forbidden(`only whoever acts in the Organization room changes ${what}`);
 }
 
 export async function writeScopes(ctx: AppContext, p: Principal, text: string, surface: Surface): Promise<ScopesWrite> {

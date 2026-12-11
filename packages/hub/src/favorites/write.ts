@@ -12,6 +12,7 @@ import { whoOf } from '../decisions/write.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { favoriteState, setFavoritesSetting, setOwnFavorites } from './repo.ts';
 import type { FavoriteState, FavoritesSetting } from './model.ts';
+import { can } from '../roles.ts';
 
 export interface FavoritesChange {
   readonly organization?: FavoritesSetting;
@@ -46,7 +47,7 @@ export async function writeFavorites(ctx: AppContext, p: Principal, change: Favo
   const setting = change.organization ?? now.setting;
   const orgChanged = !same(setting, now.setting);
   if (orgChanged) {
-    if (!p.admin) throw forbidden('only an admin changes the favorites the organization pins');
+    if (!can(p, 'hub', 'act')) throw forbidden('only whoever acts in Hub settings changes the favorites the organization pins');
     await pinnable(ctx, p.orgId, setting.pinned.map((x) => x.workspace));
     said.push(`organization pins ${setting.pinned.length ? setting.pinned.map((x) => `${x.workspace} at ${x.at}`).join(', ') : 'nothing'}, hideable ${setting.hideable}`);
   }

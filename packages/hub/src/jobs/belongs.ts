@@ -12,7 +12,7 @@ import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 export async function memberOf(db: Db, orgId: string, userId: string): Promise<AccessibleWorkspace[]> {
   const user = await userById(db, userId);
   if (!user || user.org_id !== orgId || user.disabled_at) return [];
-  const p: Principal = { userId: user.id, orgId, subject: user.subject, admin: user.is_admin, teamIds: await memberTeams(db, user.id), surface: 'system', via: 'none' };
+  const p: Principal = { userId: user.id, orgId, subject: user.subject, ...(user.system_role ? { system: user.system_role } : {}), teamIds: await memberTeams(db, user.id), surface: 'system', via: 'none' };
   return memberWorkspaces(db, p);
 }
 

@@ -2,7 +2,7 @@
  * The Analytics tab (VAN-3081): the answer `analytics/<zoom>` gives, laid
  * out for the app to draw (views/analytics.tsx). One picker steps between
  * zooms (the workspace or program it opened on, every workspace the reader
- * belongs to, and the estate for org admins and org readers), one switch
+ * belongs to, and the estate for Platform admins and org readers), one switch
  * between everyone's facts and the reader's own, and the week steps back
  * and forth. Tiles, items shipped a day by workspace, claim to shipped by
  * size, and the breakdowns, every count over what the reader may open.

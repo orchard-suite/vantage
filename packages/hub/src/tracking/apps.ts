@@ -11,7 +11,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { requireAdmin, requireWorkspace } from '../authz.ts';
+import { requireWorkspace } from '../authz.ts';
+import { requireRoom } from '../roles.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { audit } from '../audit.ts';
@@ -51,7 +52,7 @@ export interface AppInput {
 
 /** Registers a module's client, or changes what it may work. Admins only. */
 export async function registerApp(ctx: AppContext, p: Principal, input: AppInput): Promise<AppRow> {
-  requireAdmin(p);
+  requireRoom(p, 'keys', 'act');
   const ws = await requireWorkspace(ctx.db, p, input.workspace, 'author');
   const kinds = [...new Set(input.kinds.map((k) => k.trim()))];
   if (kinds.some((k) => !KIND_NAME.test(k))) throw badRequest("kinds are named by address (shop/forms), by slug in the app's workspace (forms), or by a code that was a kind's prefix (FORMS)");
@@ -68,7 +69,7 @@ export async function registerApp(ctx: AppContext, p: Principal, input: AppInput
 }
 
 export async function listApps(ctx: AppContext, p: Principal): Promise<AppRow[]> {
-  requireAdmin(p);
+  requireRoom(p, 'keys', 'read');
   return ctx.db.query<AppRow>('select * from item_apps where org_id = $1 order by name', [p.orgId]);
 }
 

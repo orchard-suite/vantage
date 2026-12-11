@@ -17,12 +17,13 @@ import { bytes, count, loadSignals, said, took } from './signals.ts';
 import { AREAS, PARTS } from './work.ts';
 import { LOAD_BUDGETS, loadAddress } from '../text/address.ts';
 import { who } from '../api/common.ts';
+import { can } from '../roles.ts';
 
 /** How many rows a section of the text lists; the page lists the rest. */
 const ROWS = 15;
 
 function own(p: Principal): void {
-  if (!p.admin) throw forbidden('load is for admins, as the Health room is');
+  if (!can(p, 'health', 'read')) throw forbidden('load is for whoever reads the Health room');
 }
 
 const t = (n: number | null): string => (n === null ? '-' : took(n));

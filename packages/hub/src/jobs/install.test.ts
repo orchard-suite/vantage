@@ -99,7 +99,7 @@ describe('job installs', () => {
     expect(await slugs()).toEqual(['shop-floor:author']);
     expect((await one(there.id)).status).toBe(401);
     // Once its maker is no longer an admin, the token signs in no more.
-    await t.ctx.db.query('update users set is_admin = false where id = $1', [ada.principal.userId]);
+    await t.ctx.db.query('update users set system_role = null where id = $1', [ada.principal.userId]);
     expect((await t.json('/api/v1/workspaces', { headers: agent })).status).toBe(401);
   });
 });

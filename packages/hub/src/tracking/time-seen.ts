@@ -2,7 +2,7 @@
  * A person's hours are about them (VAN-3094, VAN-3095): an item's history,
  * the change feed, a run's events, and a program's changes show a time
  * event only to whoever may read numbers about its person: the person,
- * their manager, org admins, org readers, and holders of an analytics
+ * their manager, Platform admins, org readers, and holders of an analytics
  * grant on the item's workspace or a scope that owns it.
  */
 import type { Db } from '../db/db.ts';

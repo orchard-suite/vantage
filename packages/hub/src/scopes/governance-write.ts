@@ -23,6 +23,7 @@ import { listScopes, withGovernance, type Scope } from './repo.ts';
 import { scopeSetting } from './setting.ts';
 import { checkGovernance } from './text.ts';
 import { appendGovernance, changeText, fold, governanceEvents, moving, undoOf, type GovernanceChange, type GovernanceEvent } from './governance.ts';
+import { can, overrides } from '../roles.ts';
 
 /** The lines that come into and leave one scope's standard. */
 export interface Move {
@@ -48,14 +49,14 @@ class DryRun extends Error {
   }
 }
 
-/** Whether the principal may change governance at a scope: an admin, or the steward of it or a scope above it. */
+/** Whether the principal may change governance at a scope: whoever acts in the Organization room, or the steward of it or a scope above it. */
 export async function mayGovern(ctx: Pick<AppContext, 'db'>, p: Principal, tree: readonly Scope[], scope: string): Promise<boolean> {
-  return p.admin || (!p.viewAs && (await leadsScope(ctx, p, tree, scope)));
+  return can(p, 'organization', 'act') || (!p.viewAs && (await leadsScope(ctx, p, tree, scope)));
 }
 
 /** Whether the person is the steward of the scope or of one above it: what they lead, read even through an admin's View as, which changes nothing. */
 async function leadsScope(ctx: Pick<AppContext, 'db'>, p: Principal, tree: readonly Scope[], scope: string): Promise<boolean> {
-  if (p.admin) return true;
+  if (overrides(p)) return true;
   const byId = new Map(tree.map((s) => [s.id, s]));
   const seen = new Set<string>();
   for (let at = byId.get(scope); at && !seen.has(at.id); at = at.parent !== undefined ? byId.get(at.parent) : undefined) {
@@ -67,7 +68,7 @@ async function leadsScope(ctx: Pick<AppContext, 'db'>, p: Principal, tree: reado
 
 /** A home binding is an admin's, on a scope of a kind that gets a home, to a workspace that scope owns (VAN-3093). */
 async function checkHome(ctx: AppContext, p: Principal, chart: readonly Scope[], scope: string, slug: string | null): Promise<void> {
-  if (!p.admin) throw forbidden('only an admin binds a home workspace');
+  if (!can(p, 'organization', 'act')) throw forbidden('only whoever acts in the Organization room binds a home workspace');
   if (slug === null) return;
   const s = chart.find((x) => x.id === scope)!;
   const kinds = (await scopeSetting(ctx.db, p.orgId)).homes ?? [];
@@ -204,6 +205,6 @@ export async function governanceView(ctx: AppContext, p: Principal): Promise<Gov
   const scopes = await listScopes(ctx.db, p.orgId, setting.source);
   const leads: string[] = [];
   for (const s of scopes) if (await leadsScope(ctx, p, scopes, s.id)) leads.push(s.id);
-  if (!p.admin && p.reader !== true && !leads.length) throw forbidden('governance opens to admins, org readers, and the stewards of the tree');
-  return { scopes, history: history(await governanceEvents(ctx.db, p.orgId)), governs: p.viewAs ? [] : leads, leads, homeKinds: setting.homes ?? [], admin: p.admin && !p.viewAs };
+  if (!can(p, 'organization', 'read') && p.reader !== true && !leads.length) throw forbidden('governance opens to the system roles, org readers, and the stewards of the tree');
+  return { scopes, history: history(await governanceEvents(ctx.db, p.orgId)), governs: p.viewAs ? [] : leads, leads, homeKinds: setting.homes ?? [], admin: can(p, 'organization', 'act') };
 }

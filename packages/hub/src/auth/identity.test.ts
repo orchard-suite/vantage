@@ -16,9 +16,9 @@ describe.if(Boolean(url))('a sign-in on a real Postgres', () => {
     // Ada's first page and its reads arrive together, beside Bob's.
     const made = await Promise.all([...Array.from({ length: 8 }, () => signIn('ada')), ...Array.from({ length: 4 }, () => signIn('bob'))]);
     expect(new Set(made.map((m) => m.user.id)).size).toBe(2);
-    const rows = await db.query<{ subject: string; is_admin: boolean }>('select subject, is_admin from users where org_id = $1 order by subject', [DEFAULT_ORG]);
+    const rows = await db.query<{ subject: string; system_role: string | null }>('select subject, system_role from users where org_id = $1 order by subject', [DEFAULT_ORG]);
     expect(rows.map((r) => r.subject)).toEqual(['ada', 'bob']);
-    expect(rows.filter((r) => r.is_admin).length).toBe(1);
+    expect(rows.filter((r) => r.system_role === 'platform').length).toBe(1);
     const spaces = await db.query<{ n: number }>("select count(*)::int as n from workspaces where org_id = $1 and kind = 'personal'", [DEFAULT_ORG]);
     expect(spaces[0]?.n).toBe(2);
     await db.close();

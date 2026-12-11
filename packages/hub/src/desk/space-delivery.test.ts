@@ -17,7 +17,7 @@ const WORK = 'title: Floor work\nkind: { prefix: FW, name: Floor work, base: wor
 async function world() {
   const s = await seeded();
   const { t, ada, bob, cy, wsId } = s;
-  // cy owns the workspace; ada is an org admin; bob is an author there and neither.
+  // cy owns the workspace; ada is a Platform admin; bob is an author there and neither.
   await t.ctx.db.query('update workspaces set owner_user_id = $1 where id = $2', [cy.principal.userId, wsId]);
   const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
   expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);

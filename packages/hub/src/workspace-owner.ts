@@ -1,5 +1,5 @@
 /**
- * A team workspace's owner, handed to another person. The owner and org
+ * A team workspace's owner, handed to another person. The owner and Platform
  * admins set its rules (isWorkspaceOwner), so the owner is always someone
  * who can use them: a person who has signed in here and is not disabled.
  * An address nobody holds yet is refused, never held as a promise like a
@@ -35,17 +35,17 @@ async function emailOf(db: Db, userId: string | null): Promise<string | null> {
   return rows[0]?.email ?? null;
 }
 
-/** Makes `address` the owner of a team workspace: its owner or an org admin only. */
+/** Makes `address` the owner of a team workspace: its owner or a Platform admin only. */
 export async function transferOwner(ctx: AppContext, p: Principal, by: string, slug: string, address: string): Promise<OwnerChange> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
-  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins hand a workspace to a new owner');
+  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins hand a workspace to a new owner');
   if (ws.kind === 'personal') throw badRequest('a personal space stays with its person; make a team workspace to hand one over');
   alone(ws);
   const owner = normalAddress(address);
   if (!owner) throw badRequest(`${address} is not an email address`);
   const holder = (await holdersOf(ctx.db, p.orgId, [owner])).get(owner);
   if (!holder || holder.pending) throw badRequest(`${owner} has not signed in here yet. Invite them as a member, and hand the workspace over once they have signed in`);
-  if (holder.disabled) throw badRequest(`${owner} is disabled here; an org admin turns them back on before they can own a workspace`);
+  if (holder.disabled) throw badRequest(`${owner} is disabled here; a Platform admin turns them back on before they can own a workspace`);
   const from = await emailOf(ctx.db, ws.owner_user_id);
   if (holder.userId === ws.owner_user_id) return { slug: ws.slug, owner, from, changed: false };
   await ctx.db.transaction(async (tx) => {

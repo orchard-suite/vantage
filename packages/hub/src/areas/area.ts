@@ -1,6 +1,6 @@
 /**
- * A person's restricted area (VAN-2023, VAN-2025): a hidden workspace an
- * org admin turns on for one person, a part of their personal space. Its
+ * A person's restricted area (VAN-2023, VAN-2025): a hidden workspace a
+ * Platform admin turns on for one person, a part of their personal space. Its
  * kind is `area`: never a team space, under no scope. It sits at
  * the restricted level, so estate reach never opens it (`authz.ts`). It
  * takes no grants, and nothing in it leaves the hub: no guest link, no

@@ -98,7 +98,7 @@ describe('a profile kept in the hub', () => {
 
   test('a field the estate does not name is refused, only an admin names the fields, and a scope address is read-only', async () => {
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '      description: Payments moves money in and out.', new: '      description: Payments moves money in and out.\n      north_star: Paid on time.' }] })).text).toContain('scope payments states profile field north_star, which the estate does not name');
-    expect((await author.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '  - mission', new: '  - mission\n  - north_star' }] })).text).toContain('only an admin changes the profile fields a scope carries');
+    expect((await author.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '  - mission', new: '  - mission\n  - north_star' }] })).text).toContain('only whoever acts in the Organization room changes the profile fields a scope carries');
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'scopes/checkout', text: '---\nscope: checkout\n---\n' }] })).text).toContain('scopes/checkout is read-only');
   });
 

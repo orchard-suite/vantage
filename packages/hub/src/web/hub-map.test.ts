@@ -10,12 +10,14 @@ describe('the Control room (VAN-5048)', () => {
   let admin: Awaited<ReturnType<TestApp['bearer']>>;
   let reader: Awaited<ReturnType<TestApp['bearer']>>;
   let plain: Awaited<ReturnType<TestApp['bearer']>>;
+  let orgReader: Awaited<ReturnType<TestApp['bearer']>>;
   let slug: string;
 
   beforeAll(async () => {
     t = await testApp();
     admin = await t.bearer('admin', { admin: true });
-    reader = await t.bearer('reader', { reader: true });
+    reader = await t.bearer('reader', { system: 'reader' });
+    orgReader = await t.bearer('org-reader', { reader: true });
     plain = await t.bearer('plain');
     const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: admin.headers, body: JSON.stringify({ name: 'Harbor' }) });
     slug = (made.body as { slug: string }).slug;
@@ -37,7 +39,6 @@ describe('the Control room (VAN-5048)', () => {
     const archived = m.changes.find((c) => c.what === 'archived');
     expect(archived?.target).toBe('Harbor');
     expect(archived?.undo).toEqual({ label: 'Restore it', method: 'POST', url: `/api/v1/admin/workspaces/${slug}/restore`, puts: 'Harbor comes back as it was: its members, grants, and settings, with any purge called off.' });
-    expect(m.acts).toBe(true);
   });
 
   test('the headline names what is wrong with links to boxes, and Needs an admin lists it worst first', () => {
@@ -60,10 +61,12 @@ describe('the Control room (VAN-5048)', () => {
     expect(said.needs[0]?.act?.href).toBe('/admin/connectors');
   });
 
-  test('an org reader reads the map with no rooms and no acts; anyone else is refused; the old Overview sends here', async () => {
+  test('a System reader reads the map with every room and no undo; anyone else is refused; the old Overview sends here', async () => {
     const m = (await pageModel(t, '/hub', reader.headers, 'hub')).view;
-    expect([m.acts, m.boxes.every((b) => b.rooms.length === 0), m.needs.every((n) => !n.act), m.changes.every((c) => !c.undo)]).toEqual([false, true, true, true]);
+    const full = (await pageModel(t, '/hub', admin.headers, 'hub')).view;
+    expect([m.boxes.map((b) => b.rooms.length), m.changes.every((c) => !c.undo)]).toEqual([full.boxes.map((b) => b.rooms.length), true]);
     expect((await t.app.request('/hub', { headers: plain.headers })).status).toBe(403);
+    expect((await t.app.request('/hub', { headers: orgReader.headers })).status).toBe(403);
     const old = await t.app.request('/admin', { headers: admin.headers });
     expect([old.status, old.headers.get('location')]).toEqual([301, '/hub']);
     const search = await t.app.request('/admin?q=harbor', { headers: admin.headers });
@@ -78,7 +81,7 @@ describe('the Control room (VAN-5048)', () => {
     const changes = await root.call('vantage_read', { addresses: ['hub#changed-by-people'] });
     expect(changes).toContain(`POST /api/v1/admin/workspaces/${slug}/restore`);
     expect(await (await agent(t, reader.headers)).call('vantage_read', { addresses: ['hub#what-comes-in'] })).toContain('Connectors:');
-    expect((await (await agent(t, plain.headers)).attempt('vantage_read', { addresses: ['hub'] })).text).toContain('for admins and org readers');
+    expect((await (await agent(t, plain.headers)).attempt('vantage_read', { addresses: ['hub'] })).text).toContain('for System readers, System admins, and Platform admins');
   });
 });
 
@@ -93,7 +96,7 @@ function fakeFacts(): Parameters<typeof hubMapModel>[0] {
     connectors: { total: 0, byKind: {}, failed: [], waiting: 0 },
     publications: { total: 0, failed: 0, waiting: 0 },
     agents: 1,
-    people: { total: 2, pending: 0 },
+    people: { total: 2, pending: 0, stranded: 0 },
     tokens: { total: 1, forever: 0, idle: 0 },
     jobs: { installs: 0, failed: 0 },
     notices: 0,

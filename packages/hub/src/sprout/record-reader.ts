@@ -12,6 +12,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, notFound } from '../http.ts';
 import type { EventBody } from './contract.ts';
 import { recordsSettings } from './records.ts';
+import { overrides } from '../roles.ts';
 
 export const WHY_MAX = 300;
 
@@ -112,7 +113,7 @@ export async function readRecord(db: Db, p: Principal, id: string, said: string 
 
 /** The log of looks, newest first: a reader's, or an admin's to see who looked. */
 export async function looks(db: Db, p: Principal, limit = 200): Promise<Look[]> {
-  if (!p.admin && !(await isReader(db, p))) throw new HttpError(403, 'only an admin or a compliance reader reads the log of looks');
+  if (!overrides(p) && !(await isReader(db, p))) throw new HttpError(403, 'only an admin or a compliance reader reads the log of looks');
   const rows = await db.query<{ at: Date; reader: string; conversation_id: string | null; query: string | null; why: string }>(
     'select l.created_at as at, coalesce(u.email, u.display_name, u.subject) as reader, l.conversation_id, l.query, l.why from sprout_record_looks l join users u on u.id = l.reader_id where l.org_id = $1 order by l.created_at desc limit $2',
     [p.orgId, limit],

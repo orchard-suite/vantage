@@ -28,7 +28,7 @@ const EntryInput = z
 export function timeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/time/sheets/:period', summary: "A timesheet as text (VAN-3095), the caller's by default: period is a day for the week (Sunday to Saturday) that holds it, or YYYY-MM for a month; person reads another person's, for an org admin", tag: 'time', params: ['period'], query: ['person'], auth: 'user', responses: { '200': '{ address, version, text }', '403': "another person's hours, read by someone who may not" } });
+  reg.add({ method: 'get', path: '/time/sheets/:period', summary: "A timesheet as text (VAN-3095), the caller's by default: period is a day for the week (Sunday to Saturday) that holds it, or YYYY-MM for a month; person reads another person's, for a Platform admin", tag: 'time', params: ['period'], query: ['person'], auth: 'user', responses: { '200': '{ address, version, text }', '403': "another person's hours, read by someone who may not" } });
   app.get('/time/sheets/:period', async (c) => {
     const t = await timesheetThing(ctx, principal(c), c.req.param('period'), c.req.query('person') || undefined);
     return c.json({ address: t.address, version: t.version, text: t.text });

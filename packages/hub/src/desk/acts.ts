@@ -25,6 +25,7 @@ import { passageBack, type PassageBack } from '../journal/passage.ts';
 import { undoRun } from '../tracking/undo.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { runHref } from '../floor/words.ts';
+import { overrides } from '../roles.ts';
 
 export type ActKind = 'made' | 'moved' | 'ticked';
 
@@ -174,16 +175,16 @@ type FireRow = { run: string; template: string; at: Date; held: string | null; r
 
 /**
  * The fires whose runs the reader sees ($1 the organization, $2 the
- * reader, $3 whether they are an org admin): their own job's, and a
- * workspace job's when they are an admin of its workspace, its owner or an
- * org admin (VAN-5040 point 8). A personal job's run, fenced or not, is
+ * reader, $3 whether they are a Platform admin): their own job's, and a
+ * workspace job's when they are an admin of its workspace, its owner or a
+ * Platform admin (VAN-5040 point 8). A personal job's run, fenced or not, is
  * its person's alone.
  */
 const FIRES = `select f.run, i.template, f.at, f.held, f.refused, f.report, case when f.person is null then w.name end as space, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = f.person and h.kind = 'personal' and a.disabled_at is null limit 1) as area
       from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
       where f.org_id = $1 and (f.person = $2 or (f.person is null and i.mode = 'workspace' and w.disabled_at is null and ($3::boolean or w.owner_user_id = $2)))`;
 
-const firesFor = (p: Principal): [string, string, boolean] => [p.orgId, p.userId, p.admin];
+const firesFor = (p: Principal): [string, string, boolean] => [p.orgId, p.userId, overrides(p)];
 
 /** The runs of these fires as the Desk lists them: how each stands, what it made, and its page once the run reached the hub. */
 async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[]): Promise<DeskRun[]> {

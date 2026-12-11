@@ -7,7 +7,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
-import type { Principal } from '../auth/principal.ts';
+import type { Principal, SystemRole } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { reachOf } from '../tracking/access.ts';
 import { compileQuery } from '../tracking/query-compile.ts';
@@ -30,10 +30,10 @@ async function queriesFor(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>): Pro
 
 /** The steward who added a query, as a principal: what they see bounds what it shares. */
 async function asAdder(db: Db, m: QueryMember): Promise<Principal | undefined> {
-  const u = await maybe<{ subject: string; is_admin: boolean }>(db, 'select subject, is_admin from users where id = $1 and disabled_at is null', [m.added_by]);
+  const u = await maybe<{ subject: string; system_role: SystemRole | null }>(db, 'select subject, system_role from users where id = $1 and disabled_at is null', [m.added_by]);
   if (!u) return undefined;
   const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [m.added_by])).map((t) => t.team_id);
-  return { userId: m.added_by, orgId: m.org_id, subject: u.subject, admin: u.is_admin, teamIds, surface: 'system', via: 'none' };
+  return { userId: m.added_by, orgId: m.org_id, subject: u.subject, ...(u.system_role ? { system: u.system_role } : {}), teamIds, surface: 'system', via: 'none' };
 }
 
 const sensitive = async (db: Db, workspaceId: string): Promise<boolean> => (await db.query("select 1 as x from sensitive_marks where target_kind = 'workspace' and target_id = $1 limit 1", [workspaceId])).length > 0;

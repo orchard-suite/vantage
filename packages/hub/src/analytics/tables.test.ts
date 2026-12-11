@@ -66,7 +66,7 @@ describe('analytics tables', () => {
     const shipped = async (h: Record<string, string>): Promise<number> => ((await read(h, 'vantage_shipped_weekly')).body['rows'] as unknown[][]).reduce((n, r) => n + Number(r[2]), 0);
     expect(await shipped(await token(boss, 'estate'))).toBe(3);
     expect(await shipped(await token(boss))).toBe(0);
-    // Only an org admin or an org reader makes one, and only as a viewer.
+    // Only a Platform admin or an org reader makes one, and only as a viewer.
     const refused = async (who: typeof ada, role: string) => (await t.json('/api/v1/tokens', { method: 'POST', headers: who.headers, body: JSON.stringify({ name: 'x', kind: 'automation', workspace: 'estate', role }) })).status;
     expect(await refused(ada, 'viewer')).toBe(403);
     expect(await refused(boss, 'author')).toBe(403);

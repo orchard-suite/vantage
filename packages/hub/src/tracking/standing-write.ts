@@ -20,6 +20,7 @@ import { actsFor } from '../standards/steward.ts';
 import { checkScope } from './owner.ts';
 import { kindById, kindNamed } from './kinds.ts';
 import { appendStanding, DELEGATIONS, POLICY_ACTS, QUIET_DAYS, standingByNumber, standingById, type Over, type PolicyAct, type Standing } from './standing.ts';
+import { overrides } from '../roles.ts';
 
 export interface GrantInput {
   /** The agent: its id, or the name of one of the grantor's own agents. */
@@ -46,7 +47,7 @@ function people(p: Principal, what: string): void {
 
 /** Whether the caller answers for what a delegation covers: the scope's steward, or a person who writes the kind's workspace, or an admin. */
 async function answersFor(ctx: AppContext, p: Principal, over: Over): Promise<boolean> {
-  if (p.admin) return true;
+  if (overrides(p)) return true;
   if ('scope' in over) return actsFor(ctx.db, p, (await maybe<{ steward: string | null }>(ctx.db, 'select steward from scopes where org_id = $1 and id = $2', [p.orgId, over.scope]))?.steward ?? undefined);
   const kind = await kindById(ctx.db, over.kindId);
   return !!kind && (await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === kind.workspace_id && w.role === 'author');

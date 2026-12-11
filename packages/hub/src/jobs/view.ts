@@ -15,6 +15,7 @@ import { jobRunner } from './runner.ts';
 import { belongs } from './belongs.ts';
 import { windowStart, type InstallBudget } from './budget.ts';
 import { hubCounts, jobRuns, metersOf, spentSince, type HubCounts, type InstallMeter } from './meter.ts';
+import { can } from '../roles.ts';
 
 /** User ids to addresses, for every id these installs name. */
 export async function addressesOf(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -88,7 +89,7 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
 /** The installs a caller sees: every one for an admin, else those in workspaces they open and those that name them. */
 export async function visibleInstalls(ctx: AppContext, p: Principal, workspaceId?: string): Promise<Install[]> {
   const all = await liveInstalls(ctx.db, p.orgId, workspaceId);
-  if (p.admin) return all;
+  if (can(p, 'jobs', 'read')) return all;
   const opens = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   return all.filter((i) => opens.has(i.workspaceId) || i.people.some((x) => x.user === p.userId));
 }
@@ -97,7 +98,7 @@ export async function visibleInstalls(ctx: AppContext, p: Principal, workspaceId
 export async function visibleInstall(ctx: AppContext, p: Principal, id: string): Promise<Install> {
   const i = await installById(ctx.db, p.orgId, id);
   if (!i || i.removedAt) throw notFound(`install ${id}`);
-  if (p.admin || i.people.some((x) => x.user === p.userId)) return i;
+  if (can(p, 'jobs', 'read') || i.people.some((x) => x.user === p.userId)) return i;
   if ((await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === i.workspaceId)) return i;
   throw notFound(`install ${id}`);
 }
@@ -118,11 +119,11 @@ export interface ReadBack {
   readonly guidance: string;
 }
 
-/** Whether the caller is the runtime's own agent, made by an org admin: the one reader beside admins and the workspace's people. */
+/** Whether the caller is the runtime's own agent, made by a Platform admin: the one reader beside admins and the workspace's people. */
 export async function isRunner(ctx: AppContext, p: Principal): Promise<boolean> {
   const runner = jobRunner(ctx.config);
   if (!runner || !p.agent || p.token?.kind !== 'automation') return false;
-  const r = await ctx.db.query<{ ok: boolean }>('select (a.name = $2 and u.is_admin) as ok from agents a join users u on u.id = $3 where a.id = $1', [p.agent.id, runner.reader, p.userId]);
+  const r = await ctx.db.query<{ ok: boolean }>("select (a.name = $2 and u.system_role = 'platform') as ok from agents a join users u on u.id = $3 where a.id = $1", [p.agent.id, runner.reader, p.userId]);
   return r[0]?.ok === true;
 }
 

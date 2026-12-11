@@ -14,6 +14,7 @@ import { badRequest } from '../http.ts';
 import { POLICY_ACTS, standingsFor, standingState, type Standing } from '../tracking/standing.ts';
 import { changeStanding, grantStanding, revokeStanding } from '../tracking/standing-write.ts';
 import { readStanding, standingActs } from '../tracking/standing-text.ts';
+import { can } from '../roles.ts';
 
 const GrantBody = z
   .object({
@@ -51,7 +52,7 @@ export function delegationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hu
   reg.add({ method: 'get', path: '/delegations', summary: 'Standing delegations the caller granted or their agents hold (every one for an admin), newest first', tag: 'delegations', query: ['limit'] });
   app.get('/delegations', async (c) => {
     const p = principal(c);
-    const { rows, total } = await standingsFor(ctx.db, p.orgId, p.userId, p.admin, Number(c.req.query('limit') ?? 50));
+    const { rows, total } = await standingsFor(ctx.db, p.orgId, p.userId, can(p, 'people', 'read'), Number(c.req.query('limit') ?? 50));
     return c.json({ delegations: rows.map(json), total });
   });
 

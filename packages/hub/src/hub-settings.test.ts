@@ -54,12 +54,10 @@ describe('Hub settings', () => {
     expect(await gates()).toEqual([]);
   });
 
-  test("Sprout's caps say who they reach, and fewer versions say what the next cleanup lets go", async () => {
-    await t.ctx.db.query("insert into sprout_turns (id, org_id, user_id, model, outcome, cost_usd) values ('turn-1', $1, $2, 'claude-test', 'done', 3), ('turn-2', $1, $2, 'claude-test', 'done', 0.4)", [ada.principal.orgId, bob.principal.userId]);
-    const dry = await put(ada, { settings: { ...base, keeping: { ...base.keeping, versions: 1 }, sprout: { ...base.sprout, turn_usd: 1 } }, dry: true });
+  test('fewer versions say what the next cleanup lets go', async () => {
+    const dry = await put(ada, { settings: { ...base, keeping: { ...base.keeping, versions: 1 } }, dry: true });
     const lines = (dry.body['touches'] as { what: string; line: string }[]).map((x) => `${x.what}: ${x.line}`);
-    expect(lines[0]).toStartWith('Versions: ');
-    expect(lines.slice(1)).toEqual(['Sprout: 1 person used Sprout this month; every turn they start follows the new caps.', 'Sprout: 1 turn this month cost more than $1.00; at the new cap each would have stopped there.']);
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['Versions']);
   });
 
   test('an admin agent reads and writes hub/settings, and anyone else is refused', async () => {
@@ -68,7 +66,7 @@ describe('Hub settings', () => {
     expect(await root.call('vantage_patch', { edits: [{ address: 'hub/settings', old: `versions: ${base.keeping.versions}`, new: 'versions: 12' }] })).toContain('keeping.versions changed');
     expect((await hubPolicy(t.ctx, ada.principal.orgId)).RETENTION_VERSIONS).toBe(12);
     expect((await root.attempt('vantage_write', { writes: [{ address: 'hub/settings', text: 'approvals: {}\n' }] })).text).toContain('hub/settings');
-    expect((await (await agent(t, bob.headers)).attempt('vantage_read', { addresses: ['hub/settings'] })).text).toContain('for admins');
+    expect((await (await agent(t, bob.headers)).attempt('vantage_read', { addresses: ['hub/settings'] })).text).toContain('for whoever reads the Hub settings room');
     await put(ada, { settings: base });
   });
 

@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import type { Principal, SystemRole } from '../auth/principal.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
@@ -17,6 +17,7 @@ import { installInto, removeInstall, SettingsSchema, templateOf, triggerOf, type
 import { isFit, workspaceFits, type Fit } from './fit.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
 import { treeOf } from '../steering/rules.ts';
+import { can } from '../roles.ts';
 
 export const RuleSchema = SettingsSchema.extend({ template: z.string().min(1), fit: z.string().min(1).max(120) }).strict();
 export type RuleInput = z.output<typeof RuleSchema>;
@@ -47,12 +48,12 @@ export async function liveRules(db: AppContext['db'], orgId: string): Promise<Ru
   return (await db.query<RuleRow>('select * from job_rules where org_id = $1 and removed_at is null order by made_at', [orgId])).map(fromRow);
 }
 
-/** The admin who made a rule, as the one its later installs act as: the history names who decided. */
+/** The Platform admin who made a rule, as the one its later installs act as: the history names who decided. */
 async function maker(db: AppContext['db'], orgId: string, userId: string): Promise<Principal | undefined> {
-  const u = await maybe<{ subject: string; is_admin: boolean }>(db, 'select subject, is_admin from users where id = $1 and org_id = $2 and disabled_at is null', [userId, orgId]);
-  if (!u?.is_admin) return undefined;
+  const u = await maybe<{ subject: string; system_role: SystemRole | null }>(db, 'select subject, system_role from users where id = $1 and org_id = $2 and disabled_at is null', [userId, orgId]);
+  if (u?.system_role !== 'platform') return undefined;
   const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [userId])).map((t) => t.team_id);
-  return { userId, orgId, subject: u.subject, admin: true, teamIds, surface: 'system', via: 'none' };
+  return { userId, orgId, subject: u.subject, system: 'platform', teamIds, surface: 'system', via: 'none' };
 }
 
 /** What one rule did in one workspace: installed, already there, or why it could not. */
@@ -76,7 +77,7 @@ async function applyTo(ctx: AppContext, p: Principal, rule: Rule, template: JobT
 
 /** Makes a rule and installs its template into every live workspace of its kind (admin). */
 export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput): Promise<{ rule: Rule; applied: Applied[] }> {
-  if (!p.admin) throw forbidden('only an org admin installs a job into every workspace of a kind (VAN-3112)');
+  if (!can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room installs a job into every workspace of a kind (VAN-3112)');
   if (!isFit(input.fit)) throw badRequest('fit is personal, team, program, program:<key>, scope:<key>, or workspace:<slug>');
   const fit = input.fit.toLowerCase() as Fit;
   const template = await templateOf(ctx, p, input.template);
@@ -103,7 +104,7 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
 
 /** Takes a rule away (admin), and with it the installs it made. */
 export async function removeRule(ctx: AppContext, p: Principal, id: string): Promise<{ removed: number }> {
-  if (!p.admin) throw forbidden('only an org admin removes a job from every workspace of a kind');
+  if (!can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room removes a job from every workspace of a kind');
   const r = await ctx.db.query<{ id: string }>('update job_rules set removed_at = now(), removed_by = $3 where org_id = $1 and id = $2 and removed_at is null returning id', [p.orgId, id, p.userId]);
   if (!r.length) throw notFound(`rule ${id}`);
   const made = await ctx.db.query<{ id: string }>('select id from job_installs where org_id = $1 and rule = $2 and removed_at is null', [p.orgId, id]);

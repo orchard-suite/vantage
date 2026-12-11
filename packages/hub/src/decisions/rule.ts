@@ -26,6 +26,7 @@ import { inService } from '../in-service.ts';
 import { approvalCount, approvedBy, headRevision } from './approvals.ts';
 import { authorityOf, layerWords, mustRule, ownerOf, RULED, WAITING_SQL, waits, type Authority, type Ruled } from './authority.ts';
 import { isStale } from './revision.ts';
+import { overrides } from '../roles.ts';
 
 export { waits } from './authority.ts';
 
@@ -163,13 +164,13 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   const accept = 'accept' in ruling;
   const authority = (await authorityOf(ctx.db, p.orgId, [row])).get(row.id)!;
   // An admin may act for the person it waits on at any layer, on purpose and on the record (VAN-3073); never through an agent.
-  const forOwner = !authority.rulers.includes(p.userId) && p.admin && !isAgent(p) && ruling.forOwner === true;
+  const forOwner = !authority.rulers.includes(p.userId) && overrides(p) && !isAgent(p) && ruling.forOwner === true;
   const owner = ownerOf(row);
   if (!forOwner) {
     try {
       await mustRule(ctx.db, p, row, at, accept ? 'accept' : 'decline', 'rule');
     } catch (err) {
-      if (p.admin && !isAgent(p) && err instanceof HttpError && err.status === 403) throw forbidden(`${err.message}; as an admin you may rule for them with forOwner: true, and the history says so`);
+      if (overrides(p) && !isAgent(p) && err instanceof HttpError && err.status === 403) throw forbidden(`${err.message}; as an admin you may rule for them with forOwner: true, and the history says so`);
       throw err;
     }
   }

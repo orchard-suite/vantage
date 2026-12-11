@@ -11,6 +11,7 @@ import { audit } from '../audit.ts';
 import { badRequest, forbidden, notFound, unauthorized } from '../http.ts';
 import { safeReturn } from '../auth/oidc.ts';
 import { clearViewAs, mayViewAs, sealViewAs, viewAsCookie, viewedPrincipal, VIEW_AS_EXIT_PATH, VIEW_AS_PATH } from '../auth/view-as.ts';
+import { overrides } from '../roles.ts';
 
 /** What a form or a JSON body sent, as text fields. */
 async function fields(c: Context<HubEnv>): Promise<Record<string, string>> {
@@ -37,15 +38,15 @@ export function viewAsRoutes(ctx: AppContext): Hono<HubEnv> {
     const log = ctx.log.child({ requestId: c.get('requestId') });
     const f = await fields(c);
     if (!mayViewAs(real)) {
-      log.warn('view_as.refused', { userId: real.userId, viewing: f['person'] ?? null, reason: 'not an org admin signed in through the browser' });
-      throw forbidden('only an org admin, signed in as themselves, may view the hub as someone else');
+      log.warn('view_as.refused', { userId: real.userId, viewing: f['person'] ?? null, reason: 'not a Platform admin signed in through the browser' });
+      throw forbidden('only a Platform admin, signed in as themselves, may view the hub as someone else');
     }
     const person = f['person'];
     if (!person) throw badRequest('name the person to view as');
     if (person === real.userId) throw badRequest('that is you: pick someone else to view as');
     const viewed = await viewedPrincipal(ctx.db, real, person);
     if (!viewed) throw notFound('person');
-    await audit(ctx.db, log, { orgId: real.orgId, who: real.userId, what: 'view_as.start', surface: 'browser', target: `user:${viewed.userId}`, details: { admin: viewed.admin, reader: viewed.reader === true, teams: viewed.teamIds.length } });
+    await audit(ctx.db, log, { orgId: real.orgId, who: real.userId, what: 'view_as.start', surface: 'browser', target: `user:${viewed.userId}`, details: { admin: overrides(viewed), reader: viewed.reader === true, teams: viewed.teamIds.length } });
     const headers = new Headers({ location: back(c, ctx.config.PUBLIC_URL, f['back'], '/') });
     headers.append('set-cookie', viewAsCookie(await sealViewAs(ctx.config.SESSION_SECRET, real.userId, viewed.userId), secure));
     return new Response(null, { status: 303, headers });

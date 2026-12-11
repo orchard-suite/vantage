@@ -72,6 +72,6 @@ export function utilizationText(a: TimeAnswer): string {
 
 /** `utilization/<zoom>` with its part. */
 export async function utilizationThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
-  if (!id) throw badRequest('utilization/<scope> reads hours over capacity; name a scope id, a workspace slug, ~ for your workspaces, or estate (org admins and org readers)');
+  if (!id) throw badRequest('utilization/<scope> reads hours over capacity; name a scope id, a workspace slug, ~ for your workspaces, or estate (Platform admins and org readers)');
   return utilizationText(await utilizationOf(ctx, p, await zoomOf(ctx, p, id), windowOf(part)));
 }

@@ -23,6 +23,7 @@ import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { channelName } from '../db/db.ts';
 import { stoppedOn } from './news.ts';
 import { keyed } from '../models/event-keys.ts';
+import { overrides } from '../roles.ts';
 
 /** The longest steer a person sends: one line or two. */
 export const STEER_MAX = 1_000;
@@ -78,7 +79,7 @@ export async function resumeRun(ctx: AppContext, p: Principal, id: string): Prom
   if (run.gone) throw badRequest(`run ${id} no longer beats, so nothing is there to resume; its agent's next session takes the work from its queue`);
   const items = await stoppedOn(ctx.db, p.orgId, id, run.resumed_at);
   if (!items.length) throw badRequest(`nobody stopped run ${id} on an item that is still free, so there is nothing to resume`);
-  if (run.user_id !== p.userId && !p.admin) for (const key of items) requireAuthor(await findItem(ctx, p, key));
+  if (run.user_id !== p.userId && !overrides(p)) for (const key of items) requireAuthor(await findItem(ctx, p, key));
   await ctx.db.query('update runs set resumed_at = now(), resumed_by = $3 where org_id = $1 and id = $2', [p.orgId, id, p.userId]);
   await tell(ctx, run.user_id);
   ctx.log.info('run.resume', { run: id, items: items.length });

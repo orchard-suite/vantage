@@ -6,7 +6,7 @@ import { MIGRATIONS_DIR } from '../db/migrate.ts';
 import { testApp } from '../testing.ts';
 import { actorOf } from './write.ts';
 
-const signIn: Principal = { userId: 'u1', orgId: 'o1', subject: 'ada', admin: false, teamIds: [], surface: 'browser', via: 'session' };
+const signIn: Principal = { userId: 'u1', orgId: 'o1', subject: 'ada', teamIds: [], surface: 'browser', via: 'session' };
 const key: Principal = { ...signIn, surface: 'api', via: 'token', token: { id: 'tok1', kind: 'personal', scope: {} } };
 
 describe('who acted is what the credential proves (VAN-3102)', () => {

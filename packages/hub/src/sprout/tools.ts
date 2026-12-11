@@ -22,6 +22,7 @@ import { conversationSkills } from './skills/session.ts';
 import { sproutSettings } from './settings.ts';
 import { webDoor, webRoute } from './web.ts';
 import { countAct } from './measures.ts';
+import { overrides } from '../roles.ts';
 
 /** The server Claude Code knows the hub's own tools by. */
 export const HUB_SERVER = 'vantage';
@@ -70,8 +71,8 @@ export async function conversationTools(ctx: AppContext, p: Principal, conversat
   const hub = sproutDoor(ctx, p, open ? open.hubWaits : waitsAlone(), hold);
   const gate = open?.tools.length ? gateServer(ctx, p, open, hold) : undefined;
   return {
-    // Sprout's own tools: only an org admin may store a secret, so only their conversation can ask for one.
-    servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}), [SPROUT_SERVER]: sproutServer(p.admin) },
+    // Sprout's own tools: only a Platform admin may store a secret, so only their conversation can ask for one.
+    servers: { [HUB_SERVER]: hub.server, ...(gate ? { [GATE_SERVER]: gate } : {}), [SPROUT_SERVER]: sproutServer(overrides(p)) },
     outside: outsideNote(live),
     skills: await conversationSkills(ctx, p, conversationId),
     // The web only where the estate turned it on and the model's route has Claude's web tools.

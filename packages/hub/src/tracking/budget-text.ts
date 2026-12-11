@@ -16,23 +16,24 @@ import { ROUTINES, routineByNumber } from './routine.ts';
 import { readableRoutine } from './routine-write.ts';
 import { outcomeLines, writeOutcomeLines } from '../money/budget-lines.ts';
 import { amountText, MEASURES, putBudget, reachedText, standings, subjectKey, type Budget, type BudgetSpan, type Measure, type Subject } from './budget.ts';
+import { overrides } from '../roles.ts';
 
 export const BUDGETS = 'budgets';
 
 /** The subjects the caller may read budgets on, and whether they may set each: their own agents, the routines they may read; an admin every one. */
 async function subjectsFor(ctx: AppContext, p: Principal): Promise<{ subject: Subject; label: string; sets: boolean }[]> {
-  const agents = await ctx.db.query<{ id: string; name: string; host: string | null; user_id: string }>(p.admin ? 'select id, name, host, user_id from agents where org_id = $1 and revoked_at is null' : 'select id, name, host, user_id from agents where org_id = $1 and user_id = $2 and revoked_at is null', p.admin ? [p.orgId] : [p.orgId, p.userId]);
+  const agents = await ctx.db.query<{ id: string; name: string; host: string | null; user_id: string }>(overrides(p) ? 'select id, name, host, user_id from agents where org_id = $1 and revoked_at is null' : 'select id, name, host, user_id from agents where org_id = $1 and user_id = $2 and revoked_at is null', overrides(p) ? [p.orgId] : [p.orgId, p.userId]);
   const routines = await ctx.db.query<{ id: string; number: number; granted_by: string }>(
-    `select r.id, r.number, d.granted_by from routines r join standing_delegations d on d.id = r.delegation_id where r.org_id = $1 and r.ended_at is null${p.admin ? '' : ' and (d.granted_by = $2 or d.agent_user = $2 or r.made_by = $2)'} order by r.number`,
-    p.admin ? [p.orgId] : [p.orgId, p.userId],
+    `select r.id, r.number, d.granted_by from routines r join standing_delegations d on d.id = r.delegation_id where r.org_id = $1 and r.ended_at is null${overrides(p) ? '' : ' and (d.granted_by = $2 or d.agent_user = $2 or r.made_by = $2)'} order by r.number`,
+    overrides(p) ? [p.orgId] : [p.orgId, p.userId],
   );
   // Limits on a person's agents together and the house's cap: an admin reads and sets every one; a person reads their own and the house's.
-  const people = await ctx.db.query<{ id: string; label: string }>(`select id, coalesce(lower(email), subject) as label from users where org_id = $1${p.admin ? '' : ' and id = $2'}`, p.admin ? [p.orgId] : [p.orgId, p.userId]);
+  const people = await ctx.db.query<{ id: string; label: string }>(`select id, coalesce(lower(email), subject) as label from users where org_id = $1${overrides(p) ? '' : ' and id = $2'}`, overrides(p) ? [p.orgId] : [p.orgId, p.userId]);
   return [
-    ...agents.map((a) => ({ subject: { agent: a.id } as Subject, label: `agent ${agentLabel(a)} (${a.id})`, sets: p.admin || a.user_id === p.userId })),
-    ...routines.map((r) => ({ subject: { routine: r.id } as Subject, label: `routine ${r.number}`, sets: p.admin || r.granted_by === p.userId })),
-    ...people.map((u) => ({ subject: { person: u.id } as Subject, label: `person ${u.label}`, sets: p.admin })),
-    { subject: { house: true } as Subject, label: 'house', sets: p.admin },
+    ...agents.map((a) => ({ subject: { agent: a.id } as Subject, label: `agent ${agentLabel(a)} (${a.id})`, sets: overrides(p) || a.user_id === p.userId })),
+    ...routines.map((r) => ({ subject: { routine: r.id } as Subject, label: `routine ${r.number}`, sets: overrides(p) || r.granted_by === p.userId })),
+    ...people.map((u) => ({ subject: { person: u.id } as Subject, label: `person ${u.label}`, sets: overrides(p) })),
+    { subject: { house: true } as Subject, label: 'house', sets: overrides(p) },
   ];
 }
 

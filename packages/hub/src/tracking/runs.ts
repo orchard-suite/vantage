@@ -6,7 +6,7 @@
  * tab both draw them, so a person and an agent read the same answer:
  * runs in a window of a day or a week, and one run whole. Runs read at
  * three zooms (VAN-3081): a scope or a workspace, every workspace the
- * caller may open (`~`), and the estate, for org admins and org readers.
+ * caller may open (`~`), and the estate, for Platform admins and org readers.
  * Each reads everyone's runs or only the caller's own (`mine`). Every
  * read holds only events on items the caller may see.
  */
@@ -86,7 +86,7 @@ export function besideOf(w: Pick<Window, 'span' | 'day' | 'mine'>): { earlier: s
 
 /** `runs/~`: every workspace the caller may open. */
 export const MY_WORKSPACES = '~';
-/** `runs/estate`: every workspace in the organization, for org admins and org readers (VAN-3081). */
+/** `runs/estate`: every workspace in the organization, for Platform admins and org readers (VAN-3081). */
 export const ESTATE = 'estate';
 
 /**
@@ -107,7 +107,7 @@ export const whereAddress = (w: Where): string => (w.kind === 'workspace' ? w.sl
 export async function whereOf(ctx: AppContext, p: Principal, text: string): Promise<Where> {
   if (text === MY_WORKSPACES) return { kind: 'mine', id: MY_WORKSPACES, name: 'your workspaces', workspaceIds: (await memberWorkspaces(ctx.db, p)).map((w) => w.id) };
   if (text === ESTATE) {
-    if (!readsEstate(p)) throw forbidden(`runs/${ESTATE} is for org admins and org readers; runs/${MY_WORKSPACES} reads every workspace you may open`);
+    if (!readsEstate(p)) throw forbidden(`runs/${ESTATE} is for Platform admins and org readers; runs/${MY_WORKSPACES} reads every workspace you may open`);
     return { kind: 'estate', id: ESTATE, name: 'the estate' };
   }
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === text);

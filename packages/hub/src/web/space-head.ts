@@ -41,7 +41,7 @@ export interface SpaceHead {
   readonly kind: WorkspaceKind;
   /** The reader may edit it. */
   readonly author: boolean;
-  /** An org admin opened a space nobody shared with them. */
+  /** A Platform admin opened a space nobody shared with them. */
   readonly visiting: boolean;
   /** The line under the title: "Program in Platform". */
   readonly where?: string;

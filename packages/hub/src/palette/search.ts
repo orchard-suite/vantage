@@ -23,6 +23,7 @@ import { familyFor, initials } from '../web/people-faces.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
+import { can } from '../roles.ts';
 
 /** How many of each kind one answer holds; the full search page has the rest. */
 export const PALETTE_EACH = 5;
@@ -120,7 +121,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     // A person's own page is the admin's; anyone else searches for what names them.
     people: people.map((u) => {
       const name = u.name || u.email || 'Someone';
-      return { title: name, href: p.admin ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: u.email ?? name, initials: initials(name), fam: familyFor(name) } };
+      return { title: name, href: can(p, 'people', 'read') ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: u.email ?? name, initials: initials(name), fam: familyFor(name) } };
     }),
   };
 }

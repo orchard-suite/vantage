@@ -172,7 +172,7 @@ function KeepingRows({ slug, k }: { readonly slug: string; readonly k: Space['ge
           />
         </Row>
       ) : (
-        <Row label="Guest links" small="Off on this hub. An org admin turns them on for the whole hub." />
+        <Row label="Guest links" small="Off on this hub. A Platform admin turns them on for the whole hub." />
       )}
     </>
   );
@@ -203,19 +203,19 @@ function General({ m }: { readonly m: Space }) {
           <input className="field" id="sp-code" name="code" maxLength={12} pattern="[A-Za-z][A-Za-z0-9]{1,11}" defaultValue={g.code.code} autoComplete="off" required />
         </FormRow>
       ) : g.code ? (
-        <Row label="Key code" small={g.code.fixed ?? 'Its owner and org admins rename it.'}>
+        <Row label="Key code" small={g.code.fixed ?? 'Its owner and Platform admins rename it.'}>
           <b>{g.code.code}</b>
         </Row>
       ) : null}
       {g.owner.handOver ? (
-        <FormRow label="Owner" small={`${g.owner.who}. Hand it to someone who has signed in here; you keep it as an editor.`} method="PUT" url={`${api}/owner`} button="Hand over" confirm={`Hand ${g.name} to someone else? Only they and org admins can set its rules after this.`} body={(f) => ({ owner: f.get('owner') })}>
+        <FormRow label="Owner" small={`${g.owner.who}. Hand it to someone who has signed in here; you keep it as an editor.`} method="PUT" url={`${api}/owner`} button="Hand over" confirm={`Hand ${g.name} to someone else? Only they and Platform admins can set its rules after this.`} body={(f) => ({ owner: f.get('owner') })}>
           <label className="sr-only" htmlFor="sp-owner">
             New owner
           </label>
           <input className="field" id="sp-owner" name="owner" type="email" placeholder="New owner's email" autoComplete="off" required />
         </FormRow>
       ) : (
-        <Row label="Owner" small={`${g.owner.who}. The owner and org admins set this space's rules${g.owner.team ? ' and can hand it to someone else' : ''}.`} />
+        <Row label="Owner" small={`${g.owner.who}. The owner and Platform admins set this space's rules${g.owner.team ? ' and can hand it to someone else' : ''}.`} />
       )}
       <PlaceRows slug={m.slug} p={g.place} />
       <KeepingRows slug={m.slug} k={g.keeping} />
@@ -278,7 +278,7 @@ function JournalSec({ slug, j }: { readonly slug: string; readonly j: NonNullabl
   const words = j.team ? "One page a day, written by the space's agent and whoever you let in below." : 'Let agents running in the background write your journal too.';
   return (
     <Sec id="sp-journal" title="Journal">
-      <Row label={j.team ? 'Keep a journal' : 'Background writers'} small={`${words}${j.owner ? '' : ' Only the owner and org admins change this.'}`}>
+      <Row label={j.team ? 'Keep a journal' : 'Background writers'} small={`${words}${j.owner ? '' : ' Only the owner and Platform admins change this.'}`}>
         {j.owner ? (
           <Segmented
             label={j.team ? 'Journal' : 'Background writers'}
@@ -332,7 +332,7 @@ function StepsSec({ slug, s }: { readonly slug: string; readonly s: NonNullable<
     ) : (
       <span className="pill">{levels.find((l) => l.value === s.levels[step])?.label}</span>
     );
-  const only = s.owner ? '' : ' Only the owner and org admins change this.';
+  const only = s.owner ? '' : ' Only the owner and Platform admins change this.';
   return (
     <Sec id="sp-steps" title="Who does each step" lead="An agent does each step unless you turn one up here. A work type may turn a step up too.">
       <Row label="New requests" small={s.triage === 'agent' ? 'An agent installed here sorts each new request.' : 'A person sorts each new request. Install the sorting job to hand it to an agent.'}>
@@ -454,7 +454,7 @@ function Lock({ l }: { readonly l: NonNullable<Space['lock']> }) {
           ) : null}
         </span>
       ) : (
-        <span>Read-only. Its owner or an org admin can turn this off in Settings.</span>
+        <span>Read-only. Its owner or a Platform admin can turn this off in Settings.</span>
       )}
     </p>
   );

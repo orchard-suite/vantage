@@ -211,7 +211,7 @@ function gridOf(f: OrgFacts, spaces: OrgFacts['spaces'], r: Reads): OrgNode['gri
       const p = x.to === 'user' ? person.get(x.who) : undefined;
       return {
         who: x.to === 'org' ? 'Everyone in the organization' : x.who,
-        what: x.to === 'team' ? (team.has(x.who) ? 'team' : 'team, not on the hub') : x.to === 'org' ? 'the whole organization' : p?.admin ? 'person, org admin' : 'person',
+        what: x.to === 'team' ? (team.has(x.who) ? 'team' : 'team, not on the hub') : x.to === 'org' ? 'the whole organization' : p?.system === 'platform' ? 'person, Platform admin' : 'person',
         ...(p && r.admin && p.id !== r.me ? { viewAs: { id: p.id, name: p.name } } : {}),
         roles: x.roles,
       };

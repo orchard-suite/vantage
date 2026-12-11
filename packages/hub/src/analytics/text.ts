@@ -100,6 +100,6 @@ export function analyticsText(a: AnalyticsAnswer): string {
 
 /** `analytics/<zoom>` with its part. */
 export async function analyticsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
-  if (!id) throw badRequest('analytics/<scope> reads a week of counted facts; name a scope id, a workspace slug, ~ for your workspaces, or estate (org admins and org readers)');
+  if (!id) throw badRequest('analytics/<scope> reads a week of counted facts; name a scope id, a workspace slug, ~ for your workspaces, or estate (Platform admins and org readers)');
   return analyticsText(await analyticsOf(ctx, p, await zoomOf(ctx, p, id), lensOf(part)));
 }

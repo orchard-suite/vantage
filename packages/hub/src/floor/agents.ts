@@ -15,6 +15,7 @@ import { standingState, type PolicyAct, type Standing } from '../tracking/standi
 import { floorRuns, type FloorRun } from './read.ts';
 import { acts } from '../models/agent-acts.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
+import { overrides } from '../roles.ts';
 
 const DAY = 86_400_000;
 /** How far back an agent's page reads its runs. */
@@ -66,7 +67,7 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
           and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${vis.sql})))
       order by a.created_at`,
     // An admin opens any agent by its id; the Floor's list is theirs as anyone's (VAN-3132).
-    [p.orgId, p.admin && only !== undefined, p.userId, ...vis.params, since, ...(only ? [only] : [])],
+    [p.orgId, overrides(p) && only !== undefined, p.userId, ...vis.params, since, ...(only ? [only] : [])],
   );
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
@@ -159,7 +160,7 @@ export async function agentWhole(ctx: AppContext, p: Principal, id: string): Pro
     [p.orgId, id, timeZone()],
   );
   const days = Array.from({ length: 7 }, (_, i) => dayOf(Date.now() - (6 - i) * DAY)).map((day) => ({ day, amount: Number(week.find((w) => w.day === day)?.amount ?? 0) }));
-  const own = card.person.id === p.userId || p.admin;
+  const own = card.person.id === p.userId || overrides(p);
   const delegations = own || runs.length ? await delegationsOf(ctx, p.orgId, id) : [];
   return { card, runs, days, currency: week.find((w) => w.currency)?.currency ?? card.month?.currency ?? null, delegations };
 }

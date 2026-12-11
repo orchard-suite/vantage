@@ -92,7 +92,7 @@ export const mirrorFrom = (m: Pick<MirrorRow, 'tracker' | 'site' | 'project'>): 
 
 /** The connector's app, writing its own workspace: the one writer a live mirror takes. */
 export function writerOf(source: Pick<SourceRow, 'id' | 'org_id'>, m: MirrorRow): Principal {
-  return { userId: m.started_by ?? `connector:${source.id}`, orgId: source.org_id, subject: `connector:${source.id}`, admin: false, teamIds: [], surface: 'worker', via: 'none', mirror: { sourceId: source.id, workspaceId: m.workspace_id } };
+  return { userId: m.started_by ?? `connector:${source.id}`, orgId: source.org_id, subject: `connector:${source.id}`, teamIds: [], surface: 'worker', via: 'none', mirror: { sourceId: source.id, workspaceId: m.workspace_id } };
 }
 
 interface Run {

@@ -4,7 +4,7 @@
  * work kind), how it keeps diagrams, and where its notices go. Each says
  * whether the reader may change it, as its API route decides: authors
  * rename and set how diagrams are kept and who hears of them; the owner
- * and org admins hand the space over and say where it sits. Everyone else
+ * and Platform admins hand the space over and say where it sits. Everyone else
  * reads the same rows as text.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -26,7 +26,7 @@ export type PlaceModel =
   | { readonly area: true; readonly level: Level }
   | {
       readonly area: false;
-      /** The owner or an org admin: every part is a picker. */
+      /** The owner or a Platform admin: every part is a picker. */
       readonly edit: boolean;
       /** The scope it is part of and the program it serves, in words, or none. */
       readonly scope?: string;

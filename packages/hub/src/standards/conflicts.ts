@@ -30,6 +30,7 @@ import { standardSetting } from './setting.ts';
 import { actsFor, personOf } from './steward.ts';
 import { fileRecordConflict, recordConflictLine, recordConflictText, RECORDS_TEMPLATE } from '../conflicts/records.ts';
 import { writeRecordConflict } from '../conflicts/settle.ts';
+import { overrides } from '../roles.ts';
 
 export const CONFLICTS = 'conflicts';
 export const RULINGS = ['change', 'narrow', 'exception'] as const satisfies readonly Ruling[];
@@ -163,7 +164,7 @@ export async function ruleConflict(ctx: AppContext, p: Principal, n: number, tex
   }
   let may = false;
   for (const s of c.stewards) may ||= await actsFor(ctx.db, p, s.steward ?? undefined);
-  if (!may && !p.admin) throw forbidden(`only the steward of ${c.stewards.map(stewardText).join(' or ')}, or an admin, rules on conflicts/${n}`);
+  if (!may && !overrides(p)) throw forbidden(`only the steward of ${c.stewards.map(stewardText).join(' or ')}, or an admin, rules on conflicts/${n}`);
   const who = await personOf(ctx.db, p);
   await ctx.db.transaction(async (tx) => {
     await lockStandards(tx, p.orgId);

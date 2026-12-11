@@ -100,7 +100,7 @@ describe('hours from a time system', () => {
     await write(t.ctx, ada.principal, [{ address: 'analytics-grants', text: 'scopes:\n  dept: { grants: [carol@example.com] }\n' }], undefined, { surface: 'mcp' });
     expect((await read(carol, 'dept')).people.map((x) => x.name)).toEqual(['Ada Example', 'Bob Sample']);
     expect((await read(carol, 'dept', 'week:2026-10-01')).window).toEqual({ kind: 'week', from: '2026-09-28', to: '2026-10-05' });
-    // The estate is for org admins and org readers.
+    // The estate is for Platform admins and org readers.
     expect(await read(carol, 'estate').then(() => 'read', () => 'refused')).toBe('refused');
     const text = await utilizationThing(t.ctx, carol.principal, 'dept', 'month:2026-10');
     expect(text).toContain('## By program (2)');

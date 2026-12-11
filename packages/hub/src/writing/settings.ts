@@ -1,7 +1,7 @@
 /**
  * How the organization's work items are written (VAN-3150): the shape's
  * section names, the limits the hub warns past, the rules, and worked
- * examples. The defaults here are the house's; an org admin changes them
+ * examples. The defaults here are the house's; a Platform admin changes them
  * on the admin page Writing, and the guide topic `guide#writing-an-item`
  * is drawn from what the organization keeps.
  */
@@ -13,6 +13,7 @@ import { audit, type Surface } from '../audit.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { orgSetting, setOrgSetting } from '../org-settings.ts';
 import { WRITTEN_TITLE_MAX } from '@vantage/model/too-long';
+import { can } from '../roles.ts';
 
 const KEY = 'writing';
 
@@ -121,9 +122,9 @@ export async function writingSetting(db: Db, orgId: string): Promise<Writing> {
 /** Whether the organization writes by the defaults. */
 export const isDefault = (w: Writing): boolean => JSON.stringify(w) === JSON.stringify(DEFAULT_WRITING);
 
-/** Keeps the rules an org admin sends; `reset` goes back to the defaults. Every change is audited. */
+/** Keeps the rules a Platform admin sends; `reset` goes back to the defaults. Every change is audited. */
 export async function writeWriting(ctx: AppContext, p: Principal, input: unknown, surface: Surface): Promise<{ status: 'saved' | 'unchanged'; writing: Writing }> {
-  if (!p.admin) throw forbidden('only an org admin changes how items are written');
+  if (!can(p, 'hub', 'act')) throw forbidden('only whoever acts in Hub settings changes how items are written');
   const reset = typeof input === 'object' && input !== null && (input as { reset?: unknown }).reset === true;
   const r = reset ? { success: true as const, data: DEFAULT_WRITING } : WritingSchema.safeParse(input);
   if (!r.success) throw badRequest(`the writing rules do not read: ${r.error.issues.map((i) => `${i.path.join('.') || 'rules'}: ${i.message}`).join('; ')}`);

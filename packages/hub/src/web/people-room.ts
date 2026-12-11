@@ -6,6 +6,7 @@
  * delegations it holds and the routines on them, and when it last called
  * the hub; and the teams, which an admin keeps here.
  */
+import { ROLE_WORDS } from '../roles.ts';
 import type { PeopleFacts } from './people-data.ts';
 import type { PersonRow } from '../governance/access.ts';
 import { plural } from './library.ts';
@@ -106,7 +107,7 @@ function peopleTab(f: PeopleFacts, show: PeopleShow): NonNullable<PeopleModel['p
           label: p.label,
           href: `/admin/people/${encodeURIComponent(p.id)}`,
           status: statusOf(p),
-          roles: [...(p.admin ? ['Admin'] : []), ...(p.reader && !p.admin ? ['Reads everything'] : []), ...(p.makesWorkspaces && !p.admin ? ['Makes team workspaces'] : [])],
+          roles: [...(p.system ? [ROLE_WORDS[p.system]] : []), ...(p.reader && p.system !== 'platform' ? ['Reads everything'] : []), ...(p.makesWorkspaces && p.system !== 'platform' ? ['Makes team workspaces'] : [])],
           addresses: (x?.addresses ?? []).filter((ad) => ad !== p.label),
           teams: p.teams.join(', '),
           ...(deputy ? { deputy } : {}),

@@ -34,7 +34,7 @@ async function world(opts: { on?: boolean } = {}) {
   /** The job's run, as the runtime's agent acting under the fire. */
   const job = async (run: string): Promise<Principal> => {
     await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ($1, $2, $3, null, $4, '{}', now())", [`f-${run}`, p.orgId, install.id, run]);
-    return { ...p, admin: false, run, surface: 'mcp', agent: { id: 'tidy-up', label: 'Tidy up' }, background: { kind: 'routine', ref: install.id } };
+    return { ...asPerson(p), run, surface: 'mcp', agent: { id: 'tidy-up', label: 'Tidy up' }, background: { kind: 'routine', ref: install.id } };
   };
   return { ...s, p, install, ship, fires, job };
 }
@@ -114,3 +114,9 @@ describe("a run's ticks", () => {
     expect(await openActs(s.t.ctx, s.p)).toEqual([]);
   });
 });
+
+/** The principal with no system role: a job's run acts as a person, never as the Control room. */
+function asPerson(p: Principal): Principal {
+  const { system: _role, ...person } = p;
+  return person;
+}

@@ -14,6 +14,7 @@ import { sendPage } from '../web/app-page.ts';
 import { isReader, looks, readRecord, searchRecords, WHY_MAX, type Look } from './record-reader.ts';
 import { recordsSettings } from './records.ts';
 import { SPROUT_PAGE } from './contract.ts';
+import { overrides } from '../roles.ts';
 
 export const RECORDS_PAGE = `${SPROUT_PAGE}/records`;
 export const RECORDS_API = '/api/sprout/records';
@@ -39,7 +40,7 @@ export function recordRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get(RECORDS_PAGE, async (c) => {
     const p = person(c);
     const reader = await isReader(ctx.db, p);
-    if (!reader && !p.admin) throw new HttpError(403, 'only a compliance reader the organization named at sprout, or an admin, opens this page');
+    if (!reader && !overrides(p)) throw new HttpError(403, 'only a compliance reader the organization named at sprout, or an admin, opens this page');
     const view: SproutRecordsView = { mode: (await recordsSettings(ctx.db, p.orgId)).mode, reader, whyMax: WHY_MAX, looks: await looks(ctx.db, p, 50) };
     return sendPage(ctx, c, { title: 'Kept conversations', place: { kind: 'other' }, crumbs: [{ label: 'Sprout', href: SPROUT_PAGE }, { label: 'Kept conversations' }], view: { kind: 'sprout-records', ...view } });
   });

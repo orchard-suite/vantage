@@ -16,7 +16,7 @@ import type { AppContext } from './context.ts';
 import type { Db } from './db/db.ts';
 import { ensureUser, type Identity } from './auth/identity.ts';
 import { DEFAULT_ORG } from './auth/authenticate.ts';
-import type { Principal } from './auth/principal.ts';
+import type { Principal, SystemRole } from './auth/principal.ts';
 import { createHubApp } from './web/app.ts';
 import { createToken } from './auth/tokens.ts';
 import { createRegistry, type Connector } from '@vantage/connectors';
@@ -152,13 +152,13 @@ export function fakeFetch(routes: readonly { match: string; status?: number; jso
   return { fetch: fetchImpl, calls };
 }
 
-export async function testUser(ctx: AppContext, subject: string, opts: { groups?: string[]; admin?: boolean; reader?: boolean } = {}): Promise<{ identity: Identity; principal: Principal }> {
+export async function testUser(ctx: AppContext, subject: string, opts: { groups?: string[]; admin?: boolean; system?: SystemRole | null; reader?: boolean } = {}): Promise<{ identity: Identity; principal: Principal }> {
   const identity = await ensureUser(ctx.db, ctx.log, DEFAULT_ORG, { subject, email: `${subject}@example.com`, name: subject, groups: opts.groups, objectId: `oid-${subject}` });
-  if (opts.admin !== undefined) await ctx.db.query('update users set is_admin = $2 where id = $1', [identity.user.id, opts.admin]);
+  const role = opts.system !== undefined ? opts.system : opts.admin !== undefined ? (opts.admin ? 'platform' : null) : identity.user.system_role;
+  if (role !== identity.user.system_role) await ctx.db.query('update users set system_role = $2 where id = $1', [identity.user.id, role]);
   if (opts.reader !== undefined) await ctx.db.query('update users set is_reader = $2 where id = $1', [identity.user.id, opts.reader]);
-  const admin = opts.admin ?? identity.user.is_admin;
   const reader = opts.reader ?? identity.user.is_reader;
-  return { identity, principal: { userId: identity.user.id, orgId: DEFAULT_ORG, subject, admin, ...(reader ? { reader: true as const } : {}), teamIds: identity.teamIds, surface: 'api', via: 'token' } };
+  return { identity, principal: { userId: identity.user.id, orgId: DEFAULT_ORG, subject, ...(role ? { system: role } : {}), ...(reader ? { reader: true as const } : {}), teamIds: identity.teamIds, surface: 'api', via: 'token' } };
 }
 
 export const SAMPLE_YAML = `title: Sample
@@ -191,7 +191,7 @@ export interface TestApp {
   pool(clientId?: string): Promise<Record<string, string>>;
   readonly app: ReturnType<typeof createHubApp>;
   /** A bearer header for a fresh personal token of this user. */
-  bearer(subject: string, opts?: { groups?: string[]; admin?: boolean; reader?: boolean }): Promise<{ headers: Record<string, string>; principal: Principal; token: string }>;
+  bearer(subject: string, opts?: { groups?: string[]; admin?: boolean; system?: SystemRole | null; reader?: boolean }): Promise<{ headers: Record<string, string>; principal: Principal; token: string }>;
   json(path: string, init?: RequestInit & { headers?: Record<string, string> }): Promise<{ status: number; body: Record<string, unknown> }>;
 }
 

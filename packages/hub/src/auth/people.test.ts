@@ -52,13 +52,13 @@ describe('a person by any of their addresses', () => {
   test('an owner, a role, and a steward check each resolve through any address', async () => {
     const { t, ada } = await seeded([scope('platform', 'person:PAT@corp.example.com')]);
     const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });
-    const principal = { userId: pat.user.id, orgId: DEFAULT_ORG, subject: 'pat-sub', admin: false, teamIds: [], surface: 'api' as const, via: 'token' as const };
+    const principal = { userId: pat.user.id, orgId: DEFAULT_ORG, subject: 'pat-sub', teamIds: [], surface: 'api' as const, via: 'token' as const };
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the basket', owner: 'person:pat@corp.example.com' }, 'p1');
     expect(await ownerOfItem(t, 'ADA-1')).toBe(pat.user.id);
     const def = { roles: { reviewer: ['pat@corp.example.com'] } } as unknown as KindDef;
     expect([...(await membersOf(t.ctx.db, DEFAULT_ORG, def)).get('reviewer')!.users]).toEqual([pat.user.id]);
     expect(await actsFor(t.ctx.db, principal, 'person:pat@corp.example.com')).toBe(true);
-    expect(await actsFor(t.ctx.db, { ...ada.principal, admin: false }, 'person:pat@corp.example.com')).toBe(false);
+    expect(await actsFor(t.ctx.db, { userId: ada.principal.userId, orgId: ada.principal.orgId, subject: ada.principal.subject, teamIds: ada.principal.teamIds, surface: ada.principal.surface, via: ada.principal.via }, 'person:pat@corp.example.com')).toBe(false);
   });
 
   test('a steward who never signed in is a pending person who owns what serves their scope, and their first sign-in makes the row theirs', async () => {
@@ -72,8 +72,8 @@ describe('a person by any of their addresses', () => {
     expect((await t.ctx.db.query("select id from workspaces where kind = 'personal' and owner_user_id = $1", [pending])).length).toBe(0);
     const cam = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'cam-sub', person: 'cam-oid', email: 'cam@example.com', addresses: ['cam@example.com', 'cam@corp.example.com'], name: 'Cam' });
     expect(cam.user.id).toBe(pending);
-    const row = (await t.ctx.db.query<{ subject: string; pending_since: Date | null; display_name: string; is_admin: boolean }>('select subject, pending_since, display_name, is_admin from users where id = $1', [pending]))[0]!;
-    expect(row).toEqual({ subject: 'cam-sub', pending_since: null, display_name: 'Cam', is_admin: false });
+    const row = (await t.ctx.db.query<{ subject: string; pending_since: Date | null; display_name: string; system_role: string | null }>('select subject, pending_since, display_name, system_role from users where id = $1', [pending]))[0]!;
+    expect(row).toEqual({ subject: 'cam-sub', pending_since: null, display_name: 'Cam', system_role: null });
     expect((await t.ctx.db.query("select id from workspaces where kind = 'personal' and owner_user_id = $1", [pending])).length).toBe(1);
     expect(await addressesOf(t.ctx.db, pending)).toEqual(['cam@corp.example.com', 'cam@example.com']);
   });

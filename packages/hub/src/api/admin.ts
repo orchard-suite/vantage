@@ -1,4 +1,10 @@
-/** Organization administration: users, teams, workspace lifecycle, publications and connectors across every workspace, retention, jobs, restores. */
+/**
+ * Organization administration: users, teams, workspace lifecycle,
+ * publications and connectors across every workspace, retention, jobs,
+ * restores. Each path belongs to a room of the roles table (VAN-2034): a
+ * read takes whoever reads that room, a change whoever acts in it, and a
+ * path no room names is a Platform admin's.
+ */
 import { MODELS } from '../models/models.ts';
 import { lags } from '../models/model.ts';
 import { renameFor } from '../tracking/roster.ts';
@@ -9,11 +15,11 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, Name, principal, Slug, who } from './common.ts';
-import { requireAdmin } from '../authz.ts';
+import { changesPerson, grants, overrides, requirePlatform, requireRoom, ROLE_WORDS, SYSTEM_ROLES, type Room, type SystemRole } from '../roles.ts';
 import { deleteWorkspace, restoreWorkspace } from '../workspace-lifecycle.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
-import { badRequest, conflict, notFound } from '../http.ts';
+import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { queueReconcile } from '../indexing/reconcile.ts';
 import { maybe } from '../db/db.ts';
 import { enqueue, listJobs } from '../worker/jobs.ts';
@@ -40,33 +46,41 @@ import { saveHubSettingsAs } from '../hub-settings-text.ts';
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   app.use('/admin/*', async (c, next) => {
-    requireAdmin(c.get('principal'));
+    const p = c.get('principal');
+    const room = roomOf(c.req.path);
+    if (room) requireRoom(p, room, c.req.method === 'GET' ? 'read' : 'act');
+    else requirePlatform(p);
     await next();
   });
 
   reg.add({ method: 'get', path: '/admin/users', summary: 'Every user in the org', tag: 'admin', auth: 'admin' });
   app.get('/admin/users', async (c) => {
     const p = principal(c);
-    const rows = await ctx.db.query('select u.id, u.subject, u.email, u.display_name, u.is_admin, u.is_reader, u.can_create_workspaces, u.disabled_at, u.pending_since, u.created_at, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area, coalesce((select array_agg(a.address order by a.learned_at, a.address) from person_addresses a where a.user_id = u.id), array[]::text[]) as addresses from users u where u.org_id = $1 order by u.created_at', [p.orgId]);
+    const rows = await ctx.db.query('select u.id, u.subject, u.email, u.display_name, u.system_role, u.is_reader, u.can_create_workspaces, u.disabled_at, u.pending_since, u.created_at, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area, coalesce((select array_agg(a.address order by a.learned_at, a.address) from person_addresses a where a.user_id = u.id), array[]::text[]) as addresses from users u where u.org_id = $1 order by u.created_at', [p.orgId]);
     return c.json({ users: rows });
   });
 
-  reg.add({ method: 'patch', path: '/admin/users/:user', summary: 'Disable or enable a user, set org admin, set org reader (every workspace opens to them as a viewer, VAN-3081), let them make team workspaces, turn their restricted area on or off (VAN-2023: a hidden space only they open, which estate reach never shows), or add addresses they are known by (VAN-3024; an address a pending person holds brings that person in). Disabling expires their guest links and transfers their personal workspace to the caller', tag: 'admin', params: ['user'], body: { disabled: 'true|false', admin: 'true|false', reader: 'true|false', workspaceCreator: 'true|false', area: 'true|false', addresses: '["user@example.com"]' }, auth: 'admin' });
+  reg.add({ method: 'patch', path: '/admin/users/:user', summary: 'Disable or enable a user, set their system role (VAN-2034: System reader, System admin, or Platform admin; a System admin grants only System reader and never changes a System admin or a Platform admin), set org reader as a Platform admin (every workspace opens to them as a viewer, VAN-3081), let them make team workspaces, turn their restricted area on or off (VAN-2023: a hidden space only they open, which estate reach never shows), or add addresses they are known by (VAN-3024; an address a pending person holds brings that person in). Disabling expires their guest links; a Platform admin who disables also takes their personal workspace, and a System admin leaves it for one', tag: 'admin', params: ['user'], body: { disabled: 'true|false', system: 'reader|admin|platform|null', reader: 'true|false', workspaceCreator: 'true|false', area: 'true|false', addresses: '["user@example.com"]' }, auth: 'admin' });
   app.patch('/admin/users/:user', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ disabled: z.boolean().optional(), admin: z.boolean().optional(), reader: z.boolean().optional(), workspaceCreator: z.boolean().optional(), area: z.boolean().optional(), addresses: z.array(z.string().refine((a) => normalAddress(a) !== undefined, 'an address is name@domain')).max(20).optional() }));
+    const input = await body(c, z.object({ disabled: z.boolean().optional(), system: z.enum(SYSTEM_ROLES).nullable().optional(), reader: z.boolean().optional(), workspaceCreator: z.boolean().optional(), area: z.boolean().optional(), addresses: z.array(z.string().refine((a) => normalAddress(a) !== undefined, 'an address is name@domain')).max(20).optional() }));
     const id = c.req.param('user');
-    const user = await maybe<{ id: string }>(ctx.db, 'select id from users where id = $1 and org_id = $2', [id, p.orgId]);
+    const user = await maybe<{ id: string; system_role: SystemRole | null }>(ctx.db, 'select id, system_role from users where id = $1 and org_id = $2', [id, p.orgId]);
     if (!user) throw notFound('user');
+    if (!changesPerson(p, user.system_role)) throw forbidden('only a Platform admin changes a System admin or a Platform admin');
+    const may = grants(p);
+    const giving = input.system === undefined ? undefined : (input.system ?? user.system_role);
+    if (giving && !may.system.includes(giving)) throw forbidden(`a ${ROLE_WORDS[p.system ?? 'reader']} grants only ${may.system.map((r) => ROLE_WORDS[r]).join(', ') || 'no role'}`);
+    if ((input.reader !== undefined || input.area !== undefined) && !overrides(p)) throw forbidden('org reader and a restricted area reach content; only a Platform admin grants them');
     await ctx.db.transaction(async (tx) => {
-      if (input.admin !== undefined) await tx.query('update users set is_admin = $2 where id = $1', [id, input.admin]);
+      if (input.system !== undefined) await tx.query('update users set system_role = $2 where id = $1', [id, input.system]);
       if (input.reader !== undefined) await tx.query('update users set is_reader = $2 where id = $1', [id, input.reader]);
       if (input.workspaceCreator !== undefined) await tx.query('update users set can_create_workspaces = $2 where id = $1', [id, input.workspaceCreator]);
       if (input.disabled === true) {
         await tx.query('update users set disabled_at = now() where id = $1 and disabled_at is null', [id]);
         await tx.query('update tokens set revoked_at = now() where user_id = $1 and revoked_at is null', [id]);
         const links = await tx.query('update guest_links set revoked_at = now() where created_by = $1 and revoked_at is null returning id', [id]);
-        const moved = await tx.query("update workspaces set owner_user_id = $2 where owner_user_id = $1 and kind = 'personal' returning id", [id, p.userId]);
+        const moved = overrides(p) ? await tx.query("update workspaces set owner_user_id = $2 where owner_user_id = $1 and kind = 'personal' returning id", [id, p.userId]) : [];
         ctx.log.info('admin.user.disabled', { userId: id, guestLinksRevoked: links.length, workspacesTransferred: moved.length, to: p.userId });
       }
       if (input.disabled === false) await tx.query('update users set disabled_at = null where id = $1', [id]);
@@ -77,7 +91,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       }
       await audit(tx, ctx.log, { orgId: p.orgId, who: who(p), what: 'user.update', surface: p.surface, target: `user:${id}`, details: { ...input } });
     });
-    return c.json({ ...(await maybe<Record<string, unknown>>(ctx.db, 'select u.id, u.subject, u.email, u.display_name, u.is_admin, u.is_reader, u.can_create_workspaces, u.disabled_at, u.pending_since, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area from users u where u.id = $1', [id])), addresses: await addressesOf(ctx.db, id) });
+    return c.json({ ...(await maybe<Record<string, unknown>>(ctx.db, 'select u.id, u.subject, u.email, u.display_name, u.system_role, u.is_reader, u.can_create_workspaces, u.disabled_at, u.pending_since, (select a.slug from workspaces a join workspaces h on h.id = a.area_of where h.owner_user_id = u.id and a.disabled_at is null limit 1) as area from users u where u.id = $1', [id])), addresses: await addressesOf(ctx.db, id) });
   });
 
   reg.add({ method: 'get', path: '/admin/notices', summary: "Who the organization's notices reach (VAN-6004): only the people named, by address, or everyone when only is null", tag: 'admin', auth: 'admin' });
@@ -262,7 +276,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const p = principal(c);
     const input = await body(c, z.object({ settings: HubSettingsSchema, dry: z.boolean().optional() }).strict());
     const before = await hubPolicy(ctx, p.orgId);
-    const after = policyOf(input.settings);
+    const after = { ...before, ...policyOf(input.settings) };
     const touches = await hubSettingsTouches(ctx.dbRead, p.orgId, before, after);
     if (input.dry) return c.json({ touches, changed: POLICY_KEYS.filter((k) => before[k] !== after[k]) });
     const r = await saveHubSettingsAs(ctx, p, input.settings);
@@ -314,4 +328,27 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/admin/restores', async (c) => c.json(await listRestores(ctx.dbRead)));
 
   return app;
+}
+
+/** Each admin path's room, by its first segment past /admin; a path none names is a Platform admin's. */
+const ROOM_OF: Readonly<Record<string, Room>> = {
+  users: 'people',
+  workspaces: 'workspaces',
+  publications: 'connectors',
+  connectors: 'connectors',
+  retention: 'data',
+  restores: 'data',
+  insights: 'health',
+  jobs: 'health',
+  load: 'health',
+  index: 'health',
+  'hub-settings': 'hub',
+  writing: 'hub',
+  notices: 'hub',
+};
+
+function roomOf(path: string): Room | undefined {
+  const rest = path.slice(path.indexOf('/admin/') + '/admin/'.length).split('/');
+  if (rest[0] === 'load' && rest[1] === 'budgets') return 'money';
+  return ROOM_OF[rest[0] ?? ''];
 }

@@ -4,12 +4,15 @@ import type { Surface } from '../audit.ts';
 export type TokenKind = 'personal' | 'automation';
 export type Role = 'viewer' | 'author';
 
+/** A person's role on the control plane (VAN-2034), lowest first: System reader, System admin, Platform admin. */
+export type SystemRole = 'reader' | 'admin' | 'platform';
+
 /**
  * What an automation token reaches (VAN-2014): one workspace, a set of
- * workspaces, every workspace its maker is a member of, or, made by an org
+ * workspaces, every workspace its maker is a member of, or, made by a Platform
  * admin or an org reader, every workspace in the organization as a viewer
  * (VAN-3081), each at one role and never past what its maker holds there.
- * A job template's agent, made by an org admin, reaches the workspaces its
+ * A job template's agent, made by a Platform admin, reaches the workspaces its
  * template is installed in (VAN-3106): the hub reads them again each time
  * the token signs in, so an install is the agent's grant there and a
  * removed one takes it away. Exactly one of workspaceId, workspaceIds, and
@@ -21,7 +24,7 @@ export interface TokenScope {
   readonly workspaceId?: string;
   /** The workspaces it may touch. */
   readonly workspaceIds?: readonly string[];
-  /** maker: every workspace its maker is a member of, as they change. estate: every workspace in the organization, a viewer token at org reader reach, while its maker is an org admin or an org reader. installs: every workspace its agent's job template is installed in, while its maker is an org admin. */
+  /** maker: every workspace its maker is a member of, as they change. estate: every workspace in the organization, a viewer token at org reader reach, while its maker is a Platform admin or an org reader. installs: every workspace its agent's job template is installed in, while its maker is a Platform admin. */
   readonly reach?: 'maker' | 'estate' | 'installs';
   readonly role?: Role;
 }
@@ -38,7 +41,8 @@ export interface Principal {
   readonly userId: string;
   readonly orgId: string;
   readonly subject: string;
-  readonly admin: boolean;
+  /** Their role in the Control room (VAN-2034); absent for everyone else. Only platform overrides content (roles.ts). */
+  readonly system?: SystemRole;
   /** An org reader (VAN-3081): every workspace opens to them as a viewer, beside what their own grants give. It changes nothing, so a token of theirs never reaches past viewer where only this role lets it in. */
   readonly reader?: true;
   readonly teamIds: readonly string[];
@@ -64,7 +68,7 @@ export interface Principal {
   readonly session?: string;
   /** A background run, as the caller sent it in the run kind header (RUN_KIND_HEADER in @vantage/mcp): a standing delegation's or a routine's (VAN-2018). Absent for a session a person started. */
   readonly background?: { readonly kind: 'delegation' | 'routine'; readonly ref: string };
-  /** An org admin's call that asks for restricted workspaces on purpose (VAN-2023): estate reach includes them, read only, and each read is audited. */
+  /** A Platform admin's call that asks for restricted workspaces on purpose (VAN-2023): estate reach includes them, read only, and each read is audited. */
   readonly restrictedRead?: true;
   /** The call is an import's (VAN-3027): the import verb, or a call the importer marks with the import header. What it writes is the import's. */
   readonly importing?: true;
@@ -72,7 +76,7 @@ export interface Principal {
   readonly theme?: 'light' | 'dark';
   /** The job runtime holds no grant for this person, so their next page load passes them (VAN-3114). Absent when it holds one or has not said. */
   readonly ungranted?: true;
-  /** An org admin views the hub as this person (VAN-2019): by is the admin's own user id. Such a principal only reads. */
+  /** A Platform admin views the hub as this person (VAN-2019): by is the admin's own user id. Such a principal only reads. */
   readonly viewAs?: { readonly by: string };
 }
 

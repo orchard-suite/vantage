@@ -28,7 +28,7 @@ async function team() {
 }
 
 describe('deleting diagrams', () => {
-  test('by default the maker, the owner, and an org admin may delete; another author and a viewer may not', async () => {
+  test('by default the maker, the owner, and a Platform admin may delete; another author and a viewer may not', async () => {
     const { t, ws, owner, pat, sam, vic, admin, make, del } = await team();
     const pats = await make(pat, 'Pats');
     const read = (by: Caller) => t.json(`/api/v1/workspaces/${ws.slug}/documents/${pats.slug}`, { headers: by.headers });
@@ -47,7 +47,7 @@ describe('deleting diagrams', () => {
     await t.ctx.db.close();
   });
 
-  test('only the owner and an org admin change the rule, and each rule holds', async () => {
+  test('only the owner and a Platform admin change the rule, and each rule holds', async () => {
     const { t, owner, pat, sam, admin, make, del, rule } = await team();
     expect(await rule(pat, 'authors')).toBe(403);
     expect(await rule(pat, 'makers')).toBe(200);

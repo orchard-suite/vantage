@@ -11,18 +11,19 @@ import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
 import { agentLabel, createAgent, listAgents, renameAgent, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
-import { requireAdmin } from '../authz.ts';
+import { can, requireRoom } from '../roles.ts';
 import { endsPlan, setTokenEnd, setTokenEnds, tokenEnds } from '../auth/token-ends.ts';
 import type { Principal, TokenScope } from '../auth/principal.ts';
 import { areaOf } from '../areas/area.ts';
 import { READER_THEMES, readerTheme, setReaderTheme } from '../theme.ts';
 import { CHANNELS, DEFAULT_CHANNEL, NOTIFICATION_KINDS, channels, setChannels } from '../notify/notify.ts';
+import { overrides } from '../roles.ts';
 
 /** The workspace an automation token names to reach every workspace its maker is a member of (VAN-2014). */
 const EVERY_WORKSPACE = '*';
-/** The workspace an org admin's or an org reader's viewer token names to read every workspace in the organization, at org reader reach (VAN-3081). */
+/** The workspace a Platform admin's or an org reader's viewer token names to read every workspace in the organization, at org reader reach (VAN-3081). */
 const ESTATE = 'estate';
-/** The workspace an org admin's token for a job template's agent names to reach every workspace that template is installed in (VAN-3106). */
+/** The workspace a Platform admin's token for a job template's agent names to reach every workspace that template is installed in (VAN-3106). */
 const INSTALLS = 'installs';
 /** The most workspaces one token names; past this, every workspace (*) is the scope. */
 const MAX_WORKSPACES = 50;
@@ -40,7 +41,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/me', summary: 'The caller: user, role (admin, and reader for an org reader), whether they may make team workspaces, teams, surface, the look they picked (system, light, or dark), and the CSRF token for cookie sessions', tag: 'auth' });
   app.get('/me', async (c) => {
     const p = principal(c);
-    return c.json({ userId: p.userId, subject: p.subject, admin: p.admin, reader: p.reader === true, canCreateWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p), theme: readerTheme(p), teams: p.teamIds, via: p.via, token: p.token ? { id: p.token.id, kind: p.token.kind, scope: p.token.scope } : null, agent: p.agent ?? null, ...(await ownArea(ctx, p)), ...(c.get('csrf') ? { csrf: c.get('csrf') } : {}) });
+    return c.json({ userId: p.userId, subject: p.subject, admin: overrides(p), ...(p.system ? { system: p.system } : {}), reader: p.reader === true, canCreateWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p), theme: readerTheme(p), teams: p.teamIds, via: p.via, token: p.token ? { id: p.token.id, kind: p.token.kind, scope: p.token.scope } : null, agent: p.agent ?? null, ...(await ownArea(ctx, p)), ...(c.get('csrf') ? { csrf: c.get('csrf') } : {}) });
   });
 
   reg.add({ method: 'put', path: '/me/theme', summary: 'Pick the look of the hub pages and the viewer for the caller, on every device: system follows their system setting', tag: 'auth', body: { theme: 'system|light|dark' } });
@@ -69,11 +70,11 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/tokens', summary: 'Tokens the caller owns (admins: every token in the org with ?all=true)', tag: 'tokens', query: ['all'] });
   app.get('/tokens', async (c) => {
     const p = principal(c);
-    const all = c.req.query('all') === 'true' && p.admin;
+    const all = c.req.query('all') === 'true' && can(p, 'keys', 'read');
     return c.json({ tokens: (await listTokens(ctx.db, p.orgId, all ? null : p.userId)).map(publicToken) });
   });
 
-  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), or for an org admin or an org reader a viewer token over the whole estate at org reader reach (workspace estate), or for an org admin a token for a job template\'s agent that reaches every workspace the template is installed in (workspace installs, with agent the template\'s name; VAN-3106), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: "slug, * for every workspace the caller is a member of, estate for every workspace as a viewer (automation; org admins and org readers), or installs for every workspace the agent's job template is installed in (automation with agent; org admins)", workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
+  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), or for a Platform admin or an org reader a viewer token over the whole estate at org reader reach (workspace estate), or for a Platform admin a token for a job template\'s agent that reaches every workspace the template is installed in (workspace installs, with agent the template\'s name; VAN-3106), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: "slug, * for every workspace the caller is a member of, estate for every workspace as a viewer (automation; Platform admins and org readers), or installs for every workspace the agent's job template is installed in (automation with agent; Platform admins)", workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
   app.post('/tokens', async (c) => {
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');
@@ -97,11 +98,11 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       } else if (input.workspace === EVERY_WORKSPACE) {
         scope = { reach: 'maker', role };
       } else if (input.workspace === INSTALLS) {
-        if (!p.admin) throw forbidden("a token over a job template's installs is for org admins");
+        if (!overrides(p)) throw forbidden("a token over a job template's installs is for Platform admins");
         if (input.agent === undefined) throw forbidden("a token over a job template's installs signs in that template's agent: name it as agent, the template's name");
         scope = { reach: 'installs', role };
       } else if (input.workspace === ESTATE) {
-        if (!readsEstate(p)) throw forbidden('a token over the whole estate is for org admins and org readers; * reaches every workspace you are a member of');
+        if (!readsEstate(p)) throw forbidden('a token over the whole estate is for Platform admins and org readers; * reaches every workspace you are a member of');
         if (role !== 'viewer') throw forbidden('a token over the whole estate reads and never writes; make it a viewer');
         scope = { reach: 'estate', role };
       } else {
@@ -119,7 +120,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'delete', path: '/tokens/:token', summary: 'Revoke a token', tag: 'tokens', params: ['token'], responses: { '204': 'revoked' } });
   app.delete('/tokens/:token', async (c) => {
     const p = principal(c);
-    const ok = await revokeToken(ctx.db, p.orgId, c.req.param('token'), p.admin ? null : p.userId);
+    const ok = await revokeToken(ctx.db, p.orgId, c.req.param('token'), overrides(p) ? null : p.userId);
     if (!ok) throw notFound('token');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'token.revoke', surface: p.surface, target: `user:${p.userId}`, details: { tokenId: c.req.param('token') } });
     return c.body(null, 204);
@@ -134,11 +135,11 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   });
 
   reg.add({ method: 'get', path: '/admin/token-ends', summary: 'How long a new token lives on this hub, in days (null for never), and whether job tokens keep no end', tag: 'tokens', auth: 'admin' });
-  app.get('/admin/token-ends', async (c) => c.json(await tokenEnds(ctx.db, requireAdmin(principal(c)).orgId)));
+  app.get('/admin/token-ends', async (c) => c.json(await tokenEnds(ctx.db, requireRoom(principal(c), 'keys', 'read').orgId)));
 
   reg.add({ method: 'post', path: '/admin/token-ends', summary: "Set how long a new token lives; every live token that never ends takes that end too, and each maker is told. A dry run (the default) answers which tokens take the date and which makers are told, and changes nothing", tag: 'tokens', body: { days: 'days, or null for never', keepJobs: "true to leave a job's tokens with no end", dryRun: 'default true' }, auth: 'admin', responses: { '200': '{ days, ends, tokens, makers, kept }' } });
   app.post('/admin/token-ends', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'keys', 'act');
     const input = await body(c, z.object({ days: z.number().int().min(1).max(3650).nullable(), keepJobs: z.boolean().default(false), dryRun: z.boolean().default(true) }));
     const ask = { days: input.days, keepJobs: input.keepJobs };
     return c.json({ dryRun: input.dryRun, ...(input.dryRun ? await endsPlan(ctx.db, p.orgId, p.userId, ask) : await setTokenEnds(ctx, p, ask)) });
@@ -153,7 +154,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'delete', path: '/connections/:connection', summary: 'Disconnect an app: its access ends now and it must ask again', tag: 'tokens', params: ['connection'], responses: { '204': 'disconnected' } });
   app.delete('/connections/:connection', async (c) => {
     const p = principal(c);
-    const ok = await revokeGrant(ctx.db, p.orgId, c.req.param('connection'), p.admin ? null : p.userId);
+    const ok = await revokeGrant(ctx.db, p.orgId, c.req.param('connection'), overrides(p) ? null : p.userId);
     if (!ok) throw notFound('connection');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'connection.revoke', surface: p.surface, target: `user:${p.userId}`, details: { grantId: c.req.param('connection') } });
     return c.body(null, 204);
@@ -169,7 +170,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.patch('/agents/:agent', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ name: z.string().trim().min(1).max(120) }));
-    const a = await renameAgent(ctx.db, p.orgId, c.req.param('agent'), input.name, p.admin ? null : p.userId);
+    const a = await renameAgent(ctx.db, p.orgId, c.req.param('agent'), input.name, overrides(p) ? null : p.userId);
     if (!a) throw notFound('agent');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'agent.rename', surface: p.surface, target: `agent:${a.id}`, details: { name: a.name } });
     return c.json({ id: a.id, name: a.name, label: agentLabel(a) });
@@ -178,7 +179,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'delete', path: '/agents/:agent', summary: 'Disconnect an agent: its tokens and grants end now, and it must sign in again', tag: 'tokens', params: ['agent'], responses: { '204': 'disconnected' } });
   app.delete('/agents/:agent', async (c) => {
     const p = principal(c);
-    const ok = await revokeAgent(ctx.db, p.orgId, c.req.param('agent'), p.admin ? null : p.userId);
+    const ok = await revokeAgent(ctx.db, p.orgId, c.req.param('agent'), overrides(p) ? null : p.userId);
     if (!ok) throw notFound('agent');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'agent.revoke', surface: p.surface, target: `user:${p.userId}`, details: { agentId: c.req.param('agent') } });
     return c.body(null, 204);

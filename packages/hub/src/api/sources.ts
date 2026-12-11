@@ -8,7 +8,7 @@
  * an admin approves it, and a change of kind, client, or settings takes the
  * approval back. A connector with an interval runs in the shared runner
  * pool on the hub's schedule, and an author may run it now (`runs.ts`).
- * A live mirror's lock stops authors here too, but its owner and org
+ * A live mirror's lock stops authors here too, but its owner and Platform
  * admins still switch its own connector on or off, set its schedule, and
  * run it now (VAN-3076). A
  * workspace holds at most CONNECTOR_MAX_PER_WORKSPACE connectors. The
@@ -66,7 +66,7 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return { p, ws, s };
   };
 
-  /** Like scoped at author, but a live mirror's owner or an org admin reaches its own connector behind the lock (VAN-3076). */
+  /** Like scoped at author, but a live mirror's owner or a Platform admin reaches its own connector behind the lock (VAN-3076). */
   const steered = async (c: Context<HubEnv>): Promise<{ p: Principal; ws: AccessibleWorkspace; s: SourceRow; mirror: boolean }> => {
     const own = await steeredMirrorConnector(ctx, principal(c), c.req.param('workspace') ?? '', c.req.param('connector') ?? '');
     return own ? { p: principal(c), ...own, mirror: true } : { ...(await scoped(c, 'author')), mirror: false };
@@ -106,7 +106,7 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json(sourceJson(s, await required(s.org_id)));
   });
 
-  reg.add({ method: 'put', path: `${base}/:connector`, summary: "Replace a connector; the slug stays. A change of kind, client, or settings takes back an approval. On a live mirror (VAN-3076) its owner or an org admin may change only its own connector's enabled and every", tag: 'connectors', params: ['workspace', 'connector'], body: { name: 'label', connector: 'connector kind', config: 'object', clientId: 'OAuth client id', every: 'minutes between runs in the shared pool, or null for a runner of its own', enabled: 'boolean' }, auth: 'author', responses: { '403': 'not an author, or a live mirror whose lock stops this change' } });
+  reg.add({ method: 'put', path: `${base}/:connector`, summary: "Replace a connector; the slug stays. A change of kind, client, or settings takes back an approval. On a live mirror (VAN-3076) its owner or a Platform admin may change only its own connector's enabled and every", tag: 'connectors', params: ['workspace', 'connector'], body: { name: 'label', connector: 'connector kind', config: 'object', clientId: 'OAuth client id', every: 'minutes between runs in the shared pool, or null for a runner of its own', enabled: 'boolean' }, auth: 'author', responses: { '403': 'not an author, or a live mirror whose lock stops this change' } });
   app.put(`${base}/:connector`, async (c) => {
     const { p, ws, s, mirror } = await steered(c);
     const input = await body(c, ConnectorInput);
@@ -123,7 +123,7 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: `${base}/:connector/run`, summary: "Run a connector in the shared pool now; a run that already waits stands for this one. On a live mirror (VAN-3076) its owner or an org admin runs its own connector", tag: 'connectors', params: ['workspace', 'connector'], auth: 'author', responses: { '202': 'queued with jobId', '200': 'a run already waited; its jobId', '409': 'runs on a runner of its own, waits for an admin, or is paused' } });
+  reg.add({ method: 'post', path: `${base}/:connector/run`, summary: "Run a connector in the shared pool now; a run that already waits stands for this one. On a live mirror (VAN-3076) its owner or a Platform admin runs its own connector", tag: 'connectors', params: ['workspace', 'connector'], auth: 'author', responses: { '202': 'queued with jobId', '200': 'a run already waited; its jobId', '409': 'runs on a runner of its own, waits for an admin, or is paused' } });
   app.post(`${base}/:connector/run`, async (c) => {
     const { p, s } = await steered(c);
     const refused = await runRefusal(s, ctx);

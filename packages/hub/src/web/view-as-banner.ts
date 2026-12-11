@@ -1,5 +1,5 @@
 /**
- * The banner every page carries while an org admin views the hub as
+ * The banner every page carries while a Platform admin views the hub as
  * someone else (VAN-2019): who, that it only reads, a switcher to pick
  * another person, and Exit. Both forms act as the admin.
  */

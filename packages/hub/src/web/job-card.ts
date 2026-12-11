@@ -100,7 +100,7 @@ export interface JobSettings {
 export interface JobRow {
   readonly id: string;
   readonly template: string;
-  /** The person, by address, an org admin's switch, picks, and Run now act for; none when they act for the reader or the workspace. */
+  /** The person, by address, a Platform admin's switch, picks, and Run now act for; none when they act for the reader or the workspace. */
   readonly person?: string;
   /** What it does, and whether it is on. */
   readonly lines: readonly string[];
@@ -118,7 +118,7 @@ export interface JobRow {
   readonly remove?: { readonly url: string; readonly confirm: string };
 }
 
-/** A personal job for one person it serves: as that person sees it, or as an org admin who acts for them sees it, with their switch, their picks, and what they spent. */
+/** A personal job for one person it serves: as that person sees it, or as a Platform admin who acts for them sees it, with their switch, their picks, and what they spent. */
 export function personalRow(i: MeteredInstall, person: string, reader: string, catalog: boolean, scale: number, last?: LastRun): JobRow {
   const theirs = i.people.find((x) => x.address === person)!;
   const you = person === reader;

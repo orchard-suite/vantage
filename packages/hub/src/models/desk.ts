@@ -88,7 +88,7 @@ export async function orgMarks(db: Db, orgId: string): Promise<string> {
        (select concat(count(*), '/', coalesce(max(updated_at), 'epoch'::timestamptz)) from publications where org_id = $1 and approval = 'pending'),
        (select concat(count(*), '/', coalesce(max(created_at), 'epoch'::timestamptz)) from grants where org_id = $1),
        (select concat(count(*), '/', coalesce(max(created_at), 'epoch'::timestamptz)) from team_members where org_id = $1),
-       (select concat(count(*) filter (where is_admin), '/', count(*) filter (where disabled_at is null)) from users where org_id = $1),
+       (select concat(count(*) filter (where system_role is not null), '/', string_agg(system_role, '' order by id), '/', count(*) filter (where disabled_at is null)) from users where org_id = $1),
        (select concat(count(*) filter (where disabled_at is null), '/', count(*)) from workspaces where org_id = $1)) as mark`,
     [orgId],
   );
@@ -108,7 +108,7 @@ export async function markMoved(db: Db): Promise<void> {
 export async function personPrincipal(db: Db, userId: string): Promise<Principal | undefined> {
   const user = await userById(db, userId);
   if (!user || user.disabled_at) return undefined;
-  return { userId: user.id, orgId: user.org_id, subject: user.subject, admin: user.is_admin, ...(user.is_reader ? { reader: true as const } : {}), teamIds: await memberTeams(db, user.id), surface: 'worker', via: 'session' };
+  return { userId: user.id, orgId: user.org_id, subject: user.subject, ...(user.system_role ? { system: user.system_role } : {}), ...(user.is_reader ? { reader: true as const } : {}), teamIds: await memberTeams(db, user.id), surface: 'worker', via: 'session' };
 }
 
 /** When the row next changes with no event to tell of it: a mention on it ages off, or the day turns. */

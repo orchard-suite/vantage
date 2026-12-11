@@ -157,7 +157,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     const row = await conversationById(ctx.db, id);
     const p = row ? await sproutPrincipal(ctx.db, row.user_id, id) : undefined;
     if (!row || !p) return undefined;
-    const who = await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, 'select coalesce(display_name, subject) as name, email, is_admin as admin from users where id = $1', [row.user_id]);
+    const who = await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, email, system_role = 'platform' as admin from users where id = $1", [row.user_id]);
     // Read as the session opens: a new session follows what the person wrote since, and an open one keeps what it began with.
     const prefs = await readPrefs(ctx.db, row.user_id);
     const run = new ConversationRun(

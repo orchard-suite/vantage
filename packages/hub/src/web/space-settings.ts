@@ -28,7 +28,7 @@ import { when } from './library.ts';
  * Who does each step of the space's work (VAN-3134, VAN-3135), read as one
  * kind of setting: triage by its installed agent or a person, the plan
  * approved by the agent or a person, built work checked by proof, a second
- * agent, or a person. Only its owner and org admins change plan and check;
+ * agent, or a person. Only its owner and Platform admins change plan and check;
  * triage changes by installing the triage job.
  */
 export interface StepsModel {
@@ -141,7 +141,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
 export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): SpaceSettingsModel {
   const ws = d.workspace;
   const name = spaceName(ws, d.user.id);
-  const owner = isWorkspaceOwner({ userId: d.user.id, admin: d.user.admin }, ws);
+  const owner = isWorkspaceOwner({ userId: d.user.id, ...(d.user.admin ? { system: 'platform' as const } : {}) }, ws);
   // The restricted area is a part of its person's space (VAN-2025): none of a team space's setup, and nothing that sends its content out.
   const area = ws.kind === 'area';
   const lock = lockModel(ws, d.source);
@@ -150,7 +150,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
     slug: ws.slug,
     name,
     spaceKind: ws.kind,
-    sub: area ? 'Only you and your own agents see this area. An org admin turns it on and off.' : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
+    sub: area ? 'Only you and your own agents see this area. A Platform admin turns it on and off.' : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
     ...(lock ? { lock } : {}),
     general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.code ? { code: d.code } : {}), ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
     ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, d.setup.some((k) => k.door)) } : {}),

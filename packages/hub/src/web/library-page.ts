@@ -63,7 +63,7 @@ function doc(d: HomeDocument, w: AccessibleWorkspace, m: LibrarySource): Library
     rendered: d.rendered,
     drift: d.drift,
     sources: d.sources,
-    deletable: mayDeleteDocument({ userId: m.userId, admin: m.admin }, w, d.createdBy),
+    deletable: mayDeleteDocument({ userId: m.userId, ...(m.admin ? { system: 'platform' as const } : {}) }, w, d.createdBy),
   };
 }
 

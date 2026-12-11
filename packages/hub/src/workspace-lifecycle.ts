@@ -16,6 +16,7 @@ import { workspaceStatus } from './in-service.ts';
 import { indexWorkspaceItems } from './tracking/store.ts';
 import type { Db } from './db/db.ts';
 import { hubPolicy } from './hub-settings.ts';
+import { can } from './roles.ts';
 
 export interface Lifecycle {
   readonly id: string;
@@ -25,12 +26,12 @@ export interface Lifecycle {
 
 const lifecycleOf = (ws: WorkspaceRow, row: Pick<WorkspaceRow, 'disabled_at' | 'purge_after'>): Lifecycle => ({ id: ws.id, slug: ws.slug, status: workspaceStatus(row) });
 
-/** Archives a team workspace: its owner or an org admin takes it out of service, kept whole with no purge date. */
+/** Archives a team workspace: its owner or a Platform admin takes it out of service, kept whole with no purge date. */
 export async function archiveWorkspace(ctx: AppContext, p: Principal, by: string, slug: string): Promise<Lifecycle> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
-  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins archive a workspace');
+  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins archive a workspace');
   if (ws.kind === 'personal') throw badRequest('a personal space is never archived; it stays with its person');
-  if (ws.kind === 'area') throw badRequest(`${ws.slug} is a restricted area: an org admin turns it on and off for its person, in the admin console`);
+  if (ws.kind === 'area') throw badRequest(`${ws.slug} is a restricted area: a Platform admin turns it on and off for its person, in the admin console`);
   if (ws.mirror_live) throw badRequest(`${ws.slug} is a live mirror; cut it over first, then archive it`);
   await ctx.db.transaction(async (tx) => {
     await tx.query('update workspaces set disabled_at = now(), purge_after = null where id = $1', [ws.id]);
@@ -42,9 +43,9 @@ export async function archiveWorkspace(ctx: AppContext, p: Principal, by: string
   return lifecycleOf(ws, { disabled_at: new Date(), purge_after: null });
 }
 
-/** Restores an archived or deleted workspace for an org admin: back in service as it was, its purge cancelled. */
+/** Restores an archived or deleted workspace for whoever acts in the Workspaces room: back in service as it was, its purge cancelled. */
 export async function restoreWorkspace(ctx: AppContext, p: Principal, by: string, slug: string): Promise<Lifecycle> {
-  if (!p.admin) throw forbidden('only an org admin restores a workspace');
+  if (!can(p, 'workspaces', 'act')) throw forbidden('only a System admin or a Platform admin restores a workspace');
   const ws = await workspaceBySlug(ctx.db, p.orgId, slug);
   if (!ws) throw notFound('workspace');
   const before = workspaceStatus(ws);
@@ -58,9 +59,9 @@ export async function restoreWorkspace(ctx: AppContext, p: Principal, by: string
   return lifecycleOf(ws, { disabled_at: null, purge_after: null });
 }
 
-/** Deletes a workspace for an org admin: out of service now, purged once the grace period ends unless it is restored. */
+/** Deletes a workspace for whoever acts in the Workspaces room: out of service now, purged once the grace period ends unless it is restored. */
 export async function deleteWorkspace(ctx: AppContext, p: Principal, by: string, slug: string): Promise<Lifecycle & { purgeAfter: Date }> {
-  if (!p.admin) throw forbidden('only an org admin deletes a workspace');
+  if (!can(p, 'workspaces', 'act')) throw forbidden('only a System admin or a Platform admin deletes a workspace');
   const ws = await workspaceBySlug(ctx.db, p.orgId, slug);
   if (!ws) throw notFound('workspace');
   const purgeAfter = new Date(Date.now() + (await hubPolicy(ctx, p.orgId)).PURGE_GRACE_DAYS * 86_400_000);

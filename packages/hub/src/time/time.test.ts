@@ -73,14 +73,14 @@ describe('time on items and the timesheet', () => {
     for (const title of ['Rebuild the cart', 'Fix checkout', 'Price list']) await put(t.ctx, ada.principal, { kind: 'SW', title, owner: 'me' }, undefined);
   });
 
-  test('an org admin sets the time settings; a steward changes only their own scope\'s lines', async () => {
-    expect((await adaAgent.attempt('vantage_write', { writes: [{ address: 'time', text: SETTINGS }] })).text).toContain('only an org admin');
+  test('a Platform admin sets the time settings; a steward changes only their own scope\'s lines', async () => {
+    expect((await adaAgent.attempt('vantage_write', { writes: [{ address: 'time', text: SETTINGS }] })).text).toContain('only whoever acts in the Organization room');
     expect(await admin.call('vantage_write', { writes: [{ address: 'time', text: SETTINGS }] })).toContain('saved time');
     expect(await adaAgent.call('vantage_read', { addresses: ['time'] })).toContain('Storefront rebuild');
     const bobAgent = await agent(t, bob.headers);
     const added = await bobAgent.call('vantage_patch', { edits: [{ address: 'time', old: "    - id: build", new: "    - id: support\n      project: Storefront rebuild\n      task: Support\n    - id: build" }] });
     expect(added).toContain('saved time');
-    expect((await adaAgent.attempt('vantage_patch', { edits: [{ address: 'time', old: 'name: Meetings', new: 'name: Standups' }] })).text).toContain('only an org admin');
+    expect((await adaAgent.attempt('vantage_patch', { edits: [{ address: 'time', old: 'name: Meetings', new: 'name: Standups' }] })).text).toContain('only whoever acts in the Organization room');
   });
 
   test('an agent fills its person\'s week; each entry is an event in the item\'s log and the sheet reads by charge line', async () => {
@@ -116,7 +116,7 @@ entries:
     expect(await adaAgent.call('vantage_write', { writes: [{ address: `timesheet/${MONDAY}`, text: t1.text }] })).toContain('unchanged');
   });
 
-  test("a person's hours show to them, their manager, org admins, org readers, and analytics grant holders (VAN-3094)", async () => {
+  test("a person's hours show to them, their manager, Platform admins, org readers, and analytics grant holders (VAN-3094)", async () => {
     const f = await findItem(t.ctx, bob.principal, 'SW-1');
     expect((await history(t.ctx, f)).lines.join('\n')).not.toContain('logged');
     expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'SW-1'))).lines.join('\n')).toContain('logged 6 h');

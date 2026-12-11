@@ -28,6 +28,7 @@ import { SPROUT, sproutSettings } from '../settings.ts';
 import { skillHead, SKILL_MAX_CHARS } from './check.ts';
 import { ESTATE } from './names.ts';
 import { liveSkill, liveSkills, retireSkill, saveSkill, skillUses, textDigest, type SkillRow } from './store.ts';
+import { overrides } from '../../roles.ts';
 
 /** The address of the catalog; a skill is under it. */
 export const SKILLS = 'skills';
@@ -37,7 +38,7 @@ const DAY_MS = 86_400_000;
 /** The skills a person may see: the marketplace's, the estate's, and those of the workspaces they belong to; an admin sees all. */
 async function visible(ctx: AppContext, p: Principal): Promise<SkillRow[]> {
   const rows = await liveSkills(ctx.db, p.orgId);
-  if (p.admin) return rows;
+  if (overrides(p)) return rows;
   const mine = new Set((await memberWorkspaces(ctx.db, p)).map((w) => w.id));
   return rows.filter((r) => r.workspace_id === null || mine.has(r.workspace_id));
 }
@@ -62,7 +63,7 @@ async function catalogThing(ctx: AppContext, p: Principal): Promise<{ address: s
 /** A skill's place: whose it is, and whether the caller may change it. */
 async function placeOf(ctx: AppContext, p: Principal, namespace: string, write: boolean): Promise<{ origin: 'estate' | 'workspace' | 'marketplace'; workspaceId?: string }> {
   if (namespace === ESTATE) {
-    if (write && !p.admin) throw forbidden("only an admin writes the estate's own skills");
+    if (write && !overrides(p)) throw forbidden("only an admin writes the estate's own skills");
     return { origin: 'estate' };
   }
   const market = (await liveSkills(ctx.db, p.orgId, 'marketplace')).some((r) => r.namespace === namespace);

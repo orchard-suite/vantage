@@ -4,6 +4,7 @@
  * key, a treemap tile, and the ranked lists of workspaces and people.
  * Every number a page shows is worked out here, so the app only draws.
  */
+import { ROLE_WORDS } from '../roles.ts';
 import type { AdminPerson, AdminWorkspace, Disk, DiskPart } from './admin-data.ts';
 import { DISK_PARTS } from './admin-data.ts';
 import { plural, when } from './library.ts';
@@ -140,11 +141,11 @@ export interface PersonRow {
 }
 
 /** A person's rights on the hub, as pills; `granted` is whether only some people make team workspaces. */
-export function personPills(p: AdminPerson, granted: boolean, words: { readonly admin: string; readonly reader: string } = { admin: 'Admin', reader: 'Reader' }): Pill[] {
+export function personPills(p: AdminPerson, granted: boolean): Pill[] {
   return [
-    ...(p.admin ? [{ text: words.admin, tone: 'info' }] : []),
-    ...(p.reader && !p.admin ? [{ text: words.reader, tone: 'info' }] : []),
-    ...(granted && p.workspaceCreator && !p.admin ? [{ text: 'Makes team workspaces' }] : []),
+    ...(p.system ? [{ text: ROLE_WORDS[p.system], tone: 'info' }] : []),
+    ...(p.reader && p.system !== 'platform' ? [{ text: 'Org reader', tone: 'info' }] : []),
+    ...(granted && p.workspaceCreator && p.system !== 'platform' ? [{ text: 'Makes team workspaces' }] : []),
     ...(p.disabled ? [{ text: 'Disabled', tone: 'bad' }] : []),
   ];
 }

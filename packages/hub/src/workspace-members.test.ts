@@ -40,9 +40,9 @@ describe('a sign-in group as a member', () => {
     expect((await t.json('/api/v1/workspaces/shop', { headers: cy.headers })).status).toBe(200);
   });
 
-  test("an author who is not an org admin grants a group's team that exists, and never makes one", async () => {
+  test("an author who is not a Platform admin grants a group's team that exists, and never makes one", async () => {
     const { t, ada, members, teams } = await seeded();
-    expect((await members(ada.headers, 'group:Nobody Yet')).body).toMatchObject({ granted: 0, refused: ['group:Nobody Yet: nobody in this group has signed in yet, and only an org admin grants it first'] });
+    expect((await members(ada.headers, 'group:Nobody Yet')).body).toMatchObject({ granted: 0, refused: ['group:Nobody Yet: nobody in this group has signed in yet, and only a Platform admin grants it first'] });
     expect(await teams('Nobody Yet')).toHaveLength(0);
     await t.bearer('dee', { groups: ['Ledger'] });
     expect((await members(ada.headers, 'group:Ledger')).body).toMatchObject({ granted: 1, refused: [] });

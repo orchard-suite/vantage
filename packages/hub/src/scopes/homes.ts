@@ -20,6 +20,7 @@ import { listScopes, setWorkspaceScope, type Scope } from './repo.ts';
 import { scopeSetting } from './setting.ts';
 import { syncAccess } from './access.ts';
 import { changeGovernance, type GovernanceAnswer } from './governance-write.ts';
+import { can } from '../roles.ts';
 
 /** A scope and every scope below it. */
 export function subtree(tree: readonly Scope[], id: string): Scope[] {
@@ -34,7 +35,7 @@ export function subtree(tree: readonly Scope[], id: string): Scope[] {
 
 /** Makes a team workspace for a scope that has no home, owned by that scope, and binds it as the home; an admin's. */
 export async function makeHome(ctx: AppContext, p: Principal, scope: string, surface: Surface): Promise<GovernanceAnswer & { readonly workspace: string }> {
-  if (!p.admin) throw forbidden('only an admin makes a home workspace');
+  if (!can(p, 'organization', 'act')) throw forbidden('only whoever acts in the Organization room makes a home workspace');
   const setting = await scopeSetting(ctx.db, p.orgId);
   const s = (await listScopes(ctx.db, p.orgId, setting.source)).find((x) => x.id === scope);
   if (!s) throw new HttpError(404, `no scope ${scope}; vantage_outline scopes lists them`);

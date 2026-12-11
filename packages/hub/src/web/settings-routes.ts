@@ -46,6 +46,7 @@ import { layerVersions, workspaceLayer } from '../sprout/layers.ts';
 import { sproutSettings } from '../sprout/settings.ts';
 import { openPersonas } from '../sprout/persona-follow.ts';
 import { hubPolicy } from '../hub-settings.ts';
+import { can, overrides } from '../roles.ts';
 
 /** The workspace tabs whose content is a space's settings now, and the section each one opens. */
 export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general', activity: 'sp-activity' };
@@ -70,7 +71,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/settings/preferences', async (c) => {
     const p = signedIn(c);
     // An admin may open the organization's defaults instead of their own.
-    const org = c.req.query('tier') === 'organization' && p.admin;
+    const org = c.req.query('tier') === 'organization' && can(p, 'hub', 'act');
     const [workspaces, layered, orgPrefs, sample, saved, deputies, desk] = await Promise.all([
       memberWorkspaces(ctx.db, p),
       readLayered(ctx.dbRead, p.userId),
@@ -88,7 +89,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       ? { prefs: { ...defaultPrefs(), ...orgPrefs }, sources: Object.fromEntries(PREF_NAMES.map((n) => [n, n in orgPrefs ? 'organization' : 'default'])) as Record<PrefName, PrefSource> }
       : layered;
     const sprout = await sproutSettings(ctx.db, p.orgId);
-    const view = prefsModel({ org, admin: p.admin, prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
+    const view = prefsModel({ org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
     const title = org ? 'Default preferences' : 'Preferences';
     return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config) }), view: { kind: 'prefs', ...view } }, desk);
   });
@@ -153,7 +154,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const view = spaceSettingsModel({
       workspace,
       ...(code ? { code: { code, ...(fixed ? { fixed } : {}) } } : {}),
-      user: { id: p.userId, admin: p.admin },
+      user: { id: p.userId, admin: overrides(p) },
       workspaces,
       sources,
       publications,

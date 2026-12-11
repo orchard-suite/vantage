@@ -50,11 +50,11 @@ test('the card masks the value, shows it on request, and saves it once to the st
 });
 
 test('a refused save puts the value back and says why; Decline answers with nothing stored', async () => {
-  const calls = mount({ refuse: 'org admin required' });
+  const calls = mount({ refuse: 'Platform admin required' });
   fireEvent.change(field(), { target: { value: 'tok-1' } });
   fireEvent.click(page().getByRole('button', { name: 'Save securely' }));
   await settle();
-  expect(page().getByRole('alert').textContent).toBe('org admin required');
+  expect(page().getByRole('alert').textContent).toBe('Platform admin required');
   expect(field().value).toBe('tok-1');
   fireEvent.click(page().getByRole('button', { name: 'Decline' }));
   await settle();

@@ -2,7 +2,7 @@
  * Analytics, read (VAN-3081): the counted facts summed for one zoom and one
  * week. A zoom is a workspace or a scope of the tree (a program), `~` for
  * every workspace the reader belongs to, or `estate` for every workspace,
- * which is for org admins and org readers. Whatever the zoom, only facts in workspaces the
+ * which is for Platform admins and org readers. Whatever the zoom, only facts in workspaces the
  * reader may open count, so a person and an admin read the same view over
  * what each may see. `mine` keeps the facts the reader's own runs and
  * agents made. The text space and the Analytics tab draw the same answer.
@@ -54,7 +54,7 @@ export interface Zoom {
 export async function zoomOf(ctx: AppContext, p: Principal, id: string): Promise<Zoom> {
   const where = await whereOf(ctx, p, id).catch((err: unknown) => {
     if (!(err instanceof HttpError)) throw err;
-    if (err.status === 403 && !err.details?.['exists']) throw new HttpError(403, 'analytics/estate is for org admins and org readers; analytics/~ reads every workspace you belong to');
+    if (err.status === 403 && !err.details?.['exists']) throw new HttpError(403, 'analytics/estate is for Platform admins and org readers; analytics/~ reads every workspace you belong to');
     throw err.status === 404 ? new HttpError(404, `${id} is neither a scope nor a workspace you can read; analytics/<scope> takes a scope id, a workspace slug, ~, or estate`) : err;
   });
   if (where.kind === 'workspace') return { id, kind: 'workspace', name: where.name, workspaces: [where.id] };

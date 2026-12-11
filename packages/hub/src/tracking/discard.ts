@@ -1,7 +1,7 @@
 /**
  * Discard an item made by mistake (VAN-3109): it is kept whole, with its
  * history, read only, and left out of every view; a read of its key
- * answers one line. Its kind's workspace owner, its owner, or an org admin
+ * answers one line. Its kind's workspace owner, its owner, or a Platform admin
  * discards it, by their own hand or their agent's in a session, never a
  * background run. Only a closed item nothing needs is discarded: a live
  * item's part-of, waits-on, toward, or proof link to it refuses it. A
@@ -21,6 +21,7 @@ import { findItem, reachOf, requireNotManaged, visibleWhere, type Found } from '
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, type EventData, type LinkRel } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+import { overrides } from '../roles.ts';
 
 /** The links from a live item that need what they point at: the only thing that refuses a discard. */
 export const NEEDS: readonly LinkRel[] = ['part-of', 'waits-on', 'toward', 'proof'];
@@ -38,12 +39,12 @@ export interface DiscardInput {
 /** Why a caller may not discard or restore this item, or undefined when they may. */
 async function refusal(ctx: AppContext, p: Principal, f: Found, verb: 'discard' | 'restore'): Promise<string | undefined> {
   if (p.background || p.module || p.connector || p.mirror || p.importing || p.viewAs || p.token?.kind === 'automation') return `a background run, an app, or an automation token never ${verb}s an item; a person does, or their agent in a session`;
-  if (p.admin) return undefined;
+  if (overrides(p)) return undefined;
   const owner = f.item.owner;
   if (owner && (owner.kind === 'user' ? owner.id === p.userId : p.teamIds.includes(owner.id))) return undefined;
   const ws = await maybe<{ owner: string | null }>(ctx.db, 'select owner_user_id as owner from workspaces where id = $1', [f.kind.workspace_id]);
   if (ws?.owner === p.userId) return undefined;
-  return `only ${f.item.key}'s owner, the owner of its kind's workspace, or an org admin ${verb}s it`;
+  return `only ${f.item.key}'s owner, the owner of its kind's workspace, or a Platform admin ${verb}s it`;
 }
 
 /** The most documents a dry run reads for a key's citations; past it, it says how many more the search named. */

@@ -15,6 +15,7 @@ import { acts } from '../models/agent-acts.ts';
 import { monthStart } from '../day.ts';
 import { liveInstalls } from '../jobs/install.ts';
 import { metered } from '../jobs/view.ts';
+import { can } from '../roles.ts';
 
 export interface OrgSpace {
   readonly id: string;
@@ -70,7 +71,7 @@ export async function orgFacts(ctx: AppContext, p: Principal): Promise<OrgFacts>
       [p.orgId],
     ),
   ]);
-  const all = p.admin || p.reader === true;
+  const all = can(p, 'organization', 'read') || p.reader === true;
   return {
     view,
     visible: new Set(all ? view.scopes.map((s) => s.id) : view.leads),

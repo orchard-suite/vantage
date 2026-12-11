@@ -2,14 +2,16 @@
  * One person in the admin console, at /admin/people/:id, as a model the
  * app draws: what they own and what it holds, every other workspace they
  * can open with the role and the grant that lets them in, and their rights
- * on the hub (admin, reader, team workspaces, restricted area, disabled),
- * which an admin changes here through the admin API.
+ * on the hub (system role, org reader, team workspaces, restricted area,
+ * disabled). Whoever acts in the People room changes them here through the
+ * admin API, as far as the roles table lets them (VAN-2034).
  */
 import type { AdminMembership, AdminPerson, AdminWorkspace } from './admin-data.ts';
 import type { AdminCall } from './admin-flows.ts';
 import { plural } from './library.ts';
 import { bytes, diskWhole, personPills, wsAdminHref, wsRows, wsTone, type DiskWhole, type Pill, type WsRow } from './admin-view.ts';
 import { dayOf } from '../day.ts';
+import { changesPerson, grants, ROLE_WORDS, type SystemRole } from '../roles.ts';
 
 export interface AdminPersonModel {
   readonly id: string;
@@ -30,9 +32,12 @@ export interface AdminPersonModel {
   readonly memberships: readonly { readonly slug: string; readonly href: string; readonly name: string; readonly tone: string; readonly sub: string; readonly role: 'author' | 'viewer'; readonly via: string; readonly diagrams: string }[];
 }
 
-function calls(p: AdminPerson, self: boolean, granted: boolean): AdminCall[] {
+function calls(p: AdminPerson, self: boolean, granted: boolean, caller: SystemRole | undefined, strands: boolean): AdminCall[] {
   const url = `/api/v1/admin/users/${encodeURIComponent(p.id)}`;
-  const area: AdminCall[] = p.disabled
+  const as = caller ? { system: caller } : {};
+  if (!changesPerson(as, p.system)) return [];
+  const may = grants(as);
+  const area: AdminCall[] = p.disabled || !may.reader
     ? []
     : [
         {
@@ -46,14 +51,22 @@ function calls(p: AdminPerson, self: boolean, granted: boolean): AdminCall[] {
   if (self) return area;
   return [
     ...area,
-    ...(granted && !p.admin ? [{ label: p.workspaceCreator ? 'Stop team workspaces' : 'Let make team workspaces', method: 'PATCH', url, body: { workspaceCreator: !p.workspaceCreator } }] : []),
-    { label: p.admin ? 'Remove admin' : 'Make admin', method: 'PATCH', url, body: { admin: !p.admin }, ...(p.admin ? {} : { confirm: `Make ${p.name} an org admin? They can open and change every workspace.` }) },
-    ...(p.admin ? [] : [{ label: p.reader ? 'Remove org reader' : 'Make org reader', method: 'PATCH', url, body: { reader: !p.reader }, ...(p.reader ? {} : { confirm: `Make ${p.name} an org reader? They can open every workspace as a viewer and change nothing there.` }) }]),
-    { label: p.disabled ? 'Enable' : 'Disable', method: 'PATCH', url, body: { disabled: !p.disabled }, tone: p.disabled ? 'primary' : 'ghost', ...(p.disabled ? {} : { confirm: `Disable ${p.name}? Their tokens and guest links stop working, and their personal space passes to you.` }) },
+    ...(granted && p.system !== 'platform' ? [{ label: p.workspaceCreator ? 'Stop team workspaces' : 'Let make team workspaces', method: 'PATCH', url, body: { workspaceCreator: !p.workspaceCreator } }] : []),
+    ...may.system.map((r): AdminCall => (p.system === r ? { label: `Remove ${ROLE_WORDS[r]}`, method: 'PATCH', url, body: { system: null } } : { label: `Make ${ROLE_WORDS[r]}`, method: 'PATCH', url, body: { system: r }, confirm: `Make ${p.name} a ${ROLE_WORDS[r]}? ${ROLE_DOES[r]}` })),
+    ...(may.reader && p.system !== 'platform' ? [{ label: p.reader ? 'Remove Org reader' : 'Make Org reader', method: 'PATCH', url, body: { reader: !p.reader }, ...(p.reader ? {} : { confirm: `Make ${p.name} an Org reader? They can open every workspace as a viewer and change nothing there.` }) }] : []),
+    { label: p.disabled ? 'Enable' : 'Disable', method: 'PATCH', url, body: { disabled: !p.disabled }, tone: p.disabled ? 'primary' : 'ghost', ...(p.disabled ? {} : { confirm: `Disable ${p.name}? Their tokens and guest links stop working, and ${may.reader ? 'their personal space passes to you' : 'their personal space waits for a Platform admin to take it'}.` }) },
+    ...(p.disabled && strands && may.reader ? [{ label: 'Take their personal workspace', method: 'PATCH', url, body: { disabled: true }, confirm: `Take ${p.name}'s personal workspace? It passes to you, with what it holds.` }] : []),
   ];
 }
 
-export function adminPersonModel(o: { readonly me: string; readonly granted: boolean; readonly person: AdminPerson; readonly owned: readonly AdminWorkspace[]; readonly memberships: readonly AdminMembership[] }, now = Date.now()): AdminPersonModel {
+/** What each role does, in the words a confirm reads. */
+const ROLE_DOES: Record<SystemRole, string> = {
+  reader: 'They can read every room of the Control room and change nothing there.',
+  admin: 'They can run every room of the Control room but Sprout and Keys, which they read.',
+  platform: 'They can open and change every workspace and every room of the Control room.',
+};
+
+export function adminPersonModel(o: { readonly me: string; readonly caller: SystemRole | undefined; readonly granted: boolean; readonly person: AdminPerson; readonly owned: readonly AdminWorkspace[]; readonly memberships: readonly AdminMembership[] }, now = Date.now()): AdminPersonModel {
   const p = o.person;
   const self = p.id === o.me;
   return {
@@ -62,10 +75,10 @@ export function adminPersonModel(o: { readonly me: string; readonly granted: boo
     who: p.email ?? p.name,
     ...(p.email ? { email: p.email } : {}),
     since: `First signed in ${dayOf(p.createdAt)}`,
-    pills: personPills(p, o.granted, { admin: 'Org admin', reader: 'Org reader' }),
+    pills: personPills(p, o.granted),
     self,
     viewAs: !self && !p.disabled,
-    calls: calls(p, self, o.granted),
+    calls: calls(p, self, o.granted, o.caller, o.owned.some((w) => w.kind === 'personal')),
     sum: `Owns ${plural(p.owns, 'workspace')} holding ${bytes(p.bytes)} and ${plural(p.diagrams, 'diagram')}. Made ${plural(p.made, 'diagram')} anywhere. Can open ${plural(p.memberOf, 'other workspace')}.`,
     ...(p.bytes ? { disk: diskWhole(p.disk, p.bytes) } : {}),
     owned: wsRows(o.owned, now, { owner: false }),

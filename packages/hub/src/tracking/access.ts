@@ -50,7 +50,7 @@ export interface Reach {
   /** For a showcase job's run (VAN-3143): the direct pieces of the one item it is for that live outside its workspace, which it reads and never changes. */
   readonly pieces?: readonly string[];
   /**
-   * For an org admin or org reader: the reach of a person without it, which a read that blends
+   * For a Platform admin or org reader: the reach of a person without it, which a read that blends
    * many workspaces uses (VAN-3132). Estate reach opens a place the read names, and never fills
    * a person's own work, Map, Desk, or Floor with every workspace there is.
    */

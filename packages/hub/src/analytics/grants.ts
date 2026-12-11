@@ -4,7 +4,7 @@
  * each scope's numbers by person go into the dataset tables. Read and
  * changed with the five verbs like every other thing (VAN-5002).
  *
- * A workspace's grants are its owner's or an org admin's to change; a
+ * A workspace's grants are its owner's or a Platform admin's to change; a
  * scope's grants and its sharing are its steward's, a steward's above it,
  * or an admin's. An agent under a standing delegation changes none of it.
  * A reader sees the grants of the workspaces they may open and every
@@ -142,7 +142,7 @@ export async function changeGrants(ctx: AppContext, p: Principal, given: GrantsD
   for (const slug of wsChanged) {
     const ws = open.get(slug);
     if (!ws) throw badRequest(`workspaces.${slug}: no workspace ${slug} you may open`);
-    if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an org admin gives its analytics grant`);
+    if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or a Platform admin gives its analytics grant`);
     writes.push({ workspace: ws.id, subjects: await Promise.all((wsNext[slug] ?? []).map((w) => subjectOf(ctx, p, `workspaces.${slug}`, w))) });
   }
   for (const id of scChanged) {
@@ -172,5 +172,5 @@ export function grantsOutline(doc: GrantsDoc): string[] {
     ...Object.entries(doc.workspaces ?? {}).map(([slug, who]) => `workspaces.${slug}  ${who.length} holder${who.length === 1 ? '' : 's'}`),
     ...Object.entries(doc.scopes ?? {}).map(([id, x]) => `scopes.${id}  ${x.grants?.length ?? 0} holder${x.grants?.length === 1 ? '' : 's'}${x.share !== undefined ? `; shares numbers by person: ${x.share ? 'yes' : 'no'}` : ''}`),
   ];
-  return out.length ? out : ['no analytics grants: numbers about people open only to the person, their manager, org admins, and org readers (guide#analytics)'];
+  return out.length ? out : ['no analytics grants: numbers about people open only to the person, their manager, Platform admins, and org readers (guide#analytics)'];
 }

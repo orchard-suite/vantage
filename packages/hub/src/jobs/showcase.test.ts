@@ -52,7 +52,7 @@ async function world() {
   };
   const fires = () => t.ctx.db.query<{ run: string; key: string; cause: { showcase: { item: string; version: string } }; event: { data: { trigger: Record<string, unknown> } } }>("select run, key, cause, event from job_fires where key like 'showcase:%' order by at, id");
   /** The job's agent, acting under a run the install fired. */
-  const job = (run: string): Principal => ({ ...p, admin: false, run, surface: 'mcp', agent: { id: 'tidy-up', label: 'Tidy up' }, background: { kind: 'routine', ref: install.id } });
+  const job = (run: string): Principal => ({ ...asPerson(p), run, surface: 'mcp', agent: { id: 'tidy-up', label: 'Tidy up' }, background: { kind: 'routine', ref: install.id } });
   const page = (item: string, who: Principal, name = 'showcase.html') => attach(t.ctx, who, item, { name, contentType: 'text/html', body: new TextEncoder().encode(PAGE) }, key());
   const due = async (): Promise<string[]> => (await find(t.ctx, p, { showcase: 'due' })).rows.map((r) => r.key).sort();
   return { ...s, p, install, key, finish, fires, job, page, due, card };
@@ -414,3 +414,9 @@ describe("a showcase run's reach", () => {
     expect(JSON.stringify(refused.body)).toContain('takes no item');
   });
 });
+
+/** The principal with no system role: a job's run acts as a person, never as the Control room. */
+function asPerson(p: Principal): Principal {
+  const { system: _role, ...person } = p;
+  return person;
+}

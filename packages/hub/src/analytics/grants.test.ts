@@ -1,4 +1,4 @@
-/** Numbers about a person open by an analytics grant (VAN-3094): to the person, their manager, org admins, org readers, and grant holders, in the view, the text, and the tables. */
+/** Numbers about a person open by an analytics grant (VAN-3094): to the person, their manager, Platform admins, org readers, and grant holders, in the view, the text, and the tables. */
 import { describe, expect, test } from 'bun:test';
 import type { ObservedModel } from '@vantage/connectors';
 import { testApp } from '../testing.ts';

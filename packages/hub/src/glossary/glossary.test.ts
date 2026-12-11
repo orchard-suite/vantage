@@ -119,10 +119,10 @@ describe('a glossary at a scope', () => {
     expect(links['term:nothing']).toBeUndefined();
   });
 
-  test("only a term's steward or an org admin changes a stewarded term", async () => {
+  test("only a term's steward or a Platform admin changes a stewarded term", async () => {
     const refused = await bob.attempt('vantage_patch', { edits: [{ address: 'estimating/glossary/pages/words.md', old: 'a fixed markup', new: 'a set markup' }] });
     expect(refused.isError).toBe(true);
-    expect(refused.text).toContain("only a term's steward or an org admin changes a stewarded term");
+    expect(refused.text).toContain("only a term's steward or a Platform admin changes a stewarded term");
     expect(refused.text).toContain('Cost Plus (changed; its steward is ada@example.com)');
     await bob.call('vantage_patch', { edits: [{ address: 'estimating/glossary/pages/words.md', old: 'It covers benefits.', new: 'It covers benefits and payroll tax.' }] });
     await admin.call('vantage_patch', { edits: [{ address: 'estimating/glossary/pages/words.md', old: 'a fixed markup', new: 'a set markup' }] });

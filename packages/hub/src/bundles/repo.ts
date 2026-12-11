@@ -3,6 +3,7 @@
  * member read live where it lives. A bundle is a thing (VAN-3045), so its
  * id never changes and a link to it by id always works.
  */
+import { overrides } from '../roles.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -72,9 +73,9 @@ export async function membersOf(db: Db, bundleId: string): Promise<MemberRow[]> 
   return db.query<MemberRow>('select bundle_id, kind, target, workspace_id, position from bundle_members where bundle_id = $1 order by position, kind, target', [bundleId]);
 }
 
-/** Whether a person stewards a bundle: by name, by team, or as an org admin. */
-export function stewards(b: Pick<BundleRow, 'stewards'>, p: Pick<Principal, 'userId' | 'teamIds' | 'admin'>): boolean {
-  return p.admin || b.stewards.some((s) => (s.kind === 'user' && s.id === p.userId) || (s.kind === 'team' && p.teamIds.includes(s.id)));
+/** Whether a person stewards a bundle: by name, by team, or as a Platform admin. */
+export function stewards(b: Pick<BundleRow, 'stewards'>, p: Pick<Principal, 'userId' | 'teamIds' | 'system'>): boolean {
+  return overrides(p) || b.stewards.some((s) => (s.kind === 'user' && s.id === p.userId) || (s.kind === 'team' && p.teamIds.includes(s.id)));
 }
 
 /** The bundles a reader reads: those whose audience names them and those they hold. */

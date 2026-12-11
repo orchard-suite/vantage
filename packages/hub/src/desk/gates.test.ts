@@ -8,13 +8,13 @@ import { approvalAfterEdit } from '../auth/edit-approval.ts';
 import { readDesk } from './read.ts';
 
 describe('what an edit leaves of an approval (VAN-2028)', () => {
-  test('an org admin keeps it, anyone else gives it back, and a pending or stopped one stays as it was', () => {
-    expect(approvalAfterEdit({ admin: true }, 'approved', true)).toEqual({ approval: 'approved', kept: true });
-    expect(approvalAfterEdit({ admin: false }, 'approved', true)).toEqual({ approval: 'pending', kept: false });
-    expect(approvalAfterEdit({ admin: false }, 'approved', false)).toEqual({ approval: 'approved', kept: false });
-    expect(approvalAfterEdit({ admin: true }, 'pending', true)).toEqual({ approval: 'pending', kept: false });
-    expect(approvalAfterEdit({ admin: true }, 'stopped', true)).toEqual({ approval: 'stopped', kept: false });
-    expect(approvalAfterEdit({ admin: false }, 'stopped', true)).toEqual({ approval: 'stopped', kept: false });
+  test('a Platform admin keeps it, anyone else gives it back, and a pending or stopped one stays as it was', () => {
+    expect(approvalAfterEdit({ system: 'admin' }, 'approved', true)).toEqual({ approval: 'approved', kept: true });
+    expect(approvalAfterEdit({}, 'approved', true)).toEqual({ approval: 'pending', kept: false });
+    expect(approvalAfterEdit({}, 'approved', false)).toEqual({ approval: 'approved', kept: false });
+    expect(approvalAfterEdit({ system: 'admin' }, 'pending', true)).toEqual({ approval: 'pending', kept: false });
+    expect(approvalAfterEdit({ system: 'admin' }, 'stopped', true)).toEqual({ approval: 'stopped', kept: false });
+    expect(approvalAfterEdit({}, 'stopped', true)).toEqual({ approval: 'stopped', kept: false });
   });
 });
 
@@ -75,8 +75,8 @@ describe('connectors and publications at the gate', () => {
       const audits = await t.ctx.db.query<{ what: string; details: Record<string, unknown> }>("select what, details from audit where what in ('connector.update', 'publication.update') order by at");
       expect(audits.map((a) => [a.what, a.details['approvalKept'] ?? null])).toEqual([
         ['connector.update', null],
-        ['connector.update', 'an org admin made the change'],
-        ['publication.update', 'an org admin made the change'],
+        ['connector.update', 'whoever approves connectors made the change'],
+        ['publication.update', 'a Platform admin made the change'],
       ]);
       await t.ctx.db.close();
     } finally {

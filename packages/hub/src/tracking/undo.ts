@@ -25,6 +25,7 @@ import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
 import { replay, type EventData, type ItemState } from './state.ts';
 import { routineOfRun } from './routine.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
+import { overrides } from '../roles.ts';
 
 /** The most of a run's changes one undo reverses; the answer names the call for the rest. */
 export const UNDO_MAX = 200;
@@ -183,7 +184,7 @@ async function mayUndo(ctx: AppContext, p: Principal, run: string): Promise<void
   if (p.module || p.agent) throw forbidden("undoing a run is a person's act; an agent or an app never makes it");
   const r = await maybe<{ user_id: string | null }>(ctx.db, 'select user_id from runs where org_id = $1 and id = $2', [p.orgId, run]);
   if (!r) throw new HttpError(404, `no run ${run}; vantage_read runs/~ lists the runs in your workspaces`);
-  if (p.admin || r.user_id === p.userId) return;
+  if (overrides(p) || r.user_id === p.userId) return;
   const fired = await routineOfRun(ctx.db, p.orgId, run);
   const grantor = fired ? (await maybe<{ granted_by: string }>(ctx.db, 'select granted_by from standing_delegations where id = $1', [fired.routine.delegationId]))?.granted_by : undefined;
   if (grantor !== p.userId) throw forbidden(`run ${run} is undone by the person it acted for, the person whose delegation set it to work, or an admin`);

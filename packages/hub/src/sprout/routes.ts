@@ -35,13 +35,14 @@ import type { SproutEngine } from './engine.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
 import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, waitingAsk, type Owner } from './store.ts';
 import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
-import { requireAdmin } from '../authz.ts';
+import { requireRoom } from '../roles.ts';
 import { openPersonas } from './persona-follow.ts';
 import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
 import { putSecret } from '../secrets.ts';
 import { hubPolicy } from '../hub-settings.ts';
+import { overrides } from '../roles.ts';
 
 /** Events one read of the history sends at most before it reads again. */
 const PAGE = 500;
@@ -226,7 +227,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   // A secret Sprout asked for, typed into its private card: it goes to the sealed store under the name Sprout gave, and Sprout hears only that it was saved.
   app.post(`${SPROUT_API}/:id/secret`, async (c) => {
     const o = owner(c);
-    const p = requireAdmin(c.get('principal'));
+    const p = requireRoom(c.get('principal'), 'keys', 'act');
     if (p.via === 'token' || p.via === 'issuer') throw new HttpError(403, 'only the person, signed in, types a secret into its card');
     const row = await ownConversation(ctx.db, o, c.req.param('id'));
     const s = await body(c, z.object({ ask: z.string().min(1).max(200), value: z.string().min(1).max(100_000) }).strict());
@@ -401,13 +402,13 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
 
   app.get('/api/sprout/retention', async (c) => {
     const p = c.get('principal');
-    if (!p?.admin) throw new HttpError(403, 'only an admin sets how long conversations are kept');
+    if (!(p !== undefined && overrides(p))) throw new HttpError(403, 'only an admin sets how long conversations are kept');
     return c.json({ days: await retentionDays(ctx, p.orgId), default: DEFAULT_RETENTION_DAYS });
   });
 
   app.put('/api/sprout/retention', async (c) => {
     const p = c.get('principal');
-    if (!p?.admin || p.viewAs) throw new HttpError(403, 'only an admin sets how long conversations are kept');
+    if (!(p !== undefined && overrides(p)) || p.viewAs) throw new HttpError(403, 'only an admin sets how long conversations are kept');
     const input = await body(c, RetentionSchema);
     const before = await retentionDays(ctx, p.orgId);
     await setOrgSetting(ctx.db, p.orgId, RETENTION_KEY, input.days);

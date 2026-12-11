@@ -1,4 +1,4 @@
-/** An item write hears what reads hard by the organization's rules, which an org admin sets, and the guide follows them (VAN-3150). */
+/** An item write hears what reads hard by the organization's rules, which a Platform admin sets, and the guide follows them (VAN-3150). */
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { put } from '../tracking/write.ts';
@@ -35,7 +35,7 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect(edited.line).toContain('SHOP-2001 is named by key alone');
   });
 
-  test('an org admin sets the rules and goes back to the defaults; nobody else may', async () => {
+  test('a Platform admin sets the rules and goes back to the defaults; nobody else may', async () => {
     const { t, p, other, admin } = await world();
     const before = await t.json('/api/v1/admin/writing', { headers: admin });
     expect(before.body['custom']).toBe(false);

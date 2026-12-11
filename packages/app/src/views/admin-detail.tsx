@@ -61,7 +61,7 @@ function AccessGrid({ m }: { readonly m: Ws }) {
         </table>
       </div>
       <p className="sec-note">
-        {m.access.rule} Org admins may do everything in every workspace. Change grants in the space's{' '}
+        {m.access.rule} Platform admins may do everything in every workspace. Change grants in the space's{' '}
         <a className="link" href={`/settings/spaces/${encodeURIComponent(m.slug)}#sp-members`}>
           members settings
         </a>

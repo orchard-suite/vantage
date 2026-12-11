@@ -89,10 +89,10 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
   return { told, dropped, open: open.length - told - dropped };
 }
 
-/** Whom a run tells: a personal job's person, or each admin of a workspace job's workspace, its owner and the org admins. */
+/** Whom a run tells: a personal job's person, or each admin of a workspace job's workspace, its owner and the Platform admins. */
 async function toldOf(db: Db, orgId: string, r: OpenRun): Promise<string[]> {
   if (r.mode === 'personal') return r.person ? [r.person] : [];
-  const admins = await db.query<{ id: string }>('select id from users where org_id = $1 and disabled_at is null and (is_admin or id = $2) order by id', [orgId, r.owner]);
+  const admins = await db.query<{ id: string }>("select id from users where org_id = $1 and disabled_at is null and (system_role = 'platform' or id = $2) order by id", [orgId, r.owner]);
   return admins.map((a) => a.id);
 }
 

@@ -10,7 +10,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { badRequest, forbidden } from '../http.ts';
-import { requireAdmin } from '../authz.ts';
+import { can, requireRoom } from '../roles.ts';
 import { putBudget, type Subject } from '../tracking/budget.ts';
 import { HANDOUTS, routinesFor, routineState, type Routine } from '../tracking/routine.ts';
 import { actOnRoutine, makeRoutine, readableRoutine } from '../tracking/routine-write.ts';
@@ -54,7 +54,7 @@ export function routineRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   reg.add({ method: 'get', path: '/routines', summary: 'Routines on delegations the caller granted or their agents hold (every one for an admin), newest first', tag: 'routines', query: ['limit'] });
   app.get('/routines', async (c) => {
     const p = principal(c);
-    const { rows, total } = await routinesFor(ctx.db, p.orgId, p.userId, p.admin, Number(c.req.query('limit') ?? 50));
+    const { rows, total } = await routinesFor(ctx.db, p.orgId, p.userId, can(p, 'people', 'read'), Number(c.req.query('limit') ?? 50));
     return c.json({ routines: rows.map(json), total });
   });
 
@@ -83,7 +83,7 @@ export function routineRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
 
   reg.add({ method: 'put', path: '/admin/limits', summary: "Set or lift the monthly money limits an admin keeps on agents: the house's cap on every agent together, and each person's limit on all their agents together. An amount of null lifts one; a run past one is stopped where an agent's own budget stops it", tag: 'routines', auth: 'admin', body: { house: '{ amount: number | null, currency: "USD" }', people: '[{ person: <user id>, amount: number | null, currency: "USD" }]' }, responses: { '200': '{ saved }', '403': 'not an admin' } });
   app.put('/admin/limits', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'money', 'act');
     if (p.agent || p.module || p.connector) throw forbidden('a limit on agents is set by an admin in person');
     const b = await body(c, LimitsBody);
     const ids = new Set((await ctx.db.query<{ id: string }>('select id from users where org_id = $1 and id = any($2::text[])', [p.orgId, (b.people ?? []).map((x) => x.person)])).map((r) => r.id));

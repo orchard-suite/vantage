@@ -33,6 +33,7 @@ import { agentsView, agentView, type AgentStatus } from './agents-page.ts';
 import { agentName } from '../floor/words.ts';
 import { jobOnlyView, runView, type RunPlace } from './run-page.ts';
 import { delegationView, type EditorInput, type Reach } from './delegation-editor.ts';
+import { overrides } from '../roles.ts';
 
 /** The ruling policies, and whether agents may rule where a chain of layers ends. */
 async function agentsRule(ctx: AppContext, orgId: string): Promise<(chain: readonly Layer[]) => string | null> {
@@ -88,14 +89,14 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/agents/:id', async (c) => {
     const p = who(c);
     const w = await agentWhole(ctx, p, c.req.param('id'));
-    const own = w.card.person.id === p.userId || p.admin;
+    const own = w.card.person.id === p.userId || overrides(p);
     return sendPage(ctx, c, { title: agentName(w.card), place, crumbs: [{ label: 'Agents', href: '/floor' }, { label: 'All agents', href: '/agents' }, { label: agentName(w.card) }], view: { kind: 'agent', ...agentView(w, p.userId, own) } });
   });
 
   app.get('/agents/:id/delegations/:n', async (c) => {
     const p = who(c);
     const w = await agentWhole(ctx, p, c.req.param('id'));
-    if (!(w.card.person.id === p.userId || p.admin) && c.req.param('n') === 'new') throw new HttpError(403, "only the agent's person or an admin lets it work alone here");
+    if (!(w.card.person.id === p.userId || overrides(p)) && c.req.param('n') === 'new') throw new HttpError(403, "only the agent's person or an admin lets it work alone here");
     const rule = await agentsRule(ctx, p.orgId);
     const n = c.req.param('n');
     let input: EditorInput;

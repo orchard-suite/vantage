@@ -28,7 +28,7 @@ async function start(t: TestApp, origin: string, as: Record<string, string>, per
 
 const slugs = async (t: TestApp, headers: Record<string, string>): Promise<string[]> => ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[]).map((w) => w.slug).sort();
 
-describe('an org admin viewing as someone', () => {
+describe('a Platform admin viewing as someone', () => {
   test('sees the hub as that person: their identity, their workspaces, and a banner on every page', async () => {
     const { t, origin, ids } = await hub();
     const started = await start(t, origin, ADMIN, ids.beta);
@@ -91,7 +91,7 @@ describe('an org admin viewing as someone', () => {
 });
 
 describe('who may view as someone', () => {
-  test('nobody but an org admin in the browser: a person, a stolen cookie, and a token are each refused or ignored', async () => {
+  test('nobody but a Platform admin in the browser: a person, a stolen cookie, and a token are each refused or ignored', async () => {
     const { t, origin, ids } = await hub();
     expect((await start(t, origin, BETA, ids.gamma)).status).toBe(403);
     expect((await start(t, origin, ADMIN, ids.alpha)).status).toBe(400);

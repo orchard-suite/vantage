@@ -85,7 +85,7 @@ describe("a space's Jobs", () => {
     const c = drawIn(<SpaceJobsView view={space({ space: [read] })} />).container;
     expect(c.querySelector('#space .st-td.end')?.textContent).toBe('On');
     expect(c.querySelector('[role=switch]')).toBeNull();
-    expect(c.querySelector('#add .st-note')?.textContent).toBe("An org admin adds a job here, from the catalog's templates. Ask one for the job you want.");
+    expect(c.querySelector('#add .st-note')?.textContent).toBe("A System admin adds a job here, from the catalog's templates. Ask one for the job you want.");
     expect(c.querySelector('#for-you')).toBeNull();
   });
 

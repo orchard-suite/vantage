@@ -21,7 +21,7 @@ export function lockModel(ws: AccessibleWorkspace, v: MirrorView): LockModel | u
   return lock === 'mirror' && m ? { mirror: { tracker: trackerName(m.tracker), project: m.project, ...(v.sister ? { sister: v.sister } : {}) } } : { readOnly: true };
 }
 
-/** A space's Source and access: shown to everyone, usable by the owner and org admins. */
+/** A space's Source and access: shown to everyone, usable by the owner and Platform admins. */
 export interface AccessModel {
   readonly api: string;
   readonly readOnly: { readonly on: boolean; readonly why: string; readonly usable: boolean };
@@ -42,13 +42,13 @@ export interface AccessModel {
 }
 
 export function accessModel(ws: AccessibleWorkspace, v: MirrorView, user: { readonly id: string; readonly admin: boolean }, sisters: readonly { readonly slug: string; readonly name: string }[] = []): AccessModel {
-  const owner = isWorkspaceOwner({ userId: user.id, admin: user.admin }, ws);
+  const owner = isWorkspaceOwner({ userId: user.id, ...(user.admin ? { system: 'platform' as const } : {}) }, ws);
   const m = v.mirror;
   const live = m?.live === true;
   const gaps = m ? Object.entries(m.unmapped) : [];
   return {
     api: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}`,
-    readOnly: { on: ws.read_only, why: live ? 'This is a copy from another tool. Switch over first, then this works.' : owner ? 'Nobody can change it while this is on. It still shows in lists and search.' : 'Only its owner or an org admin can change this.', usable: !live && owner },
+    readOnly: { on: ws.read_only, why: live ? 'This is a copy from another tool. Switch over first, then this works.' : owner ? 'Nobody can change it while this is on. It still shows in lists and search.' : 'Only its owner or a Platform admin can change this.', usable: !live && owner },
     ...(m
       ? {
           source: {
@@ -65,7 +65,7 @@ export function accessModel(ws: AccessibleWorkspace, v: MirrorView, user: { read
     // A copy sits under the native workspace its team works in; a workspace with copies of its own is a sister, never under one.
     ...(owner && (m || v.sister) && !v.mirrors.length ? { sister: { ...(v.sister ? { current: v.sister } : {}), options: sisters } } : {}),
     ...(ws.kind === 'team'
-      ? { archive: { why: live ? 'Switch over before you archive it.' : owner ? 'Hides it from every list and search, and makes it read-only. An org admin can restore it.' : 'Only its owner or an org admin can archive it.', usable: !live && owner, confirm: `Archive ${ws.name}? Nobody sees it anywhere, you too, until an org admin restores it.` } }
+      ? { archive: { why: live ? 'Switch over before you archive it.' : owner ? 'Hides it from every list and search, and makes it read-only. A Platform admin can restore it.' : 'Only its owner or a Platform admin can archive it.', usable: !live && owner, confirm: `Archive ${ws.name}? Nobody sees it anywhere, you too, until a Platform admin restores it.` } }
       : {}),
   };
 }

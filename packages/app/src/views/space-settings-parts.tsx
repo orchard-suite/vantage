@@ -71,7 +71,7 @@ function Deletes({ slug, d }: { readonly slug: string; readonly d: NonNullable<M
   const { call } = useCall();
   const rules = Object.keys(DELETE_RULE_TEXT) as DeleteRule[];
   return (
-    <Row label="Who may delete diagrams" small={`The owner and org admins always can. A delete cannot be undone.${d.edit ? '' : ' Only the owner and org admins change this.'}`}>
+    <Row label="Who may delete diagrams" small={`The owner and Platform admins always can. A delete cannot be undone.${d.edit ? '' : ' Only the owner and Platform admins change this.'}`}>
       {d.edit ? (
         <MenuButton label={DELETE_RULE_TEXT[d.rule]} ariaLabel="Who may delete diagrams" items={rules.map((r) => ({ label: DELETE_RULE_TEXT[r], value: r, checked: r === d.rule }))} onPick={(v) => void call('PATCH', spaceApi(slug), { settings: { deleteDiagrams: v } }, { then: { say: 'Saved.' } })} />
       ) : (
