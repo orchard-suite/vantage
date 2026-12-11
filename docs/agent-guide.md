@@ -6820,6 +6820,14 @@ anyone for an estimate.
   per size, how many items were scored and the median of estimate over
   real time, and the insight `estimate-high` flags a kind whose
   estimates ran more than twice the real time over 5 items or more.
+- **Sittings.** A run that ships two or more items of a kind is a
+  sitting. `#sizes` ends with what its sittings took per item: the time
+  from the run's first claim to its last run record, over the items it
+  shipped, at the median and 85th percentile, and the largest sitting.
+  Items in one sitting share its start and its waits, so each costs
+  less than an item worked alone. A plan of several items is one
+  sitting: quote its count times the median per item there. Never add
+  up the agent time per size; that sum ran three to four times high.
   Milestones, risks, requests, proposals, and insights are not work a
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by
