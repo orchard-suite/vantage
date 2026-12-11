@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.110.0](https://github.com/orchard-suite/vantage/compare/v5.109.1...v5.110.0) (2026-12-11)
+
+### Features
+
+* **vantage:** measure what a sitting takes per item ([70869ba](https://github.com/orchard-suite/vantage/commit/70869baa16bf3bbb5e26802725f81a359d8e6cc5))
+
 ## [5.109.1](https://github.com/orchard-suite/vantage/compare/v5.109.0...v5.109.1) (2026-12-11)
 
 ### Bug Fixes
