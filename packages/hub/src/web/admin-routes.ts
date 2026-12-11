@@ -1,6 +1,7 @@
 /**
- * The admin console's pages, mounted at /admin, for org admins only, each
- * a room the Control room's boxes open (hub-map.ts): People and agents and one person,
+ * The admin console's pages, mounted at /admin, each a room the Control
+ * room's boxes open (hub-map.ts), read by every system role and acted in
+ * as the roles table says (roles.ts, VAN-2034): People and agents and one person,
  * Workspaces (or a search) and one workspace, Organization, Writing,
  * Money, Jobs, Sprout, Sprout's tools, Health, Connectors and drift, Changes, and Hub
  * settings. Each answers its model for the app to draw.
@@ -10,7 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
-import { opensHub, requireAdmin } from '../authz.ts';
+import { can, opensHub, requireRoom, type Room } from '../roles.ts';
 import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
@@ -76,11 +77,8 @@ import { followsDeployment, hubPolicy } from '../hub-settings.ts';
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  const admin = (c: Context<HubEnv>): Principal => {
-    const p = c.get('principal');
-    if (!p) throw unauthorized();
-    return requireAdmin(p);
-  };
+  /** The caller, when they read the room. */
+  const reads = (c: Context<HubEnv>, room: Room): Principal => requireRoom(c.get('principal'), room, 'read');
 
   /** Every connector and publication; `off` holds the ids of disabled workspaces. */
   const edges = async (orgId: string, off: ReadonlySet<string>): Promise<{ connectors: AdminConnector[]; publications: AdminPublication[] }> => {
@@ -97,13 +95,13 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/', (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    if (!opensHub(p)) throw forbidden('the Control room is for admins and org readers');
+    if (!opensHub(p)) throw forbidden('the Control room is for System readers, System admins, and Platform admins');
     const q = c.req.query('q')?.trim();
     return c.redirect(q ? `/admin/workspaces?q=${encodeURIComponent(q)}` : HUB, 301);
   });
 
   app.get('/workspaces', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'workspaces');
     const q = c.req.query('q')?.trim() ?? '';
     const [footprint, found] = await Promise.all([adminFootprint(ctx.dbRead, p.orgId), q ? findDiagrams(ctx.dbRead, p.orgId, q) : Promise.resolve(undefined)]);
     return sendAdmin(ctx, c, p, 'workspaces', 'Workspaces', { kind: 'admin-workspaces', ...adminWorkspacesModel(footprint, q ? { query: q, found: found ?? [] } : undefined) });
@@ -111,46 +109,46 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   // People and agents (VAN-5048 point 4): who is in, their roles, every agent, and the teams; the People page's address opens it.
   app.get('/people-and-agents', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'people');
     const tab = PEOPLE_TABS.find((t) => t === c.req.query('tab')) ?? 'people';
     const show = PEOPLE_SHOWS.find((s) => s === c.req.query('show')) ?? 'all';
     return sendAdmin(ctx, c, p, 'people', 'People and agents', { kind: 'admin-people', ...peopleModel(await peopleFacts(ctx.dbRead, p.orgId), { tab, show }) });
   });
   // Keys and secrets (VAN-5048 point 4): every credential the hub holds or gave out, and when each ends.
   app.get('/keys', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'keys');
     const tab = KEYS_TABS.find((t) => t === c.req.query('tab')) ?? 'tokens';
     return sendAdmin(ctx, c, p, 'keys', 'Keys and secrets', { kind: 'admin-keys', ...keysModel(await keysFacts(ctx, p.orgId, tab), tab) });
   });
   // Data lifecycle (VAN-5048 point 4): what the hub keeps and for how long, archived spaces, the cleanup and the purge, and restores.
   app.get('/data', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'data');
     return sendAdmin(ctx, c, p, 'data', 'Data lifecycle', { kind: 'admin-data', ...lifecycleModel(await lifecycleFacts(ctx, p.orgId)) });
   });
   app.get('/people', (c) => {
-    admin(c);
+    reads(c, 'people');
     return c.redirect(PEOPLE_ROOM, 301);
   });
 
   // Connectors and drift (VAN-5048 point 4): every connector as a square, the one that fails longest open; drift and the catalog; publications. The old address opens it.
   app.get('/connectors', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'connectors');
     const tab = CONNECTORS_TABS.find((t) => t === c.req.query('tab')) ?? 'connectors';
     const open = c.req.query('open');
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
     const [e, since] = await Promise.all([edges(p.orgId, disabled(footprint)), failingSince(ctx.dbRead, p.orgId)]);
     const opened = tab === 'connectors' ? openedConnector(e.connectors, since, open) : undefined;
-    const [reads, drift] = await Promise.all([opened ? openRuns(ctx.dbRead, opened.row.id) : Promise.resolve(undefined), tab === 'drift' ? driftFacts(ctx.dbRead, p.orgId, ctx.config) : Promise.resolve(undefined)]);
-    const model = connectorsModel({ tab, open, since, connectors: e.connectors, publications: e.publications, policy: await hubPolicy(ctx, p.orgId), ...(reads ? { reads } : {}), ...(drift ? { drift } : {}) });
+    const [runs, drift] = await Promise.all([opened ? openRuns(ctx.dbRead, opened.row.id) : Promise.resolve(undefined), tab === 'drift' ? driftFacts(ctx.dbRead, p.orgId, ctx.config) : Promise.resolve(undefined)]);
+    const model = connectorsModel({ tab, open, since, connectors: e.connectors, publications: e.publications, policy: await hubPolicy(ctx, p.orgId), ...(runs ? { reads: runs } : {}), ...(drift ? { drift } : {}) });
     return sendAdmin(ctx, c, p, 'connectors', 'Connectors and drift', { kind: 'admin-connectors', ...model });
   });
   app.get('/flows', (c) => {
-    admin(c);
+    reads(c, 'connectors');
     return c.redirect(CONNECTORS_ROOM, 301);
   });
 
   app.get('/settings', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'hub');
     const tab = HUB_SETTINGS_TABS.find((t) => t === c.req.query('tab')) ?? 'policy';
     const [footprint, favorites, policy, follows, notices, orgPrefs, writing] = await Promise.all([
       adminFootprint(ctx.dbRead, p.orgId),
@@ -166,7 +164,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   });
 
   app.get('/money', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'money');
     const range = c.req.query('months') === '12' ? 12 : 6;
     const now = monthStart();
     const picked = parseMonth(c.req.query('month') ?? '');
@@ -183,7 +181,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   // Agent spend and Model use became the Money room; their old addresses still open it, at their part.
   const toMoney = (c: Context<HubEnv>, part: string): Response => {
-    admin(c);
+    reads(c, 'money');
     const q = new URLSearchParams();
     for (const k of ['month', 'months']) {
       const v = c.req.query(k);
@@ -195,7 +193,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/revisions', (c) => toMoney(c, 'mu'));
 
   app.get('/health', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'health');
     const hours = windowOf(c.req.query('hours'));
     const [view, facts] = await Promise.all([loadView(ctx, p.orgId, hours), healthFacts(ctx, p.orgId, hours)]);
     return sendAdmin(ctx, c, p, 'health', 'Health', { kind: 'admin-health', ...adminLoadModel(view, loadSignals(view), ctx.config.TIME_ZONE), health: healthModel(facts, view.census, ctx.config.TIME_ZONE) });
@@ -203,14 +201,14 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   // Load became the Health room; its old address and window still open it.
   app.get('/load', (c) => {
-    admin(c);
+    reads(c, 'health');
     const hours = c.req.query('hours');
     return c.redirect(`/admin/health${hours ? `?hours=${encodeURIComponent(hours)}` : ''}`, 301);
   });
 
   // The Jobs room (VAN-5048 point 4). The old install link (?workspace= with no tab) opens the tab that installs.
   app.get('/jobs', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'jobs');
     const into = c.req.query('workspace') || undefined;
     const tab = JOBS_TABS.find((t) => t === c.req.query('tab'));
     if (!tab && into) return c.redirect(jobsHref('add', into), 301);
@@ -218,7 +216,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   });
 
   app.get('/sprout', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'sprout');
     const month = monthKey(parseMonth(c.req.query('month') ?? '') ?? monthStart());
     const [data, settings, versions] = await Promise.all([sproutAdminData(ctx, p, month), sproutThing(ctx, p, 'sprout'), layerVersions(ctx.dbRead, p.orgId, ESTATE, 20)]);
     // The estate's layer is edited as its live text alone; its history and going back are the page's own controls.
@@ -230,12 +228,12 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   // Sprout's tools are a tab of the Sprout room now (VAN-5048 point 4).
   app.get('/tools', (c) => {
-    admin(c);
+    reads(c, 'sprout');
     return c.redirect(sproutHref('tools'), 301);
   });
 
   app.get('/w/:workspace', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'workspaces');
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
     const detail = await adminWorkspaceDetail(ctx.dbRead, footprint, c.req.param('workspace'));
     if (!detail) throw notFound('workspace');
@@ -254,21 +252,21 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   });
 
   app.get('/people/:user', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'people');
     const footprint = await adminFootprint(ctx.dbRead, p.orgId);
     const person = footprint.people.find((x) => x.id === c.req.param('user'));
     if (!person) throw notFound('user');
-    const model = adminPersonModel({ me: p.userId, granted: ctx.config.TEAM_WORKSPACES === 'granted', person, owned: footprint.workspaces.filter((w) => w.ownerId === person.id), memberships: footprint.memberships.get(person.id) ?? [] });
+    const model = adminPersonModel({ me: p.userId, caller: p.viewAs ? undefined : p.system, granted: ctx.config.TEAM_WORKSPACES === 'granted', person, owned: footprint.workspaces.filter((w) => w.ownerId === person.id), memberships: footprint.memberships.get(person.id) ?? [] });
     return sendAdmin(ctx, c, p, 'people', model.name, { kind: 'admin-person', ...model }, [{ label: model.name }]);
   });
 
   // Writing is a tab of the Hub settings room now (VAN-5048 point 4).
   app.get('/writing', async (c) => {
-    admin(c);
+    reads(c, 'hub');
     return c.redirect(hubSettingsHref('writing'), 301);
   });
 
-  // The Organization room (VAN-5048 point 7): admins, org readers, and stewards, each a steward to their own scopes.
+  // The Organization room (VAN-5048 point 7): every system role, and stewards, each a steward to their own scopes (VAN-2034).
   app.get('/organization', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
@@ -276,23 +274,24 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const q = (n: string): string | undefined => c.req.query(n);
     // Approvals moved to Records and standards (VAN-5048 point 7).
     if (q('tab') === 'approvals') return c.redirect(RECORDS_ROOM, 301);
-    const tab = ORG_TABS.find((t) => t === q('tab') && (p.admin || t !== 'access')) ?? 'scope';
+    const room = can(p, 'organization', 'read');
+    const tab = ORG_TABS.find((t) => t === q('tab') && (room || t !== 'access')) ?? 'scope';
     const show = ORG_SHOWS.find((s) => s === q('show')) ?? 'all';
     const person = tab === 'access' ? q('person') : undefined;
     const reach = person ? await reachOf(ctx.dbRead, p.orgId, f.access, person) : undefined;
     if (person && !reach) throw notFound('user');
     const view: View = {
       kind: 'admin-organization',
-      org: orgCore(f, { tab, show, scope: q('scope'), me: p.userId, admin: p.admin }),
+      org: orgCore(f, { tab, show, scope: q('scope'), me: p.userId, admin: can(p, 'organization', 'act') }),
       ...(tab === 'rules' ? { rules: governanceModel(f.view) } : {}),
       ...(tab === 'move' ? { move: orgMove(f) } : {}),
       ...(tab === 'access' ? { access: adminAccessModel(f.access, reach, p.userId) } : {}),
     };
-    if (p.admin) return sendAdmin(ctx, c, p, 'organization', 'Organization', view);
+    if (room) return sendAdmin(ctx, c, p, 'organization', 'Organization', view);
     return sendPage(ctx, c, { title: 'Organization', place: { kind: 'home' }, view });
   });
 
-  // The Records and standards room (VAN-5048 point 7): admins and org readers, and stewards narrowed to the scopes they lead.
+  // The Records and standards room (VAN-5048 point 7): every system role, and stewards narrowed to the scopes they lead (VAN-2034).
   app.get('/records', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
@@ -300,22 +299,22 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const f = await recordsFacts(ctx, p);
     if (tab === 'rulers') for (const x of f.governance.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
     const view: View = { kind: 'admin-records', ...recordsRoomModel(f, tab) };
-    if (p.admin) return sendAdmin(ctx, c, p, 'records', 'Records and standards', view);
+    if (can(p, 'records', 'read')) return sendAdmin(ctx, c, p, 'records', 'Records and standards', view);
     return sendPage(ctx, c, { title: 'Records and standards', place: { kind: 'home' }, view });
   });
 
   // Access is the Organization room's tab, and Governance is Records and standards now.
   app.get('/access', (c) => {
-    admin(c);
+    reads(c, 'organization');
     return c.redirect(orgHref({ tab: 'access', person: c.req.query('person') }), 301);
   });
   app.get('/governance', (c) => {
-    admin(c);
+    reads(c, 'records');
     return c.redirect(RECORDS_ROOM, 301);
   });
 
   app.get('/changes', async (c) => {
-    const p = admin(c);
+    const p = reads(c, 'changes');
     return sendAdmin(ctx, c, p, 'changes', 'Changes', { kind: 'admin-changes', ...(await changesModel(ctx, p.orgId, changesFilter((n) => c.req.query(n)))) });
   });
 

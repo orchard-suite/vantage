@@ -64,7 +64,7 @@ function tokenLine(t: KeysFacts['tokens'][number], now: number): TokenLine {
 
 export function keysModel(f: KeysFacts, tab: KeysTab, now = Date.now()): KeysModel {
   const forever = f.tokens.filter((t) => !t.expiresAt).length;
-  const words: Readonly<Record<KeysTab, string>> = { tokens: `Tokens ${f.tokens.length}`, secrets: `Secrets and apps ${f.secrets.length + f.apps.length}`, links: `Guest links ${f.links.length}`, rekey: 'Space key codes' };
+  const words: Readonly<Record<KeysTab, string>> = { tokens: `Tokens ${f.tokens.length}`, secrets: `Secrets and apps ${f.secrets.length + f.apps.length}`, links: `Guest links ${f.links.length}`, rekey: 'Platform: space key codes' };
   return {
     tab,
     tabs: KEYS_TABS.map((t) => ({ id: t, label: words[t], href: keysHref(t), current: t === tab })),

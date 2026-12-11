@@ -12,7 +12,8 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { HttpError } from '../http.ts';
-import { requireAdmin, requireWorkspace } from '../authz.ts';
+import { requireWorkspace } from '../authz.ts';
+import { requireRoom } from '../roles.ts';
 import { installEvents, jobSettings } from '../jobs/install.ts';
 import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, setValues, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
 import { liveRules, makeRule, removeRule, RuleSchema } from '../jobs/rules.ts';
@@ -32,7 +33,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
 
   reg.add({ method: 'get', path: '/jobs/templates', summary: "The job templates an admin may install (VAN-3106): the catalog's agent_template entries that run as a workspace or personal job, which the runtime writes", tag: 'jobs' });
   app.get('/jobs/templates', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'jobs', 'read');
     const read = await jobTemplates(ctx, p);
     if (!read) throw new HttpError(503, 'this hub reads no catalog (CATALOG_ASK), so it has no job templates');
     return c.json({ templates: read.templates, ...(read.error ? { error: read.error } : {}) });
@@ -96,7 +97,7 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   });
 
   reg.add({ method: 'get', path: '/jobs/rules', summary: 'The rules that install a template into every workspace of a kind (admin; VAN-3112)', tag: 'jobs' });
-  app.get('/jobs/rules', async (c) => c.json({ rules: await liveRules(ctx.db, requireAdmin(principal(c)).orgId) }));
+  app.get('/jobs/rules', async (c) => c.json({ rules: await liveRules(ctx.db, requireRoom(principal(c), 'jobs', 'read').orgId) }));
 
   reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every workspace of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text', trigger: 'what fires each install, as an install takes it; none is the template\'s default' }, responses: { '201': 'the rule and what it installed' } });
   app.post('/jobs/rules', async (c) => c.json(await makeRule(ctx, principal(c), await body(c, RuleSchema)), 201));

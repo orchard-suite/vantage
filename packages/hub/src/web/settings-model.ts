@@ -8,9 +8,11 @@
  * /settings lists it instead.
  */
 import type { IconName } from './icons.ts';
+import type { Room } from '../roles.ts';
 
 export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
-export type AdminPage = 'people' | 'keys' | 'workspaces' | 'organization' | 'money' | 'jobs' | 'sprout' | 'health' | 'data' | 'connectors' | 'changes' | 'records' | 'hub';
+/** An admin room is a row of the roles table (VAN-2034). */
+export type AdminPage = Room;
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
 export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
 
@@ -69,6 +71,8 @@ export interface SettingsNavModel {
   readonly more: number;
   /** A wide body, for tables and charts. */
   readonly wide: boolean;
+  /** An admin room the reader only reads (VAN-2034): what the page says of it. Its acts are off. */
+  readonly reads?: string;
 }
 
 /** Whether two places in the nav are the same. */

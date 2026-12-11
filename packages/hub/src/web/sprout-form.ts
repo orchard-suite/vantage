@@ -10,6 +10,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { conflict } from '../http.ts';
+import { TurnCapsSchema } from '../hub-settings.ts';
 import { SKILL_NAME, SproutSettingsSchema, sproutSettingsThing, writeSproutSettings, type SproutSettings } from '../sprout/settings.ts';
 
 export interface SproutForm {
@@ -18,6 +19,8 @@ export interface SproutForm {
   readonly web: { readonly on: boolean; readonly allow: readonly string[]; readonly block: readonly string[]; readonly refused?: string };
   readonly deskRead: { readonly on: boolean; readonly usdMax: number };
   readonly limits: { readonly daily: number | null; readonly monthly: number | null; readonly org: number | null };
+  /** What one turn may spend (VAN-2034 point 7). */
+  readonly turns: { readonly usd: number; readonly steps: number; readonly backgroundUsd: number; readonly backgroundSteps: number };
   readonly keepDays: number | null;
   readonly persona: string;
   readonly personas: readonly string[];
@@ -36,6 +39,7 @@ export function sproutForm(t: { readonly version: string; readonly text: string 
     web: { on: s.web.on, allow: s.web.allow, block: s.web.block, ...(c.refused ? { refused: c.refused } : {}) },
     deskRead: { on: s.desk_read.on, usdMax: s.desk_read.usd_max },
     limits: { daily: s.limits?.daily_usd ?? null, monthly: s.limits?.monthly_usd ?? null, org: s.limits?.org_monthly_usd ?? null },
+    turns: { usd: s.turns?.turn_usd ?? 0, steps: s.turns?.turn_steps ?? 0, backgroundUsd: s.turns?.background_usd ?? 0, backgroundSteps: s.turns?.background_steps ?? 0 },
     keepDays: s.keep_days ?? null,
     persona: s.persona,
     personas: c.personas,
@@ -54,6 +58,7 @@ export const SproutFormSchema = z
     web: z.object({ on: z.boolean(), allow: z.array(z.string()), block: z.array(z.string()) }).strict(),
     desk_read: z.object({ on: z.boolean(), usd_max: z.number().positive() }).strict(),
     limits: z.object({ daily_usd: Money, monthly_usd: Money, org_monthly_usd: Money }).strict(),
+    turns: TurnCapsSchema,
     keep_days: z.number().int().positive().nullable(),
     persona: z.string().min(1),
     skills: z.object({ workspaces: z.array(z.string()), chief: z.string().regex(SKILL_NAME).or(z.literal('')) }).strict(),
@@ -77,6 +82,7 @@ export async function saveSproutForm(ctx: AppContext, p: Principal, f: SproutFor
     web: f.web,
     desk_read: f.desk_read,
     limits: f.limits,
+    turns: f.turns,
     ...(f.keep_days !== null ? { keep_days: f.keep_days } : {}),
     persona: f.persona,
     seat: Object.keys(seat).length ? seat : undefined,

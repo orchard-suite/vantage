@@ -1,6 +1,6 @@
 /**
  * The connectors and publications that wait for an admin's approval
- * (VAN-2028), as the Desk's Approve lane shows them to every org admin.
+ * (VAN-2028), as the Desk's Approve lane shows them to every Platform admin.
  * One waits only where the hub requires the approval: elsewhere a pending
  * one runs, and nothing waits on anyone.
  */
@@ -8,6 +8,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { inService } from '../in-service.ts';
 import { hubPolicy } from '../hub-settings.ts';
+import { can } from '../roles.ts';
 
 export type GateKind = 'connector' | 'publication';
 
@@ -50,9 +51,9 @@ const part = (table: 'sources' | 'publications', kind: GateKind, what: string): 
      from ${table} t join workspaces w on w.id = t.workspace_id left join users u on u.id = coalesce(t.changed_by, t.created_by)
     where t.org_id = $1 and t.approval = 'pending' and ${inService('t.workspace_id')}`;
 
-/** What waits on an org admin's approval, the longest waiting first; nothing for anyone else. */
-export async function waitingGates(ctx: Pick<AppContext, 'dbRead' | 'config'>, p: Pick<Principal, 'admin' | 'orgId'>): Promise<Gate[]> {
-  if (!p.admin) return [];
+/** What waits on the approval of whoever acts in Connectors and drift (VAN-2034), the longest waiting first; nothing for anyone else. */
+export async function waitingGates(ctx: Pick<AppContext, 'dbRead' | 'config'>, p: Pick<Principal, 'system' | 'viewAs' | 'orgId'>): Promise<Gate[]> {
+  if (!can(p, 'connectors', 'act')) return [];
   const pol = await hubPolicy({ db: ctx.dbRead, config: ctx.config }, p.orgId);
   const parts = [...(pol.CONNECTOR_APPROVAL ? [part('sources', 'connector', 't.connector')] : []), ...(pol.PUBLICATION_APPROVAL ? [part('publications', 'publication', 't.target')] : [])];
   if (!parts.length) return [];

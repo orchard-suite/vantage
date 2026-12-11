@@ -14,6 +14,6 @@ export default {
     const files = readdirSync(FILES)
       .filter((f) => f.endsWith('.md'))
       .map((f) => ({ path: `docs/decisions/${f}`, text: readFileSync(join(FILES, f), 'utf8') }));
-    await importDecisions(hub.ctx, { userId: ada.userId, orgId: DEFAULT_ORG, subject: 'ada', admin: true, teamIds: [], surface: 'api', via: 'token' }, 'VAN', files);
+    await importDecisions(hub.ctx, { userId: ada.userId, orgId: DEFAULT_ORG, subject: 'ada', system: 'platform', teamIds: [], surface: 'api', via: 'token' }, 'VAN', files);
   },
 } satisfies Seed;

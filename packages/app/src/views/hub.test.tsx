@@ -17,18 +17,17 @@ const view = (o: Partial<ViewOf<'hub'>> = {}): ViewOf<'hub'> => ({
   at: '2026-12-10T20:00:00.000Z',
   headline: [{ text: 'The hub answers.' }, { text: ' ' }, { text: '1 connector', box: 'connectors', tone: 'bad' }, { text: ' has failed.' }],
   boxes: [
-    box({ id: 'connectors', col: 'in', title: 'Connectors', tone: 'bad', issue: { link: '1 connector', rest: ' has failed', detail: 'Shop board stopped.', act: { label: 'Connectors and drift', href: '/admin/connectors' }, result: 'Each failed connector opens' }, lines: [{ text: 'jira: Shop board, into Harbor', note: 'Failed today', tone: 'bad' }], rooms: [{ label: 'Connectors and drift', href: '/admin/connectors' }] }),
-    box({ id: 'people', col: 'in', title: 'People', rooms: [{ label: 'People', href: '/admin/people' }] }),
+    box({ id: 'connectors', col: 'in', title: 'Connectors', tone: 'bad', issue: { link: '1 connector', rest: ' has failed', detail: 'Shop board stopped.', act: { label: 'Connectors and drift', href: '/admin/connectors' , page: 'connectors' }, result: 'Each failed connector opens' }, lines: [{ text: 'jira: Shop board, into Harbor', note: 'Failed today', tone: 'bad' }], rooms: [{ label: 'Connectors and drift', href: '/admin/connectors' , page: 'connectors' }] }),
+    box({ id: 'people', col: 'in', title: 'People', rooms: [{ label: 'People', href: '/admin/people' , page: 'people' }] }),
     box({ id: 'workers', col: 'hub', title: 'Workers' }),
     box({ id: 'jobs', col: 'out', title: 'Jobs' }),
     box({ id: 'budgets', col: 'band', title: 'Budgets' }),
   ],
   wires: [{ from: 'connectors', to: 'workers', weight: 4, says: '4 changes read in today' }],
-  needs: [{ id: 'connectors', result: 'Each failed connector opens', tone: 'bad', title: '1 connector has failed', detail: 'Shop board stopped.', act: { label: 'Connectors and drift', href: '/admin/connectors' } }],
+  needs: [{ id: 'connectors', result: 'Each failed connector opens', tone: 'bad', title: '1 connector has failed', detail: 'Shop board stopped.', act: { label: 'Connectors and drift', href: '/admin/connectors' , page: 'connectors' } }],
   changes: [{ at: '2026-12-10T19:00:00.000Z', when: '1h ago', who: 'user@example.com', what: 'archived', target: 'Harbor', undo: { label: 'Restore it', method: 'POST', url: '/api/v1/admin/workspaces/harbor/restore', puts: 'Harbor comes back as it was.' } }],
   apart: 'Apart: 3 acts by connectors, jobs, and the hub this week.',
-  acts: true,
-  head: [{ label: 'Hub settings', href: '/admin/settings' }],
+  head: [{ label: 'Hub settings', href: '/admin/settings' , page: 'hub' }],
   ...o,
 });
 
@@ -66,8 +65,8 @@ describe('the Control room', () => {
     expect(sent[0]).toMatchObject({ url: '/api/v1/admin/workspaces/harbor/restore', method: 'POST' });
   });
 
-  test("an org reader's map has no rooms in its head", () => {
-    expect(drawIn(<HubView view={view({ acts: false, head: [] })} />).container.querySelector('.hb-head-rooms')).toBeNull();
+  test('a map with no rooms in its head draws none', () => {
+    expect(drawIn(<HubView view={view({ head: [] })} />).container.querySelector('.hb-head-rooms')).toBeNull();
     expect(drawIn(<HubView view={view()} />).container.querySelector('.hb-head-rooms a')?.getAttribute('href')).toBe('/admin/settings');
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The acts on job installs (VAN-3106). An org admin installs a job template
+ * The acts on job installs (VAN-3106). A Platform admin installs a job template
  * into one workspace it fits, on request, or into every workspace of a kind
  * with a rule (VAN-3112, rules.ts); nothing is installed by default. A workspace job's owner (or an admin) turns it on and sets
  * how it acts; a personal job names its people, and only each of them
@@ -29,6 +29,7 @@ import { checkValues, templateFits, TIMES, type Values } from './fit.ts';
 import { OWN } from './fence.ts';
 import { BudgetSchema } from './budget.ts';
 import { BACKGROUND_WRITERS } from '../journal/writers.ts';
+import { can } from '../roles.ts';
 
 /** The state a request an install answers moves to. */
 export const REQUEST_DONE = 'accepted';
@@ -68,9 +69,9 @@ export const InstallSchema = SettingsSchema.extend({
 }).strict();
 export type InstallInput = z.output<typeof InstallSchema>;
 
-const ADMIN_ONLY = 'only an org admin installs, removes, or names who a job serves (VAN-3106)';
+const ADMIN_ONLY = 'only whoever acts in the Jobs room installs, removes, or names who a job serves (VAN-3106, VAN-2034)';
 const requireAdmin = (p: Principal): void => {
-  if (!p.admin) throw forbidden(ADMIN_ONLY);
+  if (!can(p, 'jobs', 'act')) throw forbidden(ADMIN_ONLY);
 };
 
 /**
@@ -217,7 +218,7 @@ export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRo
   if (!templateFits(template.fits, ws, await treeOf(ctx.db, p.orgId))) throw badRequest(`${template.name} fits ${template.fits.join(', ')}; ${ws.slug} is none of them (VAN-3112)`);
   const mode = template.mode;
   if (mode === 'live') {
-    if (template.covers !== 'workspace') throw badRequest(`${template.name} names a person's own tools: an org admin switches it on for the whole organization, and it is installed in no workspace (ORC-0067)`);
+    if (template.covers !== 'workspace') throw badRequest(`${template.name} names a person's own tools: a Platform admin switches it on for the whole organization, and it is installed in no workspace (ORC-0067)`);
     if (input.people?.length) throw badRequest(`${template.name} is a live template: it names no people, and covers each person who belongs to ${ws.slug}`);
     if (input.acts !== undefined || input.model != null || input.budget != null || input.guidance) throw badRequest(`${template.name} is a live template: it runs no agent of its own, so it takes no acts, model, budget, or guidance`);
   }
@@ -272,13 +273,13 @@ async function leaves(ctx: AppContext, before: Install, why: string, after?: Ins
  * changes what fires it and whom it serves.
  */
 export async function changeInstall(ctx: AppContext, p: Principal, id: string, input: SettingsInput & { readonly people?: readonly string[] | undefined }): Promise<Install> {
-  if ((input.trigger !== undefined || input.people !== undefined) && !p.admin) throw forbidden('only an org admin changes what fires a job and whom it serves; its workspace owner sets how it acts, its model, its budget, and its guidance');
+  if ((input.trigger !== undefined || input.people !== undefined) && !can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room changes what fires a job and whom it serves; its workspace owner sets how it acts, its model, its budget, and its guidance');
   const model = await modelOf(ctx, p.orgId, input.model);
   let was: Install | undefined;
   const changed = await ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
     was = install;
-    if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin changes its jobs`);
+    if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room changes its jobs`);
     if (install.mode === 'live') throw badRequest(`${install.template} is a live template: it has no settings to change. Turn it on or off, or remove it`);
     let at = install;
     const terms: Partial<Settings> = {
@@ -314,8 +315,8 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
   const found = await visibleInstall(ctx, p, id);
   if (found.mode === 'personal') {
     const userId = person ? await userByAddress(ctx, p.orgId, person) : p.userId;
-    if (userId !== p.userId && !p.admin) throw forbidden('only the person a personal job serves turns it on or off for themselves, or an org admin');
-    if (!found.people.some((x) => x.user === userId)) throw forbidden(`${found.template} in this workspace does not name ${person ?? 'you'}; an org admin names whom it serves`);
+    if (userId !== p.userId && !can(p, 'jobs', 'act')) throw forbidden('only the person a personal job serves turns it on or off for themselves, or whoever acts in the Jobs room');
+    if (!found.people.some((x) => x.user === userId)) throw forbidden(`${found.template} in this workspace does not name ${person ?? 'you'}; a Platform admin names whom it serves`);
     const flipped = await flip(ctx, p, id, on, userId);
     if (on) await queueGrant(ctx, ctx.db, p.orgId, userId);
     // Turned on, a job on finished turns takes up the turns already waiting, with no new turn to wake it.
@@ -335,7 +336,7 @@ async function flip(ctx: AppContext, p: Principal, id: string, on: boolean, pers
   return ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
     if (install.mode !== 'personal') {
-      if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin turns its ${install.mode === 'live' ? "tools for Sprout" : 'workspace jobs'} on or off`);
+      if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room turns its ${install.mode === 'live' ? "tools for Sprout" : 'workspace jobs'} on or off`);
       if ((install.onBy !== null) === on) return install;
       return appendInstall(tx, p.orgId, id, install, { type: 'switched', on }, p);
     }
@@ -364,14 +365,14 @@ export async function setValues(ctx: AppContext, p: Principal, id: string, value
   if (problem) throw badRequest(problem);
   const userId = found.mode === 'personal' ? (person ? await userByAddress(ctx, p.orgId, person) : p.userId) : undefined;
   if (found.mode !== 'personal' && person) throw badRequest('a workspace job holds one set of values for the workspace; it takes no person');
-  if (userId !== undefined && userId !== p.userId && !p.admin) throw forbidden('only the person a personal job serves picks its values, or an org admin');
+  if (userId !== undefined && userId !== p.userId && !can(p, 'jobs', 'act')) throw forbidden('only the person a personal job serves picks its values, or whoever acts in the Jobs room');
   return ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
     if (userId === undefined) {
-      if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin picks its workspace jobs' values`);
+      if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room picks its workspace jobs' values`);
       return appendInstall(tx, p.orgId, id, install, { type: 'valued', values }, p);
     }
-    if (!install.people.some((x) => x.user === userId)) throw forbidden(`${install.template} does not name ${person ?? 'you'}; an org admin names whom it serves`);
+    if (!install.people.some((x) => x.user === userId)) throw forbidden(`${install.template} does not name ${person ?? 'you'}; a Platform admin names whom it serves`);
     return appendInstall(tx, p.orgId, id, install, { type: 'valued', values, person: userId }, p);
   });
 }
@@ -386,7 +387,7 @@ export async function userByAddress(ctx: AppContext, orgId: string, address: str
 export async function holdWorkspace(ctx: AppContext, p: Principal, slug: string, held: boolean): Promise<{ readonly held: boolean }> {
   const ws = await workspaceBySlug(ctx.db, p.orgId, slug);
   if (!ws) throw notFound(`workspace ${slug}`);
-  if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${slug}'s owner or an org admin stops its jobs`);
+  if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${slug}'s owner or whoever acts in the Jobs room stops its jobs`);
   if (held) await ctx.db.query('insert into job_holds (workspace_id, org_id, held_by) values ($1, $2, $3) on conflict (workspace_id) do nothing', [ws.id, p.orgId, p.userId]);
   else await ctx.db.query('delete from job_holds where workspace_id = $1', [ws.id]);
   ctx.log.info('jobs.hold', { workspace: slug, held });

@@ -1,5 +1,5 @@
 /**
- * View as (VAN-2019): an org admin sees the hub as another person. The view
+ * View as (VAN-2019): a Platform admin sees the hub as another person. The view
  * is a sealed cookie naming the admin and the person. After authentication
  * the admin's principal is swapped for the one the person's own sign-in
  * would make, with `viewAs` naming the admin, so every check runs unchanged.
@@ -16,6 +16,7 @@ import { memberTeams, userById } from './identity.ts';
 import { cookieHeader, readCookie } from './session.ts';
 import type { Principal } from './principal.ts';
 import { VIEW_AS_EXIT_PATH, VIEW_AS_PATH } from './view-as-paths.ts';
+import { overrides } from '../roles.ts';
 
 export const VIEW_AS_COOKIE = 'vantage_view_as';
 
@@ -57,9 +58,9 @@ export function clearViewAs(secure: boolean): string {
   return cookieHeader(VIEW_AS_COOKIE, '', { maxAge: 0, secure });
 }
 
-/** Whether a principal may view as someone: an org admin signed in through the browser as themselves, never a token or an agent. */
+/** Whether a principal may view as someone: a Platform admin signed in through the browser as themselves, never a token or an agent. */
 export function mayViewAs(p: Principal): boolean {
-  return p.admin && !p.token && !p.agent && !p.viewAs && !p.connector && (p.via === 'session' || p.via === 'proxy' || p.via === 'none');
+  return overrides(p) && !p.token && !p.agent && !p.viewAs && !p.connector && (p.via === 'session' || p.via === 'proxy' || p.via === 'none');
 }
 
 /** The principal the person's own sign-in would make, for the admin to view as; undefined for nobody, a disabled person, or the admin themselves. */
@@ -70,7 +71,7 @@ export async function viewedPrincipal(db: Db, real: Principal, userId: string): 
     userId: user.id,
     orgId: user.org_id,
     subject: user.subject,
-    admin: user.is_admin,
+    ...(user.system_role ? { system: user.system_role } : {}),
     ...(user.is_reader ? { reader: true as const } : {}),
     teamIds: await memberTeams(db, user.id),
     surface: real.surface,

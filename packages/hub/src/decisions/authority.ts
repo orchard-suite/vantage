@@ -26,6 +26,7 @@ import { boundAgent, covering } from '../tracking/standing.ts';
 import { personNamed } from './owner.ts';
 import { Policies, type Effective, type Layer } from './policy.ts';
 import type { PlacedRow } from './repo.ts';
+import { overrides } from '../roles.ts';
 
 export type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id' | 'owner' | 'promotion' | 'status' | 'position'> & { readonly revision?: PlacedRow['revision'] };
 
@@ -118,7 +119,7 @@ class Names {
   }
 
   admins(): Promise<string[]> {
-    return this.once('admins', async () => (await this.db.query<{ id: string }>('select id from users where org_id = $1 and is_admin and disabled_at is null order by id', [this.orgId])).map((u) => u.id));
+    return this.once('admins', async () => (await this.db.query<{ id: string }>("select id from users where org_id = $1 and system_role = 'platform' and disabled_at is null order by id", [this.orgId])).map((u) => u.id));
   }
 
   /** The people one ruler word names for one record. */
@@ -257,7 +258,7 @@ export async function mustRule(db: Db, p: Principal, r: Ruled, ref: string, act:
   const a = (await authorityOf(db, p.orgId, [r])).get(r.id)!;
   const what = `${DOING[act]} ${ref}`;
   // An admin writes for the rulers as VAN-3073 lets them rule for an owner: a person, never through an agent, and the history says so.
-  if (!a.rulers.includes(p.userId) && path === 'write' && p.admin && !p.agent) return { ...a, forAdmin: await labels(db, a.rulers) };
+  if (!a.rulers.includes(p.userId) && path === 'write' && overrides(p) && !p.agent) return { ...a, forAdmin: await labels(db, a.rulers) };
   if (!a.rulers.includes(p.userId)) {
     const kept = a.writers.has(p.userId) ? '; the policy keeps whoever wrote the proposal out of its ruling (separate)' : '';
     const owner = !a.policy?.rulers ? ownerOf(r) : null;

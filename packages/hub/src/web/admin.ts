@@ -1,5 +1,5 @@
 /**
- * The admin console's sections under the Settings nav, for org admins only
+ * The admin console's sections under the Settings nav, for Platform admins only
  * (the Control room is hub-map.ts), as models the app draws. Workspaces
  * is the deployment as a map: every workspace a block sized by what it
  * holds on disk, colored by kind, with its owner on it, then every

@@ -12,6 +12,7 @@ import { INSTALLS, installEvents } from './install.ts';
 import { budgetText } from './budget.ts';
 import { addressesOf, metered, visibleInstall, visibleInstalls, type MeteredInstall } from './view.ts';
 import { switches } from '../live/switches.ts';
+import { can } from '../roles.ts';
 
 const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
@@ -28,10 +29,10 @@ function state(i: MeteredInstall): string {
 /** One line per install: id, template, workspace, mode, whether it is on, and what it spent this month. An admin reads the organization's switches on personal tools below them (ORC-0067). */
 export async function installsOutline(ctx: AppContext, p: Principal): Promise<string[]> {
   const read = await metered(ctx, p.orgId, await visibleInstalls(ctx, p));
-  const set = p.admin ? await switches(ctx.db, p.orgId) : [];
+  const set = can(p, 'jobs', 'read') ? await switches(ctx.db, p.orgId) : [];
   const who = await addressesOf(ctx, set.map((s) => s.by));
   return [
-    ...(read.installs.length ? [] : ['No job is installed where you can see it. An org admin installs one on request.']),
+    ...(read.installs.length ? [] : ['No job is installed where you can see it. A Platform admin installs one on request.']),
     ...read.installs.map((i) => `${INSTALLS}/${i.id}  ${i.template} in ${i.workspace}, ${i.mode}, ${state(i)}; ${trigger(i)}${i.mode === 'live' ? '' : `; ${i.meter ? `${dollars(i.meter.month)} this month, ${i.meter.runs} runs` : 'no meter'}`}`),
     ...(read.error ? [`The meter could not be read: ${read.error}`] : []),
     ...set.map((s) => `${s.template}  a person's own tools for Sprout, ${s.on ? 'on' : 'off'} for the whole organization at version ${s.version}, set by ${who.get(s.by) ?? s.by} on ${s.at.slice(0, 10)}`),

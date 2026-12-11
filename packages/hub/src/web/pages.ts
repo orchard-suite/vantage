@@ -88,6 +88,7 @@ import { journalModel, journalView } from './journal-page.ts';
 import { spaceHead } from './space-head.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { HUB_CRUMB } from './settings-send.ts';
+import { overrides } from '../roles.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
 
@@ -230,7 +231,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     });
     const [d] = await present(ctx, p, [row]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
-    const ruling = (await mayRule(ctx.dbRead, p, row)) || (p.admin && !isAgent(p) && waits(row) ? ('admin' as const) : false);
+    const ruling = (await mayRule(ctx.dbRead, p, row)) || (overrides(p) && !isAgent(p) && waits(row) ? ('admin' as const) : false);
     const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id, row.workspace_id);
     const comments = await listComments(ctx.dbRead, onRecord(row.id));
     const around = {

@@ -73,7 +73,7 @@ async function whomToAsk(db: Db, space: Space & { readonly name: string }): Prom
  * caller, or for an app the asker it names, may file into the space, as
  * one of its members or its filers. A caller the space opens to is let in
  * before this. An automation token files only where its scope reaches,
- * and an org admin files anywhere.
+ * and a Platform admin files anywhere.
  */
 export async function requireFiles(db: Db, p: Principal, workspaceId: string, o: { readonly asker?: string } = {}): Promise<void> {
   const space = await maybe<Space & { readonly name: string }>(db, 'select id, org_id, owner_user_id, name from workspaces where id = $1', [workspaceId]);
@@ -82,7 +82,7 @@ export async function requireFiles(db: Db, p: Principal, workspaceId: string, o:
   const userId = o.asker ?? p.userId;
   const teams = o.asker ? undefined : p.teamIds;
   if ((await standingIn(db, space, userId, teams)) !== 'neither') return;
-  if (await maybe(db, 'select 1 as x from users where id = $1 and is_admin', [userId])) return;
+  if (await maybe(db, "select 1 as x from users where id = $1 and system_role = 'platform'", [userId])) return;
   const who = o.asker ? 'the person this request is for' : 'you';
   throw forbidden(`${who} may not file requests into ${space.name}: only its members and the filers it names do (VAN-2027); ask ${await whomToAsk(db, space)} to add ${o.asker ? 'them' : 'you'} as a filer, or a member to file it`);
 }

@@ -17,6 +17,7 @@ import { ROUTINES, routinesFor, routineState, type Routine } from './routine.ts'
 import { actOnRoutine, makeRoutine, readableRoutine, type RoutineInput } from './routine-write.ts';
 import { amountText, reachedText, standings } from './budget.ts';
 import { acts } from '../models/agent-acts.ts';
+import { can } from '../roles.ts';
 
 const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => personLabels(db, ids);
 
@@ -37,7 +38,7 @@ export function actText(r: Pick<Routine, 'stamp' | 'handout' | 'pack'>): string 
 
 /** The routines the caller may read, newest first. */
 export async function routinesOutline(ctx: AppContext, p: Principal): Promise<string[]> {
-  const { rows, total } = await routinesFor(ctx.db, p.orgId, p.userId, p.admin);
+  const { rows, total } = await routinesFor(ctx.db, p.orgId, p.userId, can(p, 'people', 'read'));
   if (!total) return [`no routines on delegations you granted or your agents hold; a vantage_write to ${ROUTINES} makes one (guide#routines)`];
   const numbers = new Map((await ctx.db.query<{ id: string; number: number }>('select id, number from standing_delegations where id = any($1::text[])', [rows.map((r) => r.delegationId)])).map((d) => [d.id, d.number]));
   return [`${total} routine${total === 1 ? '' : 's'} you may read, newest first:`, ...rows.map((r) => `${ROUTINES}/${r.number}  ${routineState(r)}  ${r.name}  ${triggerText(r)}  ${actText(r)}  on ${DELEGATIONS}/${numbers.get(r.delegationId) ?? '?'}`)];

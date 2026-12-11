@@ -8,7 +8,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { readsEstate, requireAdmin, requireWorkspace } from '../authz.ts';
+import { requireWorkspace } from '../authz.ts';
+import { can, requireRoom } from '../roles.ts';
 import { lastReconcile, queueReconcile } from '../indexing/reconcile.ts';
 import { headVersion } from '../documents/repo.ts';
 import { guardFor } from './run.ts';
@@ -72,7 +73,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
   server.registerTool(
     'vantage_connector_save',
     {
-      description: "Add a connector to a workspace, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; 0 leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval, unless you act for an org admin. Authors of the workspace only.",
+      description: "Add a connector to a workspace, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; 0 leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval, unless you act for a Platform admin. Authors of the workspace only.",
       inputSchema: {
         workspace: ref.workspace,
         connector: z.string().optional().describe('Slug or id of the connector to change; omit to add one'),
@@ -86,7 +87,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
       },
     },
     guarded<{ workspace: string; connector?: string | undefined; name?: string | undefined; slug?: string | undefined; kind?: string | undefined; config?: Record<string, unknown> | undefined; clientId?: string | undefined; every?: number | undefined; enabled?: boolean | undefined }>('vantage_connector_save', async (args) => {
-      // A live mirror's owner or an org admin steers its own connector behind the lock (VAN-3076).
+      // A live mirror's owner or a Platform admin steers its own connector behind the lock (VAN-3076).
       const own = args.connector ? await steeredMirrorConnector(ctx, p, args.workspace, args.connector) : undefined;
       const ws = own?.ws ?? (await requireWorkspace(ctx.db, p, args.workspace, 'author'));
       const given = { name: args.name, slug: args.slug, connector: args.kind, config: args.config, clientId: args.clientId, every: args.every === 0 ? null : args.every, enabled: args.enabled };
@@ -160,10 +161,10 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
 
   server.registerTool(
     'vantage_index',
-    { description: "The search index this hub keeps (VAN-3084): its target, the last pass's counts on each side, the changes waiting, and how the last pass ended. With run, queue the pass now instead of waiting for its schedule; a pass that already waits stands for it. Org admins and readers; run is for admins.", inputSchema: { run: z.boolean().optional().describe('Queue the pass over the index now') } },
+    { description: "The search index this hub keeps (VAN-3084): its target, the last pass's counts on each side, the changes waiting, and how the last pass ended. With run, queue the pass now instead of waiting for its schedule; a pass that already waits stands for it. Anyone who reads the Health room; run is for whoever acts in it (VAN-2034).", inputSchema: { run: z.boolean().optional().describe('Queue the pass over the index now') } },
     guarded<{ run?: boolean | undefined }>('vantage_index', async ({ run }) => {
-      if (run) requireAdmin(p);
-      else if (!readsEstate(p)) return text('the search index is for org admins and readers', true);
+      if (run) requireRoom(p, 'health', 'act');
+      else if (!can(p, 'health', 'read')) return text('the search index is for whoever reads the Health room', true);
       if (!ctx.config.INDEX_TARGET) return text('this hub keeps no search index (INDEX_TARGET is not set)', true);
       let queued = '';
       if (run) {

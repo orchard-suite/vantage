@@ -62,14 +62,14 @@ export function renderMentions(text: string, labels: ReadonlyMap<string, string>
 /**
  * Everyone who may read documents in the workspace: its owner, people
  * granted it, members of teams granted it, everyone when the organization
- * is granted it, and org admins. Disabled people are left out.
+ * is granted it, and Platform admins. Disabled people are left out.
  */
 export async function documentReaders(db: Db, orgId: string, workspaceId: string): Promise<Person[]> {
   return db.query<Person>(
     `select u.id, coalesce(u.display_name, u.subject) as label, u.email
        from users u
       where u.org_id = $1 and u.disabled_at is null and (
-        u.is_admin
+        u.system_role = 'platform'
         or exists (select 1 from workspaces w where w.id = $2 and w.owner_user_id = u.id)
         or exists (select 1 from grants g where g.workspace_id = $2 and (
              (g.subject_kind = 'org' and g.subject_id = u.org_id)

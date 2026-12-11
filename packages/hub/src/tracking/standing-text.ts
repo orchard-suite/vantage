@@ -19,6 +19,7 @@ import { DELEGATIONS, standingByNumber, standingsFor, standingState, type Standi
 import { grantStanding, revokeStanding, type GrantInput } from './standing-write.ts';
 import { inService } from '../in-service.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
+import { can } from '../roles.ts';
 
 const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => personLabels(db, ids);
 
@@ -40,7 +41,7 @@ export async function standingLines(db: Db, rows: readonly Standing[]): Promise<
 
 /** The delegations the caller may read, newest first. */
 export async function standingsOutline(ctx: AppContext, p: Principal): Promise<string[]> {
-  const { rows, total } = await standingsFor(ctx.db, p.orgId, p.userId, p.admin);
+  const { rows, total } = await standingsFor(ctx.db, p.orgId, p.userId, can(p, 'people', 'read'));
   if (!total) return ['no standing delegations you granted or that your agents hold; a vantage_write to delegations grants one (guide#delegations-and-proposals)'];
   return [`${total} standing delegation${total === 1 ? '' : 's'} you granted or your agents hold, newest first:`, ...(await standingLines(ctx.db, rows))];
 }
@@ -48,7 +49,7 @@ export async function standingsOutline(ctx: AppContext, p: Principal): Promise<s
 /** The delegation's number, or a refusal when the caller may not read it: they granted it, it is their agent's, or they are an admin. */
 async function readable(ctx: AppContext, p: Principal, n: number): Promise<Standing> {
   const s = await standingByNumber(ctx.db, p.orgId, n);
-  if (!s || !(p.admin || s.grantedBy === p.userId || s.agentUser === p.userId)) throw new HttpError(404, `no ${DELEGATIONS}/${n} that you may read; vantage_outline ${DELEGATIONS} lists yours`);
+  if (!s || !(can(p, 'people', 'read') || s.grantedBy === p.userId || s.agentUser === p.userId)) throw new HttpError(404, `no ${DELEGATIONS}/${n} that you may read; vantage_outline ${DELEGATIONS} lists yours`);
   return s;
 }
 

@@ -55,9 +55,9 @@ export function caseHub(ctx: AppContext): CaseHub & { close(): Promise<void> } {
       const known = callers.get(subject);
       if (known) return known;
       const identity = await ensureUser(ctx.db, ctx.log, DEFAULT_ORG, { subject, email: `${subject}@example.com`, name: subject, objectId: `oid-${subject}` });
-      const admin = opts.admin ?? false;
-      await ctx.db.query('update users set is_admin = $2 where id = $1', [identity.user.id, admin]);
-      const caller = callerOf({ userId: identity.user.id, orgId: DEFAULT_ORG, subject, admin, teamIds: identity.teamIds, surface: 'api', via: 'token' }, identity.user.email ?? `${subject}@example.com`);
+      const system = opts.admin ? ('platform' as const) : undefined;
+      await ctx.db.query('update users set system_role = $2 where id = $1', [identity.user.id, system ?? null]);
+      const caller = callerOf({ userId: identity.user.id, orgId: DEFAULT_ORG, subject, ...(system ? { system } : {}), teamIds: identity.teamIds, surface: 'api', via: 'token' }, identity.user.email ?? `${subject}@example.com`);
       callers.set(subject, caller);
       return caller;
     },

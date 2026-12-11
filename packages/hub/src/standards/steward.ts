@@ -3,9 +3,10 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { knownAs } from '../auth/people.ts';
+import { overrides } from '../roles.ts';
 
 export async function actsFor(db: Db, p: Principal, steward: string | undefined): Promise<boolean> {
-  if (p.admin) return true;
+  if (overrides(p)) return true;
   if (!steward) return false;
   return knownAs(db, p.orgId, p.userId, steward);
 }

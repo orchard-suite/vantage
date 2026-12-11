@@ -2,7 +2,7 @@
  * Each install's last fire, as a job's row shows it (VAN-3112): when it
  * fired, how it went, the run's page when the run reached the hub, and
  * the items the run made. A personal job's is one person's own last fire:
- * the reader's, or each person's for an org admin who reads them all.
+ * the reader's, or each person's for a Platform admin who reads them all.
  */
 import type { AppContext } from '../context.ts';
 import type { Install } from './install.ts';

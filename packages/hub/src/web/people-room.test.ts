@@ -37,7 +37,7 @@ describe('the People and agents room', () => {
     expect(m.tabs.map((x) => x.id)).toEqual(['people', 'agents', 'teams']);
     expect(m.sum).toBe('2 people signed in, 1 named and not yet in, 2 agents at work for them.');
     const rows = m.people!.rows;
-    expect(rows.find((r) => r.label === 'ada@example.com')).toMatchObject({ status: { text: 'Signed in' }, roles: ['Admin'] });
+    expect(rows.find((r) => r.label === 'ada@example.com')).toMatchObject({ status: { text: 'Signed in' }, roles: ['Platform admin'] });
     expect(rows.find((r) => r.label === 'cy@example.com')?.status.text).toBe('Named, not yet in');
     expect(m.people!.filters.map((f) => [f.id, f.n])).toEqual([
       ['all', 3],

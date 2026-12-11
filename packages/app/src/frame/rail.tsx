@@ -151,17 +151,17 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
             <Icon name="book" size={15} />
             API
           </a>
+          {u.hub ? (
+            <a role="menuitem" href={RAIL.hub} onClick={go}>
+              <Icon name="overview" size={15} />
+              Control room
+            </a>
+          ) : null}
           {u.admin ? (
-            <>
-              <a role="menuitem" href={RAIL.hub} onClick={go}>
-                <Icon name="overview" size={15} />
-                Control room
-              </a>
-              <a role="menuitem" href={orgHref({ tab: 'access' })} title="See the hub as someone else sees it, read-only" onClick={go}>
-                <Icon name="users" size={15} />
-                View as someone
-              </a>
-            </>
+            <a role="menuitem" href={orgHref({ tab: 'access' })} title="See the hub as someone else sees it, read-only" onClick={go}>
+              <Icon name="users" size={15} />
+              View as someone
+            </a>
           ) : null}
           <div role="separator" />
           <div className="me-look" role="group" aria-label="Look">

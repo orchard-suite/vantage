@@ -7,7 +7,7 @@ import { DeskView } from './desk.tsx';
 
 withDom();
 
-const ask = (id: string, o: Partial<AdminAsk> = {}): AdminAsk => ({ id, tone: 'warn', title: `Title of ${id}`, detail: `Detail of ${id}.`, act: { label: 'People', href: '/admin/people' }, result: 'Each token shows when it was last used', ...o });
+const ask = (id: string, o: Partial<AdminAsk> = {}): AdminAsk => ({ id, tone: 'warn', title: `Title of ${id}`, detail: `Detail of ${id}.`, act: { label: 'People', href: '/admin/people' , page: 'people' }, result: 'Each token shows when it was last used', ...o });
 
 const desk = (o: Partial<ViewOf<'desk'>> = {}): ViewOf<'desk'> => ({
   kind: 'desk',
@@ -30,7 +30,7 @@ const desk = (o: Partial<ViewOf<'desk'>> = {}): ViewOf<'desk'> => ({
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 
 describe('the Admin lane (VAN-5048 point 5)', () => {
-  const asks = [ask('connectors', { tone: 'bad', act: { label: 'Connectors and drift', href: '/admin/connectors' }, result: 'Each failed connector shows its error. Try it again or stop it' }), ask('tokens')];
+  const asks = [ask('connectors', { tone: 'bad', act: { label: 'Connectors and drift', href: '/admin/connectors' , page: 'connectors' }, result: 'Each failed connector shows its error. Try it again or stop it' }), ask('tokens')];
 
   test('an admin has an Admin tab with its own count; anyone else has none', () => {
     const c = drawIn(<DeskView view={desk({ admin: asks })} />).container;

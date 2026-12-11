@@ -80,7 +80,7 @@ describe('analytics', () => {
     expect(f.spend.map((x) => [x.currency, x.amounts[x.amounts.length - 1], x.top[0]?.key])).toEqual([['USD', 1.5, 'ADA-1']]);
   });
 
-  test("a member's counts never include a workspace they cannot open, at any zoom; the estate is for org admins and org readers", async () => {
+  test("a member's counts never include a workspace they cannot open, at any zoom; the estate is for Platform admins and org readers", async () => {
     const { t, ada, bob, boss, b, adaAgent, bobAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
     for (const [i, title] of ['Bill the order', 'Send the receipt'].entries()) await put(t.ctx, bob.principal, { kind: 'BW', title }, `b${i}`);
@@ -128,7 +128,7 @@ describe('analytics', () => {
     expect(read.status).toBe(200);
   });
 
-  test('the Analytics tab draws the same answer, with a zoom picker that offers the estate only to org admins', async () => {
+  test('the Analytics tab draws the same answer, with a zoom picker that offers the estate only to Platform admins', async () => {
     const { t, ada, boss, a, adaAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', labels: { size: 'large' } }, 'p1');
     await ship(t, adaAgent, 'ADA-1', '1');

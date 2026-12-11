@@ -1,17 +1,17 @@
 /**
- * Authorization: org admin reaches everything; otherwise a workspace role
+ * Authorization: a Platform admin reaches everything (VAN-2034); otherwise a workspace role
  * comes from ownership or a grant to the person, one of their teams, or
  * the organization. An org reader (VAN-3081) reaches every workspace too,
  * as a viewer wherever their own grants give them nothing more, so the
  * role itself changes nothing. What a person reaches and what is theirs
- * differ only for admins and readers: their library (sidebar, home,
+ * differ only for Platform admins and org readers: their library (sidebar, home,
  * search, lists) holds the workspaces they own or were shared, and the
  * admin console or the estate zoom holds the rest. An automation token reaches one workspace, a set, or every
  * workspace its maker is a member of, at its role, never past its maker
  * (VAN-2014).
  * Numbers about a person (load, pace, time, and utilization by person) need
  * more than a workspace role (VAN-3094): they open to the person, their
- * manager, org admins, org readers, and holders of an analytics grant on
+ * manager, Platform admins, org readers, and holders of an analytics grant on
  * the workspace or on a scope that owns it.
  * TEAM_WORKSPACES decides who may make team workspaces. Deleting a
  * diagram takes the author role and the workspace's delete rule.
@@ -26,9 +26,8 @@ import { forbidden, notFound, unauthorized } from './http.ts';
 import { liveWorkspace } from './in-service.ts';
 import { auditRow } from './audit.ts';
 import { randomId } from './crypto.ts';
+import { can, overrides } from './roles.ts';
 
-/** Whether a reader opens the Control room (VAN-5048): an org admin, who acts, or an org reader, who reads. */
-export const opensHub = (p: Pick<Principal, 'admin' | 'reader'>): boolean => p.admin || p.reader === true;
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
 import { jobFence } from './jobs/fence.ts';
 
@@ -90,12 +89,12 @@ export type LockedWorkspace = Pick<WorkspaceRow, 'id' | 'slug' | 'read_only' | '
 /** The words a refusal gives for a locked workspace. */
 export async function lockText(db: Db, ws: LockedWorkspace): Promise<string> {
   const lock = workspaceLock(ws);
-  if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until an org admin restores it from the admin console`;
+  if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until a System admin restores it from the Workspaces room`;
   if (lock === 'mirror') {
     const m = await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
     return `${ws.slug} is a live mirror of ${m ? `${m.tracker === 'jira' ? 'Jira' : m.tracker} project ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;
   }
-  return `${ws.slug} is read-only: its owner or an org admin turns that off in its settings`;
+  return `${ws.slug} is read-only: its owner or a Platform admin turns that off in its settings`;
 }
 
 const RANK: Record<Role, number> = { viewer: 1, author: 2 };
@@ -112,13 +111,13 @@ function cap(role: Role, p: Principal): Role | undefined {
 /** The level of a workspace that opens only to its own people (VAN-2015, VAN-2025). */
 export const RESTRICTED = 'restricted';
 
-/** Whether the principal reaches every workspace in the organization: an org admin, or an org reader (VAN-3081). */
-export function readsEstate(p: Pick<Principal, 'admin' | 'reader'>): boolean {
-  return p.admin || p.reader === true;
+/** Whether the principal reaches every workspace in the organization: a Platform admin, or an org reader (VAN-3081, VAN-2034). */
+export function readsEstate(p: Pick<Principal, 'system' | 'reader'>): boolean {
+  return overrides(p) || p.reader === true;
 }
 
 /**
- * Every workspace the principal may open, with the strongest role it holds there: for an org
+ * Every workspace the principal may open, with the strongest role it holds there: for a Platform
  * admin or an org reader, every workspace in the organization. Use it to decide access, never to fill a list.
  */
 export async function accessibleWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
@@ -127,7 +126,7 @@ export async function accessibleWorkspaces(db: Db, p: Principal): Promise<Access
 
 /**
  * The workspaces the principal opens as a person without estate reach would: their own grants,
- * their teams', and the organization's (VAN-5008). For anyone but an org admin or reader it is
+ * their teams', and the organization's (VAN-5008). For anyone but a Platform admin or an org reader it is
  * every workspace they may open. A list that blends many workspaces reads these (VAN-3132).
  */
 export async function ownWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
@@ -136,7 +135,7 @@ export async function ownWorkspaces(db: Db, p: Principal): Promise<AccessibleWor
 
 /**
  * The principal's own library: the workspaces they own or were shared, by name, team, or the
- * whole organization. The same for an admin as for anyone; the rest is the admin console's.
+ * whole organization. The same for a Platform admin as for anyone; the rest is the admin console's.
  */
 export async function memberWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
   return once(`workspaces:member\n${JSON.stringify(p)}`, WORKSPACE_TABLES, () => listWorkspaces(db, p, { reach: false, listing: true })).then((all) => [...all]);
@@ -148,7 +147,7 @@ export const installsReach = (p: Principal): boolean => p.token?.kind === 'autom
 /** The restricted workspaces each call has read on purpose, so its audit row is written once a call. */
 const audited = new WeakMap<Principal, Set<string>>();
 
-/** Keeps an admin's explicit read of a restricted workspace in the audit log (VAN-2023). Its owner is not told. */
+/** Keeps a Platform admin's explicit read of a restricted workspace in the audit log (VAN-2023). Its owner is not told. */
 async function auditRestricted(db: Db, p: Principal, ws: WorkspaceRow): Promise<void> {
   const seen = audited.get(p) ?? new Set<string>();
   if (seen.has(ws.id)) return;
@@ -167,7 +166,7 @@ const WORKSPACE_TABLES = ['workspaces', 'grants', 'workspace_mirrors'];
  */
 function rankedWorkspaces(db: Db, p: Principal): Promise<readonly (WorkspaceRow & { rank: number; mirror_live: boolean })[]> {
   const teams = [...p.teamIds].sort();
-  // A workspace out of service is out of reach for everyone, admins too (VAN-3077); the admin console reads it by slug.
+  // A workspace out of service is out of reach for everyone, Platform admins too (VAN-3077); the admin console reads it by slug.
   return once(`workspaces:ranked\n${p.orgId}\n${p.userId}\n${teams.join(',')}`, WORKSPACE_TABLES, () =>
     db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(
       `select w.*, ${MIRROR_LIVE},
@@ -196,17 +195,17 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; list
     if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
     // An agent finds a person's area only by its name, never in a list or a search, so every read of it marks its run (VAN-2023).
     if (r.area_of && opts.listing && marks(p)) continue;
-    // An admin who views the hub as its person never sees their area (VAN-2023).
+    // A Platform admin who views the hub as its person never sees their area (VAN-2023).
     if (r.area_of && p.viewAs) continue;
-    // A restricted workspace opens only to its own people (VAN-2023, VAN-2025): estate reach and a job's own agent leave it out, unless an admin asks for it on purpose, and then only to read.
+    // A restricted workspace opens only to its own people (VAN-2023, VAN-2025): estate reach and a job's own agent leave it out, unless a Platform admin asks for it on purpose, and then only to read.
     if (r.level === RESTRICTED && Number(rank) === 0) {
       if (!p.restrictedRead) continue;
       await auditRestricted(db, p, r);
       out.push({ ...r, granted: 'viewer', role: 'viewer' });
       continue;
     }
-    // An admin holds author everywhere, also in a workspace that shares only viewer with them; a job's install is its template agent's grant (VAN-3106).
-    const granted = cap(Number(rank) >= 2 || p.admin || installsReach(p) ? 'author' : 'viewer', p);
+    // A Platform admin holds author everywhere, also in a workspace that shares only viewer with them; a job's install is its template agent's grant (VAN-3106).
+    const granted = cap(Number(rank) >= 2 || overrides(p) || installsReach(p) ? 'author' : 'viewer', p);
     // A locked workspace takes no change to its content from anyone (VAN-3076): every caller acts there as a viewer.
     if (granted) out.push({ ...r, granted, role: workspaceLock(r) ? 'viewer' : granted });
   }
@@ -274,7 +273,7 @@ async function fenced(db: Db, p: Principal, ws: AccessibleWorkspace, role: Role,
 }
 
 /**
- * Who may delete a diagram in a workspace, beside org admins and the
+ * Who may delete a diagram in a workspace, beside Platform admins and the
  * workspace owner, who always may: every author, the author who made the
  * diagram, or no one else.
  */
@@ -286,13 +285,13 @@ export function deleteRule(ws: Pick<WorkspaceRow, 'settings'>): DeleteRule {
   return DELETE_RULES.find((r) => r === v) ?? 'makers';
 }
 
-/** The workspace owner or an org admin: the people who set the workspace's rules. */
-export function isWorkspaceOwner(p: Pick<Principal, 'userId' | 'admin'>, ws: Pick<WorkspaceRow, 'owner_user_id'>): boolean {
-  return p.admin || ws.owner_user_id === p.userId;
+/** The workspace owner or a Platform admin: the people who set the workspace's rules. */
+export function isWorkspaceOwner(p: Pick<Principal, 'userId' | 'system'>, ws: Pick<WorkspaceRow, 'owner_user_id'>): boolean {
+  return overrides(p) || ws.owner_user_id === p.userId;
 }
 
 /** Whether the principal may delete a diagram made by `createdBy` in a workspace it holds `ws.role` in. */
-export function mayDeleteDocument(p: Pick<Principal, 'userId' | 'admin'>, ws: Pick<AccessibleWorkspace, 'role' | 'owner_user_id' | 'settings'>, createdBy: string | null): boolean {
+export function mayDeleteDocument(p: Pick<Principal, 'userId' | 'system'>, ws: Pick<AccessibleWorkspace, 'role' | 'owner_user_id' | 'settings'>, createdBy: string | null): boolean {
   if (ws.role !== 'author') return false;
   if (isWorkspaceOwner(p, ws)) return true;
   const rule = deleteRule(ws);
@@ -302,20 +301,14 @@ export function mayDeleteDocument(p: Pick<Principal, 'userId' | 'admin'>, ws: Pi
 /** Throws 403 unless the principal may delete the diagram. */
 export function requireDelete(p: Principal, ws: AccessibleWorkspace, createdBy: string | null): void {
   if (mayDeleteDocument(p, ws, createdBy)) return;
-  throw forbidden(deleteRule(ws) === 'owner' ? 'only the workspace owner and org admins may delete diagrams here' : 'only the person who made this diagram, the workspace owner, and org admins may delete it');
+  throw forbidden(deleteRule(ws) === 'owner' ? 'only the workspace owner and Platform admins may delete diagrams here' : 'only the person who made this diagram, the workspace owner, and Platform admins may delete it');
 }
 
-/** Whether the principal may make a team workspace: anyone signed in when TEAM_WORKSPACES is everyone; otherwise admins and the people an admin lets. */
+/** Whether the principal may make a team workspace: anyone signed in when TEAM_WORKSPACES is everyone; otherwise whoever acts in the Workspaces room and the people they let. */
 export async function mayCreateTeamWorkspace(db: Db, policy: Config['TEAM_WORKSPACES'], p: Principal): Promise<boolean> {
-  if (policy === 'everyone' || p.admin) return true;
+  if (policy === 'everyone' || can(p, 'workspaces', 'act')) return true;
   const row = await maybe<{ can_create_workspaces: boolean }>(db, 'select can_create_workspaces from users where id = $1 and disabled_at is null', [p.userId]);
   return row?.can_create_workspaces ?? false;
-}
-
-export function requireAdmin(p: Principal | undefined): Principal {
-  if (!p) throw unauthorized();
-  if (!p.admin) throw forbidden('org admin required');
-  return p;
 }
 
 export function requireUser(p: Principal | undefined): Principal {
@@ -328,7 +321,7 @@ export function requireUser(p: Principal | undefined): Principal {
  * Whose numbers a reader sees in a set of workspaces (VAN-3094): everyone's
  * in the workspaces where they hold an analytics grant (on the workspace,
  * or on a scope at or above its owner scope), and their own and their
- * reports' everywhere. An org admin or an org reader sees everyone's.
+ * reports' everywhere. A Platform admin or an org reader sees everyone's.
  */
 export interface PersonReach {
   readonly everyone: boolean;
@@ -338,7 +331,7 @@ export interface PersonReach {
   readonly people: readonly string[];
 }
 
-/** Whether the reader sees everyone's numbers under a scope: an org admin or reader, or a holder of an analytics grant on it or a scope above it. */
+/** Whether the reader sees everyone's numbers under a scope: a Platform admin or an org reader, or a holder of an analytics grant on it or a scope above it. */
 export async function readsPeopleUnder(db: Db, p: Principal, scope: string): Promise<boolean> {
   if (readsEstate(p)) return true;
   const row = await maybe<{ x: number }>(
@@ -359,7 +352,7 @@ export interface Reader {
   readonly orgId: string;
   readonly userId: string;
   readonly teamIds: readonly string[];
-  /** An org admin or an org reader. */
+  /** A Platform admin or an org reader. */
   readonly estate: boolean;
 }
 

@@ -89,7 +89,7 @@ describe('favorite workspaces', () => {
     expect(await own.call('vantage_outline', { address: 'favorites' })).toMatch(/0 {2}shop[\s\S]*1 {2}web/);
     const refused = await own.attempt('vantage_patch', { edits: [{ address: 'favorites', op: 'set', path: 'organization.hideable', value: true }] });
     expect(refused.isError).toBe(true);
-    expect(refused.text).toContain('only an admin');
+    expect(refused.text).toContain('only whoever acts in Hub settings');
     const boss = await agent(t, admin);
     expect(await boss.call('vantage_patch', { edits: [{ address: 'favorites', op: 'set', path: 'organization.pinned', value: [{ workspace: 'acme', at: 0 }] }] })).toContain('saved favorites');
     expect(await own.call('vantage_outline', { address: 'favorites' })).toMatch(/0 {2}acme {2}Acme {2}pinned for everyone/);

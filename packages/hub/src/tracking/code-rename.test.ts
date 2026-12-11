@@ -69,7 +69,7 @@ describe("a space's key code", () => {
     expect(await refused('DEPO')).toEqual([409, "DEPO named items once, and 1 old key still open them. Taking it ends them: each then opens this space's item with that key, or none. Text in this hub that names them is written again with their items' keys. Send release to take it."]);
     expect((await rename(ada, 'shop', 'DEPO')).body['details']).toEqual({ code: 'DEPO', ends: 1 });
     expect((await refused('9X'))[0]).toBe(400);
-    // Only its owner and org admins rename it; a person's own space keeps the code grown from their sign-in name.
+    // Only its owner and Platform admins rename it; a person's own space keeps the code grown from their sign-in name.
     await send(ada, 'POST', '/api/v1/workspaces/shop/grants', { role: 'author', subjectKind: 'user', subjectId: bob.principal.userId });
     expect((await rename(bob, 'shop', 'STORE')).status).toBe(403);
     const own = await rename(bob, 'bob', 'MINE');

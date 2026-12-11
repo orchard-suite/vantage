@@ -139,7 +139,7 @@ async function time(run: () => Promise<number>): Promise<Timing> {
 }
 
 function reader(id: string, teams: string[]): Principal {
-  return { userId: id, orgId: 'o', subject: id, admin: false, teamIds: teams, surface: 'api', via: 'none' };
+  return { userId: id, orgId: 'o', subject: id, teamIds: teams, surface: 'api', via: 'none' };
 }
 
 function tasks(db: Db, a: Principal, b: Principal, aWorkspaces: string[]): Task[] {

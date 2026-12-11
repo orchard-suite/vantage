@@ -24,6 +24,7 @@ import { jobRunner, type JobRunner } from '../jobs/runner.ts';
 import { addressesOf, isRunner } from '../jobs/view.ts';
 import { hubDeclared, type HubDeclared } from './hub-tools.ts';
 import { switches } from './switches.ts';
+import { overrides } from '../roles.ts';
 
 /** One template the hub gives a person in a session. A workspace template names the install that covers them; a personal one is named alone. */
 export interface LiveGrant {
@@ -197,9 +198,9 @@ export interface LiveBack {
   readonly hub: HubDeclared;
 }
 
-/** One session, read back. Only the runtime's own agent or an org admin reads one: it names a person and what they hold. */
+/** One session, read back. Only the runtime's own agent or a Platform admin reads one: it names a person and what they hold. */
 export async function liveBack(ctx: AppContext, p: Principal, id: string): Promise<LiveBack> {
-  if (!p.admin && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or an org admin reads a live session back");
+  if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a live session back");
   const r = await maybe<{ id: string; user_id: string; scheduled: boolean; grants: LiveGrant[]; hub: HubDeclared; opened_at: Date; ended_at: Date | null }>(ctx.db, 'select id, user_id, scheduled, grants, hub, opened_at, ended_at from live_sessions where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r) throw notFound(`live session ${id}`);
   const person = (await addressesOf(ctx, [r.user_id])).get(r.user_id) ?? '';

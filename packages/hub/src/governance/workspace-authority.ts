@@ -10,6 +10,7 @@ import { authorityOf } from '../decisions/authority.ts';
 import { chainOf, heldChain, policyRows, resolve, type Effective, type Layer } from '../decisions/policy.ts';
 import { PolicySchema, type Policy } from '../decisions/policy-schema.ts';
 import { scopeOwner, workspaceScope } from '../decisions/owner.ts';
+import { overrides } from '../roles.ts';
 
 export interface AuthorityView {
   readonly slug: string;
@@ -58,7 +59,7 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
   );
   return {
     slug: ws.slug,
-    canEdit: !p.agent && (p.admin || ws.owner_user_id === p.userId) && (!lock || lock === `workspace:${ws.id}`),
+    canEdit: !p.agent && (overrides(p) || ws.owner_user_id === p.userId) && (!lock || lock === `workspace:${ws.id}`),
     lockedBy: lock && lock !== `workspace:${ws.id}` ? lock : null,
     own: ownRow ? PolicySchema.parse(ownRow) : null,
     records: resolve(chain, policies),

@@ -214,13 +214,13 @@ describe("a space's settings, for a reader", () => {
       notify: { edit: false, to: '', kinds: [{ kind: 'drift', words: 'A picture drifts from its source', on: true }] },
       journal: { team: true, setting: 'journal', on: true, owner: false },
       authority: { ...m.authority!, canEdit: false },
-      access: { api: API, readOnly: { on: false, why: 'Only its owner or an org admin can change this.', usable: false } },
+      access: { api: API, readOnly: { on: false, why: 'Only its owner or a Platform admin can change this.', usable: false } },
     });
     const { members: _, ...noMembers } = view;
     const c = drawIn(<SpaceSettingsView view={noMembers} />).container;
     expect(c.querySelector('form')).toBeNull();
     expect(c.querySelector('#sp-members')).toBeNull();
-    expect(texts(c, '#sp-general .st-lab small')).toEqual(['Ada. The owner and org admins set this space\'s rules and can hand it to someone else.', 'Retail. People who can see that area can see this space.', 'Who can see it: everyone in the organization.', 'The last 20 versions of each diagram.', 'Off in this space.']);
+    expect(texts(c, '#sp-general .st-lab small')).toEqual(['Ada. The owner and Platform admins set this space\'s rules and can hand it to someone else.', 'Retail. People who can see that area can see this space.', 'Who can see it: everyone in the organization.', 'The last 20 versions of each diagram.', 'Off in this space.']);
     expect(texts(c, '#sp-notify .st-lab small')).toEqual(['Whoever Dispatch routes them to.', 'A picture drifts from its source']);
     expect(c.querySelector('#sp-journal .pill')?.textContent).toBe('On');
     expect(c.querySelector('#sp-authority .sec-note:last-of-type')?.textContent).toBe("Its owner or an admin changes this workspace's policy.");
@@ -232,7 +232,7 @@ describe("a space's settings, for a reader", () => {
       slug: 'harbor-area',
       name: 'Restricted',
       spaceKind: 'area',
-      sub: 'Only you and your own agents see this area. An org admin turns it on and off.',
+      sub: 'Only you and your own agents see this area. A Platform admin turns it on and off.',
       general: { name: 'Restricted', owner: { who: 'Ada', team: false, handOver: false }, place: { area: true, level: 'restricted' }, keeping: { edit: true, guest: true, hubGuest: true, area: true, boards: [] } },
       journal: { team: false, setting: 'backgroundWriters', on: false, owner: true },
       activity: [],

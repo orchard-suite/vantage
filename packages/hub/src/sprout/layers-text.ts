@@ -33,6 +33,7 @@ import { checkSaid, ESTATE, LAYER_MAX, layerVersion, layerVersions, liveLayers, 
 import { followedPersona } from './persona-follow.ts';
 import { keepPersona, persona as personaRow, personas, PERSONA_NAME, type PersonaRow } from './personas.ts';
 import { sproutSettings } from './settings.ts';
+import { overrides } from '../roles.ts';
 
 /** The address of the estate's layer; a workspace's is under it. */
 export const INSTRUCTIONS = 'instructions';
@@ -144,7 +145,7 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
   const who = await maybe<{ name: string; email: string | null }>(ctx.db, 'select coalesce(display_name, subject) as name, email from users where id = $1', [p.userId]);
   const prefs = await readPrefs(ctx.db, p.userId);
   const layers = await sessionLayers(ctx, p);
-  const parts = sproutLayers({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: p.admin, standing: prefs['sprout.instructions'], layers });
+  const parts = sproutLayers({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: overrides(p), standing: prefs['sprout.instructions'], layers });
   const title = (l: (typeof parts)[number]): string =>
     l.layer === 'kernel'
       ? "Kernel: Vantage's own, in its code"
@@ -217,7 +218,7 @@ export async function writeInstructions(ctx: AppContext, p: Principal, rest: str
   const t = targetOf(rest);
   if (t.kind === 'mine') throw badRequest(`${instructionsAddress(MINE)} is read only; your own layer is your sprout.instructions preference, which only you set, signed in, on your settings page`);
   const ws = t.kind === 'workspace' ? await layerOf(ctx, p, t.slug, 'author') : undefined;
-  if (ws ? !isWorkspaceOwner(p, ws) : !p.admin) throw forbidden(ws ? `only ${ws.slug}'s owner or an admin changes its instructions` : t.kind === 'persona' ? "only an admin changes Sprout's personas" : "only an admin changes the estate's instructions");
+  if (ws ? !isWorkspaceOwner(p, ws) : !overrides(p)) throw forbidden(ws ? `only ${ws.slug}'s owner or an admin changes its instructions` : t.kind === 'persona' ? "only an admin changes Sprout's personas" : "only an admin changes the estate's instructions");
   const address = ws ? instructionsAddress(ws.slug) : t.kind === 'persona' ? personaAddress(t.name) : INSTRUCTIONS;
   const key: LayerKey = ws ? workspaceLayer(ws.id) : t.kind === 'persona' ? personaLayer(t.name) : ESTATE;
   const w = layerBody(text);

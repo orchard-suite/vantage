@@ -23,6 +23,7 @@ import { delegated } from '../decisions/policy-text.ts';
 import { whoOf } from '../decisions/write.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { LINEUP_MAX, limitsOf, programsOf, RulesSchema, steeringOf, treeOf, type Rules, type Steering } from './rules.ts';
+import { overrides } from '../roles.ts';
 
 /** The address of every scope's steering. */
 export const STEERING = 'steering';
@@ -135,7 +136,7 @@ async function lineupIds(ctx: AppContext, p: Principal, id: string, keys: readon
 
 /** Whether the caller steers a scope: its steward, a steward above it, or an admin. */
 export async function maySteer(ctx: AppContext, p: Principal, scope: string): Promise<boolean> {
-  if (p.admin) return true;
+  if (overrides(p)) return true;
   for (const s of await lineage(ctx.db, p.orgId, scope)) if (await actsFor(ctx.db, p, s.steward)) return true;
   return false;
 }

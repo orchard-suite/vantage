@@ -1,7 +1,7 @@
 /**
  * The organization's switch for a personal live template (ORC-0067). A
  * personal template names tools over one person's own things: their mail,
- * their calendar, their files. An org admin turns one on once, for
+ * their calendar, their files. A Platform admin turns one on once, for
  * everyone, at the version the catalog offers then. The switch is every
  * person's consent, as an install is a workspace's (VAN-3106), so nobody
  * asks for it one by one. A newer version serves nobody until an admin
@@ -18,6 +18,7 @@ import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { templateOf } from '../jobs/install-write.ts';
 import { jobTemplates } from '../jobs/templates.ts';
 import { addressesOf, isRunner } from '../jobs/view.ts';
+import { can } from '../roles.ts';
 
 /** Where text and links name a switch. */
 export const SWITCHES = 'switches';
@@ -62,7 +63,7 @@ export type SwitchInput = z.output<typeof SwitchSchema>;
  * to tools they did not see.
  */
 export async function setSwitch(ctx: AppContext, p: Principal, template: string, input: SwitchInput): Promise<Switch> {
-  if (!p.admin) throw forbidden("only an org admin turns a person's tools on or off for the organization (ORC-0067)");
+  if (!can(p, 'jobs', 'act')) throw forbidden("only whoever acts in the Jobs room turns a person's tools on or off for the organization (ORC-0067)");
   let version: number;
   if (input.on) {
     const t = await templateOf(ctx, p, template);
@@ -113,7 +114,7 @@ export const serves = (t: PersonalTool): boolean => t.on && t.version !== null &
  * catalog there is nothing to turn on, and the switches still read.
  */
 export async function personalTools(ctx: AppContext, p: Principal): Promise<{ readonly tools: PersonalTool[]; readonly catalog: boolean; readonly error?: string }> {
-  if (!p.admin) throw forbidden("only an org admin reads the organization's switches (ORC-0067)");
+  if (!can(p, 'jobs', 'read')) throw forbidden("only whoever reads the Jobs room reads the organization's switches (ORC-0067)");
   const [read, set] = await Promise.all([jobTemplates(ctx, p), switches(ctx.db, p.orgId)]);
   const who = await addressesOf(ctx, set.map((s) => s.by));
   const offered = new Map((read?.templates ?? []).filter((t) => t.mode === 'live' && t.covers === 'personal').map((t) => [t.name, t]));
@@ -139,11 +140,11 @@ export interface SwitchBack {
 
 /**
  * A switch as the runtime reads it back before a session holds its
- * template. Only the runtime's own agent or an org admin reads one. A
+ * template. Only the runtime's own agent or a Platform admin reads one. A
  * template never switched is not found.
  */
 export async function switchBack(ctx: AppContext, p: Principal, template: string, address: string | undefined): Promise<SwitchBack> {
-  if (!p.admin && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or an org admin reads a switch back");
+  if (!can(p, 'jobs', 'read') && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or whoever reads the Jobs room reads a switch back");
   const r = await maybe<Row>(ctx.db, 'select template, version, is_on, set_by, set_at from tool_switches where org_id = $1 and template = $2', [p.orgId, template]);
   if (!r) throw notFound(`switch ${template}`);
   const want = address?.trim().toLowerCase();

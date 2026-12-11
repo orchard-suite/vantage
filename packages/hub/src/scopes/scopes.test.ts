@@ -48,7 +48,7 @@ describe('scopes kept in the hub', () => {
   });
 
   test('an admin writes the tree; an author may not', async () => {
-    expect((await author.attempt('vantage_write', { writes: [{ address: 'scopes', text: TREE }] })).text).toContain('only an admin changes the scope tree');
+    expect((await author.attempt('vantage_write', { writes: [{ address: 'scopes', text: TREE }] })).text).toContain('only whoever acts in the Organization room changes the scope tree');
     expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] })).toContain('scopes: 3 added, 0 changed, 0 removed');
     const outline = await author.call('vantage_outline', { address: 'scopes' });
     expect(outline).toContain('\n  acme  Acme  organization');

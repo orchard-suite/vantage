@@ -43,7 +43,7 @@ const core = (o: Partial<OrgCore> = {}): OrgCore => ({
         { slug: 'pay', name: 'Pay' },
       ],
       rows: [
-        { who: 'ada@example.com', what: 'person, org admin', roles: ['author', 'author'] },
+        { who: 'ada@example.com', what: 'person, Platform admin', roles: ['author', 'author'] },
         { who: 'bob@example.com', what: 'person', viewAs: { id: 'u2', name: 'Bob' }, roles: ['', 'viewer'] },
       ],
       more: '',

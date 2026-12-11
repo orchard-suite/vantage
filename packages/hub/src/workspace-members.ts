@@ -4,7 +4,7 @@
  * down, and invites an address that has not signed in yet. A sign-in group
  * is named as its groups claim carries it, and grants the team that group
  * is, made now when nobody in it has signed in yet, so a later sign-in and
- * the scope tree's sync land in the same team; only an org admin makes a
+ * the scope tree's sync land in the same team; only a Platform admin makes a
  * group's team. A grant set
  * here is set by hand, so the scope tree's sync never changes it again
  * (VAN-2015). With `replace`, every other grant to a person or a team and
@@ -26,6 +26,7 @@ import { normalEmail, userByEmail } from './library/invites.ts';
 import { alone } from './areas/area.ts';
 import { teamForGroup } from './auth/identity.ts';
 import { dropFiler, setFiler, type Space, type SubjectKind } from './filers.ts';
+import { overrides } from './roles.ts';
 
 export const MemberSchema = z
   .object({
@@ -62,12 +63,12 @@ async function teamBySlug(tx: Db, orgId: string, slug: string): Promise<Found> {
   return (await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and slug = $2', [orgId, slug])) ?? 'no such team';
 }
 
-/** The team a sign-in group is (VAN-2015): found, or made by an org admin before anyone in the group signs in. */
+/** The team a sign-in group is (VAN-2015): found, or made by a Platform admin before anyone in the group signs in. */
 async function groupTeam(ctx: AppContext, tx: Db, p: Principal, group: string): Promise<Found> {
   if (!group) return 'no group named';
   const team = await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and external_group = $2', [p.orgId, group]);
   if (team) return team;
-  if (!p.admin) return 'nobody in this group has signed in yet, and only an org admin grants it first';
+  if (!overrides(p)) return 'nobody in this group has signed in yet, and only a Platform admin grants it first';
   return { id: await teamForGroup(tx, p.orgId, group, ctx.log) };
 }
 

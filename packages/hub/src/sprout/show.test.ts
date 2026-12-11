@@ -14,7 +14,7 @@ async function connect(admin: boolean): Promise<Client> {
 
 const idOf = (name: string): string => `mcp__${SPROUT_SERVER}__${name}`;
 
-test('every conversation can show the person words, a page, and a spot on their own page; only an org admin\'s can ask for a secret', async () => {
+test('every conversation can show the person words, a page, and a spot on their own page; only a Platform admin\'s can ask for a secret', async () => {
   const person = await connect(false);
   const names = (await person.listTools()).tools.map((t) => t.name);
   expect(names.map(idOf).sort()).toEqual([SHOW_TOOLS.page, SHOW_TOOLS.message, SHOW_TOOLS.act].sort());

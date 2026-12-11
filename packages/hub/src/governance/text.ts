@@ -9,6 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { forbidden } from '../http.ts';
 import type { Effective } from '../decisions/policy.ts';
 import { governance, type Governance } from './model.ts';
+import { can } from '../roles.ts';
 
 export const GOVERNANCE = 'governance';
 
@@ -35,7 +36,7 @@ export function governanceText(g: Governance, base: string): string {
 }
 
 export async function governanceThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  if (!p.admin) throw forbidden('governance is for admins; a workspace owner reads their own at policies and on the workspace Settings tab');
+  if (!can(p, 'organization', 'read')) throw forbidden('governance is for whoever reads the Organization room; a workspace owner reads their own at policies and on the workspace Settings tab');
   const text = governanceText(await governance(ctx.dbRead, p.orgId), ctx.config.PUBLIC_URL);
   return { address: GOVERNANCE, version: String(text.length), text };
 }

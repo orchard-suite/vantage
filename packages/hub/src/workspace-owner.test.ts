@@ -46,7 +46,7 @@ describe('workspace owner', () => {
     expect(activity[0]).toMatchObject({ what: 'workspace.owner', subject: 'bo@example.com', who: 'ada' });
   });
 
-  test('an org admin hands it over through the agent tool', async () => {
+  test('a Platform admin hands it over through the agent tool', async () => {
     const { t, admin, cy } = await seeded();
     const hub = await agent(t, admin.headers);
     expect(await hub.call('vantage_workspaces', { action: 'owner', slug: 'shop', owner: 'cy@example.com' })).toBe('cy@example.com owns shop now; ada@example.com keeps it as an author');

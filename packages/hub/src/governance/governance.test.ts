@@ -124,6 +124,6 @@ describe('governance', () => {
     expect(await admin.call('vantage_outline', { address: 'governance' })).toContain('## Findings');
     expect(await admin.call('vantage_read', { addresses: ['governance#Workspaces'] })).toContain('- games (GAME): ruled by bob@example.com');
     const bobAgent = await agent(t, bob.headers);
-    await expect(bobAgent.call('vantage_read', { addresses: ['governance'] })).rejects.toThrow('governance is for admins');
+    await expect(bobAgent.call('vantage_read', { addresses: ['governance'] })).rejects.toThrow('governance is for whoever reads the Organization room');
   });
 });

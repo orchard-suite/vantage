@@ -71,9 +71,9 @@ describe('access lists in the index (VAN-3084)', () => {
     expect(s.index.groups.get(solo.id)).toEqual(new Set(['oid-cy']));
 
     const groups: Record<string, string[]> = { ada: [], ben: [ENGINEERS, 'Designers'], cy: [ENGINEERS, 'Designers'], dee: [] };
-    expect(ada.principal.admin).toBe(true);
+    expect(ada.principal.system).toBe('platform');
     for (const [name, who] of Object.entries(s.people)) {
-      // Never more than Vantage opens to them, an org admin's reach included; exactly the workspaces they are a member of.
+      // Never more than Vantage opens to them, a Platform admin's reach included; exactly the workspaces they are a member of.
       const opens = new Set((await accessibleWorkspaces(s.t.ctx.db, who.principal)).map((w) => w.slug));
       const member = new Set((await memberWorkspaces(s.t.ctx.db, who.principal)).map((w) => w.slug));
       for (const item of s.index.items.values()) {

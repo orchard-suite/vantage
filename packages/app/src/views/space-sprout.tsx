@@ -27,7 +27,7 @@ export function SpaceSproutSec({ s }: { readonly s: SpaceSproutModel }) {
             ) : (
               'None yet. Sprout follows the layers above this space alone.'
             )}
-            {s.owner ? '' : ' Only the owner and org admins change this.'}
+            {s.owner ? '' : ' Only the owner and Platform admins change this.'}
           </small>
         </div>
         <textarea className="field" aria-label="Sprout's instructions in this space" rows={8} spellCheck={false} readOnly={!s.owner} value={text} placeholder={s.owner ? 'Plain words. Empty is none.' : ''} onChange={(e) => setText(e.target.value)} />

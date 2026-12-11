@@ -94,7 +94,7 @@ describe('runs at every zoom', () => {
     expect(api.status).toBe(403);
   });
 
-  test('runs/estate answers org admins and org readers, over every workspace', async () => {
+  test('runs/estate answers Platform admins and org readers, over every workspace', async () => {
     const { t, root, cy } = await estate();
     for (const who of [root.principal, cy.principal]) {
       const text = await runsThing(t.ctx, who, 'estate', undefined);

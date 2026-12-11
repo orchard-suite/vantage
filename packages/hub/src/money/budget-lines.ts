@@ -76,7 +76,7 @@ export async function writeOutcomeLines(ctx: AppContext, p: Principal, lines: re
       if (err instanceof HttpError) throw forbidden(`an outcome's budget is set by a person who writes its workspace; ${key}: ${err.message}`);
       throw err;
     }
-    if (!(await readsMoney(ctx.db, p, f.item.workspaceId))) throw forbidden(`${key}'s budget is set by a person who may read numbers about people in its workspace (VAN-3094): an org admin or reader, or a holder of an analytics grant there`);
+    if (!(await readsMoney(ctx.db, p, f.item.workspaceId))) throw forbidden(`${key}'s budget is set by a person who may read numbers about people in its workspace (VAN-3094): a Platform admin or reader, or a holder of an analytics grant there`);
   }
   await ctx.db.transaction(async (tx) => {
     for (const s of sets) await putOutcomeBudget(tx, p.orgId, s.id, s.money, p.userId);

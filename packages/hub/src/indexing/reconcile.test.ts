@@ -153,7 +153,7 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     expect(await s.t.ctx.db.query('select acl from index_access where workspace_id = $1', [personal!.id])).toEqual([{ acl: JSON.stringify([{ kind: 'person', objectId: 'entra-ada' }]) }]);
   });
 
-  test('an org admin or an agent for one runs the pass now; a pass that waits stands for the next, and others may not', async () => {
+  test('a Platform admin or an agent for one runs the pass now; a pass that waits stands for the next, and others may not', async () => {
     const s = await seeded();
     const boss = await s.t.bearer('boss', { admin: true });
     const hub = await agent(s.t, boss.headers, '?tools=all');

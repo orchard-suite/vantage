@@ -39,7 +39,7 @@ describe("a person's load", () => {
     expect(loadText(at(9, 0))).toBe('9 open, none finished in 10 weeks');
   });
 
-  test('the person reads it on the Desk; an org admin reads everyone in the workspace in analytics, and no one is raised an insight', async () => {
+  test('the person reads it on the Desk; a Platform admin reads everyone in the workspace in analytics, and no one is raised an insight', async () => {
     const s = await seeded();
     await s.push([...Array.from({ length: 9 }, (_, i) => open(`SHOP-${i + 1}`)), open('SHOP-30', 'acct-bob')]);
     const m = await mine(s.t.ctx, s.ada.principal);

@@ -38,7 +38,8 @@ export interface HubFacts {
   readonly connectors: { readonly total: number; readonly byKind: Readonly<Record<string, number>>; readonly failed: readonly FailedConnector[]; readonly waiting: number };
   readonly publications: { readonly total: number; readonly failed: number; readonly waiting: number };
   readonly agents: number;
-  readonly people: { readonly total: number; readonly pending: number };
+  /** stranded: personal workspaces a System admin's disabling left with their disabled person, for a Platform admin to take (VAN-2034 point 6). */
+  readonly people: { readonly total: number; readonly pending: number; readonly stranded: number };
   readonly tokens: { readonly total: number; readonly forever: number; readonly idle: number };
   readonly jobs: { readonly installs: number; readonly failed: number };
   readonly notices: number;
@@ -62,10 +63,11 @@ export async function hubFacts(ctx: AppContext, orgId: string, now = new Date())
   const db = ctx.dbRead;
   const week = new Date(now.getTime() - WEEK);
   const [h, load, actsDays, conns, pubs, g] = await Promise.all([health(db), loadView(ctx, orgId, 24), actsByDay(db, orgId, now), orgConnectors(db, orgId), orgPublications(db, orgId), governance(db, orgId, now.getTime())]);
-  const [agents, people, pending, tokens, forever, idle, installs, failedJobs, notices, sproutPeople, scopeRows, spaces, loose, registries, unpriced, budgetRows, changes, machines] = await Promise.all([
+  const [agents, people, pending, stranded, tokens, forever, idle, installs, failedJobs, notices, sproutPeople, scopeRows, spaces, loose, registries, unpriced, budgetRows, changes, machines] = await Promise.all([
     one(db.query('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId])),
     one(db.query('select count(*)::int as n from users where org_id = $1 and disabled_at is null', [orgId])),
     one(db.query('select count(*)::int as n from users where org_id = $1 and disabled_at is null and pending_since is not null', [orgId])),
+    one(db.query("select count(*)::int as n from workspaces w join users u on u.id = w.owner_user_id where w.org_id = $1 and w.kind = 'personal' and w.disabled_at is null and u.disabled_at is not null", [orgId])),
     one(db.query('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())', [orgId])),
     one(db.query('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and expires_at is null', [orgId])),
     one(db.query("select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now()) and (last_used_at is null or last_used_at < now() - interval '30 days')", [orgId])),
@@ -101,7 +103,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, now = new Date())
     },
     publications: { total: pubs.length, failed: pubs.filter((x) => x.last_run?.status === 'failed').length, waiting: pubs.filter((x) => x.approval === 'pending').length },
     agents,
-    people: { total: people, pending },
+    people: { total: people, pending, stranded },
     tokens: { total: tokens, forever, idle },
     jobs: { installs, failed: failedJobs },
     notices,

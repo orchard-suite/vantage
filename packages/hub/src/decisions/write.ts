@@ -5,6 +5,7 @@
  * and an audit entry. Numbers come from numbering.ts under a per-registry
  * lock.
  */
+import { overrides } from '../roles.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -327,7 +328,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     }
     if (replaces) await supersedeOld(ctx, tx, p, replaces, row.id, fields.updated_on);
     // An admin who sets the owner says so in the history (VAN-3073).
-    const byAdmin = p.admin && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
+    const byAdmin = overrides(p) && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
     await remember(ctx, tx, p, row.id, `${v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}`, 'decision.update');
   });
   if (shaken.length) await applyMarks(ctx, p, shaken, v.touches, grounds, changeText(row, fields, v.message));
@@ -366,7 +367,7 @@ function rulingActs(row: PlacedRow, next: { status: string; owner: string | null
 async function gateChange(db: Db, p: Principal, row: PlacedRow, next: Parameters<typeof rulingActs>[1]): Promise<string> {
   let note = '';
   for (const act of rulingActs(row, next)) {
-    if (act === 'owner' && p.admin && !p.agent) continue;
+    if (act === 'owner' && overrides(p) && !p.agent) continue;
     const a = await mustRule(db, p, row, refOf(row), act, 'write');
     if (a.forAdmin) note = ` (by an admin, for ${a.forAdmin})`;
   }
@@ -378,7 +379,7 @@ async function gateNew(db: Db, p: Principal, registry: RegistryRow, v: { status:
   const ref = `the new ${registry.prefix} record`;
   const fallback = await scopeOwner(db, p.orgId, await workspaceScope(db, registry.workspace_id));
   const at = (owner: string | null) => ({ id: '', deciders: [...v.deciders], workspace_id: registry.workspace_id, owner, promotion: null, status: 'proposed' as const, position: v.position });
-  if (v.named && v.owner !== fallback && !(p.admin && !p.agent)) await mustRule(db, p, at(fallback), ref, 'owner', 'write');
+  if (v.named && v.owner !== fallback && !(overrides(p) && !p.agent)) await mustRule(db, p, at(fallback), ref, 'owner', 'write');
   if (v.status === 'proposed') return '';
   const a = await mustRule(db, p, at(v.owner), ref, v.status === 'declined' ? 'decline' : 'accept', 'write');
   return a.forAdmin ? ` (by an admin, for ${a.forAdmin})` : '';

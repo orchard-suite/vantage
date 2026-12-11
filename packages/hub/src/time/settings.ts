@@ -4,8 +4,8 @@
  * and the charge lines each program names for each period, as the
  * organization's time system names them, and where a week is submitted
  * (VAN-3096), and the rate an hour that prices logged time against an
- * outcome's budget (VAN-0007). Everyone in the organization reads it; an
- * org admin writes it, and a scope's steward may change that scope's own
+ * outcome's budget (VAN-0007). Everyone in the organization reads it; a
+ * System admin writes it, and a scope's steward may change that scope's own
  * charge lines.
  */
 import { parse, stringify } from 'yaml';
@@ -20,6 +20,7 @@ import { knownAs } from '../auth/people.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { orgSetting, setOrgSetting } from '../org-settings.ts';
+import { can } from '../roles.ts';
 
 /** The address of the settings. */
 export const TIME = 'time';
@@ -158,7 +159,7 @@ export function parseTimeText(text: string): TimeSetting {
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**
- * Writes the settings. An org admin changes anything; a scope's steward
+ * Writes the settings. Whoever acts in the Organization room changes anything; a scope's steward
  * changes only the charge lines of the scopes they steward, and the write
  * says which part it refused.
  */
@@ -167,8 +168,8 @@ export async function writeTime(ctx: AppContext, p: Principal, text: string, sur
   const before = await timeSetting(ctx.db, p.orgId);
   const version = (await sha256(timeText(next))).slice(0, 16);
   if (timeText(next) === timeText(before)) return { status: 'unchanged', version, message: `unchanged: ${TIME}` };
-  if (!p.admin) {
-    if (!same(next.expected, before.expected) || !same(next.categories, before.categories) || !same(next.submit, before.submit) || !same(next.rate, before.rate)) throw forbidden('only an org admin changes the expected hours, the categories, submission, and the rate; a steward changes their own scope\'s charge lines');
+  if (!can(p, 'organization', 'act')) {
+    if (!same(next.expected, before.expected) || !same(next.categories, before.categories) || !same(next.submit, before.submit) || !same(next.rate, before.rate)) throw forbidden('only whoever acts in the Organization room changes the expected hours, the categories, submission, and the rate; a steward changes their own scope\'s charge lines');
     const changed = [...new Set([...Object.keys(next['charge-lines']), ...Object.keys(before['charge-lines'])])].filter((k) => !same(next['charge-lines'][k], before['charge-lines'][k]));
     const scopes = new Map((await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source)).map((s) => [s.id, s]));
     for (const id of changed) {
@@ -176,7 +177,7 @@ export async function writeTime(ctx: AppContext, p: Principal, text: string, sur
       const addresses = [steward, ...(scopes.get(id)?.stewardAddresses ?? [])].filter((x): x is string => !!x);
       let mine = false;
       for (const a of addresses) if (await knownAs(ctx.db, p.orgId, p.userId, a)) mine = true;
-      if (!mine) throw forbidden(`charge-lines.${id}: only its steward or an org admin changes a scope's charge lines`);
+      if (!mine) throw forbidden(`charge-lines.${id}: only its steward or a Platform admin changes a scope's charge lines`);
     }
   }
   await setOrgSetting(ctx.db, p.orgId, KEY, next);

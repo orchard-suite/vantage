@@ -5,7 +5,7 @@
  * estate's own lines read to every signed-in person. A house line reads to
  * the members of the scope it binds or comes from; an exception reads as
  * its line does, and its reason, safeguard, and things only to the members
- * of the scope it covers. Org admins and org readers read all of it.
+ * of the scope it covers. Platform admins and org readers read all of it.
  *
  * A scope's members are the people in its identity groups or a scope below
  * it, the authors of a workspace it owns or a program it is, and the
@@ -23,7 +23,7 @@ import { scopeKey, splitBinding, type Edition, type ExceptionPin, type ScopeKey,
 
 /** What one person may read of every standard, worked out once per request. */
 export interface StandardReader {
-  /** An org admin or an org reader: every line and every exception in full. */
+  /** A Platform admin or an org reader: every line and every exception in full. */
   readonly all: boolean;
   /** The scopes the person is a member of, by key; the whole estate ('') always. */
   readonly members: ReadonlySet<ScopeKey>;

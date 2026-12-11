@@ -2,6 +2,7 @@
 
 export const KEYS_ROOM = '/admin/keys';
 
+/** What every system role reads first, then what only a Platform admin runs (VAN-2034). */
 export const KEYS_TABS = ['tokens', 'secrets', 'links', 'rekey'] as const;
 export type KeysTab = (typeof KEYS_TABS)[number];
 

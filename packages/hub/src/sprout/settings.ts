@@ -2,8 +2,8 @@
  * The estate's settings for Sprout (VAN-5042 points 16, 17, and 19), text at
  * the address `sprout`: where its skills come from, which workspaces write
  * their own, which skill fills the chief of staff slot, the web, what the
- * model may spend, and how long conversations are kept. Everyone reads it;
- * an admin writes it. Each change is in the audit log with what it was
+ * model may spend, what one turn may spend (VAN-2034 point 7), and how long
+ * conversations are kept. Everyone reads it; a Platform admin writes it. Each change is in the audit log with what it was
  * before. What the last read of the marketplace found is shown above the
  * settings, and is the hub's to write, never a person's.
  */
@@ -26,6 +26,8 @@ import { OrgLimitsSchema, orgLimits, setOrgLimits, type OrgLimits } from '../rev
 import { RETENTION_KEY, retentionDays } from './retention.ts';
 import { PRIVATE, RecordsSchema, recordsFromText, recordsText, type Records } from './records.ts';
 import { DEFAULT_PERSONA, PERSONA_NAME, persona as personaRow } from './personas.ts';
+import { can, overrides } from '../roles.ts';
+import { hubPolicy, saveTurnCaps, turnCapsOf, TurnCapsSchema } from '../hub-settings.ts';
 
 /** The address of the settings. */
 export const SPROUT = 'sprout';
@@ -78,6 +80,7 @@ export const SproutSettingsSchema = z
       .strict()
       .optional()
       .describe("What the hub's model may spend, for Sprout, revisions, drawings, and small asks together; a person's own limits are set on the Model use page"),
+    turns: TurnCapsSchema.optional().describe('What one turn may spend; a turn stops at its cap and says so'),
     seat: z
       .object({
         name: z.string().min(1).max(100).optional().describe('The bought assistant Sprout stands in for'),
@@ -165,9 +168,17 @@ function header(sync: MarketplaceSync | undefined, noWeb: string | undefined): s
 
 const limitsText = (l: OrgLimits) => ({ daily_usd: l.dailyUsd, monthly_usd: l.monthlyUsd, org_monthly_usd: l.orgMonthlyUsd });
 
-/** Saves what the model may spend and how long conversations are kept, where the text names them and they moved; answers whether either did. */
+/** Saves what the model may spend, what a turn may spend, and how long conversations are kept, where the text names them and they moved; answers whether any did. */
 async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSettings): Promise<boolean> {
   let moved = false;
+  if (s.turns) {
+    const r = await saveTurnCaps(ctx, p.orgId, s.turns);
+    if (r.changed.length) {
+      const pick = (x: Readonly<Record<string, unknown>>) => Object.fromEntries(r.changed.map((k) => [k, x[k]]));
+      await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.turns.set', surface: p.surface, target: `org:${p.orgId}`, details: { before: pick(r.before), after: pick(r.after) } });
+      moved = true;
+    }
+  }
   if (s.limits) {
     const before = await orgLimits(ctx.db, ctx.config, p.orgId);
     const parsed = OrgLimitsSchema.safeParse({ dailyUsd: s.limits.daily_usd, monthlyUsd: s.limits.monthly_usd, orgMonthlyUsd: s.limits.org_monthly_usd });
@@ -190,15 +201,16 @@ async function writeSpendAndKeep(ctx: AppContext, p: Principal, s: SproutSetting
 }
 
 export async function sproutSettingsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  const [s, teams, sync, limits, keep, stored] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId), orgSetting(ctx.db, p.orgId, KEY) as Promise<Stored | undefined>]);
+  const [s, teams, sync, limits, keep, stored, policy] = await Promise.all([sproutSettings(ctx.db, p.orgId), teamWorkspaces(ctx.db, p.orgId), marketplaceSync(ctx.db, p.orgId), orgLimits(ctx.db, ctx.config, p.orgId), retentionDays(ctx, p.orgId), orgSetting(ctx.db, p.orgId, KEY) as Promise<Stored | undefined>, hubPolicy(ctx, p.orgId)]);
   const slugs = teams.filter((w) => s.workspaces.has(w.id)).map((w) => w.slug);
-  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, limits: limitsText(limits), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona };
-  const text = `${header(p.admin ? sync : undefined, p.admin ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
+  const body = { skills: { ...(s.marketplace ? { marketplace: s.marketplace } : {}), workspaces: slugs, ...(s.chief ? { chief: s.chief } : {}) }, web: s.web, desk_read: s.deskRead, limits: limitsText(limits), turns: turnCapsOf(policy), ...(s.seat ? { seat: s.seat } : {}), records: await recordsText(ctx.db, p.orgId, stored?.records ?? PRIVATE), keep_days: keep, persona: s.persona };
+  const room = can(p, 'sprout', 'read');
+  const text = `${header(room ? sync : undefined, room ? webRoute(ctx.config) : undefined)}${stringify(body, { lineWidth: 0 })}`;
   return { address: SPROUT, version: (await sha256(text)).slice(0, 16), text };
 }
 
 export async function writeSproutSettings(ctx: AppContext, p: Principal, text: string): Promise<ChangeResult> {
-  if (!p.admin) throw forbidden("only an admin changes Sprout's settings");
+  if (!can(p, 'sprout', 'act')) throw forbidden("only a Platform admin changes Sprout's settings");
   let raw: unknown;
   try {
     raw = parse(text) ?? {};

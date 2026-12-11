@@ -17,11 +17,12 @@ import { resolveToken } from './tokens.ts';
 import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
-import type { Principal } from './principal.ts';
+import type { Principal, SystemRole } from './principal.ts';
 import { IMPORT_HEADER, INSTALL_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
 import { appOf } from '../tracking/apps.ts';
 import { installById, installedWorkspaces } from '../jobs/install.ts';
+import { overrides } from '../roles.ts';
 
 export const DEFAULT_ORG = 'default';
 /** The MCP session header (Streamable HTTP): the hub's door names each connection with it, and the client sends it back on every call. */
@@ -45,14 +46,14 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
 }
 
 /**
- * An org admin's explicit ask for restricted workspaces (VAN-2023): the
+ * A Platform admin's explicit ask for restricted workspaces (VAN-2023): the
  * header on a call, or `restricted=read` on an admin's page. Anyone else
  * who asks gets nothing more, and the log says so.
  */
 function withRestricted(a: Authenticated, req: Request, log: Logger): Authenticated {
   const asked = req.headers.get(RESTRICTED_HEADER)?.trim() === 'read' || new URL(req.url).searchParams.get('restricted') === 'read';
   if (!asked || !a.principal) return a;
-  if (!a.principal.admin || a.principal.agent) {
+  if (!overrides(a.principal) || a.principal.agent) {
     log.warn('auth.restricted.refused', { userId: a.principal.userId, agent: a.principal.agent?.id ?? null });
     return a;
   }
@@ -93,13 +94,13 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
     const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, { subject, email: email ?? undefined, addresses, groups });
     if (user.disabled_at) return {};
     log.debug('auth.proxy', { userId: user.id, groups: groups.length });
-    return { principal: { userId: user.id, orgId: user.org_id, subject, admin: user.is_admin, teamIds, surface: 'browser', via: 'proxy', ...pick(user) } };
+    return { principal: { userId: user.id, orgId: user.org_id, subject, ...systemOf(user), teamIds, surface: 'browser', via: 'proxy', ...pick(user) } };
   }
 
   if (config.AUTH_MODE === 'none') {
     const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, { subject: LOCAL_SUBJECT, name: 'Local developer' });
     log.debug('auth.none', { userId: user.id });
-    return { principal: { userId: user.id, orgId: user.org_id, subject: LOCAL_SUBJECT, admin: true, teamIds, surface: 'browser', via: 'none', ...pick(user) } };
+    return { principal: { userId: user.id, orgId: user.org_id, subject: LOCAL_SUBJECT, system: 'platform', teamIds, surface: 'browser', via: 'none', ...pick(user) } };
   }
 
   log.debug('auth.anonymous', { mode: config.AUTH_MODE });
@@ -118,7 +119,7 @@ async function sessionSignIn(db: Db, log: Logger, session: Session | undefined, 
     return {};
   }
   log.debug('auth.session', { userId: user.id, carrier });
-  return { csrf: session.csrf, principal: { userId: user.id, orgId: user.org_id, subject: user.subject, admin: user.is_admin, teamIds: await memberTeams(db, user.id), surface: 'browser', via: 'session', ...pick(user) } };
+  return { csrf: session.csrf, principal: { userId: user.id, orgId: user.org_id, subject: user.subject, ...systemOf(user), teamIds: await memberTeams(db, user.id), surface: 'browser', via: 'session', ...pick(user) } };
 }
 
 /** Whether a JWT is an app's own token (no delegated scope), which only a connector presents. Routing only; the verifier checks the signature. */
@@ -141,10 +142,10 @@ async function connectorBearer(log: Logger, connectors: ConnectorTokens, bearer:
   log.debug('auth.connector_token', { clientId: verified.clientId, pool: verified.pool });
   if (verified.module && !verified.pool) {
     const id = `module-client:${verified.clientId}`;
-    return { principal: { userId: id, orgId: DEFAULT_ORG, subject: id, admin: false, teamIds: [], surface: 'api', via: 'connector', module: { clientId: verified.clientId } } };
+    return { principal: { userId: id, orgId: DEFAULT_ORG, subject: id, teamIds: [], surface: 'api', via: 'connector', module: { clientId: verified.clientId } } };
   }
   const id = `${verified.pool ? 'connector-pool' : 'connector-client'}:${verified.clientId}`;
-  return { principal: { userId: id, orgId: DEFAULT_ORG, subject: id, admin: false, teamIds: [], surface: 'api', via: 'connector', connector: { clientId: verified.clientId, ...(verified.pool ? { pool: true as const } : {}) } } };
+  return { principal: { userId: id, orgId: DEFAULT_ORG, subject: id, teamIds: [], surface: 'api', via: 'connector', connector: { clientId: verified.clientId, ...(verified.pool ? { pool: true as const } : {}) } } };
 }
 
 /** A person signed in by the issuer itself, through an agent: the same user a browser sign-in makes, under the same SIGN_IN_GROUPS rule. */
@@ -170,7 +171,7 @@ async function issuerBearer(db: Db, config: Config, log: Logger, issuer: IssuerT
       userId: user.id,
       orgId: user.org_id,
       subject: user.subject,
-      admin: user.is_admin,
+      ...systemOf(user),
       teamIds,
       surface: surface === 'browser' ? 'api' : surface,
       via: 'issuer',
@@ -241,10 +242,10 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     log.debug('auth.bearer.rejected', { reason: 'agent disconnected', tokenId: token.id, agentId: agent.id });
     return {};
   }
-  // A job template's agent reaches the workspaces its template is installed in now, while an org admin made its token (VAN-3106).
+  // A job template's agent reaches the workspaces its template is installed in now, while a Platform admin made its token (VAN-3106, VAN-2034).
   const installs = token.kind === 'automation' && token.scope.reach === 'installs';
-  if (installs && (!agent || !user.is_admin)) {
-    log.debug('auth.bearer.rejected', { reason: 'an installs token needs an agent and a maker who is an org admin', tokenId: token.id });
+  if (installs && (!agent || user.system_role !== 'platform')) {
+    log.debug('auth.bearer.rejected', { reason: 'an installs token needs an agent and a maker who is a Platform admin', tokenId: token.id });
     return {};
   }
   const named = req.headers.get(INSTALL_HEADER)?.trim();
@@ -267,7 +268,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       userId: user.id,
       orgId: token.org_id,
       subject: user.subject,
-      admin: token.kind === 'personal' && user.is_admin,
+      ...(token.kind === 'personal' ? systemOf(user) : {}),
       teamIds: await memberTeams(db, user.id),
       surface: surface === 'browser' ? 'api' : surface,
       via: 'token',
@@ -279,7 +280,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       ...(importing(req) ? { importing: true as const } : {}),
       ...pick(user),
       // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
-      ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.is_admin || user.is_reader) ? { reader: true as const } : {}),
+      ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.system_role === 'platform' || user.is_reader) ? { reader: true as const } : {}),
     },
   };
 }
@@ -330,6 +331,9 @@ function runKind(req: Request): Principal['background'] {
 }
 
 /** What a person's row adds to every principal made for them: their look, the org reader role, which every token of theirs carries too (VAN-3081), and that the job runtime holds no grant for them (VAN-3114). */
+/** The person's system role (VAN-2034), on a principal that signs in as them. */
+const systemOf = (user: UserRow): { system?: SystemRole } => (user.system_role ? { system: user.system_role } : {});
+
 function pick(user: UserRow): { theme?: 'light' | 'dark'; reader?: true; ungranted?: true } {
   return { ...(user.theme ? { theme: user.theme } : {}), ...(user.is_reader ? { reader: true as const } : {}), ...(user.runtime_grant === 'none' ? { ungranted: true as const } : {}) };
 }

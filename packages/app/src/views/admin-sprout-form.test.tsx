@@ -14,6 +14,7 @@ const form: SproutForm = {
   web: { on: false, allow: [], block: ['ads.example.com'] },
   deskRead: { on: true, usdMax: 0.25 },
   limits: { daily: 5, monthly: 50, org: 400 },
+  turns: { usd: 2, steps: 40, backgroundUsd: 20, backgroundSteps: 400 },
   keepDays: 90,
   persona: 'default',
   personas: ['default', 'engineer'],

@@ -18,6 +18,7 @@ import { kindsIn, type KindRow } from '../tracking/kinds.ts';
 import { inService } from '../in-service.ts';
 import { selfOf } from '../api/flow.ts';
 import { placedByIds, refOf } from '../decisions/repo.ts';
+import { can } from '../roles.ts';
 
 /** One open insight, as the room lists it. */
 export interface InsightFact {
@@ -120,7 +121,7 @@ async function peopleOf(db: Db, orgId: string, actors: readonly (string | null)[
 export async function recordsFacts(ctx: AppContext, p: Principal): Promise<RecordsFacts> {
   const view = await governanceView(ctx, p);
   const db = ctx.dbRead;
-  const all = p.admin || p.reader === true;
+  const all = can(p, 'records', 'read') || p.reader === true;
   const visible = new Set(all ? view.scopes.map((s) => s.id) : view.leads);
   const rows = await db.query<{ id: string; slug: string; name: string; scope: string | null; program: string | null; settings: unknown }>(
     "select id, slug, name, scope, program, settings from workspaces where org_id = $1 and kind = 'team' and disabled_at is null order by name",
@@ -145,7 +146,7 @@ export async function recordsFacts(ctx: AppContext, p: Principal): Promise<Recor
   const slugs = new Set(spaces.map((s) => s.slug));
   const names = new Map(view.scopes.map((s) => [s.id, s.name]));
   return {
-    admin: p.admin,
+    admin: can(p, 'records', 'act'),
     narrowed: all ? [] : view.leads.map((id) => names.get(id) ?? id),
     scopeNames: names,
     governance: all ? g : narrowGovernance(g, slugs, visible),

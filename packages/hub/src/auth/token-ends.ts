@@ -13,6 +13,7 @@ import { notifyPerson } from '../notify/notify.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
 import { dayOf } from '../day.ts';
+import { overrides } from '../roles.ts';
 
 export const TOKEN_ENDS = 'tokens';
 const DAY = 86_400_000;
@@ -89,7 +90,7 @@ export async function setTokenEnds(ctx: AppContext, p: Principal, input: { reado
 export async function setTokenEnd(ctx: AppContext, p: Principal, id: string, ends: string | null): Promise<{ readonly id: string; readonly name: string; readonly ends: string | null; readonly told: boolean } | undefined> {
   const rows = await ctx.db.query<{ name: string; user_id: string | null }>(
     `update tokens set expires_at = $3 where org_id = $1 and id = $2 and revoked_at is null and grant_id is null and ($4::text is null or user_id = $4) returning name, user_id`,
-    [p.orgId, id, ends ? `${ends}T23:59:59Z` : null, p.admin ? null : p.userId],
+    [p.orgId, id, ends ? `${ends}T23:59:59Z` : null, overrides(p) ? null : p.userId],
   );
   const row = rows[0];
   if (!row) return undefined;

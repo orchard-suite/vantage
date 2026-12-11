@@ -4,6 +4,8 @@
  * nothing, so the app's bundle reads it without the hub's server code.
  */
 import type { Undo } from './changes-shape.ts';
+import type { AdminPage } from './settings-model.ts';
+import type { SystemRole } from '../auth/principal.ts';
 
 export const BOX_IDS = ['connectors', 'agents', 'people', 'tokens', 'workers', 'door', 'index', 'database', 'files', 'jobs', 'notices', 'publications', 'sprout', 'organization', 'workspaces', 'records', 'budgets'] as const;
 export type BoxId = (typeof BOX_IDS)[number];
@@ -21,6 +23,10 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'idle';
 export interface Room {
   readonly label: string;
   readonly href: string;
+  /** The room of the roles table it is in (VAN-2034): who acts there acts on it. */
+  readonly page: AdminPage;
+  /** A role it needs past the room's own, when the act reaches content: only a Platform admin takes it. */
+  readonly role?: SystemRole;
 }
 
 /** What a box says is wrong, as the headline and Needs an admin say it: the number as a link, and the rest of the sentence. */
@@ -66,7 +72,7 @@ export interface Need {
   readonly tone: 'bad' | 'warn';
   readonly title: string;
   readonly detail: string;
-  /** The page that fixes it; an org reader, who reads and never acts, gets none. */
+  /** The room that fixes it. */
   readonly act?: Room;
   /** What the act leads to, said before it runs. */
   readonly result: string;
@@ -95,8 +101,6 @@ export interface HubMapModel {
   readonly changes: readonly Change[];
   /** The week's acts by machines, kept apart from people's. */
   readonly apart: string;
-  /** Whether the reader may act (an admin), or only read (an org reader). */
-  readonly acts: boolean;
-  /** The rooms the map's head opens: those no box holds; none for an org reader. */
+  /** The rooms the map's head opens: those no box holds. */
   readonly head: readonly Room[];
 }

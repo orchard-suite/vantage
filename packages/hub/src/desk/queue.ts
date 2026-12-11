@@ -107,7 +107,7 @@ export interface DeskInput {
   readonly weights?: ReadonlyMap<string, Weight>;
   /** The newest question on each item that waits on the reader's answer, by its key. */
   readonly questions?: ReadonlyMap<string, Question>;
-  /** The connectors and publications that wait for the reader's approval as an org admin. */
+  /** The connectors and publications that wait for the reader's approval as a Platform admin. */
   readonly gates?: readonly Gate[];
 }
 

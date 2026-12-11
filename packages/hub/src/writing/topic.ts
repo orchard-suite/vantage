@@ -41,7 +41,7 @@ export function writingTopic(w: Writing): string {
     "not talking down: keep the work's real words, and never explain a",
     'common one.',
     '',
-    "These are this organization's rules. An org admin changes them on the",
+    "These are this organization's rules. A System admin changes them on the",
     'admin page Writing, and this topic shows what they keep.',
     '',
     '**The shape.** Leave out a section with nothing to say.',

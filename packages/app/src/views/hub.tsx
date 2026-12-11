@@ -200,14 +200,10 @@ function Changes({ m }: { readonly m: Hub }) {
       <h2 id="hb-changes">Changed by people</h2>
       <p className="hb-sub">
         This week. What machines did is kept apart.
-        {m.acts ? (
-          <>
-            {' '}
-            <a className="link" href="/admin/changes">
-              Every change
-            </a>
-          </>
-        ) : null}
+        {' '}
+        <a className="link" href="/admin/changes">
+          Every change
+        </a>
       </p>
       <ul className="hb-trail">
         {m.changes.map((c, i) => (

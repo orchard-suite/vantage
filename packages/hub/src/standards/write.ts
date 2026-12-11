@@ -20,6 +20,7 @@ import { rebuildStandards, type Built } from './publish.ts';
 import { lockStandards } from './repo.ts';
 import { setStandardSetting, standardSetting } from './setting.ts';
 import { parseSettingsText, settingsText, STANDARD } from './text.ts';
+import { overrides } from '../roles.ts';
 
 export interface StandardWrite {
   readonly status: 'saved' | 'unchanged';
@@ -37,7 +38,7 @@ export async function writeStandardSettings(ctx: AppContext, p: Principal, text:
   const said: string[] = [];
   for (const k of ['bindings', 'binds', 'steward_gate', 'withhold', 'clash', 'ranked', 'checks', 'exceptions'] as const) {
     if (same(now[k], next[k])) continue;
-    if (!p.admin) throw forbidden(`only an admin changes ${STANDARD}#${k}`);
+    if (!overrides(p)) throw forbidden(`only an admin changes ${STANDARD}#${k}`);
     said.push(`${k} set`);
   }
   if (next.checks !== undefined && next.checks !== now.checks && !(await kindNamed(ctx.db, p.orgId, next.checks))) throw badRequest(`checks: no kind ${next.checks}; name a kind of tracked items, built on base: work-item, for the hub to file its checking into (guide#kinds-and-items)`);

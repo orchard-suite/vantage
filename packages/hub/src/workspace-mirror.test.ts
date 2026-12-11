@@ -23,7 +23,7 @@ const CONFIG = { url: 'https://example.atlassian.net', project: 'OLD', email: 'b
 
 const ticket = (key: string, over: Partial<Ticket> = {}): Ticket => ({ key, url: `https://example.atlassian.net/browse/${key}`, title: `Ticket ${key}`, body: 'Closed long ago.', created: '2024-01-01T00:00:00.000Z', fields: { Status: { type: 'choice', values: ['Done'] } }, links: [], comments: [], attachments: [], ...over });
 
-/** A team workspace with a jira-mirror connector added switched off, as the API adds it, approved by an org admin, and a live mirror on it. */
+/** A team workspace with a jira-mirror connector added switched off, as the API adds it, approved by a Platform admin, and a live mirror on it. */
 async function seeded(once?: 'cut' | 'archive') {
   const t = await testApp({ connectors: [jiraMirrorConnector], env: { CONNECTOR_APPROVAL: 'true' } });
   const worker = createWorker(t.ctx);
@@ -50,7 +50,7 @@ async function seeded(once?: 'cut' | 'archive') {
 }
 
 describe("a live mirror's own connector behind its lock (VAN-3076)", () => {
-  test('its owner and an org admin switch it on, set its schedule, and run it now, and its approval stays', async () => {
+  test('its owner and a Platform admin switch it on, set its schedule, and run it now, and its approval stays', async () => {
     const s = await seeded();
     const url = `/api/v1/workspaces/${s.ws.slug}/connectors/jira`;
     const put = await s.t.json(url, { method: 'PUT', headers: s.owner.headers, body: JSON.stringify({ ...s.off, enabled: true, every: 60 }) });

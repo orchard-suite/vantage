@@ -3,9 +3,9 @@
  * a person has: their own on each personal job that names them, and each
  * workspace job in a space they own, with how it acts and its meter beside
  * it. Each space's own Jobs page is at /w/<slug>/jobs (VAN-3112): every job
- * that works there; its owner or an org admin holds each workspace job's
+ * that works there; its owner or a System admin holds each workspace job's
  * switch, and each personal job there that serves the reader shows with
- * their own. An org admin also sees each personal job there for every
+ * their own. A System admin also sees each personal job there for every
  * other person it serves, and acts for that person. Jobs, at /admin/jobs,
  * is the admin's room (VAN-5048 point 4): every install by workspace, each
  * with its switch, Run now, last run, and spend, beside the stop on every
@@ -52,13 +52,13 @@ export interface SpaceJobsPage {
   /** How many are on, and what they spent this month. */
   readonly summary: string;
   readonly error?: string;
-  /** The reader owns the space or is an org admin: they hold its workspace jobs. */
+  /** The reader owns the space or acts in the Jobs room: they hold its workspace jobs. */
   readonly holds: boolean;
   readonly admin: boolean;
   readonly space: readonly JobRow[];
   /** Its personal jobs that serve the reader. */
   readonly mine: readonly JobRow[];
-  /** For an org admin: each personal job here for each other person it serves, one row per person. */
+  /** For whoever acts in the Jobs room: each personal job here for each other person it serves, one row per person. */
   readonly people: readonly JobRow[];
   /** Its live templates: tools Sprout holds for each person who belongs here. */
   readonly tools: readonly ToolRow[];

@@ -7,7 +7,7 @@
  * own `authorityOf`, so the page shows what the hub does.
  */
 import type { Db } from '../db/db.ts';
-import type { Principal } from '../auth/principal.ts';
+import type { Principal, SystemRole } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { dayOf } from '../day.ts';
 import { ACT_WORDS, type PolicyAct } from '../tracking/standing.ts';
@@ -17,7 +17,7 @@ export interface PersonRow {
   readonly id: string;
   readonly label: string;
   readonly name: string;
-  readonly admin: boolean;
+  readonly system: SystemRole | null;
   /** An org reader opens every workspace as a viewer. */
   readonly reader: boolean;
   readonly makesWorkspaces: boolean;
@@ -85,12 +85,12 @@ export interface Access {
 export async function access(db: Db, orgId: string): Promise<Access> {
   const teamsOf = await db.query<{ user_id: string; name: string }>('select m.user_id, t.name from team_members m join teams t on t.id = m.team_id where t.org_id = $1 order by t.name', [orgId]);
   const people = (
-    await db.query<{ id: string; label: string; name: string; is_admin: boolean; is_reader: boolean; can_create_workspaces: boolean; disabled: boolean; pending: boolean }>(
-      `select id, coalesce(lower(email), subject) as label, coalesce(display_name, email, subject) as name, is_admin, is_reader, can_create_workspaces, disabled_at is not null as disabled, pending_since is not null as pending
+    await db.query<{ id: string; label: string; name: string; system_role: SystemRole | null; is_reader: boolean; can_create_workspaces: boolean; disabled: boolean; pending: boolean }>(
+      `select id, coalesce(lower(email), subject) as label, coalesce(display_name, email, subject) as name, system_role, is_reader, can_create_workspaces, disabled_at is not null as disabled, pending_since is not null as pending
          from users where org_id = $1 order by disabled_at is not null, lower(coalesce(display_name, email, subject))`,
       [orgId],
     )
-  ).map((u) => ({ id: u.id, label: u.label, name: u.name, admin: u.is_admin, reader: u.is_reader, makesWorkspaces: u.can_create_workspaces, disabled: u.disabled, pending: u.pending, teams: teamsOf.filter((t) => t.user_id === u.id).map((t) => t.name) }));
+  ).map((u) => ({ id: u.id, label: u.label, name: u.name, system: u.system_role, reader: u.is_reader, makesWorkspaces: u.can_create_workspaces, disabled: u.disabled, pending: u.pending, teams: teamsOf.filter((t) => t.user_id === u.id).map((t) => t.name) }));
   const labels = new Map(people.map((p) => [p.id, p.label]));
   const teamRows = await db.query<{ id: string; name: string; slug: string; external_group: string | null; workspaces: number }>(
     `select t.id, t.name, t.slug, t.external_group, (select count(*)::int from grants g where g.subject_kind = 'team' and g.subject_id = t.id) as workspaces from teams t where t.org_id = $1 order by t.name`,
@@ -147,7 +147,7 @@ export async function reachOf(db: Db, orgId: string, a: Access, userId: string):
   const person = a.people.find((p) => p.id === userId);
   if (!person) return undefined;
   const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [userId])).map((t) => t.team_id);
-  const as: Principal = { userId, orgId, subject: person.label, admin: person.admin, ...(person.reader ? { reader: true as const } : {}), teamIds, surface: 'system', via: 'none' };
+  const as: Principal = { userId, orgId, subject: person.label, ...(person.system ? { system: person.system } : {}), ...(person.reader ? { reader: true as const } : {}), teamIds, surface: 'system', via: 'none' };
   const open = await memberWorkspaces(db, as);
   const g = await governance(db, orgId);
   return {

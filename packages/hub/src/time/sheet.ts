@@ -4,7 +4,7 @@
  * expects and the days that fall short, planned time beside logged time,
  * totals by program, and what Vantage suggests from what the person held.
  * A week runs Sunday to Saturday; a month is its days. Hours about a person
- * show whole to that person, their manager, org admins, and org readers; a
+ * show whole to that person, their manager, Platform admins, and org readers; a
  * holder of an analytics grant reads the entries in the workspaces and
  * under the scopes the grant covers (VAN-3094).
  */
@@ -94,7 +94,7 @@ export async function sheetPerson(ctx: AppContext, p: Principal, who: string | u
   if (!who) return p.userId;
   const id = await personByAddress(ctx.db, p.orgId, who);
   if (!id) throw new HttpError(404, `no person ${who} in this organization`);
-  if (!(await timeReachOf(ctx, p, id))) throw forbidden(`a person's hours show to them, their manager, org admins, org readers, and holders of an analytics grant (VAN-3094); ${who}'s timesheet is not yours to read`);
+  if (!(await timeReachOf(ctx, p, id))) throw forbidden(`a person's hours show to them, their manager, Platform admins, org readers, and holders of an analytics grant (VAN-3094); ${who}'s timesheet is not yours to read`);
   return id;
 }
 
@@ -106,7 +106,7 @@ export async function sheetOf(ctx: AppContext, p: Principal, userId: string, day
   const to = addDays(days[days.length - 1]!, 1);
   const setting = await timeSetting(ctx.db, p.orgId);
   const reach = userId === p.userId ? 'all' : await timeReachOf(ctx, p, userId);
-  if (!reach) throw forbidden(`a person's hours show to them, their manager, org admins, org readers, and holders of an analytics grant (VAN-3094)`);
+  if (!reach) throw forbidden(`a person's hours show to them, their manager, Platform admins, org readers, and holders of an analytics grant (VAN-3094)`);
   const [all, plans, person] = await Promise.all([entriesOf(ctx, p.orgId, userId, from, to), plannedOf(ctx.dbRead, p.orgId, userId, from, to), ctx.dbRead.query<{ label: string }>('select coalesce(email, display_name, subject) as label from users where id = $1', [userId])]);
   // A grant holder reads the entries their grants cover; planned time names no workspace, so it shows only to those who read it all.
   const entries = all.filter((e) => covers(reach, e));

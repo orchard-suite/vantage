@@ -2,7 +2,7 @@
  * The term index (VAN-3099): the terms of every glossary page, written by
  * each save of the document that holds them, from the version it writes.
  * The page is the only source. A term that names a steward changes only by
- * that steward or an org admin; the save checks it against the terms it
+ * that steward or a Platform admin; the save checks it against the terms it
  * replaces before it writes anything.
  */
 import { stewardAddress, type GlossaryScope } from '@vantage/model';
@@ -11,6 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import { knownAs } from '../auth/people.ts';
 import { forbidden } from '../http.ts';
 import type { GlossaryFacts } from '../render/save-facts.ts';
+import { overrides } from '../roles.ts';
 
 /** One term as the index keeps it. */
 export interface TermRow {
@@ -59,11 +60,11 @@ function rowsOf(documentId: string, glossaries: readonly GlossaryFacts[]): TermR
 
 /**
  * Refuses a save that changes or removes a stewarded term for anyone but
- * its steward or an org admin, naming each one. A save with no writer (the
+ * its steward or a Platform admin, naming each one. A save with no writer (the
  * hub's own) is not checked.
  */
 export async function checkStewards(tx: Db, writer: Principal | undefined, documentId: string | undefined, glossaries: readonly GlossaryFacts[]): Promise<void> {
-  if (!writer || writer.admin || documentId === undefined) return;
+  if (!writer || overrides(writer) || documentId === undefined) return;
   const before = await tx.query<TermRow>('select * from glossary_terms where document_id = $1 and steward_address is not null', [documentId]);
   if (!before.length) return;
   const after = new Map(rowsOf(documentId, glossaries).map((r) => [`${r.view_id}\u0000${r.term_id}`, r]));
@@ -74,7 +75,7 @@ export async function checkStewards(tx: Db, writer: Principal | undefined, docum
     if (await knownAs(tx, writer.orgId, writer.userId, old.steward_address!)) continue;
     refused.push(`${old.name} (${now ? 'changed' : 'removed'}; its steward is ${old.steward_address})`);
   }
-  if (refused.length) throw forbidden(`nothing was saved: only a term's steward or an org admin changes a stewarded term (VAN-3099): ${refused.join(', ')}. Leave these terms as they stand, or ask their steward`);
+  if (refused.length) throw forbidden(`nothing was saved: only a term's steward or a Platform admin changes a stewarded term (VAN-3099): ${refused.join(', ')}. Leave these terms as they stand, or ask their steward`);
 }
 
 /** Writes a document's terms in place of the ones it held before. */

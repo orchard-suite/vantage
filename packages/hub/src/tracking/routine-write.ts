@@ -18,6 +18,7 @@ import { DELEGATIONS, inForce, standingById, standingByNumber, type Standing } f
 import { appendRoutine, HANDOUTS, ROUTINE_EVENTS, ROUTINES, routineById, routineByNumber, type HandoutRule, type Routine, type StampRule, type Terms, type Trigger } from './routine.ts';
 import { findItem } from './access.ts';
 import type { EventType } from './state.ts';
+import { overrides } from '../roles.ts';
 
 /** The longest name and note a routine carries. */
 export const ROUTINE_NAME_MAX = 120;
@@ -123,7 +124,7 @@ async function stampOf(ctx: AppContext, p: Principal, i: RoutineInput, trigger: 
 }
 
 /** Who answers for a routine: the person who granted its delegation, or an admin. */
-const answers = (p: Principal, s: Pick<Standing, 'grantedBy'>): boolean => p.admin || s.grantedBy === p.userId;
+const answers = (p: Principal, s: Pick<Standing, 'grantedBy'>): boolean => overrides(p) || s.grantedBy === p.userId;
 
 /** Makes a routine on a delegation in force and answers it. */
 export async function makeRoutine(ctx: AppContext, p: Principal, i: RoutineInput): Promise<Routine> {
@@ -148,7 +149,7 @@ export async function makeRoutine(ctx: AppContext, p: Principal, i: RoutineInput
 export async function readableRoutine(ctx: AppContext, p: Principal, n: number): Promise<{ routine: Routine; standing: Standing }> {
   const r = await routineByNumber(ctx.db, p.orgId, n);
   const s = r ? await standingById(ctx.db, r.delegationId) : undefined;
-  if (!r || !s || !(p.admin || s.grantedBy === p.userId || s.agentUser === p.userId || r.madeBy === p.userId)) throw new HttpError(404, `no ${ROUTINES}/${n} that you may read; vantage_outline ${ROUTINES} lists yours`);
+  if (!r || !s || !(overrides(p) || s.grantedBy === p.userId || s.agentUser === p.userId || r.madeBy === p.userId)) throw new HttpError(404, `no ${ROUTINES}/${n} that you may read; vantage_outline ${ROUTINES} lists yours`);
   return { routine: r, standing: s };
 }
 

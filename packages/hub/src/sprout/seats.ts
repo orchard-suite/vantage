@@ -20,6 +20,7 @@ import { seatSpawner } from './seat-spawn.ts';
 import type { Background } from './contract.ts';
 import { GRACE_STEPS, HARD_COST } from './meter.ts';
 import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk';
+import { overrides } from '../roles.ts';
 
 /** A seat as Graft reads it back. */
 export interface SeatBack {
@@ -53,9 +54,9 @@ export async function closeSeat(db: Db, id: string): Promise<void> {
   await db.query('update sprout_seats set closed_at = now() where id = $1 and closed_at is null', [id]);
 }
 
-/** One seat, as the runtime reads it back. Only the runtime's own agent or an org admin reads one: it names a person. */
+/** One seat, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function seatBack(ctx: AppContext, p: Principal, id: string): Promise<SeatBack> {
-  if (!p.admin && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or an org admin reads a seat back");
+  if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a seat back");
   const r = await maybe<{ user_id: string; budget_usd: string; steps: number | null; opened_at: Date; closed_at: Date | null }>(ctx.db, 'select user_id, budget_usd, steps, opened_at, closed_at from sprout_seats where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r) throw notFound(`seat ${id}`);
   const person = (await addressesOf(ctx, [r.user_id])).get(r.user_id) ?? '';

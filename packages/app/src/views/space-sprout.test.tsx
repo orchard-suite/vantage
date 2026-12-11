@@ -30,7 +30,7 @@ describe("a space's instructions for Sprout", () => {
     const member = drawIn(<SpaceSproutSec s={{ ...SAVED, owner: false }} />).container;
     expect(member.querySelector('textarea')?.readOnly).toBe(true);
     expect(button(member, 'Save')).toBeUndefined();
-    expect(member.querySelector('.st-lab small')?.textContent).toContain('Only the owner and org admins change this.');
+    expect(member.querySelector('.st-lab small')?.textContent).toContain('Only the owner and Platform admins change this.');
     const none = drawIn(<SpaceSproutSec s={{ address: 'instructions/harbor', owner: true, text: '', version: 0 }} />).container;
     expect(none.querySelector('.st-lab small')?.textContent).toContain('None yet.');
   });

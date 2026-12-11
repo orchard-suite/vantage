@@ -1,7 +1,7 @@
 /**
  * How a workspace is set up as a mirror (VAN-3076): its source, the switch
  * that cuts it over, the owner's read-only switch, and the sister it sits
- * under. Only the workspace's owner and org admins change any of them, and
+ * under. Only the workspace's owner and Platform admins change any of them, and
  * a lock never stops them: they decide the lock. The same people steer the
  * mirror's own connector behind its lock: switch it on or off, set its
  * schedule, and run it now; nothing else of it changes while it is live.
@@ -34,7 +34,7 @@ export const JIRA_MIRROR = 'jira-mirror';
 
 async function owned(ctx: AppContext, p: Principal, slug: string): Promise<AccessibleWorkspace> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
-  if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${ws.slug} or an org admin sets up its mirror, its read-only switch, and its sister`);
+  if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${ws.slug} or a Platform admin sets up its mirror, its read-only switch, and its sister`);
   return ws;
 }
 
@@ -115,7 +115,7 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
 }
 
 /**
- * The live mirror's own connector, when the caller may steer it behind the lock: the workspace's owner or an org
+ * The live mirror's own connector, when the caller may steer it behind the lock: the workspace's owner or a Platform
  * admin, acting at author, on the connector its live mirror reads with. Undefined otherwise, and the usual checks answer.
  */
 export async function steeredMirrorConnector(ctx: AppContext, p: Principal, slug: string, connector: string): Promise<{ readonly ws: AccessibleWorkspace; readonly s: SourceRow } | undefined> {
@@ -129,7 +129,7 @@ export async function steeredMirrorConnector(ctx: AppContext, p: Principal, slug
 /** Refuses a change to a live mirror's connector past its switch and its schedule: its kind, client, settings, and name stay while it mirrors. */
 export async function steerOnly(ctx: AppContext, ws: AccessibleWorkspace, s: SourceRow, input: ConnectorInput): Promise<void> {
   if (input.name === s.name && !connectorChanged(s, { connector: input.connector, client_id: input.clientId, config: input.config })) return;
-  throw forbidden(`${await lockText(ctx.db, ws)}; its owner or an org admin may switch ${s.slug} on or off, set its schedule (every), and run it now, and nothing else of it changes while the mirror is live`);
+  throw forbidden(`${await lockText(ctx.db, ws)}; its owner or a Platform admin may switch ${s.slug} on or off, set its schedule (every), and run it now, and nothing else of it changes while the mirror is live`);
 }
 
 /** Cuts the mirror over: the connector stops, every item and its provenance stays, and the workspace takes writes at once. */
@@ -212,7 +212,7 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       return `${slug} is ${a.on ? 'read-only' : 'open to writes'}`;
     case 'archive':
       await archiveWorkspace(ctx, p, whoOf(p), slug);
-      return `${slug} is archived: kept whole and read-only, and nobody sees it anywhere until an org admin restores it from the admin console`;
+      return `${slug} is archived: kept whole and read-only, and nobody sees it anywhere until a Platform admin restores it from the admin console`;
   }
 }
 

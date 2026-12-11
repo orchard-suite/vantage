@@ -103,7 +103,7 @@ describe('discard (VAN-3109)', () => {
     await move(t.ctx, ada.principal, 'SW-1', { to: 'dropped', note: 'Made twice.' }, 'v1');
     const no = await refusal(discard(t.ctx, bob.principal, 'SW-1', { note: 'Made twice.' }, 'b1'));
     expect(no.status).toBe(403);
-    expect(no.message).toBe("only SW-1's owner, the owner of its kind's workspace, or an org admin discards it");
+    expect(no.message).toBe("only SW-1's owner, the owner of its kind's workspace, or a Platform admin discards it");
   });
 
   test('a command discards what its query found, each its own event, with its note', async () => {

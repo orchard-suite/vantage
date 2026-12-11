@@ -200,7 +200,7 @@ describe("Sprout's routes", () => {
     await down.t.ctx.db.close();
   });
 
-  test('a secret Sprout waits on goes from its card to the sealed store, only from an org admin signed in, and Sprout hears only that it was saved', async () => {
+  test('a secret Sprout waits on goes from its card to the sealed store, only from a Platform admin signed in, and Sprout hears only that it was saved', async () => {
     const h = await hub();
     const c = await h.open(ANA);
     const path = `${SPROUT_API}/${c.id}/secret`;

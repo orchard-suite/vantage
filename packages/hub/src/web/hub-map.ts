@@ -28,13 +28,13 @@ const daysSince = (iso: string, now: number): number => Math.max(0, Math.floor((
 const ago = (days: number): string => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
 /** Each room as a box's drawer links it, named as the rooms' own nav names it. */
-const ROOMS = Object.fromEntries(ADMIN_LINKS.map(([page, label, , href]) => [page, { label, href }])) as Readonly<Record<AdminPage, Room>>;
+const ROOMS = Object.fromEntries(ADMIN_LINKS.map(([page, label, , href]) => [page, { label, href, page }])) as Readonly<Record<AdminPage, Room>>;
 
 /** The Organization room's Access tab, which boxes link by name. */
-const WRITING: Room = { label: 'Writing', href: hubSettingsHref('writing') };
-const ACCESS: Room = { label: 'Access', href: orgHref({ tab: 'access' }) };
+const WRITING: Room = { label: 'Writing', href: hubSettingsHref('writing'), page: 'hub' };
+const ACCESS: Room = { label: 'Access', href: orgHref({ tab: 'access' }), page: 'organization' };
 
-/** The rooms an admin reaches from the map's head: those no box holds. */
+/** The rooms the map's head opens: those no box holds. */
 const HEAD_ROOMS: readonly Room[] = [ROOMS.hub];
 
 function comesIn(f: HubFacts, now: number): MapBox[] {
@@ -78,7 +78,8 @@ function comesIn(f: HubFacts, now: number): MapBox[] {
       title: 'People',
       n: n(f.people.total),
       small: f.people.pending ? `${n(f.people.total - f.people.pending)} signed in, ${n(f.people.pending)} named and not yet in` : `${n(f.people.total)} signed in`,
-      tone: 'ok',
+      tone: f.people.stranded ? 'warn' : 'ok',
+      ...(f.people.stranded ? { issue: { link: plural(f.people.stranded, 'personal workspace'), rest: ` ${f.people.stranded === 1 ? 'waits' : 'wait'} for a Platform admin`, detail: 'Its person is disabled, and a System admin who disables a person never takes their content.', act: { ...ROOMS.people, role: 'platform' }, result: "Each disabled person's page offers to take their personal workspace" } } : {}),
       status: `${n(last?.people ?? 0)} acts today`,
       lead: `${plural(f.people.total, 'person', 'people')} hold an account. Today they made ${n(last?.people ?? 0)} acts on work.`,
       lines: [],
@@ -231,7 +232,7 @@ function goesOut(f: HubFacts): MapBox[] {
       status: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} this month` : 'off',
       lead: f.sprout.on ? `${plural(f.sprout.people, 'person', 'people')} talked with Sprout this month.` : 'Sprout needs a model credential on this hub.',
       lines: [],
-      rooms: [ROOMS.sprout, { label: "Sprout's tools", href: sproutHref('tools') }, ROOMS.money],
+      rooms: [ROOMS.sprout, { label: "Sprout's tools", href: sproutHref('tools'), page: 'sprout' }, ROOMS.money],
     },
   ];
 }
@@ -321,7 +322,8 @@ function wiresOf(f: HubFacts): Wire[] {
 
 const RANK: Readonly<Record<Tone, number>> = { bad: 0, warn: 1, ok: 2, idle: 3 };
 
-export function hubMapModel(f: HubFacts, acts: boolean): HubMapModel {
+/** The map, for a reader with any system role (VAN-2034): every one opens the rooms; undoes says whether they undo a person's change. */
+export function hubMapModel(f: HubFacts, undoes: boolean): HubMapModel {
   const now = f.at.getTime();
   const boxes = [...comesIn(f, now), ...hubDoes(f), ...goesOut(f), ...runsIt(f)];
   const wrong = boxes.filter((b): b is MapBox & { issue: Issue } => !!b.issue && (b.tone === 'bad' || b.tone === 'warn')).sort((a, b) => RANK[a.tone] - RANK[b.tone]);
@@ -336,16 +338,14 @@ export function hubMapModel(f: HubFacts, acts: boolean): HubMapModel {
   const findings = [...f.governance.findings].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'high' ? -1 : b.severity === 'high' ? 1 : a.severity === 'medium' ? -1 : 1));
   const needs: Need[] = [
     ...wrong.map((b): Need => ({ id: b.id, tone: b.tone as 'bad' | 'warn', title: `${b.issue.link.charAt(0).toUpperCase()}${b.issue.link.slice(1)}${b.issue.rest}`, detail: b.issue.detail, act: b.issue.act, result: b.issue.result, ...(b.issue.gated ? { gated: true as const } : {}) })),
-    ...findings.filter((x) => x.severity !== 'low').map((x): Need => ({ id: `${x.kind}:${x.href}`, tone: x.severity === 'high' ? 'bad' : 'warn', title: x.title, detail: x.detail, act: { label: 'Open', href: x.href }, result: 'The finding opens where you fix it' })),
+    ...findings.filter((x) => x.severity !== 'low').map((x): Need => ({ id: `${x.kind}:${x.href}`, tone: x.severity === 'high' ? 'bad' : 'warn', title: x.title, detail: x.detail, act: { label: 'Open', href: x.href, page: 'records' }, result: 'The finding opens where you fix it' })),
   ]
-    .slice(0, NEEDS_SHOWN)
-    .map(({ act, ...x }) => (acts && act ? { ...x, act } : x));
+    .slice(0, NEEDS_SHOWN);
   const c = f.changes;
   return {
     at: f.at.toISOString(),
     headline: said,
-    // An org reader reads the map; the rooms are an admin's.
-    boxes: acts ? boxes : boxes.map((b) => ({ ...b, rooms: [] })),
+    boxes,
     wires: wiresOf(f),
     needs,
     changes: c.people.map((a) => ({
@@ -354,10 +354,9 @@ export function hubMapModel(f: HubFacts, acts: boolean): HubMapModel {
       who: a.who,
       what: verbOf(a.what),
       ...(a.target ? { target: a.target } : {}),
-      ...(a.undo && acts ? { undo: a.undo } : {}),
+      ...(a.undo && undoes ? { undo: a.undo } : {}),
     })),
     apart: c.machines ? `Apart: ${plural(c.machines, 'act')} by connectors, jobs, and the hub this week.` : 'No act by a machine this week.',
-    acts,
-    head: acts ? HEAD_ROOMS : [],
+    head: HEAD_ROOMS,
   };
 }

@@ -4,7 +4,7 @@
  * only for a kind the pool runs and no shorter than the hub allows, a
  * workspace holds at most CONNECTOR_MAX_PER_WORKSPACE connectors, the slug
  * never changes, and a change of kind, client, or settings takes back an
- * admin's approval unless an org admin made it (VAN-2028). Every write is
+ * admin's approval unless a Platform admin made it (VAN-2028). Every write is
  * audited.
  */
 import { z } from 'zod';
@@ -81,7 +81,7 @@ export async function updateConnector(ctx: AppContext, p: Principal, surface: Su
   const changed = connectorChanged(s, { connector: input.connector, client_id: input.clientId, config: input.config });
   const { approval, kept } = approvalAfterEdit(p, s.approval, changed);
   await ctx.db.query('update sources set name = $2, connector = $3, config = $4, client_id = $5, every_minutes = $6, enabled = $7, approval = $8, changed_by = $9, updated_at = now() where id = $1', [s.id, input.name, input.connector, JSON.stringify(input.config), input.clientId, input.every, input.enabled, approval, p.userId]);
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'connector.update', surface, target: `connector:${s.id}`, details: { connector: input.connector, clientId: input.clientId, every: input.every, enabled: input.enabled, approvalTakenBack: approval !== s.approval, ...(kept ? { approvalKept: 'an org admin made the change' } : {}) } });
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'connector.update', surface, target: `connector:${s.id}`, details: { connector: input.connector, clientId: input.clientId, every: input.every, enabled: input.enabled, approvalTakenBack: approval !== s.approval, ...(kept ? { approvalKept: 'whoever approves connectors made the change' } : {}) } });
   if (approval !== s.approval) ctx.log.info('connector.approval.reset', { connectorId: s.id, reason: 'kind, client, or settings changed' });
   if (input.connector !== s.connector && bringsRepository(ctx, input.connector)) await queueLists(ctx.db, p.orgId, s.workspace_id);
   return (await sourceById(ctx.db, s.id))!;

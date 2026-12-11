@@ -21,7 +21,7 @@ import { normalAddress } from '../auth/address.ts';
 /** What the gate knows of the caller. */
 export interface Caller {
   readonly userId: string;
-  /** An org admin or an org reader: they read numbers about every person (VAN-3094). */
+  /** A Platform admin or an org reader: they read numbers about every person (VAN-3094). */
   readonly estate?: true;
   readonly teamIds: readonly string[];
   /** Their role in the item's workspace; undefined when they see it only because it names them. */

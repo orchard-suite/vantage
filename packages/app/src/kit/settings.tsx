@@ -92,7 +92,19 @@ export function SettingsShell({ nav, children }: { readonly nav: SettingsNavMode
   return (
     <div className={`sett${menu ? ' st-menu-page' : ''}`}>
       <SettingsNav nav={nav} />
-      <div className={`st-body${nav.wide ? ' wide' : ''}`}>{children}</div>
+      <div className={`st-body${nav.wide ? ' wide' : ''}`}>
+        {nav.reads ? (
+          <>
+            <Note>{nav.reads}</Note>
+            {/* A disabled fieldset turns off every button and field inside it; links still open. */}
+            <fieldset className="st-reads" disabled>
+              {children}
+            </fieldset>
+          </>
+        ) : (
+          children
+        )}
+      </div>
     </div>
   );
 }

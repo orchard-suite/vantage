@@ -7,6 +7,7 @@
  * changed where they always were: a person's page, a space's Members
  * settings, a person's Preferences.
  */
+import { ROLE_WORDS } from '../roles.ts';
 import type { Access, DelegationRow, DeputyRow, PersonRow, Reach, TokenRow } from '../governance/access.ts';
 import { plural } from './library.ts';
 import type { Pill } from './admin-view.ts';
@@ -58,8 +59,8 @@ const tokenLine = (t: TokenRow): TokenLine => ({ name: t.name, kind: `${t.kind}$
 
 function personPills(p: PersonRow): Pill[] {
   return [
-    ...(p.admin ? [{ text: 'Org admin', tone: 'info' }] : []),
-    ...(p.reader && !p.admin ? [{ text: 'Org reader', tone: 'info' }] : []),
+    ...(p.system ? [{ text: ROLE_WORDS[p.system], tone: 'info' }] : []),
+    ...(p.reader && p.system !== 'platform' ? [{ text: 'Org reader', tone: 'info' }] : []),
     ...(p.makesWorkspaces ? [{ text: 'Makes team workspaces' }] : []),
     ...(p.disabled ? [{ text: 'Disabled', tone: 'bad' }] : []),
     ...(p.pending ? [{ text: 'Not signed in yet' }] : []),
@@ -70,7 +71,7 @@ function reachModel(r: Reach, me: string): NonNullable<AdminAccessModel['reach']
   return {
     id: r.person.id,
     name: r.person.name,
-    note: r.person.admin ? 'An org admin. They can open every space and approve for an owner. Below is what they can reach as themselves.' : 'What they can reach today.',
+    note: r.person.system === 'platform' ? 'A Platform admin. They can open every space and approve for an owner. Below is what they can reach as themselves.' : 'What they can reach today.',
     viewAs: r.person.id !== me,
     workspaces: r.workspaces.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.via })),
     rules: r.rules.map((x) => ({ slug: x.workspace.slug, name: x.workspace.name, what: x.plain && x.lines ? 'Every record' : x.plain ? 'Records that set no line' : 'Records that set a line' })),

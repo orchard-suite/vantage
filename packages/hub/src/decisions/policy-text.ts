@@ -31,6 +31,7 @@ import { authorityOf } from './authority.ts';
 import { chainOf, heldChain, policyRows, setLayerPolicy, type Layer } from './policy.ts';
 import { PolicySchema, type Policy } from './policy-schema.ts';
 import { whoOf } from './write.ts';
+import { overrides } from '../roles.ts';
 
 /** The address of every ruling policy and deputy. */
 export const POLICIES = 'policies';
@@ -167,7 +168,7 @@ async function mayChange(db: Db, p: Principal, layer: Layer, k: Known, held: Map
   const chain: Layer[] = layer.startsWith('workspace:') ? await chainOf(db, p.orgId, layer.slice(10)) : layer.startsWith('scope:') ? await scopeChain(db, p.orgId, layer.slice(6)) : layer === 'estate' ? ['estate'] : [layer, 'estate'];
   const lock = heldChain(chain, held).lockedBy;
   if (lock && lock !== layer) throw forbidden(`${layer.startsWith('workspace:') ? `workspace:${k.byId.get(layer.slice(10)) ?? layer.slice(10)}` : layer} sits under ${lock}, which is locked; change it there, or unlock it`);
-  if (p.admin) return;
+  if (overrides(p)) return;
   if (layer === 'estate' || layer.startsWith('kind:')) throw forbidden(`only an admin sets the policy at ${layer}`);
   if (layer.startsWith('scope:')) {
     if (!(await actsFor(db, p, k.scopes.get(layer.slice(6))?.steward ?? undefined))) throw forbidden(`only the steward of ${layer.slice(6)} or an admin sets its policy`);
@@ -249,7 +250,7 @@ export async function changePolicies(ctx: AppContext, p: Principal, next: Polici
     const deputy = await personNamed(ctx.db, p.orgId, d.deputy);
     if (!user || !deputy) throw badRequest(`deputies: ${!user ? d.for : d.deputy} is nobody on this hub`);
     if (user === deputy) throw badRequest(`deputies: ${d.for} cannot be their own deputy`);
-    if (!p.admin && user !== p.userId) throw forbidden(`deputies: only ${d.for} or an admin names their deputies`);
+    if (!overrides(p) && user !== p.userId) throw forbidden(`deputies: only ${d.for} or an admin names their deputies`);
     if (after.has(key) && d.until < dayOf()) throw badRequest(`deputies: ${d.deputy} for ${d.for} ends ${d.until}, which has passed`);
     resolved.set(key, { user, deputy, until: d.until });
   }

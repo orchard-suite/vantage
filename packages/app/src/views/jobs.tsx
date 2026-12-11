@@ -133,7 +133,7 @@ export function SpaceJobsView({
           </a>
         ) : (
           <Note>
-            An org admin adds a job here, from the catalog's templates. Ask one
+            A System admin adds a job here, from the catalog's templates. Ask one
             for the job you want.
           </Note>
         )}

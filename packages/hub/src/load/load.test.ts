@@ -160,6 +160,6 @@ describe('the load ledger', () => {
     expect(await root.call('vantage_read', { addresses: ['load/budgets'] })).toContain('6000');
     expect((await root.attempt('vantage_write', { writes: [{ address: 'load/budgets', text: 'calls:\n  x: { warn: 9, limit: 3 }\n' }] })).text).toContain('warn must not be above limit');
     const other = await agent(t, ada.headers);
-    expect((await other.attempt('vantage_read', { addresses: ['load'] })).text).toContain('for admins');
+    expect((await other.attempt('vantage_read', { addresses: ['load'] })).text).toContain('for whoever reads the Health room');
   });
 });

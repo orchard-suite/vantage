@@ -12,8 +12,8 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
-import { requireAdmin } from '../authz.ts';
 import { checkTool } from '../live/check.ts';
+import { requireRoom } from '../roles.ts';
 import { liveBack } from '../live/session.ts';
 import { seatBack } from '../sprout/seats.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
@@ -35,7 +35,7 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/switches/{template}/history', summary: "A switch's history, oldest first: each time it was turned on or off, at which version, and by whom (admin)", tag: 'jobs', auth: 'admin' });
   app.get('/switches/:template/history', async (c) => {
-    const p = requireAdmin(principal(c));
+    const p = requireRoom(principal(c), 'jobs', 'read');
     return c.json({ events: await switchEvents(ctx, p.orgId, c.req.param('template')) });
   });
 

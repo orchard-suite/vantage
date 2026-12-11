@@ -97,7 +97,7 @@ describe('edit and retract a note (VAN-3006)', () => {
     const { t, ada, dee, wrong } = await world();
     const no = await refusal(editNote(t.ctx, dee, 'ADA-1', { id: wrong, text: 'Mine now.' }, 'e1'));
     expect(no.status).toBe(403);
-    expect(no.message).toContain("only the note's author, ADA-1's owner, the owner of its kind's workspace, or an org admin may edit");
+    expect(no.message).toContain("only the note's author, ADA-1's owner, the owner of its kind's workspace, or a Platform admin may edit");
     expect((await refusal(retractNote(t.ctx, dee, 'ADA-1', { id: wrong }, 'r1'))).status).toBe(403);
     expect((await editNote(t.ctx, ada, 'ADA-1', { id: wrong, text: 'Fixed by the owner.' }, 'e2')).status).toBe('done');
     // The page offers the change only to people who may make it.

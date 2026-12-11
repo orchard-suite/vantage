@@ -31,7 +31,7 @@ export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
     <>
       {h.visiting ? (
         <div className="banner">
-          <span>You see this {KIND_WORD[h.kind]} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span>
+          <span>You see this {KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span>
         </div>
       ) : null}
       {h.lock ? (
@@ -49,7 +49,7 @@ export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
                 ) : null}
               </>
             ) : (
-              'Read-only. Its owner or an org admin can turn this off in Settings.'
+              'Read-only. Its owner or a Platform admin can turn this off in Settings.'
             )}
           </span>
         </p>

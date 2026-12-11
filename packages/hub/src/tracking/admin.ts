@@ -9,7 +9,8 @@ import { parseDocumentText, slug as slugOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { requireAdmin, requireWorkspace } from '../authz.ts';
+import { requireWorkspace } from '../authz.ts';
+import { requirePlatform } from '../roles.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { saveDocument } from '../documents/save.ts';
 import { requireApp } from './apps.ts';
@@ -64,10 +65,10 @@ export async function loadKind(ctx: AppContext, p: Principal, name: string, yaml
 /**
  * Erases what an item says, for good: its title, labels, body, notes, run
  * records, and files. The events keep their place, who made them, and the
- * states they moved through; the erasing is an event too. Admins only.
+ * states they moved through; the erasing is an event too. Platform admins only (VAN-2034).
  */
 export async function erase(ctx: AppContext, p: Principal, ref: string, reason: string, key: string | undefined): Promise<WriteAnswer> {
-  requireAdmin(p);
+  requirePlatform(p);
   if (!reason.trim()) throw badRequest('an erase says why');
   const f = await findItem(ctx, p, ref);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);

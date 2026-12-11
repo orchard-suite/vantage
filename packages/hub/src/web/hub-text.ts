@@ -2,11 +2,11 @@
  * The Control room as text (VAN-5048, VAN-5002): `hub` is the map the page
  * draws, as markdown an agent reads a section at a time (`hub#what-comes-in`,
  * `hub#needs-an-admin`). The same model as the page, so the two never say
- * different things. For admins and org readers, as the page is.
+ * different things. For every system role, as the page is (VAN-2034).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { opensHub } from '../authz.ts';
+import { can, opensHub } from '../roles.ts';
 import { forbidden } from '../http.ts';
 import { sha256 } from '../crypto.ts';
 import { hubFacts } from './hub-map-data.ts';
@@ -18,8 +18,8 @@ export const HUB_ADDRESS = 'hub';
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 async function model(ctx: AppContext, p: Principal): Promise<HubMapModel> {
-  if (!opensHub(p)) throw forbidden('hub is for admins and org readers, as the Control room is');
-  return hubMapModel(await hubFacts(ctx, p.orgId), p.admin);
+  if (!opensHub(p)) throw forbidden('hub is for System readers, System admins, and Platform admins, as the Control room is');
+  return hubMapModel(await hubFacts(ctx, p.orgId), can(p, 'changes', 'act'));
 }
 
 export function hubText(m: HubMapModel): string {

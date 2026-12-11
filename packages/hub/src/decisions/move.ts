@@ -39,6 +39,7 @@ import { documentUrl } from './backlinks.ts';
 import { pageBytes } from './citations.ts';
 import { fromRef, rewriteDocumentText, rewriteRecordText, toRef, type Move, type Writer } from './rewrite.ts';
 import { PrefixSchema } from './types.ts';
+import { overrides } from '../roles.ts';
 
 export const MoveSchema = z
   .object({
@@ -235,7 +236,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);
   const promotes = fromScope !== toScope;
   // Nobody answers for a scope with no steward, so nothing is promoted into it but by an admin.
-  if (promotes && !p.admin && !(toScope && (await stewardOf(ctx.db, p.orgId, toScope)))) throw forbidden(`${toScope ?? 'the estate'} has no steward, so only an admin promotes a record into it; ask one, or name its steward in the scope tree first`);
+  if (promotes && !overrides(p) && !(toScope && (await stewardOf(ctx.db, p.orgId, toScope)))) throw forbidden(`${toScope ?? 'the estate'} has no steward, so only an admin promotes a record into it; ask one, or name its steward in the scope tree first`);
   const owner = v.owner ? (await recordPeople(ctx.db, p.orgId, { owner: [v.owner] })).owner![0]! : (promotes ? await scopeOwner(ctx.db, p.orgId, toScope) : row.owner);
   // A scope whose steward is no person (an organization with nobody named) still needs someone to hold the record's authority.
   if (promotes && !owner) throw badRequest(`${toScope ?? 'the estate'} names no person who owns its records; name the owner the record moves to: owner: <email>`);
@@ -265,7 +266,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
 
 /** On a move an admin makes for someone else's record, the words that say so in its history (VAN-3073). */
 async function forOwnerNote(ctx: AppContext, p: Principal, owner: string | null): Promise<string> {
-  if (!p.admin || !owner || (await personNamed(ctx.db, p.orgId, owner)) === p.userId) return '';
+  if (!overrides(p) || !owner || (await personNamed(ctx.db, p.orgId, owner)) === p.userId) return '';
   return ` (by an admin, for ${owner})`;
 }
 

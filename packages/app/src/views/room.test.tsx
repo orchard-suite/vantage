@@ -137,7 +137,7 @@ describe('the Overview', () => {
   test('a visiting admin is told, a copy shows its lock and source, and the scopes close the page', () => {
     const h = head({ visiting: true, lock: { kind: 'mirror', tracker: 'Jira', project: 'SHOP', sister: { slug: 'shop', name: 'Shop' } }, mirror: { tracker: 'Jira', project: 'SHOP', live: true }, scopes: [{ axis: 'owner', name: 'Checkout', above: ['Payments'], fields: [{ title: 'Mission', value: 'Every tool works.', from: 'Acme' }] }] });
     const { container } = drawIn(<RoomView view={room({ head: h })} />);
-    expect(container.querySelector('.banner')?.textContent).toContain('You see this workspace as an org admin.');
+    expect(container.querySelector('.banner')?.textContent).toContain('You see this workspace as a Platform admin.');
     expect(container.querySelector('.ws-lock')?.textContent).toBe('Copied from Jira project SHOP. Edit it there until you switch over. New work goes in Shop.');
     expect(container.querySelector('.ws-meta')?.textContent).toContain('Copied from Jira SHOP');
     expect(container.querySelector('.ws-scope p')?.textContent).toBe('Part of Checkout, in Payments');

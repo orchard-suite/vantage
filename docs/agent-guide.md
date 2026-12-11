@@ -713,7 +713,7 @@ Known so far: it covers benefits and payroll tax.
   The same word may mean different things at different scopes: the
   nearest comes first, and the others are listed.
 - **The steward changes it.** A term that names a steward changes only by
-  that steward or an org admin; a save that changes or removes it for
+  that steward or a Platform admin; a save that changes or removes it for
   anyone else saves nothing and names the term and its steward. A term
   with no steward is any author's.
 - **Linking.** A page or a record names a term as `[[term:Cost Plus]]`,
@@ -1682,9 +1682,9 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, read live as them and kept nowhere. `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
-| `hub` | the Control room for admins and org readers: the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
+| `hub` | the Control room for every system role (guide#system-roles): the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
-| `hub/settings` | the hub's own settings for admins: whether connectors and publications wait for an admin, how many versions each document keeps, how long a deleted workspace waits for its purge, and what one Sprout turn may spend (guide#hub-settings) |
+| `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted workspace waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
 | `guide`, `schema` | this guide and the JSON Schema |
@@ -1895,7 +1895,7 @@ To delete a diagram, `vantage_delete` takes the workspace and the
 document. It cannot be undone, so use it only when the person asks to
 delete that diagram by name; to start over, write a new version instead.
 The workspace's rule may refuse: by default only the person who made the
-diagram, the workspace owner, and org admins may delete it.
+diagram, the workspace owner, and Platform admins may delete it.
 
 A program keeps its diagrams, decisions, roadmap, and work in a workspace
 of its own; what several programs share goes in their platform's
@@ -2717,7 +2717,7 @@ says it.
   space grows it from their sign-in name, and keeps it. A space that
   mirrors a tracker takes the tracker's project key, so a ticket keeps
   its key.
-- The space's owner or an org admin renames the code, in the space's
+- The space's owner or a Platform admin renames the code, in the space's
   Settings (Key code) or with `PUT /api/v1/workspaces/<space>/code`
   `{"code": "STORE"}`. Every key in the space follows at once (`SHOP-2`
   becomes `STORE-2`), and the next item takes the new code. The code is
@@ -3023,7 +3023,7 @@ the least friction to the most (VAN-3134, VAN-3135):
 | `plan` | `agent`: the agent approves the plan, in its person's session or under a standing delegation; `person`: a person presses approve |
 | `check` | `proof`: the hub passes built work on its proof; `agent`: a second agent that never held the item checks it, even one for the same person; `person`: a person who did not work it |
 
-- The space's owner or an org admin sets plan and check, on the space's
+- The space's owner or a Platform admin sets plan and check, on the space's
   settings page or with `PATCH /api/v1/workspaces/<slug>` and
   `{"settings": {"steps": {"check": "agent"}}}`. Triage changes by
   installing the triage job.
@@ -3114,7 +3114,7 @@ the item that replaced it.
   PER-2; with no `to`, it opens PER-7's one line. The dry run names
   what cites it. Only the whole key counts: `BR-PER-007` and `PER-70`
   never cite `PER-7`.
-- Its owner, the owner of its kind's workspace, or an org admin discards
+- Its owner, the owner of its kind's workspace, or a Platform admin discards
   it. You may for your person in a session; a background run never does.
 - `note` says why; `to` names the item that replaced it.
 - Many at once: a command, at most 50 a call, each its own event:
@@ -3662,7 +3662,7 @@ keep what only the worker needs in its last section (VAN-3150). Plain is
 not talking down: keep the work's real words, and never explain a
 common one.
 
-These are this organization's rules. An org admin changes them on the
+These are this organization's rules. A System admin changes them on the
 admin page Writing, and this topic shows what they keep.
 
 **The shape.** Leave out a section with nothing to say.
@@ -3876,7 +3876,7 @@ handoff. Write the handoff well, and keep notes for people.
 
 Each note in `SW-12#notes` names its id: `### 14:05 ada@example.com (note
 4821)`. The note's author, the item's owner, the owner of its kind's
-workspace, or an org admin edits its words or retracts it; anyone else
+workspace, or a Platform admin edits its words or retracts it; anyone else
 is refused.
 
 ```json
@@ -4169,7 +4169,7 @@ runs.
 - Runs read at three zooms (VAN-3081). `runs/<scope>` is one scope or
   workspace. `runs/~` is every workspace your person may open: all of
   their agent work in one place. `runs/estate` is every workspace in the
-  organization, and answers org admins and org readers alone. Each lists
+  organization, and answers Platform admins and org readers alone. Each lists
   everyone's runs, holding only items your person may open; add `mine` to
   keep their own: `runs/~#mine`, `runs/estate#mine,week:2026-11-23`. The
   answer names the read that switches between them.
@@ -4212,7 +4212,7 @@ same rows, so a chart and an insight never disagree.
   (see Load).
   `<zoom>` is a workspace slug, a scope id (a program, with every scope
   under it), `~` for every workspace you belong to, or `estate` for every
-  workspace, which is for org admins and org readers.
+  workspace, which is for Platform admins and org readers.
 - Counts cover only workspaces you may open, at every zoom. A program
   whose workspaces you cannot all open counts the ones you can.
 - **Commits are counted, not measured** (VAN-3098). Every commit a `git`
@@ -4229,14 +4229,14 @@ same rows, so a chart and an insight never disagree.
 - **Numbers about a person need more than a view** (VAN-3094). Flow,
   throughput, and the rest of a workspace's work numbers open to whoever
   may open it. The rows by person and the Load table open to the person,
-  their manager, org admins, org readers, and holders of an analytics
+  their manager, Platform admins, org readers, and holders of an analytics
   grant on the workspace or on a scope that owns it; anyone else reads
   only their own and their reports' there, and the answer says so under
   each table by person. A manager is who the catalog relates a person to
   (`people:` in the catalog setting, under Scopes).
 - **The analytics grant** sits beside viewer and author, at
   `analytics-grants`: read it, then write or patch it like any thing.
-  A workspace's grants are its owner's or an org admin's to change; a
+  A workspace's grants are its owner's or a Platform admin's to change; a
   scope's grants cover every workspace the scope owns and are its
   steward's, a steward's above it, or an admin's. A grant names a person
   by email or a team as `team:<slug>`. A scope's `share` says whether
@@ -4278,14 +4278,14 @@ same rows, so a chart and an insight never disagree.
 - `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
   `{ columns, rows }`, each column with its type (`string`, `number`,
   `datetime`) and each row its cells in the columns' order, the newest
-  week first. It counts only workspaces the caller may open: an org
+  week first. It counts only workspaces the caller may open: a Platform
   admin's token reads the estate, anyone else's the workspaces they may
   open, and `zoom` narrows it to a workspace, a scope, or `~`. `weeks` is
   from 1 to 52. The answer stays under 60,000 bytes, what one tool call
   carries: past that it keeps the newest weeks that fit, and
   `X-Vantage-Weeks` says how many it kept of how many were asked.
 - **Wiring a dataset in Orrery.** Make the runner its own automation
-  token at org reader reach: an org admin or an org reader makes a viewer
+  token at org reader reach: a Platform admin or an org reader makes a viewer
   token over the whole estate (`{"kind": "automation", "workspace":
   "estate", "role": "viewer"}`). It writes nothing, and it reads the
   estate only while its maker still does. A token over `*` reads only the
@@ -4389,8 +4389,10 @@ calls each `<plugin>:<name>`, and the plugin says its one source:
 
 The addresses:
 
-- `sprout`: the settings, as YAML. Anyone reads them; an admin writes
-  them. `skills.marketplace` names the forge, the repository, and its
+- `sprout`: the settings, as YAML. Anyone reads them; a Platform admin
+  writes them. `turns` says what one turn may spend: `turn_usd`,
+  `turn_steps`, `background_usd`, and `background_steps`; a turn stops at
+  its cap and says so. `skills.marketplace` names the forge, the repository, and its
   ref, and signs in as the git connector does (`token` or `app`, a secret
   reference). `skills.workspaces` lists the team workspaces that write
   skills; one may not take the name of a marketplace plugin, `estate`,
@@ -4550,7 +4552,7 @@ its person's week; no agent's own work is ever logged as time.
   the keys the time system names them by: `project`, `task`, `code`,
   `project-id`, `service-item`, and `rate`, what an hour of logged time
   costs (`rate: { hour: 120, currency: USD }`), one blended rate that
-  prices an outcome's hours against its budget. An org admin writes it; a
+  prices an outcome's hours against its budget. A System admin writes it; a
   scope's steward changes only that scope's lines.
 - An item's time goes to the first line, for its day, of the nearest
   scope that names lines, up the tree from the item's own scope, then
@@ -4593,7 +4595,7 @@ its person's week; no agent's own work is ever logged as time.
 - **Copy from week.** Read the earlier week and write its entries into
   this one, each to the same weekday; the page's Copy from week does
   that for every line still empty.
-- **Submitting a week** (VAN-3096). An org admin sets where weeks go at
+- **Submitting a week** (VAN-3096). A System admin sets where weeks go at
   `time`: `submit: { on: true, endpoint: https://..., secret: <name> }`.
   Until it is on with an endpoint, nothing is sent. The endpoint is the
   organization's own service, never a vendor's system: it takes the week
@@ -4615,7 +4617,7 @@ its person's week; no agent's own work is ever logged as time.
   its pick, or the submission is refused and names what to fix. An
   endpoint that fails changes nothing: submit again when it is back.
 - A person's hours are numbers about them (VAN-3094): they read whole to
-  the person, their manager, org admins, and org readers, and to an
+  the person, their manager, Platform admins, and org readers, and to an
   analytics grant holder for the entries in the workspaces and under the
   scopes the grant covers (see Analytics). An item's history, the change
   feed, a run's events, and a program's changes leave out time the reader
@@ -4727,8 +4729,8 @@ day is `day/<YYYY-MM-DD>`.
 ### Load and budgets
 
 The hub counts what it spends its time on, once a minute, and what it
-holds, once a night (VAN-3107). An org admin reads both in the Health
-room (`/admin/health`) and at `load`; anyone else is refused.
+holds, once a night (VAN-3107). Every system role reads both in the
+Health room (`/admin/health`) and at `load`; anyone else is refused.
 
 - `vantage_outline load` lists the sections and how much each holds;
   `vantage_read load#jobs` reads one. `load` is the last 24 hours,
@@ -4775,7 +4777,8 @@ room (`/admin/health`) and at `load`; anyone else is refused.
 
 ### Hub settings
 
-`hub/settings` is YAML an admin reads, writes, or patches. It holds the
+`hub/settings` is YAML every system role reads and a System admin or a
+Platform admin writes or patches (VAN-2034). It holds the
 settings the deployment once set, so a change needs no redeploy; the Hub
 settings room in Admin sets the same values:
 
@@ -4786,12 +4789,9 @@ approvals:
 keeping:
   versions: 50          # versions each document keeps, the newest; a workspace may keep its own count
   purge_grace_days: 30  # days a deleted workspace waits before the purge; it may be restored until then
-sprout:
-  turn_usd: 2           # what one Sprout turn may cost, in US dollars
-  turn_steps: 40
-  background_usd: 20    # the most a turn sent to the background may cost
-  background_steps: 400
 ```
+
+What one Sprout turn may spend is Sprout's, under `turns` at `sprout`.
 
 Every value is in place in a write. A value the same as the deployment's
 follows the deployment; the answer names the ones that do. A change is
@@ -5024,7 +5024,7 @@ carries its parts' together. Its card's `money` line says the budget,
 what was spent and of what, and, at the last 28 days' pace, what it will
 have spent by its forecast's 85% day, and whether that passes the budget.
 Money shows only to people who may read numbers about people in its
-workspace (VAN-3094): an org admin or reader, or a holder of an
+workspace (VAN-3094): a Platform admin or reader, or a holder of an
 analytics grant there. One of them who writes its workspace sets the
 line; everyone else reads no money and sets none.
 
@@ -5144,7 +5144,7 @@ it.
 ### Jobs
 
 A job is an agent template a runtime such as Graft runs on its own, for a
-workspace or for its people (VAN-3106). An org admin installs a template
+workspace or for its people (VAN-3106). A System admin installs a template
 whose `agent_template` entry says it runs as a workspace job or a
 personal job into one workspace, on request, or into every workspace of
 a kind; nothing is installed by default. The install is the consent.
@@ -5170,7 +5170,7 @@ Read them as text:
   it then covers each person who belongs to the workspace. It reads in
   `installs` with mode `live`, and shows on the space's Jobs page as
   Sprout's tools. One that names a person's own things (mail, calendar,
-  files) is never installed: an org admin turns it on for the whole
+  files) is never installed: a System admin turns it on for the whole
   organization at Admin, Sprout's tools (`/admin/tools`), or with `PUT
   /api/v1/switches/<template>` and `{on, version}`, naming the version
   `GET /api/v1/switches` offers. A newer version serves nobody until it
@@ -5370,7 +5370,7 @@ for it (VAN-6006):
   read in the Showcases list and removed on its item, so a run that made
   only that shows nowhere on the Desk.
 - **A workspace job delivers to the workspace's admins** (its owner and
-  the org admins), not to one person: its delivery shows in Delivered on
+  the Platform admins), not to one person: its delivery shows in Delivered on
   each admin's Desk, named with the job and the workspace ("triage in
   Shop floor made 2 notes"), and any of them may undo the run, in their
   own name. Other members never see it on their Desk. A personal job's
@@ -7025,7 +7025,7 @@ or more than eight open and none finished.
 
 - The person reads it on the Desk and in `@me`.
 - In analytics, `#load` (see Analytics), it opens to the person, their
-  manager, org admins, org readers, and holders of an analytics grant,
+  manager, Platform admins, org readers, and holders of an analytics grant,
   only over the workspaces they may open (VAN-3094). Nothing is raised to
   anyone.
 - The catalog carries it as `vantage_person`, one per person who owns
@@ -7543,7 +7543,7 @@ to that link.
   mapping file the import uses (a `vantage_work_import` dry run writes a
   starter) and turn the mirror on:
   `vantage_workspaces {"action": "mirror", "slug": "shop-jira", "connector": "jira", "kind": "SHOP", "mapping": "<the YAML>", "sister": "shop"}`.
-  Only the workspace's owner or an org admin may.
+  Only the workspace's owner or a Platform admin may.
 - **Labels behind the lock.** The lock keeps everyone from adding labels
   to the mirror's kinds, so turning the mirror on declares them: each
   label the mapping fills that a kind it places tickets into lacks is
@@ -7584,7 +7584,7 @@ to that link.
   run that reads them all pays it. The same works on a cut-over copy
   armed again.
 - **Its connector behind the lock.** The lock stops authors changing the
-  mirror's connector too. Its owner or an org admin still switches it on
+  mirror's connector too. Its owner or a Platform admin still switches it on
   or off, sets its schedule, and runs it now:
   `vantage_connector_save {"workspace": "shop-jira", "connector": "jira", "enabled": true, "every": 60}`,
   then `vantage_connector_run`. A change to its kind, client, settings, or
@@ -7664,7 +7664,7 @@ to that link.
   `group:<name>`, its name exactly as the groups claim carries it
   (`{"who": "group:Shop Engineering", "role": "viewer"}`): its team is
   found, or made when nobody in it has signed in yet, and each person's
-  first sign-in with the group joins that same team. Only an org admin
+  first sign-in with the group joins that same team. Only a Platform admin
   makes a group's team. Each person, team, or group
   named gets exactly that role, up or down, and the grant is set by hand:
   the scope tree's sync never changes it again. `replace: true` sets
@@ -7696,15 +7696,15 @@ to that link.
   archived Jira project answers no search, so the reader then reads it
   issue by issue by key; it never restores or changes the project. Files
   up to 2 GB come across, Jira's own ceiling. A copy archived before its
-  connector ever ran is restored by an org admin, armed again with
+  connector ever ran is restored by a Platform admin, armed again with
   `"once": "archive"`, its connector switched on, and run: it archives
   itself again when done.
 
 ### A workspace's owner
 
-A team workspace's owner and org admins set its rules: its delete rule,
+A team workspace's owner and Platform admins set its rules: its delete rule,
 journal, level, scope, mirror, read-only switch, and archive. The owner or
-an org admin hands it to someone else:
+a Platform admin hands it to someone else:
 `vantage_workspaces {"action": "owner", "slug": "shop", "owner": "ada@example.com"}`.
 The new owner must have signed in here and not be disabled; an address
 nobody holds yet is refused, so invite them as a member first and hand it
@@ -7714,18 +7714,44 @@ over. The change shows in the workspace's activity.
 
 ### Archived workspaces
 
-A team workspace's owner or an org admin archives it (VAN-3077):
+A team workspace's owner or a Platform admin archives it (VAN-3077):
 `vantage_workspaces {"action": "archive", "slug": "old-shop"}`. It is
 kept whole and read-only, and it is out of every list, search, query,
 roadmap, queue, notice, and answer, for everyone, admins and its owner
-too: a read of anything in it answers as if it did not exist. Only an org
-admin restores it, from the admin console, exactly as it was. Never look
+too: a read of anything in it answers as if it did not exist. Only a
+System admin or a Platform admin restores it, from the Control room,
+exactly as it was. Never look
 for a way around a missing archived workspace; ask a person to have it
 restored. A live mirror is cut over before it is archived.
 
+### System roles
+
+The hub has two planes (VAN-2034). The content plane is what workspaces
+hold: an Org reader reads all of it, below. The control plane is the
+Control room at `hub`, where a person holds at most one system role, each
+holding everything the one before it holds:
+
+| Role | Reads | Changes |
+|---|---|---|
+| System reader | every room of the Control room | nothing |
+| System admin | every room | every room but Sprout and Keys, which it reads |
+| Platform admin | every room | every room, and every workspace's content |
+
+A room a role only reads opens read-only and says who changes it. Only a
+Platform admin overrides content: author in every workspace, ruling for
+an owner, View as, restricted reads, Sprout's settings, and keys. A role
+on one plane gives nothing on the other: a System admin opens no
+workspace it was not granted. A System admin grants System reader and
+nothing else, and never changes a System admin or a Platform admin; a
+Platform admin grants every role, and Org reader. Set one with
+`PATCH /api/v1/admin/users/<user>` and `{"system": "reader"}`, `"admin"`,
+`"platform"`, or `null`. A System admin who disables a person leaves
+their personal workspace with them; the Control room asks a Platform
+admin to take it, from the person's page.
+
 ### Org readers
 
-An org admin's and an org reader's wider reach opens a place a read
+A Platform admin's and an org reader's wider reach opens a place a read
 names: a space, a scope, a kind, or an item by key (VAN-3132). A read
 that names none (a query across the hub, the Map, the Desk, the Floor)
 holds their own work, as anyone's: their own spaces, their teams', the
@@ -7737,13 +7763,13 @@ nothing there. What their own grants give them stays as it was: their
 own workspace is still theirs to write. Everywhere else they read, and
 every write they try is refused. Their tokens carry the role, and a
 token never reaches past the person who made it, so a reader's token is
-a viewer wherever only the role lets it in. An org admin grants the role
+a viewer wherever only the role lets it in. A Platform admin grants the role
 and takes it away, on the person's admin page or with
 `PATCH /api/v1/admin/users/<user>` and `{"reader": true}`. A reader's
 library stays what they own or were shared; the estate is a zoom
 (`runs/estate`), not their Spaces panel.
 
-An org admin can check what a person sees by viewing the hub as them in
+A Platform admin can check what a person sees by viewing the hub as them in
 the browser (VAN-2019). It is for a person at the hub's pages only: a
 token or an agent never views as anyone, so to learn what a person
 reaches, read `governance` or ask an admin.

@@ -1,8 +1,8 @@
 /**
  * A run asked for by hand (VAN-3112): the one fire that waits for no
  * schedule and checks for no work. A personal job's person asks for
- * their own run, or an org admin for a person it serves; a workspace
- * job's owner or an org admin asks for the workspace's. It is a fire like
+ * their own run, or a Platform admin for a person it serves; a workspace
+ * job's owner or a Platform admin asks for the workspace's. It is a fire like
  * any other: the job must be on, a budget still holds it back, the fire
  * is kept with who asked, and the run is held to the same fence.
  */
@@ -15,6 +15,7 @@ import { fireInstall, type Fired } from './fire.ts';
 import type { Install } from './install.ts';
 import { userByAddress } from './install-write.ts';
 import { visibleInstall } from './view.ts';
+import { can } from '../roles.ts';
 
 export interface RunNow {
   /** The person a personal job runs for, by address; the caller when left out. */
@@ -40,12 +41,12 @@ export async function runNow(ctx: AppContext, p: Principal, id: string, input: R
   if (i.mode === 'live') throw badRequest(`${i.template} is a live template: Sprout calls its tools for a person who is there, and it has no run to start`);
   if (i.mode === 'personal') {
     person = input.person ? await userByAddress(ctx, p.orgId, input.person) : p.userId;
-    if (person !== p.userId && !p.admin) throw forbidden('only the person a personal job serves runs it for themselves, or an org admin');
-    if (!i.people.some((x) => x.user === person)) throw forbidden(`${i.template} in this workspace does not name ${input.person ?? 'you'}; an org admin names whom it serves`);
+    if (person !== p.userId && !can(p, 'jobs', 'act')) throw forbidden('only the person a personal job serves runs it for themselves, or whoever acts in the Jobs room');
+    if (!i.people.some((x) => x.user === person)) throw forbidden(`${i.template} in this workspace does not name ${input.person ?? 'you'}; a Platform admin names whom it serves`);
   } else {
     if (input.person) throw badRequest('a workspace job runs for the whole workspace; it takes no person');
     const ws = (await ctx.db.query<WorkspaceRow>('select * from workspaces where id = $1', [i.workspaceId]))[0]!;
-    if (!isWorkspaceOwner(p, ws)) throw forbidden(`only ${ws.slug}'s owner or an org admin runs its workspace jobs`);
+    if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room runs its workspace jobs`);
   }
   const ask = input.ask?.trim();
   const item = input.item ? await itemFor(ctx, p, i, input.item) : undefined;
