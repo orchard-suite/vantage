@@ -60,8 +60,8 @@ export interface ProductAnswer {
   readonly said: GateSaid;
 }
 
-/** Why a source has nothing to say for a person: they have not signed in for their tools yet, the organization has not switched them on, or the product did not answer. */
-export type SourceGap = 'sign-in' | 'off' | 'failed';
+/** Why a source has nothing to say for a person: they have not signed in for their tools yet, the organization has not switched them on, none of the tools switched on reads the source's product, or the product did not answer. */
+export type SourceGap = 'sign-in' | 'off' | 'unreached' | 'failed';
 
 /** What the hub hands a source: the person's reads at a product, by its host; none when no tool of theirs reads there. */
 export interface SourceTools {

@@ -4699,8 +4699,8 @@ from the time system is the plan the timesheet shows beside it.
 `day` is the person's day as Today's "Your day" draws it (VAN-5052), read
 live as the person who asks (VAN-3157). Mail, meetings, calls, and
 transcripts come from their own Microsoft 365 through their tools at the
-gate, once an admin switches on the mail template and the person signs in
-for it; the items they closed come from the hub. Nothing of it is kept: a
+gate, once an admin switches on a personal template whose tools read
+Microsoft 365 and the person signs in for it; the items they closed come from the hub. Nothing of it is kept: a
 read within 30 seconds answers the same, then it is read again. Another
 day is `day/<YYYY-MM-DD>`.
 

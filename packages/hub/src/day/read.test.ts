@@ -18,7 +18,7 @@ const TOOLS = [
 const SUBJECT = 'Ember launch notes';
 
 /** A gate where each read reaches its own paths, as a runbook's mail template does, and refuses the rest before any call. */
-async function world(grant = true) {
+async function world(grant = true, tools: readonly object[] = TOOLS) {
   const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
   s.net.templates.push(template);
   const called: { tool: string; path: string }[] = [];
@@ -32,7 +32,7 @@ async function world(grant = true) {
   s.net.also = (c) => {
     if (c.url === LIVE && c.method === 'POST') {
       const { session } = JSON.parse(c.body ?? '{}') as { session: string };
-      return Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-31T00:00:00Z', grant, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, { status: 201 });
+      return Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-31T00:00:00Z', grant, tools, skipped: [], all_risks: false, hub_waits: [] }, { status: 201 });
     }
     const end = /\/v1\/live\/([^/]+)$/.exec(c.url);
     if (end && c.method === 'DELETE') return (ended.push(end[1]!), Response.json({ ended: true }));
@@ -100,6 +100,14 @@ describe("a person's day", () => {
     const day = await readDay(t.ctx, ada.principal);
     expect(day.gaps).toEqual([{ source: 'microsoft', gap: 'off' }]);
     expect(day.activity).toEqual([]);
+    await t.ctx.db.close();
+  });
+
+  test('tools that are on but none at Microsoft 365 say so, never an empty day', async () => {
+    const { t, ada, called } = await world(true, [{ id: 'mail.read', tier: 'person' }, { id: 'ledger.balance', tier: 'machine' }]);
+    const day = await readDay(t.ctx, ada.principal);
+    expect(day.gaps).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
+    expect(called).toEqual([]);
     await t.ctx.db.close();
   });
 });
