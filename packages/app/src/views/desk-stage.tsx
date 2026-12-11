@@ -93,7 +93,8 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   const said = (text: string, a?: Act): Said => ({ text, ...(a?.outcome?.href ? { href: a.outcome.href } : {}), key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) });
   // A verdict is pressable unless the item lacks what only its page gives; the words and values it needs, its form asks for.
   const can = (a: Act): boolean => !(a.needs?.elsewhere.length ?? 0);
-  const asks = (a: Act): boolean => Boolean(a.needs?.inputs.length) || Boolean(a.needsNote);
+  // A note already written, such as the one an agent's pick fills in (VAN-3158), asks nothing more: one press.
+  const asks = (a: Act): boolean => Boolean(a.needs?.inputs.length) || (Boolean(a.needsNote) && !noted);
 
   const run = (a: Act): void => {
     const words = noteRef.current?.value.trim() ?? '';

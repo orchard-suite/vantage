@@ -8,7 +8,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { leadOf } from '../decisions/lead.ts';
-import { STATUS_LABEL, type Decision, type DecisionStatus, type Registry } from '../decisions/types.ts';
+import { STATUS_LABEL, type Decision, type DecisionStatus, type Registry, type RulingSuggestion } from '../decisions/types.ts';
 import { calendarDay } from '../day.ts';
 import { nameOf } from './people.ts';
 import { plural } from './library.ts';
@@ -121,6 +121,8 @@ export interface RecordRow {
   readonly day: string;
   readonly who?: Approver;
   readonly rule: boolean;
+  /** The ruling someone suggested for the reader to press, when the row is theirs to rule (VAN-3158). */
+  readonly suggested?: RulingSuggestion;
 }
 
 /** A choice in the bar: a link, and whether it is the one in force. */
@@ -186,6 +188,7 @@ function row(m: RecordsModel, d: Decision, waits: boolean): RecordRow {
     day: calendarDay(on),
     ...(who ? { who } : {}),
     rule: waits,
+    ...(waits && d.waitsOn?.suggested ? { suggested: d.waitsOn.suggested } : {}),
   };
 }
 

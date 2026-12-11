@@ -7,6 +7,7 @@
 import { useState, type FormEvent } from 'react';
 import type { CommentLine, CommentsView } from '../../../hub/src/web/record-page.ts';
 import type { Approver } from '../../../hub/src/web/records-page.ts';
+import type { RulingSuggestion } from '../../../hub/src/decisions/types.ts';
 import { useWrite } from '../lib/write.ts';
 import { Icon } from './icon.tsx';
 import { PersonFace } from './marks.tsx';
@@ -14,26 +15,36 @@ import { Time } from './time.tsx';
 
 const ruleUrl = (ref: string): string => `/api/v1/decisions/${encodeURIComponent(ref)}/rule`;
 
-/** Accept, and Decline with a note. Each sends once until it fails, then the page reads again. An admin rules for the owner (VAN-3073). */
-export function Ruling({ refKey, forOwner = false }: { readonly refKey: string; readonly forOwner?: boolean }) {
+/**
+ * Accept, and Decline with a note. Each sends once until it fails, then the page reads again. An admin rules for the owner (VAN-3073).
+ * A suggested ruling leads: its act is the primary one, and a suggested decline opens with its note filled in (VAN-3158).
+ */
+export function Ruling({ refKey, forOwner = false, suggested }: { readonly refKey: string; readonly forOwner?: boolean; readonly suggested?: RulingSuggestion | undefined }) {
   const w = useWrite();
-  const [note, setNote] = useState('');
+  const declines = suggested?.ruling === 'decline';
+  const [note, setNote] = useState(declines ? suggested.note : '');
   const owner = forOwner ? { forOwner: true } : {};
   const decline = (e: FormEvent): void => {
     e.preventDefault();
     void w.run('POST', ruleUrl(refKey), { decline: note, ...owner });
   };
+  const accept = (): void => void w.run('POST', ruleUrl(refKey), { accept: true, ...(suggested?.ruling === 'accept' ? { note: suggested.note } : {}), ...owner });
   return (
     <>
-      <button className="btn sm primary" type="button" disabled={w.busy} onClick={() => void w.run('POST', ruleUrl(refKey), { accept: true, ...owner })}>
+      {suggested ? (
+        <p className="dec-suggested">
+          <b>{suggested.by}</b> picks {declines ? 'Decline' : 'Accept'}: {suggested.note}
+        </p>
+      ) : null}
+      <button className={`btn sm${declines ? '' : ' primary'}`} type="button" disabled={w.busy} onClick={accept}>
         <Icon name="check" size={14} />
         Accept
       </button>
-      <details className="dec-decline" onToggle={(e) => e.currentTarget.open && e.currentTarget.querySelector('input')?.focus()}>
+      <details className="dec-decline" open={declines} onToggle={(e) => e.currentTarget.open && e.currentTarget.querySelector('input')?.focus()}>
         <summary className="btn sm">Decline</summary>
         <form className="dec-ruling" onSubmit={decline}>
-          <input className="field" name="note" maxLength={500} placeholder="Why it is declined" aria-label={`Why ${refKey} is declined`} required value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="btn sm" disabled={w.busy}>
+          <input className="field" name="note" maxLength={4000} placeholder="Why it is declined" aria-label={`Why ${refKey} is declined`} required value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className={`btn sm${declines ? ' primary' : ''}`} disabled={w.busy}>
             Decline it
           </button>
         </form>

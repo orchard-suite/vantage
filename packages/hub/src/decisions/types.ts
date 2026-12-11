@@ -316,6 +316,16 @@ export interface WaitsOn {
   readonly escalated: boolean;
   /** The layer whose policy names its rulers; null for the default chain (VAN-3073). */
   readonly policy: string | null;
+  /** The ruling someone suggested for its rulers, while it still stands (VAN-3158). */
+  readonly suggested?: RulingSuggestion;
+}
+
+/** A suggested ruling that stands on a waiting record (VAN-3158): what it picks, the note with why, who suggested it, and when (ISO). */
+export interface RulingSuggestion {
+  readonly ruling: 'accept' | 'decline';
+  readonly note: string;
+  readonly by: string;
+  readonly at: string;
 }
 
 /** A pending promotion as a reader sees it: where it goes, who must approve it, who asked, and when. */

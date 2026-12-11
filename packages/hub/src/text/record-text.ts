@@ -97,7 +97,7 @@ export function recordText(d: Decision, url?: string): string {
     // A change its writer may not make alone, waiting on the record's rulers (VAN-3087); a write ignores it.
     ...(d.revision ? { revision: { proposed_by: d.revision.by ?? 'a person no longer on the hub', ...(d.revision.via ? { via: d.revision.via } : {}), at: d.revision.at, why: d.revision.why, changes: [...d.revision.fields], ...(d.revision.stale ? { stale: true } : {}), diff: [...d.revision.diff] } } : {}),
     // Worked out by the hub from the record's ruling policy (VAN-2016); a write ignores it.
-    ...(d.waitsOn ? { waits_on: { rulers: [...d.waitsOn.rulers], needs: d.waitsOn.needs, ...(d.waitsOn.approvals.length ? { approved_by: d.waitsOn.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by)) } : {}), ...(d.waitsOn.escalated ? { escalated: true } : {}) } } : {}),
+    ...(d.waitsOn ? { waits_on: { rulers: [...d.waitsOn.rulers], needs: d.waitsOn.needs, ...(d.waitsOn.approvals.length ? { approved_by: d.waitsOn.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by)) } : {}), ...(d.waitsOn.escalated ? { escalated: true } : {}), ...(d.waitsOn.suggested ? { suggested: { ruling: d.waitsOn.suggested.ruling, by: d.waitsOn.suggested.by, at: d.waitsOn.suggested.at, note: d.waitsOn.suggested.note } } : {}) } } : {}),
     // Kept by the hub from the write or ruling that made it accepted; a write ignores it.
     ...(d.accepted ? { accepted: { by: d.accepted.by ?? 'a person no longer on the hub', ...(d.accepted.via ? { via: d.accepted.via } : {}), at: d.accepted.at } } : {}),
     ...(d.position ? { position: positionHeader(d.position) } : {}),

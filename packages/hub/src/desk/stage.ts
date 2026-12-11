@@ -12,7 +12,7 @@ import type { Approval } from '../catalog/ask.ts';
 import { START_IT, type Mine } from '../tracking/mine.ts';
 import type { MentionItem } from '../mentions.ts';
 import type { RunRecord } from '../tracking/state.ts';
-import type { Position } from '../decisions/types.ts';
+import type { Position, RulingSuggestion } from '../decisions/types.ts';
 import type { ConflictView } from '../web/conflict-page.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
@@ -362,6 +362,14 @@ function approvalActs(a: Approval): Act[] {
   return out;
 }
 
+/** A record's two rulings; where a suggested ruling stands, its act leads with the note it wrote filled in (VAN-3158). */
+function rulingActs(api: string, g: RulingSuggestion | undefined): Act[] {
+  const pick = (r: 'accept' | 'decline'): Pick<Act, 'needs' | 'primary'> => (g?.ruling === r ? { primary: true, needs: { inputs: [], note: r === 'decline', elsewhere: [], suggestion: { by: g.by, note: g.note } } } : {});
+  const accept: Act = { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', result: 'it binds from now on', ...(g ? pick('accept') : { primary: true }) };
+  const decline: Act = { label: 'Decline with a note', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'back to its writer', ...(g ? pick('decline') : {}) };
+  return g?.ruling === 'decline' ? [decline, accept] : [accept, decline];
+}
+
 async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[]): Promise<BareStage> {
   switch (row.form) {
     case 'record': {
@@ -369,7 +377,7 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const parts = splitDecision(d.decision);
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
       const changes = [...(d.amends.length ? [`It amends ${d.amends.map((a) => a.ref).join(', ')}.`] : []), ...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
-      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, links: await linksFor(ctx, p, keysOf(d.decision)), position: d.position ?? null, changes, acts: [{ label: 'Accept', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: 'it binds from now on' }, { label: 'Decline with a note', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'back to its writer' }] };
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, links: await linksFor(ctx, p, keysOf(d.decision)), position: d.position ?? null, changes, acts: rulingActs(api, d.waitsOn?.suggested) };
     }
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));

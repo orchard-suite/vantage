@@ -38,6 +38,7 @@ import { guardFor, refusalText, text } from './run.ts';
 import { keysIn, parseDecisionRef } from '@vantage/model';
 import { registryByPrefix } from '../decisions/repo.ts';
 import { ruleDecision } from '../decisions/rule.ts';
+import { rulingOf, suggestRuling } from '../decisions/suggest.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { linkKeys, linksFor, noteOf } from '../text/links.ts';
 import { commentLink, postComment, recordMentionScope } from '../mentions.ts';
@@ -98,9 +99,10 @@ interface Action {
 
 /**
  * What vantage_item does with a decision record as its item (VAN-3069,
- * VAN-3022): accept or decline what waits on it, or a note alone, which
- * lands as a comment on the record. Any other act is an item's and is
- * refused with what a record takes; undefined when the item is no record.
+ * VAN-3022, VAN-3158): accept or decline what waits on it, suggest a
+ * ruling for its rulers, or a note alone, which lands as a comment on it.
+ * Any other act is an item's and is refused with what a record takes;
+ * undefined when the item is no record.
  */
 async function onRecord(ctx: AppContext, p: Principal, item: string, verb: string | undefined, a: Action): Promise<WriteAnswer | undefined> {
   const ref = parseDecisionRef(item);
@@ -111,7 +113,13 @@ async function onRecord(ctx: AppContext, p: Principal, item: string, verb: strin
     const { comment } = await postComment(ctx, { orgId: p.orgId, userId: p.userId, who: p.token ? `${p.userId} via token ${p.token.id}` : p.userId, surface: 'mcp', agent: p.agent?.id }, scope, { text: a.note });
     return { status: 'done', line: `${scope.record.ref} has your note as comment ${comment.id} ${commentLink(ctx.config.PUBLIC_URL, scope, comment)}`, key: '' };
   }
-  if (verb !== 'accept' && !decline) throw badRequest(`${item} is a decision record, not an item: vantage_item takes accept: true, move declined with a note, or a note alone, which lands as a comment on it; change its text with vantage_patch`);
+  if (verb === 'suggest') {
+    const g = a.suggest!;
+    const other = Object.keys(g.values ?? {}).filter((k) => k !== 'note');
+    if (other.length || g.duplicate !== undefined || g.unsure !== undefined) throw badRequest(`a suggested ruling of ${item} is move (accept or declined) and values.note, the analysis and the pick; it takes no ${[...other, ...(g.duplicate !== undefined ? ['duplicate'] : []), ...(g.unsure !== undefined ? ['unsure'] : [])].join(', ')}`);
+    return { status: 'done', line: await suggestRuling(ctx, p, item, { ruling: rulingOf(g.move), note: g.values?.['note'] ?? '' }), key: '' };
+  }
+  if (verb !== 'accept' && !decline) throw badRequest(`${item} is a decision record, not an item: vantage_item takes accept: true, move declined with a note, suggest (accept or declined, with values.note) for its rulers, or a note alone, which lands as a comment on it; change its text with vantage_patch`);
   if (verb === 'accept' && a.accept !== true) throw badRequest(`${item} is a decision record: accept: true accepts what waits on it whole`);
   if (decline && !a.note) throw badRequest(`a decline of ${item} says why: note`);
   const d = await ruleDecision(ctx, p, item, decline ? { decline: a.note! } : { accept: true, ...(a.note ? { note: a.note } : {}) });

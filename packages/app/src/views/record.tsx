@@ -349,7 +349,7 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
             </p>
             {r.diff ? <Diff lines={r.diff} /> : null}
             <div className="cs-btns">
-              <Ruling refKey={m.ref} forOwner={r.forOwner} />
+              <Ruling refKey={m.ref} forOwner={r.forOwner} suggested={r.suggested} />
               <CommentLink />
             </div>
           </div>

@@ -24,6 +24,7 @@ import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByR
 import { resolveRecords } from '../identity/records.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
 import { contentText, diffText } from './revision-text.ts';
+import { suggestionsOf } from './suggest.ts';
 import type { Db } from '../db/db.ts';
 
 export interface Reach {
@@ -296,9 +297,11 @@ async function waitsOnOf(db: Db, orgId: string, rows: readonly PlacedRow[]): Pro
   const approvals = await approvalsFor(db, rows.map((r) => r.id));
   const ids = [...new Set([...authority.values()].flatMap((a) => a.rulers))];
   const labels = new Map(ids.length ? (await db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[])', [ids])).map((u) => [u.id, u.label]) : []);
+  const suggested = await suggestionsOf(db, rows);
   for (const r of rows) {
     const a = authority.get(r.id)!;
-    out.set(r.id, { rulers: a.rulers.map((id) => labels.get(id) ?? id).sort(), needs: a.needs, approvals: approvals.get(r.id) ?? [], escalated: a.escalated, policy: a.policy?.from.rulers ?? null });
+    const g = suggested.get(r.id);
+    out.set(r.id, { rulers: a.rulers.map((id) => labels.get(id) ?? id).sort(), needs: a.needs, approvals: approvals.get(r.id) ?? [], escalated: a.escalated, policy: a.policy?.from.rulers ?? null, ...(g ? { suggested: g } : {}) });
   }
   return out;
 }

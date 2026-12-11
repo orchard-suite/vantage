@@ -100,7 +100,7 @@ const action = {
     .optional()
     .describe("A step only a person can do (VAN-3139): files it as their task under the item, which waits on it, in one act. They mark it done, with a note if they like, and the item is freed. A question asks for words; a task asks for an act"),
   delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, the name of an agent template the item offers (<KEY>#templates) for that template's agent, false takes it back. Only a delegated item is in the agent queue"),
-  accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true"),
+  accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true; elsewhere it suggests the ruling"),
   undo: z
     .object({
       run: z.string().max(100).describe('The run whose changes to take back, as runs/<run> names it'),
@@ -233,7 +233,7 @@ const action = {
     })
     .strict()
     .optional()
-    .describe("Propose the values a move needs, each with why, for a person to accept in one press (guide#the-triage-job). It changes nothing on the item, so any policy allows it; it stands until the item moves"),
+    .describe("Propose the values a move needs, each with why, for a person to accept in one press (guide#the-triage-job). It changes nothing on the item, so any policy allows it; it stands until the item moves. On a decision record that waits, move is accept or declined and values.note the analysis and the pick: its rulers see it filled in, until the record is ruled or revised (guide#suggesting-a-ruling)"),
   align: z
     .object({
       verdict: z.enum(['fits', 'against']).describe('fits: nothing its program wrote down stands against it. against: it goes against a line, or is not the program\'s to solve'),

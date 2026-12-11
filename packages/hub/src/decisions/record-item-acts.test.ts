@@ -15,12 +15,12 @@ describe('a decision record as the item', () => {
     expect(JSON.stringify(said.body)).toContain('Ready to decline: the store it names is gone.');
   });
 
-  test('a suggestion is refused with what a record takes, not as a missing item', async () => {
+  test("an item's act is refused with what a record takes, not as a missing item", async () => {
     const s = await seeded();
     const d = await s.create({ status: 'proposed' });
-    const refused = await runAction(s.t.ctx, s.me.principal, { item: d.ref, suggest: { move: 'declined' } }).catch((e: unknown) => e);
+    const refused = await runAction(s.t.ctx, s.me.principal, { item: d.ref, watch: true }).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(HttpError);
     expect((refused as HttpError).status).toBe(400);
-    expect((refused as HttpError).message).toContain(`${d.ref} is a decision record, not an item: vantage_item takes accept: true, move declined with a note, or a note alone`);
+    expect((refused as HttpError).message).toContain(`${d.ref} is a decision record, not an item: vantage_item takes accept: true, move declined with a note, suggest`);
   });
 });

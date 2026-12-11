@@ -65,7 +65,7 @@ function Row({ r, hidden }: { readonly r: RecordRow; readonly hidden: boolean })
       </div>
       {r.rule && !hidden ? (
         <div className="work-actions dec-rule dec-row-rule" aria-label={`Rule on ${r.ref}`}>
-          <Ruling refKey={r.ref} />
+          <Ruling refKey={r.ref} suggested={r.suggested} />
         </div>
       ) : null}
     </>

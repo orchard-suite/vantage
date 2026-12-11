@@ -12,7 +12,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import type { Backlinks } from '../decisions/backlinks.ts';
 import type { RecordItem } from '../decisions/items.ts';
 import { recordUrl } from '../decisions/read.ts';
-import { STATUS_LABEL, type Decision, type DecisionStatus, type DecisionStub } from '../decisions/types.ts';
+import { STATUS_LABEL, type Decision, type DecisionStatus, type DecisionStub, type RulingSuggestion } from '../decisions/types.ts';
 import { calendarDay, shortDay } from '../day.ts';
 import { plainText, splitDecision } from '../decisions/lead.ts';
 import { named } from './marks.ts';
@@ -65,6 +65,8 @@ export interface RecordRuling {
   /** An admin rules for the record's owner (VAN-3073). */
   readonly forOwner: boolean;
   readonly diff?: readonly DiffLine[];
+  /** The ruling someone suggested, which the bar leads with and fills in (VAN-3158). */
+  readonly suggested?: RulingSuggestion;
 }
 
 export interface RecordView {
@@ -155,6 +157,11 @@ function banner(d: Decision, ruling: RulingAs): RecordBanner | undefined {
 }
 
 function rulingOf(d: Decision, ruling: RulingAs): RecordRuling | undefined {
+  const r = bareRuling(d, ruling);
+  return r && d.waitsOn?.suggested ? { ...r, suggested: d.waitsOn.suggested } : r;
+}
+
+function bareRuling(d: Decision, ruling: RulingAs): RecordRuling | undefined {
   if (!ruling) return undefined;
   if (d.status === 'accepted' && d.revision) return { bold: 'You decide this revision.', what: `${revisionSaid(d)} Accept to apply it. Decline to keep the record as it is.${ruling === 'admin' ? ' As an admin, you decide for them. The history will show an admin did.' : ''}`, forOwner: ruling === 'admin', diff: diffOf(d) };
   if (ruling === 'admin') return { what: `Waiting for ${d.promotion?.owner ?? (d.waitsOn?.rulers.length ? d.waitsOn.rulers.join(', ') : (d.owner ?? 'its decision makers'))}. As an admin, you can ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them. The history will show an admin did.`, forOwner: true };

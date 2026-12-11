@@ -2241,9 +2241,9 @@ names the link changes it.
   `vantage_item` and the record as the item (`{"item": "SHOP-2001",
   "accept": true}`, or `"move": "declined"` with a `note`); an agent
   only where the ruling policy says `agents: true`. An agent that may
-  not rule leaves its analysis and its pick as a note alone on the
-  record, which lands as a comment on its page; `vantage_item` refuses
-  any other item act on a record. Accepting applies it
+  not rule suggests the ruling instead (see Suggesting a ruling, below).
+  A note alone on the record lands as a comment on its page;
+  `vantage_item` refuses any other item act on a record. Accepting applies it
   in place as a new revision of the same record: Last updated moves and
   `accepted:` names the ruler who accepted it. A stale revision is
   refused; its proposer writes it again. A decline leaves the record as
@@ -2330,6 +2330,30 @@ names the link changes it.
   name: `{ name: "people: true", use: "who: [people]" }`. The hub then
   finds the name, word for word, in older accepted records that still
   use it and do not name the retiring record.
+
+### Suggesting a ruling
+
+An agent that may not rule a record still reads it and reaches a pick.
+It puts that pick on the record for its rulers (VAN-3158):
+
+```json
+{"actions": [{"item": "SHOP-2001", "suggest": {"move": "declined", "values": {"note": "The store it names closed. SHOP-2004 covers the rest."}}}]}
+```
+
+- `move` is `accept` or `declined`; `values.note` is the analysis and
+  the pick, at most 4000 characters. Over REST: `POST
+  /api/v1/decisions/<ref>/suggest` with `ruling` (accept or decline) and
+  `note`.
+- Anyone who may author the record's workspace may suggest. It changes
+  nothing on the record, so any ruling policy allows it.
+- It works only while the record waits on a ruling: a proposal, a
+  revision, or a move. A new revision drops it, a ruling ends it, and a
+  newer suggestion replaces it.
+- The ruler's Desk card leads with the picked act, its note filled in,
+  and one press sends it. The record's page and its list row do the
+  same. Its text shows it under `waits_on:` as `suggested:`.
+- Tell your person what you suggested, each record as its link. Never
+  ask them to rule in chat what the card already holds.
 
 ### Conflicts between records
 

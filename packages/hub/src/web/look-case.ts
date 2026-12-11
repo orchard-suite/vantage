@@ -54,6 +54,8 @@ export const CASE_CSS = `
 .cs-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .cs-btns .dec-decline>form{display:flex;gap:6px;margin-top:6px}
 .cs-btns .work-error{flex-basis:100%;margin:0}
+.cs-btns .dec-suggested,.dec-row-rule .dec-suggested{flex-basis:100%;margin:0;font-size:var(--fs-s);line-height:1.5;overflow-wrap:anywhere}
+.cs-btns .dec-decline>form .field{flex:1 1 auto;min-width:0}
 .tl{display:flex;flex-direction:column;gap:10px}
 .tl-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .tl-head h2{display:flex;align-items:baseline;gap:8px;margin:0;font:var(--w-strong) var(--fs-l) var(--font);color:var(--ink)}

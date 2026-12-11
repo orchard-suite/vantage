@@ -17,8 +17,12 @@ import { moveDecision } from '../decisions/move.ts';
 import { discardDecision } from '../decisions/discard.ts';
 import { StatusSchema } from '../decisions/types.ts';
 import { ruleDecision } from '../decisions/rule.ts';
+import { suggestRuling } from '../decisions/suggest.ts';
 import { settleConflict } from '../conflicts/settle.ts';
 import { parseStaleAct, settleStale } from '../insights/settle.ts';
+
+/** A suggested ruling, as the REST door takes it (VAN-3158). */
+const SuggestBody = z.object({ ruling: z.enum(['accept', 'decline']), note: z.string() });
 
 const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}], retires [{name, use}], changes: none';
 /** The fields a refine changes, sent flat beside minor and message; every one optional. */
@@ -98,6 +102,12 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'post', path: '/decisions/:ref/rule', summary: 'Accept a proposed record or a pending promotion, or decline it with a note, in one act (VAN-3069, VAN-3073). Only a person it waits on rules: its owner, else a decision maker on the hub, else its workspace owner; an admin may rule for them with forOwner: true, and the history says so; an agent never does', tag: 'decisions', params: ['ref'], body: { accept: 'true to accept', note: 'optional with accept: for the history', forOwner: 'optional: true when an admin rules for the person it waits on', decline: 'or: why it is declined' }, auth: 'viewer', responses: { '403': 'an agent, or a person it does not wait on', '409': 'the record is not proposed' } });
   app.post('/decisions/:ref/rule', async (c) => c.json({ decision: await ruleDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()) }));
+  reg.add({ method: 'post', path: '/decisions/:ref/suggest', summary: 'Suggest a ruling for the rulers of a record that waits (VAN-3158): accept or decline, with the analysis and the pick as a note. It changes nothing on the record; its rulers see it filled in until the record is ruled or revised, and a newer suggestion replaces it', tag: 'decisions', params: ['ref'], body: { ruling: 'accept or decline', note: 'the analysis and the pick, at most 4000 characters' }, auth: 'author', responses: { '409': 'the record waits on no ruling' } });
+  app.post('/decisions/:ref/suggest', async (c) => {
+    const b = SuggestBody.safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) throw badRequest('send ruling: accept or decline, and note: the analysis and the pick');
+    return c.json({ line: await suggestRuling(ctx, principal(c), c.req.param('ref'), b.data) });
+  });
   reg.add({ method: 'post', path: '/conflicts/:n/rule', summary: "Settle a conflict between records in one act (VAN-3072): accept its pick, rule it not a conflict with a reason (never raised again), or decline the pick with a note and keep it open. Only a person who rules every one of its records; an agent never does", tag: 'decisions', params: ['n'], body: { accept: 'true to settle it as picked', note: 'optional with accept: for the history', none: 'or: why the records do not clash', decline: 'or: what is wrong with the pick' }, auth: 'viewer', responses: { '403': 'an agent, or a person who does not rule every record', '409': 'it is settled already, or a record changed under the pick' } });
   app.post('/conflicts/:n/rule', async (c) => {
     const p = principal(c);
