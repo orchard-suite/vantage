@@ -182,6 +182,9 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.scope ? `moved it to area ${d.scope}` : 'moved it back to its workspace';
     case 'timed':
       return d.hours ? `logged ${d.hours} h for ${d.day}${d.note ? `: ${line(d.note)}` : ''}` : `took back the time logged for ${d.day}`;
+    case 'checkpoint':
+      // Never the words: only the person and their manager read a checkpoint's fields (VAN-3161).
+      return `${d.sent ? 'sent' : d.draft ? 'drafted' : 'kept'} ${d.checkpoint} for ${d.occurrence}${Object.keys(d.fields).length ? `: ${Object.keys(d.fields).join(', ')}` : ''}`;
     case 'against': {
       const n = Object.keys(d.items).length;
       return `proposed a change to the plan, covering ${n} item${n === 1 ? '' : 's'}`;

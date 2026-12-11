@@ -9,7 +9,7 @@
 import { byId, once } from '../load/loader.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type Document, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
+import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
@@ -56,11 +56,12 @@ export interface KindDef {
   readonly stepRules?: Readonly<Record<string, string>>;
 }
 
-/** What a goal kind may tailor (VAN-3108): its review categories, whether personal goals roll up into it, and its review months. */
+/** What a goal kind may tailor (VAN-3108, VAN-3161): its review categories, whether personal goals roll up into it, and its checkpoints, or the review months read as two of them. */
 export interface GoalKindSettings {
   readonly categories?: readonly string[];
   readonly contributors?: boolean;
   readonly reviews?: { readonly mid?: number; readonly end?: number };
+  readonly checkpoints?: readonly CheckpointBlock[];
 }
 
 export interface KindRow {
@@ -226,7 +227,8 @@ function layGoals(base: GoalKindSettings | undefined, own: NonNullable<Document[
   const mid = own?.reviews?.mid ?? base?.reviews?.mid;
   const end = own?.reviews?.end ?? base?.reviews?.end;
   const reviews = { ...(mid !== undefined ? { mid } : {}), ...(end !== undefined ? { end } : {}) };
-  return { ...(categories ? { categories } : {}), ...(contributors !== undefined ? { contributors } : {}), ...(Object.keys(reviews).length ? { reviews } : {}) };
+  const checkpoints = own?.checkpoints ?? base?.checkpoints;
+  return { ...(categories ? { categories } : {}), ...(contributors !== undefined ? { contributors } : {}), ...(Object.keys(reviews).length ? { reviews } : {}), ...(checkpoints ? { checkpoints } : {}) };
 }
 
 /** What a move keeps from its gate: an approval, people only, an independent review, and proof. */

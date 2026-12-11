@@ -62,6 +62,8 @@ export function blank(d: EventData): EventData {
     }
     case 'run-stepped':
       return { ...d, step: ERASED };
+    case 'checkpoint':
+      return { ...d, fields: Object.fromEntries(Object.keys(d.fields).map((k) => [k, ERASED])) };
     case 'timed': {
       const { note: _note, ...rest } = d;
       return rest;

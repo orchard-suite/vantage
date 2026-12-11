@@ -18,9 +18,11 @@ import { paceText } from '../tracking/goal-pace.ts';
 import { partsWords, pct } from '../tracking/goal-parts.ts';
 import { goalsView, type GoalRow } from '../tracking/goals-view.ts';
 import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
-import { reviewsText } from '../tracking/goal-settings.ts';
+import { checkpointsText } from '../tracking/goal-settings.ts';
 import { actingText, people } from '../tracking/read.ts';
-import { GOALS_PART, listAddress } from './address.ts';
+import { GOALS_PART, PACK_PART, listAddress } from './address.ts';
+import { packOf } from '../tracking/goal-pack.ts';
+import { packText } from './pack-text.ts';
 
 function goalOnly(f: Found, part: string): void {
   if (!isGoal(f.kind.definition)) throw badRequest(`${f.item.key} is not a goal; only a goal has #${part}`);
@@ -60,6 +62,8 @@ export async function measurePart(ctx: AppContext, p: Principal, f: Found, befor
  * progress. `#goals` alone is this year.
  */
 export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: string, part: string): Promise<string> {
+  const pack = PACK_PART.exec(part);
+  if (pack) return packText(await packOf(ctx, p, slug, pack[1]!, pack[2]));
   const asked = GOALS_PART.exec(part)?.[1];
   const v = await goalsView(ctx, p, slug, asked ? Number(asked) : Number(dayOf().slice(0, 4)));
   if (v.person) return personText(v.person, v.workspace, v.years);
@@ -83,12 +87,13 @@ function personText(v: PersonGoals, workspace: string, years: readonly number[])
   const line = (g: PersonGoalRow): string => `  ${g.key}  ${g.state}  ${g.title}  in ${g.workspace}${g.weight !== undefined ? `  weight ${g.weight}` : '  no weight'}  ${goalText(g.goal, true)}`;
   const group = (label: string, rows: readonly PersonGoalRow[]): string[] => [`${label} (${rows.length})${rows.length ? ':' : ': none'}`, ...rows.map(line)];
   return [
-    `${v.readOnly ? `${v.person.name}'s goals` : 'my goals'} for ${v.year}, in every workspace: review weights ${v.weight} of 100${v.weights ? ` (${v.weights})` : ''}; ${reviewsText(v.reviews)}${v.readOnly ? '; you read them as their manager and change nothing' : ''}`,
+    `${v.readOnly ? `${v.person.name}'s goals` : 'my goals'} for ${v.year}, in every workspace: review weights ${v.weight} of 100${v.weights ? ` (${v.weights})` : ''}; ${checkpointsText(v.checkpoints)}${v.readOnly ? '; you read them as their manager and change nothing' : ''}`,
     ...group('Department', v.department),
     ...group('Personal', v.personal),
     ...(v.dropped.length ? group('Dropped', v.dropped) : []),
     ...(v.closed ? [`${v.closed} more you may not open`] : []),
     ...(v.reports.length ? [`your reports: ${v.reports.map((r) => `${r.name} at ${r.workspace}#goals:${v.year}`).join(', ')}`] : []),
+    `each checkpoint's pack, every field ready to copy: ${v.checkpoints.map((c) => `${workspace}#goals.${c.id}`).join(', ')}`,
     `read one: vantage_read <key>. ${years.length ? `Another year: ${years.map((y) => `${workspace}#goals:${y}`).join(', ')}` : ''}`,
   ].join('\n');
 }

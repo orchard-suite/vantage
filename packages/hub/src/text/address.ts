@@ -140,6 +140,8 @@ export const MINE = '@me';
 
 /** A workspace's goals, for this year or a year it names. */
 export const GOALS_PART = /^goals(?::(\d{4}))?$/;
+/** A person's pack for a round of a checkpoint (VAN-3161), at their personal workspace: `#goals.mid-year`, or a round it names, a year or a week's Monday. */
+export const PACK_PART = /^goals\.([a-z][a-z0-9-]*)(?::(\d{4}(?:-\d{2}-\d{2})?))?$/;
 
 /** A page of a workspace's documents (VANW-912): from the nth, counted from 1, in the order its outline lists them. */
 export const DOCUMENTS_PART = /^documents(?::(\d{1,6}))?$/;
@@ -248,7 +250,7 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined && !GOALS_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part)) throw badRequest(`a workspace has three parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, guide#goals), its map (${workspace}#map or ${workspace}#map:everything, guide#the-map), and its documents from the nth (${workspace}#documents:61); for anything else name a document: ${workspace}/<document>#${part}`);
+    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part)) throw badRequest(`a workspace has three parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its map (${workspace}#map or ${workspace}#map:everything, guide#the-map), and its documents from the nth (${workspace}#documents:61); for anything else name a document: ${workspace}/<document>#${part}`);
     return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);

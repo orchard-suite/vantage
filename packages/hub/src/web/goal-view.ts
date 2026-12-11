@@ -8,7 +8,7 @@
 import type { GoalView } from '../tracking/goal.ts';
 import type { GoalRow, GoalsView } from '../tracking/goals-view.ts';
 import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
-import { reviewsText } from '../tracking/goal-settings.ts';
+import { checkpointsText } from '../tracking/goal-settings.ts';
 import { weightsText } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
 import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
@@ -64,7 +64,7 @@ export type GoalsBody =
   | {
       readonly kind: 'person';
       readonly weight: number;
-      /** When the reviews are due, as a sentence. */
+      /** The checkpoints of the review year and when each comes round, as a sentence. */
       readonly reviews: string;
       readonly readOnly: boolean;
       readonly warn?: string;
@@ -124,7 +124,7 @@ function personBody(v: PersonGoals, workspace: string, dropped: boolean): GoalsB
   return {
     kind: 'person',
     weight: v.weight,
-    reviews: `${reviewsText(v.reviews).replace(/^m/, 'M')}.`,
+    reviews: `${checkpointsText(v.checkpoints).replace(/^./, (c) => c.toUpperCase())}.`,
     readOnly: v.readOnly,
     ...(v.weights ? { warn: v.weights } : {}),
     department: v.department.map(personLine),

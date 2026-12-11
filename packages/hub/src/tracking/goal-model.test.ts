@@ -162,7 +162,7 @@ describe("a person's goals page (VAN-3108)", () => {
     expect(me.dropped.map((g) => g.key)).toEqual(['ADA-3']);
     expect(me.weight).toBe(110);
     expect(me.weights).toBe('the review weights for 2027 sum to 110, not 100');
-    expect(me.reviews).toEqual({ mid: 7, end: 12 });
+    expect(me.checkpoints.map((c) => [c.id, c.due?.month])).toEqual([['check-in', undefined], ['mid-year', 7], ['year-end', 12]]);
     expect(me.readOnly).toBe(false);
     const page = (await pageModel(t, `/w/${mine}/goals?year=2027`, ada.headers, 'goals')).view;
     expect(page.title).toBe('My goals for 2027');

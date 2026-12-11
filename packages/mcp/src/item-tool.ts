@@ -28,6 +28,11 @@ const action = {
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
+  checkpoint: z
+    .object({ id: z.string().min(1).max(40).describe("The checkpoint's id, as the pack names it"), round: z.string().max(10).optional().describe('Its year, or the Monday of its week; this one when absent'), fields: z.record(z.string(), z.string()).describe('Drafted fields by id, each with its words') })
+    .strict()
+    .optional()
+    .describe("Keep drafted fields of a round of a goal's checkpoint (VAN-3161), for the goal's owner: read the fields at <their workspace>#goals.<checkpoint>. A job's words are a draft and never take the place of words the owner wrote; only the owner marks a round sent"),
   revision: z.string().optional().describe('With move: the content revision the move is about'),
   on: z
     .string()
@@ -253,7 +258,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())

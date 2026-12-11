@@ -22,6 +22,7 @@ import { ask, withdrawQuestion } from '../tracking/questions.ts';
 import { fileStep, type StepInput } from '../tracking/step-task.ts';
 import { undoRun } from '../tracking/undo.ts';
 import { measure } from '../tracking/measure.ts';
+import { keepCheckpoint } from '../tracking/checkpoint.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
 import { tick, type TickInput } from '../tracking/tick.ts';
@@ -52,6 +53,7 @@ interface Action {
   readonly from?: string | undefined;
   readonly to?: string | undefined;
   readonly measure?: number | undefined;
+  readonly checkpoint?: { id: string; round?: string | undefined; fields: Record<string, string> } | undefined;
   readonly revision?: string | undefined;
   readonly on?: string | undefined;
   readonly hold?: string | undefined;
@@ -136,7 +138,7 @@ function itemFileType(name: string, given: string): string {
   return type === 'text/plain' && /\.html?$/i.test(name) ? 'text/html' : type;
 }
 
-/** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, measure, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, or a note alone. */
+/** Runs one action: exactly one of move, task, hold, release, watch, snooze, place, delegate, measure, checkpoint, discard, restore, holds, tick, promote, demote, split, merge, stamp, starter, note_edit, note_retract, suggest, align, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -150,7 +152,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'kind', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -201,6 +203,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return fileStep(ctx, p, a.item, a.task!, key);
     case 'measure':
       return measure(ctx, p, a.item, { value: a.measure!, note: a.note }, key);
+    case 'checkpoint':
+      return keepCheckpoint(ctx, p, a.item, { checkpoint: a.checkpoint!.id, occurrence: a.checkpoint!.round, fields: a.checkpoint!.fields }, key);
     case 'discard':
       return discard(ctx, p, a.item, a.discard!, key);
     case 'restore':

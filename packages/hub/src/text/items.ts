@@ -45,6 +45,7 @@ import { relatedOf } from '../tracking/related.ts';
 import { linksText, partsText } from './item-related.ts';
 import { mirrorOfWorkspace } from '../sources/mirror.ts';
 import { linePart, measurePart, towardPart } from './goal-text.ts';
+import { CHECKPOINT_PART, checkpointPart } from './pack-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
@@ -94,6 +95,8 @@ const PARTS_MAX = 500;
 
 /** A part of an item that is not a run of its text: its notes, history, runs, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
+  const round = CHECKPOINT_PART.exec(part);
+  if (round) return checkpointPart(ctx, p, await findItem(ctx, p, key), round[1]!, round[2]);
   const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|line|footing|frontier|criteria|steps|templates|alignment)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);

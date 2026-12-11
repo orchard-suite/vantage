@@ -146,6 +146,8 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
       return { type: 'changed', labels: { attested: before.labels['attested'] ?? null } };
     case 'confidence':
       return { cannot: "confidence is its owner's own word; the owner says it again on the goal's page" };
+    case 'checkpoint':
+      return { cannot: "a checkpoint's words are its person's own; they write the field again on their pack" };
     case 'moved': {
       const cls = classOf(def, d.from);
       if (!cls) return { cannot: `${d.from} is no longer a state of its kind` };

@@ -29,6 +29,7 @@ import { queue } from '../tracking/queue.ts';
 import { measure } from '../tracking/measure.ts';
 import { attest } from '../tracking/attest.ts';
 import { setConfidence } from '../tracking/confidence.ts';
+import { keepCheckpoint } from '../tracking/checkpoint.ts';
 import { CONFIDENCES } from '../tracking/goal-owner.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
@@ -86,6 +87,7 @@ const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional()
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
 const ConfidenceBody = z.object({ level: z.enum(CONFIDENCES), note: z.string().optional() }).strict();
+const CheckpointBody = z.object({ id: z.string().min(1).max(40), round: z.string().max(10).optional(), fields: z.record(z.string(), z.string()).optional(), sent: z.literal(true).optional() }).strict();
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
 const MergeBody = z.object({ into: z.string().min(1), note: z.string().optional() }).strict();
@@ -295,6 +297,11 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/attest', async (c) => answer(c, await attest(ctx, principal(c), item(c), await body(c, AttestBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/confidence', summary: "confidence: the goal's owner says how sure they are of it, high, medium, or low (VAN-3161); medium and low say what is in the way. Only the owner, by their own hand: an agent, a job, or an automation token is refused", tag: 'items', params: ['item'], body: { level: 'high, medium, or low', note: 'why; needed below high' }, auth: 'author' });
   app.post('/items/:item/confidence', async (c) => answer(c, await setConfidence(ctx, principal(c), item(c), await body(c, ConfidenceBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/checkpoint', summary: "checkpoint: keep drafted fields of a round of a goal's checkpoint, or mark the round sent (VAN-3161). The goal's owner writes any drafted field and marks it sent, by their own hand; an agent they asked writes for them; a job drafts, and a draft never takes the place of the owner's words. Only the owner and their manager read it back", tag: 'items', params: ['item'], body: { id: "the checkpoint's id", round: 'its year, or the Monday of its week; this one when absent', fields: 'drafted fields by id, each with its words', sent: 'true: the owner sent it on' }, auth: 'author' });
+  app.post('/items/:item/checkpoint', async (c) => {
+    const b = await body(c, CheckpointBody);
+    return answer(c, await keepCheckpoint(ctx, principal(c), item(c), { checkpoint: b.id, occurrence: b.round, fields: b.fields, sent: b.sent }, idempotencyKey(c)));
+  });
 
   reg.add({ method: 'post', path: '/items/:item/discard', summary: "discard: an item made by mistake (VAN-3109), kept whole and read only, out of every list, search, query, count, queue, rollup, roadmap, goals page, and Room; a read of its key answers one line. Only a closed item, by its owner, its kind's workspace owner, or a Platform admin, never a background run; refused only while a live item links it part-of, waits-on, toward, or proof; a record or a document that cites it stays as written and reads as the pointer. to names the item that replaced it; dryRun says what it would hide, what blocks it, and what cites it", tag: 'items', params: ['item'], body: { note: 'why', to: 'optional: the item that replaced it', dryRun: 'optional: true changes nothing' }, auth: 'viewer', responses: { '409': 'open, or something still needs it' } });
   app.post('/items/:item/discard', async (c) => answer(c, await discard(ctx, principal(c), item(c), await body(c, DiscardBody), idempotencyKey(c))));
