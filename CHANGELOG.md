@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.114.0](https://github.com/orchard-suite/vantage/compare/v5.113.2...v5.114.0) (2026-12-11)
+
+### Features
+
+* **vantage:** find the work around some items ([9ba9b8a](https://github.com/orchard-suite/vantage/commit/9ba9b8a193967b8300e4e0ea532eac1df4074980))
+* **vantage:** map a conversation's work as a roadmap ([e90ec21](https://github.com/orchard-suite/vantage/commit/e90ec210ff6cf2f48e11eb9f5bd396e121984876))
+
 ## [5.113.2](https://github.com/orchard-suite/vantage/compare/v5.113.1...v5.113.2) (2026-12-11)
 
 ### Bug Fixes
