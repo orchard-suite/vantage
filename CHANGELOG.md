@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.109.0](https://github.com/orchard-suite/vantage/compare/v5.108.0...v5.109.0) (2026-12-11)
+
+### Features
+
+* **vantage:** give each job run its own page ([f6bc08f](https://github.com/orchard-suite/vantage/commit/f6bc08fc537b4423df24a507c0bd1768a91247f2))
+
 ## [5.108.0](https://github.com/orchard-suite/vantage/compare/v5.107.0...v5.108.0) (2026-12-10)
 
 ### Features
