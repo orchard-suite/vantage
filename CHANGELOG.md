@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.117.0](https://github.com/orchard-suite/vantage/compare/v5.116.0...v5.117.0) (2026-12-11)
+
+### Features
+
+* **vantage:** accept a request with no note ([bd21677](https://github.com/orchard-suite/vantage/commit/bd21677362d9c819b4d8225e54e44a56f210a249))
+
 ## [5.116.0](https://github.com/orchard-suite/vantage/compare/v5.115.0...v5.116.0) (2026-12-11)
 
 ### Features
