@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.2.0](https://github.com/orchard-suite/vantage/compare/v6.1.0...v6.2.0) (2026-12-11)
+
+### Features
+
+* **vantage:** show a goal's line of sight ([19d3056](https://github.com/orchard-suite/vantage/commit/19d305687ff88fdef168ffd7d9f32a10c12e5d1b))
+
 ## [6.1.0](https://github.com/orchard-suite/vantage/compare/v6.0.1...v6.1.0) (2026-12-11)
 
 ### Features
