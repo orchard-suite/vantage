@@ -5419,7 +5419,7 @@ kind: { name: Payments risks, base: risk }
   (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows
   there. A person sets the request's owner, scope, and `size` as on any
-  item, and accepts it (note), declines it (note), marks it a duplicate
+  item, and accepts it (a note is optional), declines it (note), marks it a duplicate
   (`link:duplicates`), or asks the asker, straight from `new`. A
   request from outside the team is aligned first, by the person's own
   agent or with Align it with Sprout on its page.
@@ -6445,6 +6445,9 @@ It acts as its template's own agent, in its install's workspace alone.
   owner's. Accepting is never yours unless the install's `acts` is
   `do`, and then only with an alignment that fits.
 - **Why for every value.** A suggestion with no reason is refused.
+- **A note on any move.** A suggestion fills the values its move needs,
+  and a note on any move, needed or not: accept needs none, and the
+  card still shows your note for the person to send.
 - **One card per request.** Suggest one decision, never several; a newer
   suggestion replaces the last.
 - **When the install is turned off or removed,** every request still

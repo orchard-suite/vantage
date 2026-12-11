@@ -164,3 +164,17 @@ describe('the triage agent and an outside request', () => {
     expect(back[0]!.body).toContain('The cache is two quarters out');
   });
 });
+
+describe("a member's request", () => {
+  test('is accepted with one press and no note, and declined only with one', async () => {
+    const s = await shop();
+    await s.bobDoes('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop' });
+    await s.bobDoes('PUT', '/items', { kind: 'REQ', title: 'A second price feed' });
+    expect((await s.bobDoes('POST', '/items/REQ-1/move', { to: 'accepted' })).status).toBe(200);
+    expect(await s.state('REQ-1')).toBe('accepted');
+    const bare = await s.bobDoes('POST', '/items/REQ-2/move', { to: 'declined' });
+    expect(bare.status).toBe(409);
+    expect(s.said(bare)).toContain('a note');
+    expect((await s.bobDoes('POST', '/items/REQ-2/move', { to: 'declined', note: 'Out of scope.' })).status).toBe(200);
+  });
+});

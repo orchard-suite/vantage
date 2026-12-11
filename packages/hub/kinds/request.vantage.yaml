@@ -32,6 +32,6 @@ views:
       - { from: triaged, to: duplicate, label: duplicate, who: [author, owner], needs: [link:duplicates] }
       - { from: new, to: declined, label: decline, who: [author, owner], needs: [note] }
       - { from: triaged, to: declined, label: decline, who: [author, owner], needs: [note] }
-      - { from: new, to: accepted, label: accept, who: [author, owner], needs: [note] }
-      - { from: triaged, to: accepted, label: accept, who: [author, owner], needs: [note] }
+      - { from: new, to: accepted, label: accept, who: [author, owner] }
+      - { from: triaged, to: accepted, label: accept, who: [author, owner] }
       - { from: declined, to: new, label: answer back, who: [asker], needs: [note] }

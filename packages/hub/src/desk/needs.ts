@@ -99,12 +99,12 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
   const move = def.moves.find((m) => m.from === f.item.state && m.to === to);
   if (!move) return undefined;
   const unmet = unmetNeeds(def, move, f.item, f.caller, members, ground);
-  if (!unmet.length) return undefined;
+  const g = await suggestionOn(ctx.dbRead, f.item);
+  const mine = g?.to === to ? g : undefined;
+  if (!unmet.length && !mine) return undefined;
   const inputs: NeedInput[] = [];
   const elsewhere: string[] = [];
   let note = false;
-  const g = await suggestionOn(ctx.dbRead, f.item);
-  const mine = g?.to === to ? g : undefined;
   for (const n of unmet) {
     const i = await inputOf(ctx, f, n);
     const v = mine && typeof i === 'object' ? mine.values[i.need] : undefined;
@@ -112,7 +112,8 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
     else if (typeof i === 'string') elsewhere.push(i);
     else inputs.push(v !== undefined ? { ...i, suggested: { value: String(v), why: mine!.why[i.need] ?? '' } } : i);
   }
+  // Every move takes a note, so the agent's analysis rides along on one that needs none too.
   const said = mine?.values['note'];
-  const suggestion = mine ? { by: mine.by, ...(note && typeof said === 'string' ? { note: said } : {}), ...(mine.duplicate ? { duplicate: mine.duplicate } : {}), ...(mine.unsure ? { unsure: mine.unsure } : {}) } : undefined;
+  const suggestion = mine ? { by: mine.by, ...(typeof said === 'string' ? { note: said } : {}), ...(mine.duplicate ? { duplicate: mine.duplicate } : {}), ...(mine.unsure ? { unsure: mine.unsure } : {}) } : undefined;
   return { inputs, note, elsewhere, ...(suggestion ? { suggestion } : {}) };
 }
