@@ -41,16 +41,18 @@ function JobBox({ j }: { readonly j: NonNullable<ViewOf<'run'>['job']> }) {
         {j.why ? ` ${j.why}` : null}
       </p>
       {j.summary ? <p className="rn-sum">{j.summary.split('\n')[0]!.slice(0, 400)}</p> : null}
-      <ol className="rn-steps">
+      <dl className="ag-id">
         {j.times.map((t) => (
-          <li key={t.label}>
-            <span className="rn-what">{t.label}</span>
-            <Time at={t.at} title={whenText(t.at)}>
-              {shortWhen(t.at)}
-            </Time>
-          </li>
+          <Fragment key={t.label}>
+            <dt>{t.label}</dt>
+            <dd>
+              <Time at={t.at} title={whenText(t.at)}>
+                {shortWhen(t.at)}
+              </Time>
+            </dd>
+          </Fragment>
         ))}
-      </ol>
+      </dl>
       {j.made.length ? (
         <p className="rn-filed">
           Made:{' '}

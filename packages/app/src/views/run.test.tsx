@@ -73,7 +73,7 @@ describe('a run', () => {
     const c = drawIn(<RunView view={{ kind: 'run', ...jobOnlyView(j, 'u1') }} />).container;
     expect(c.querySelector('#rn-job + p .pill')?.textContent).toBe('Waiting');
     expect(c.textContent).toContain('nightly-digest spent its budget for this window');
-    expect([...c.querySelectorAll('.rn-box .rn-what')].map((x) => x.textContent)).toEqual(['Fired']);
+    expect([...c.querySelectorAll('.rn-box dt')].map((x) => x.textContent)).toEqual(['Fired']);
     expect([...c.querySelectorAll('.rn-beside a')].map((a) => a.textContent)).toEqual(['Open in its runtime', 'Its log']);
     expect(c.querySelector('#rn-steps')).toBeNull();
   });
