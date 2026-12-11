@@ -3441,6 +3441,37 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is overdue. A person's own decisions are records in their own
   workspace's registry; neither is a companion page. A forecast does not
   count a follow-up as work.
+- **Orders.** What a person asks to have done is an order (VAN-5049):
+  an item of the shipped base `order`, in a space's Orders list. Only the
+  hub and agents file orders, so a personal or team space gets its Orders
+  list with its first order (a new item to `<space>/orders`), never up
+  front as it gets Tasks and Work. Its goals are the items it
+  waits on, in the order they were linked. Its labels: `seat` (an agent
+  template's name, or `machine` for the person's own machine), `together`
+  (`one at a time` or `together`), `from` (the hub stamps where it was
+  written: `sprout:<conversation>` or `run:<run>`), `move` (whose move it
+  is: run, machine, or person), and `tries`; the hub keeps the last
+  three, and a writer's are dropped. With no owner named, the person who
+  gave it owns it. Its lifecycle is open (in progress), done, and stopped
+  (parked); only the hub finishes it, and its person stops or restarts it
+  with a note. A plain check in the worker carries it: each item write
+  queues an `order-pass` while an order is open, and the pass reads the
+  item events after its bookmark (`order_cursors`). It starts the next
+  goal as the order's person, delegating it to the seat's template or to
+  their own agents; a stopped run (ended failed, aborted, or over budget,
+  or its claim lost or lapsed) starts once more, and the second stop since
+  a goal last closed asks the person; a goal's question makes the order
+  the person's move; once every goal closed, the order is done. A pass
+  speaks on four events only (a goal shipped, a run stopped for good, a
+  question waits, the order is done), and when a worker on the person's
+  machine must be opened or woken, which only that conversation can do;
+  it appends one `told` event and wakes the conversation that wrote the
+  order: a Sprout conversation takes it as a message from
+  the hub (the person's conversation of the day once that one rolled into
+  history), and a session on a machine gets a `woke` event its listener
+  resumes, with the news. An order is not work to a forecast. The hub's
+  telemetry counts open orders by whose move, their tries, and the
+  longest wait on a machine.
 - **Start one like this.** Any item with parts copies as a new plan
   (VAN-0007): the item and its parts, with titles, bodies and criteria,
   labels, owners, and the waits among them, and none of their history,
@@ -4083,7 +4114,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, triaging, waiting, triaged,
   accepted, declined, duplicate. A space keeps one kind built on each of
-  request, risk, insight, proposal, goal, unknown, and follow-up (VAN-3103): a kind document
+  request, risk, insight, proposal, goal, unknown, follow-up, and order (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
   the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's

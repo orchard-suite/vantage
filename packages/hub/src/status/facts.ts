@@ -74,7 +74,7 @@ export async function fillFacts(ctx: AppContext, orgId: string, scope: string, s
   const defs = new Map<string, KindDef | undefined>();
   const defOf = async (id: string): Promise<KindDef | undefined> => (defs.has(id) ? defs.get(id) : (defs.set(id, (await kindById(db, id))?.definition), defs.get(id)));
 
-  const shipped = await db.query<Row>(`select * from (select i.id, i.key, i.title, i.kind_id, i.labels, ${doneIn} as at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'done' and ${ROOT} not in ('risk', 'request', 'proposal', 'insight', 'unknown', 'follow-up', 'task') and ${IN_SCOPE}) x where at is not null order by at, key`, p);
+  const shipped = await db.query<Row>(`select * from (select i.id, i.key, i.title, i.kind_id, i.labels, ${doneIn} as at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'done' and ${ROOT} not in ('risk', 'request', 'proposal', 'insight', 'unknown', 'follow-up', 'order', 'task') and ${IN_SCOPE}) x where at is not null order by at, key`, p);
   for (const r of shipped) out.push({ id: `shipped:${r.key}`, kind: 'shipped', line: `${r.key} ${t(r.title)} shipped ${dayOf(r.at!)}; proof: ${await proofOf(db, r, await defOf(r.kind_id))}`, address: r.key });
 
   const started = await db.query<Row>(

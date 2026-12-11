@@ -13,6 +13,7 @@ import { line } from './sprout/slots.ts';
 import { measureCounts } from './sprout/measures.ts';
 import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
+import { orderMeasures } from './tracking/order-measures.ts';
 
 export interface HubMetrics {
   /** One per finished job, by `task` (the job kind) and `outcome`. */
@@ -297,6 +298,20 @@ export function observeSpend(db: Db, meter: Meter = hubMeter()): void {
       r.observe(p.month, { user: p.userId, span: 'month' });
     }
   });
+}
+
+/** Reports each organization's open orders by whose move it is, the tries they count, and the longest an order has waited on a machine (VAN-5049). An order whose move is `none` is a fault the check mends. */
+export function observeOrders(db: Db, meter: Meter = hubMeter()): void {
+  const open = meter.createObservableGauge('vantage.orders.open', { description: "Open orders by organization and whose move it is: run, machine, person, or none." });
+  const tries = meter.createObservableGauge('vantage.orders.tries', { description: 'Tries the open orders count since each one\'s last goal closed, by organization and whose move it is.' });
+  const waited = meter.createObservableGauge('vantage.orders.machine_wait', { unit: 's', description: "The longest an open order has waited on a person's machine since the hub last told it what moved, by organization." });
+  meter.addBatchObservableCallback(async (r) => {
+    for (const m of (await orderMeasures(db).catch(() => undefined)) ?? []) {
+      r.observe(open, m.open, { org: m.org, move: m.move });
+      r.observe(tries, m.tries, { org: m.org, move: m.move });
+      if (m.move === 'machine') r.observe(waited, m.waitedSeconds, { org: m.org });
+    }
+  }, [open, tries, waited]);
 }
 
 /**

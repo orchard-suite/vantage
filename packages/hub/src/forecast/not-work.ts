@@ -3,4 +3,4 @@
  * neither measures nor forecasts them. A module of its own with no
  * imports, since many modules read it while they load.
  */
-export const NOT_WORK = ['milestone', 'goal', 'risk', 'request', 'proposal', 'insight', 'unknown', 'follow-up'] as const;
+export const NOT_WORK = ['milestone', 'goal', 'risk', 'request', 'proposal', 'insight', 'unknown', 'follow-up', 'order'] as const;

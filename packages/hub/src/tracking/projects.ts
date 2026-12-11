@@ -5,19 +5,20 @@
  * its work list on the base for people's work (VAN-3154) from the worker,
  * as soon as the space is made, and a list on the agentic base (VAN-3135)
  * once it connects a repository: each ships with the hub, with no kind
- * document (VAN-3144).
+ * document (VAN-3144). A list only the hub or an agent files into, the
+ * Orders list (VAN-5049), is made with its first item instead.
  */
 import { slug as slugOf } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Surface } from '../audit.ts';
-import { requireWorkspace } from '../authz.ts';
+import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { saveDocument } from '../documents/save.ts';
 import { badRequest } from '../http.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
-import { builtinDef, kindsIn, rootOf, type KindRow } from './kinds.ts';
+import { builtinDef, kindNamed, kindsIn, rootOf, type KindRow } from './kinds.ts';
 import { registerBuiltin } from './register.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
 
@@ -25,6 +26,8 @@ import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
 export const TASK_LIST = 'Tasks';
 /** The work list the hub gives a space (VAN-3154): the work people do and close by hand, as a tracker gives it. */
 export const WORK_LIST = 'Work';
+/** The list of orders a space gets with its first order (VAN-5049): what its people asked to have done, carried by the hub. */
+export const ORDER_LIST = 'Orders';
 /** The list a space gets when it connects a repository (VAN-3135, VAN-3154): work an agent builds and proof ships. */
 export const AGENTIC_LIST = 'Agentic work';
 
@@ -196,4 +199,25 @@ export async function bringOver(ctx: AppContext): Promise<number> {
   for (const r of rows.filter((x) => x.name !== WORK_LIST)) await ctx.db.query('update item_kinds set definition = $2::jsonb where id = $1', [r.id, JSON.stringify(builtinDef('people-work', r.name))]);
   if (rows.length) ctx.log.info('project.space-list.brought-over', { kinds: rows.map((r) => r.id) });
   return rows.length;
+}
+
+/**
+ * The kind a new item is filed to: the kind the name names, or, for
+ * `<space>/orders` in a personal or team space the caller authors in and
+ * that keeps no order kind yet, its Orders list, made now (VAN-5049).
+ * Nobody files an order by hand, so a space keeps no empty Orders list.
+ */
+export async function kindToFile(ctx: AppContext, p: Principal, name: string): Promise<KindRow | undefined> {
+  const named = await kindNamed(ctx.db, p.orgId, name);
+  const m = named || p.module ? null : /^([a-z0-9][a-z0-9-]*)\/(?:work\/)?orders$/.exec(name.trim());
+  if (!m) return named;
+  const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === m[1] && w.role === 'author');
+  if (!space) return undefined;
+  return ctx.db.transaction(async (tx) => {
+    const ws = await maybe<{ id: string; org_id: string; slug: string }>(tx, 'select id, org_id, slug from workspaces where id = $1 and kind = any($2::text[]) and disabled_at is null for update', [space.id, LISTED]);
+    if (!ws || (await kindsIn(tx, ws.org_id, [ws.id])).some((k) => rootOf(k.definition) === 'order')) return undefined;
+    const kind = await registerBuiltin(tx, ws, 'order', 'orders', ORDER_LIST);
+    if (kind) ctx.log.info('project.space-list', { workspaceId: ws.id, base: 'order', address: kind.address });
+    return kind;
+  });
 }

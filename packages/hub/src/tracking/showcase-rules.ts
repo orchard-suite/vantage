@@ -30,7 +30,7 @@ export const PIECES = `(select c.parent_id as item_id, c.id as piece_id, c.class
   union all select pl.item_id, c.id, c.class, c.updated_at from item_links pl join items c on c.id = pl.target where pl.rel = 'proof' and c.class <> 'parked')`;
 
 /** Kinds whose done items are never showcased: a person's step, and the kinds that ask, warn, or measure rather than deliver. */
-const NOT_DELIVERY = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '') in ('task', 'request', 'insight', 'proposal', 'risk', 'unknown', 'follow-up', 'goal', 'milestone')";
+const NOT_DELIVERY = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '') in ('task', 'request', 'insight', 'proposal', 'risk', 'unknown', 'follow-up', 'order', 'goal', 'milestone')";
 
 const HAS_PIECES = `exists (select 1 from ${PIECES} ip where ip.item_id = i.id)`;
 

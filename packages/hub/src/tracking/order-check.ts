@@ -1,0 +1,302 @@
+/**
+ * The check that carries every order (VAN-5049 points 10 to 15). It is
+ * code, never a model. Each item write queues one pass in its own
+ * transaction while an order is open; the pass reads the item events since
+ * its bookmark, and works out again each open order they touch: the order
+ * itself, or a goal it waits on. It has three rules.
+ *
+ * - Next: a goal that closes starts the order's next goal, in the order
+ *   its goals were linked; with `together`, every goal that waits on
+ *   nothing starts at once.
+ * - Mend: a goal whose run died or ended without its work starts again,
+ *   once; a second stop since the last goal closed asks the person on
+ *   the order.
+ * - Ask: a goal's open question makes the order the person's move.
+ *
+ * Each pass that finds news wakes the conversation that wrote the order:
+ * a Sprout conversation takes a message from the hub, and a session on a
+ * person's machine is named by a `woke` event its listener answers. A
+ * machine's session is only ever resumed, never started (ORC-1021).
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
+import { randomId } from '../crypto.ts';
+import { enqueue, wakeWorkers } from '../worker/jobs.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
+import { sproutConfigured } from '../sprout/credential.ts';
+import { dayOfPerson, today } from '../sprout/day.ts';
+import { feedBound, itemTransaction } from './feed.ts';
+import { append, HUB, stateById } from './store.ts';
+import { kindById, type KindDef } from './kinds.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { hubAsksOf } from './questions.ts';
+import { WAITS } from './facts.ts';
+import { put } from './write.ts';
+import { fromOf, MACHINE, TOGETHER, type OrderMove } from './order.ts';
+import { OPEN_ORDER } from './order-measures.ts';
+import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import type { EventData, ItemState, LabelValue } from './state.ts';
+
+/** How many item events one pass reads. */
+const PASS_BATCH = 500;
+/** A run that stops this many times since its order's last goal closed goes to the person. */
+export const TRIES = 2;
+/** Who the check's starts name beside the order's person. */
+export const ORDER_AGENT = { id: 'orders', label: 'Orders' } as const;
+
+
+/** The key that keeps one order pass queued at a time for an organization. */
+const passKey = (orgId: string): string => `order-pass:${orgId}`;
+
+/** Queues an order pass once this transaction commits, when the organization has an open order. Call inside the transaction that appends the events. */
+export async function queueOrderPass(tx: Db, orgId: string): Promise<void> {
+  const rows = await tx.query<{ id: string }>(
+    `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
+     select $1, $2, 'order-pass', '{}'::jsonb, now(), 3, $3 where exists (select 1 from items o join item_kinds k on k.id = o.kind_id where o.org_id = $2 and ${OPEN_ORDER})
+     on conflict do nothing returning id`,
+    [randomId(), orgId, passKey(orgId)],
+  );
+  if (rows.length) await wakeWorkers(tx);
+}
+
+interface PassEvent {
+  readonly position: string;
+  readonly item_id: string;
+  readonly type: EventData['type'];
+  readonly data: EventData;
+}
+
+/** One pass over the item events since the bookmark: each open order they touch is worked out again. Answers how many events it read and orders it carried. */
+export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read: number; orders: number }> {
+  const mark = await maybe<{ position: string }>(ctx.db, 'select position from order_cursors where org_id = $1', [orgId]);
+  // The first pass starts just before the oldest open order's first event, so the order that queued it is carried.
+  const from =
+    mark?.position ??
+    (await maybe<{ p: string }>(
+      ctx.db,
+      `select coalesce(min(e.position) - 1, 0) as p from item_events e
+        where e.item_id = (select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER} order by o.created_at limit 1)`,
+      [orgId],
+    ))?.p ??
+    '0';
+  const bound = await feedBound(ctx.db);
+  const events = await ctx.db.query<PassEvent>(`select e.position, e.item_id, e.type, e.data from item_events e where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`, [orgId, from, bound]);
+  const ids = [...new Set(events.map((e) => e.item_id))];
+  const touched = ids.length
+    ? await ctx.db.query<{ id: string }>(
+        `select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER}
+           and (o.id = any($2::text[]) or exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target = any($2::text[])))
+         order by o.key`,
+        [orgId, ids],
+      )
+    : [];
+  for (const o of touched) {
+    try {
+      await carry(ctx, orgId, o.id, events);
+    } catch (err) {
+      ctx.log.warn('order.carry.failed', { order: o.id, error: err as Error });
+    }
+  }
+  const last = events.at(-1)?.position;
+  if (last) await ctx.db.query('insert into order_cursors (org_id, position) values ($1, $2) on conflict (org_id) do update set position = greatest(order_cursors.position, excluded.position)', [orgId, last]);
+  if (events.length === PASS_BATCH) await enqueue(ctx.db, { orgId, kind: 'order-pass', payload: {}, dedupeKey: passKey(orgId) });
+  return { read: events.length, orders: touched.length };
+}
+
+/** A goal as the check reads it. */
+interface Goal {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly class: string;
+  readonly held: boolean;
+  readonly delegated: boolean;
+  readonly asked: boolean;
+  readonly waits: boolean;
+}
+
+const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.class === 'parked';
+const started = (g: Goal): boolean => g.held || g.delegated || g.class === 'in-progress';
+const named = (g: Pick<Goal, 'key' | 'title'>): string => `${g.key} (${g.title})`;
+
+/** A run that ended this way left its work undone. */
+const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
+/** A claim that ended this way ended with its run gone. */
+const STOPPED_CLAIM = new Set(['lost', 'lapsed']);
+
+async function goalsOf(db: Db, orderId: string): Promise<Goal[]> {
+  return db.query<Goal>(
+    `select i.id, i.key, i.title, i.class,
+            (i.holders <> '[]'::jsonb or (i.claim_until is not null and i.claim_until > now())) as held,
+            (i.delegated_by is not null) as delegated,
+            jsonb_array_length(i.questions) > 0 as asked,
+            ${WAITS} as waits
+       from item_links l join items i on i.id = l.target
+      where l.item_id = $1 and l.rel = 'waits-on'
+      order by l.ord`,
+    [orderId],
+  );
+}
+
+/** What the check found on one order in one pass. */
+interface Carried {
+  readonly news: string[];
+  readonly start: Goal[];
+  readonly restart: Goal[];
+  readonly askTwice: Goal | undefined;
+  readonly move: OrderMove;
+  readonly tries: number;
+  readonly done: boolean;
+  /** It has no goals yet, and nothing changes. */
+  readonly none?: true;
+}
+
+/**
+ * Works out what one order needs from the events that touch it, with no
+ * write: the news for its conversation, the goals to start or start
+ * again, whether a goal stopped twice, whose move it is, its tries, and
+ * whether it is done.
+ */
+export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data'>[]): Carried {
+  const byId = new Map(goals.map((g) => [g.id, g]));
+  const news: string[] = [];
+  // One of the four events the conversation that wrote it hears of (VAN-5049 point 15): a goal shipped, a run stopped for good, a question waits, the order is done.
+  let heard = false;
+  const stopped = new Map<string, Goal>();
+  let tries = Number(order.labels['tries'] ?? 0) || 0;
+  for (const e of events) {
+    const g = byId.get(e.item_id);
+    if (!g) continue;
+    const d = e.data;
+    if (d.type === 'moved' && d.class === 'done') {
+      news.push(`${named(g)} is done.`);
+      heard = true;
+      tries = 0;
+    } else if (d.type === 'moved' && d.class === 'parked') {
+      news.push(`${named(g)} was dropped.`);
+      tries = 0;
+    } else if (d.type === 'asked') {
+      news.push(`${named(g)} asks you: ${d.text}`);
+      heard = true;
+    }
+    else if (d.type === 'released' && d.how && STOPPED_CLAIM.has(d.how) && !closed(g)) stopped.set(g.id, g);
+    else if (d.type === 'run-ended' && STOPPED_RUN.has(d.outcome) && !closed(g)) stopped.set(g.id, g);
+  }
+  // An order is written before its goals are linked: with none yet, it waits for them.
+  if (!goals.length) return { news: [], start: [], restart: [], askTwice: undefined, move: 'run', tries, done: false, none: true };
+  const open = goals.filter((g) => !closed(g));
+  if (!open.length) return { news: [...news, 'Every goal of the order is done.'], start: [], restart: [], askTwice: undefined, move: 'person', tries: 0, done: true };
+  const seat = typeof order.labels['seat'] === 'string' && order.labels['seat'].trim() ? order.labels['seat'].trim() : MACHINE;
+  const restart: Goal[] = [];
+  // A run on a person's machine starts again only through the conversation that wrote the order, which must hear of it (ORC-1021).
+  const waking: Goal[] = [];
+  let askTwice: Goal | undefined;
+  for (const g of stopped.values()) {
+    tries++;
+    if (tries >= TRIES) {
+      askTwice = g;
+      heard = true;
+      news.push(`${named(g)} stopped ${tries} times. It waits on you: look at it, then say to try again or let it go.`);
+    } else if (seat === MACHINE) {
+      waking.push(g);
+      news.push(`The run on ${named(g)} stopped. Wake the session that held it, or open a new worker on it.`);
+    } else {
+      restart.push(g);
+      news.push(`The run on ${named(g)} stopped, so it starts again on ${seat}.`);
+    }
+  }
+  const working = open.filter((g) => started(g) && !stopped.has(g.id));
+  const ready = open.filter((g) => !started(g) && !g.waits && !g.asked);
+  const start = askTwice ? [] : order.labels['together'] === TOGETHER ? ready : working.length || restart.length || waking.length ? [] : ready.slice(0, 1);
+  for (const g of start) news.push(seat === MACHINE ? `${named(g)} is next. Open a worker on it on this machine.` : `${named(g)} is next, and it starts on ${seat}.`);
+  const asking = askTwice !== undefined || open.some((g) => g.asked);
+  const moving = working.length + start.length + restart.length + waking.length > 0;
+  if (!asking && !moving) for (const g of open) news.push(`${named(g)} waits on work outside this order.`);
+  const move: OrderMove = asking || !moving ? 'person' : seat === MACHINE ? 'machine' : 'run';
+  // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
+  const speaks = heard || (seat === MACHINE && (start.length > 0 || waking.length > 0));
+  return { news: speaks ? news : [], start, restart, askTwice, move, tries, done: false };
+}
+
+/** Works one order out again and acts on it. */
+async function carry(ctx: AppContext, orgId: string, orderId: string, all: readonly PassEvent[]): Promise<void> {
+  const order = await stateById(ctx.db, orderId);
+  if (!order || order.class !== 'in-progress') return;
+  const kind = await kindById(ctx.db, order.kindId);
+  if (!kind) return;
+  const goals = await goalsOf(ctx.db, orderId);
+  const ids = new Set([orderId, ...goals.map((g) => g.id)]);
+  const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)));
+  if (c.none) return;
+  const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
+  const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT } : undefined;
+  const seat = typeof order.labels['seat'] === 'string' && order.labels['seat'].trim() ? order.labels['seat'].trim() : MACHINE;
+  // A start delegates the goal as the order's person: to the template it runs on, or to their own agents for a worker on their machine.
+  for (const g of [...c.start, ...c.restart]) {
+    if (!as) break;
+    try {
+      await put(ctx, as, { item: g.key, delegate: seat === MACHINE ? true : seat }, undefined);
+    } catch (err) {
+      c.news.push(`${named(g)} could not start: ${(err as Error).message}`);
+      ctx.log.warn('order.start.failed', { order: order.key, goal: g.key, error: err as Error });
+    }
+  }
+  await itemTransaction(ctx.db, async (tx) => {
+    let s = await stateById(tx, orderId, true);
+    if (!s || s.class !== 'in-progress') return;
+    const members = await membersOf(tx, orgId, kind.definition);
+    const name = (x: ItemState) => namedBy(kind.definition, x, members);
+    const labels: Record<string, LabelValue | null> = {};
+    if (s.labels['move'] !== c.move) labels['move'] = c.move;
+    if (Number(s.labels['tries'] ?? 0) !== c.tries) labels['tries'] = c.tries;
+    if (Object.keys(labels).length) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'changed', labels }, actor: HUB, key: undefined, answer: `${s.key}: its move is ${c.move}'s`, named: name });
+    if (c.askTwice) s = await hubAsksOf(tx, orgId, s, s.owner ? [s.owner] : [], `${named(c.askTwice)} stopped ${c.tries} times. Try it again, or let it go?`, name);
+    if (c.news.length) {
+      s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.news.join(' ') }, actor: HUB, key: undefined, answer: `${s.key}: told the conversation that wrote it what moved`, named: name });
+      s = await wakeSession(ctx, tx, s, name);
+    }
+    if (c.done) await finish(tx, orgId, s, kind.definition, name);
+  });
+  if (c.news.length) await wakeSprout(ctx, order, c.news);
+  ctx.log.info('order.carried', { order: order.key, move: c.move, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), news: c.news.length, done: c.done });
+}
+
+/** Moves an order whose goals all closed to its done state. */
+async function finish(tx: Db, orgId: string, s: ItemState, def: KindDef, name: (x: ItemState) => ReturnType<typeof namedBy>): Promise<void> {
+  const to = def.moves.find((m) => m.from === s.state && def.states.find((x) => x.id === m.to)?.class === 'done')?.to;
+  if (!to) return;
+  await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'done', note: 'Every goal it waits on closed.' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: every goal closed`, named: name });
+}
+
+/** The words a woken conversation hears. */
+export function wakeWords(s: Pick<ItemState, 'key' | 'title'>, news: readonly string[]): string {
+  return `Vantage: your order ${s.key} (${s.title}) moved. ${news.join(' ')} Read ${s.key} and its goals on the hub, act on what is yours, and tell your person in a few lines what shipped, what is next, and what waits on them.`;
+}
+
+/** Wakes a Sprout conversation that wrote the order: the news goes to it as a message from the hub, or to the person's conversation of the day once that one rolled into history. */
+async function wakeSprout(ctx: AppContext, s: ItemState, news: readonly string[]): Promise<void> {
+  const from = fromOf(s.labels['from']);
+  if (!from || !('conversation' in from) || !sproutConfigured(ctx.config)) return;
+  const row = await conversationById(ctx.db, from.conversation);
+  if (!row) return;
+  const rolled = row.day !== null && row.day !== (await dayOfPerson(ctx, row.user_id, undefined));
+  const to = rolled ? (await today(ctx, { orgId: row.org_id, userId: row.user_id }, row.model, undefined)).row : row;
+  await sendToConversation(ctx.db, to.id, wakeWords(s, news), { scheduled: true });
+  ctx.log.info('order.woke', { order: s.key, conversation: to.id });
+}
+
+/** Wakes a session on a person's machine that wrote the order: a `woke` event names its run and seat, and that machine's listener resumes it with the news the order was just told. Answers the order's state after. */
+async function wakeSession(ctx: AppContext, tx: Db, s: ItemState, name: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
+  const from = fromOf(s.labels['from']);
+  if (!from || !('run' in from)) return s;
+  const run = await maybe<{ agent_id: string | null; user_id: string | null; seat: Seat | null }>(tx, 'select agent_id, user_id, seat from runs where org_id = $1 and id = $2', [s.orgId, from.run]);
+  if (!run?.agent_id || !run.user_id) return s;
+  const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
+  const session = run.seat?.session ?? from.run;
+  ctx.log.info('order.woke', { order: s.key, run: from.run, machine: run.seat?.machine, app: run.seat?.app });
+  return append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', run: from.run, agentId: run.agent_id, userId: run.user_id, session, ...(run.seat ? { seat: run.seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its news woke the session that wrote it`, named: name });
+}
+

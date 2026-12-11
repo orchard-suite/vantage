@@ -1,10 +1,10 @@
 /**
- * The verbs that change an item (VAN-5001): put, move, hold,
- * release, note, attach, link; an agent's forms of them are in work.ts.
- * Each commits alone, in one transaction that locks only its items' rows
- * (VAN-3120), appends one event, and answers one line. A write sent
- * twice with the same key answers the first line again and changes nothing.
+ * The verbs that change an item (VAN-5001): put, move, hold, release, note, attach, link; an agent's forms of them are in work.ts.
+ * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
+ * A write sent twice with the same key answers the first line again and changes nothing.
  */
+import { orderLabels, orderOwner } from './order.ts';
+import { kindToFile } from './projects.ts';
 import { rekind } from './rekind.ts';
 import { mint } from './codes.ts';
 import { tooLong } from '@vantage/model/too-long';
@@ -271,7 +271,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   }
   if (input.touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
   if (!input.kind) throw badRequest('a new item names its kind by its address (kind: shop/work); to change one, name it (item: VAN-12)');
-  const kind = await kindNamed(ctx.db, p.orgId, input.kind);
+  const kind = await kindToFile(ctx, p, input.kind);
   if (!kind) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
   if (p.module) {
     const app = await requireApp(ctx, p);
@@ -292,12 +292,13 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (input.body !== undefined) refusePersonLines(`a new ${kind.address} item`, '', input.body);
   const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
   goalLabels(def, `a new ${kind.address} item`, labels);
+  orderLabels(def, p, labels);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
   // An item serves the scope it names, or its workspace's; with no owner named it takes that scope's steward.
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null);
-  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : at.steward;
+  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (orderOwner(def, p) ?? at.steward);
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
