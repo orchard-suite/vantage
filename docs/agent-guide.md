@@ -2239,7 +2239,10 @@ names the link changes it.
   its page, with `POST /api/v1/decisions/<ref>/rule`, or with
   `vantage_item` and the record as the item (`{"item": "SHOP-2001",
   "accept": true}`, or `"move": "declined"` with a `note`); an agent
-  only where the ruling policy says `agents: true`. Accepting applies it
+  only where the ruling policy says `agents: true`. An agent that may
+  not rule leaves its analysis and its pick as a note alone on the
+  record, which lands as a comment on its page; `vantage_item` refuses
+  any other item act on a record. Accepting applies it
   in place as a new revision of the same record: Last updated moves and
   `accepted:` names the ruler who accepted it. A stale revision is
   refused; its proposer writes it again. A decline leaves the record as

@@ -24,7 +24,7 @@ const action = {
     .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: shop/work/bugs state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, discard (with note), or restore (on a query with is: discarded); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   kind: z.string().min(1).optional().describe("Make the item another kind of its space, by the kind's address (shop/work/bugs): its key stands, and it stands in the same state there, or the first of its class"),
-  note: z.string().optional().describe('A note; with move or measure, the note it carries'),
+  note: z.string().optional().describe('A note; with move or measure, the note it carries. On a decision record, a note alone is a comment on it'),
   from: z.string().max(2000, tooLongError('link', 'a note\'s from is at most 2000 characters')).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
   to: z.string().max(120).optional().describe('With a note alone: run addresses it to the run that works the item now, which hears it on its next beat and takes it as a steer; or a run by its id'),
   measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
