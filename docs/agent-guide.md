@@ -3472,6 +3472,7 @@ them makes alternatives, and parentheses group them:
 | `parent` | an item's key, or `none` |
 | `rests-on` | a record (`SHOP-2001`) or an item's key: the approved items whose approval rests on it (VAN-3111) |
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
+| `around` | up to 50 keys joined by commas, `around: SW-12,SW-40`: the work around them, for a roadmap of what one conversation touched. Each item, its parents up to the outcome, its parts, and up to four waits each way from them, as you may read them |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |

@@ -13,6 +13,7 @@ import { dayOf } from '../day.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { findItem, type Reach } from './access.ts';
+import { AROUND_MAX, aroundIds } from './around.ts';
 import { DUE_FILTERS, type DueFilter } from './due.ts';
 import { FACTS, factNamed } from './facts.ts';
 import { SHOWCASE_STATES, type ShowcaseState } from './showcase-rules.ts';
@@ -112,6 +113,11 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       return { under: v.toUpperCase() };
     case 'rests-on':
       return { restsOn: v.toUpperCase() };
+    case 'around': {
+      const keys = list(v).map((k) => k.toUpperCase());
+      if (keys.length > AROUND_MAX) throw badRequest(`around: names at most ${AROUND_MAX} items`);
+      return { ids: await aroundIds(ctx, p, reach, keys) };
+    }
     case 'link': {
       const at = v.indexOf('=');
       const rel = (at < 0 ? v : v.slice(0, at)) as LinkRel;
