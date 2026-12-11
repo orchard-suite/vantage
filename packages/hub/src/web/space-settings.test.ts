@@ -122,3 +122,22 @@ describe('the board a space opens on (VAN-5034)', () => {
     expect((await page(t, ada.headers)).general.keeping.board).toBeUndefined();
   });
 });
+
+describe("a space's instructions for Sprout", () => {
+  test('its owner saves them, Sprout reads them next, and a member reads them and cannot change them', async () => {
+    const { t, ada, bo, members } = await seeded();
+    await members(ada.headers, [{ who: 'bo@example.com', role: 'author' }]);
+    expect((await page(t, ada.headers)).sprout).toMatchObject({ address: 'instructions/shop', owner: true, text: '', version: 0 });
+    const write = (headers: Record<string, string>, text: string) => t.json('/api/v1/text/write', { method: 'POST', headers, body: JSON.stringify({ writes: [{ address: 'instructions/shop', text }] }) });
+    expect(((await write(ada.headers, 'Name the shop order behind each answer.')).body['results'] as { status: string }[])[0]!.status).toBe('saved');
+    const own = (await page(t, ada.headers)).sprout!;
+    expect(own).toMatchObject({ text: 'Name the shop order behind each answer.', version: 1, by: 'ada@example.com' });
+    // What Sprout is told in a new conversation carries the space's layer.
+    const told = await t.json('/api/v1/text/read?address=instructions/%40me', { headers: bo.headers });
+    expect(String(told.body['text'])).toContain('Name the shop order behind each answer.');
+    const theirs = (await page(t, bo.headers)).sprout!;
+    expect(theirs).toMatchObject({ owner: false, text: 'Name the shop order behind each answer.', version: 1 });
+    expect(JSON.stringify((await write(bo.headers, 'Something else.')).body)).toContain("only shop's owner or an admin changes its instructions");
+    expect((await page(t, ada.headers)).sprout!.version).toBe(1);
+  });
+});

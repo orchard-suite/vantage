@@ -21,6 +21,8 @@ import { spaceName } from './library.ts';
 import { activityLines, connectorCards, journalModel, membersModel, publicationLines, type ActivityLine, type ConnectorCard, type JournalModel, type KindSetup, type MembersModel, type PublicationLine } from './space-settings-parts.ts';
 import { generalModel, spaceNotifyModel, type GeneralModel, type ScopeChoice, type SpaceNotifyModel } from './space-settings-general.ts';
 import type { StepLevels } from '@vantage/model';
+import { instructionsAddress } from '../sprout/layers-text.ts';
+import { when } from './library.ts';
 
 /**
  * Who does each step of the space's work (VAN-3134, VAN-3135), read as one
@@ -33,6 +35,18 @@ export interface StepsModel {
   readonly owner: boolean;
   readonly triage: 'agent' | 'person';
   readonly levels: StepLevels;
+}
+
+/** The space's own layer of Sprout's instructions (VAN-5042): its live text, its version, and who saved it. Owners change it; members read it. */
+export interface SpaceSproutModel {
+  readonly address: string;
+  readonly owner: boolean;
+  readonly text: string;
+  /** 0 when the space has never said anything to Sprout. */
+  readonly version: number;
+  readonly at?: string;
+  readonly when?: string;
+  readonly by?: string;
 }
 
 export interface SpaceSettingsModel {
@@ -52,6 +66,7 @@ export interface SpaceSettingsModel {
   readonly notify?: SpaceNotifyModel;
   readonly journal?: JournalModel;
   readonly steps?: StepsModel;
+  readonly sprout?: SpaceSproutModel;
   readonly authority?: AuthorityModel;
   readonly access?: AccessModel;
   readonly activity: readonly ActivityLine[];
@@ -85,6 +100,8 @@ export interface SpaceSettingsData {
   readonly triage: boolean;
   /** The level each step stands at in the space (VAN-3135). */
   readonly levels: StepLevels;
+  /** The live version of the space's layer of Sprout's instructions, when it has one. */
+  readonly sprout?: { readonly text: string; readonly version: number; readonly at: Date; readonly by: string | null };
 }
 
 const SECTIONS: readonly SettingsSection[] = [
@@ -92,6 +109,7 @@ const SECTIONS: readonly SettingsSection[] = [
   { label: 'Members', id: 'sp-members' },
   { label: 'Kinds of work', id: 'sp-kinds' },
   { label: 'Who does each step', id: 'sp-steps' },
+  { label: 'Sprout', id: 'sp-sprout' },
   { label: 'Connectors', id: 'sp-connectors' },
   { label: 'Publications', id: 'sp-pubs' },
   { label: 'Notifications', id: 'sp-notify' },
@@ -108,6 +126,7 @@ export function spaceSections(m: SpaceSettingsModel): SettingsSection[] {
     'sp-members': m.members !== undefined,
     'sp-kinds': m.kinds !== undefined,
     'sp-steps': m.steps !== undefined,
+    'sp-sprout': m.sprout !== undefined,
     'sp-connectors': m.connectors !== undefined,
     'sp-pubs': m.publications !== undefined,
     'sp-notify': m.notify !== undefined,
@@ -140,6 +159,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
       : {
           kinds: { add: ws.role === 'author', list: d.setup },
           steps: { owner, triage: d.triage ? 'agent' : 'person', levels: d.levels },
+          sprout: { address: instructionsAddress(ws.slug), owner, text: d.sprout?.text ?? '', version: d.sprout?.version ?? 0, ...(d.sprout ? { at: d.sprout.at.toISOString(), when: when(d.sprout.at, now), ...(d.sprout.by ? { by: d.sprout.by } : {}) } : {}) },
           connectors: { approval: d.connectorApproval, cards: connectorCards(ws, d.sources, d.connectorApproval, now) },
           publications: { approval: d.approvalRequired, lines: publicationLines(ws, d.publications, d.approvalRequired, now) },
           notify: spaceNotifyModel(ws),
