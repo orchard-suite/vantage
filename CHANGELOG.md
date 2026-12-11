@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.119.2](https://github.com/orchard-suite/vantage/compare/v5.119.1...v5.119.2) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** read component tags as releases ([d11e18a](https://github.com/orchard-suite/vantage/commit/d11e18aae9b9ec66e8fc8f2afaf398f8e3a0cdf4))
+
 ## [5.119.1](https://github.com/orchard-suite/vantage/compare/v5.119.0...v5.119.1) (2026-12-11)
 
 ### Bug Fixes
