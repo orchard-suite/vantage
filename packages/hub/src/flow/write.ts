@@ -42,3 +42,20 @@ export function withFlow(yaml: string, spec: FlowSpec, opening: readonly Lifecyc
   else doc.set('views', doc.createNode([view]));
   return doc.toString({ lineWidth: 0 });
 }
+
+/**
+ * The document's YAML with Sprout's work at one step set (VAN-5043 point 7):
+ * `kind.sprout.<state>` holds the button and the program's instructions,
+ * and a step with neither drops out, as does the map once it is empty.
+ * Every other part of the document stays as its author wrote it.
+ */
+export function withStepSprout(yaml: string, state: string, work: { readonly button?: string | undefined; readonly instructions?: string | undefined }): string {
+  const doc = parseDocument(yaml);
+  if (!doc.has('kind')) throw new Error('this document holds no kind');
+  const set = Object.fromEntries(Object.entries({ button: work.button?.trim(), instructions: work.instructions?.trim() }).filter(([, v]) => v));
+  if (Object.keys(set).length) doc.setIn(['kind', 'sprout', state], doc.createNode(set));
+  else if (doc.hasIn(['kind', 'sprout', state])) doc.deleteIn(['kind', 'sprout', state]);
+  const left = doc.getIn(['kind', 'sprout']) as { items?: unknown[] } | undefined;
+  if (left && !left.items?.length) doc.deleteIn(['kind', 'sprout']);
+  return doc.toString({ lineWidth: 0 });
+}

@@ -18,7 +18,7 @@ import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
 import { lifecycleOf, specProblems, TEMPLATES, type FlowSpec } from '../flow/shape.ts';
-import { newKindYaml, withFlow } from '../flow/write.ts';
+import { newKindYaml, withFlow, withStepSprout } from '../flow/write.ts';
 import { railSvg } from '../flow/svg.ts';
 
 const StageBody = z.object({
@@ -32,7 +32,11 @@ const StageBody = z.object({
 });
 const FlowBody = z.object({ stages: z.array(StageBody).min(1).max(12) });
 const SaveBody = FlowBody.extend({ expectedVersion: z.string().min(1) });
+const StepSproutBody = z.object({ button: z.string().max(40).optional(), instructions: z.string().max(4000).optional(), expectedVersion: z.string().min(1) });
 const NewBody = z.object({ name: z.string().min(1).max(80), template: z.enum(TEMPLATES), approvers: z.array(z.string().max(200)).max(50).default([]) });
+
+/** The message a save of Sprout's work at a step leaves in the document's history. */
+export const STEP_SPROUT_MESSAGE = "set Sprout's work at a step, on the flow page";
 
 /** The message a save of a flow leaves in the document's history. */
 export const FLOW_MESSAGE = 'set how its work flows, in the flow editor';
@@ -74,6 +78,23 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     }
     const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, documentId: doc.id, yaml, message: FLOW_MESSAGE, expectedVersionId: input.expectedVersion, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
     ctx.log.info('flow.saved', { prefix: kind.address, documentId: doc.id, status: r.status, stages: input.stages.length, by: p.userId });
+    if (r.status === 'conflict') return c.json({ error: `${kind.address} changed while you edited it; reload to start from what it is now.` }, 409);
+    return c.json({ status: r.status, version: r.version.id });
+  });
+
+  reg.add({ method: 'put', path: '/kinds/:kind/sprout/:state', summary: "Set Sprout's work at one step of a kind (VAN-5043 point 7): the step's button and how this program does the step, saved into the kind's document as a new version. Both empty takes the kind's own word off the step", tag: 'documents', params: ['kind', 'state'], body: { button: "the step's Sprout button", instructions: 'how this program does the step, for Sprout', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
+  app.put('/kinds/:kind/sprout/:state', async (c) => {
+    const { p, kind, ws } = await kindOf(c);
+    const input = await body(c, StepSproutBody);
+    const state = c.req.param('state');
+    if (!kind.definition.states.some((x) => x.id === state)) throw notFound('state');
+    if (!kind.document_id) throw new HttpError(422, `${kind.name} ships with the hub; a kind of your own, built on it, sets Sprout's work at its steps`);
+    const doc = await documentById(ctx.db, kind.document_id);
+    const head = doc ? await headVersion(ctx.db, doc) : undefined;
+    if (!doc || !head) throw notFound('document');
+    const yaml = withStepSprout(head.yaml, state, input);
+    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, documentId: doc.id, yaml, message: STEP_SPROUT_MESSAGE, expectedVersionId: input.expectedVersion, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
+    ctx.log.info('flow.step_sprout.saved', { prefix: kind.address, documentId: doc.id, state, status: r.status, button: !!input.button?.trim(), instructions: input.instructions?.trim().length ?? 0, by: p.userId });
     if (r.status === 'conflict') return c.json({ error: `${kind.address} changed while you edited it; reload to start from what it is now.` }, 409);
     return c.json({ status: r.status, version: r.version.id });
   });

@@ -9,7 +9,7 @@
 import { DeckStyleSchema } from './schema-style.ts';
 import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { z } from 'zod';
-import { JOB_ACTS, STEP_WORK, STEPS, StepLevelsSchema } from './schema-steps.ts';
+import { JOB_ACTS, STEP_WORK, STEPS, StepLevelsSchema, StepSproutSchema } from './schema-steps.ts';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
 import { ObserveSchema } from './schema-observe.ts';
 import { NodeOpenItemSchema } from './schema-open.ts';
@@ -509,6 +509,10 @@ export const KindSchema = z
       .optional()
       .describe('For a kind built on goal (VAN-3108): its review categories, whether personal goals may roll up into its goals, and its review months'),
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
+    sprout: z
+      .record(z.string().regex(/^[a-z][a-z0-9-]*$/), StepSproutSchema)
+      .optional()
+      .describe("Sprout's work at each step this kind keeps, by state id (VAN-5043 point 7): the step's button, and how this program does the step. Laid over the lifecycle's own or the base's, so a kind that draws no lifecycle of its own sets it too. Edited on the kind's flow page"),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),
     restate: z
       .record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.string().regex(/^[a-z][a-z0-9-]*$/))

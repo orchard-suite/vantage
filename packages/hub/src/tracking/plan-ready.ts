@@ -103,6 +103,8 @@ export interface StepJob {
   readonly button: string;
   readonly asks?: string;
   readonly guide?: string;
+  /** How this program does the step, as the kind says it for Sprout (VAN-5043 point 7). */
+  readonly instructions?: string;
   /** The move on out of the step: the plan's approval, or the first move on. */
   readonly ends?: { readonly to: string; readonly label: string; readonly text: string };
 }
@@ -121,6 +123,7 @@ export function stepJob(def: KindDef, state: string): StepJob | undefined {
     button: s.sprout,
     ...(s.description ? { asks: s.description } : {}),
     ...(s.guide ? { guide: s.guide } : {}),
+    ...(def.stepRules?.[state] ? { instructions: def.stepRules[state] } : {}),
     ...(on ? { ends: { to: on.to, label: on.label ?? on.to, text: to?.text ?? on.to } } : {}),
   };
 }
