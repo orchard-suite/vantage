@@ -12,7 +12,7 @@ import { orgLimits, type OrgLimits } from '../revise/limits.ts';
 import { retentionDays } from '../sprout/retention.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { LACKS } from '../sprout/instructions.ts';
-import { checkSaid, ESTATE, layerVersions, personaLayer, type LayerRow, type LayerState } from '../sprout/layers.ts';
+import { ESTATE, layerVersions, personaLayer, type LayerRow, type LayerState } from '../sprout/layers.ts';
 import { personas as personaRows } from '../sprout/personas.ts';
 import { marketplaceSync, sproutSettings, type MarketplaceSync, type WebSettings } from '../sprout/settings.ts';
 import { liveSkills, skillUses } from '../sprout/skills/store.ts';
@@ -24,13 +24,12 @@ import { monthStart } from '../day.ts';
 
 const DAY_MS = 86_400_000;
 
-/** One version of a layer, and what its check said. */
+/** One version of a layer. */
 export interface LayerVersion {
   readonly version: number;
   readonly state: LayerState;
   readonly at: Date;
   readonly by: string | null;
-  readonly said: string;
   readonly text: string;
 }
 
@@ -43,7 +42,7 @@ export interface PersonaAdmin {
   readonly versions: readonly LayerVersion[];
 }
 
-const versionOf = (l: LayerRow): LayerVersion => ({ version: l.version, state: l.state, at: l.created_at, by: l.author, said: checkSaid(l.verdict), text: l.text });
+const versionOf = (l: LayerRow): LayerVersion => ({ version: l.version, state: l.state, at: l.created_at, by: l.author, text: l.text });
 
 /** One line of a split: who or what, its turns, tokens, and money. */
 export interface UseLine {

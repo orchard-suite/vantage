@@ -3,11 +3,10 @@
  * five verbs like every other thing:
  *
  * - `instructions`: the estate's layer. Anyone reads it; an admin writes it.
- *   A new version waits for Sprout's evals and goes live when they pass.
+ *   A saved version is live at once.
  * - `instructions/persona/<name>`: a persona's layer (VAN-5046). Anyone
- *   reads it; an admin writes it, its text checked as the estate's is. Its
- *   header also says whether it is on and which teams it is open to, which
- *   change no text and run no check.
+ *   reads it; an admin writes it, live at once. Its header also says
+ *   whether it is on and which teams it is open to, which change no text.
  * - `instructions/<workspace>`: a workspace's layer. Its readers read it;
  *   its owner and admins write it, and it is live as it is saved.
  * - `instructions/@me`: what a session of the caller's is told, each part
@@ -29,7 +28,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { sproutLayers, type Layers } from './instructions.ts';
-import { checkSaid, ESTATE, LAYER_MAX, layerVersion, layerVersions, liveLayers, livePersonaVersions, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
+import { ESTATE, LAYER_MAX, layerVersion, layerVersions, liveLayers, livePersonaVersions, personaLayer, saveLayer, workspaceLayer, type LayerKey, type LayerRow } from './layers.ts';
 import { followedPersona } from './persona-follow.ts';
 import { keepPersona, persona as personaRow, personas, PERSONA_NAME, type PersonaRow } from './personas.ts';
 import { sproutSettings } from './settings.ts';
@@ -77,10 +76,9 @@ export async function sessionLayers(ctx: AppContext, p: Principal, pick?: string
 
 const when = (d: Date | null): string => (d ? d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '');
 
-/** One version in a line: its number, state, who wrote it, and what its check said. */
+/** One version in a line: its number, state, and who wrote it when. */
 function versionLine(r: LayerRow): string {
-  const said = checkSaid(r.verdict);
-  return `${r.version}: ${r.state}, by ${r.author ?? 'the hub'}, ${when(r.created_at)}${said ? `; ${said}` : ''}`;
+  return `${r.version}: ${r.state}, by ${r.author ?? 'the hub'}, ${when(r.created_at)}`;
 }
 
 async function layerOf(ctx: AppContext, p: Principal, workspace: string, role: 'viewer' | 'author'): Promise<AccessibleWorkspace> {
@@ -108,7 +106,6 @@ async function layerThing(ctx: AppContext, p: Principal, t: Exclude<Target, { ki
   const key: LayerKey = ws ? workspaceLayer(ws.id) : t.kind === 'persona' ? personaLayer(t.name) : ESTATE;
   const rows = await layerVersions(ctx.db, p.orgId, key, 20);
   const live = rows.find((r) => r.state === 'live');
-  const pending = rows.find((r) => r.state === 'checking');
   const address = ws ? instructionsAddress(ws.slug) : t.kind === 'persona' ? personaAddress(t.name) : INSTRUCTIONS;
   const teams = t.kind === 'workspace' ? [] : await orgTeams(ctx, p.orgId);
   const slugs = new Map(teams.map((w) => [w.id, w.slug]));
@@ -126,12 +123,11 @@ async function layerThing(ctx: AppContext, p: Principal, t: Exclude<Target, { ki
     layer: ws ? `workspace ${ws.slug}` : row ? `persona ${row.name}` : 'estate',
     ...persona,
     live: live ? `version ${live.version}` : row ? 'none; it says nothing, and the layers above hold alone' : 'none, the kernel alone',
-    ...(pending ? { checking: `version ${pending.version}, saved ${when(pending.created_at)}; it goes live when Sprout's evals pass on it` } : {}),
     writes: ws
       ? "this workspace's owner, or an admin; live as it is saved"
       : row
-        ? "an admin. Sprout's evals run on a new text under the estate's layer before it goes live, and a text that was live before goes live at once. on and teams (team workspaces by slug; none is everyone) change no text and run no check"
-        : "an admin; Sprout's evals run on a new text, under each persona that is on, before it goes live, and a text that was live before goes live at once",
+        ? "an admin; live as it is saved. on and teams (team workspaces by slug; none is everyone) change no text"
+        : "an admin; live as it is saved",
     'going back': 'write restore: <version> in this header, and nothing below it',
     ...(t.kind === 'estate' ? { personas: all.map((r) => personaLine(r, slugs, lives.get(r.name), settings!.persona)), 'a persona': `read and write ${personaAddress('<name>')}; writing a new name makes it` } : {}),
     ...(rows.length ? { versions: rows.map(versionLine) } : {}),
@@ -234,10 +230,7 @@ export async function writeInstructions(ctx: AppContext, p: Principal, rest: str
   const saved = await saveLayer(ctx.db, p.orgId, key, next, p.userId);
   if (saved.same) return { address, status: state ? 'saved' : 'unchanged', version: String(saved.version), message: state ? `${state}; its text is unchanged, version ${saved.version}` : `${address} already says that; version ${saved.version} is live` };
   const target = ws ? `workspace:${ws.id}` : t.kind === 'persona' ? `persona:${t.name}` : 'estate';
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.instructions.save', surface: p.surface, target, details: { before: saved.version > 1 ? saved.version - 1 : null, version: saved.version, state: saved.state, ...(restore !== undefined ? { restore } : {}) } });
-  const said =
-    saved.state === 'live'
-      ? `saved ${address} as version ${saved.version}${restore !== undefined ? `, the text of version ${restore}` : ''}; it is live, and every Sprout conversation that opens from now on follows it`
-      : `saved ${address} as version ${saved.version}; Sprout's evals run on it now, and it goes live when they pass. Read ${address} for how its check ends`;
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.instructions.save', surface: p.surface, target, details: { before: saved.version > 1 ? saved.version - 1 : null, version: saved.version, ...(restore !== undefined ? { restore } : {}) } });
+  const said = `saved ${address} as version ${saved.version}${restore !== undefined ? `, the text of version ${restore}` : ''}; it is live, and every Sprout conversation that opens from now on follows it`;
   return { address, status: 'saved', version: String(saved.version), message: state ? `${state}; ${said}` : said };
 }

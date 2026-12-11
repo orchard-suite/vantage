@@ -1,7 +1,6 @@
 /**
  * Sprout's personas on the admin page (VAN-5046 point 4): each one's state,
- * the teams it is open to, its live version, its text, and every version
- * with what its check said. Each change is a write to the persona's own
+ * the teams it is open to, its live version, its text, and every version. Each change is a write to the persona's own
  * address, so it is audited the same as an agent's.
  */
 import { useState } from 'react';
@@ -58,11 +57,11 @@ function Persona({ p, m }: { readonly p: PersonaRowModel; readonly m: Model }) {
         {p.isDefault || !p.on ? null : <MakeDefault name={p.name} settings={m.settings.text} />}
       </h3>
       <State p={p} teams={m.personas.teams} />
-      <TextEditor key={p.text.version} t={p.text} label={`The ${p.name} persona's instructions`} rows={6} hint="Plain words. A new text goes live when Sprout's evals pass on it under the organization's instructions." />
+      <TextEditor key={p.text.version} t={p.text} label={`The ${p.name} persona's instructions`} rows={6} hint="Plain words. A saved text is live at once." />
       <GovTable
-        head={['Version', 'State', 'Saved', 'By', 'Its check', '']}
+        head={['Version', 'State', 'Saved', 'By', '']}
         none="No version yet."
-        rows={p.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.said, h.live ? '' : <Restore key="r" address={p.text.address} version={h.version} what={`the ${p.name} persona's text`} />])}
+        rows={p.history.map((h) => [String(h.version), h.live ? <b key="s">live</b> : h.state, h.at, h.by, h.live ? '' : <Restore key="r" address={p.text.address} version={h.version} what={`the ${p.name} persona's text`} />])}
       />
     </section>
   );
@@ -85,7 +84,7 @@ function AddPersona() {
 
 export function Personas({ m }: { readonly m: Model }) {
   return (
-    <AdmSec id="h-personas" title="Personas" count={m.personas.rows.length} note="A persona is a set of instructions a person picks for a conversation, below the organization's and above each workspace's. Each text is checked by Sprout's evals before it goes live, and every version is kept.">
+    <AdmSec id="h-personas" title="Personas" count={m.personas.rows.length} note="A persona is a set of instructions a person picks for a conversation, below the organization's and above each workspace's. A saved text is live at once, and every version is kept.">
       <div className="spr-personas">
         {m.personas.rows.map((p) => (
           <Persona key={p.name} p={p} m={m} />

@@ -184,10 +184,9 @@ adds its eval, tagged `program`, with a call budget in its graders.
 Sprout's own cases live in `packages/hub/src/sprout/evals/cases/`, one
 file each, listed in its `index.ts` (VAN-5042 point 21). The runner beside
 them runs the real engine, with Sprout's own instructions and tools, on a
-hub in memory seeded for each run. Two callers use it: an eval run, through
+hub in memory seeded for each run. An eval run calls it, through
 `scripts/sprout-eval.ts` on the runner's Claude credential, judged like
-any case; and a running hub's engine, on the hub's credential,
-before a new version of the estate's instructions goes live. An eval run
+any case. A saved instruction text runs no eval: it is live at once. An eval run
 picks them when a case, the runner, or
 `packages/hub/src/sprout/evals/surface.json` changed. That file pins
 Sprout's kernel and every tool it holds; a change to either fails

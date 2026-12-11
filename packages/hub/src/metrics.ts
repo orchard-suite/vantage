@@ -36,7 +36,6 @@ export interface HubMetrics {
   readonly aiTokens: Counter;
   /** One per Sprout turn that ends, by `outcome` (done, stopped, failed) and `model`. */
   readonly sproutTurns: Counter;
-  readonly sproutLayerChecks: Counter;
   readonly sproutSkillReads: Counter;
   readonly sproutSkillUses: Counter;
   readonly aiAsks: Counter;
@@ -172,7 +171,6 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     aiAsks: meter.createCounter('vantage.ai.asks', { description: 'Small asks on a page (reword, title, summary) that ended, by ask and outcome.' }),
     sproutSkillReads: meter.createCounter('vantage.sprout.skill_reads', { description: "Reads of the estate's skill marketplace, by outcome: read or failed." }),
     sproutSkillUses: meter.createCounter('vantage.sprout.skill_uses', { description: 'Skills a Sprout turn used, by where each came from: marketplace, estate, workspace, or unknown.' }),
-    sproutLayerChecks: meter.createCounter('vantage.sprout.layer_checks', { description: "Checks of a new version of the estate's Sprout instructions that ended, by outcome: live, failed, or replaced." }),
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by outcome.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),

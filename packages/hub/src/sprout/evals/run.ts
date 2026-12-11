@@ -3,9 +3,8 @@
  * a hub in memory of its own, seeded for the case, and the real Sprout
  * engine on it, with the engine's own instructions, tools, and limits. The
  * person writes the case's messages; the graders read what the conversation
- * kept. Two callers run it: the eval gate, on the runner's own
- * credential (scripts/sprout-eval.ts), and a running hub's engine, on the
- * hub's credential, before a new estate layer goes live (layer-check.ts).
+ * kept. The eval gate runs it, on the runner's own credential
+ * (scripts/sprout-eval.ts).
  *
  * A fault of the machinery (a model call that failed, a turn that never
  * ended, a judge with no verdict) is reported as a fault, never as a score.
@@ -50,12 +49,6 @@ export interface SuiteResult {
 
 /** A machinery fault: the run says what broke and is never scored. */
 export class Fault extends Error {}
-
-/** The settings a hub in memory needs to reach the model as `config` does. */
-export function credentialSettings(config: Config): Record<string, string> {
-  const pick = { AI_KEY_KIND: config.AI_KEY_KIND, AI_API_KEY: config.AI_API_KEY, AI_KEY_FILE: config.AI_KEY_FILE, AI_BASE_URL: config.AI_BASE_URL, AI_KEY_HEADER: config.AI_KEY_HEADER, AI_MODEL: config.AI_MODEL };
-  return Object.fromEntries(Object.entries(pick).flatMap(([k, v]) => (v === undefined ? [] : [[k, v]])));
-}
 
 /** The cases a run takes: every one, or the one named. */
 export function casesOf(only?: string): { name: string; c: SproutCase }[] {
@@ -138,12 +131,8 @@ async function judge(ctx: AppContext, rubric: string, text: string): Promise<{ p
 }
 
 export interface RunOptions {
-  /** The settings that reach the model (credentialSettings). */
+  /** The settings that reach the model. */
   readonly credential: Readonly<Record<string, string>>;
-  /** The estate's layer to run under, when the case names none of its own. */
-  readonly estate?: string;
-  /** The persona's text to run under, as the organization's default, when the case names none of its own (VAN-5046). */
-  readonly persona?: string;
 }
 
 /** One run of one case, on a hub in memory of its own. */
@@ -152,10 +141,8 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
   const hub = caseHub(ctx);
   try {
     const ada = await hub.as('ada', { admin: c.admin ?? false });
-    const estate = c.estate ?? o.estate;
-    if (estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, estate, null, { checked: true });
-    const persona = c.persona ?? o.persona;
-    if (persona) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), persona, null, { checked: true });
+    if (c.estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, c.estate, null);
+    if (c.persona) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona, null);
     await c.seed(hub, ada);
     const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, ada, c));
     const verdicts: Verdict[] = [];
@@ -189,15 +176,13 @@ export interface SuiteOptions extends RunOptions {
   readonly runs?: number;
   /** Runs at once: each is a hub in memory and a Claude Code process. */
   readonly atOnce: number;
-  /** Leaves out the cases that set the estate's or the persona's layer themselves, as a check of either does. */
-  readonly ownLayersOnly?: boolean;
   /** Told of each run as it ends. */
   readonly ran?: (name: string, r: RunResult) => void;
 }
 
 /** Every run of every case, a few at once. */
 export async function runSuite(o: SuiteOptions): Promise<SuiteResult> {
-  const cases = casesOf(o.only).filter(({ c }) => !(o.ownLayersOnly && (c.estate !== undefined || c.persona !== undefined)));
+  const cases = casesOf(o.only);
   const jobs = cases.flatMap(({ name, c }) => Array.from({ length: o.runs ?? c.runs ?? 3 }, () => ({ name, c })));
   const results = new Map<string, RunResult[]>(cases.map(({ name }) => [name, []]));
   let next = 0;
