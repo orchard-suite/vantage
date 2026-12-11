@@ -14,6 +14,7 @@ import { addMonths, monthKey, parseMonth } from '../day.ts';
 import { plural } from './library.ts';
 import { tokens } from './admin-revisions.ts';
 import { sproutForm, type SproutForm } from './sprout-form.ts';
+import { CHIEF_OF_STAFF } from '../sprout/instructions.ts';
 import { SPROUT_TABS, sproutHref, type SproutTab } from './sprout-paths.ts';
 import type { ToolsPage } from './tools.ts';
 
@@ -271,7 +272,7 @@ export function adminSproutModel(d: SproutAdminData, settings: SproutText, layer
   return {
     tab,
     tabs: SPROUT_TABS.map((id) => ({ id, label: TAB_WORDS[id], href: sproutHref(id), current: id === tab })),
-    form: sproutForm(settings, { refused: d.web.refused, personas: d.personas.rows.map((p) => p.name), teams: d.personas.teams, chiefs: d.skills.chiefs }),
+    form: sproutForm(settings, { refused: d.web.refused, personas: d.personas.rows.map((p) => p.name), teams: d.personas.teams, chiefs: d.skills.chiefs, shipped: CHIEF_OF_STAFF }),
     stack: stackOf(d, history),
     ...(toolsPage ? { toolsPage } : {}),
     intro: 'Sprout is the agent inside the hub. Everything here is counts and settings: no number reads a conversation. Each change below is saved as text, the same text an agent reads and writes at its address, and goes in the audit log with what it was before.',

@@ -9,6 +9,10 @@ export const SPROUT_ROOM_CSS = `
 .spf-field small{color:var(--muted);font-size:var(--fs-xs)}
 .spf-field textarea{font:var(--fs-s)/1.5 var(--mono);resize:vertical}
 .spf-short{max-width:140px}
+.spf-shipped{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s);color:var(--ink2)}
+.spf-shipped pre{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg);font:var(--fs-s)/1.5 var(--mono);white-space:pre-wrap;max-height:260px;overflow:auto}
+.spf-shipped-acts{display:flex;gap:10px;align-items:center}
+.spf-shipped-acts small{flex:1;color:var(--muted);font-size:var(--fs-xs)}
 .spf-check{display:flex;gap:10px;align-items:flex-start;font-size:var(--fs-s)}
 .spf-check span{display:flex;flex-direction:column}
 .spf-check small{color:var(--muted);font-size:var(--fs-xs)}

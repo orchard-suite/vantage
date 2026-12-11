@@ -27,6 +27,31 @@ function Field({ label, hint, children }: { readonly label: string; readonly hin
   );
 }
 
+/** The skill a copy of the shipped chief of staff is saved as: the estate's own, which an admin edits on the Skills tab. */
+const OWN_CHIEF = 'chief-of-staff';
+const ownChief = (text: string): string => `---\nname: ${OWN_CHIEF}\ndescription: Plans a person's day as their chief of staff, across every program they run.\n---\n\n${text}\n`;
+
+/** What the chief of staff that ships with Vantage is told, under the picker, and a copy of it as the estate's own skill to change. */
+function Shipped({ text, own, pick }: { readonly text: string; readonly own: boolean; readonly pick: () => void }) {
+  const { busy, call } = useCall();
+  const start = (): void =>
+    void call('POST', '/api/v1/text/write', { writes: [{ address: `skills/estate/${OWN_CHIEF}`, text: ownChief(text) }], message: 'Start the chief of staff skill from the one that ships with Vantage' }).then((done) => {
+      if (done) pick();
+    });
+  return (
+    <div className="spf-shipped">
+      <span>What the one that ships with Vantage is told, in every person's conversation for the day</span>
+      <pre>{text}</pre>
+      <div className="spf-shipped-acts">
+        <small>{own ? `estate:${OWN_CHIEF} is already a skill here; change it on the Skills tab.` : `Copies it to estate:${OWN_CHIEF}, picks it, and leaves Save to you. Change it on the Skills tab; workspace and personal instructions tailor it further.`}</small>
+        <button className="btn sm" type="button" disabled={busy || own} onClick={start}>
+          Start a skill from this
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Check({ label, hint, on, set, disabled }: { readonly label: string; readonly hint: string; readonly on: boolean; readonly set: (on: boolean) => void; readonly disabled?: boolean }) {
   return (
     <label className="spf-check">
@@ -128,6 +153,7 @@ export function SettingsForm({ f }: { readonly f: SproutForm }) {
             </select>
           </Field>
         </div>
+        {chief === '' ? <Shipped text={f.skills.shipped} own={f.skills.chiefs.includes(`estate:${OWN_CHIEF}`)} pick={() => setChief(`estate:${OWN_CHIEF}`)} /> : null}
         {f.skills.teams.length ? (
           <div className="spf-teams" role="group" aria-label="Team workspaces that write their own skills">
             <span>Team workspaces that write their own skills</span>
