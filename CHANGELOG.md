@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.110.1](https://github.com/orchard-suite/vantage/compare/v5.110.0...v5.110.1) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** wake the journal job on switch-on ([40f00c2](https://github.com/orchard-suite/vantage/commit/40f00c26854a39010dabf137c802103023ef18d9))
+
 ## [5.110.0](https://github.com/orchard-suite/vantage/compare/v5.109.1...v5.110.0) (2026-12-11)
 
 ### Features
