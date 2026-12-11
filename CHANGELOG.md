@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.3.0](https://github.com/orchard-suite/vantage/compare/v6.2.0...v6.3.0) (2026-12-11)
+
+### Features
+
+* **vantage:** nudge quiet order runs, desk machine ([7df513a](https://github.com/orchard-suite/vantage/commit/7df513afacf038392ce8a6ca9d3905e8cebdff6c))
+* **vantage:** one order log at three heights ([8b83001](https://github.com/orchard-suite/vantage/commit/8b83001bb71f7fffed3272ebad32ad1961439a9c))
+* **vantage:** push the hub's holdings to the catalog ([e682f9b](https://github.com/orchard-suite/vantage/commit/e682f9b518eb4efc64bce95fb02cb4055deb934a))
+
 ## [6.2.0](https://github.com/orchard-suite/vantage/compare/v6.1.0...v6.2.0) (2026-12-11)
 
 ### Features
