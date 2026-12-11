@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.118.0](https://github.com/orchard-suite/vantage/compare/v5.117.0...v5.118.0) (2026-12-11)
+
+### Features
+
+* **vantage:** draw a roadmap as a flow of waits ([dc2a60e](https://github.com/orchard-suite/vantage/commit/dc2a60e4c4fa19d9f5313b9257e71f3e1a97507c))
+
 ## [5.117.0](https://github.com/orchard-suite/vantage/compare/v5.116.0...v5.117.0) (2026-12-11)
 
 ### Features
