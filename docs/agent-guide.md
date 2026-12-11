@@ -2885,7 +2885,7 @@ on:
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
 | `verifying` | in progress | the check step passes it (by proof, the default), or a checker fails it to `building` or `shaping` (note) |
-| `shipping` | in progress | proof: a release tag carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153) |
+| `shipping` | in progress | proof: a release tag (`v1.2.0`, or a component's `api-v1.2.0`) carries every commit; with nothing to ship (no commit names it, no open part or proof item, no proof box, nobody holds or claims it) the hub moves it on to `done`, attested, with the note "nothing to ship: no commit names it" (VAN-3153) |
 | `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
 | `done` | done | reached by proof; a later commit links as proof and never reopens it |
 | `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
@@ -6595,12 +6595,16 @@ document.
   open. A commit that meets no line says `Meets: none`.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
-  releases (`v*` unless it says otherwise), `false` for none, or
+  releases, `false` for none, or
   `landing`, for a repository whose release is landing on its branch (a
   GitOps or docs repository that never cuts a tag). An entry in
   `repositories` gives one repository its own rule:
   `{"repository": "acme/deploy", "releases": "landing"}`; a plain
-  `"acme/shop"` takes the connector's. With tags, the connector finds,
+  `"acme/shop"` takes the connector's. Unless it says otherwise, the glob
+  is `{v*,*-v[0-9]*}`: a plain version tag (`v3.148.0`), or a
+  component's (`api-v3.16.0`, `worker-v0.1.31`) in a repository that
+  versions each component on its own; any such tag that carries a commit
+  releases it. With tags, the connector finds,
   for each commit that names an item, the first release that carries it;
   with `landing`, each such commit is its own release, named after the
   branch and cut when it landed. The hub links that release as proof

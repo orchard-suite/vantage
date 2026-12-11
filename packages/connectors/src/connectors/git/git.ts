@@ -9,7 +9,8 @@
  * names as proof. A commit never changes, so each is read once and kept
  * between runs. For a commit that names an item, the run also finds the
  * first release that carries it (`./releases.ts`, VAN-3057): a tag that
- * matches the repository's `releases` glob, or, for a repository that
+ * matches the repository's `releases` glob (by default `RELEASE_TAGS`, a
+ * plain `v1.2.0` or a component's `api-v1.2.0`), or, for a repository that
  * releases by landing, the commit itself, named after the branch. It also
  * finds the
  * branches and deployments the hub serves that carry it (`./evidence.ts`,
@@ -57,6 +58,13 @@ export const FORGE_URLS: Readonly<Partial<Record<ForgeName, string>>> = { github
 /** The word in `releases` that makes each commit landing on the branch its own release (VAN-3057). */
 export const LANDING = 'landing';
 
+/**
+ * The tags that are releases unless a rule says otherwise: a plain version
+ * (`v3.148.0`), or a component's version in a repository that versions each
+ * component on its own (`api-v3.16.0`, `worker-v0.1.31`).
+ */
+export const RELEASE_TAGS = '{v*,*-v[0-9]*}';
+
 const RELEASES = z
   .union([z.string().min(1).max(200), z.literal(false)])
   .describe(`How the repository releases (VAN-3057): a glob of the tags that are releases; false for none; or ${LANDING}, where landing on the branch is the release, so each commit that names an item is its own release, named after the branch and cut when it landed. A release that carries every commit of an item reported done ships it`);
@@ -82,7 +90,7 @@ export const GitConfigSchema = z
     branch: z.string().min(1).optional().describe("The branch merges land on; default each repository's own default branch"),
     depth: z.number().int().min(1).max(1000).default(200).describe('How many commits back to read; a tie checked at an older commit is reported as unknown'),
     paths: z.array(z.string().min(1)).optional().describe('Keep only files these paths watch: globs (packages/**, *.md), folders (src/), or exact files, the way vantage.yaml watch names them'),
-    releases: RELEASES.default('v*').describe(`How every repository releases unless its entry says otherwise (VAN-3057): a glob of the tags that are releases (v* by default); false for none; or ${LANDING}, where each commit that names an item is its own release on the day it landed. A release that carries every commit of an item reported done ships it`),
+    releases: RELEASES.default(RELEASE_TAGS).describe(`How every repository releases unless its entry says otherwise (VAN-3057): a glob of the tags that are releases (by default ${RELEASE_TAGS}: a plain v1.2.0, or a component's api-v1.2.0 in a repository that versions each component on its own); false for none; or ${LANDING}, where each commit that names an item is its own release on the day it landed. A release that carries every commit of an item reported done ships it`),
     check: z
       .array(z.string().regex(/^[^@\s]+@[0-9a-f]{7,64}$/, 'host/owner/name@sha'))
       .max(200)

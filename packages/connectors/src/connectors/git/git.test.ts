@@ -3,7 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { BatchSchema } from '../../batch.ts';
 import { keptStore } from '../../kept.ts';
 import { drain, fixtureFetch, testContext } from '../../testing.ts';
-import { gitConnector, GitConfigSchema, repositoryHost, watches } from './git.ts';
+import { gitConnector, GitConfigSchema, RELEASE_TAGS, repositoryHost, watches } from './git.ts';
 
 const detail = (sha: string, date: string, title: string, files: { filename: string; patch?: string }[], trailers = '') => ({ sha, commit: { message: `${title}\n\nbody${trailers ? `\n\n${trailers}` : ''}`, author: { name: 'Ada Example', email: 'ada@example.com', date }, committer: { date } }, files });
 
@@ -161,7 +161,7 @@ describe('git connector', () => {
 
   test('a GitHub config written before forges existed parses as GitHub, unchanged', () => {
     const c = GitConfigSchema.parse({ url: 'https://git.example.com/api/v3', app: { id: 'Iv23app', privateKey: 'KEY', installation: 7 }, repositories: ['acme/shop'], branch: 'main', depth: 50, paths: ['src/'] });
-    expect(c).toEqual({ forge: 'github', url: 'https://git.example.com/api/v3', app: { id: 'Iv23app', privateKey: 'KEY', installation: 7 }, repositories: ['acme/shop'], branch: 'main', depth: 50, paths: ['src/'], releases: 'v*' });
+    expect(c).toEqual({ forge: 'github', url: 'https://git.example.com/api/v3', app: { id: 'Iv23app', privateKey: 'KEY', installation: 7 }, repositories: ['acme/shop'], branch: 'main', depth: 50, paths: ['src/'], releases: RELEASE_TAGS });
     expect(GitConfigSchema.safeParse({ repositories: ['acme/platform/shop'] }).success).toBe(false);
   });
 
@@ -194,6 +194,29 @@ describe('git connector', () => {
     const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
     expect(second!.changes![0]!.commits[2]!.release?.tag).toBe('v1.0.0');
     expect(again.calls.some((c) => c.url.includes('compare'))).toBe(false);
+  });
+
+  test('3057: in a repository that versions each component, a component tag is a release by default, and a rerun finds one cut after the commit was kept', async () => {
+    const tags = [{ name: 'worker-v0.1.31', commit: { sha: 'ccc3333' } }, { name: 'api-v3.16.0', commit: { sha: 'ccc3333' } }, { name: 'nightly-build', commit: { sha: 'ccc3333' } }];
+    const forge = (cut: boolean) => {
+      const own = fixtureFetch('', [{ match: '/tags?per_page', json: cut ? tags : [] }, { match: /compare\/[a-z]+-v[0-9.]+\.\.\.ccc3333/, json: { status: 'identical' } }]);
+      const base = api();
+      return { own, fetch: async (input: Parameters<typeof own.fetch>[0], init?: Parameters<typeof own.fetch>[1]) => {
+        const r = await own.fetch(input, init);
+        return r.status === 404 ? base.fetch(input, init) : r;
+      } };
+    };
+    const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main' });
+    const kept = keptStore();
+    // Before any tag: the commit is kept with no release.
+    const [first] = await drain(gitConnector.discover({ ...testContext(config, forge(false).fetch), kept }));
+    expect(first!.changes![0]!.commits[2]!.release).toBeUndefined();
+    // The component tags exist now; the kept commit is asked about again, and the first of them that carries it ships it.
+    const cut = forge(true);
+    const [second] = await drain(gitConnector.discover({ ...testContext(config, cut.fetch), kept: keptStore(kept.entries()) }));
+    expect(second!.changes![0]!.commits[2]!.release).toEqual({ tag: 'api-v3.16.0', at: '2026-11-03T10:00:00.000Z' });
+    expect(second!.changes![0]!.commits[0]!.release).toBeUndefined();
+    expect(cut.own.calls.some((c) => c.url.includes('nightly-build'))).toBe(false);
   });
 
   test('3059: a key of no kind the hub has names nothing, and the run spends no forge call on it', async () => {

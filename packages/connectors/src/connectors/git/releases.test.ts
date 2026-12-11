@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { RELEASE_TAGS } from './git.ts';
 import { firstRelease, releasesOn, type Release } from './releases.ts';
 
 const history = [
@@ -28,6 +29,19 @@ describe('releases', () => {
       { tag: 'v1.0.0', sha: 'r1', at: '2026-11-01T11:00:00.000Z' },
       { tag: 'v1.1.0', sha: 'r2', at: '2026-11-02T11:00:00.000Z' },
     ]);
+  });
+
+  test('by default a release is a plain version tag or a component\'s, and no other tag', () => {
+    const tags = [
+      { name: 'v3.148.0', sha: 'r1' },
+      { name: 'api-v3.16.0', sha: 'r2' },
+      { name: 'worker-v0.1.31', sha: 'r2' },
+      { name: 'terraform-v1.77.0', sha: 'c3' },
+      { name: 'nightly', sha: 'c3' },
+      { name: 'api-3.16.0', sha: 'c3' },
+      { name: 'foo-vendor', sha: 'c3' },
+    ];
+    expect(releasesOn(tags, RELEASE_TAGS, history).map((r) => r.tag)).toEqual(['v3.148.0', 'api-v3.16.0', 'worker-v0.1.31', 'terraform-v1.77.0']);
   });
 
   test('on a straight history a released commit is found in three asks, and an unreleased one in one', async () => {

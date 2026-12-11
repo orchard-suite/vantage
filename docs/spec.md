@@ -4532,7 +4532,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   proof too (VAN-3057): the connector's `releases` says how its
   repositories release, and an entry in `repositories` may give one its
   own rule, `{"repository": "owner/name", "releases": ...}`. The rule is a
-  glob of the tags that are releases (`v*` by default), `false` for none,
+  glob of the tags that are releases (by default `{v*,*-v[0-9]*}`: a
+  plain `v1.2.0`, or `api-v1.2.0` in a repository that versions each
+  component on its own), `false` for none,
   or `landing`, for a repository whose release is landing on its branch:
   each commit there that names an item is its own release, named after
   the branch and cut when it landed. The
