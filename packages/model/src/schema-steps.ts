@@ -26,7 +26,6 @@ export const StepLevelsSchema = z
   })
   .strict();
 
-/** Who does a state's step, as the state names it: the job installed in its space, or a person with Sprout (VAN-3134, VAN-5043). */
 /** A kind's own word on Sprout's work at one of its steps (VAN-5043 point 7), laid over the step it keeps from its lifecycle or its base. */
 export const StepSproutSchema = z
   .object({
@@ -35,6 +34,13 @@ export const StepSproutSchema = z
   })
   .strict();
 export type StepSprout = z.infer<typeof StepSproutSchema>;
+
+/** A kind's word on Sprout's work at each step it keeps, by state id. */
+export const KindSproutSchema = z
+  .record(z.string().regex(/^[a-z][a-z0-9-]*$/), StepSproutSchema)
+  .describe("Sprout's work at each step this kind keeps, by state id (VAN-5043 point 7): the step's button, and how this program does the step. Laid over the lifecycle's own or the base's, so a kind that draws no lifecycle of its own sets it too. Edited on the kind's flow page");
+
+/** Who does a state's step, as the state names it: the job installed in its space, or a person with Sprout (VAN-3134, VAN-5043). */
 
 export const STEP_WORK = {
   job: z.enum(JOB_ACTS).optional().describe('Where an item waits on the job installed in its space that does this (VAN-3134): triage. It waits on no person there; a move into it fires that job, and the job moves it on'),
