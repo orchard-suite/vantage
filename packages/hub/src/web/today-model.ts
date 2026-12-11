@@ -94,7 +94,7 @@ export interface TodayModel {
   readonly shipped: readonly TodayShipped[];
 }
 
-/** The asks in the Inbox's own order (VAN-5024): an approval another system waits on first, then what each frees, then its lane's order. */
+/** The asks in the Inbox's own order (VAN-5024): an approval another system waits on first, then work in flight, then the rest, then new work, each by what it frees, then its lane's order. */
 export function rankAsks(rows: readonly DeskRow[]): DeskRow[] {
   return rows
     .map((r, i) => ({ r, i }))

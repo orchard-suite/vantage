@@ -26,6 +26,16 @@ describe('Today', () => {
     expect(rankAsks([row('a', 9), approval, row('b', 5), gate]).map((r) => r.id)).toEqual(['orrery', 'gate', 'a', 'b']);
   });
 
+  test('puts a stopped agent\'s question above heavier asks that start new work, and work in flight before the rest', () => {
+    const stopped: DeskRow = { ...row('asked', 1), agent: 'stopped', class: 'in-progress' };
+    const start: DeskRow = { ...row('start', 9, 'decide'), form: 'move', class: 'not-started' };
+    const accept: DeskRow = { ...row('accept', 7, 'decide'), form: 'move', class: 'not-started' };
+    const record: DeskRow = { ...row('record', 3, 'decide'), form: 'record' };
+    const review: DeskRow = { ...row('review', 2, 'approve'), form: 'move', class: 'in-progress' };
+    const approval: DeskRow = { ...row('orrery', 0, 'approve'), form: 'approval' };
+    expect(rankAsks([start, accept, record, stopped, review, approval]).map((r) => r.id)).toEqual(['orrery', 'review', 'asked', 'record', 'start', 'accept']);
+  });
+
   test("builds Sprout's questions from the page's own numbers, the most pressing first", () => {
     const quiet = { counts: { asks: 0, upkeep: 0, shipped: 0, behind: 0 }, programs: [], agents: { runs: [], stopped: 0 }, upkeep: [] };
     expect(questionsOf(quiet)).toEqual(['What should I work on today?']);

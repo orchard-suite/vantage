@@ -306,7 +306,7 @@ function Part({ s, m }: { readonly s: TodaySection; readonly m: TodayModel }) {
   switch (s) {
     case 'asks':
       return m.asks.length ? (
-        <Section id="asks" title={SECTION_WORD.asks} count={m.counts.asks} hint="By what each frees" more={m.counts.asks > m.asks.length ? { href: deskHref('needs'), text: `All ${m.counts.asks} in the Inbox` } : undefined}>
+        <Section id="asks" title={SECTION_WORD.asks} count={m.counts.asks} hint="Work under way first" more={m.counts.asks > m.asks.length ? { href: deskHref('needs'), text: `All ${m.counts.asks} in the Inbox` } : undefined}>
           <ul className="td-asks">
             {m.asks.map((a) => (
               <AskCard key={a.row.id} a={a} />

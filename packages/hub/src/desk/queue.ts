@@ -10,8 +10,9 @@
  * Vantage noticed (insights), work nobody reported done, work marked done
  * that nothing shows works yet, runs that stopped before they finished, old
  * links in records, and what is due.
- * Inside a lane, the row that moves the most work comes first: its weight
- * (weight.ts), then the nearest milestone, then the longest wait.
+ * Inside a lane, work in flight comes before new work (order.ts), then the
+ * row that moves the most work: its weight (weight.ts), then the nearest
+ * milestone, then the longest wait.
  * The queue keeps nothing of its own: it is one pure fold over what the hub
  * already answers (My work, the mentions, the facts), so a row is always a
  * real thing and leaves the queue when the thing stops waiting.
@@ -69,6 +70,8 @@ export interface DeskRow {
   readonly agent?: 'working' | 'stopped';
   /** For a question: its first words, so the row says what is stuck. */
   readonly asks?: string;
+  /** For an item: its state's class, which tells work under way from work not started (order.ts). */
+  readonly class?: Row['class'];
 }
 
 /** A row before it is weighed. */
@@ -165,7 +168,7 @@ export function firstWords(text: string, max = 90): string {
 }
 
 function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question): Bare {
-  const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r), space: names(r.workspace) };
+  const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r), space: names(r.workspace), class: r.class };
   if (why.includes('answer its question')) {
     // The one who asked wants the answer; an agent that asked and let go reads as stopped, not as at work (VAN-5024).
     const asked = q ? { who: q.by, asks: firstWords(q.text), ...(q.by.kind === 'agent' ? { agent: q.working ? ('working' as const) : ('stopped' as const) } : {}) } : {};
@@ -178,7 +181,7 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
 
 /** A step the reader does (VAN-3139): what it frees is its weight's, and Done is its one act. */
 function taskRow(r: Row, names: DeskInput['names']): Bare {
-  return { id: `item:${r.key}`, lane: 'do', form: 'task', key: r.key, keyHref: itemHref(r), title: r.title, what: 'to do', who: itemAsker(r), where: names(r.workspace), space: names(r.workspace), at: r.updated, href: itemHref(r) };
+  return { id: `item:${r.key}`, lane: 'do', form: 'task', class: r.class, key: r.key, keyHref: itemHref(r), title: r.title, what: 'to do', who: itemAsker(r), where: names(r.workspace), space: names(r.workspace), at: r.updated, href: itemHref(r) };
 }
 
 function mentionRow(m: MentionItem): Bare {

@@ -40,8 +40,9 @@ describe('the Desk queue', () => {
     const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3' }], total: 1 } } };
     const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], orphan: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
     expect(d.rows.map((r) => [r.lane, r.form, r.id])).toEqual([
-      ['approve', 'proposal', 'item:PROP-1'],
+      // SW-2 is under way, so its approval comes before a plan change that starts nothing yet.
       ['approve', 'move', 'item:SW-2'],
+      ['approve', 'proposal', 'item:PROP-1'],
       ['answer', 'question', 'item:SW-1'],
       ['answer', 'question', 'item:SW-3'],
       ['answer', 'mention', 'mention:c1'],
@@ -110,6 +111,17 @@ describe('the Desk queue', () => {
     expect(asksSomething('See the new box.')).toBe(false);
     const now = Date.parse('2026-12-01T12:00:00Z');
     expect([ageOf('2026-12-01T11:48:00Z', now), ageOf('2026-12-01T09:00:00Z', now), ageOf('2026-11-27T12:00:00Z', now), ageOf('2026-12-01T12:00:00Z', now)]).toEqual(['12m', '3h', '4d', '1m']);
+  });
+
+  test('inside a lane, work in flight comes before the rest, and a move that starts new work comes last, however much each frees', () => {
+    const heavy: Weight = { score: 9, frees: 3, freed: [], urgency: 'now', milestone: null };
+    const m = mine({
+      waitRows: [row('SW-5', '2026-11-30T10:00:00Z', { state: 'ready', class: 'not-started' }), row('SW-6', '2026-11-30T10:00:00Z')],
+      why: { 'SW-5': ['start it'], 'SW-6': ['decide'] },
+    });
+    const withRecord: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ id: 'adr:1', ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 } } };
+    const d = deskQueue({ mine: withRecord, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s, weights: new Map([['SW-5', heavy]]) });
+    expect(d.rows.filter((r) => r.lane === 'decide').map((r) => r.id)).toEqual(['item:SW-6', 'record:SHOP-2001', 'item:SW-5']);
   });
 
   test('a move that is not an approval, such as a triage, waits under Decide, never under Approve (VANR-392)', () => {

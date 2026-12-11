@@ -1130,10 +1130,14 @@ export interface IndexTarget {
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
   reason), work released and not reported, marked done with nothing that shows it works,
-  runs that stopped, old links, and what is due). Inside a group the row
-  that moves the most work comes first: the item and every open item it
-  frees along waits-on links, each by its horizon or priority, then the
-  nearest milestone, then the oldest; each row says what it frees, and
+  runs that stopped, old links, and what is due). Inside a group, and on
+  Today, work in flight comes before new work: an approval another system
+  waits on, then an ask on work under way (an agent's question, an item in
+  progress), then the rest, then a move that starts an item not yet
+  started. Inside each, the row that moves the most work comes first: the
+  item and every open item it frees along waits-on links, each by its
+  horizon or priority, then the nearest milestone, then the oldest; each
+  row says what it frees, and
   Upkeep folds the rows nothing waits on. A review stage draws the
   selected row on why it is here (what it frees, up to the milestone),
   what it changes, and how it got here (the newest agent run that acted on its

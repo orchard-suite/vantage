@@ -11,12 +11,25 @@ export const byAge = (a: Pick<DeskRow, 'at'>, b: Pick<DeskRow, 'at'>): number =>
 const dueDay = (r: DeskRow): string => r.weight.milestone?.date ?? '9999-12-31';
 
 /**
- * The order inside a lane: an approval another system waits on, and a
- * connector or publication held at the gate, first, then the row that
- * moves the most work, then the nearest milestone, then the one that has
- * waited longest.
+ * Where a row stands in the work (VAN-5024): 0 when another system waits
+ * on it (an approval from elsewhere, a connector or publication held at the
+ * gate), 1 when it holds work already under way (an agent's question, or an
+ * item in progress), 3 when acting on it starts new work (a move on an item
+ * not yet started), and 2 for the rest. Work in flight is finished before
+ * new work starts.
+ */
+export function standOf(r: Pick<DeskRow, 'form' | 'agent' | 'class'>): 0 | 1 | 2 | 3 {
+  if (r.form === 'approval' || r.form === 'gate') return 0;
+  if (r.agent || r.class === 'in-progress') return 1;
+  if (r.form === 'move' && r.class === 'not-started') return 3;
+  return 2;
+}
+
+/**
+ * The order of the asks, on Today and inside each Inbox lane: where each
+ * stands in the work, then the row that moves the most work, then the
+ * nearest milestone, then the one that has waited longest.
  */
 export function byWeight(a: DeskRow, b: DeskRow): number {
-  const elsewhere = (r: DeskRow): number => (r.form === 'approval' || r.form === 'gate' ? 0 : 1);
-  return elsewhere(a) - elsewhere(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
+  return standOf(a) - standOf(b) || b.weight.score - a.weight.score || dueDay(a).localeCompare(dueDay(b)) || byAge(b, a);
 }
