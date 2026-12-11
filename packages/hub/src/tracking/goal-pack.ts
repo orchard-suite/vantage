@@ -3,6 +3,8 @@
  * they own that year, each with the checkpoint's fields ready to copy
  * into the estate's review system. A computed field reads the record as
  * it stands now; a drafted field holds the newest words kept on the goal.
+ * The person's own fields are kept on the task that asks them for the
+ * round. A weekly check-in lists only the goals that need their owner.
  * The person reads their own pack and their manager reads it, read only.
  * Nobody else does, whatever else they may open.
  */
@@ -12,10 +14,10 @@ import { maybe } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { liveWorkspace } from '../in-service.ts';
-import { readsCheckpoints, roundEvents } from './checkpoint.ts';
-import { computed, dueOf, factsOf, isOccurrence, keptOf, occurrenceOf, overallPercent, staleText, type GoalFacts, type Kept, type KeptEvent } from './goal-checkpoint.ts';
+import { askOf, readsCheckpoints, roundEvents, type Ask } from './checkpoint-read.ts';
+import { computed, dueOf, factsOf, freshSince, isOccurrence, keptOf, needsOwner, occurrenceOf, overallPercent, roundYear, staleText, sureThisWeek, type GoalFacts, type Kept, type KeptEvent } from './goal-checkpoint.ts';
 import type { Checkpoint, CheckpointField } from './goal-settings.ts';
-import { personGoals, type PersonGoalRow } from './my-goals.ts';
+import { personGoals, type PersonGoalRow, type PersonGoals } from './my-goals.ts';
 
 /** One field of a pack, ready to copy. */
 export interface PackField {
@@ -44,6 +46,8 @@ export interface PackGoal {
   readonly sent?: { readonly at: string; readonly changed: boolean };
   /** Why its number wants a look before the round goes anywhere. */
   readonly stale?: string;
+  /** At a weekly check-in: its owner did not say how sure they are of it this week. */
+  readonly unsure?: true;
 }
 
 export interface Pack {
@@ -60,6 +64,10 @@ export interface Pack {
   readonly own: readonly PackField[];
   /** Department goals first, then personal, each the heaviest first. */
   readonly goals: readonly PackGoal[];
+  /** The task that asks the person for this round, once the hub filed it: its key, and whether they marked it done. Their own drafted fields are kept on it. */
+  readonly ask?: { readonly key: string; readonly done: boolean };
+  /** At a weekly check-in: the goals that need nothing this week, counted and not listed. */
+  readonly quiet: number;
   /** How many goals' rounds are sent. */
   readonly sent: number;
   /** Goals the person owns that year that the reader may not open, counted. */
@@ -96,22 +104,45 @@ export async function packReader(ctx: AppContext, p: Principal, slug: string): P
   return { owner: ws.owner, slug: ws.slug, readOnly: as === 'manager' };
 }
 
+/** A person's goals for a review year with each one's id, as `p` may read them: what a pack lists and what sending it keeps. */
+export async function packRows(ctx: AppContext, p: Principal, personId: string, year: number, readOnly: boolean): Promise<{ readonly goals: PersonGoals; readonly rows: readonly (PersonGoalRow & { readonly id: string })[] }> {
+  const goals = await personGoals(ctx, p, personId, year, readOnly);
+  const rows = [...goals.department, ...goals.personal];
+  const ids = new Map((await ctx.dbRead.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [p.orgId, rows.map((r) => r.key)])).map((r) => [r.key, r.id]));
+  return { goals, rows: rows.flatMap((r) => { const id = ids.get(r.key); return id ? [{ ...r, id }] : []; }) };
+}
+
+/** What a person's own computed field reads: their goals' percents by review weight. */
+export const ownFacts = (rows: readonly PersonGoalRow[]): GoalFacts => ({ percent: overallPercent(rows.map((r) => ({ percent: rowFacts(r).percent, weight: r.weight }))), state: '', title: '' });
+
+/** The task that asks a person for a round, as a pack shows it; one its person discarded is not shown. */
+const shown = (ask: Ask | undefined): ask is Ask => ask !== undefined && !ask.gone;
+
 /** A person's pack for one round of a checkpoint, as `p` may read it: their own, or a direct report's. */
 export async function packOf(ctx: AppContext, p: Principal, slug: string, checkpoint: string, round?: string): Promise<Pack> {
   const at = await packReader(ctx, p, slug);
   const today = dayOf();
-  const year = round ? Number(round.slice(0, 4)) : Number(today.slice(0, 4));
-  const g = await personGoals(ctx, p, at.owner, year, at.readOnly);
+  const year = round && /^\d{4}(-\d{2}-\d{2})?$/.test(round) ? roundYear(round) : Number(today.slice(0, 4));
+  const { goals: g, rows } = await packRows(ctx, p, at.owner, year, at.readOnly);
   const c = g.checkpoints.find((x) => x.id === checkpoint);
   if (!c) throw badRequest(`${at.slug}'s review has no checkpoint ${checkpoint}; it has ${g.checkpoints.map((x) => `${x.id} (${x.name})`).join(', ')}`);
   const occurrence = round ?? occurrenceOf(c, year, today);
   if (!isOccurrence(c, occurrence)) throw badRequest(c.every ? `a round of ${c.name} is the Monday of its week: ${at.slug}#goals.${c.id}:${occurrenceOf(c, year, today)}` : `a round of ${c.name} is its year: ${at.slug}#goals.${c.id}:${year}`);
-  const rows = [...g.department, ...g.personal];
-  const ids = new Map((await ctx.dbRead.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [p.orgId, rows.map((r) => r.key)])).map((r) => [r.key, r.id]));
-  const events = await roundEvents(ctx.dbRead, [...ids.values()], at.owner, c.id, occurrence);
-  const goals = rows.map((r) => goalRound(c, r, rowFacts(r), events.get(ids.get(r.key) ?? '') ?? [], staleText(r.goal, today)));
-  const overall = overallPercent(rows.map((r) => ({ percent: rowFacts(r).percent, weight: r.weight })));
-  // The person's own fields are kept on the checkpoint's ask; a computed one reads their goals' percents by review weight.
-  const own = c.person.map((f) => fieldOf(f, { percent: overall, state: '', title: '' }, { fields: {} }));
-  return { person: g.person, workspace: at.slug, readOnly: at.readOnly, checkpoint: { id: c.id, name: c.name, ...(c.system ? { system: c.system } : {}), ...(c.every ? { every: c.every } : {}) }, occurrence, due: dueOf(c, occurrence), own, goals, sent: goals.filter((x) => x.sent).length, closed: g.closed, checkpoints: g.checkpoints.map((x) => ({ id: x.id, name: x.name })) };
+  const found = await askOf(ctx.dbRead, p.orgId, at.owner, c.id, occurrence);
+  const ask = shown(found) ? found : undefined;
+  const events = await roundEvents(ctx.dbRead, [...rows.map((r) => r.id), ...(ask ? [ask.id] : [])], at.owner, c.id, occurrence);
+  const since = freshSince(g.checkpoints, dueOf(c, occurrence));
+  const all = rows.map((r) => {
+    const stale = r.goal.measure ? staleText(r.goal.measure, since) : undefined;
+    const at = r.goal.confidence?.at;
+    const done = r.class === 'done';
+    // A week asks about a goal only while it needs its owner; a dated round lists every goal.
+    const needs = !c.every || needsOwner({ done, confidenceAt: at, stale }, occurrence);
+    const unsure = c.every !== undefined && !done && !sureThisWeek(at, occurrence);
+    return { needs, round: { ...goalRound(c, r, rowFacts(r), events.get(r.id) ?? [], stale), ...(unsure ? { unsure: true as const } : {}) } };
+  });
+  const goals = all.filter((x) => x.needs).map((x) => x.round);
+  // The person's own fields are kept on the round's ask; a computed one reads their goals' percents by review weight.
+  const own = c.person.map((f) => fieldOf(f, ownFacts(rows), keptOf(ask ? (events.get(ask.id) ?? []) : [])));
+  return { person: g.person, workspace: at.slug, readOnly: at.readOnly, checkpoint: { id: c.id, name: c.name, ...(c.system ? { system: c.system } : {}), ...(c.every ? { every: c.every } : {}) }, occurrence, due: dueOf(c, occurrence), own, goals, ...(ask ? { ask: { key: ask.key, done: ask.class === 'done' } } : {}), quiet: all.length - goals.length, sent: goals.filter((x) => x.sent).length, closed: g.closed, checkpoints: g.checkpoints.map((x) => ({ id: x.id, name: x.name })) };
 }

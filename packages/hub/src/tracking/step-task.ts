@@ -50,7 +50,7 @@ function stepDays(input: Pick<StepInput, 'start' | 'due'>): Record<string, Label
 }
 
 /** The task kind a space keeps: the one named for the space's task list first, else its first. */
-function taskKindIn(kinds: readonly KindRow[]): KindRow | undefined {
+export function taskKindIn(kinds: readonly KindRow[]): KindRow | undefined {
   const tasks = kinds.filter((k) => rootOf(k.definition) === 'task');
   return tasks.find((k) => k.name === TASK_LIST) ?? tasks[0];
 }

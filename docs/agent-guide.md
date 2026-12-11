@@ -5920,6 +5920,7 @@ goals:
     - id: mid-year
       name: Mid-year review
       due: { month: 6 }              # the month's last day; add day: 15 for a day
+      opens: 14                      # days before it is due that its ask is filed; 14 when left out
       system: the review system      # where the person pastes it
       goal:
         - { id: status, name: Status, reads: percent, map: [{ from: 100, says: Completed }, { from: 0, says: In Progress }] }
@@ -5948,6 +5949,19 @@ goals:
   weekly one the Monday of its week (`2027-03-01`), due that Friday. The
   checkpoints of the kind that leads a person's review, a department's
   before their own, hold for every goal they own that year.
+- **A round asks its person once.** On the day a dated round opens,
+  the hub files one task in the person's own task list, due the day the
+  round is due, however many goals they own. It shows once in their
+  Inbox and on Today, and it opens the pack's page. A weekly check-in
+  files its task only when a goal needs its owner: they did not say how
+  sure they are of it this week, or its number is older than the last
+  dated checkpoint. It files none while an earlier week's task is open,
+  and never files again a task its person discarded. Never file this
+  task yourself.
+- **A stale number** is marked on the pack: a number its owner sets by
+  hand that was last measured before the last dated checkpoint was due,
+  or never. Measure it before the round goes anywhere. A number a
+  source keeps is never stale.
 - **Read a person's pack** at their personal workspace:
   `vantage_read ~#goals.mid-year` is this round, `~#goals.mid-year:2027`
   one it names. It lists the person's own fields, then each goal they
@@ -5961,10 +5975,18 @@ goals:
   draft, and **a draft never takes the place of words the owner wrote**:
   the answer says which fields it left. Write from the record (the
   goal's notes, measures, and attestations), never from nothing.
-- **Only the owner marks a round sent**, by their own hand, once they
-  pasted it into the other system. The hub types nothing into another
-  system. A sent round keeps every field as it stood, and the pack says
-  so when the record moved since.
+- **Keep the person's own field** on the round's task, the same way:
+  `{"item":"ADA-9","checkpoint":{"id":"mid-year","fields":{"story":"..."}}}`.
+  The pack names the task (`asked by ADA-9`). The task keeps only its
+  own round, and a draft never takes the place of the person's words
+  there either.
+- **Only the person sends a round on**, by their own hand, once they
+  pasted it into the other system: they mark the round's task done, on
+  the pack's page or in their Inbox. That one move keeps every goal of
+  the pack as it stood, and their own fields on the task. An agent or a
+  job that moves the task to done is refused. The hub types nothing
+  into another system. A sent round keeps every field as it stood, and
+  the pack says so when the record moved since.
 - **Only the person and their manager read a round**: the pack, the
   goal's `#checkpoint` part, and its line in the goal's history, which
   names the round and its fields and never the words. A teammate who

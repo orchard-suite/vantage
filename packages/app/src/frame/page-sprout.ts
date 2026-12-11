@@ -64,6 +64,7 @@ export const DECLARATIONS: Declarations = {
   plan: page('plan'),
   map: page('map'),
   goals: page('goals'),
+  'goal-pack': page('goals'),
   style: page('style'),
   time: page('time'),
   jobs: page('jobs'),

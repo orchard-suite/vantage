@@ -24,6 +24,9 @@ export const occurrenceOf = (c: Pick<Checkpoint, 'every'>, year: number, day: st
 /** Whether a round is one this checkpoint has: a year for a yearly one, a Monday for a weekly one. */
 export const isOccurrence = (c: Pick<Checkpoint, 'every'>, occurrence: string): boolean => (c.every === 'week' ? /^\d{4}-\d{2}-\d{2}$/.test(occurrence) && mondayOf(occurrence) === occurrence : /^\d{4}$/.test(occurrence));
 
+/** The review year a round belongs to: its own for a yearly one, and for a week the year its Friday is in. */
+export const roundYear = (occurrence: string): number => Number((occurrence.length === 4 ? occurrence : iso(Date.parse(`${occurrence}T00:00:00Z`) + 4 * DAY)).slice(0, 4));
+
 /** The day a round is due: the month and day of its year, the month's last day when none is named; a weekly round's Friday. */
 export function dueOf(c: Pick<Checkpoint, 'due' | 'every'>, occurrence: string): string {
   if (c.every === 'week' || !c.due) return iso(Date.parse(`${occurrence}T00:00:00Z`) + 4 * DAY);
@@ -118,15 +121,44 @@ export function factsOf(s: { readonly title: string; readonly state: string; rea
   return { percent: g.progress !== undefined ? Math.round(g.progress * 1000) / 10 : undefined, value: g.measure.current, target: g.measure.target, unit: g.measure.unit, state: s.state, confidence: g.confidence?.level, title: s.title, weight: s.weight, category: s.category };
 }
 
-/** The days a number a person sets by hand stays fresh. */
+/** The days before it is due that a dated checkpoint opens, when its kind names none. */
+export const OPENS_DAYS = 14;
+
+/** The day a round opens, when its ask is filed: a dated one some days before it is due, a weekly one on its Monday. */
+export const openDay = (c: Pick<Checkpoint, 'due' | 'every' | 'opens'>, occurrence: string): string => (c.every === 'week' || !c.due ? occurrence : iso(Date.parse(`${dueOf(c, occurrence)}T00:00:00Z`) - (c.opens ?? OPENS_DAYS) * DAY));
+
+/** The round of a checkpoint that is open on a day: a weekly one's is the day's week; a dated one's runs from the day it opens through the day it is due. */
+export function openRound(c: Pick<Checkpoint, 'due' | 'every' | 'opens'>, day: string): string | undefined {
+  if (c.every === 'week' || !c.due) return mondayOf(day);
+  const year = Number(day.slice(0, 4));
+  return [String(year), String(year + 1)].find((o) => openDay(c, o) <= day && day <= dueOf(c, o));
+}
+
+/** The days back a number is read as fresh when a review has no dated checkpoint before a day. */
 export const STALE_DAYS = 30;
 
-/** Why a goal's number should be looked at before its checkpoint goes anywhere, in words; nothing while it is fresh. A number a source or a rollup keeps is always fresh. */
-export function staleText(g: Pick<GoalView, 'basis' | 'measure'>, day: string): string | undefined {
-  if (g.basis === 'none') return 'nothing measures it yet';
-  if (g.basis !== 'measure' || g.measure.how !== 'manual') return undefined;
-  const last = g.measure.last?.slice(0, 10);
-  if (!last) return 'it was never measured';
-  const days = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) / DAY);
-  return days > STALE_DAYS ? `its number was last measured ${last}, ${days} days ago` : undefined;
+/** The day a number must be newer than to be fresh on a day: the day the last dated checkpoint before it was due, this year's or last year's. */
+export function freshSince(list: readonly Pick<Checkpoint, 'due' | 'every'>[], before: string): string {
+  const year = Number(before.slice(0, 4));
+  const last = list.filter((c) => c.due).flatMap((c) => [dueOf(c, String(year)), dueOf(c, String(year - 1))]).filter((d) => d < before).sort().pop();
+  return last ?? iso(Date.parse(`${before}T00:00:00Z`) - STALE_DAYS * DAY);
+}
+
+/** Why a goal's number wants a look before its checkpoint goes anywhere: a number its owner sets by hand that is older than the last checkpoint. A number a source or a rollup keeps is never stale, and a goal with no number of its own has none to go stale. */
+export function staleText(m: { readonly how: 'manual' | 'source'; readonly target?: number | undefined; readonly last?: string | undefined }, since: string): string | undefined {
+  if (m.how !== 'manual' || m.target === undefined) return undefined;
+  const last = m.last?.slice(0, 10);
+  if (!last) return 'its number was never measured';
+  return last < since ? `its number was last measured ${last}, before the last checkpoint (${since})` : undefined;
+}
+
+/** Whether a goal's owner said how sure they are of it in the week that starts on a Monday. */
+export const sureThisWeek = (confidenceAt: string | undefined, monday: string): boolean => confidenceAt !== undefined && confidenceAt.slice(0, 10) >= monday;
+
+/** Whether a goal needs its owner at a weekly check-in: they did not say how sure they are of it this week, or its number went stale. A goal that is done needs nothing. */
+export const needsOwner = (g: { readonly done: boolean; readonly confidenceAt?: string | undefined; readonly stale?: string | undefined }, monday: string): boolean => !g.done && (!sureThisWeek(g.confidenceAt, monday) || g.stale !== undefined);
+
+/** Every field of a round as it stands, kept when it is sent: what the record says, and the words in each drafted field. */
+export function snapshot(fields: readonly CheckpointField[], facts: GoalFacts, kept: Kept): Record<string, string> {
+  return Object.fromEntries(fields.flatMap((x) => { const v = x.reads ? computed(x, facts) : kept.fields[x.id]?.text; return v ? [[x.id, v]] : []; }));
 }

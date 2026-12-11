@@ -28,7 +28,7 @@ export function ConfidenceMark({ level, day, short }: { readonly level: Confiden
 }
 
 /** The owner says how sure they are: three buttons, one click each, and a line for why. */
-export function ConfidenceForm({ api, now }: { readonly api: string; readonly now?: Confidence | undefined }) {
+export function ConfidenceForm({ api, now, id = '' }: { readonly api: string; readonly now?: Confidence | undefined; /** Set apart the ids of one form among several on a page. */ readonly id?: string }) {
   const w = useWrite();
   const why = useRef<HTMLInputElement>(null);
   const [missing, setMissing] = useState<Confidence>();
@@ -46,22 +46,22 @@ export function ConfidenceForm({ api, now }: { readonly api: string; readonly no
   };
   return (
     <form className="work-confidence gl-form" onSubmit={(e: FormEvent) => e.preventDefault()} aria-label="How sure are you of this goal?">
-      <span className="gl-basis" id="gl-sure">
+      <span className="gl-basis" id={`gl-sure${id}`}>
         How sure are you?
       </span>
-      <span className="gl-conf-pick" role="group" aria-labelledby="gl-sure">
+      <span className="gl-conf-pick" role="group" aria-labelledby={`gl-sure${id}`}>
         {CONFIDENCES.map((c) => (
           <button key={c} type="button" className={c === now ? 'btn sm' : 'btn sm ghost'} disabled={w.busy} aria-pressed={c === now} onClick={() => say(c)}>
             {WORD[c]}
           </button>
         ))}
       </span>
-      <label className="sr-only" htmlFor="gl-why">
+      <label className="sr-only" htmlFor={`gl-why${id}`}>
         What is in the way
       </label>
-      <input className="field" id="gl-why" name="note" ref={why} maxLength={4000} placeholder="What is in the way" aria-describedby={missing ? 'gl-why-need' : undefined} />
+      <input className="field" id={`gl-why${id}`} name="note" ref={why} maxLength={4000} placeholder="What is in the way" aria-describedby={missing ? `gl-why-need${id}` : undefined} />
       {missing ? (
-        <span className="gl-pacew behind" id="gl-why-need" role="status">
+        <span className="gl-pacew behind" id={`gl-why-need${id}`} role="status">
           {`Say what is in the way, then press ${WORD[missing]} again.`}
         </span>
       ) : null}

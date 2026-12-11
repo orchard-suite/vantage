@@ -9,6 +9,7 @@ import type { GoalView } from '../tracking/goal.ts';
 import type { GoalRow, GoalsView } from '../tracking/goals-view.ts';
 import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
 import { checkpointsText } from '../tracking/goal-settings.ts';
+import { packHref } from '../tracking/checkpoint-read.ts';
 import { weightsText } from '../tracking/goal.ts';
 import type { Parts, PartsPoint } from '../tracking/goal-parts.ts';
 import { paceMark, type PaceMark } from '../tracking/goal-pace.ts';
@@ -66,6 +67,8 @@ export type GoalsBody =
       readonly weight: number;
       /** The checkpoints of the review year and when each comes round, as a sentence. */
       readonly reviews: string;
+      /** Each checkpoint's pack: every goal's fields, ready to copy (VAN-3161). */
+      readonly packs: readonly { readonly name: string; readonly href: string }[];
       readonly readOnly: boolean;
       readonly warn?: string;
       readonly department: readonly GoalLine[];
@@ -125,6 +128,8 @@ function personBody(v: PersonGoals, workspace: string, dropped: boolean): GoalsB
     kind: 'person',
     weight: v.weight,
     reviews: `${checkpointsText(v.checkpoints).replace(/^./, (c) => c.toUpperCase())}.`,
+    // A dated round is the year the page shows; a week's is the one today is in.
+    packs: v.checkpoints.map((c) => ({ name: c.name, href: c.every ? `/w/${encodeURIComponent(workspace)}/goals/pack/${encodeURIComponent(c.id)}` : packHref(workspace, c.id, String(v.year)) })),
     readOnly: v.readOnly,
     ...(v.weights ? { warn: v.weights } : {}),
     department: v.department.map(personLine),

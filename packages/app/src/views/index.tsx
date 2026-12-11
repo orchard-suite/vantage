@@ -26,6 +26,7 @@ import { ApprovalView } from './approval.tsx';
 import { PlanView } from './plan.tsx';
 import { MapView } from './map.tsx';
 import { GoalsView } from './goals.tsx';
+import { GoalPackView } from './goal-pack.tsx';
 import { StyleBuilder } from './style-builder.tsx';
 import { TimeView } from './time.tsx';
 import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
@@ -93,6 +94,7 @@ const VIEWS: Views = {
   plan: PlanView,
   map: MapView,
   goals: GoalsView,
+  'goal-pack': GoalPackView,
   style: StyleBuilder,
   time: TimeView,
   jobs: JobsView,

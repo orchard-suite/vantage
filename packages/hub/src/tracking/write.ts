@@ -53,6 +53,8 @@ import { itemTransaction } from './feed.ts';
 import { refusePersonLines } from './criteria.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
+import { sending, sentWith } from './checkpoint-sent.ts';
+import type { MoveInput } from './move-shape.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -447,15 +449,7 @@ async function parentLink(ctx: AppContext, p: Principal, kind: KindRow, parent: 
   return f.item.id;
 }
 
-export interface MoveInput {
-  readonly to: string;
-  readonly note?: string | undefined;
-  readonly revision?: string | undefined;
-  /** The day the work was done, YYYY-MM-DD, on a report-done move only: an attestation, never proof (VAN-3038). */
-  readonly on?: string | undefined;
-  /** For a proposal: accept every change (true) or the ones named by id; the move to its accepted state carries it (VAN-3028). */
-  readonly accept?: true | readonly string[] | undefined;
-}
+export type { MoveInput } from './move-shape.ts';
 
 /** Moves an item to another state through the gate. A refusal names the moves open instead. */
 export async function move(ctx: AppContext, p: Principal, ref: string, input: MoveInput, key: string | undefined): Promise<WriteAnswer> {
@@ -473,6 +467,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   if (input.accept !== undefined) throw badRequest(`${f.item.key} is not a proposal; accept answers a proposal`);
   const members = await membersOf(ctx.db, p.orgId, def);
   const ground = await groundOf(ctx, f.item);
+  const sends = await sending(ctx, p, f, input.to);
   const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
@@ -482,7 +477,8 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     const takes = await takeOn(tx, p, def, s, input.to);
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
-    return { events: [{ id: s.id, data }, ...takes.map((x) => ({ id: s.id, data: x }))], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const sent = await sentWith(tx, sends, s.id);
+    return { events: [{ id: s.id, data }, ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   return withFreed(ctx, p, f.item.id, moved);
 }

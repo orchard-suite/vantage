@@ -72,6 +72,15 @@ function Body({ b, year }: { readonly b: GoalsBody; readonly year: number }) {
           Weights: {b.warn}.
         </p>
       ) : null}
+      {b.packs.length ? (
+        <p className="gl-boards" aria-label="Each checkpoint's pack, ready to copy">
+          {b.packs.map((k) => (
+            <a key={k.href} className="link" href={k.href}>
+              {k.name} pack
+            </a>
+          ))}
+        </p>
+      ) : null}
       <Group id="dept" label="Department" rows={b.department} none="No department goals for this year." />
       <Group id="own" label="Personal" rows={b.personal} none="No personal goals for this year." />
       {b.dropped ? (

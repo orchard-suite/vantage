@@ -4204,9 +4204,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   with every field as it stood; only the owner marks a round sent, and
   the hub types nothing into another system. A person's pack for a
   round is every goal they own that year with its fields ready to copy,
-  at `<workspace>#goals.<checkpoint>`. Only the person and their manager
-  read a round, in the pack, the goal's history, and the change feed,
-  and none of it reaches the catalog. A
+  at `<workspace>#goals.<checkpoint>`, and a page at
+  `/w/<workspace>/goals/pack/<checkpoint>` with a copy button on every
+  field, where the person changes a drafted field in place. When a
+  round opens (14 days before it is due, or the kind's `opens`), the
+  daily pass files each person one task in their own task list, due on
+  the round's day; it shows once in the Inbox and on Today and opens the
+  pack. The person's own fields are kept on that task. Marking it done,
+  by the person's own hand only, keeps every goal of the pack as sent in
+  the same write. A weekly check-in asks only when a goal has no
+  confidence said that week or a stale number, lists only those goals,
+  and never files a second task while one is open or after its person
+  discarded it. A number set by hand is stale when it was last measured
+  before the last dated checkpoint was due. Only the person and their
+  manager read a round, in the pack, the goal's history, and the change
+  feed, and none of it reaches the catalog. A
   goal's pace is the share of its own period that has passed, nothing
   before it and all of it after, and a goal more than 12 points under
   its pace reads behind; a goal with no period has no pace and is never

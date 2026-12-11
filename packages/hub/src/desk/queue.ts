@@ -29,6 +29,7 @@ import { NO_WEIGHT, type Weight } from './weight.ts';
 import { byAge, byWeight } from './order.ts';
 import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 import { staleReference } from '../insights/detectors/stale-reference.ts';
+import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
@@ -181,6 +182,9 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
 
 /** A step the reader does (VAN-3139): what it frees is its weight's, and Done is its one act. */
 function taskRow(r: Row, names: DeskInput['names']): Bare {
+  // A checkpoint's ask opens its person's pack (VAN-3161); its key still opens the task.
+  const ask = askLabels(r.labels);
+  if (ask) return { id: `item:${r.key}`, lane: 'do', form: 'task', class: r.class, key: r.key, keyHref: itemHref(r), title: r.title, what: 'to do', who: itemAsker(r), where: names(r.workspace), space: names(r.workspace), at: r.updated, href: packHref(r.workspace, ask.checkpoint, ask.round) };
   return { id: `item:${r.key}`, lane: 'do', form: 'task', class: r.class, key: r.key, keyHref: itemHref(r), title: r.title, what: 'to do', who: itemAsker(r), where: names(r.workspace), space: names(r.workspace), at: r.updated, href: itemHref(r) };
 }
 

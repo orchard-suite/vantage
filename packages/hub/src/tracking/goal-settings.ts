@@ -39,6 +39,8 @@ export interface Checkpoint {
   readonly due?: { readonly month: number; readonly day?: number | undefined } | undefined;
   /** In place of `due`: it comes round every week. */
   readonly every?: 'week' | undefined;
+  /** With `due`: how many days before it is due its ask is filed. */
+  readonly opens?: number | undefined;
   /** The system the person copies the text into. */
   readonly system?: string | undefined;
   readonly goal: readonly CheckpointField[];
