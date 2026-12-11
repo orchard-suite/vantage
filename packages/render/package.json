@@ -10,6 +10,7 @@
     "./engine": "./src/engine.ts",
     "./lent": "./src/lent.ts",
     "./restricted": "./src/doc-restricted.ts",
+    "./roadmap": "./src/roadmap.ts",
     "./site": "./src/site-index.ts"
   },
   "dependencies": {

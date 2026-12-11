@@ -9,6 +9,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@vantage/connectors": "workspace:*",
+    "@vantage/layout": "workspace:*",
     "@vantage/model": "workspace:*",
     "@vantage/server": "workspace:*",
     "yaml": "^2.9.1",

@@ -34,8 +34,8 @@ export interface RoadmapBundle {
   readonly mount: (el: HTMLElement, o: RoadmapMountOptions) => () => void;
 }
 
-/** What a mount draws: a lineup's lanes, one outcome's path, or the timeline, which an old `lanes` view is too. */
-const lookOf = (o: RoadmapMountOptions): RoadmapLook => (o.look === 'lanes' || o.look === 'path' ? o.look : 'timeline');
+/** What a mount draws: a lineup's lanes, one outcome's path, the flow of waits, or the timeline. */
+const lookOf = (o: RoadmapMountOptions): RoadmapLook => (o.look === 'lanes' || o.look === 'path' || o.look === 'flow' ? o.look : 'timeline');
 
 function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
   const csrf = o.csrf ?? document.querySelector<HTMLMetaElement>('meta[name=csrf]')?.content;

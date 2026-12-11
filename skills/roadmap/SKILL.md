@@ -21,8 +21,9 @@ Four modes, never mixed in one pass:
 - **Review** (`/roadmap --review`): read only. Report what is unhealthy and
   write nothing.
 - **Here** (`/roadmap here`): the roadmap of the work this conversation
-  touched, with what blocks it and what it blocks, live on the hub and
-  drawn in the reply (step 10). Run it at any moment, as often as you like.
+  touched, with what blocks it and what it blocks: the hub's flow
+  picture, shown in the reply and live at its link (step 10). Run it at
+  any moment, as often as you like.
 
 An agent that runs a program for its owner under a standing delegation,
 started by an event, keeps its plan true with the `vantage-program`
@@ -337,23 +338,22 @@ hub so it is true when it is read (VAN-0002). Never draw it from memory.
    outcome, their parts, and up to four waits each way. Save it once per
    conversation as `queries/<slug>` (`vantage_write`, named for what the
    conversation is about); a second run patches its text with the new
-   keys. Its page, `/queries/<slug>`, is the live roadmap timeline with
-   its wait lines: the link the person keeps.
-4. **Sort every item into one group**, by what the hub answered:
-   - **In scope**: an item the conversation named, or a part of one.
-   - **Upstream**: an open item that in-scope work waits on. A blocker
-     that is not moving (no holder, or waiting on a person) says so.
-   - **Downstream**: an open item that waits on in-scope work.
-   - **Closed**: done or dropped since the conversation began.
-   - **Out of scope**: an outcome above the work, shown only as its lane.
-5. **Draw it twice from the one answer.** On the hub, the saved query's
-   page. In the reply, one picture: a lane per outcome, each item a card
-   with its key and short title, its state as its color, and an arrow
-   for each wait. Where the host shows HTML inline, draw it as HTML;
-   otherwise as a short list per group. Two hubs share one picture, each
-   card marked with its hub. Every key is a link with its title.
-6. **End with what moves next**: the first open item on the longest
-   chain of waits, and who holds each blocker. Write nothing else.
+   keys. Its page, `/queries/<slug>`, opens on the flow look: a lane per
+   outcome, each item after the work it waits on, and Next to move
+   marked. That is the link the person keeps.
+4. **Show the same picture.** Keep one document in your person's own
+   space for it, `~/<slug>`, with one roadmap view: `look: flow` and
+   `query: "saved: <slug>"` (guide#roadmap-view). `vantage_render` it
+   with `out` to a PNG in your scratch folder, and show that file in the
+   reply; with no disk, render it without `out` and show what it answers. Never draw the roadmap yourself: the hub's picture is the one
+   the link opens, from the same items.
+5. **Two hubs** each get their own query, document, and picture; show
+   both, each under its hub's name.
+6. **Say what the picture cannot.** Under it, in a few lines: what blocks
+   the work (each upstream item, and who holds it or that nobody does),
+   what the work blocks, what closed since the conversation began, and
+   the item marked Next to move. Every key is a link with its title.
+   Write nothing else.
 
 ## Gaps
 

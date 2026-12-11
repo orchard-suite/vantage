@@ -1,7 +1,8 @@
 /**
  * A saved query's page (VAN-3042): its name, owner, and text, then its
  * items as the reader may see them, on the roadmap surface across their
- * kinds or as a list a page at a time (VAN-3068).
+ * kinds, as the timeline or the flow of waits, or as a list a page at a
+ * time (VAN-3068).
  */
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { Roadmap } from '../kit/roadmap.tsx';
@@ -9,7 +10,8 @@ import { nameOf } from '../lib/people.ts';
 import { FlatRows } from './flat-rows.tsx';
 
 const LOOKS = [
-  ['roadmap', 'Roadmap'],
+  ['roadmap', 'Timeline'],
+  ['flow', 'Flow'],
   ['list', 'List'],
 ] as const;
 
@@ -55,7 +57,7 @@ export function QueryView({ view: m }: { readonly view: ViewOf<'query'> }) {
           </a>
         ))}
       </div>
-      {m.look === 'roadmap' ? (
+      {m.look !== 'list' ? (
         <Roadmap m={m.mount} />
       ) : (
         <>

@@ -122,10 +122,13 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const slug = c.req.param('slug');
     const q = await savedQuery(ctx, p, slug);
     const pageNo = Math.max(1, Number(c.req.query('page')) || 1);
-    const look: QueryLook = c.req.query('look') === 'list' ? 'list' : 'roadmap';
+    // A query of the work around some items opens on the flow of its waits; any other on the timeline.
+    const clauses = parseQuery(q.text).clauses;
+    const asked = c.req.query('look');
+    const look: QueryLook = asked === 'list' || asked === 'flow' || asked === 'roadmap' ? asked : clauses.some((x) => x.field === 'around') ? 'flow' : 'roadmap';
     const a = await runQuery(ctx, p, `saved: ${slug}`, { page: pageNo });
     // A query of one kind opens on that kind's Work tab too, where it shows as a list or a roadmap.
-    const named = parseQuery(q.text).clauses.filter((x) => x.field === 'kind' && !x.not).flatMap((x) => x.value.split(','));
+    const named = clauses.filter((x) => x.field === 'kind' && !x.not).flatMap((x) => x.value.split(','));
     const kind = named.length === 1 ? await kindNamed(ctx.db, p.orgId, named[0]!.toUpperCase()) : undefined;
     const at = kind ? (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id) : undefined;
     const board = kind && at ? `/w/${encodeURIComponent(at.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(kind))}&query=${encodeURIComponent(`saved: ${slug}`)}` : undefined;
@@ -306,8 +309,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);
     const related = await relatedOf(ctx, p, f, 0);
     const asked = c.req.query('look') ?? '';
-    // It opens on the timeline of everything under the item; `look=path` opens the item's own path (VAN-3125).
-    const look: RoadmapLook = asked === 'path' ? 'path' : 'timeline';
+    // It opens on the timeline of everything under the item; `look=path` opens the item's own path (VAN-3125), and `look=flow` the flow of its waits.
+    const look: RoadmapLook = asked === 'path' || asked === 'flow' ? asked : 'timeline';
     const plan = planModel(workspace, f.item.key, f.item.title, related, look);
     const crumbs = [
       { label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` },

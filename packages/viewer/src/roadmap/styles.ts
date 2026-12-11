@@ -122,6 +122,9 @@ i.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(
 .rm-tl-foot>span{position:sticky;left:16px;z-index:2}
 .rm-tl-foot.risk{color:var(--bad-ink);font-weight:590}
 
+.rm-flow{width:max-content;min-width:100%;padding:8px 0 24px}
+.rm-flow svg{display:block}
+.rm-flow [data-id]{cursor:pointer}
 .rm-path{box-sizing:border-box;width:max-content;min-width:100%;padding:16px 24px 32px}
 .rm-path-head{position:sticky;left:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:max-content;max-width:calc(100vw - 48px);margin-bottom:28px}
 .rm-back,.rm-path-open{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--ink2);font:inherit;font-weight:590;cursor:pointer}

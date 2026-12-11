@@ -1,5 +1,6 @@
 /** What the viewer receives: one JSON object, embedded in the HTML or fetched from the server. */
 import type { LayoutKit } from '@vantage/render/engine';
+import type { RoadmapLook } from '@vantage/model';
 
 export interface BundleFact {
   readonly label: string;
@@ -135,7 +136,7 @@ export interface BundleView extends BundlePicture {
   /** A page another document holds, in a copy of the document whose picture it walks: the slug its prose names that document's boxes with. */
   readonly asDocument?: string;
   /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
-  readonly roadmap?: { readonly of: string; readonly look: 'lanes' | 'timeline' | 'path'; readonly toward?: string; readonly query?: string };
+  readonly roadmap?: { readonly of: string; readonly look: RoadmapLook; readonly toward?: string; readonly query?: string };
 }
 
 /** What the reader is looking at, for the hub panels: the view, the picture on the stage, and the selected box. */

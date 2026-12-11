@@ -5,6 +5,7 @@
  * document draws in every format, theme, and title block a file does.
  */
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { RoadmapData } from '@vantage/layout/core';
 import { pictureViews, type Diagnostic, type Model } from '@vantage/model';
 import { exploreModel, exportModel, renderModel, type DeckResources, type Orientation, type PageSize, type Resources, type Theme, type TitleBlock } from '@vantage/server';
 
@@ -54,14 +55,20 @@ export type DrawOutcome = { readonly drawn?: Drawn; readonly diagnostics: readon
 const TEXT_TYPES: Readonly<Record<string, string>> = { svg: 'image/svg+xml', drawio: 'application/xml', html: 'text/html' };
 const enc = new TextEncoder();
 
-export async function drawView(model: Model, res: DeckResources, a: ViewArgs, diagnostics: readonly Diagnostic[] = []): Promise<DrawOutcome> {
+/** Each roadmap view's items as the hub answered them for the reader, by view id (VAN-3036). */
+export type RoadmapItems = Readonly<Record<string, RoadmapData>>;
+
+export async function drawView(model: Model, res: DeckResources, a: ViewArgs, diagnostics: readonly Diagnostic[] = [], roadmaps: RoadmapItems = {}): Promise<DrawOutcome> {
   if (a.format === 'pdf' || a.format === 'drawio' || a.format === 'vsdx') {
     const first = a.view ?? (pictureViews(model.views).find((v) => !v.hidden) ?? model.views[0])?.id;
     return drawDocument(model, res, { format: a.format, ...(first ? { views: [first] } : {}), theme: a.theme, titleBlock: a.titleBlock }, diagnostics);
   }
   // `deck#slide` draws one slide of a deck; a deck alone draws every slide on one sheet.
   const [view, slide] = (a.view ?? '').split('#');
-  const r = renderModel(model, res, { view: view || undefined, format: a.format, theme: a.theme, scale: a.scale ?? 1.5, titleBlock: a.titleBlock, transparent: a.transparent, embedFonts: a.format === 'svg', slide }, diagnostics);
+  // A roadmap view draws the items the hub read for its reader.
+  const target = view ? model.views.find((v) => v.id === view) : (pictureViews(model.views).find((v) => !v.hidden) ?? model.views[0]);
+  const items = target?.kind === 'roadmap' ? roadmaps[target.id] : undefined;
+  const r = renderModel(model, res, { view: view || undefined, ...(items ? { roadmap: { data: items } } : {}), format: a.format, theme: a.theme, scale: a.scale ?? 1.5, titleBlock: a.titleBlock, transparent: a.transparent, embedFonts: a.format === 'svg', slide }, diagnostics);
   if (!r.result) return { diagnostics: r.diagnostics };
   const { viewId, layout, svg, png } = r.result;
   const m = layout.metrics;
