@@ -41,6 +41,15 @@ function mark(m: Mark, theme: Theme): string {
       const wait = m.blocked ? `<circle cx="${n(m.x + RULES.roadmap.outcomes.labelPad + 4)}" cy="${n(m.y + m.h / 2)}" r="4" fill="${theme.families.red.stroke}"/>` : '';
       return `<g class="v-rm-span" data-id="${esc(m.key)}">${base}${solid}${window}${wait}${link(m.url, text(m.label, T.small, theme.ink, m.opens ? 650 : 500))}</g>`;
     }
+    case 'card': {
+      // The work first, in ink; its key under it in the outcome's color, after a red dot when it waits.
+      const f = hueOf(theme, m.hue);
+      const dashed = m.kind === 'planned' ? ' stroke-dasharray="4 3"' : '';
+      const base = `<rect x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="7" fill="${m.kind === 'planned' ? theme.canvas : f.soft}" stroke="${f.softStroke}"${dashed}/>`;
+      const wait = m.blocked ? `<circle cx="${n(m.x + RULES.roadmap.flow.cardPad + 4)}" cy="${n(m.id.y - T.small / 2 + 1)}" r="4" fill="${theme.families.red.stroke}"/>` : '';
+      const title = m.lines.map((l) => text(l, T.body, theme.ink, m.opens ? 650 : 550)).join('');
+      return `<g class="v-rm-card" data-id="${esc(m.key)}">${base}${link(m.url, title)}${wait}${text(m.id, T.small, f.stroke, 600)}</g>`;
+    }
     case 'rail': {
       const f = hueOf(theme, m.hue);
       return `<line x1="${n(m.x1)}" x2="${n(m.x2)}" y1="${n(m.y)}" y2="${n(m.y)}" stroke="${m.travelled ? f.stroke : f.softStroke}" stroke-width="${RULES.roadmap.path.rail}" stroke-linecap="round"${m.travelled ? '' : ' stroke-dasharray="6 5"'}/>`;

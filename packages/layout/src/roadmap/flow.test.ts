@@ -66,6 +66,14 @@ describe('the flow of what waits on what', () => {
     }
   });
 
+  test('a card leads with the work, and its key sits under it', () => {
+    const card = layoutFlow(DATA).marks.find((m) => m.t === 'card' && m.key === 'SW-3');
+    if (card?.t !== 'card') throw new Error('no card for SW-3');
+    expect(card.lines.map((l) => l.text).join(' ')).toBe('Item SW-3');
+    expect(card.id.text).toBe('SW-3 · waits');
+    expect(card.id.y).toBeGreaterThan(card.lines.at(-1)!.y);
+  });
+
   test('the fixture draws with no card past the picture', () => {
     const layout = layoutFlow(ROADMAP_FIXTURE);
     expect(layout.look).toBe('flow');
