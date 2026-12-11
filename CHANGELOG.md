@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.113.1](https://github.com/orchard-suite/vantage/compare/v5.113.0...v5.113.1) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** rank work in flight before new work ([9dfb876](https://github.com/orchard-suite/vantage/commit/9dfb8764d99a6604072e1b4ac2943cc6452302ba))
+
 ## [5.113.0](https://github.com/orchard-suite/vantage/compare/v5.112.0...v5.113.0) (2026-12-11)
 
 ### Features
