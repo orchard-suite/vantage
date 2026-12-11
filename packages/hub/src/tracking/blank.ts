@@ -50,6 +50,8 @@ export function blank(d: EventData): EventData {
       return { type: 'measured', value: 0 };
     case 'attested':
       return { type: 'attested', points: 0, note: '' };
+    case 'confidence':
+      return { type: 'confidence', level: d.level };
     case 'attached':
       return { ...d, name: ERASED };
     case 'ran':

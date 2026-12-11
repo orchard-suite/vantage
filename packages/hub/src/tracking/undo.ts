@@ -22,6 +22,7 @@ import { groundOf } from './ground.ts';
 import { findItem, type Found } from './access.ts';
 import { logOf } from './store.ts';
 import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
+import { CONFIDENCE_LABELS } from './goal-owner.ts';
 import { replay, type EventData, type ItemState } from './state.ts';
 import { routineOfRun } from './routine.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
@@ -78,6 +79,8 @@ function fields(d: EventData): string[] {
       return ['label:current'];
     case 'attested':
       return ['label:attested'];
+    case 'confidence':
+      return CONFIDENCE_LABELS.map((k) => `label:${k}`);
     case 'moved':
     case 'restated':
       return ['state'];
@@ -141,6 +144,8 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
       return { type: 'changed', labels: { current: before.labels['current'] ?? null } };
     case 'attested':
       return { type: 'changed', labels: { attested: before.labels['attested'] ?? null } };
+    case 'confidence':
+      return { cannot: "confidence is its owner's own word; the owner says it again on the goal's page" };
     case 'moved': {
       const cls = classOf(def, d.from);
       if (!cls) return { cannot: `${d.from} is no longer a state of its kind` };

@@ -8,6 +8,7 @@ import type { CSSProperties } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { GoalLine, GoalsBody } from '../../../hub/src/web/goal-view.ts';
 import { ProgressBar } from './item-goal.tsx';
+import { ConfidenceMark } from './item-goal-confidence.tsx';
 
 function Line({ g }: { readonly g: GoalLine }) {
   return (
@@ -30,6 +31,7 @@ function Line({ g }: { readonly g: GoalLine }) {
       <span className="m" title="Its owner's review weight">
         {g.weight !== undefined ? `${g.weight}%` : 'No weight'}
       </span>
+      {g.confidence ? <ConfidenceMark level={g.confidence.level} day={g.confidence.day} short /> : null}
       <ProgressBar p={g.parts} label={g.key} pace={g.pace} />
       {g.warn ? <span className="gl-warn">{g.warn}</span> : null}
     </li>

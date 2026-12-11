@@ -292,6 +292,9 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', `/items/${crews.key}/measure`, { value: 3, note: 'Three crews trained.' });
   await call(t, ada.headers, 'POST', `/items/${goalKeys[3]}/links`, { rel: 'part-of', target: goalKeys[2], share: 60 });
   await call(t, ada.headers, 'POST', `/items/${crews.key}/links`, { rel: 'part-of', target: goalKeys[2], share: 40 });
+  // The owner says how sure she is of each (VAN-3161): high needs no reason, the others say what is in the way.
+  const sure: readonly (readonly [number, string, string?])[] = [[0, 'high'], [1, 'high'], [2, 'medium', 'The label printers ship two weeks late.'], [3, 'low', 'Four of the ten stores have no printer yet.']];
+  for (const [i, level, note] of sure) await call(t, ada.headers, 'POST', `/items/${goalKeys[i]}/confidence`, { level, ...(note ? { note } : {}) });
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.

@@ -265,6 +265,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'measured':
         push(`measured ${d.value}`, [], d.note ? { text: d.note } : {});
         break;
+      case 'confidence':
+        push(`said confidence is ${d.level}`, [], d.note ? { text: d.note } : {});
+        break;
       case 'attested':
         push(`attested ${d.points > 0 ? '+' : ''}${d.points} points`, [], { text: d.note });
         break;

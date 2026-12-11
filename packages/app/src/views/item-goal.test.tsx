@@ -1,5 +1,6 @@
 import { withDom } from '../testing/dom.ts';
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { act, fireEvent } from '@testing-library/react';
 import type { GoalView } from '../../../hub/src/tracking/goal.ts';
 import type { GoalPage } from '../../../hub/src/web/goal-view.ts';
 import type { GoalSight, SightGoal } from '../../../hub/src/tracking/goal-sight.ts';
@@ -129,4 +130,38 @@ describe('a goal on its page', () => {
     expect(draw(GOAL, { ...PAGE, history: [] }).querySelector('.gl-chart + p, p.gl-none')?.textContent).toBe("No measure or owner's word yet.");
     expect(drawIn(<ProgressBar p={{ attested: 0.2 }} label="x" />).container.querySelector('.gl-bar')?.getAttribute('aria-label')).toBe('x: 20%, nothing attributed, 20% attested');
   });
+
+  test("its owner's confidence shows beside its progress, and the owner says it in one click", async () => {
+    // Nobody said yet: no mark; a reader who is not its owner gets no buttons.
+    expect(draw().querySelector('.gl-conf')).toBeNull();
+    expect(draw(GOAL, { ...PAGE, attests: false }).querySelector('form.work-confidence')).toBeNull();
+    const c = draw({ ...GOAL, confidence: { level: 'medium', at: '2027-03-02T10:00:00.000Z', note: 'The vendor slipped a week.' } });
+    const mark = c.querySelector('.gl-head .gl-conf')!;
+    expect([mark.className, mark.textContent, mark.getAttribute('aria-label'), mark.querySelectorAll('i.on').length]).toEqual(['gl-conf medium', 'Medium confidence', "Its owner's confidence is medium, set 2027-03-02", 2]);
+    expect(c.querySelector('.gl-sure')?.textContent).toBe('Its owner said so on 2027-03-02: The vendor slipped a week.');
+    const buttons = [...c.querySelectorAll('form.work-confidence button')] as HTMLButtonElement[];
+    expect(buttons.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['High', 'false'], ['Medium', 'true'], ['Low', 'false']]);
+    const sent: { url: string; body: unknown }[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      sent.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ status: 'done', line: 'DEPT-1 confidence low' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    // Low with no reason asks for one and sends nothing.
+    fireEvent.click(buttons[2]!);
+    expect(c.querySelector('#gl-why-need')?.textContent).toBe('Say what is in the way, then press Low again.');
+    expect(sent).toEqual([]);
+    fireEvent.change(c.querySelector('#gl-why')!, { target: { value: 'Two vendors went quiet.' } });
+    fireEvent.click(buttons[2]!);
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(sent).toEqual([{ url: '/api/v1/items/DEPT-1/confidence', body: { level: 'low', note: 'Two vendors went quiet.' } }]);
+    // High is one click, with no reason.
+    fireEvent.click(buttons[0]!);
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(sent[1]).toEqual({ url: '/api/v1/items/DEPT-1/confidence', body: { level: 'high' } });
+  });
+});
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
 });

@@ -5710,6 +5710,19 @@ the goal's own page, under Line of sight.
   decisions) reads the goal's attestations first (`GOAL-3#measure`) and
   never counts again the work one names; work none names adds to the
   attributed part.
+- **Only the goal's owner says how sure they are of it** (VAN-3161).
+  Confidence is high, medium, or low, said in one click on the goal's
+  page, or `POST /items/GOAL-3/confidence` with `{"level": "medium",
+  "note": "The vendor slipped a week."}`. High needs no reason; medium
+  and low say what is in the way. It falls before the number does, so it
+  shows beside the goal's progress on its page, in its text
+  (`confidence medium, set 2027-03-02: ...`), and on the goals views,
+  each with the day it was said. The goal's history keeps each one. It
+  is the labels `confidence` and `confidence_at`, so a query finds the
+  goals an owner is unsure of: `?base: goal label: confidence=low`. Only
+  the owner's own word sets them; a patch of either is refused. **An
+  agent or a job never sets confidence**, as it never attests: put what
+  you found in a note, and the owner decides.
 - A source measure names a counted fact of a connector in its own
   workspace: `measure: source` and `reads: catalog:svc-orders#open_incidents`,
   the entity as a bound box names it, then `#` and the fact. A fact that
@@ -5832,7 +5845,8 @@ the goal's own page, under Line of sight.
   goal as one bar in two shades, attributed then attested: its page and
   the goals view. A goal's page also charts both parts over
   time, lists its owner's attestations with the work each names, offers
-  a field to measure it and, to its owner alone, a field to attest, and
+  a field to measure it and, to its owner alone, a field to attest and
+  three buttons to say how sure they are, and
   shows its children and its owner's own work by share, and what works
   toward it.
 - A note may name where it came from: `{"item": "GOAL-3", "note":
@@ -5968,9 +5982,10 @@ run by hand reads the day its ask names, else that `day`):
   (VAN-3108); the job reads them and changes neither. In the months the
   kind's `reviews` names (`~#goals` says them), its notes say what the
   year's evidence shows for each goal, for the review.
-- **It never attests, moves a goal's state, edits its title, body, or
-  labels, links work, or writes the journal.** It notes and measures, and
-  nothing else. The hub refuses an attestation from it in any case.
+- **It never attests, says a goal's confidence, moves a goal's state,
+  edits its title, body, or labels, links work, or writes the journal.**
+  It notes and measures, and nothing else. The hub refuses an attestation
+  or a confidence from it in any case.
 - **Evidence only.** Each note and measure names the day's work it
   stands on. A plan, an intention, or a meeting about a goal with nothing
   decided is not progress. A decision the day made toward a goal (a plan

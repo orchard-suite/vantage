@@ -13,16 +13,25 @@ import { badRequest, forbidden } from '../http.ts';
 import { findItem, requireAuthor } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { isGoal } from './goal.ts';
-import { NOTE_MAX, attestedAfter, type ItemState } from './state.ts';
+import { attestedAfter } from './goal-owner.ts';
+import { NOTE_MAX, type ItemState } from './state.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+
+/** Why a caller is not a goal's owner acting by their own hand: a machine, a goal with no owner, or another person; undefined when they are. */
+export function ownHand(p: Principal, item: Pick<ItemState, 'owner'>): 'machine' | 'unowned' | 'other' | undefined {
+  if (p.agent || p.background || p.module || p.connector || p.mirror || p.importing || p.token?.kind === 'automation') return 'machine';
+  if (!item.owner) return 'unowned';
+  const mine = item.owner.kind === 'user' ? item.owner.id === p.userId : p.teamIds.includes(item.owner.id);
+  return mine ? undefined : 'other';
+}
 
 /** Why a caller may not attest a goal, or undefined when they are its owner acting by their own hand. */
 export function attestRefusal(p: Principal, item: Pick<ItemState, 'key' | 'owner'>): string | undefined {
   const measure = `an agent or a job measures it with evidence in the note instead: vantage_item {"actions":[{"item":"${item.key}","measure":42,"note":"the work and where it shows"}]}`;
-  if (p.agent || p.background || p.module || p.connector || p.mirror || p.importing || p.token?.kind === 'automation') return `only ${item.key}'s owner attests, by their own hand; ${measure}`;
-  if (!item.owner) return `${item.key} has no owner, and only a goal's owner attests; give it one first`;
-  const mine = item.owner.kind === 'user' ? item.owner.id === p.userId : p.teamIds.includes(item.owner.id);
-  return mine ? undefined : `only ${item.key}'s owner attests; ${measure}`;
+  const hand = ownHand(p, item);
+  if (hand === 'machine') return `only ${item.key}'s owner attests, by their own hand; ${measure}`;
+  if (hand === 'unowned') return `${item.key} has no owner, and only a goal's owner attests; give it one first`;
+  return hand === 'other' ? `only ${item.key}'s owner attests; ${measure}` : undefined;
 }
 
 /** The goal's owner adds points on top of what the record shows, naming the work they cover. */

@@ -12,6 +12,7 @@ import { CHART_H, CHART_PAD, CHART_W, goalChart } from '../../../hub/src/web/goa
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { LineOfSight } from './item-goal-line.tsx';
+import { ConfidenceForm, ConfidenceMark } from './item-goal-confidence.tsx';
 
 /** A goal's pace in words: how much of its own period has passed, and whether it is behind. */
 const paceWords = (pace: PaceMark): string => `${pct(pace.at)} of its period gone${pace.behind ? ', behind its pace' : ''}`;
@@ -119,7 +120,15 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
       <div className="gl-head">
         <ProgressBar p={g.parts} label={`${g.key} progress`} pace={g.pace} />
         {g.pace ? <span className={g.pace.behind ? 'gl-pacew behind' : 'gl-pacew'}>{`${g.pace.behind ? 'Behind its pace: ' : ''}${pct(g.pace.at)} of its period gone (${g.pace.period})`}</span> : null}
+        {g.confidence ? <ConfidenceMark level={g.confidence.level} day={g.confidence.day} /> : null}
       </div>
+      {g.confidence ? (
+        <p className="gl-sure">
+          <span className="gl-basis">{`Its owner said so on ${g.confidence.day}${g.confidence.note ? ':' : '.'}`}</span>
+          {g.confidence.note ? ` ${g.confidence.note}` : null}
+        </p>
+      ) : null}
+      {g.attests ? <ConfidenceForm api={g.api} now={g.confidence?.level} /> : null}
       <p className="gl-parts">
         <span>
           <i className="gl-a" />

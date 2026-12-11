@@ -29,6 +29,14 @@ describe("a space's goals for a year", () => {
     expect(li[1]?.querySelector('.gl-none')?.textContent).toBe('Not measured yet');
   });
 
+  test("a goal's line shows how sure its owner is, and none until they say", () => {
+    const rows = [line('HGL-1', { confidence: { level: 'low', day: '2027-03-02' } }), line('HGL-2')];
+    const li = [...drawIn(<GoalsView view={goals({ body: { kind: 'space', rows } })} />).container.querySelectorAll('li.gl-row')];
+    const mark = li[0]!.querySelector('.gl-conf')!;
+    expect([mark.className, mark.textContent, mark.getAttribute('title'), mark.querySelectorAll('i.on').length]).toEqual(['gl-conf low', 'Low', "Its owner's confidence is low, set 2027-03-02", 1]);
+    expect(li[1]!.querySelector('.gl-conf')).toBeNull();
+  });
+
   test('says when a year or a space holds none', () => {
     expect(drawIn(<GoalsView view={goals()} />).container.querySelector('.dec-page > .gl-none')?.textContent).toBe('No goals for 2027 yet.');
     expect(drawIn(<GoalsView view={goals({ body: { kind: 'none' } })} />).container.querySelector('.dec-page > .gl-none')?.textContent).toBe('No goals here yet.');

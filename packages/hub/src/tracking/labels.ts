@@ -8,6 +8,7 @@
 import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 import { isGoal, parseReads } from './goal.ts';
+import { CONFIDENCE_LABELS } from './goal-owner.ts';
 import type { KindDef } from './kinds.ts';
 import { LABEL_TEXT_MAX, type LabelValue } from './state.ts';
 
@@ -81,6 +82,7 @@ export function fitLabels(def: KindDef, labels: Readonly<Record<string, LabelVal
 export function goalLabels(def: Pick<KindDef, 'base' | 'root'>, key: string, changed: Readonly<Record<string, LabelValue | null>>): void {
   if (!isGoal(def)) return;
   if ('attested' in changed) throw badRequest(`${key}'s attested points are set only by its owner's attestation, with a note naming the work it covers: POST /items/${key}/attest {"points": 15, "note": "..."}`);
+  if (CONFIDENCE_LABELS.some((k) => k in changed)) throw badRequest(`${key}'s confidence is its owner's own word, said on the goal's page: POST /items/${key}/confidence {"level": "medium", "note": "what is in the way"}`);
   if ('current' in changed) throw badRequest(`${key}'s current value is set by a measure, with a note: vantage_item {"actions":[{"item":"${key}","measure":42,"note":"why it moved"}]}`);
   if (typeof changed['reads'] === 'string') parseReads(changed['reads']);
 }
