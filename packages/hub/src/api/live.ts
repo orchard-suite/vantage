@@ -1,6 +1,7 @@
 /**
  * Sprout's outside tools over HTTP (ORC-0067): the organization's switch on
- * each personal live template, and the two read-backs the runtime takes
+ * each personal live template, an admin's check of one as themselves,
+ * and the two read-backs the runtime takes
  * before a session holds a template: a switch, and the session itself;
  * and the read-back before it runs a Sprout seat (ORC-0071). A
  * workspace live template is an install, on the jobs API. The pages call
@@ -12,6 +13,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { requireAdmin } from '../authz.ts';
+import { checkTool } from '../live/check.ts';
 import { liveBack } from '../live/session.ts';
 import { seatBack } from '../sprout/seats.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
@@ -27,6 +29,9 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/switches/{template}', summary: "One switch as the runtime reads it back before a session holds its template: the version switched, whether it is on, who set it, and with person whether it covers them. Only the runtime's own agent or an admin reads one; a template never switched is not found", tag: 'jobs', query: ['person'] });
   app.get('/switches/:template', async (c) => c.json(await switchBack(ctx, principal(c), c.req.param('template'), c.req.query('person'))));
+
+  reg.add({ method: 'post', path: '/switches/{template}/check', summary: "Check as me (admin; VAN-5051): opens the admin's own live session, as a conversation would, and says whether the runtime holds the template's tools for them and their sign-in, or why not. The session ends at once; no product is called", tag: 'jobs', auth: 'admin' });
+  app.post('/switches/:template/check', async (c) => c.json(await checkTool(ctx, principal(c), c.req.param('template'))));
 
   reg.add({ method: 'get', path: '/switches/{template}/history', summary: "A switch's history, oldest first: each time it was turned on or off, at which version, and by whom (admin)", tag: 'jobs', auth: 'admin' });
   app.get('/switches/:template/history', async (c) => {

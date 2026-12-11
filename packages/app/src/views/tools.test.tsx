@@ -32,6 +32,17 @@ function asking(answers: readonly boolean[]): { readonly asked: string[]; restor
 }
 
 describe("Sprout's tools, for an admin", () => {
+  test('a template that is on offers Check as me, which says what the runtime holds for you or why not', async () => {
+    const sent = wire((u) => (u.includes('/files/') ? { ok: true, tools: ['files.find'], signedIn: false } : { ok: false, why: 'unused' }));
+    const c = drawIn(<ToolsBody m={view()} />).container;
+    const [mail, files] = [...c.querySelectorAll('#personal .st-tr')];
+    expect(mail!.querySelector('.st-check')).toBeNull();
+    fireEvent.click(files!.querySelector('.st-check button')!);
+    await settle();
+    expect(sent).toEqual([{ url: '/api/v1/switches/files/check', method: 'POST', body: undefined }]);
+    expect(files!.querySelector('.st-check small')!.textContent).toBe('Held: files.find. You have not signed in for it yet; your first call says how.');
+  });
+
   test('turning a personal template on asks first and names the version read; off asks nothing', async () => {
     const sent = wire();
     const q = asking([false, true]);

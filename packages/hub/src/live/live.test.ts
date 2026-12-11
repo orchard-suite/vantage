@@ -15,6 +15,7 @@ import { conversationTools } from '../sprout/tools.ts';
 import { spaceJobsData } from '../web/jobs-data.ts';
 import { spaceJobsPage } from '../web/jobs.ts';
 import { toolsData, toolsPage } from '../web/tools.ts';
+import { checkTool } from './check.ts';
 import { gateServer, gateTools } from './gate.ts';
 import { HELD } from './held.ts';
 import { hubDeclared } from './hub-tools.ts';
@@ -88,6 +89,25 @@ async function connect(server: McpServer): Promise<Client> {
 const said = (r: Awaited<ReturnType<Client['callTool']>>): string => (r.content as { text: string }[])[0]!.text;
 
 describe("the organization's switch on a person's tools", () => {
+  test('check as me opens the admin\'s own session, says what the runtime holds for them or why not, and ends it at once', async () => {
+    const { t, ada, bob, rt, put } = await world();
+    const check = (headers: Record<string, string>, name: string) => t.json(`/api/v1/switches/${name}/check`, { method: 'POST', headers });
+    expect((await check(bob.headers, 'mail')).status).toBe(403);
+    expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'The hub opened no session: it names no runtime gate, or nothing is on for you.' });
+    await put(ada.headers, 'mail', { on: true, version: 3 });
+    expect((await check(ada.headers, 'mail')).body).toEqual({ ok: true, tools: ['mail.search', 'mail.send'], signedIn: true });
+    expect(rt.ended).toHaveLength(1);
+    rt.opened = { ...rt.opened, grant: false };
+    expect((await check(ada.headers, 'mail')).body).toMatchObject({ ok: true, signedIn: false });
+    rt.opened = { ...rt.opened, tools: [], skipped: [{ template: 'mail', why: 'the catalog has not vetted version 3' }] };
+    expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'the catalog has not vetted version 3' });
+    expect(await checkTool(t.ctx, ada.principal, 'orrery')).toEqual({ ok: false, why: 'The runtime holds no tool of orrery for you.' });
+    rt.status = 403;
+    expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'the runtime answered 403: {"error":"the session names no template Graft serves"}' });
+    expect(await t.ctx.db.query('select 1 as x from live_sessions where ended_at is null')).toEqual([]);
+    await t.ctx.db.close();
+  });
+
   test('an admin turns a personal template on for everyone at the version they read, and off again; the runtime reads it back', async () => {
     const { t, net, ada, bob, reader, put } = await world();
     expect((await put(bob.headers, 'mail', { on: true, version: 3 })).status).toBe(403);
@@ -225,7 +245,7 @@ describe("a person's live session", () => {
     const held: Held = async (e) => void cards.push(e);
     const door = await conversationTools(t.ctx, p, c.id, held);
     expect(Object.keys(door.servers)).toEqual(['vantage', 'gate', 'sprout']);
-    expect(door.outside).toBe('You also hold outside tools, as the gate tools: mail_search, mail_send. Each acts as the person at its own product, never past what they may do there.');
+    expect(door.outside).toBe('You also hold outside tools, as the gate tools, from mail (mail_search, mail_send). Each acts as the person at its own product, never past what they may do there.');
     const session = (await t.ctx.db.query<{ id: string; conversation_id: string }>('select id, conversation_id from live_sessions where ended_at is null'))[0]!;
     expect(session.conversation_id).toBe(c.id);
 

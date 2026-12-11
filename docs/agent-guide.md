@@ -5175,6 +5175,10 @@ Read them as text:
   /api/v1/switches/<template>` and `{on, version}`, naming the version
   `GET /api/v1/switches` offers. A newer version serves nobody until it
   is turned on. An admin reads each switch at the end of `installs`.
+  Check as me on that page, or `POST /api/v1/switches/<template>/check`,
+  opens the admin's own session as a conversation would, and answers
+  the tools the runtime holds for them and whether they signed in, or
+  why not. It ends the session at once and calls no product.
 - `budget` is `{"amount": 100, "per": "7d"}`: what the install's runs
   may spend, in US dollars, over a rolling window of whole days or hours
   (`7d`, `36h`, at most `90d`), or null for none of its own (VAN-3119).
