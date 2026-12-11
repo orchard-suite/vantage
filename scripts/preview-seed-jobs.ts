@@ -12,12 +12,13 @@ import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { putSecret } from '../packages/hub/src/secrets.ts';
 import { dayOf } from '../packages/hub/src/day.ts';
+import { GATE, MAIL_TEMPLATE } from './preview-seed-day.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 type Person = { readonly headers: Record<string, string>; readonly email: string; readonly id: string };
 
 const CATALOG = { url: 'https://catalog.example.com', token: 'catalog-ask' };
-const RUNNER = { events: 'https://runtime.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/' };
+const RUNNER = { events: 'https://runtime.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/', gate: GATE };
 
 /** The environment the hub reads its catalog and job runtime from. */
 export const JOBS_ENV = { CATALOG_ASK: JSON.stringify(CATALOG), JOB_RUNNER: JSON.stringify(RUNNER) } as const;
@@ -25,6 +26,7 @@ export const JOBS_ENV = { CATALOG_ASK: JSON.stringify(CATALOG), JOB_RUNNER: JSON
 const TEMPLATES = [
   { blueprint: 'agent_template', key: 'classifier', title: 'Classifier', fields: { version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' } },
   { blueprint: 'agent_template', key: 'day-brief', title: 'Day brief', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' } },
+  MAIL_TEMPLATE,
 ];
 
 /** The people the runtime holds no grant for: their jobs wait for their next visit. */

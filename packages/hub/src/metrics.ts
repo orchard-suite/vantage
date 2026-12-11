@@ -64,6 +64,12 @@ export interface HubMetrics {
   readonly liveSessions: Counter;
   /** One per call Sprout made to a tool at the runtime's gate, by `state` (succeeded, failed, waiting, ended, unreachable). */
   readonly liveCalls: Counter;
+  /** One per read of a person's day (VAN-3157), by `source` and `outcome` (read, kept, sign-in, off, failed). */
+  readonly dayReads: Counter;
+  /** How long one source took to read a person's day, by `source`. */
+  readonly dayReadTime: Histogram;
+  /** One per call a day source made to a product at the gate, by `source` and `state`. */
+  readonly dayCalls: Counter;
   /** One per presence beat a viewer posts, by `outcome` (sent, limited, too_large). */
   readonly presenceBeats: Counter;
   /** One per presence change a viewer reports, by `event` (join, leave, follow, unfollow) and `reader` (member, guest). */
@@ -179,6 +185,9 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutFirstWord: meter.createHistogram('vantage.sprout.first_word', { unit: 's', description: "How long a Sprout turn ran before its answer's first word." }),
     liveSessions: meter.createCounter('vantage.live.sessions', { description: "Live sessions the hub asked the runtime's gate for, by outcome." }),
     liveCalls: meter.createCounter('vantage.live.calls', { description: "Calls Sprout made to a tool at the runtime's gate, by state." }),
+    dayReads: meter.createCounter('vantage.day.reads', { description: "Reads of a person's day, by source and outcome." }),
+    dayReadTime: meter.createHistogram('vantage.day.read.time', { unit: 's', description: "How long one source took to read a person's day, by source.", advice: { explicitBucketBoundaries: SECONDS } }),
+    dayCalls: meter.createCounter('vantage.day.calls', { description: "Calls a day source made to a product through the runtime's gate, by source and state." }),
     presenceBeats: meter.createCounter('vantage.presence.beats', { description: 'Presence beats viewers posted, by outcome.' }),
     presence: meter.createCounter('vantage.presence.events', { description: 'Readers joining, leaving, and following each other in a document, by event and reader kind.' }),
     decisionRulings: meter.createCounter('vantage.decision.rulings', { description: 'Rulings on proposed records, by outcome and by who acted (person, deputy, agent, admin).' }),

@@ -3,11 +3,11 @@
  * default. Each person orders them and hides any (`today.sections`); a
  * section a later release adds shows at its default place.
  */
-export const TODAY_SECTIONS = ['asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'] as const;
+export const TODAY_SECTIONS = ['asks', 'day', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'] as const;
 export type TodaySection = (typeof TODAY_SECTIONS)[number];
 
 /** Each section's name, as Arrange this page lists it. */
-export const SECTION_WORD: Readonly<Record<TodaySection, string>> = { asks: 'Clear these first', ask: 'Ask Sprout', programs: 'Your programs', goals: 'Goals', agents: 'Your agents', upkeep: 'Tidy up', shipped: 'Shipped today' };
+export const SECTION_WORD: Readonly<Record<TodaySection, string>> = { asks: 'Clear these first', day: 'Your day', ask: 'Ask Sprout', programs: 'Your programs', goals: 'Goals', agents: 'Your agents', upkeep: 'Tidy up', shipped: 'Shipped today' };
 
 /** What a person keeps: the sections they placed, in order, and those they hid. The prefs schema checks it (prefs/model.ts). */
 export interface TodaySections {

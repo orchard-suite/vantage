@@ -33,7 +33,7 @@ describe('Today', () => {
     const { today } = await seeded();
     const m = await today();
     expect(m.counts).toMatchObject({ asks: 2 });
-    expect(m.sections).toEqual(['asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped']);
+    expect(m.sections).toEqual(['asks', 'day', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped']);
     expect(m.asks.map((a) => a.row.key).sort()).toEqual(['SW-1', 'SW-2']);
     // Each ask carries its card, so its acts press in place.
     // Each ask carries its card, so it is answered in place: a question by its answer form.
@@ -49,7 +49,7 @@ describe('Today', () => {
     const { ada, call, today } = await seeded();
     await call(ada.headers, 'PUT', '/me/prefs', { 'today.sections': { order: ['goals'], hidden: ['programs', 'shipped'] } });
     const m = await today();
-    expect([m.sections, m.hidden]).toEqual([['goals', 'asks', 'ask', 'agents', 'upkeep'], ['programs', 'shipped']]);
+    expect([m.sections, m.hidden]).toEqual([['goals', 'asks', 'day', 'ask', 'agents', 'upkeep'], ['programs', 'shipped']]);
   });
 
   test('opens on Today by default, and on the Inbox or My work for a person who picked it, from outside the hub', async () => {

@@ -43,6 +43,7 @@ import { queryRoutes } from './queries.ts';
 import { runRoutes } from './runs.ts';
 import { analyticsRoutes } from './analytics.ts';
 import { timeRoutes } from './time.ts';
+import { dayRoutes } from './day.ts';
 import { delegationRoutes } from './delegations.ts';
 import { routineRoutes } from './routines.ts';
 import { deskActRoutes } from './desk.ts';
@@ -116,6 +117,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', runRoutes(ctx, reg));
   app.route('/', analyticsRoutes(ctx, reg));
   app.route('/', timeRoutes(ctx, reg));
+  app.route('/', dayRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', installRoutes(ctx, reg));

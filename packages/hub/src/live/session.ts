@@ -66,6 +66,10 @@ const ToolSchema = z
     tier: z.string().default(''),
     inputs: z.record(z.string(), z.record(z.string(), z.unknown())).nullish(),
     waits: z.boolean().optional(),
+    /** The host of the product a tool that acts as the person calls; never its scopes or paths (ORC-1023 point 10). */
+    product: z.string().optional(),
+    /** The tool changes something outside the hub; one without it only reads. */
+    changes: z.boolean().optional(),
   })
   .loose();
 export type GateTool = z.output<typeof ToolSchema>;

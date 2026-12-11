@@ -3,7 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { readThing } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { patch, write } from '../text/change.ts';
-import { answerOf, kindOf } from './files.ts';
+import { kindOf } from './files.ts';
+import { answerOf } from '../live/gate.ts';
 import { ALL_TOOLS, DRIVE, driveWorld, etag } from './fixture.ts';
 
 /** The first piece: a read and a save, with no cells tool, so an Excel change saves the file. */

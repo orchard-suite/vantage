@@ -1,0 +1,105 @@
+/** Reading a person's day through their tools at the gate (VAN-3157): routed by product, held 30 seconds, written nowhere. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { RUNNER, seeded } from '../jobs/fixture.ts';
+import { dayOf } from '../day.ts';
+import { forgetDays, readDay } from './read.ts';
+import { forgetMeetings } from './sources/microsoft.ts';
+
+const GATE = 'https://runtime-gate.example.com';
+const LIVE = 'https://runtime-events.example.com/v1/live';
+const template = { blueprint: 'agent_template', key: 'mail', title: 'mail', fields: { version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' } };
+const GRAPH = 'graph.microsoft.com';
+const TOOLS = [
+  { id: 'mail.read', tier: 'person', product: GRAPH },
+  { id: 'mail.calendar', tier: 'person', product: GRAPH },
+  { id: 'mail.draft', tier: 'person', product: GRAPH, changes: true },
+  { id: 'ledger.balance', tier: 'machine' },
+];
+const SUBJECT = 'Ember launch notes';
+
+/** A gate where each read reaches its own paths, as a runbook's mail template does, and refuses the rest before any call. */
+async function world(grant = true) {
+  const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
+  s.net.templates.push(template);
+  const called: { tool: string; path: string }[] = [];
+  const ended: string[] = [];
+  const at = new Date(Date.now() - 3_600_000).toISOString();
+  const graph: Record<string, [string, unknown]> = {
+    '/v1.0/me/mailFolders/inbox/messages': ['mail.read', { value: [{ id: 'm1', subject: SUBJECT, from: { emailAddress: { name: 'Ada' } }, receivedDateTime: at }] }],
+    '/v1.0/me/mailFolders/sentitems/messages': ['mail.read', { value: [] }],
+    '/v1.0/me/calendarView': ['mail.calendar', { value: [{ id: 'e1', subject: 'Comet standup', start: { dateTime: at.slice(0, 19) }, end: { dateTime: at.slice(0, 19) } }] }],
+  };
+  s.net.also = (c) => {
+    if (c.url === LIVE && c.method === 'POST') {
+      const { session } = JSON.parse(c.body ?? '{}') as { session: string };
+      return Response.json({ session, secret: `secret-of-${session}`, until: '2026-12-31T00:00:00Z', grant, tools: TOOLS, skipped: [], all_risks: false, hub_waits: [] }, { status: 201 });
+    }
+    const end = /\/v1\/live\/([^/]+)$/.exec(c.url);
+    if (end && c.method === 'DELETE') return (ended.push(end[1]!), Response.json({ ended: true }));
+    const call = new RegExp(`^${GATE}/tools/([^/]+)/call$`).exec(c.url);
+    if (!call) return undefined;
+    const tool = decodeURIComponent(call[1]!);
+    const { path } = (JSON.parse(c.body ?? '{}') as { inputs: { path: string } }).inputs;
+    called.push({ tool, path });
+    const reach = graph[path];
+    if (!reach || reach[0] !== tool) return Response.json({ state: 'refused', text: `${path} is not a path ${tool} reaches` });
+    return Response.json({ state: 'succeeded', text: `200 OK\n${JSON.stringify(reach[1])}` });
+  };
+  const on = await s.t.json('/api/v1/switches/mail', { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: true, version: 3 }) });
+  expect(on.status).toBe(200);
+  return { ...s, called, ended };
+}
+
+afterEach(() => {
+  forgetDays();
+  forgetMeetings();
+});
+
+describe("a person's day", () => {
+  test('reads each path through the read that reaches it, never a tool that changes anything, and ends the session after', async () => {
+    const { t, ada, called, ended } = await world();
+    const day = await readDay(t.ctx, ada.principal);
+    expect(day.day).toBe(dayOf());
+    expect(day.activity.map((a) => [a.kind, a.title]).sort()).toEqual([['mail-in', SUBJECT], ['meeting', 'Comet standup']]);
+    expect(day.gaps).toEqual([]);
+    expect(called.some((c) => c.tool === 'mail.draft' || c.tool === 'ledger.balance')).toBe(false);
+    // A path is tried on each read once, then goes straight to the one that reached it.
+    const sent = called.filter((c) => c.path === '/v1.0/me/mailFolders/sentitems/messages');
+    expect(sent.map((c) => c.tool)).toEqual(['mail.read']);
+    expect(ended).toHaveLength(1);
+    await t.ctx.db.close();
+  });
+
+  test('a second read within 30 seconds answers what the first did, with no call to the gate, and no table holds a word of it', async () => {
+    const { t, ada, called } = await world();
+    const first = await readDay(t.ctx, ada.principal);
+    const calls = called.length;
+    expect(await readDay(t.ctx, ada.principal)).toEqual(first);
+    expect(called).toHaveLength(calls);
+    const tables = await t.ctx.db.query<{ name: string }>("select quote_ident(table_name) as name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
+    const holding: string[] = [];
+    for (const { name } of tables) if ((await t.ctx.db.query<{ n: number }>(`select count(*)::int as n from ${name} x where x::text like $1`, [`%${SUBJECT}%`]))[0]!.n) holding.push(name);
+    expect(holding).toEqual([]);
+    forgetDays();
+    await readDay(t.ctx, ada.principal);
+    expect(called.length).toBeGreaterThan(calls);
+    await t.ctx.db.close();
+  });
+
+  test('a person who has not signed in for their tools gets why, and the hub calls nothing as them', async () => {
+    const { t, ada, called } = await world(false);
+    const day = await readDay(t.ctx, ada.principal);
+    expect(day.gaps).toMatchObject([{ source: 'microsoft', gap: 'sign-in' }]);
+    expect(called).toEqual([]);
+    await t.ctx.db.close();
+  });
+
+  test('with the switch off, the day holds only what the hub knows', async () => {
+    const { t, ada } = await world();
+    await t.json('/api/v1/switches/mail', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ on: false }) });
+    const day = await readDay(t.ctx, ada.principal);
+    expect(day.gaps).toEqual([{ source: 'microsoft', gap: 'off' }]);
+    expect(day.activity).toEqual([]);
+    await t.ctx.db.close();
+  });
+});
