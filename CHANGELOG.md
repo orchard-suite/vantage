@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.113.0](https://github.com/orchard-suite/vantage/compare/v5.112.0...v5.113.0) (2026-12-11)
+
+### Features
+
+* **vantage:** carry orders and wake their writer ([53410fd](https://github.com/orchard-suite/vantage/commit/53410fdaa658e7350638b40adede5ec6049420f5))
+
 ## [5.112.0](https://github.com/orchard-suite/vantage/compare/v5.111.2...v5.112.0) (2026-12-11)
 
 ### Features
