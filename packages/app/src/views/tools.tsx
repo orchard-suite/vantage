@@ -3,7 +3,10 @@
  * switch for the whole organization, at one version, and the workspace
  * templates installed into workspaces.
  */
+import { useState } from 'react';
+import type { ToolCheck } from '../../../hub/src/live/check.ts';
 import type { SwitchRow, ToolsPage } from '../../../hub/src/web/tools.ts';
+import { send } from '../lib/api.ts';
 import { ToolTable } from '../kit/jobs.tsx';
 import { AdminAct, cols } from '../kit/admin.tsx';
 import { Switch } from '../kit/controls.tsx';
@@ -12,6 +15,41 @@ import { CallButton, CallForm, Note, Sec, useCall } from '../kit/settings.tsx';
 const url = (template: string): string => `/api/v1/switches/${encodeURIComponent(template)}`;
 const asks = (r: SwitchRow): string => `Turn ${r.title} on for everyone, at version ${r.offers}? Sprout then holds its tools for each person, as that person.`;
 
+/** What Check as me says: the tools held and the sign-in, or why not. */
+function checked(c: ToolCheck): string {
+  if (!c.ok) return `Not held: ${c.why}`;
+  return `Held: ${c.tools.join(', ')}. ${c.signedIn ? 'You are signed in for it.' : 'You have not signed in for it yet; your first call says how.'}`;
+}
+
+/** Check as me: opens your own session, as a conversation would, and says what the runtime holds for you. */
+function CheckAsMe({ template }: { readonly template: string }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ readonly ok: boolean; readonly text: string } | undefined>(undefined);
+  const check = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const c = await send<ToolCheck>('POST', `${url(template)}/check`);
+      setSaid({ ok: c.ok, text: checked(c) });
+    } catch (e) {
+      setSaid({ ok: false, text: e instanceof Error && e.message ? e.message : 'The hub did not answer. Try again.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="st-check">
+      <button className="btn sm" type="button" disabled={busy} onClick={() => void check()}>
+        Check as me
+      </button>
+      {said ? (
+        <small className={said.ok ? 'ok' : 'bad'} role="status">
+          {said.text}
+        </small>
+      ) : null}
+    </span>
+  );
+}
+
 function SwitchActs({ r }: { readonly r: SwitchRow }) {
   const { busy, call } = useCall();
   const flip = (on: boolean): void => void call('PUT', url(r.template), on ? { on, version: r.offers } : { on }, on ? { confirm: asks(r) } : {});
@@ -19,6 +57,7 @@ function SwitchActs({ r }: { readonly r: SwitchRow }) {
     <>
       {r.behind ? <CallButton label={`Turn on version ${r.offers}`} method="PUT" url={url(r.template)} body={{ on: true, version: r.offers }} confirm={asks(r)} primary /> : null}
       <Switch on={r.on} label={`${r.title} for everyone`} disabled={busy || (!r.on && r.offers === null)} onFlip={flip} />
+      {r.on ? <CheckAsMe template={r.template} /> : null}
     </>
   );
 }
@@ -35,7 +74,7 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
       ))}
       <Sec id="personal" title="For everyone" lead="A personal template names tools over one person's own things: their mail, their calendar, their files. One switch turns it on for the whole organization, at the version you read. A newer version serves nobody until you turn it on.">
         {m.personal.length ? (
-          <div className="st-tbl" style={cols('minmax(0,1fr) 240px')}>
+          <div className="st-tbl" style={cols('minmax(0,1fr) 300px')}>
             {m.personal.map((r) => (
               <div key={r.template} className="st-tr">
                 <div className="st-td">

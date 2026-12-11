@@ -120,6 +120,9 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-who b{font-weight:var(--w-medium)}
 .st-who small{color:var(--muted);font-size:var(--fs-s)}
 .st-who small.st-over,.st-over{color:var(--bad-ink)}
+.st-check{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.st-check small{font-size:var(--fs-s);color:var(--muted)}
+.st-check small.bad{color:var(--bad-ink)}
 .st-limit{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}
 .st-limit .field{width:120px}
 .st-mono{font-family:var(--mono);font-size:var(--fs-s)}
