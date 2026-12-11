@@ -379,6 +379,8 @@ export const RULES = {
     timeline: { head: 260, stripe: 16, indent: 14, row: 28, bar: 20, lanePad: 10, laneGap: 6, laneMin: 58, meter: 4, axis: 30, chart: 920, history: 21, ahead: 21, reach: 180, tickRoom: 64, diamond: 8, foot: 40 },
     /** The exported path: the step between stops, a stop's dot and the one marked here, the rail, the room above the line, and a name's width. */
     path: { step: 168, dot: 8, here: 12, rail: 4, top: 92, label: 152, terminus: 14 },
+    /** The flow of waits: the lane head's width, a column's step, a card, a row with the room above a card for its mark, a lane's padding and gap, and its least height. */
+    flow: { head: 220, col: 200, card: 176, bar: 26, row: 46, lanePad: 6, laneGap: 6, laneMin: 64 },
     quietDays: 7,
   },
   /** What legibility counts as a trip for the reader. */

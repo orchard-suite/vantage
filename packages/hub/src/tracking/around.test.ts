@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { pageModel, testApp } from '../testing.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -42,7 +42,7 @@ async function seeded() {
   });
   const answer = (q: string) => t.json(`/api/v1/items?query=${encodeURIComponent(q)}`, { headers: me.headers });
   const keys = async (q: string): Promise<string[]> => ((await answer(q)).body['rows'] as { key: string }[]).map((r) => r.key).sort();
-  return { keys, answer };
+  return { t, me, hub, keys, answer };
 }
 
 describe('the work around some items', () => {
@@ -61,5 +61,25 @@ describe('the work around some items', () => {
   test('around: refuses a key it cannot read', async () => {
     const { answer } = await seeded();
     expect((await answer('around: AUTH-99')).status).toBe(404);
+  });
+
+  test('a saved query of the work around some items opens on the flow of its waits', async () => {
+    const { t, me, hub } = await seeded();
+    expect(await hub.call('vantage_write', { writes: [{ address: 'queries/basket', text: '---\nname: Basket work\n---\n\naround: AUTH-2\n' }] })).toContain('saved');
+    expect((await pageModel(t, '/queries/basket', me.headers, 'query')).view.mount.look).toBe('flow');
+    expect((await pageModel(t, '/queries/basket?look=roadmap', me.headers, 'query')).view.mount.look).toBe('timeline');
+  });
+
+  test('a saved roadmap view draws the flow of the items its reader may see', async () => {
+    const { hub } = await seeded();
+    await hub.call('vantage_write', { writes: [{ address: 'queries/basket', text: '---\nname: Basket work\n---\n\naround: AUTH-2\n' }] });
+    const saved = await hub.call('vantage_write', { writes: [{ address: '~/basket-plan', text: 'title: Basket plan\nviews:\n  - id: here\n    kind: roadmap\n    title: Basket work\n    look: flow\n    query: "saved: basket"\n' }] });
+    const doc = `${/saved (\S+)\/basket-plan version/.exec(saved)![1]!}/basket-plan`;
+    const r = await hub.client.callTool({ name: 'vantage_render', arguments: { address: doc, format: 'svg' } });
+    expect(r.isError).not.toBe(true);
+    const svg = (r.content as { type: string; resource?: { text?: string } }[]).find((c) => c.type === 'resource')!.resource!.text!;
+    expect(svg).toContain('data-look="flow"');
+    for (const key of ['AUTH-2', 'AUTH-3', 'AUTH-4', 'AUTH-5', 'AUTH-6']) expect(svg).toContain(`data-id="${key}"`);
+    expect(svg).toContain('Next to move');
   });
 });

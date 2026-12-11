@@ -7,6 +7,7 @@
  * and behave the same whatever they hold. Every part is data, never HTML,
  * so the page in the browser draws it. Pure.
  */
+import type { RoadmapLook } from '@vantage/model';
 import type { ItemState } from '../../tracking/state.ts';
 import type { Prose } from '../desk-stage-model.ts';
 import type { Choice, DisplayOptions, ViewId } from './display.ts';
@@ -111,8 +112,8 @@ export interface Prop extends Choice {
 export interface RoadmapMount {
   readonly kind: string;
   readonly title: string;
-  /** The timeline of outcomes, one outcome's path, or a lineup's lanes. */
-  readonly look: 'lanes' | 'timeline' | 'path';
+  /** The timeline of outcomes, one outcome's path, the flow of waits, or a lineup's lanes. */
+  readonly look: RoadmapLook;
   /** The outcome a path follows. */
   readonly toward?: string;
   readonly query: Readonly<Record<string, string>>;

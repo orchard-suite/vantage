@@ -170,7 +170,7 @@ export const OUTCOME_HUES = ['blue', 'violet', 'emerald', 'amber', 'teal', 'pink
 export const hueName = (hue: number): (typeof OUTCOME_HUES)[number] | 'slate' => (hue < 0 ? 'slate' : OUTCOME_HUES[hue % OUTCOME_HUES.length]!);
 
 /** A stable hue for an outcome, so its color stays put as items move. */
-function hueOf(key: string): number {
+export function hueOf(key: string): number {
   let n = 0;
   for (const c of key) n = (n * 31 + c.charCodeAt(0)) >>> 0;
   return n % OUTCOME_HUES.length;

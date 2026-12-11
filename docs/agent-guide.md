@@ -1312,7 +1312,7 @@ scrolls, its text keeps its size, and it gives its whole room to the items:
 no bar of its own, and the scale's switch sits in the timeline's corner,
 above the lane names. The same surface is a roadmap kind's Roadmap view in the Work
 tab, narrowed by the tab's filters; beside it the kind keeps List and Table,
-drawn from the same items (VAN-3125). It has two looks:
+drawn from the same items (VAN-3125). It has three looks:
 
 - `timeline`: one calendar of the outcomes. Each top item is a lane, with
   its parts as bars inside it, a lane under it for each part that has
@@ -1342,9 +1342,17 @@ drawn from the same items (VAN-3125). It has two looks:
   travelled up to the first stop not done, marked You are here, and ends
   at the outcome with the day it lands. Parked parts are left out. On a
   phone it reads top to bottom.
+- `flow`: what waits on what, with no calendar. Each outcome is a lane,
+  with a last lane for work under no outcome, and each open item stands
+  in a column after every item it waits on, across lanes too, so a chain
+  of waits reads left to right. A line joins each wait. Finished work is
+  counted in its lane's head, not drawn. The open item that waits on
+  nothing and frees the most other work is marked Next to move. Undated
+  work stands where its waits put it, so it suits a plan with few dates.
+  A saved query that names `around:` opens on it.
 
-Every color is the outcome's own, so a part reads as its outcome's in both
-looks. A bar names its item by its `short` label, else its title cut to
+Every color is the outcome's own, so a part reads as its outcome's in
+every look. A bar names its item by its `short` label, else its title cut to
 fit: give each roadmap item a short name of two or three words, at most
 about 24 characters ("Cache warmup", not "The shop answers from the
 cache"). Fill it when you write the item.
@@ -1354,7 +1362,7 @@ cache"). Fill it when you write the item.
     kind: roadmap
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
-    look: timeline    # where it opens: timeline (default) or path
+    look: timeline    # where it opens: timeline (default), path, or flow
     toward: PLAN-30   # with look: path, the outcome to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
@@ -1363,7 +1371,8 @@ cache"). Fill it when you write the item.
 (`roadmap-lanes`). A document that defines a kind and has no views gets
 one roadmap view, `look: timeline`, so it never opens empty. An agent
 never reads the roadmap: read the kind as rows. An export draws a roadmap
-view as an SVG or a PNG of the items its reader may see; a PDF, draw.io,
+view as an SVG or a PNG of the items its reader may see, and so does
+`vantage_render` of a saved document; a PDF, draw.io,
 or Visio file leaves it out, and so does a scheduled publication, which
 has no reader. The CLI draws one from a file of items as the hub answers
 them (`GET /api/v1/kinds/<space>:<kind>/roadmap`, which takes the list's
@@ -3535,7 +3544,9 @@ name; a patch changes it, and an empty query removes it. `queries` lists
 them, yours first. `vantage_read queries/<slug>` is its text and
 `vantage_outline queries/<slug>` its items. Anyone in the organization
 opens it, at `/queries/<slug>` or as `saved: <slug>`, and reads it as
-themselves; only its owner changes it. A saved query is its owner's
+themselves; only its owner changes it. Its page shows the items as the
+timeline, the flow (`?look=flow`, where one that names `around:` opens),
+or a list (`?look=list`). A saved query is its owner's
 own view, or shared in a space they write with `space: <slug>` in its
 header: that space's Work tab then lists it as a view for everyone who
 opens it. Over HTTP: `GET /queries`, `GET` and `PUT /queries/<slug>`.

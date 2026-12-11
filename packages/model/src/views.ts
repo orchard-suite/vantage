@@ -359,7 +359,7 @@ export function resolveViews(
         }
         // A view that still names lanes draws the timeline: lanes order a lineup, and a roadmap reads as its outcomes (VAN-3125).
         if (view.look === 'lanes') bag.warn('roadmap-lanes', `roadmap ${view.id} names look: lanes, which draws the timeline now`, { path, hint: 'Write look: timeline, or leave look out' });
-        out.push({ ...view, of, look: view.look === 'path' ? 'path' : 'timeline', tags: view.tags ?? [] });
+        out.push({ ...view, of, look: view.look === 'path' || view.look === 'flow' ? view.look : 'timeline', tags: view.tags ?? [] });
         break;
       }
       case 'deck': {

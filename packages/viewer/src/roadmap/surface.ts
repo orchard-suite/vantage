@@ -11,6 +11,7 @@
 import type { RoadmapLook } from '@vantage/model';
 import { isOpen, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
 import { renderPath } from './path.ts';
 import { fillSheet, type SheetMoves } from './sheet.ts';
@@ -21,7 +22,7 @@ import { renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
 export interface SurfaceOptions {
   /** The title in the bar: the view's, or the kind's name. */
   readonly title?: string;
-  /** What it draws: the timeline, one outcome's path, or a lineup's lanes. */
+  /** What it draws: the timeline, one outcome's path, the flow of waits, or a lineup's lanes. */
   readonly look: RoadmapLook;
   /** The outcome a path follows, or the one the timeline opens on. */
   readonly outcome?: string;
@@ -117,7 +118,9 @@ export class RoadmapSurface {
     this.drawnAs = as;
     const item = (k: string): void => this.item(k);
     const content =
-      this.opts.look === 'lanes'
+      this.opts.look === 'flow' && this.outcome === undefined
+        ? renderFlow({ data, item })
+        : this.opts.look === 'lanes'
         ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
         : timeline
           ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
