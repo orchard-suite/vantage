@@ -82,24 +82,29 @@ export async function reportsOf(ctx: AppContext, orgId: string, managerId: strin
   );
 }
 
-/** The kind whose settings lead a person's review year (VAN-3161): a department's goal kind before their own, of the goals they own and did not drop. */
+/** The kind that leads a review year, of a person's goals in key order: a department's goal kind before their own, of the goals they did not drop. */
+export function leadKind(rows: readonly { readonly kindId: string; readonly own: boolean; readonly state: string }[]): string | undefined {
+  const live = rows.filter((r) => r.state !== 'dropped');
+  return (live.find((r) => !r.own) ?? live[0])?.kindId;
+}
+
+/** The kind whose settings lead a person's review year (VAN-3161), read for a write that holds none of their goals. */
 export async function reviewKind(db: Db, orgId: string, personId: string, year: number): Promise<string | undefined> {
-  const row = await maybe<{ kind_id: string }>(
-    db,
-    `select i.kind_id from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-      where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and ${GOAL_ROOT} and ${liveWorkspace('w')} and i.state <> 'dropped'
+  const rows = await db.query<{ kindId: string; own: boolean; state: string }>(
+    `select i.kind_id as "kindId", (w.kind = 'personal' and w.owner_user_id = $2) as own, i.state from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+      where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and ${GOAL_ROOT} and ${liveWorkspace('w')}
         and (i.labels ->> 'year' = $3 or (i.labels ->> 'start' <= $5 and i.labels ->> 'end' >= $4))
-      order by (w.kind = 'personal' and w.owner_user_id = $2), i.key limit 1`,
+      order by i.key limit ${PERSON_MAX}`,
     [orgId, personId, String(year), `${year}-01-01`, `${year}-12-31`],
   );
-  return row?.kind_id;
+  return leadKind(rows);
 }
 
 /** One person's goals for a year, as `p` may read them; `readOnly` when `p` reads them as the person's manager. */
 export async function personGoals(ctx: AppContext, p: Principal, personId: string, year: number, readOnly: boolean): Promise<PersonGoals> {
   const vis = visibleWhere(await reachOf(ctx, p), 6);
-  const rows = await ctx.dbRead.query<{ id: string; wkind: WorkspaceKind; wowner: string | null; workspace: string; seen: boolean }>(
-    `select i.id, w.kind as wkind, w.owner_user_id as wowner, w.slug as workspace, ${vis.sql} as seen
+  const rows = await ctx.dbRead.query<{ id: string; kind_id: string; state: string; wkind: WorkspaceKind; wowner: string | null; workspace: string; seen: boolean }>(
+    `select i.id, i.kind_id, i.state, w.kind as wkind, w.owner_user_id as wowner, w.slug as workspace, ${vis.sql} as seen
        from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
       where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and ${GOAL_ROOT} and ${liveWorkspace('w')}
         and (i.labels ->> 'year' = $3 or (i.labels ->> 'start' <= $5 and i.labels ->> 'end' >= $4))
@@ -125,7 +130,7 @@ export async function personGoals(ctx: AppContext, p: Principal, personId: strin
   const weight = Math.round(weights.reduce<number>((t, w) => t + (w ?? 0), 0) * 100) / 100;
   const words = weightsText(weights, `the review weights for ${year}`);
   // The checkpoints a department keeps lead; a person with only their own goals reads their own kind's.
-  const kindId = await reviewKind(ctx.dbRead, p.orgId, personId, year);
+  const kindId = leadKind(rows.map((r) => ({ kindId: r.kind_id, own: r.wkind === 'personal' && r.wowner === personId, state: r.state })));
   const kind = kindId ? await kindById(ctx.dbRead, kindId) : undefined;
   return {
     person: { id: personId, name: await nameOf(ctx, personId) },
