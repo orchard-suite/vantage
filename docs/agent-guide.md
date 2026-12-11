@@ -5167,7 +5167,8 @@ never fires a run (ORC-4007):
   (guide#the-journal-job) fire their run once their conversations have
   been still for 5 minutes, once for each burst, and never later than 30
   minutes after the oldest waiting turn arrived. It runs only while the
-  person lets background runs write their journal. Its trigger names
+  person lets background runs write their journal; turning the job on, or
+  letting it write, takes up the turns already waiting. Its trigger names
   `waiting`, how many turns wait.
 - `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
   workspace job's default: item events in the workspace, 5 minutes after

@@ -57,6 +57,27 @@ describe('journal turns', () => {
     expect(new Date(queued[0]!.run_at).getTime()).toBe(most);
   });
 
+  test('turns that waited before the job was on, or before its writes were let, fire it once it can run', async () => {
+    const s = await seeded();
+    const job = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'turns' } });
+    const send = (body: unknown) => s.t.json('/api/v1/journal/turns', { method: 'POST', headers: s.bob.headers, body: JSON.stringify(body) });
+    const checks = () => s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    // Off: the turn is kept, and nothing fires.
+    expect((await send(turn('2026-12-09T15:01:00.000Z'))).body).toMatchObject({ kept: true, jobs: 0 });
+    expect(await checks()).toHaveLength(0);
+    // Turned on, it takes up the turn already waiting.
+    await switchInstall(s.t.ctx, s.ada.principal, job.id, true, 'bob@example.com');
+    expect((await checks()).map((c) => c.payload)).toEqual([{ install: job.id, person: s.bob.principal.userId, turns: true }]);
+    // A check that found background writers off has run; letting them write fires it again.
+    await s.t.ctx.db.query("delete from jobs where kind = 'job-check'");
+    const [mine] = await s.t.ctx.db.query<{ slug: string }>("select slug from workspaces where owner_user_id = $1 and kind = 'personal'", [s.bob.principal.userId]);
+    const let_ = (on: 'on' | 'off') => s.t.json(`/api/v1/workspaces/${mine!.slug}`, { method: 'PATCH', headers: s.bob.headers, body: JSON.stringify({ settings: { journalBackgroundWriters: on } }) });
+    expect((await let_('off')).status).toBe(200);
+    expect(await checks()).toHaveLength(0);
+    expect((await let_('on')).status).toBe(200);
+    expect(await checks()).toHaveLength(1);
+  });
+
   test('the job settles what it read: written, or passed with a reason; the counts follow', async () => {
     const { t, org, bob, send } = await withTurns();
     await send(turn('2026-12-09T15:01:00.000Z'));
