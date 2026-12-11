@@ -15,6 +15,10 @@ export const MINE_CSS = `
 .mw-goals>summary>svg{color:var(--muted)}
 .mw-goals[open]>summary>svg{transform:rotate(180deg)}
 .mw-goals>.td-goals{padding:4px 0 14px;max-width:900px}
+.mw-orders{border-bottom:1px solid var(--line)}
+.mw-orders>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:44px;padding:8px 0;cursor:pointer;list-style:none}
+.mw-orders>summary::-webkit-details-marker{display:none}
+.mw-orders>.ord-list{padding-bottom:10px;max-width:900px}
 .mw-gy{font:400 var(--fs-2xl)/1.1 var(--display);color:var(--ink)}
 .mw-gb{font:var(--w-medium) var(--fs-s)/1.3 var(--font);color:var(--ok-ink)}
 .mw-gb.behind{color:var(--warn-ink)}

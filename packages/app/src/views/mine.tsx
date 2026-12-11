@@ -5,7 +5,8 @@
  * keeps: by when, by whose move, or by program. Work sitting in review
  * rises as one cluster with one act; Later says how big its pile is and
  * what its newest lack. On a phone the first column opens and the rest
- * fold, each opening on a tap.
+ * fold, each opening on a tap. The reader's orders across every program
+ * sit under the goals, open when one waits on them or their machine.
  */
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -18,6 +19,7 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { GoalBars } from './today.tsx';
+import { movesText, OrderList } from './orders.tsx';
 
 const ABOUT: Readonly<Record<ViewOf<'mine'>['lens'], string>> = {
   when: 'Everything you hold and everything your agents hold for you, by when it lands.',
@@ -190,6 +192,15 @@ export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
         <Segmented label="Lay out by, kept for you" options={MINE_LENSES.map((l) => ({ label: LENS_WORD[l], value: l, pressed: m.lens === l }))} onPick={pick} />
       </header>
       <GoalLine g={m.goals} />
+      {m.orders.rows.length ? (
+        <details className="mw-orders" open={m.orders.moves.person + m.orders.moves.machine > 0}>
+          <summary>
+            <span className="mw-gy">Your orders</span>
+            <span className="mw-gb">{movesText(m.orders)}</span>
+          </summary>
+          <OrderList v={m.orders} />
+        </details>
+      ) : null}
       <div className="mw-cols" data-lens={m.lens}>
         {m.columns.map((c, i) => (
           <Column key={c.id} c={c} first={i === 0} />

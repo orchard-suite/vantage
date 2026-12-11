@@ -1079,7 +1079,8 @@ export interface IndexTarget {
   a row opens as Focus for that visit; with too little room every view is
   Focus, so a phone opens on the card. One quiet line above the list says
   what is ahead: agents at work, what is free to start, what is due, runs
-  that stopped, what the person owns, and their load in weeks at their
+  that stopped, orders that wait on the person's machine, what the person
+  owns, and their load in weeks at their
   pace, each opening where it lives. An old Desk address (`/?tab=<lane>`,
   `/?tab=check`, `/?tab=mentioned`, `/?open=`) opens the Inbox tab that
   holds it now.
@@ -3463,9 +3464,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   queues an `order-pass` while an order is open, and the pass reads the
   item events after its bookmark (`order_cursors`). It starts the next
   goal as the order's person, delegating it to the seat's template or to
-  their own agents; a stopped run (ended failed, aborted, or over budget,
-  or its claim lost or lapsed) starts once more, and the second stop since
-  a goal last closed asks the person; a goal's question makes the order
+  their own agents. A run that goes quiet (its claim ended `lost`) is
+  nudged: the hub notes the goal to that run, which hears it if it beats
+  again, and queues one `order-pass` for the order ten minutes on. If
+  nothing holds the goal by then, or its run stopped (ended failed,
+  aborted, or over budget, or its claim lapsed), it starts once more, and
+  the second stop since a goal last closed asks the person; a goal's question makes the order
   the person's move; once every goal closed, the order is done. A pass
   speaks on four events only (a goal shipped, a run stopped for good, a
   question waits, the order is done), and when a worker on the person's
@@ -3474,7 +3478,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   order: a Sprout conversation takes it as a message from
   the hub (the person's conversation of the day once that one rolled into
   history), and a session on a machine gets a `woke` event its listener
-  resumes, with the news. An order is not work to a forecast. The hub's
+  resumes, with the news. While an order's move is the machine's, the
+  Desk's line ahead counts it as an order that waits on the person's
+  machine. Every pass that acts appends one `told` event, the order's
+  log line: what it did and why. A pass that does not speak marks its
+  line `quiet`, and only a spoken line reaches the conversation. The log
+  reads at three heights from those events alone: the order's page shows
+  them whole, a space's Overview lists every order that waits on its work
+  or lives in it, and My work lists the reader's own orders across every
+  program, each with whose move it is, its goals so far, and its newest
+  line. An order is not work to a forecast. The hub's
   telemetry counts open orders by whose move, their tries, and the
   longest wait on a machine.
 - **Start one like this.** Any item with parts copies as a new plan
@@ -4495,6 +4508,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   estate's relation rule links by email and its access rule opens only
   to that person and their manager. The catalog
   lists them; the hub stays their home.
+  Everything the hub holds that a person can open has a row, or a reason
+  it has none (ORC-1001): every run it tracks, wherever it ran, its teams,
+  listening machines, tokens by name and owner, saved queries, guest
+  links, bundles, status editions, mirrors, and the scopes it keeps
+  itself. A team workspace carries its counts (documents, diagrams,
+  pages, decision records, work items, files), the bytes it stores, its
+  Sprout conversations, and when it last changed. With `people.members`
+  in `CATALOG_PUSH`, set once the estate's catalog keeps workspaces and
+  teams to their members, a workspace's and a team's row name who
+  belongs, so the catalog shows a person only the workspaces they own or
+  belong to.
   Sprout's use goes too, as `vantage_sprout_use`: counts per whole day
   and per person, workspace, model, skill, and tool, never a conversation's
   words, so the estate's catalog keeps the reports on use, spend, and

@@ -3,44 +3,15 @@
  * under its prefix, in a section of its own name, titles plain. Each is
  * inventory the hub overwrites on every push, and each description says so
  * for the person and the agent who read it. A link to a thing outside
- * Vantage whose kind the estate names (a scope, a person) is a field, never
- * a relation, since the catalog's relation names one target kind.
+ * Vantage whose kind the estate names (a scope, a person) is a field, since
+ * the catalog's relation names one target kind. Where the push names the
+ * estate's kind for people, a relation to it sits beside the field, and the
+ * estate's relation rule fills it from the field (`offered`).
  */
+import { GROUP, PREFIX, inventory, rel, scope, url, type Blueprint, type RelationDef } from './kinds-base.ts';
+import { HUB_BLUEPRINTS } from './kinds-hub.ts';
 
-export type FieldType = 'string' | 'number' | 'boolean' | 'datetime' | 'enum' | 'url' | 'markdown' | 'user' | 'array';
-
-export interface FieldDef {
-  readonly type: FieldType;
-  readonly title: string;
-  readonly description?: string;
-  readonly values?: readonly string[];
-}
-
-export interface RelationDef {
-  readonly target: string;
-  readonly many: boolean;
-  readonly title: string;
-  readonly inverseTitle: string;
-}
-
-export interface Blueprint {
-  readonly id: string;
-  readonly title: string;
-  readonly group: string;
-  readonly description: string;
-  readonly fields: Readonly<Record<string, FieldDef>>;
-  readonly relations: Readonly<Record<string, RelationDef>>;
-}
-
-/** The catalog section every Vantage kind is listed under. */
-export const GROUP = 'Vantage';
-/** The prefix of every kind Vantage offers. */
-export const PREFIX = 'vantage_';
-
-const url: FieldDef = { type: 'url', title: 'Open in Vantage' };
-const scope: FieldDef = { type: 'string', title: 'Scope', description: "The scope of the organization's tree it serves, by its id." };
-const inventory = (what: string): string => `Inventory: ${what} Vantage holds it and pushes it on every change, overwriting what was here; change it in Vantage.`;
-const rel = (target: string, title: string, inverseTitle: string, many = false): RelationDef => ({ target: `${PREFIX}${target}`, many, title, inverseTitle });
+export { GROUP, PREFIX, type Blueprint, type FieldDef, type FieldType, type RelationDef } from './kinds-base.ts';
 
 export const BLUEPRINTS: readonly Blueprint[] = [
   {
@@ -54,6 +25,16 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       scope,
       owner: { type: 'user', title: 'Owner', description: 'The person who owns it, by email; the relation rule to the estate\'s people matches on it.' },
       level: { type: 'enum', title: 'Level', values: ['general', 'internal', 'restricted'], description: 'Who may see what it holds.' },
+      members: { type: 'array', title: 'Members', description: "Who may open it, by email: its owner, each person granted it, and each person of a team or the organization granted it. Sent only once the estate's catalog keeps workspaces to their members (ORC-1001 point 4); the relation rule to the estate's people matches on it." },
+      documents: { type: 'number', title: 'Documents', description: 'A team workspace: its documents of every form, kinds of work aside.' },
+      diagrams: { type: 'number', title: 'Diagrams', description: 'A team workspace: the picture views across its diagram documents.' },
+      pages: { type: 'number', title: 'Pages', description: 'A team workspace: the pages across its page documents.' },
+      records: { type: 'number', title: 'Decision records', description: 'A team workspace: the decision records in its registries.' },
+      items: { type: 'number', title: 'Work items', description: 'A team workspace: its work items, open and closed.' },
+      files: { type: 'number', title: 'Files', description: 'A team workspace: the files attached to its work items and documents.' },
+      storage_bytes: { type: 'number', title: 'Storage, bytes', description: "A team workspace: what it stores, every kept version of its documents, its work items' text, and the files attached to its work items." },
+      conversations: { type: 'number', title: 'Sprout conversations', description: 'A team workspace: the Sprout conversations that asked from it.' },
+      changed_at: { type: 'datetime', title: 'Changed', description: 'A team workspace: when a document in it was last saved or a work item of it last changed. Read on each push, and each push is at least daily.' },
       url,
     },
     relations: {},
@@ -337,6 +318,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     },
     relations: {},
   },
+  ...HUB_BLUEPRINTS,
 ];
 
 /** The approval kinds Vantage writes into the estate's approvals kind: what a steward or an owner decides. */
@@ -383,4 +365,30 @@ export function personBlueprint(people?: string): Blueprint {
     },
     relations: people ? { person: { target: people, many: false, title: 'Person', inverseTitle: 'Work in Vantage' } } : {},
   };
+}
+
+/** Each kind's links to the estate's people, by relation: the field its relation rule matches on, and how the link reads. */
+export const PEOPLE_LINKS: Readonly<Record<string, Readonly<Record<string, { readonly field: string; readonly many: boolean; readonly title: string; readonly inverseTitle: string }>>>> = {
+  [`${PREFIX}workspace`]: { members: { field: 'members', many: true, title: 'Members', inverseTitle: 'Vantage workspaces' } },
+  [`${PREFIX}team`]: { members: { field: 'members', many: true, title: 'Members', inverseTitle: 'Vantage teams' } },
+  [`${PREFIX}agent`]: { owner: { field: 'person', many: false, title: 'Answers to', inverseTitle: 'Vantage agents' } },
+  [`${PREFIX}run`]: { owner: { field: 'person', many: false, title: 'For', inverseTitle: 'Vantage runs' } },
+  [`${PREFIX}token`]: { owner: { field: 'person', many: false, title: 'Owner', inverseTitle: 'Vantage tokens' } },
+  [`${PREFIX}listener`]: { owner: { field: 'person', many: false, title: 'Owner', inverseTitle: 'Vantage listening machines' } },
+  [`${PREFIX}saved_query`]: { owner: { field: 'person', many: false, title: 'Owner', inverseTitle: 'Vantage saved queries' } },
+  [`${PREFIX}guest_link`]: { owner: { field: 'person', many: false, title: 'Made by', inverseTitle: 'Vantage guest links' } },
+};
+
+/**
+ * The kinds a push offers: every kind, each with its links to the estate's
+ * people when the push names the kind for them, and each person's load.
+ */
+export function offered(people?: string): Blueprint[] {
+  const linked = (b: Blueprint): Blueprint => {
+    const links = PEOPLE_LINKS[b.id];
+    if (!people || !links) return b;
+    const extra: Record<string, RelationDef> = Object.fromEntries(Object.entries(links).map(([name, l]) => [name, { target: people, many: l.many, title: l.title, inverseTitle: l.inverseTitle }]));
+    return { ...b, relations: { ...b.relations, ...extra } };
+  };
+  return [...BLUEPRINTS.map(linked), personBlueprint(people)];
 }

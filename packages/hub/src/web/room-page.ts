@@ -4,6 +4,7 @@
  * (space-head.ts), or, while it holds nothing yet and copies no tracker,
  * what it can hold.
  */
+import { ordersView, type OrdersView } from './orders-model.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -59,6 +60,8 @@ export interface RoomView {
   readonly docsTotal: number;
   /** It holds a kind of work, so it has boards. */
   readonly hasWork: boolean;
+  /** The orders that wait on its work or live in it, when there are any (VAN-5049 point 17). */
+  readonly orders?: OrdersView;
 }
 
 /** A space that holds nothing yet: what it can hold, and who is in it. */
@@ -85,7 +88,7 @@ export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWor
   // Goals are not work (VAN-3085): the Overview counts only work, and shows the year's goals on their own; a personal one shows its owner's goals from every workspace (VAN-3108).
   const work = kinds.filter((k) => !isGoal(k.definition));
   const goals = work.length < kinds.length || ws.kind === 'personal' ? await roomGoals(ctx, p, ws.slug) : undefined;
-  const room = await roomModel(ctx, p, ws, work, registries);
+  const [room, orders] = await Promise.all([roomModel(ctx, p, ws, work, registries), ordersView(ctx, p, { workspace: ws.id })]);
   const day = dayOf();
   const pace = goals ? paceGoals(goals, day) : undefined;
   const decided = room.decided.map((d) => ({ ref: d.ref, title: d.title, status: d.status, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) }));
@@ -119,6 +122,7 @@ export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWor
       docs: docs.slice(0, DOCS_SHOWN).map((d) => ({ slug: d.slug, name: d.name, form: d.form })),
       docsTotal: docs.length,
       hasWork: work.length > 0,
+      ...(orders.rows.length ? { orders } : {}),
     },
   };
 }

@@ -30,11 +30,16 @@ const TEAM = "w.kind = 'team' and w.disabled_at is null";
 /** A record's citation, as people write it. */
 const citation = (prefix: string, n: number): string => `${prefix}-${String(n).padStart(4, '0')}`;
 /** The fields an entity keeps only when they say something. */
-const kept = (fields: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
-const iso = (d: Date | string | null): string | null => (d === null ? null : new Date(d).toISOString());
+export const kept = (fields: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
+export const iso = (d: Date | string | null): string | null => (d === null ? null : new Date(d).toISOString());
+
+/** What a push may send beyond the inventory itself: who belongs to each workspace, once the catalog keeps workspaces to their members. */
+export interface InventoryOptions {
+  readonly members: boolean;
+}
 
 /** Every entity one organization offers, in a stable order, so the same holdings hash the same. */
-export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<Entity[]> {
+export async function inventoryOf(db: Db, orgId: string, hub: string, opts: InventoryOptions = { members: false }): Promise<Entity[]> {
   const org = (await db.query<{ slug: string }>('select slug from orgs where id = $1', [orgId]))[0]?.slug;
   if (!org) return [];
   const k = (...parts: (string | number)[]): string => [org, ...parts].join('/');
@@ -47,7 +52,13 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
     [orgId],
   );
   const wsKey = new Map(workspaces.filter((w) => w.kind === 'team').map((w) => [w.id, k(w.slug)]));
-  for (const w of workspaces) out.push({ blueprint: `${PREFIX}workspace`, key: k(w.slug), title: w.name, fields: kept({ slug: w.slug, kind: w.kind, scope: w.scope, owner: w.owner, level: levelOf(w.level), url: at(`/w/${encodeURIComponent(w.slug)}`) }), relations: {} });
+  const members = opts.members ? await membersOf(db, orgId) : new Map<string, string[]>();
+  const held = await holdingsOf(db, orgId);
+  for (const w of workspaces) {
+    const h = w.kind === 'team' ? held.get(w.id) : undefined;
+    const holds = h ? { documents: h.documents, diagrams: h.diagrams, pages: h.pages, records: h.records, items: h.items, files: h.files, storage_bytes: h.storage_bytes, conversations: h.conversations, changed_at: iso(h.changed_at) } : {};
+    out.push({ blueprint: `${PREFIX}workspace`, key: k(w.slug), title: w.name, fields: kept({ slug: w.slug, kind: w.kind, scope: w.scope, owner: w.owner, level: levelOf(w.level), members: members.get(w.id), ...holds, url: at(`/w/${encodeURIComponent(w.slug)}`) }), relations: {} });
+  }
 
   const docs = await db.query<{ id: string; ws: string; wslug: string; slug: string; name: string; updated_at: Date }>(
     `select d.id, d.workspace_id as ws, w.slug as wslug, d.slug, d.name, d.updated_at from documents d join workspaces w on w.id = d.workspace_id where d.org_id = $1 and ${TEAM} and not exists (select 1 from item_kinds ik where ik.document_id = d.id) order by w.slug, d.slug`,
@@ -181,6 +192,63 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
     });
   }
   return out.map(withIds);
+}
+
+/**
+ * Who may open each workspace, by email in lowercase: its owner, each
+ * person granted it, and each person of a team or of the organization
+ * granted it. A filer files into it without opening it, so is not one.
+ */
+async function membersOf(db: Db, orgId: string): Promise<Map<string, string[]>> {
+  const rows = await db.query<{ ws: string; emails: string[] }>(
+    `select w.id as ws, array_agg(distinct lower(u.email) order by lower(u.email)) as emails
+       from workspaces w
+       join lateral (
+         select w.owner_user_id as user_id
+         union select g.subject_id from grants g where g.workspace_id = w.id and g.subject_kind = 'user'
+         union select tm.user_id from grants g join team_members tm on tm.team_id = g.subject_id where g.workspace_id = w.id and g.subject_kind = 'team'
+         union select u.id from grants g join users u on u.org_id = g.subject_id where g.workspace_id = w.id and g.subject_kind = 'org'
+       ) m on true
+       join users u on u.id = m.user_id and u.disabled_at is null and u.email like '%@%'
+      where w.org_id = $1 and w.disabled_at is null
+      group by w.id`,
+    [orgId],
+  );
+  return new Map(rows.map((r) => [r.ws, r.emails]));
+}
+
+/** What each team workspace holds: counts, the bytes it stores, the Sprout conversations that asked from it, and when it last changed. */
+interface Holdings {
+  readonly documents: number;
+  readonly diagrams: number;
+  readonly pages: number;
+  readonly records: number;
+  readonly items: number;
+  readonly files: number;
+  readonly storage_bytes: number;
+  readonly conversations: number;
+  readonly changed_at: Date | null;
+}
+
+async function holdingsOf(db: Db, orgId: string): Promise<Map<string, Holdings>> {
+  const rows = await db.query<Holdings & { ws: string }>(
+    `select w.id as ws,
+            (select count(*)::int from documents d where d.workspace_id = w.id and not exists (select 1 from item_kinds ik where ik.document_id = d.id)) as documents,
+            (select coalesce(sum(d.parts), 0)::int from documents d where d.workspace_id = w.id and d.form = 'diagram') as diagrams,
+            (select coalesce(sum(d.parts), 0)::int from documents d where d.workspace_id = w.id and d.form = 'pages') as pages,
+            (select count(*)::int from decisions x join decision_registries r on r.id = x.registry_id where r.workspace_id = w.id) as records,
+            (select count(*)::int from items i where i.workspace_id = w.id) as items,
+            (select count(*)::int from item_files f join items i on i.id = f.item_id where i.workspace_id = w.id)
+              + (select count(*)::int from document_files f join documents d on d.id = f.document_id where d.workspace_id = w.id) as files,
+            ((select coalesce(sum(octet_length(v.yaml)), 0) from versions v join documents d on d.id = v.document_id where d.workspace_id = w.id)
+              + (select coalesce(sum(octet_length(b.text)), 0) from item_bodies b join items i on i.id = b.item_id where i.workspace_id = w.id)
+              + (select coalesce(sum(f.size), 0) from item_files f join items i on i.id = f.item_id where i.workspace_id = w.id))::float8 as storage_bytes,
+            (select count(distinct t.conversation_id)::int from sprout_turns t where t.workspace_id = w.id) as conversations,
+            greatest((select max(d.updated_at) from documents d where d.workspace_id = w.id), (select max(i.updated_at) from items i where i.workspace_id = w.id)) as changed_at
+       from workspaces w where w.org_id = $1 and ${TEAM}`,
+    [orgId],
+  );
+  return new Map(rows.map((r) => [r.ws, r]));
 }
 
 const RELATIONS = new Map(BLUEPRINTS.map((b) => [b.id, b.relations]));

@@ -9,7 +9,8 @@ import { HttpError } from '../http.ts';
 import { findItem } from '../tracking/access.ts';
 import { link, put } from '../tracking/write.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
-import { BLUEPRINTS, PREFIX, personBlueprint } from './kinds.ts';
+import { BLUEPRINTS, PREFIX, offered as offeredKinds, personBlueprint } from './kinds.ts';
+import { claim } from '../tracking/work.ts';
 import { pushCatalog } from './push.ts';
 import { decideApproval } from './approvals.ts';
 import { writeEdition } from '../standards/repo.ts';
@@ -191,5 +192,68 @@ describe('steward items as approvals', () => {
     const r = await t.json('/api/v1/approvals/decide', { method: 'POST', headers: ada.headers, body: JSON.stringify({ key: 'orrery/run/7', decision: 'approve' }) });
     expect(r.status).toBe(400);
     expect(String(r.body['error'] ?? r.body['message'] ?? JSON.stringify(r.body))).toContain('not an approval of this organization');
+  });
+});
+
+describe('what the hub holds around its workspaces (ORC-1001)', () => {
+  const MEMBERS = { ...PUSH, people: { blueprint: 'person', members: true } };
+
+  test('a team workspace carries its counts, and its members only once the push says the catalog keeps workspaces to them', async () => {
+    const { t, ada, ws, org, entities } = await seeded(MEMBERS);
+    const bob = await t.bearer('bob');
+    const cy = await t.bearer('cy');
+    const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-bob', $1, $2, 'viewer', 'user', $3)", [ada.principal.orgId, wsId, bob.principal.userId]);
+    await t.ctx.db.query("insert into teams (id, org_id, name, slug) values ('team-1', $1, 'Payments', 'payments')", [ada.principal.orgId]);
+    await t.ctx.db.query("insert into team_members (org_id, team_id, user_id) values ($1, 'team-1', $2)", [ada.principal.orgId, cy.principal.userId]);
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-team', $1, $2, 'author', 'team', 'team-1')", [ada.principal.orgId, wsId]);
+    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
+    const row = entities().find((e) => e.blueprint === `${PREFIX}workspace` && e.key === `${org}/${ws.slug}`)!;
+    const emails = ['ada@example.com', 'bob@example.com', 'cy@example.com'];
+    expect(row.fields['members']).toEqual(emails);
+    expect(row.fields).toMatchObject({ documents: 1, items: 1, records: 0, files: 0, conversations: 0 });
+    expect(Number(row.fields['storage_bytes'])).toBeGreaterThan(0);
+    expect(typeof row.fields['changed_at']).toBe('string');
+    expect(entities().find((e) => e.blueprint === `${PREFIX}team`)).toMatchObject({ key: `${org}/team/payments`, fields: { members: ['cy@example.com'], size: 1 } });
+    // A personal workspace is listed with its owner as its one member, and nothing of what it holds.
+    const personal = entities().find((e) => e.blueprint === `${PREFIX}workspace` && e.fields['kind'] === 'personal')!;
+    expect(personal.fields['documents']).toBeUndefined();
+  });
+
+  test('without the members setting, no row names who belongs', async () => {
+    const { t, ada, entities } = await seeded();
+    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
+    expect(entities().some((e) => e.fields['members'] !== undefined)).toBe(false);
+  });
+
+  test('every run has a row: one that worked a team item names its hand-out and the items, one that did not names neither', async () => {
+    const { t, ada, bot, org, entities } = await seeded();
+    await claim(t.ctx, { ...bot, run: 'run-aaaa1111' }, 'PLAN-1', undefined, 'c1', { name: 'Warm the price cache', words: 'Warm the price cache.' });
+    await t.ctx.db.query(`insert into runs (org_id, id, user_id, started_at, last_at, handout, seat, ended, ended_at) values ($1, 'run-bbbb2222', $2, now(), now(), '{"name": "Plan my week", "words": "Plan my week.", "by": "x", "at": "2026-01-01T00:00:00Z"}', '{"machine": "laptop-1", "app": "claude"}', 'exited', now())`, [ada.principal.orgId, ada.principal.userId]);
+    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
+    const run = (id: string) => entities().find((e) => e.blueprint === `${PREFIX}run` && e.key === `${org}/run/${id}`)!;
+    expect(run('run-aaaa1111')).toMatchObject({ title: 'Warm the price cache', fields: { person: 'ada@example.com', agent: 'vantage', handed: 'Warm the price cache', state: 'live' }, relations: { items: [`${PREFIX}item:${org}/PLAN-1`] } });
+    const quiet = run('run-bbbb2222');
+    expect(quiet.title).not.toContain('Plan my week');
+    expect(quiet.fields).toMatchObject({ machine: 'laptop-1', app: 'claude', state: 'ended', ended: 'exited' });
+    expect(quiet.fields['handed']).toBeUndefined();
+  });
+
+  test('a token is named by its name and owner, never its value', async () => {
+    const { t, ada, org, entities } = await seeded();
+    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
+    const tokens = entities().filter((e) => e.blueprint === `${PREFIX}token`);
+    expect(tokens.length).toBeGreaterThan(0);
+    const hashes = (await t.ctx.db.query<{ hash: string }>('select hash from tokens')).map((r) => r.hash);
+    const sent = JSON.stringify(tokens);
+    expect(hashes.some((h) => sent.includes(h))).toBe(false);
+    expect(tokens.every((e) => e.key.startsWith(`${org}/token/`) && typeof e.fields['kind'] === 'string')).toBe(true);
+  });
+
+  test('with the estate\'s kind for people, each kind that names a person offers a link to it beside the field its rule matches', () => {
+    const kinds = new Map(offeredKinds('person').map((b) => [b.id, b]));
+    expect(kinds.get(`${PREFIX}workspace`)!.relations['members']).toMatchObject({ target: 'person', many: true });
+    for (const id of ['run', 'token', 'listener', 'saved_query', 'guest_link', 'agent']) expect(kinds.get(`${PREFIX}${id}`)!.relations['owner']).toMatchObject({ target: 'person', many: false });
+    expect(offeredKinds().find((b) => b.id === `${PREFIX}workspace`)!.relations['members']).toBeUndefined();
   });
 });

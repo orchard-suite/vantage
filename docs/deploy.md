@@ -816,10 +816,22 @@ catalog and pushes what it holds as inventory under them (VAN-3021):
 among them), `vantage_delegation`, and what runs on its own:
 `vantage_agent`, `vantage_routine`, `vantage_install` (a job installed in
 a workspace, with its mode, settings, the people it serves, and who
-turned it on), `vantage_connector`, and `vantage_publication`, all in the
-section Vantage. A workspace carries its kind, owner, scope, and level. A
-personal workspace is listed with its owner and the jobs installed in
-it; nothing else it holds travels. An item carries its state and labels,
+turned it on), `vantage_connector`, and `vantage_publication`, and what
+the hub holds around its workspaces (ORC-1001): `vantage_run` (every run
+it tracks, wherever it ran), `vantage_team`, `vantage_listener` (a
+machine that listens to resume sessions), `vantage_token` (by name and
+owner, never its value), `vantage_saved_query`, `vantage_guest_link`,
+`vantage_bundle`, `vantage_status` (a status edition, never its words),
+`vantage_mirror`, and `vantage_scope` (a scope the hub keeps itself), all
+in the section Vantage. A workspace carries its kind, owner, scope, and
+level, and a team workspace its counts: documents, diagrams, pages,
+decision records, work items, files, the bytes it stores, the Sprout
+conversations that asked from it, and when it last changed. A personal
+workspace is listed with its owner and the jobs installed in it; nothing
+else it holds travels. A run names what it was handed only when it worked
+a team workspace's items. `packages/hub/src/catalog/coverage.ts` says, for
+every table of the hub, which kind holds it, which kind's row it is part
+of, or why it has none, and a test fails on a table it does not answer. An item carries its state and labels,
 never its text. A thing of another system (a person, the runtime's
 `agent_template`, a model) is a field holding its key, such as an
 install's `template` or `turned_on_by`, which the catalog's relation
@@ -857,6 +869,8 @@ reports over it.
 | `token` | The secret that holds the token of the catalog source registered for the `vantage_*` kinds (and the approvals kind), a stored secret's name or `env:NAME` |
 | `approvals.blueprint` | Optional; the estate's approvals kind. With it, what waits on a person is pushed there too: a proposal for its owner, an exception asked of a steward, an open conflict for its stewards, an edition waiting for its steward, and an item waiting on a review, each with `source: vantage`, its approvers, and the hub page to decide it on. Each leaves on the push after it is decided |
 | `approvals.person` | How the catalog keys a person, over their email: `{email}` (default) or a template such as `person:{email}` |
+| `people.blueprint` | Optional; the estate's kind for people. With it, each kind that names a person offers a relation to it beside the field the estate's relation rule matches on: `members` on a workspace and a team, `owner` on an agent, a run, a token, a listening machine, a saved query, and a guest link |
+| `people.members` | Optional, `true` once the estate's catalog keeps `vantage_workspace` and `vantage_team` to their members (ORC-1001 point 4). Only then does a workspace's or a team's row name who belongs, by email: its owner, each person granted it, and each person of a team or the organization granted it |
 | `approvals.delegate` | Optional; the catalog's delegate for calling the hub as the person who decides. With it, each push declares the row actions `vantage_approve` and `vantage_decline` on the approvals kind, which call `POST /api/v1/approvals/decide` in that person's name. The catalog's admin opens them to approvers, and its source needs the actions grant |
 
 Deciding from the catalog takes the hub's own path, so every rule holds:

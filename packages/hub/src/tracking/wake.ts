@@ -120,7 +120,7 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
   );
   const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; news: string | null }>(
     `select i.key, i.title, i.resume_run as run, r.seat, i.resume_until as until,
-            case when ${ORDER} then (select e.data ->> 'news' from item_events e where e.item_id = i.id and e.type = 'told' order by e.position desc limit 1) end as news
+            case when ${ORDER} then (select e.data ->> 'news' from item_events e where e.item_id = i.id and e.type = 'told' and not (e.data ? 'quiet') order by e.position desc limit 1) end as news
        from items i join item_kinds k on k.id = i.kind_id join runs r on r.org_id = i.org_id and r.id = i.resume_run
       where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and (${ORDER} or (${UNCLAIMED} and i.class not in ('done', 'parked'))) and ${WAKE_HELD}
       order by i.resume_until limit 50`,

@@ -18,6 +18,7 @@ function mine(over: Partial<Mine> & { readonly waitRows?: readonly Row[]; readon
     owned: none,
     running: none,
     stopped: none,
+    machine: none,
     watched: none,
     due: none,
     load,

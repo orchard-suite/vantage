@@ -5,7 +5,7 @@
  * It reads no gate, so Today draws it before the person's tools answer.
  */
 import type { DaySource } from '../activity.ts';
-import { itemHref } from '../../desk/panel.ts';
+import { itemHref } from '../../web/item-href.ts';
 
 /** The most closes one day reads; a day past it is not a day a person reads row by row. */
 const CLOSES = 200;

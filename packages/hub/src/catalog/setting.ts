@@ -16,6 +16,7 @@ export const CatalogPushSchema = z
     people: z
       .object({
         blueprint: z.string().regex(/^[a-z][a-z0-9_]*$/).describe("The estate's kind for people, such as person: each vantage_person relates to it, linked by the estate's relation rule on email (VAN-3088)"),
+        members: z.literal(true).optional().describe("Set once the estate's catalog keeps vantage_workspace and vantage_team to their members (ORC-1001 point 4): only then does a workspace's or a team's row name who belongs"),
       })
       .strict()
       .optional(),

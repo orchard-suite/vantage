@@ -15,7 +15,7 @@ import { kindLines, type KindLine } from './admin-work.ts';
 import { inForce } from '../standards/exceptions.ts';
 import { PAIR, scopeName } from '../standards/model.ts';
 import { isShipped, rootOf, shippedDef } from '../tracking/kinds.ts';
-import { itemHref } from '../desk/panel.ts';
+import { itemHref } from './item-href.ts';
 import { dayOf } from '../day.ts';
 import { plural } from './library.ts';
 import { RECORDS_TABS, recordsHref, type RecordsTab } from './records-paths.ts';

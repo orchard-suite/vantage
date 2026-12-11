@@ -13,6 +13,7 @@ function mine(o: Partial<ViewOf<'mine'>> = {}): ViewOf<'mine'> {
   return {
     kind: 'mine',
     lens: 'when',
+    orders: { rows: [], moves: { run: 0, machine: 0, person: 0 } },
     goals: { year: 2026, daysLeft: 22, rows: [{ key: 'SG-1', title: 'Open the shop', href: '/w/shop/work/SG-1', progress: 0.5, pace: 0.94, behind: true }, { key: 'SG-2', title: 'Hire a baker', href: '/w/shop/work/SG-2', progress: 1, behind: false }] },
     columns: [
       { id: 'now', title: 'Now', n: 3, hint: 'needs you, or moving', groups: [{ title: 'Needs you', n: 1, rows: [{ key: 'SW-1', title: 'Cache the prices', href: '/inbox?open=a', where: 'Shop', state: 'Needs your answer', tone: 'ask' }] }], cluster: { n: 2, keys: ['SW-5', 'SW-6'], ask: 'Review these 2 items with me as a set: SW-5, SW-6.' } },
@@ -44,6 +45,24 @@ describe('My work', () => {
     expect([...container.querySelectorAll('.mw-cn')].map((n) => n.textContent)).toEqual(['Now', 'This week', 'Later']);
     expect(container.querySelector('.mw-size')?.textContent).toBe('M');
     expect(container.querySelector('.mw-rest')?.textContent).toBe('7 more');
+  });
+
+  test("lists the reader's orders with whose move and the newest log line, open when one waits on them", () => {
+    const orders: ViewOf<'mine'>['orders'] = {
+      rows: [
+        { key: 'ADA-3', title: 'Ship the price cache', href: '/w/ada/work/ADA-3', move: 'machine', class: 'in-progress', goals: { done: 1, total: 2 }, line: { text: 'SW-2 (Show the prices) is next. Open a worker on it on this machine.', at: '2026-12-11T15:00:00Z' } },
+        { key: 'ADA-2', title: 'Tidy the menu', href: '/w/ada/work/ADA-2', move: null, class: 'done', goals: { done: 1, total: 1 }, line: null },
+      ],
+      moves: { run: 0, machine: 1, person: 0 },
+    };
+    const { container } = drawIn(<MineView view={mine({ orders })} />);
+    const fold = container.querySelector<HTMLDetailsElement>('.mw-orders')!;
+    expect(fold.open).toBe(true);
+    expect(fold.querySelector('summary')?.textContent).toContain('1 waits on your machine');
+    expect([...fold.querySelectorAll('.ord-move')].map((n) => n.textContent)).toEqual(['waits on your machine', 'done']);
+    expect(fold.querySelector('.ord-sub')?.textContent).toContain('1 of 2 goals done');
+    expect(fold.querySelector('.ord-line')?.textContent).toContain('Open a worker on it');
+    expect(drawIn(<MineView view={mine()} />).container.querySelector('.mw-orders')).toBeNull();
   });
 
   test('says what the pile lacks and how long it lasts, and hands the cluster and the pile to Sprout', () => {

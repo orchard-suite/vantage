@@ -57,6 +57,16 @@ afterEach(() => {
 const settle = () => act(() => new Promise((r) => setTimeout(r, 0)));
 
 describe('the Overview', () => {
+  test("lists the orders on the space's work under Next, each with whose move it is", () => {
+    const orders: NonNullable<ViewOf<'room'>['orders']> = { rows: [{ key: 'ADA-3', title: 'Ship the price cache', href: '/w/ada/work/ADA-3', move: 'run', class: 'in-progress', goals: { done: 0, total: 2 }, line: { text: 'SW-1 (Cache the prices) is next, and it starts on builder.', at: '2026-12-11T15:00:00Z' } }], moves: { run: 1, machine: 0, person: 0 } };
+    const { container } = drawIn(<RoomView view={room({ orders })} />);
+    const sect = container.querySelector('#ov-orders')!.closest('section')!;
+    expect(sect.textContent).toContain('1 an agent works it');
+    expect(sect.querySelector('.ord-move')?.textContent).toBe('an agent works it');
+    expect(sect.querySelector('.ord-line')?.textContent).toContain('starts on builder');
+    expect(drawIn(<RoomView view={room()} />).container.querySelector('#ov-orders')).toBeNull();
+  });
+
   test('heads the space with where it sits and its pills, and switches to the boards', () => {
     const { container } = drawIn(<RoomView view={room()} />);
     expect(container.querySelector('h1')?.textContent).toBe('Harbor');

@@ -14,9 +14,8 @@ import { triggerText } from '../tracking/routine-text.ts';
 import type { InstallPerson, JobTrigger } from '../jobs/install.ts';
 import type { InstallBudget } from '../jobs/budget.ts';
 import { PREFIX } from './kinds.ts';
-import { withIds, type Entity } from './inventory.ts';
+import { kept, withIds, type Entity } from './inventory.ts';
 
-const kept = (fields: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
 
 function jobTrigger(t: JobTrigger): string {
   if (t.on === 'live') return "nothing: Sprout calls its tools";
