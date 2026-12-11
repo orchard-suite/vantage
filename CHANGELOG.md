@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.119.0](https://github.com/orchard-suite/vantage/compare/v5.118.0...v5.119.0) (2026-12-11)
+
+### Features
+
+* **vantage:** lead flow cards with the work ([0269dd8](https://github.com/orchard-suite/vantage/commit/0269dd8dd2b0a8ed75a63a26691b5bab6fde8af1))
+
 ## [5.118.0](https://github.com/orchard-suite/vantage/compare/v5.117.0...v5.118.0) (2026-12-11)
 
 ### Features
