@@ -4506,6 +4506,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   estate's relation rule links by email and its access rule opens only
   to that person and their manager. The catalog
   lists them; the hub stays their home.
+  Everything the hub holds that a person can open has a row, or a reason
+  it has none (ORC-1001): every run it tracks, wherever it ran, its teams,
+  listening machines, tokens by name and owner, saved queries, guest
+  links, bundles, status editions, mirrors, and the scopes it keeps
+  itself. A team workspace carries its counts (documents, diagrams,
+  pages, decision records, work items, files), the bytes it stores, its
+  Sprout conversations, and when it last changed. With `people.members`
+  in `CATALOG_PUSH`, set once the estate's catalog keeps workspaces and
+  teams to their members, a workspace's and a team's row name who
+  belongs, so the catalog shows a person only the workspaces they own or
+  belong to.
   Sprout's use goes too, as `vantage_sprout_use`: counts per whole day
   and per person, workspace, model, skill, and tool, never a conversation's
   words, so the estate's catalog keeps the reports on use, spend, and

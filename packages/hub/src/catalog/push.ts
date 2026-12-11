@@ -2,8 +2,9 @@
  * Pushes one organization's inventory to the estate's catalog (VAN-3021,
  * ORC-0051 point 10): offer the kinds, open a snapshot run under the
  * organization's own scope, send every entity (each person's load among
- * them, VAN-3088, what runs on its own, ORC-0062, and each program's labor cost by month, ORC-4012, and Sprout's use by day,
- * ORC-0071 point 12) in
+ * them, VAN-3088, what runs on its own, ORC-0062, what the hub holds around
+ * its workspaces, ORC-1001, each program's labor cost by month, ORC-4012,
+ * and Sprout's use by day, ORC-0071 point 12) in
  * batches, and commit, so a
  * thing Vantage no longer holds leaves the catalog. A push that would send
  * what the last one sent sends nothing. The hub stays the source: the
@@ -14,7 +15,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Config } from '../config.ts';
 import { secretResolver } from '../secrets.ts';
-import { approvalsBlueprint, BLUEPRINTS, personBlueprint } from './kinds.ts';
+import { approvalsBlueprint, offered } from './kinds.ts';
 import { inventoryOf, type Entity } from './inventory.ts';
 import { approvalsOf } from './approvals.ts';
 import { peopleOf } from './people.ts';
@@ -22,6 +23,7 @@ import { laborOf } from './labor.ts';
 import { sproutUseOf } from './sprout-use.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { runnersOf } from './runners.ts';
+import { hubRowsOf } from './hub-rows.ts';
 import { CatalogPushSchema, type CatalogPush } from './setting.ts';
 
 /** The most entities one batch carries, as the catalog's ingest takes them. */
@@ -73,7 +75,8 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     return { status: 'off', entities: 0, approvals: 0 };
   }
   const hub = ctx.config.PUBLIC_URL.replace(/\/$/, '');
-  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub)), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId, pricesOf(ctx.config)))];
+  const members = { members: setting.people?.members === true };
+  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub, members)), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await hubRowsOf(ctx.dbRead, orgId, hub, members)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId, pricesOf(ctx.config)))];
   const approvals = setting.approvals ? await approvalsOf(ctx.dbRead, orgId, hub, setting.approvals) : [];
   const all = [...inventory, ...approvals];
   const hash = hashOf(all);
@@ -90,7 +93,7 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     if (!res.ok) throw new Error(`catalog ${method} ${path}: ${res.status} ${text.slice(0, 300)}`);
     return text ? (JSON.parse(text) as Record<string, unknown>) : {};
   };
-  const offer = await call('PUT', '/v1/ingest/blueprints', { blueprints: [...BLUEPRINTS, personBlueprint(setting.people?.blueprint)] });
+  const offer = await call('PUT', '/v1/ingest/blueprints', { blueprints: offered(setting.people?.blueprint) });
   // A kind the catalog refuses (its source is not granted it) refuses every entity of it, so the push says which and why.
   if (Array.isArray(offer['rejected']) && offer['rejected'].length) log.warn('catalog.push.kinds-refused', { rejected: offer['rejected'] });
   if (setting.approvals) {
