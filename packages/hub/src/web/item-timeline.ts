@@ -268,6 +268,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'confidence':
         push(`said confidence is ${d.level}`, [], d.note ? { text: d.note } : {});
         break;
+      case 'checkpoint':
+        push(`${d.sent ? 'sent' : d.draft ? 'drafted' : 'kept'} ${d.checkpoint} for ${d.occurrence}`);
+        break;
       case 'attested':
         push(`attested ${d.points > 0 ? '+' : ''}${d.points} points`, [], { text: d.note });
         break;

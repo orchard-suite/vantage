@@ -144,7 +144,7 @@ async function refuseLocked(tx: Db, p: Principal, workspaceId: string | undefine
  * here; a person may stop the run.
  */
 /** The events that only talk on an item, which a claim never fences. */
-const TALK: readonly EventData['type'][] = ['noted', 'note-edited', 'note-retracted', 'watched', 'unwatched', 'timed'];
+const TALK: readonly EventData['type'][] = ['noted', 'note-edited', 'note-retracted', 'watched', 'unwatched', 'timed', 'checkpoint'];
 
 async function fence(tx: Db, p: Principal, s: ItemState | undefined, events: readonly Pending[]): Promise<void> {
   if (!s || !isAgent(p) || p.module) return;

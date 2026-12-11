@@ -15,11 +15,10 @@ import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts
 import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
+import type { ItemLink, LinkRel } from './link-shape.ts';
 export type { Choice, QuestionShape };
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
-export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
-export type LinkRel = (typeof LINK_RELS)[number];
 
 export type LabelValue = string | number;
 
@@ -176,6 +175,7 @@ export interface Delegation {
 }
 
 export * from './run-shape.ts';
+export * from './link-shape.ts';
 
 /** Who submitted work for approval: a person, the agent acting for them, or neither when the hub read it from a commit. */
 export interface Submitter {
@@ -285,6 +285,8 @@ export type EventData =
   | { readonly type: 'scoped'; readonly scope: string | null }
   /** A person's hours on the item for one day (VAN-3095): the newest for a person and day counts, and 0 takes it back. `line` is the charge line they picked when more than one fits. */
   | { readonly type: 'timed'; readonly userId: string; readonly day: string; readonly hours: number; readonly note?: string; readonly line?: string }
+  /** A round of a checkpoint as its person keeps it on the item (VAN-3161): each field's words, `draft` when a job wrote them, `sent` once the person sent it on. Only that person and their manager read it. */
+  | { readonly type: 'checkpoint'; readonly userId: string; readonly checkpoint: string; readonly occurrence: string; readonly fields: Readonly<Record<string, string>>; readonly draft?: true; readonly sent?: true }
   /** The plan a proposal was made against (VAN-3028): each item it changes, by id, at the position of its last event then. */
   | { readonly type: 'against'; readonly items: Readonly<Record<string, number>> };
 
@@ -574,6 +576,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'against':
     case 'tracked':
     case 'timed':
+    case 'checkpoint':
     case 'masked':
       return s;
   }
@@ -584,16 +587,4 @@ export const ERASED = '(erased)';
 /** The item a log folds to. */
 export function replay(events: readonly ItemEvent[], orgId: string): ItemState | undefined {
   return events.reduce<ItemState | undefined>((s, e) => fold(s, e, orgId), undefined);
-}
-
-/** One link an item holds; a goal's `part-of` may carry its share of that parent, 0 to 100 (VAN-3104). */
-export interface ItemLink {
-  readonly rel: LinkRel;
-  readonly target: string;
-  readonly share?: number;
-}
-
-/** The item an item's first `part-of` link names, as its parent: its place in the tree. A goal may hold more (VAN-3104). */
-export function parentOf(s: Pick<ItemState, 'links'>): string | null {
-  return s.links.find((l) => l.rel === 'part-of')?.target ?? null;
 }

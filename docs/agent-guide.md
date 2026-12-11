@@ -5808,15 +5808,17 @@ the goal's own page, under Line of sight.
   Department (goals in team workspaces) and Personal (goals in their own
   personal workspace). Each row has its review weight and its progress;
   the view sums the weights and says when they miss 100, names the
-  months of the reviews, and folds dropped goals away
+  checkpoints of the review year and when each is due
+  (guide#goal-checkpoints), and folds dropped goals away
   (`?dropped=1` shows them). It is the personal workspace's Goals page,
   its Spaces panel line, and its Overview; the answer's `person` block over
   HTTP, and `~#goals:2027` in the text space. A manager reads each
   direct report's at the report's personal workspace
   (`/w/<report>/goals`, `<report>#goals:2027`), read only, and their own
   page lists their reports. A goal the reader may not open is counted.
-- **A goal kind's `goals:` block** tailors three things, each with a
-  default when absent:
+- **A goal kind's `goals:` block** tailors four things, each with a
+  default when absent; the fourth is its checkpoints
+  (guide#goal-checkpoints):
 
   ```yaml
   kind:
@@ -5830,8 +5832,9 @@ the goal's own page, under Line of sight.
 
   A goal whose `category` is not in the list is flagged on its card,
   never refused. `contributors: false` refuses a personal goal's
-  `part-of` link to the kind's goals. The My goals page and the goals
-  job read `reviews`. Only a kind built on `goal` takes the block.
+  `part-of` link to the kind's goals. `reviews` is read only when the
+  kind lists no `checkpoints`. Only a kind built on `goal` takes the
+  block.
 - **A goal in the wrong kind** (a personal goal kept in a department's
   kind, or a copy an import made) moves by being made again in the right
   kind, linked as it was. Then the old one is dropped and discarded with
@@ -5900,6 +5903,73 @@ in any workspace you may read. A department goal goes to its team's
 kind; a personal goal to the kind in the person's own workspace, with
 no `parent:` unless it contributes to a department goal. `weight` is the
 person's review weight; a share of the parent goes on the link.
+
+### Goal checkpoints
+
+A checkpoint is a point in an estate's review year when a person's
+goals are written up for another system: goal setting, a mid-year
+review, a year-end close, a weekly check-in (VAN-3161). The hub names
+no review system and no rating scale. A goal kind's `goals:` block
+lists the checkpoints, and each says when it is due, the fields each
+goal needs, the fields the person needs once, and the system the text
+goes to:
+
+```yaml
+goals:
+  checkpoints:
+    - id: mid-year
+      name: Mid-year review
+      due: { month: 6 }              # the month's last day; add day: 15 for a day
+      system: the review system      # where the person pastes it
+      goal:
+        - { id: status, name: Status, reads: percent, map: [{ from: 100, says: Completed }, { from: 0, says: In Progress }] }
+        - { id: comment, name: Comment, drafted: true, ask: What you did, and what it changed., max: 2000 }
+      person:
+        - { id: overall, name: Overall percent, reads: percent }
+        - { id: story, name: Narrative, drafted: true }
+    - { id: check-in, name: Weekly check-in, every: week, goal: [{ id: confidence, name: Confidence, reads: confidence }] }
+```
+
+- **A computed field** (`reads`) says a fact of the goal as the record
+  holds it now: `percent`, `value`, `target`, `state`, `confidence`,
+  `title`, `weight`, or `category`. A `map` puts it in the estate's own
+  words: for a number, the line with the greatest `from` at or under it;
+  for a word, the line whose `is` matches. With no map the fact reads as
+  it stands. A person's computed field reads `percent`: their goals'
+  percents by review weight. Nobody writes a computed field; change the
+  goal and it follows.
+- **A drafted field** (`drafted: true`) holds words: the goals job drafts
+  them from the record, and the person changes them. `ask` says what the
+  field asks for, and `max` the most characters the other system takes.
+- **A kind with no list** has a weekly check-in that reads confidence,
+  and a mid-year and a year-end review in the months its `reviews`
+  names (6 and 12), each with a drafted comment and the percent.
+- **A round** is one turn of a checkpoint: its year (`2027`), or for a
+  weekly one the Monday of its week (`2027-03-01`), due that Friday. The
+  checkpoints of the kind that leads a person's review, a department's
+  before their own, hold for every goal they own that year.
+- **Read a person's pack** at their personal workspace:
+  `vantage_read ~#goals.mid-year` is this round, `~#goals.mid-year:2027`
+  one it names. It lists the person's own fields, then each goal they
+  own that year with every field ready to copy, when it was sent, and a
+  number that wants a look first. A long field is cut short; one goal's
+  round in full is `GOAL-3#checkpoint.mid-year:2027`.
+- **Keep a drafted field** for the goal's owner:
+  `vantage_item {"actions":[{"item":"GOAL-3","checkpoint":{"id":"mid-year","fields":{"comment":"..."}}}]}`,
+  or `POST /items/GOAL-3/checkpoint`. In a session the owner started,
+  your words are theirs. A job's or a background run's words are a
+  draft, and **a draft never takes the place of words the owner wrote**:
+  the answer says which fields it left. Write from the record (the
+  goal's notes, measures, and attestations), never from nothing.
+- **Only the owner marks a round sent**, by their own hand, once they
+  pasted it into the other system. The hub types nothing into another
+  system. A sent round keeps every field as it stood, and the pack says
+  so when the record moved since.
+- **Only the person and their manager read a round**: the pack, the
+  goal's `#checkpoint` part, and its line in the goal's history, which
+  names the round and its fields and never the words. A teammate who
+  opens the goal, an admin, and the catalog see none of it. A manager
+  reads and changes nothing.
 
 ### The goals job
 
@@ -5979,8 +6049,8 @@ run by hand reads the day its ask names, else that `day`):
   counts it.
 - **Weight and share are not its to set.** A goal's `weight` is its
   owner's review weight and a link's `share` is its part of its parent
-  (VAN-3108); the job reads them and changes neither. In the months the
-  kind's `reviews` names (`~#goals` says them), its notes say what the
+  (VAN-3108); the job reads them and changes neither. In the month a
+  checkpoint is due (`~#goals` says each), its notes say what the
   year's evidence shows for each goal, for the review.
 - **It never attests, says a goal's confidence, moves a goal's state,
   edits its title, body, or labels, links work, or writes the journal.**

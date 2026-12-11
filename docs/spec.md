@@ -4193,7 +4193,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   medium, or low, a `confidence` event made only by the owner by hand,
   never by an agent or a job, with what is in the way when it is not
   high. It shows beside the goal's progress on its page, in its text, and
-  on the goals views, each with the day it was said. A
+  on the goals views, each with the day it was said. A goal kind lists
+  the checkpoints of its estate's review year (VAN-3161): when each is
+  due, the fields each goal and the person need, and the system the text
+  goes to; the hub names no review system and no scale. A computed field
+  reads a fact of the goal, mapped to the estate's words; a drafted
+  field holds words a job drafts and the person changes, and a draft
+  never takes the place of the person's words. A goal keeps each round
+  as a `checkpoint` event that changes nothing else of it, the sent one
+  with every field as it stood; only the owner marks a round sent, and
+  the hub types nothing into another system. A person's pack for a
+  round is every goal they own that year with its fields ready to copy,
+  at `<workspace>#goals.<checkpoint>`. Only the person and their manager
+  read a round, in the pack, the goal's history, and the change feed,
+  and none of it reaches the catalog. A
   goal's pace is the share of its own period that has passed, nothing
   before it and all of it after, and a goal more than 12 points under
   its pace reads behind; a goal with no period has no pace and is never
@@ -4229,8 +4242,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Goals page is My goals: the owner's goals for the year in every
   workspace, Department and Personal, with their review weights summed
   and the dropped folded. A goal kind's `goals:` block names its
-  categories, whether personal goals may contribute, and the months of
-  its reviews.
+  categories, whether personal goals may contribute, and its
+  checkpoints, or the months of its two reviews when it lists none.
 - **Discard.** An item made by mistake is discarded (VAN-3109): a
   `discarded` event keeps it whole, read only, and out of every list,
   search, query, count, queue, rollup, roadmap, goals page, Overview, and

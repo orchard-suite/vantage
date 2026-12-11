@@ -407,6 +407,20 @@
   },
   {
     "method": "post",
+    "path": "/items/:item/checkpoint",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "id",
+      "round",
+      "fields",
+      "sent"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/discard",
     "params": [
       "item"

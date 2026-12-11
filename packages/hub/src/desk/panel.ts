@@ -175,7 +175,7 @@ export interface Entry {
 }
 
 /** Events that say nothing a person reads back: a claim kept alive, a step inside a run, a watch. */
-const QUIET = ['renewed', 'run-stepped', 'watched', 'unwatched', 'timed'];
+const QUIET = ['renewed', 'run-stepped', 'watched', 'unwatched', 'timed', 'checkpoint'];
 const RUNS = new Set(['claimed', 'held', 'released', 'run-started', 'run-ended', 'run-acted', 'ran']);
 const MOVES = new Set(['moved', 'graded']);
 
