@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.113.2](https://github.com/orchard-suite/vantage/compare/v5.113.1...v5.113.2) (2026-12-11)
+
+### Bug Fixes
+
+* **vantage:** a note on a record lands as a comment ([e2fe683](https://github.com/orchard-suite/vantage/commit/e2fe6830a7771ed2f15149d775023411723b7a29))
+
 ## [5.113.1](https://github.com/orchard-suite/vantage/compare/v5.113.0...v5.113.1) (2026-12-11)
 
 ### Bug Fixes
