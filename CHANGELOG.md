@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.4.0](https://github.com/orchard-suite/vantage/compare/v6.3.0...v6.4.0) (2026-12-11)
+
+### Features
+
+* **vantage:** a goal's owner says how sure they are ([48fbc9b](https://github.com/orchard-suite/vantage/commit/48fbc9bdfedaf35d0f9d31e6b9647a5f6168c517))
+
 ## [6.3.0](https://github.com/orchard-suite/vantage/compare/v6.2.0...v6.3.0) (2026-12-11)
 
 ### Features
