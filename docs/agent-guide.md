@@ -6874,6 +6874,28 @@ kind: { name: Platform roadmap, base: roadmap-item, parts: [shop/shop-work] }
 views: []
 ```
 
+#### The one order {#the-one-order}
+
+A program has one order, and every reader that names a next item reads
+it (VAN-3164, VAN-3165): the board, `vantage_queue`, the program read,
+the Desk's free to start, and an order's check (VAN-5055).
+
+- A stream is a top level outcome and its parts. Work under no outcome
+  is one stream of its own, last.
+- Outcomes go horizon first (now, next, later), then place. Place orders
+  the parts inside one, at every depth.
+- An item with open parts is never next; its first open part is.
+- An item held, blocked, waiting on its question's answer, or past its
+  stream's start limit is skipped, and the answer says why. A started
+  item at rest is next in its turn: it resumes.
+- Asked for a program, the answer is the next item of each running
+  stream (one with an item started), in the streams' order. With none
+  running, it is the first stream that has a next item.
+- Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
+  for one roadmap. The queue gives a program's items in this order and
+  holds back what is skipped. An order starts its goals in this order,
+  so a move on the roadmap changes what it starts next.
+
 Nobody makes or keeps a roadmap document (VAN-3068). A workspace that has
 work has its roadmap from its first item: its Work tab opens on all its
 work as a tree, every kind it defines, the items at the top with their parts, the
@@ -7678,12 +7700,10 @@ choices.
 
 When they say "work the next thing", or name a goal or several:
 
-1. **Pick from the roadmap, never from memory.** "The next thing" is the
-   first item in order that nothing blocks and nobody holds:
-   `program/<scope>#roadmap`, and `<KEY>#frontier` on a parent says what
-   under it can be worked now. Dependencies decide before order. Where a
-   department steers its programs, `vantage_queue` gives the order
-   (guide#steering-a-department).
+1. **Pick from the roadmap, never from memory.** "The next thing" is
+   what `program/<scope>#next` names, one item for each running stream
+   (guide#the-one-order). Where a department steers its programs,
+   `vantage_queue` gives the order (guide#steering-a-department).
 2. **Only the goals they named.** Never a list you picked, a bundle, or
    the goal after it. The hub builds each hand-out: a parent brings its
    open parts, and an item the open work it waits on (guide#runs).

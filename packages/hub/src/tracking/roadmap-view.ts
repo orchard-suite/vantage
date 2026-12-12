@@ -31,6 +31,7 @@ import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { maySteer } from '../steering/text.ts';
 import { inFlight } from './streams.ts';
+import { programNext } from './next.ts';
 import { restOf } from './worked.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
@@ -208,6 +209,12 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const flying = counting.length ? await inFlight(ctx.dbRead, p.orgId, counting.map((k) => k.id)) : undefined;
   const link = (x: { workspace: string; key: string }): string => itemUrl(x.workspace, x.key);
   const inFlightData = flying?.map((g) => ({ ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}), items: g.items.map((x) => ({ key: x.key, title: x.title, stateText: stateTextOf(defs.get(x.kindId) ?? counting[0]!.definition, x.state), url: link(x), ...(x.holder ? { holder: x.holder } : {}) })) }));
+  const up = counting.length ? await programNext(ctx.dbRead, p.orgId, counting.map((k) => k.id)) : undefined;
+  const nextData = up?.map((g) => ({
+    ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}),
+    ...(g.next ? { item: { key: g.next.key, title: g.next.title, url: link(g.next) } } : {}),
+    skipped: g.skipped.map((x) => ({ key: x.key, title: x.title, why: x.why, url: link(x) })),
+  }));
   return {
     kind: title,
     author: lineup ? await maySteer(ctx, p, lineup) : kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
@@ -219,6 +226,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     ...(milestone ? { milestone } : {}),
     ...(milestones.length > 1 ? { milestones } : {}),
     ...(inFlightData ? { inFlight: inFlightData } : {}),
+    ...(nextData ? { next: nextData } : {}),
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
 }

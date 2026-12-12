@@ -129,6 +129,8 @@ Each step is a proposal the person can change, never a silent choice.
    put the items in the order they should be worked with `place`
    (`{"item": "PLAN-4", "place": "first"}`, then `{"after": "PLAN-4"}` for
    each one after it); every list, board, and outline shows that order.
+   What is next is the hub's one order: read it at
+   `program/<scope>#next` (`guide#the-one-order`), never work it out.
    An order never contradicts a `waits-on`. Detail follows the horizon:
    `now` gets parts down to work items, `next` gets parts where they are
    settled, `later` stays one item. An item with no date is `later` until

@@ -12,7 +12,7 @@ import { AGING_DAYS, CLOSING_DAYS, PART_ROWS, type ItemLine, type MilestoneLine,
 import type { Health, ProgramRow } from './rollup.ts';
 
 /** The parts of a program, in the card's order; each is read whole at `program/<scope>#<part>`. */
-export const PROGRAM_PARTS = ['outcome', 'roadmap', 'milestones', 'critical-path', 'waits', 'late', 'overruns', 'budgets', 'orphan', 'closing', 'unproven', 'asks', 'risks', 'requests', 'proposals', 'insights', 'standard', 'agents', 'programs', 'since'] as const;
+export const PROGRAM_PARTS = ['outcome', 'next', 'roadmap', 'milestones', 'critical-path', 'waits', 'late', 'overruns', 'budgets', 'orphan', 'closing', 'unproven', 'asks', 'risks', 'requests', 'proposals', 'insights', 'standard', 'agents', 'programs', 'since'] as const;
 export type ProgramPart = (typeof PROGRAM_PARTS)[number];
 
 export interface ProgramView {
@@ -65,6 +65,7 @@ function sections(v: ProgramView): Section[] {
   const spend = f.agents.spend.map((s) => `${s.amount.toFixed(2)} ${s.currency} over ${plural(s.runs, 'run')}`).join(', ');
   const out: Section[] = [
     { part: 'outcome', title: 'Outcome and owner', head: `Owner: ${v.scope.steward ?? 'no steward named'}; ${v.health.grade}${v.health.why.length ? ` (${v.health.why.slice(0, 3).join(', ')})` : ''}`, rows: v.profile.map((x) => one(`- ${fieldTitle(x.field)}: ${x.value}${x.from ? ` (from ${x.from})` : ''}`)), total: v.profile.length, deeper: `vantage_read scopes/${id}` },
+    { part: 'next', title: 'Next, by running stream (the one order)', head: f.next.length ? `${plural(f.next.length, 'stream')}${f.next.some((x) => !x.running) ? ', none running yet: the first that may start' : ' running'}` : 'nothing may start now', rows: f.next.flatMap((x) => [one(`- ${x.stream}: ${x.next ? `${x.next.key} ${x.next.title} (${x.next.state})` : 'nothing may start now'}`), ...x.skipped.map((y) => one(`  - skipped ${y.key} ${y.title}: ${y.note ?? ''}`))]), total: f.next.length, deeper: 'guide#the-one-order' },
     { part: 'roadmap', title: 'Roadmap by horizon', head: roadTotal ? f.roadmap.map((h) => `${h.horizon}: ${Object.entries(h.states).map(([s, n]) => `${n} ${s}`).join(', ')}`).join('; ') : 'none; a roadmap is a kind built on roadmap-item (guide#roadmaps)', rows: f.roadmap.flatMap((h) => h.open.map((r) => one(`- ${h.horizon}: ${r.key} ${r.title} (${r.state})`))), total: f.roadmap.reduce((s, h) => s + h.open.length, 0) },
     { part: 'milestones', title: 'Milestones', head: f.milestones.total ? `${plural(f.milestones.total, 'open milestone')}, ${atRisk} at risk` : 'none', rows: f.milestones.rows.map(msRow), total: f.milestones.total, deeper: 'vantage_read <KEY>#forecast' },
     { part: 'critical-path', title: 'Critical path and slack', head: paths.length ? `${plural(paths.length, 'milestone')} with a chain; the least slack is ${minSlack(paths[0]!)} days, to ${paths[0]!.key}` : 'none; a path runs to a milestone through waits-on links', rows: paths.map(pathRow), total: paths.length, deeper: 'vantage_read <KEY>#forecast' },

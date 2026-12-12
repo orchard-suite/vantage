@@ -35,6 +35,7 @@ import { append, HUB, stateById } from './store.ts';
 import { kindById, type KindDef } from './kinds.ts';
 import { restOf } from './worked.ts';
 import { startWait } from './streams.ts';
+import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { hubAsksOf } from './questions.ts';
 import { WAITS } from './facts.ts';
@@ -132,6 +133,8 @@ interface Goal {
   readonly doneStates: readonly string[];
   /** Why it may not start now: its stream holds as many started items as it may (VAN-3165). */
   readonly full: string | null;
+  /** Where it stands in its program's one order (VAN-5055); none for a goal in no stream. */
+  readonly place?: Place;
 }
 
 const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.class === 'parked';
@@ -144,7 +147,7 @@ const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
 /** A claim that ended this way ended with its run gone; a run that went quiet (`lost`) is nudged first. */
 const STOPPED_CLAIM = new Set(['lapsed']);
 
-type GoalRow = Omit<Goal, 'resting' | 'doneStates' | 'full'> & { readonly kind_id: string; readonly state: string; readonly org_id: string };
+type GoalRow = Omit<Goal, 'resting' | 'doneStates' | 'full' | 'place'> & { readonly kind_id: string; readonly state: string; readonly org_id: string };
 
 /** The order's goals in the order they were linked, each with whether it rests, its kind's done states, and whether its stream is full. */
 async function goalsOf(ctx: AppContext, db: Db, orderId: string): Promise<Goal[]> {
@@ -163,13 +166,14 @@ async function goalsOf(ctx: AppContext, db: Db, orderId: string): Promise<Goal[]
     [orderId],
   );
   const defs = new Map<string, KindDef | undefined>();
+  const places = rows.length ? await placesIn(db, rows[0]!.org_id, await streamKinds(db, rows[0]!.org_id)) : new Map<string, Place>();
   const goals: Goal[] = [];
   for (const r of rows) {
     if (!defs.has(r.kind_id)) defs.set(r.kind_id, (await kindById(db, r.kind_id))?.definition);
     const def = defs.get(r.kind_id);
     const resting = def !== undefined && r.state === restOf(def);
     const full = def && !r.held && !closed(r) ? ((await startWait(db, ctx, def, { id: r.id, orgId: r.org_id, kindId: r.kind_id, key: r.key, class: r.class as ItemState['class'] })) ?? null) : null;
-    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, delegated: r.delegated, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, resting, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full });
+    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, delegated: r.delegated, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, resting, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full, ...(places.get(r.id) ? { place: places.get(r.id)! } : {}) });
   }
   return goals;
 }
@@ -271,15 +275,19 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
     }
   }
   const working = open.filter((g) => started(g) && !stopped.has(g.id) && !quiet.has(g.id));
-  const ready = open.filter((g) => !started(g) && !g.waits && !g.asked);
-  const turn = askTwice ? [] : order.labels['together'] === TOGETHER ? ready : working.length || restart.length || waking.length || nudge.length ? [] : ready.slice(0, 1);
-  // A goal whose stream is full waits, in its turn, and the order says what fills the stream and asks its person (VAN-3165).
+  // Goals take their turns in their program's one order, so a move on the roadmap steers the order (VAN-5055).
+  const ready = inOneOrder(open.filter((g) => !started(g) && !g.waits && !g.asked), (g) => g.place);
+  const idle = !askTwice && !(working.length || restart.length || waking.length || nudge.length);
+  // A goal whose stream is full is skipped, and the order says what fills the stream (VAN-3165); with none left to start, it asks its person.
+  const together = order.labels['together'] === TOGETHER;
+  const first = ready.findIndex((g) => !g.full);
+  const turn = askTwice ? [] : together ? ready : idle ? ready.slice(0, first < 0 ? ready.length : first + 1) : [];
   const full = turn.filter((g) => g.full);
   const start = turn.filter((g) => !g.full);
   for (const g of full) say('waits', `${g.full}.`);
-  if (full.length && order.labels['move'] !== 'person') heard = true;
+  if (full.length && !start.length && order.labels['move'] !== 'person') heard = true;
   for (const g of start) say('next', seat === MACHINE ? `${named(g)} is next. Open a worker on it on this machine.` : `${named(g)} is next, and it starts on ${seat}.`);
-  const asking = askTwice !== undefined || full.length > 0 || open.some((g) => g.asked);
+  const asking = askTwice !== undefined || (full.length > 0 && !start.length) || open.some((g) => g.asked);
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
   if (!asking && !moving) for (const g of open) say('next', `${named(g)} waits on work outside this order.`);
   // With nothing new to say, the line says where its goals stand, so a change of whose move it is reads with its why.
