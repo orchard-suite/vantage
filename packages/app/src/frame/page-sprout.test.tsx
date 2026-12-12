@@ -47,6 +47,14 @@ describe("a page's declaration", () => {
     expect(work.filters).toEqual({ 'State: Doing': '/w/harbor/work?state=doing', 'View: Moving now': '/w/harbor/work?query=class%3A+in-progress', 'Clear filters': '/w/harbor/work' });
   });
 
+  test('the Goals place names the cut and year it shows, the goals the reader may open, and its switch as filters', () => {
+    const goal = (key: string, title: string, closed = false) => ({ key, title, ...(closed ? { closed } : {}) });
+    const view = { year: 2027, words: '2 goals for 2027, in Checkout Team', cuts: [{ id: 'mine', text: 'Mine', href: '/goals', on: false }, { id: 'checkout', text: 'Checkout Team', href: '/goals?cut=checkout', on: true }], years: [{ year: 2026, href: '/goals?cut=checkout&year=2026', on: false }], views: { built: [{ text: 'Open', href: '/goals?cut=checkout&query=state%3A+open', on: false }], saved: [] }, filter: {}, list: { source: { rows: [goal('PAY-1', 'Cut cloud spend', true), goal('TEAM-1', 'Lead the migration')] } } };
+    const d = declare(as('goals-place', view), 'Goals');
+    expect(d.things).toEqual([{ kind: 'goals', title: '2 goals for 2027, in Checkout Team', address: 'goals/checkout#2027' }, { kind: 'goal', title: 'Lead the migration', address: 'TEAM-1' }]);
+    expect(d.filters).toEqual({ 'Whose goals: Mine': '/goals', 'Whose goals: Checkout Team': '/goals?cut=checkout', 'Year: 2026': '/goals?cut=checkout&year=2026', 'View: Open': '/goals?cut=checkout&query=state%3A+open' });
+  });
+
   test('the chat holds no code that names a page', () => {
     const files: string[] = [];
     const walk = (dir: string): void => {

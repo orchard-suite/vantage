@@ -102,12 +102,18 @@ export const LIST_CSS = `
 .tb-title{display:flex;gap:8px;align-items:flex-start;max-width:520px}
 .tb-mark{display:flex;align-items:center;height:20px;flex:none}
 .ls.compact .tb-r>span{padding-top:5px;padding-bottom:5px}
+.ls-tree.fit>.tb{min-width:min-content}
 .tr-tools{display:flex;gap:8px;justify-content:flex-end;padding:8px 12px;border-bottom:1px solid var(--line)}
 .tr-title{display:flex;gap:6px;align-items:flex-start;padding-left:calc(12px + var(--depth) * 22px)!important}
 .tr-tog{width:20px;height:20px;flex:none;display:grid;place-items:center;border:0;background:none;color:var(--muted);border-radius:var(--r-xs);cursor:pointer}
 button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .tr-tog[aria-expanded=false]>svg{transform:rotate(-90deg)}
 .tr-words{min-width:0;overflow-wrap:anywhere}
+.tr-group{background:var(--sunken)}
+.tr-group>span{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;font-size:var(--fs-s);color:var(--muted)}
+.tr-group b{font-weight:var(--w-medium);color:var(--ink)}
+.tr-group .n{font:var(--w-medium) var(--fs-xs) var(--mono)}
+.tb-r.tr-group:hover{background:var(--sunken)}
 .ls-board{min-width:0}
 .bd{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:8px;min-height:240px}
 .bd-col{flex:0 0 288px;max-width:288px;background:var(--sunken);border:1px solid var(--line);border-radius:var(--r-l)}

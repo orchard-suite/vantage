@@ -1678,6 +1678,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `SHOP`, `platform` | a registry, a workspace: they have an outline and no text |
 | `~` | the person's own workspace |
 | `scopes` | the organization's tree of owners, and each workspace's scope (guide#scopes-and-owners) |
+| `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, read live as them and kept nowhere. `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
@@ -5817,7 +5818,40 @@ the goal's own page, under Line of sight.
   direct report's at the report's personal workspace
   (`/w/<report>/goals`, `<report>#goals:2027`), read only, and their own
   page lists their reports. A goal the reader may not open is counted.
-- **A goal kind's `goals:` block** tailors four things, each with a
+- **The Goals place** (VAN-5054) is goals across every workspace you
+  may see, cut by a switch: `goals/mine` is the goals you own; then each
+  scope on your own chain in the scope tree, nearest first, by its own
+  name and id (`goals/checkout`, with every scope under it); then
+  `goals/everyone`, every goal you may see. Your chain starts at the
+  scopes whose sign-in groups hold you and the scopes you steward, and
+  climbs to the root. The hub names no level of its own: where your
+  chain reaches the tree's one root, everyone goes by that root's name.
+  With no scope tree the switch is Mine and Everyone. `goals` alone is
+  the cut the place opens on: Mine for a person, their scope for its
+  steward. `#2027` names a year; this year when absent.
+
+  ```
+  vantage_outline goals/checkout#2027
+  ```
+
+  The outline's second line lists your cuts. Then each goal is a line
+  under the goal it is part of (its first parent), the heaviest first:
+  its key, its word for its shape, state, title, owner, workspace, and
+  progress. The line above a cut is shown too, to the top, marked
+  `(above this cut)`: a goal there shows only what a line of sight
+  shows, and one you may not open says so. A goal that is part of
+  nothing, with no goal above it and none under it, is listed apart,
+  never hidden. A cut shows its first 200 goals and counts the rest;
+  narrow it with the item query (`?base: goal scope: checkout label:
+  year=2027`). No goal has a type: one with child goals reads as an
+  objective, one with a measure and no child goals as a key result, and
+  one with neither as a goal, in the kind's own words (`words:` below).
+  People read the same at `/goals`, on the rail after My work: a nested
+  table and a flat one, with columns a person picks, the item query as
+  its filter, and a filter saved as a view (a saved query over `base:
+  goal`). A row of the line above the cut that the reader may not open
+  opens nothing.
+- **A goal kind's `goals:` block** tailors five things, each with a
   default when absent; the fourth is its checkpoints
   (guide#goal-checkpoints):
 
@@ -5829,13 +5863,16 @@ the goal's own page, under Line of sight.
       categories: [Growth, Delivery, People]   # any category when absent
       contributors: true                       # personal goals may link part-of; true when absent
       reviews: { mid: 6, end: 12 }             # review months; 6 and 12 when absent
+      words: { parent: Outcome, leaf: Measure } # a goal's word by its shape; Objective and Key result when absent
   ```
 
   A goal whose `category` is not in the list is flagged on its card,
   never refused. `contributors: false` refuses a personal goal's
   `part-of` link to the kind's goals. `reviews` is read only when the
-  kind lists no `checkpoints`. Only a kind built on `goal` takes the
-  block.
+  kind lists no `checkpoints`. `words` names what the Goals place calls
+  a goal of the kind by its shape: `parent` one with child goals,
+  `leaf` one with a measure and none. Only a kind built on `goal` takes
+  the block.
 - **A goal in the wrong kind** (a personal goal kept in a department's
   kind, or a copy an import made) moves by being made again in the right
   kind, linked as it was. Then the old one is dropped and discarded with

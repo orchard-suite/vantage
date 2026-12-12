@@ -200,7 +200,7 @@ function LaneCell({ c, lane, keys, on }: { readonly c: { group: Group; rows: Lis
   );
 }
 
-/** Tree: each row under its parent, at any depth, a parent folding its parts; rows whose parent the list does not hold stand at the top. */
+/** Tree: each row under its parent, at any depth, a parent folding its parts; rows whose parent the list does not hold stand at the top. A source that names a grouping for its tree has its top rows laid out in that grouping's groups, each after the first under its name. */
 export function TreeRows() {
   const l = useList();
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -214,18 +214,20 @@ export function TreeRows() {
   const props = l.d.props.map((id) => l.src.props.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
   const tracks = ['minmax(280px,3fr)', ...props.map((p) => p.track ?? 'minmax(96px,1fr)')];
   const seen = new Set<string>();
-  const rows: { r: ListRow; depth: number; under: readonly string[]; parent: boolean }[] = [];
-  const walk = (r: ListRow, depth: number, under: readonly string[]): void => {
+  const rows: { r: ListRow; depth: number; under: readonly string[]; parent: boolean; head?: Group }[] = [];
+  const walk = (r: ListRow, depth: number, under: readonly string[], head?: Group): void => {
     if (seen.has(r.key)) return;
     seen.add(r.key);
     const below = kids.get(r.key) ?? [];
-    rows.push({ r, depth, under, parent: below.length > 0 });
+    rows.push({ r, depth, under, parent: below.length > 0, ...(head ? { head } : {}) });
     for (const k of below) walk(k, depth + 1, [...under, r.key]);
   };
-  for (const r of kids.get('') ?? []) walk(r, 0, []);
+  const by = l.src.tree ? l.src.groupings.find((g) => g.id === l.src.tree?.group) : undefined;
+  // Each group after the first opens with its name, on its first row.
+  grouped(kids.get('') ?? [], by).forEach((part, n) => part.rows.forEach((r, i) => walk(r, 0, [], n > 0 && i === 0 ? part.group : undefined)));
   const fold = (key: string): void => setShut((s) => (s.has(key) ? new Set([...s].filter((k) => k !== key)) : new Set([...s, key])));
   return (
-    <div className={`ls ls-tree ${l.d.density}`}>
+    <div className={`ls ls-tree${l.src.tree?.fit ? ' fit' : ''} ${l.d.density}`}>
       <div className="tr-tools">
         <button type="button" className="btn sm" onClick={() => setShut(new Set())}>
           Expand all
@@ -243,9 +245,20 @@ export function TreeRows() {
             </span>
           ))}
         </div>
-        {rows.map((x) => (
-          <TreeRow key={x.r.key} r={x.r} depth={x.depth} hidden={x.under.some((k) => shut.has(k))} parent={x.parent} open={!shut.has(x.r.key)} fold={() => fold(x.r.key)} props={props.map((p) => p.id)} />
-        ))}
+        {rows.flatMap((x) => [
+          ...(x.head
+            ? [
+                <div key={`g-${x.head.id}`} className="tb-r tr-group" role="row">
+                  <span role="rowheader" aria-colspan={props.length + 1}>
+                    <b>{x.head.text}</b>
+                    {x.head.count !== undefined ? <span className="n">{x.head.count}</span> : null}
+                    {x.head.note ? <span className="tr-note">{x.head.note}</span> : null}
+                  </span>
+                </div>,
+              ]
+            : []),
+          <TreeRow key={x.r.key} r={x.r} depth={x.depth} hidden={x.under.some((k) => shut.has(k))} parent={x.parent} open={!shut.has(x.r.key)} fold={() => fold(x.r.key)} props={props.map((p) => p.id)} />,
+        ])}
       </div>
     </div>
   );

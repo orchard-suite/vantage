@@ -890,7 +890,7 @@ export interface IndexTarget {
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044): a narrow
-  rail with Today, Inbox, My work, Programs (`/map`), Agents (`/floor`),
+  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Programs (`/map`), Agents (`/floor`),
   Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
   Sprout's working face while the dock is shut, and Settings and the
   person's face at its foot; nothing floats over the content; beside it the Spaces panel, a flat list: the
@@ -922,7 +922,7 @@ export interface IndexTarget {
   that opens create (not on Settings). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
-  page, holds Today, Inbox, My work, Programs, Sprout, and More; More
+  page, holds Today, Inbox, My work, Goals, Programs, Sprout, and More; More
   opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
   and New, and is lit on Agents, Library, and Settings.
 - The palette (Cmd K, `/`, or the search field) answers a typed phrase
@@ -4265,8 +4265,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Goals page is My goals: the owner's goals for the year in every
   workspace, Department and Personal, with their review weights summed
   and the dropped folded. A goal kind's `goals:` block names its
-  categories, whether personal goals may contribute, and its
-  checkpoints, or the months of its two reviews when it lists none.
+  categories, whether personal goals may contribute, its
+  checkpoints, or the months of its two reviews when it lists none, and
+  its words for a goal by its shape. The Goals place (VAN-5054) at
+  `/goals`, on the rail after My work, is goals across every workspace
+  the reader may see, cut by a switch: Mine, then each scope on the
+  reader's own chain in the scope tree by its own name, nearest first,
+  up to everyone, which goes by the tree's one root's name where the
+  chain reaches it. A reader's chain starts at the scopes whose sign-in
+  groups hold them and the scopes they steward; with no tree the switch
+  is Mine and Everyone. It opens on Mine for a person and on their scope
+  for its steward. Its table is the list engine's (VAN-5017): goals
+  nested under the goal each is part of, with the line above the cut as
+  a line of sight shows it, a goal that is part of nothing in a group of
+  its own, columns a person picks, the item query as its filter, and a
+  filter saved as a view. No goal has a type: one with child goals
+  reads as an objective and one with a measure and none as a key
+  result, in the kind's own words. An agent reads the same place at the
+  address `goals`, `goals/<cut>`, and `#<year>`, within the outline's
+  size limit, with no tool of its own.
 - **Discard.** An item made by mistake is discarded (VAN-3109): a
   `discarded` event keeps it whole, read only, and out of every list,
   search, query, count, queue, rollup, roadmap, goals page, Overview, and

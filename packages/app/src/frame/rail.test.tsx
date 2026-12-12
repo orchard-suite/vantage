@@ -29,6 +29,7 @@ describe('the rail', () => {
     expect(railOf({ kind: 'home' }, false)).toBe('today');
     expect(railOf({ kind: 'inbox' }, false)).toBe('inbox');
     expect(railOf({ kind: 'work' }, false)).toBe('mine');
+    expect(railOf({ kind: 'goals' }, false)).toBe('goals');
     expect(railOf({ kind: 'map' }, false)).toBe('programs');
     expect(railOf({ kind: 'runs' }, false)).toBe('agents');
     expect(railOf({ kind: 'library' }, false)).toBe('library');
@@ -47,10 +48,10 @@ describe('the rail', () => {
       return drawIn(<Rail frame={frame} on={undefined} sprout={SPROUT} />, frame).container;
     };
     const places = (c: HTMLElement): string[] => [...c.querySelectorAll('[data-rail]')].map((e) => e.getAttribute('data-rail')!);
-    expect(places(at({}))).toEqual(['today', 'inbox', 'mine', 'programs', 'agents', 'library', 'sprout', 'settings']);
-    expect([...at({}).querySelectorAll('.lbl')].map((e) => e.textContent)).toEqual(['Today', 'Inbox', 'My work', 'Programs', 'Agents', 'Library', 'Sprout']);
-    expect(places(at({ 'rail.agents': 'hide', 'rail.library': 'hide' }))).toEqual(['today', 'inbox', 'mine', 'programs', 'sprout', 'settings']);
-    expect(places(at({ 'rail.agents': 'badged', 'rail.inbox': 'badged' }))).toEqual(['today', 'mine', 'programs', 'library', 'sprout', 'settings']);
+    expect(places(at({}))).toEqual(['today', 'inbox', 'mine', 'goals', 'programs', 'agents', 'library', 'sprout', 'settings']);
+    expect([...at({}).querySelectorAll('.lbl')].map((e) => e.textContent)).toEqual(['Today', 'Inbox', 'My work', 'Goals', 'Programs', 'Agents', 'Library', 'Sprout']);
+    expect(places(at({ 'rail.agents': 'hide', 'rail.library': 'hide' }))).toEqual(['today', 'inbox', 'mine', 'goals', 'programs', 'sprout', 'settings']);
+    expect(places(at({ 'rail.agents': 'badged', 'rail.inbox': 'badged' }))).toEqual(['today', 'mine', 'goals', 'programs', 'library', 'sprout', 'settings']);
     const busy = at({ 'rail.agents': 'badged' }, { inbox: 4, agents: 1 });
     expect(busy.querySelector('[data-rail=agents] .rb-badge')?.getAttribute('aria-label')).toBe('1 of your agents at work');
     expect(busy.querySelector('[data-rail=inbox] .rb-badge')?.getAttribute('aria-label')).toBe('4 wait on you');
@@ -61,7 +62,7 @@ describe('the rail', () => {
       const frame = testFrame({ user: { ...testFrame().user, hub } });
       return [...drawIn(<Rail frame={frame} on={undefined} sprout={SPROUT} />, frame).container.querySelectorAll('[data-rail]')].map((e) => e.getAttribute('data-rail')!);
     };
-    expect(places(true)).toEqual(['today', 'inbox', 'mine', 'programs', 'agents', 'library', 'sprout', 'hub', 'settings']);
+    expect(places(true)).toEqual(['today', 'inbox', 'mine', 'goals', 'programs', 'agents', 'library', 'sprout', 'hub', 'settings']);
     expect(places(false)).not.toContain('hub');
   });
 });
@@ -119,10 +120,10 @@ describe('viewing as someone', () => {
 });
 
 describe('the phone bar', () => {
-  test('holds Today, Inbox, My work, Programs, Sprout, and More, the same on every page', () => {
+  test('holds Today, Inbox, My work, Goals, Programs, Sprout, and More, the same on every page', () => {
     const { container } = drawIn(<TabBar on="today" badges={{ inbox: 3, agents: 0 }} sprout={SPROUT} hub={false} creates onPanel={() => undefined} onCreate={() => undefined} />);
     const bar = container.querySelector('nav.tabbar')!;
-    expect([...bar.querySelectorAll(':scope > a > span:not(.rb-badge), :scope > a > .lbl, .tb-more > button > span:not(.rb-badge)')].map((s) => s.textContent)).toEqual(['Today', 'Inbox', 'My work', 'Programs', 'Sprout', 'More']);
+    expect([...bar.querySelectorAll(':scope > a > span:not(.rb-badge), :scope > a > .lbl, .tb-more > button > span:not(.rb-badge)')].map((s) => s.textContent)).toEqual(['Today', 'Inbox', 'My work', 'Goals', 'Programs', 'Sprout', 'More']);
     expect(bar.querySelector('a[href="/"]')?.getAttribute('aria-current')).toBe('page');
     expect(bar.querySelector('a[href="/inbox"] .rb-badge')?.textContent).toBe('3');
   });

@@ -12,6 +12,8 @@ import type { ItemState } from '../../tracking/state.ts';
 import type { Prose } from '../desk-stage-model.ts';
 import type { Choice, DisplayOptions, ViewId } from './display.ts';
 import type { Focus } from '../work-focus.ts';
+import type { Parts } from '../../tracking/goal-parts.ts';
+import type { PaceMark } from '../../tracking/goal-pace.ts';
 
 /** A ring's class: the state class of an item. */
 export type RowClass = ItemState['class'];
@@ -40,7 +42,9 @@ export type Cell =
   /** A key chip. */
   | { readonly kind: 'key'; readonly key: string }
   /** What it waits on, flagged. */
-  | { readonly kind: 'waits'; readonly keys: readonly string[] };
+  | { readonly kind: 'waits'; readonly keys: readonly string[] }
+  /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, with a tick where its own pace stands. */
+  | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string };
 
 /** The quiet line under a row's title. */
 export type RowSub =
@@ -73,6 +77,8 @@ export interface ListRow {
   readonly quiet?: boolean;
   /** It is open, so a person who may order the list can drag it to its place. */
   readonly movable?: boolean;
+  /** The reader may not open its page: the row opens no peek, and its key is words, not a link. */
+  readonly closed?: boolean;
 }
 
 /** One group a grouping makes: a column on a board, a section of a list. */
@@ -150,6 +156,13 @@ export interface ListSource {
   readonly more?: string;
   /** The Focus view's sections and shelf; its rows are the ones above. */
   readonly focus?: Focus;
+  /**
+   * The tree lays its top rows out in this grouping's groups, each after the
+   * first under its name; absent, it is one tree. `fit` holds the tree to
+   * its width while its columns have room: a title wraps instead of pushing
+   * the columns off the side.
+   */
+  readonly tree?: { readonly group: string; readonly fit?: boolean };
 }
 
 /** The cells a list row draws, each in the grid column of its own name (look.ts). */

@@ -101,33 +101,39 @@ export interface FilterBar {
 const HINTED = ['area', 'size', 'priority', 'horizon'];
 
 /**
- * The one filter bar: the item query as chips and a plain GET that keeps
- * the view and the narrowing in force, a menu of the kind's states, a menu
- * of due dates for a kind that reads them, and Clear.
+ * A filter bar at any list: the query as chips, a plain GET to `action`
+ * that keeps what the address names beside the query, and the menus
+ * beside it.
  */
-export function filterBar(ws: Pick<AccessibleWorkspace, 'slug'>, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly owner?: FilterMenu; readonly holder?: FilterMenu; readonly clear?: string }, error?: string): FilterBar {
-  const kept = Object.fromEntries(Object.entries({ tab: 'work', kind: k ? k.address.slice(k.address.indexOf('/') + 1) : undefined, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact }).filter((e): e is [string, string] => Boolean(e[1])));
-  const action = `/w/${encodeURIComponent(ws.slug)}`;
-  const pieces = queryPieces(f.query);
+export function barAt(action: string, keep: Readonly<Record<string, string | undefined>>, query: string | undefined, hint: string, menus: FilterBar['menus'], more: { readonly clear?: string | undefined; readonly error?: string | undefined } = {}): FilterBar {
+  const kept = Object.fromEntries(Object.entries(keep).filter((e): e is [string, string] => Boolean(e[1])));
+  const pieces = queryPieces(query);
   const without = (i: number): string => {
     const p = new URLSearchParams(kept);
     const rest = pieces.filter((_, j) => j !== i).map((x) => x.text).join(' ');
     if (rest) p.set('query', rest);
     return `${action}?${p.toString()}`;
   };
+  return { action, keep: kept, query: query ?? '', tokens: pieces.map((x, i) => ({ ...x, drop: without(i) })), hint, menus, ...(more.clear ? { clear: more.clear } : {}), ...(more.error ? { error: more.error } : {}) };
+}
+
+/**
+ * The Work tab's filter bar: the item query, a menu of the kind's states,
+ * its owners and holders, a menu of due dates for a kind that reads them,
+ * and Clear.
+ */
+export function filterBar(ws: Pick<AccessibleWorkspace, 'slug'>, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly owner?: FilterMenu; readonly holder?: FilterMenu; readonly clear?: string }, error?: string): FilterBar {
   const labels = (k?.definition.labels ?? []).map((l) => l.name);
   const hint = `Add a filter: ${[...HINTED.filter((n) => labels.includes(n)).map((n) => `${n}:`), 'holder:', 'state:'].slice(0, 3).join(', ')}`;
   const named: [string, FilterMenu | undefined][] = [['Any state', menus.states], ['Any owner', menus.owner], ['Anyone working on it', menus.holder], ['Any due date', menus.due]];
-  return {
-    action,
-    keep: kept,
-    query: f.query ?? '',
-    tokens: pieces.map((x, i) => ({ ...x, drop: without(i) })),
+  return barAt(
+    `/w/${encodeURIComponent(ws.slug)}`,
+    { tab: 'work', kind: k ? k.address.slice(k.address.indexOf('/') + 1) : undefined, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact },
+    f.query,
     hint,
-    menus: named.filter((m): m is [string, FilterMenu] => Boolean(m[1]?.length)).map(([label, items]) => ({ label, items })),
-    ...(menus.clear ? { clear: menus.clear } : {}),
-    ...(error ? { error } : {}),
-  };
+    named.filter((m): m is [string, FilterMenu] => Boolean(m[1]?.length)).map(([label, items]) => ({ label, items })),
+    { clear: menus.clear, error },
+  );
 }
 
 /** The bar of acts on the selected rows, as the page draws it: the states to move to, the labels to set, and which take numbers. */

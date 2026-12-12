@@ -1,7 +1,7 @@
 /**
  * A goal kind's `goals` block: the settings an estate writes once for its
  * goals. Its review categories, whether personal goals roll up into the
- * kind's goals, and its checkpoints: when each is due, the fields each
+ * kind's goals, its words for a goal by shape, and its checkpoints: when each is due, the fields each
  * goal needs, the fields the person needs once, and the system the text
  * goes to. The hub names no review system and no rating scale of its own.
  */
@@ -69,6 +69,11 @@ export const GoalsSchema = z
       .strict()
       .optional()
       .describe('The months the mid-year and year-end reviews are due, 6 and 12 when absent. Read only when the kind lists no checkpoints: each is then a checkpoint with a comment and a percent'),
+    words: z
+      .object({ parent: z.string().min(1).max(40).optional(), leaf: z.string().min(1).max(40).optional() })
+      .strict()
+      .optional()
+      .describe('What the kind calls a goal by its shape: parent names one with child goals (Objective when absent), leaf one with a measure and no child goals (Key result when absent). No goal has a type of its own'),
     checkpoints: z
       .array(CheckpointSchema)
       .min(1)

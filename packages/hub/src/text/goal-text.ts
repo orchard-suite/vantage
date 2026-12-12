@@ -103,7 +103,8 @@ function personText(v: PersonGoals, workspace: string, years: readonly number[])
   ].join('\n');
 }
 
-const sightParts = (g: SightGoal): string => (g.progress === undefined ? 'not measured yet' : `${pct(g.progress)} (${partsWords(g)})`);
+/** A goal on a line: its total and the two parts of it, in words. */
+export const sightParts = (g: SightGoal): string => (g.progress === undefined ? 'not measured yet' : `${pct(g.progress)} (${partsWords(g)})`);
 
 /** A goal on a line, in one line: the little a reader of another goal sees of it (VAN-2035). */
 const sightLine = (g: SightGoal): string =>

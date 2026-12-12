@@ -8,6 +8,7 @@ import type { Cell, ListRow, Mark, RowSub } from '../../../../hub/src/web/list/m
 import { Icon } from '../../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, NobodyFace, PersonFace, Ring } from '../../kit/marks.tsx';
 import { nameOf } from '../../lib/people.ts';
+import { ProgressBar } from '../item-goal.tsx';
 
 export function MarkView({ m }: { readonly m: Mark }) {
   switch (m.kind) {
@@ -63,6 +64,8 @@ export function CellView({ c }: { readonly c: Cell }) {
       );
     case 'key':
       return <KeyChip k={c.key} />;
+    case 'progress':
+      return <ProgressBar p={c.parts} label={c.label} pace={c.pace} />;
     case 'waits':
       return (
         <span className="cell bad tag">
@@ -113,4 +116,11 @@ export function PropCells({ r, d, only, except }: { readonly r: ListRow; readonl
 }
 
 /** A row's key chip, with its hover card. */
-export const RowKey = ({ r }: { readonly r: ListRow }) => <KeyChip k={r.key} href={r.href} card={{ title: r.title, mark: { ring: r.cls }, line: r.line }} />;
+export const RowKey = ({ r }: { readonly r: ListRow }) =>
+  r.closed ? (
+    <span className="key" title="You may not open it">
+      {r.key}
+    </span>
+  ) : (
+    <KeyChip k={r.key} href={r.href} card={{ title: r.title, mark: { ring: r.cls }, line: r.line }} />
+  );

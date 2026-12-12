@@ -3,6 +3,7 @@
  * as the caller may see it. The verbs, the REST text routes, and the
  * working copy all read through here, so every door answers the same text.
  */
+import { goalsAddress, goalsPlaceText } from './goals-place-text.ts';
 import { asReadThrough, workspaceForDocument } from '../bundles/door.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
 import { readerNarrowing } from '../access/narrowing.ts';
@@ -243,6 +244,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     }
     case 'glossary':
       return { ...(await glossaryThing(ctx, p, a.workspace)), kind: 'markdown' };
+    case 'goals':
+      return { address: goalsAddress(a.cut), version: String(Date.now()), text: await goalsPlaceText(ctx, p, a.cut, a.part), kind: 'markdown' };
     case 'sprout':
       return { ...(await sproutThing(ctx, p, a.path)), kind: 'markdown' };
     case 'file':
