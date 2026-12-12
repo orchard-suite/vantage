@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.14.1](https://github.com/orchard-suite/vantage/compare/v6.14.0...v6.14.1) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** catch-up names its reads exactly ([18c9cf3](https://github.com/orchard-suite/vantage/commit/18c9cf375bfb2c5c0a510c668a6b28694a9ea0ef))
+
 ## [6.14.0](https://github.com/orchard-suite/vantage/compare/v6.13.0...v6.14.0) (2026-12-12)
 
 ### Features
