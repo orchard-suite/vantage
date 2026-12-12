@@ -58,13 +58,23 @@ describe('the Microsoft 365 source', () => {
     expect(asked.slice(before).map((a) => a.path)).toEqual(['/v1.0/me/calendarView']);
   });
 
+  test("a sitting of a recurring meeting opens its own transcript, never an older sitting's", async () => {
+    const { call } = recorded({
+      '/v1.0/me/onlineMeetings': { value: [{ id: 'om3' }] },
+      '/v1.0/me/onlineMeetings/om3/transcripts': { value: [{ id: 'last-week', createdDateTime: '2026-12-04T19:02:00Z' }, { id: 'today', createdDateTime: '2026-12-11T19:02:00Z' }, { id: 'later', createdDateTime: '2026-12-11T19:40:00Z' }] },
+    });
+    expect(await transcriptOf(call, JOIN, '2026-12-11T19:00:00Z', '2026-12-11T20:00:00Z', NOW)).toEqual({ state: 'ready', ref: 'om3/today' });
+    expect(await transcriptOf(call, JOIN, '2026-12-04T19:00:00Z', '2026-12-04T20:00:00Z', NOW)).toEqual({ state: 'ready', ref: 'om3/last-week' });
+    expect(await transcriptOf(call, JOIN, '2026-12-10T19:00:00Z', '2026-12-10T20:00:00Z', NOW)).toEqual({ state: 'none' });
+  });
+
   test('a meeting with no transcript waits while Teams may still post one, and reads not recorded after', async () => {
     const { call } = recorded({ '/v1.0/me/onlineMeetings': { value: [{ id: 'om2' }] }, '/v1.0/me/onlineMeetings/om2/transcripts': { value: [] } });
-    expect(await transcriptOf(call, JOIN, '2026-12-11T21:30:00Z', NOW)).toEqual({ state: 'waiting' });
-    expect(await transcriptOf(call, JOIN, '2026-12-11T18:00:00Z', NOW)).toEqual({ state: 'none' });
-    expect(await transcriptOf(call, JOIN, '2026-12-11T22:00:00Z', NOW)).toEqual({ state: 'waiting' });
+    expect(await transcriptOf(call, JOIN, '2026-12-11T17:00:00Z', '2026-12-11T21:30:00Z', NOW)).toEqual({ state: 'waiting' });
+    expect(await transcriptOf(call, JOIN, '2026-12-11T17:00:00Z', '2026-12-11T18:00:00Z', NOW)).toEqual({ state: 'none' });
+    expect(await transcriptOf(call, JOIN, '2026-12-11T17:00:00Z', '2026-12-11T22:00:00Z', NOW)).toEqual({ state: 'waiting' });
     // Meetings a person's tools cannot read leave a meeting without a transcript state.
-    expect(await transcriptOf(recorded({}).call, `${JOIN}/other`, '2026-12-11T18:00:00Z', NOW)).toBeUndefined();
+    expect(await transcriptOf(recorded({}).call, `${JOIN}/other`, '2026-12-11T17:00:00Z', '2026-12-11T18:00:00Z', NOW)).toBeUndefined();
   });
 
   test("calls come from the call-ended events in the person's recent chats, never a meeting's", async () => {

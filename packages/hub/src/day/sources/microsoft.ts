@@ -15,6 +15,8 @@ import type { Activity, DaySource, DayWindow, ProductCall, TranscriptState } fro
 export const GRAPH = 'graph.microsoft.com';
 /** How long after a meeting ends Teams may still post its transcript; past it, a meeting with none was not recorded. */
 export const POSTS_WITHIN_MS = 2 * 3_600_000;
+/** How early before its start a meeting's transcript may begin, when people join and record early. */
+const EARLY_MS = 30 * 60_000;
 /** The most pages of one list a read follows, and the most chats it looks into for calls. */
 const PAGES = 4;
 const CHATS = 10;
@@ -115,7 +117,7 @@ export async function mailOut(call: ProductCall, w: DayWindow): Promise<Activity
 /** Whether a calendar entry is a meeting the person sat in: timed, held, and not declined or left free. */
 export const attended = (e: Event): boolean => !e.isAllDay && !e.isCancelled && e.showAs !== 'free' && e.responseStatus?.response !== 'declined' && !!e.start && !!e.end;
 
-/** Which meeting each join link names, and the ready transcript of each meeting; ids only, in memory. */
+/** Which meeting each join link names, and the ready transcript of each sitting of it; ids only, in memory. */
 const meetingOf = new Map<string, string>();
 const readyOf = new Map<string, string>();
 const remember = (m: Map<string, string>, k: string, v: string): void => {
@@ -129,8 +131,12 @@ export function forgetMeetings(): void {
   readyOf.clear();
 }
 
-/** Where a meeting's transcript is, and what the reader opens a ready one by; nothing when meetings are not readable. */
-export async function transcriptOf(call: ProductCall, joinUrl: string, end: string, now: number): Promise<{ state: TranscriptState; ref?: string } | undefined> {
+/**
+ * Where a meeting's transcript is, and what the reader opens a ready one by; nothing when meetings are not readable.
+ * Every sitting of a recurring meeting shares one online meeting, and its transcripts list holds every sitting's,
+ * so a sitting's transcript is the first one Teams began between its start and the time it may still post one.
+ */
+export async function transcriptOf(call: ProductCall, joinUrl: string, start: string, end: string, now: number): Promise<{ state: TranscriptState; ref?: string } | undefined> {
   let meeting = meetingOf.get(joinUrl);
   if (!meeting) {
     const got = await call('/v1.0/me/onlineMeetings', { $filter: `JoinWebUrl eq '${joinUrl.replace(/'/g, "''")}'` });
@@ -139,14 +145,22 @@ export async function transcriptOf(call: ProductCall, joinUrl: string, end: stri
     if (!meeting) return undefined;
     remember(meetingOf, joinUrl, meeting);
   }
-  const known = readyOf.get(meeting);
+  const sitting = `${meeting}@${start}`;
+  const known = readyOf.get(sitting);
   if (known) return { state: 'ready', ref: `${meeting}/${known}` };
   if (Date.parse(end) > now) return { state: 'waiting' };
   const got = await call(`/v1.0/me/onlineMeetings/${encodeURIComponent(meeting)}/transcripts`);
   if (got.status >= 300) return undefined;
-  const first = [...((got.body as List<{ id: string; createdDateTime?: string }>).value ?? [])].sort((a, b) => (a.createdDateTime ?? '').localeCompare(b.createdDateTime ?? ''))[0];
+  const from = Date.parse(start) - EARLY_MS;
+  const until = Date.parse(end) + POSTS_WITHIN_MS;
+  const first = ((got.body as List<{ id: string; createdDateTime?: string }>).value ?? [])
+    .filter((t) => {
+      const at = Date.parse(t.createdDateTime ?? '');
+      return at >= from && at <= until;
+    })
+    .sort((a, b) => Date.parse(a.createdDateTime!) - Date.parse(b.createdDateTime!))[0];
   if (first) {
-    remember(readyOf, meeting, first.id);
+    remember(readyOf, sitting, first.id);
     return { state: 'ready', ref: `${meeting}/${first.id}` };
   }
   return { state: now - Date.parse(end) < POSTS_WITHIN_MS ? 'waiting' : 'none' };
@@ -162,7 +176,7 @@ export async function meetings(call: ProductCall, w: DayWindow, now: number): Pr
       const people = [nameOf(e.organizer), ...(e.attendees ?? []).map(nameOf)].filter((n, i, a) => a.indexOf(n) === i);
       const join = e.isOnlineMeeting ? e.onlineMeeting?.joinUrl : undefined;
       // A meeting that has not started has no transcript to look for yet.
-      const t = join && Date.parse(at) <= now ? await transcriptOf(call, join, end, now).catch(() => undefined) : undefined;
+      const t = join && Date.parse(at) <= now ? await transcriptOf(call, join, at, end, now).catch(() => undefined) : undefined;
       return { id: `meeting:${e.id}`, kind: 'meeting', at, end, title: e.subject || '(no title)', who: people.slice(0, 4), people: people.length, ...((join ?? e.webLink) ? { href: join ?? e.webLink } : {}), ...(t ? { transcript: t.state, ...(t.ref ? { transcriptRef: t.ref } : {}) } : {}) };
     }),
   );
