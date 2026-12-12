@@ -15,6 +15,7 @@ import { link, move, put } from './write.ts';
 import { append, HUB, stateById } from './store.ts';
 import { listenerBeat } from './wake.ts';
 import { NUDGE_MINUTES, nudgeRanOut, orderPass } from './order-check.ts';
+import { wakeWords } from './order.ts';
 import { orderMeasures } from './order-measures.ts';
 import { mine } from './mine.ts';
 import { inventoryOf } from '../catalog/inventory.ts';
@@ -320,8 +321,36 @@ describe('an order wakes the conversation that wrote it', () => {
     await w.pass();
     const beat2 = await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] });
     expect(beat2.map((x) => x.news)).toEqual([`${w.one} (Cache the prices) is done. Every goal of the order is done.`]);
+    expect(beat2[0]!.message).toBe(
+      [
+        `Vantage: your order ${key} (Ship the price cache) moved.`,
+        `Shipped: ${w.one} (Cache the prices) is done. Every goal of the order is done.`,
+        'Next: nothing starts now.',
+        'Waits on you: nothing.',
+        `Read ${key} and its goals on the hub, and act on what is yours. Then tell your person in a few lines, in this order, what shipped, what is next, and what waits on them.`,
+      ].join('\n'),
+    );
     // Another machine hears nothing of it.
     expect(await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-2', apps: ['t3'] })).toEqual([]);
+  });
+
+  test('the woken turn hears what shipped, what is next, and what waits on its person, each in its own part', async () => {
+    const w = await world();
+    const three = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me' }, 'g3')).key;
+    const key = await w.order(w.session, [w.one, w.two, three]);
+    await w.pass();
+    await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
+    await w.happen(three, { type: 'asked', id: 'q1', text: 'Which carrier?', to: [{ kind: 'user', id: w.p.userId }], by: null });
+    await w.pass();
+    const [wake] = await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] });
+    const lines = wake!.message!.split('\n');
+    expect(lines.slice(1, 4)).toEqual([
+      `Shipped: ${w.one} (Cache the prices) is done.`,
+      `Next: ${w.two} (Show the prices) is next. Open a worker on it on this machine.`,
+      `Waits on you: ${three} (Price the shipping) asks you: Which carrier?`,
+    ]);
+    // A part with nothing in it is still said, so the turn tells all three.
+    expect(wakeWords({ key, title: 'Ship the price cache' }, { shipped: [], next: [], waits: [] }).split('\n').slice(1, 4)).toEqual(['Shipped: nothing new.', 'Next: nothing starts now.', 'Waits on you: nothing.']);
   });
 
   test('a Sprout conversation takes the news as a message from the hub', async () => {
@@ -334,7 +363,7 @@ describe('an order wakes the conversation that wrote it', () => {
     const queued = await w.t.ctx.db.query<{ text: string; scheduled: boolean }>('select text, scheduled from sprout_queue where conversation_id = $1', [chat.id]);
     expect(queued.length).toBe(1);
     expect(queued[0]!.scheduled).toBe(true);
-    expect(queued[0]!.text).toContain(`${w.one} (Cache the prices) is next.`);
+    expect(queued[0]!.text).toContain(`\nNext: ${w.one} (Cache the prices) is next.`);
   });
 
   test("once that conversation rolled into history, the news goes to the person's conversation of the day", async () => {

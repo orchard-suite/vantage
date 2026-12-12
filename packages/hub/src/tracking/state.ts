@@ -14,6 +14,7 @@ import type { LiveRun, RunAct, RunEnd, RunStart, RunStep } from './run-shape.ts'
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
+import type { OrderNews } from './order.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
 import type { ItemLink, LinkRel } from './link-shape.ts';
 export type { Choice, QuestionShape };
@@ -270,7 +271,7 @@ export type EventData =
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
   /** The wait an agent run made ended (ORC-1021): the run's session resumes the item. */
   | ({ readonly type: 'woke' } & Woke)
-  | { readonly type: 'told'; /** What moved on an order and why, its log line (VAN-5049); `quiet` when the conversation that wrote it was not told. */ readonly news: string; readonly quiet?: true }
+  | { readonly type: 'told'; /** What moved on an order and why, its log line (VAN-5049); `quiet` when the conversation that wrote it was not told. */ readonly news: string; /** The same lines in the three parts a woken turn tells. */ readonly parts?: OrderNews; readonly quiet?: true }
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
   | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
   /** The item weighed against what its program wrote down (VAN-3151); it changes nothing. */

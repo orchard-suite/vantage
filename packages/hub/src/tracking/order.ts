@@ -60,3 +60,22 @@ export function orderLabels(def: Pick<KindDef, 'base' | 'root'>, p: Pick<Princip
 export function orderOwner(def: Pick<KindDef, 'base' | 'root'>, p: Pick<Principal, 'userId' | 'module'>): Owner | undefined {
   return isOrder(def) && !p.module ? { kind: 'user', id: p.userId } : undefined;
 }
+
+/** What a pass found on an order, in the three parts a woken turn tells its person (VAN-5049 point 15): what shipped, what is next, and what waits on them. */
+export interface OrderNews {
+  readonly shipped: readonly string[];
+  readonly next: readonly string[];
+  readonly waits: readonly string[];
+}
+
+/** The words a woken conversation hears: each of the three parts on its own line, an empty one said as empty, so the turn always tells all three. */
+export function wakeWords(s: { readonly key: string; readonly title: string }, news: OrderNews): string {
+  const part = (label: string, lines: readonly string[], none: string) => `${label}: ${lines.length ? lines.join(' ') : none}`;
+  return [
+    `Vantage: your order ${s.key} (${s.title}) moved.`,
+    part('Shipped', news.shipped, 'nothing new.'),
+    part('Next', news.next, 'nothing starts now.'),
+    part('Waits on you', news.waits, 'nothing.'),
+    `Read ${s.key} and its goals on the hub, and act on what is yours. Then tell your person in a few lines, in this order, what shipped, what is next, and what waits on them.`,
+  ].join('\n');
+}

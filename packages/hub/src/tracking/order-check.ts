@@ -37,7 +37,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { hubAsksOf } from './questions.ts';
 import { WAITS } from './facts.ts';
 import { put } from './write.ts';
-import { fromOf, MACHINE, TOGETHER, type OrderMove } from './order.ts';
+import { fromOf, MACHINE, TOGETHER, wakeWords, type OrderMove, type OrderNews } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
@@ -152,6 +152,8 @@ async function goalsOf(db: Db, orderId: string): Promise<Goal[]> {
 interface Carried {
   /** What the pass did and why, one line each: the order's log. */
   readonly log: string[];
+  /** The same lines in the three parts a woken turn tells. */
+  readonly parts: OrderNews;
   /** Whether the conversation that wrote it hears the log. */
   readonly speaks: boolean;
   readonly start: Goal[];
@@ -175,6 +177,12 @@ interface Carried {
 export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data' | 'position'>[], ranOut: ReadonlySet<string> = new Set()): Carried {
   const byId = new Map(goals.map((g) => [g.id, g]));
   const news: string[] = [];
+  const parts = { shipped: [] as string[], next: [] as string[], waits: [] as string[] };
+  // Each line goes to the log in the order it happened, and to the part of the wake it belongs in.
+  const say = (part: keyof OrderNews, line: string): void => {
+    news.push(line);
+    parts[part].push(line);
+  };
   // One of the four events the conversation that wrote it hears of (VAN-5049 point 15): a goal shipped, a run stopped for good, a question waits, the order is done.
   let heard = false;
   const stopped = new Map<string, Goal>();
@@ -187,14 +195,14 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
     if (!g) continue;
     const d = e.data;
     if (d.type === 'moved' && d.class === 'done') {
-      news.push(`${named(g)} is done.`);
+      say('shipped', `${named(g)} is done.`);
       heard = true;
       tries = 0;
     } else if (d.type === 'moved' && d.class === 'parked') {
-      news.push(`${named(g)} was dropped.`);
+      say('next', `${named(g)} was dropped.`);
       tries = 0;
     } else if (d.type === 'asked') {
-      news.push(`${named(g)} asks you: ${d.text}`);
+      say('waits', `${named(g)} asks you: ${d.text}`);
       heard = true;
     }
     else if (d.type === 'released' && d.how === 'lost' && down(g)) quiet.set(g.id, { goal: g, position: e.position });
@@ -208,11 +216,14 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   }
   for (const id of stopped.keys()) quiet.delete(id);
   const nudge = [...quiet.values()];
-  for (const n of nudge) news.push(`The run on ${named(n.goal)} went quiet. It is nudged, and starts again in ${NUDGE_MINUTES} minutes unless it comes back.`);
+  for (const n of nudge) say('next', `The run on ${named(n.goal)} went quiet. It is nudged, and starts again in ${NUDGE_MINUTES} minutes unless it comes back.`);
   // An order is written before its goals are linked: with none yet, it waits for them.
-  if (!goals.length) return { log: [], speaks: false, start: [], restart: [], nudge: [], askTwice: undefined, move: 'run', tries, done: false, none: true };
+  if (!goals.length) return { log: [], parts, speaks: false, start: [], restart: [], nudge: [], askTwice: undefined, move: 'run', tries, done: false, none: true };
   const open = goals.filter((g) => !closed(g));
-  if (!open.length) return { log: [...news, 'Every goal of the order is done.'], speaks: true, start: [], restart: [], nudge: [], askTwice: undefined, move: 'person', tries: 0, done: true };
+  if (!open.length) {
+    say('shipped', 'Every goal of the order is done.');
+    return { log: news, parts, speaks: true, start: [], restart: [], nudge: [], askTwice: undefined, move: 'person', tries: 0, done: true };
+  }
   const seat = typeof order.labels['seat'] === 'string' && order.labels['seat'].trim() ? order.labels['seat'].trim() : MACHINE;
   const restart: Goal[] = [];
   // A run on a person's machine starts again only through the conversation that wrote the order, which must hear of it (ORC-1021).
@@ -223,28 +234,28 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
     if (tries >= TRIES) {
       askTwice = g;
       heard = true;
-      news.push(`${named(g)} stopped ${tries} times. It waits on you: look at it, then say to try again or let it go.`);
+      say('waits', `${named(g)} stopped ${tries} times. It waits on you: look at it, then say to try again or let it go.`);
     } else if (seat === MACHINE) {
       waking.push(g);
-      news.push(`The run on ${named(g)} stopped. Wake the session that held it, or open a new worker on it.`);
+      say('waits', `The run on ${named(g)} stopped. Wake the session that held it, or open a new worker on it.`);
     } else {
       restart.push(g);
-      news.push(`The run on ${named(g)} stopped, so it starts again on ${seat}.`);
+      say('next', `The run on ${named(g)} stopped, so it starts again on ${seat}.`);
     }
   }
   const working = open.filter((g) => started(g) && !stopped.has(g.id) && !quiet.has(g.id));
   const ready = open.filter((g) => !started(g) && !g.waits && !g.asked);
   const start = askTwice ? [] : order.labels['together'] === TOGETHER ? ready : working.length || restart.length || waking.length || nudge.length ? [] : ready.slice(0, 1);
-  for (const g of start) news.push(seat === MACHINE ? `${named(g)} is next. Open a worker on it on this machine.` : `${named(g)} is next, and it starts on ${seat}.`);
+  for (const g of start) say('next', seat === MACHINE ? `${named(g)} is next. Open a worker on it on this machine.` : `${named(g)} is next, and it starts on ${seat}.`);
   const asking = askTwice !== undefined || open.some((g) => g.asked);
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
-  if (!asking && !moving) for (const g of open) news.push(`${named(g)} waits on work outside this order.`);
+  if (!asking && !moving) for (const g of open) say('next', `${named(g)} waits on work outside this order.`);
   // With nothing new to say, the line says where its goals stand, so a change of whose move it is reads with its why.
-  if (!news.length) for (const g of open) if (g.asked) news.push(`${named(g)} waits on your answer.`); else if (working.includes(g)) news.push(`${named(g)} is under way.`);
+  if (!news.length) for (const g of open) if (g.asked) say('waits', `${named(g)} waits on your answer.`); else if (working.includes(g)) say('next', `${named(g)} is under way.`);
   const move: OrderMove = asking || !moving ? 'person' : seat === MACHINE ? 'machine' : 'run';
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
   const speaks = heard || (seat === MACHINE && (start.length > 0 || waking.length > 0));
-  return { log: news, speaks, start, restart, nudge, askTwice, move, tries, done: false };
+  return { log: news, parts, speaks, start, restart, nudge, askTwice, move, tries, done: false };
 }
 
 /** Works one order out again and acts on it. */
@@ -282,12 +293,12 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     if (c.askTwice) s = await hubAsksOf(tx, orgId, s, s.owner ? [s.owner] : [], `${named(c.askTwice)} stopped ${c.tries} times. Try it again, or let it go?`, name);
     // A pass logs what it did: a line for each act, and none when it only found the order as it was.
     const acted = c.speaks || c.start.length + c.restart.length + c.nudge.length > 0 || Object.keys(labels).length > 0;
-    if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), ...(c.speaks ? {} : { quiet: true as const }) }, actor: HUB, key: undefined, answer: c.speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });
+    if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), parts: c.parts, ...(c.speaks ? {} : { quiet: true as const }) }, actor: HUB, key: undefined, answer: c.speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });
     if (c.log.length && c.speaks) s = await wakeSession(ctx, tx, s, name);
     if (c.done) await finish(tx, orgId, s, kind.definition, name);
     for (const n of c.nudge) await nudge(tx, orgId, s, n.goal, n.position);
   });
-  if (c.log.length && c.speaks) await wakeSprout(ctx, order, c.log);
+  if (c.log.length && c.speaks) await wakeSprout(ctx, order, c.parts);
   ctx.log.info('order.carried', { order: order.key, move: c.move, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks: c.speaks, done: c.done });
 }
 
@@ -320,13 +331,8 @@ async function finish(tx: Db, orgId: string, s: ItemState, def: KindDef, name: (
   await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'done', note: 'Every goal it waits on closed.' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: every goal closed`, named: name });
 }
 
-/** The words a woken conversation hears. */
-export function wakeWords(s: Pick<ItemState, 'key' | 'title'>, news: readonly string[]): string {
-  return `Vantage: your order ${s.key} (${s.title}) moved. ${news.join(' ')} Read ${s.key} and its goals on the hub, act on what is yours, and tell your person in a few lines what shipped, what is next, and what waits on them.`;
-}
-
 /** Wakes a Sprout conversation that wrote the order: the news goes to it as a message from the hub, or to the person's conversation of the day once that one rolled into history. */
-async function wakeSprout(ctx: AppContext, s: ItemState, news: readonly string[]): Promise<void> {
+async function wakeSprout(ctx: AppContext, s: ItemState, news: OrderNews): Promise<void> {
   const from = fromOf(s.labels['from']);
   if (!from || !('conversation' in from) || !sproutConfigured(ctx.config)) return;
   const row = await conversationById(ctx.db, from.conversation);

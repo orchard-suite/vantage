@@ -22,8 +22,8 @@ export interface Wake {
   readonly run: string;
   readonly seat: Seat;
   readonly until: string;
-  /** What moved, when the item is an order this session wrote (VAN-5049). */
-  readonly news?: string;
+  /** The hub's whole wake, when the item is an order this session wrote (VAN-5049): what shipped, what is next, and what waits on its person. */
+  readonly message?: string;
 }
 
 /** The programs a listener resumes with, by their paths on this machine. */
@@ -39,9 +39,9 @@ export interface Resume {
   readonly cwd?: string;
 }
 
-/** What the session hears when it resumes: what moved on an order it wrote, or which item its wait freed and to claim it again. */
-export function wakeMessage(w: Pick<Wake, 'item' | 'title' | 'news'>): string {
-  if (w.news) return `Vantage: your order ${w.item} (${w.title}) moved. ${w.news} Read ${w.item} and its goals on the hub, act on what is yours, and tell your person in a few lines what shipped, what is next, and what waits on them.`;
+/** What the session hears when it resumes: the hub's word on an order it wrote, or which item its wait freed and to claim it again. */
+export function wakeMessage(w: Pick<Wake, 'item' | 'title' | 'message'>): string {
+  if (w.message) return w.message;
   return `Vantage: the wait on ${w.item} (${w.title}) ended. Claim ${w.item} again, read where it stands, and go on where you stopped.`;
 }
 
@@ -128,7 +128,7 @@ export async function listenOnce(o: ListenerOptions): Promise<string[]> {
     if (await run(r)) {
       o.sent.add(w);
       resumed.push(w.item);
-      log(`vantage listen: resumed the ${w.seat.app} session that ${w.news ? 'wrote' : 'waited on'} ${w.item}`);
+      log(`vantage listen: resumed the ${w.seat.app} session that ${w.message ? 'wrote' : 'waited on'} ${w.item}`);
     } else log(`vantage listen: resuming the session that waited on ${w.item} failed; trying again on the next beat`);
   }
   return resumed;

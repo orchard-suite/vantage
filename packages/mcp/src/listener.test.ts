@@ -27,10 +27,9 @@ describe('the listener', () => {
     expect(resumeOf(T3, PROGRAMS)).toEqual({ command: '/bin/t3', args: ['thread', 'send', 'thread-1', wakeMessage(T3)] });
     expect(resumeOf(TERMINAL, PROGRAMS)).toEqual({ command: '/bin/claude', args: ['--resume', 'session-2', '--print', wakeMessage(TERMINAL)] });
     expect(wakeMessage(T3)).toBe('Vantage: the wait on SW-1 (Put the shop behind the gateway) ended. Claim SW-1 again, read where it stands, and go on where you stopped.');
-    // An order's news tells the session that wrote it what moved, not to claim it (VAN-5049).
-    expect(wakeMessage({ ...T3, item: 'ADA-3', title: 'Ship the price cache', news: 'ADA-1 (Cache the prices) is done.' })).toBe(
-      'Vantage: your order ADA-3 (Ship the price cache) moved. ADA-1 (Cache the prices) is done. Read ADA-3 and its goals on the hub, act on what is yours, and tell your person in a few lines what shipped, what is next, and what waits on them.',
-    );
+    // An order's news is the hub's own words, passed on whole, not a call to claim it (VAN-5049).
+    const message = 'Vantage: your order ADA-3 (Ship the price cache) moved.\nShipped: ADA-1 (Cache the prices) is done.';
+    expect(wakeMessage({ ...T3, item: 'ADA-3', title: 'Ship the price cache', message })).toBe(message);
     // A machine without the app resumes nothing.
     expect(resumeOf(T3, { claude: '/bin/claude' })).toBeUndefined();
   });

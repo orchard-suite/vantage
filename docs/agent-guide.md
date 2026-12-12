@@ -5626,10 +5626,11 @@ it.
 - Each step the hub takes is a line in the order's history (a `told`
   event, marked `quiet` when nobody was told). When it moves on one of
   the four events, the hub tells the conversation that wrote it what
-  moved. In that turn, read the order and its goals, act on
-  what is yours (on a machine seat, open the worker for the goal that is
-  next), and tell the person in a few lines what shipped, what is next,
-  and what waits on them.
+  moved, in three parts: `Shipped:`, `Next:`, and `Waits on you:`, each
+  said even when empty. In that turn, read the order and its goals, act
+  on what is yours (on a machine seat, open the worker for the goal that
+  is next), and tell the person in a few lines, in that order, what
+  shipped, what is next, and what waits on them.
 - A person changes an order in words: you edit its goals or links. They
   stop it with the `stop` move and a note.
 - Their open orders across spaces: `vantage_outline {"address": "?base: order owner: me state: open"}`.
