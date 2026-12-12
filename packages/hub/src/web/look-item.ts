@@ -45,7 +45,6 @@ export const ITEM_CSS = `
 .it-who{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0;color:var(--muted);font-size:var(--fs-m)}
 .it-who>b{color:var(--ink);font-weight:var(--w-strong)}
 .it-state{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:var(--w-medium)}
-.it-held{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .it-moves{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
 .it-moves .item-more{margin-left:0}
 .it-band>form,.it-band>.work-error{flex:1 1 100%;margin:0}

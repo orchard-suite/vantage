@@ -62,8 +62,8 @@ describe('an item', () => {
       ['Review', 'next'],
     ]);
     expect(container.querySelector('.it-track li[aria-current=step]')?.textContent).toBe('Doing');
-    // The move on is the primary button; a move aside is quiet.
-    expect(container.querySelector('.it-who')?.textContent).toBe('Your move.');
+    // It says where it stands in a sentence, then the move on is the primary button; a move aside is quiet.
+    expect(container.querySelector('.it-who')?.textContent).toBe('Doing since today. Nobody works on it now.Your move.');
     expect([...container.querySelectorAll('.it-moves > button')].map((b) => [b.textContent, b.className])).toEqual([
       ['Submit', 'btn primary'],
       ['Drop', 'btn ghost'],
@@ -102,13 +102,12 @@ describe('an item', () => {
     expect(container.querySelector('.cs-card .item-runs, .cs-side .item-runs')).toBeNull();
   });
 
-  test('an item standing aside of its track shows its state in the band, and a reader with no move sees who holds it', () => {
-    const { track: _, ...rest } = item({ cls: 'parked', state: { text: 'Dropped', moves: [] }, holders: ['user@example.com'] });
+  test('an item standing aside of its track says its state and who holds it in the band, to a reader with no move', () => {
+    const { track: _, ...rest } = item({ cls: 'parked', state: { text: 'Dropped', moves: [], says: 'Dropped on Sun, Nov 29. A User is on it.' }, holders: ['user@example.com'] });
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: rest }} />);
     expect(container.querySelector('.it-track')).toBeNull();
-    expect(container.querySelector('.it-state')?.textContent).toBe('Dropped');
+    expect(container.querySelector('.it-state')?.textContent).toBe('Dropped on Sun, Nov 29. A User is on it.');
     expect(container.querySelector('.it-who b')).toBeNull();
-    expect(container.querySelector('.it-held')?.textContent).toContain('is on it.');
   });
 
   test('a move that needs no note goes at once; one that needs a note opens its form and sends it', async () => {
@@ -132,7 +131,7 @@ describe('an item', () => {
 
   test('in Shaping, a plan that lacks what it needs leads with the step\'s Sprout button, which opens the dock on the step (VAN-5043)', async () => {
     const sent = wire(() => ({ status: 201, body: { id: 'cnv_9', title: 'About SW-3', state: 'done', model: 'm', mode: 'default', updatedAt: '2026-01-05T09:00:00.000Z' } }));
-    const m: ItemModel = { ...item(), state: { text: 'Shaping', moves: item().state.moves.filter((o) => o.way !== 'on'), ask: 'The plan needs a size before it can be approved.' }, sprout: { button: 'Shape it with Sprout', lead: true } };
+    const m: ItemModel = { ...item(), state: { text: 'Shaping', says: 'Shaping since today.', moves: item().state.moves.filter((o) => o.way !== 'on'), ask: 'The plan needs a size before it can be approved.' }, sprout: { button: 'Shape it with Sprout', lead: true } };
     const { container } = drawWith(m);
     expect(container.querySelector('.it-who')?.textContent).toContain('The plan needs a size before it can be approved.');
     const lead = container.querySelector('.it-moves > .btn.primary')!;
