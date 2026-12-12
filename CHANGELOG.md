@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.6.0](https://github.com/orchard-suite/vantage/compare/v6.5.0...v6.6.0) (2026-12-12)
+
+### Features
+
+* **vantage:** a checkpoint asks once with a pack ([f4b71c3](https://github.com/orchard-suite/vantage/commit/f4b71c3a7bf6ad318065be195af11420150bdcf3))
+
+### Bug Fixes
+
+* **vantage:** a delivery test holds at midnight ([3f34e3f](https://github.com/orchard-suite/vantage/commit/3f34e3fffe904ab4bfe70ee5c54ee41eeeed2437))
+
 ## [6.5.0](https://github.com/orchard-suite/vantage/compare/v6.4.0...v6.5.0) (2026-12-11)
 
 ### Features
