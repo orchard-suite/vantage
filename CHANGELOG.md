@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.20.0](https://github.com/orchard-suite/vantage/compare/v6.19.1...v6.20.0) (2026-12-12)
+
+### Features
+
+* **vantage:** an item's head says where it stands ([992212a](https://github.com/orchard-suite/vantage/commit/992212a544b49d8b3e1ff6c2e61755761ced64c0))
+
 ## [6.19.1](https://github.com/orchard-suite/vantage/compare/v6.19.0...v6.19.1) (2026-12-12)
 
 ### Bug Fixes
