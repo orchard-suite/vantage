@@ -16,20 +16,15 @@ import { DisplayPopover, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
 import { GoalsPicture } from './goals-picture.tsx';
 import { GoalsHeat } from './goals-heat.tsx';
+import { Picker } from '../kit/picker.tsx';
 
 type Place = ViewOf<'goals-place'>;
 
-/** The switch and the year: each a row of links, the one in force marked. */
+/** Whose goals, as a picker (the scopes are data), and the year, each one in force marked. */
 function Cuts({ m }: { readonly m: Place }) {
   return (
     <div className="gpl-bar">
-      <div className="seg" role="group" aria-label="Whose goals">
-        {m.cuts.map((c) => (
-          <a key={c.id} href={c.href} {...(c.on ? { 'aria-current': 'page' as const } : {})} {...(c.level ? { title: `${c.text}, the ${c.level}` } : {})}>
-            {c.text}
-          </a>
-        ))}
-      </div>
+      <Picker label="Whose goals" options={m.cuts.map((c) => ({ label: c.text, href: c.href, pressed: c.on }))} />
       <div className="seg" role="group" aria-label="Year">
         {m.years.map((y) => (
           <a key={y.year} href={y.href} {...(y.on ? { 'aria-current': 'page' as const } : {})}>

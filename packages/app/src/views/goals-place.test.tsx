@@ -93,12 +93,13 @@ describe('the Goals place', () => {
   test('heads the page with the switch and the year, the one in force marked, each scope by its own name', () => {
     const c = drawIn(<GoalsPlaceView view={place()} />).container;
     expect(c.querySelector('h1')?.textContent).toBe('Goals');
-    const [cuts, years] = [...c.querySelectorAll('.gpl-bar .seg')];
-    expect([cuts!.getAttribute('aria-label'), years!.getAttribute('aria-label')]).toEqual(['Whose goals', 'Year']);
-    expect([...cuts!.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current'), a.getAttribute('title')])).toEqual([
-      ['Mine', '/goals', null, null],
-      ['Checkout Team', '/goals?cut=checkout', 'page', 'Checkout Team, the team'],
-      ['Shop', '/goals?cut=everyone', null, 'Shop, the organization'],
+    const years = c.querySelector('.gpl-bar .seg');
+    expect([c.querySelector('.gpl-bar .pk [role=menu]')?.getAttribute('aria-label'), years!.getAttribute('aria-label')]).toEqual(['Whose goals', 'Year']);
+    expect(c.querySelector('.gpl-bar .pk .lbl')?.textContent).toBe('Checkout Team');
+    expect([...c.querySelectorAll('.gpl-bar .pk [role=menuitemradio]')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-checked')])).toEqual([
+      ['Mine', '/goals', 'false'],
+      ['Checkout Team', '/goals?cut=checkout', 'true'],
+      ['Shop', '/goals?cut=everyone', 'false'],
     ]);
     expect([...years!.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([['2026', null], ['2027', 'page']]);
     expect(c.textContent).toContain('2 goals for 2027, in Checkout Team');

@@ -46,6 +46,16 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .select .menu [role^=menuitem]:hover,.select .menu [role^=menuitem]:focus-visible{background:var(--hover);color:var(--ink)}
 .select .menu [aria-checked=true]{color:var(--ink);font-weight:var(--w-medium)}
 .select .menu [aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:4px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translateY(-2px)}
+.pk .selbtn{max-width:min(320px,100%)}
+.pk-l{color:var(--muted);font-weight:400}
+.pk .lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.select .pk-menu{width:280px;max-width:calc(100vw - 24px);max-height:none;overflow:visible;gap:4px}
+.pk-find{width:100%;height:30px}
+.pk-list{display:flex;flex-direction:column;max-height:min(320px,55vh);overflow-y:auto}
+.pk-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pk-n{flex:none;color:var(--faint);font:400 var(--fs-xs)/1 var(--mono);font-variant-numeric:tabular-nums}
+.select .pk-menu [aria-checked=true]::after{margin-left:6px}
+.pk-none{margin:0;padding:8px 10px;color:var(--muted);font-size:var(--fs-s)}
 .vt-seg{flex-wrap:nowrap;width:max-content;max-width:100%}
 .vt-seg>button,.vt-seg>a{white-space:nowrap;justify-content:center}
 .vt-seg>:has(>.seg-n){flex-direction:column;gap:0;height:auto;min-height:44px;padding:4px 12px;line-height:1.25}

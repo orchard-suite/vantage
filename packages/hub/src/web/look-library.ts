@@ -10,10 +10,10 @@ export const LIBRARY_CSS = `${BUNDLE_CSS}
 .lfacets{display:flex;flex-direction:column;gap:20px;position:sticky;top:64px}
 .lfacet{display:flex;flex-direction:column;min-width:0}
 .lfacet .caps{margin-bottom:4px}
-.lfacet a{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:30px;padding:5px 0;color:var(--ink2);font-size:var(--fs-m);text-decoration:none}
-.lfacet a span{font:var(--fs-xs)/1 var(--mono);color:var(--faint)}
-.lfacet a:hover{color:var(--ink)}
-.lfacet a[aria-current]{color:var(--ink);font-weight:var(--w-medium)}
+.lfacet>a{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:30px;padding:5px 0;color:var(--ink2);font-size:var(--fs-m);text-decoration:none}
+.lfacet>a span{font:var(--fs-xs)/1 var(--mono);color:var(--faint)}
+.lfacet>a:hover{color:var(--ink)}
+.lfacet>a[aria-current]{color:var(--ink);font-weight:var(--w-medium)}
 .lgrp{display:flex;flex-direction:column;min-width:0}
 .lgrp-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0;padding-bottom:8px;border-bottom:1px solid var(--line);font:400 var(--fs-2xl)/1.2 var(--display);color:var(--ink)}
 .lgrp-h>span{font:400 var(--fs-s)/1.4 var(--font);color:var(--muted)}

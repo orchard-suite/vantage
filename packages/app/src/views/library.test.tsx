@@ -41,7 +41,9 @@ describe('the Library page', () => {
     expect(screen.getByRole('link', { name: 'Everything 4' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Decks 1' }).getAttribute('href')).toBe('/library?kind=deck');
     expect(screen.getByRole('link', { name: 'Records 1' }).getAttribute('href')).toBe('/library?kind=record');
-    expect(screen.getByRole('link', { name: 'Harbor 2' }).getAttribute('href')).toBe('/library?space=harbor');
+    // The spaces are data, so they are a picker, never a column of links.
+    expect(screen.getByRole('button', { name: 'Space Every space' })).toBeTruthy();
+    expect(screen.getByRole('menuitemradio', { name: 'Harbor 2', hidden: true }).getAttribute('href')).toBe('/library?space=harbor');
     // Starred and the bundles sit above an unfiltered Library.
     expect(container.querySelector('.lstar-row a[href="/w/harbor"]')).toBeTruthy();
     expect(screen.getByText('You may read it, public: Start here')).toBeTruthy();

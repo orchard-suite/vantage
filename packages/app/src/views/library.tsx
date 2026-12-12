@@ -12,6 +12,7 @@ import { FORM_WORD, LIBRARY_FORMS, docUrl, keptRecords, libraryHref, narrowed, p
 import { STANDING_WORDS, bundleHref, type BundleCard } from '../../../hub/src/bundles/cards.ts';
 import { shortDay } from '../../../hub/src/day.ts';
 import { Icon } from '../kit/icon.tsx';
+import { Picker } from '../kit/picker.tsx';
 import { PageHeader, SpaceTile } from '../kit/marks.tsx';
 import { FORM_ICON } from '../frame/spaces.tsx';
 import { send } from '../lib/api.ts';
@@ -296,7 +297,9 @@ function Facets({ m, kept }: { readonly m: LibraryModel; readonly kept: readonly
         ]}
       />
       {spaces.length > 1 || q.space ? (
-        <Facet label="Space" items={[{ label: 'Every space', href: libraryHref(q, { space: undefined }), on: !q.space }, ...spaces.map((s) => ({ label: s.own && !s.restricted ? 'Your own' : s.name, href: libraryHref(q, { space: s.slug }), on: q.space === s.slug, n: inSpace(s.slug) }))]} />
+        <div className="lfacet">
+          <Picker label="Space" options={[{ label: 'Every space', href: libraryHref(q, { space: undefined }), pressed: !q.space }, ...spaces.map((s) => ({ label: s.own && !s.restricted ? 'Your own' : s.name, href: libraryHref(q, { space: s.slug }), pressed: q.space === s.slug, count: inSpace(s.slug) }))]} />
+        </div>
       ) : null}
       <Facet
         label="Show"
