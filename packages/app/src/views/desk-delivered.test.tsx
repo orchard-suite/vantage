@@ -11,7 +11,8 @@ import type { DeskModel } from '../../../hub/src/web/desk-model.ts';
 withDom();
 
 const NOW = new Date();
-const AT = new Date(NOW.getTime() - 60_000).toISOString();
+// A delivery of this moment: one a minute old is yesterday's in the first minute of a day.
+const AT = NOW.toISOString();
 
 const delivery = (o: Partial<DeliveryView> = {}): DeliveryView => ({
   run: 'r1',

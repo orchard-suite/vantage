@@ -49,12 +49,14 @@ export const CheckpointSchema = z
       .optional()
       .describe('When it is due each year: a month and a day of the goal\'s year; the last day of the month when no day is named'),
     every: z.literal('week').optional().describe('In place of due: it comes round every week, due on the Friday'),
+    opens: z.number().int().min(1).max(120).optional().describe('With due: how many days before it is due its ask is filed for each person; 14 when absent'),
     system: z.string().min(1).max(80).optional().describe('The name of the system the person copies the text into; the hub types nothing into it'),
     goal: z.array(CheckpointFieldSchema).max(20).optional().describe('The fields each goal needs'),
     person: z.array(CheckpointFieldSchema).max(20).optional().describe('The fields the person needs once, across their goals'),
   })
   .strict()
   .refine((c) => (c.due !== undefined) !== (c.every !== undefined), 'a checkpoint names due (a month and day) or every: week, one of them')
+  .refine((c) => c.opens === undefined || c.due !== undefined, 'opens goes with due')
   .refine((c) => unique(c.goal ?? []) && unique(c.person ?? []), 'a field id is named once among a checkpoint\'s goal fields, and once among its person fields')
   .refine((c) => (c.person ?? []).every((f) => f.reads === undefined || f.reads === 'percent'), 'a person\'s computed field reads percent: their goals\' percents by review weight');
 

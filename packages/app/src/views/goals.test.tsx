@@ -45,7 +45,7 @@ describe("a space's goals for a year", () => {
 
 describe("a person's goals for a year", () => {
   const person = (o: Partial<Extract<ViewOf<'goals'>['body'], { kind: 'person' }>> = {}): ViewOf<'goals'> =>
-    goals({ title: 'My goals for 2027', body: { kind: 'person', weight: 110, reviews: 'Mid-year review in July, end of year in December.', readOnly: false, warn: 'the review weights for 2027 sum to 110, not 100', department: [line('DEPT-1', { where: 'team' })], personal: [], dropped: { count: 1, href: '/w/me/goals?year=2027&dropped=1' }, closed: 0, reports: [{ name: 'Someone', href: '/w/someone/goals?year=2027' }], ...o } });
+    goals({ title: 'My goals for 2027', body: { kind: 'person', weight: 110, reviews: 'Mid-year review in July, end of year in December.', packs: [{ name: 'Mid-year review', href: '/w/me/goals/pack/mid-year?round=2027' }], readOnly: false, warn: 'the review weights for 2027 sum to 110, not 100', department: [line('DEPT-1', { where: 'team' })], personal: [], dropped: { count: 1, href: '/w/me/goals?year=2027&dropped=1' }, closed: 0, reports: [{ name: 'Someone', href: '/w/someone/goals?year=2027' }], ...o } });
 
   test('the weights, Department and Personal, the dropped folded away, and the reports', () => {
     const c = drawIn(<GoalsView view={person()} />).container;
@@ -55,6 +55,8 @@ describe("a person's goals for a year", () => {
     expect(c.querySelector('#gl-dept + ul .pill')?.textContent).toBe('team');
     expect(texts(c, 'section .gl-none')).toEqual(['No personal goals for this year.']);
     expect(c.querySelector('a[href="/w/me/goals?year=2027&dropped=1"]')?.textContent).toBe('Show 1 dropped');
+    // Each checkpoint's pack is one link away.
+    expect(c.querySelector('a[href="/w/me/goals/pack/mid-year?round=2027"]')?.textContent).toBe('Mid-year review pack');
   });
 
   test('a manager reads them read only; the dropped open when asked; goals they may not open are counted', () => {

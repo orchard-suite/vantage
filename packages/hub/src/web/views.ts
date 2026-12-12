@@ -68,6 +68,7 @@ import type { AgentsView, AgentView } from './agents-page.ts';
 import type { DelegationView } from './delegation-editor.ts';
 import type { RunView } from './run-page.ts';
 import type { SproutView } from '../sprout/contract.ts';
+import type { PackModel } from './goal-pack-view.ts';
 
 export type View =
   | ({ readonly kind: 'search' } & SearchModel)
@@ -90,6 +91,7 @@ export type View =
   | ({ readonly kind: 'plan' } & PlanModel)
   | ({ readonly kind: 'map' } & MapModel)
   | ({ readonly kind: 'goals' } & GoalsModel)
+  | ({ readonly kind: 'goal-pack' } & PackModel)
   | ({ readonly kind: 'style' } & StyleBuilderModel)
   | ({ readonly kind: 'time' } & TimeModel)
   | ({ readonly kind: 'jobs' } & JobsPage)

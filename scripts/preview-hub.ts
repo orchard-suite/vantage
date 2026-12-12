@@ -16,6 +16,7 @@ import { createWorker } from '../packages/hub/src/worker/loop.ts';
 import { createAgent } from '../packages/hub/src/auth/agents.ts';
 import { createToken } from '../packages/hub/src/auth/tokens.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import type { Principal } from '../packages/hub/src/auth/principal.ts';
 import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
@@ -28,6 +29,7 @@ import { seedShowcases } from './preview-seed-showcases.ts';
 import { seedOrders } from './preview-seed-orders.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
+import { reviewYaml, seedPack } from './preview-seed-pack.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -45,10 +47,10 @@ async function call(t: TestApp, headers: Headers, method: string, path: string, 
 }
 
 /** A person: their own token, their display name, and their address. */
-async function person(t: TestApp, subject: string, name: string, admin = false): Promise<{ headers: Headers; email: string; id: string }> {
+async function person(t: TestApp, subject: string, name: string, admin = false): Promise<{ headers: Headers; email: string; id: string; principal: Principal }> {
   const b = await t.bearer(subject, { admin });
   await t.ctx.db.query('update users set display_name = $2 where id = $1', [b.principal.userId, name]);
-  return { headers: b.headers, email: `${subject}@example.com`, id: b.principal.userId };
+  return { headers: b.headers, email: `${subject}@example.com`, id: b.principal.userId, principal: b.principal };
 }
 
 /** An agent working for a person, with a token that names it, as the device flow would give one. */
@@ -268,7 +270,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedOrders((h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-orders'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key, done: keys[1]! }, 'comet');
   // Ada's goals, last so the roadmap keeps its keys, each measured. Three run the year: two near its pace and one well behind it.
   // One runs three months from the first of this month, so its tick stands at its own period's pace, far from the year's (VAN-3159).
-  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon goals kind', yaml: 'title: Beacon goals\nkind: { prefix: BGL, name: Beacon goals, base: goal }\nviews: []\n' });
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon goals kind', yaml: `title: Beacon goals\nkind: { prefix: BGL, name: Beacon goals, base: goal, ${reviewYaml(new Date())} }\nviews: []\n` });
   const now = new Date();
   const year = now.getUTCFullYear();
   const dayAt = (month: number, day: number): string => new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
@@ -295,11 +297,15 @@ async function seed(t: TestApp): Promise<void> {
   // The owner says how sure she is of each (VAN-3161): high needs no reason, the others say what is in the way.
   const sure: readonly (readonly [number, string, string?])[] = [[0, 'high'], [1, 'high'], [2, 'medium', 'The label printers ship two weeks late.'], [3, 'low', 'Four of the ten stores have no printer yet.']];
   for (const [i, level, note] of sure) await call(t, ada.headers, 'POST', `/items/${goalKeys[i]}/confidence`, { level, ...(note ? { note } : {}) });
+  // One more with a number nobody measured yet, so her pack marks it to look at first (VAN-3161).
+  await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Two store managers mentor a new hire', owner: ada.email, labels: { year, weight: 10, baseline: 0, target: 2 } });
   // Work that has sat a while, so the Work tab's ages read as a real space's do: a spread of days in its state, some past a week.
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
   await createWorker(t.ctx).drain();
+  // After the worker gave Ada's space its task list: her review round asks her, with a pack drafted from the record.
+  await seedPack(t, ada.principal, goalKeys);
   await seedDrift(t);
 }
 

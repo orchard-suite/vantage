@@ -51,6 +51,9 @@ import { sightOf } from '../tracking/goal-sight.ts';
 import { attestRefusal } from '../tracking/attest.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { goalsModel } from './goal-view.ts';
+import { packModel } from './goal-pack-view.ts';
+import { packOf } from '../tracking/goal-pack.ts';
+import { roundYear } from '../tracking/goal-checkpoint.ts';
 import { dayOf } from '../day.ts';
 import { approvalModel } from './approval-model.ts';
 import { keptApproval } from '../catalog/waits.ts';
@@ -285,6 +288,20 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     };
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: f.kind.name, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(kindSlug(f.kind))}` }, { label: card.key }] : [{ label: card.key }];
     return sendPage(ctx, c, { title: `${card.key} ${card.title}`, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${f.kind.address}`, crumbs, ...(f.item.showcase?.verdict === 'made' ? { actions: [{ label: 'Open its showcase', icon: 'book', href: showcasePath(ws?.slug ?? c.req.param('workspace'), f.item.key) }] } : {}), view: { kind: 'item', item: itemModel(workspace, page) } });
+  });
+
+  // A person's pack for one round of a checkpoint (VAN-3161), at their own workspace: theirs, or their manager's to read.
+  app.get('/w/:workspace/goals/pack/:checkpoint', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const pack = await packOf(ctx, p, c.req.param('workspace'), c.req.param('checkpoint'), c.req.query('round') || undefined);
+    const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === pack.workspace);
+    // Only its person marks the ask done, so only their page names the state that does it.
+    const ask = pack.ask && !pack.ask.done && !pack.readOnly ? await findItem(ctx, p, pack.ask.key) : undefined;
+    const done = ask?.kind.definition.states.find((s) => s.class === 'done')?.id;
+    const view = packModel(pack, roundYear(pack.occurrence), done);
+    const crumbs = [...(workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }] : []), { label: `Goals ${roundYear(pack.occurrence)}`, href: view.goalsHref }, { label: pack.checkpoint.name }];
+    return sendPage(ctx, c, { title: view.title, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, view: { kind: 'goal-pack', ...view } });
   });
 
   // A workspace's goals for one year (VAN-3085); a personal workspace's are its owner's, in every workspace (VAN-3108).

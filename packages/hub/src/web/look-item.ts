@@ -224,5 +224,31 @@ export const GOAL_CSS = `
 .gl-dropped{margin:14px 0 0}
 .gl-dropped summary{cursor:pointer;font-size:var(--fs-s);color:var(--muted)}
 .gl-reports{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}
+.gp-round{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--well)}
+.gp-round.done{border-color:var(--ok-line);background:var(--ok-bg)}
+.gp-round-text{flex:1;min-width:min(260px,100%);font-size:var(--fs-s);color:var(--ink2)}
+.gp-round-text b{color:var(--ink)}
+.gp-ask{margin-left:6px;color:var(--muted)}
+.gp-goal{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel)}
+.gp-goal-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.gp-goal-head h2{flex:1;min-width:min(200px,100%);margin:0;font-size:var(--fs-m)}
+.gp-goal-head .k{font:510 var(--fs-s) var(--mono)}
+.gp-goal-head .m{color:var(--muted);font-size:var(--fs-s)}
+.gp-goal .gl-warn,.gp-goal .gl-form{margin:0}
+.gp-sent{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-s);color:var(--ok-ink)}
+.gp-sent.changed{color:var(--warn-ink)}
+.gp-field{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.gp-field-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:28px}
+.gp-name{font-weight:var(--w-strong);font-size:var(--fs-s)}
+.gp-how{color:var(--muted);font-size:var(--fs-xs)}
+.gp-field.drafted .gp-how:first-of-type{color:var(--warn-ink)}
+.gp-acts{display:inline-flex;gap:4px;margin-left:auto}
+.gp-acts .btn{display:inline-flex;align-items:center;gap:4px}
+.gp-words{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.gp-edit{display:flex;flex-direction:column;gap:6px}
+.gp-text{width:100%;height:auto;min-height:96px;padding:8px 10px;line-height:1.5;resize:vertical}
+.gp-edit-row{display:flex;align-items:center;gap:6px}
+.gp-count{margin-right:auto;color:var(--muted);font-size:var(--fs-xs)}
+.gp-count.over{color:var(--bad-ink)}
 @media (max-width:640px){.gl-tiles{grid-template-columns:1fr}.gl-row{margin-left:calc(var(--depth) * 10px)}}
 `;

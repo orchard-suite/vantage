@@ -42,6 +42,7 @@ import { randomId } from '../crypto.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
 import { duePass, lastDuePass } from '../tracking/notify-items.ts';
+import { fileAsks } from '../tracking/checkpoint-ask.ts';
 import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
 import { wakePass } from '../tracking/wake.ts';
 import { deliverOutbox } from '../events/outbox.ts';
@@ -140,6 +141,12 @@ export function createWorker(ctx: AppContext): Worker {
   /** The kind of each job this worker runs, by id, so a lost lease is counted by kind. */
   const kinds = new Map<string, string>();
 
+  const dayPass = async (ctx: AppContext, orgId: string, day: string): Promise<number> => {
+    const found = await duePass(ctx, orgId, await lastDuePass(ctx.db, orgId, day), day);
+    await fileAsks(ctx, orgId, day);
+    return found;
+  };
+
   const runKind = (job: JobRow, jlog: JobLog): Promise<unknown> => {
     if (job.kind === 'render') return runRender(ctx, job, jlog);
     if (job.kind === 'gc') return runGc(ctx, job.org_id, jlog);
@@ -155,7 +162,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'drop-files') return dropFiles(ctx, job, jlog);
     if (job.kind === 'revise') return runRevise(ctx, job, jlog);
     if (job.kind === 'generate') return runGenerate(ctx, job, jlog);
-    if (job.kind === 'due-notices') return lastDuePass(ctx.db, job.org_id, String(job.payload['day'])).then((since) => duePass(ctx, job.org_id, since, String(job.payload['day'])));
+    // The day's pass: what came due is told, and each checkpoint round that is open asks its people (VAN-3161).
+    if (job.kind === 'due-notices') return dayPass(ctx, job.org_id, String(job.payload['day']));
     if (job.kind === 'insights') return runDetectors(ctx, job.org_id, job.payload['by'] === 'net' ? 'net' : 'event');
     if (job.kind === 'broker') return deliverOutbox(ctx, job.org_id);
     if (job.kind === 'catalog') return pushCatalog(ctx, job.org_id);
