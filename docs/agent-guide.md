@@ -6891,6 +6891,11 @@ the Desk's free to start, and an order's check (VAN-5055).
 - Asked for a program, the answer is the next item of each running
   stream (one with an item started), in the streams' order. With none
   running, it is the first stream that has a next item.
+- The program read also names the next goal to hand out: the first
+  stream, in this order, that runs nothing yet and has a next item (its
+  outcome, or the item where it is under no outcome). A
+  running stream's next item is its own run's to take; the next goal is
+  what a chief of staff hands out.
 - Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
   for one roadmap. The queue gives a program's items in this order and
   holds back what is skipped. An order starts its goals in this order,
@@ -7701,8 +7706,9 @@ choices.
 When they say "work the next thing", or name a goal or several:
 
 1. **Pick from the roadmap, never from memory.** "The next thing" is
-   what `program/<scope>#next` names, one item for each running stream
-   (guide#the-one-order). Where a department steers its programs,
+   the next goal to hand out that `program/<scope>#next` names
+   (guide#the-one-order). Each running stream's next item there is its
+   own run's, which the hub brings it; never hand one out. Where a department steers its programs,
    `vantage_queue` gives the order (guide#steering-a-department).
 2. **Only the goals they named.** Never a list you picked, a bundle, or
    the goal after it. The hub builds each hand-out: a parent brings its

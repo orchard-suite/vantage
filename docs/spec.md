@@ -3953,8 +3953,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`tracking/next.ts`): outcomes by horizon then place, parts by place,
   an item with open parts never next, and an item held, blocked, asked,
   or past its stream's limit skipped with why; for a program, the next
-  item of each running stream. The board, the queue, the program read
-  (`#next`), the Desk's free to start, and an order's check all call it.
+  item of each running stream, and the program read adds the next goal
+  to hand out: the first stream that runs nothing yet and has a next
+  item. The board, the queue, the program read (`#next`), the Desk's
+  free to start, and an order's check all call it.
   A workspace that mirrors a tracker
   is left alone: its tracker holds its items. While a run's claim holds, another agent run's
   writes to the item are refused. After an unfinished end the item is
