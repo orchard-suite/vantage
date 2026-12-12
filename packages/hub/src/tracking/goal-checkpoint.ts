@@ -80,6 +80,8 @@ export function overallPercent(goals: readonly { readonly percent?: number | und
 /** One `checkpoint` event of a goal, as the log keeps it. */
 export interface KeptEvent {
   readonly at: string;
+  /** Its place in the log: a draft is behind the record once a later event moved it. */
+  readonly position?: number | undefined;
   readonly fields: Readonly<Record<string, string>>;
   /** A job wrote it from the record; absent for the person's own words, or an agent's at their ask. */
   readonly draft?: true | undefined;
@@ -92,6 +94,8 @@ export interface KeptField {
   /** A job drafted it and the person has not written over it. */
   readonly draft: boolean;
   readonly at: string;
+  /** The place in the log of the event that gave it these words. */
+  readonly position: number;
 }
 
 /** What one round of a checkpoint holds for a goal. */
@@ -108,7 +112,7 @@ export function keptOf(events: readonly KeptEvent[]): Kept {
   for (const e of events) {
     for (const [id, text] of Object.entries(e.fields)) {
       if (e.draft && fields[id] && !fields[id].draft) continue;
-      fields[id] = { text, draft: e.draft === true, at: e.at };
+      fields[id] = { text, draft: e.draft === true, at: e.at, position: e.position ?? 0 };
     }
     if (e.sent) sent = { at: e.at, changed: false };
     else if (sent && !e.draft && Object.keys(e.fields).length) sent = { ...sent, changed: true };

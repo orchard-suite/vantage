@@ -18,11 +18,13 @@ import { paceText } from '../tracking/goal-pace.ts';
 import { partsWords, pct } from '../tracking/goal-parts.ts';
 import { goalsView, type GoalRow } from '../tracking/goals-view.ts';
 import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
+import { dueOf, openDay } from '../tracking/goal-checkpoint.ts';
 import { checkpointsText } from '../tracking/goal-settings.ts';
 import { actingText, people } from '../tracking/read.ts';
 import { GOALS_PART, PACK_PART, listAddress } from './address.ts';
 import { packOf } from '../tracking/goal-pack.ts';
 import { packText } from './pack-text.ts';
+import { PERSONAL, personalWorkspace } from './workspace-at.ts';
 
 function goalOnly(f: Found, part: string): void {
   if (!isGoal(f.kind.definition)) throw badRequest(`${f.item.key} is not a goal; only a goal has #${part}`);
@@ -63,7 +65,8 @@ export async function measurePart(ctx: AppContext, p: Principal, f: Found, befor
  */
 export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: string, part: string): Promise<string> {
   const pack = PACK_PART.exec(part);
-  if (pack) return packText(await packOf(ctx, p, slug, pack[1]!, pack[2]));
+  // `~` is the caller's own space; any other slug is a personal space the pack itself checks, since a manager is no member of it.
+  if (pack) return packText(await packOf(ctx, p, slug === PERSONAL ? (await personalWorkspace(ctx, p, 'viewer')).slug : slug, pack[1]!, pack[2]));
   const asked = GOALS_PART.exec(part)?.[1];
   const v = await goalsView(ctx, p, slug, asked ? Number(asked) : Number(dayOf().slice(0, 4)));
   if (v.person) return personText(v.person, v.workspace, v.years);
@@ -85,6 +88,7 @@ export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: st
 /** A person's goals for a year in text (VAN-3108): Department, Personal, then the dropped, with their review weights summed. */
 function personText(v: PersonGoals, workspace: string, years: readonly number[]): string {
   const line = (g: PersonGoalRow): string => `  ${g.key}  ${g.state}  ${g.title}  in ${g.workspace}${g.weight !== undefined ? `  weight ${g.weight}` : '  no weight'}  ${goalText(g.goal, true)}`;
+  const drafts = v.readOnly ? [] : v.checkpoints.filter((c) => [...c.goal, ...c.person].some((f) => f.drafted));
   const group = (label: string, rows: readonly PersonGoalRow[]): string[] => [`${label} (${rows.length})${rows.length ? ':' : ': none'}`, ...rows.map(line)];
   return [
     `${v.readOnly ? `${v.person.name}'s goals` : 'my goals'} for ${v.year}, in every workspace: review weights ${v.weight} of 100${v.weights ? ` (${v.weights})` : ''}; ${checkpointsText(v.checkpoints)}${v.readOnly ? '; you read them as their manager and change nothing' : ''}`,
@@ -94,6 +98,7 @@ function personText(v: PersonGoals, workspace: string, years: readonly number[])
     ...(v.closed ? [`${v.closed} more you may not open`] : []),
     ...(v.reports.length ? [`your reports: ${v.reports.map((r) => `${r.name} at ${r.workspace}#goals:${v.year}`).join(', ')}`] : []),
     `each checkpoint's pack, every field ready to copy: ${v.checkpoints.map((c) => `${workspace}#goals.${c.id}`).join(', ')}`,
+    ...(drafts.length ? [`rounds with a field to draft, each from the day it opens through the day it is due: ${drafts.map((c) => (c.every ? `${c.id} every week, Monday to Friday, at ${workspace}#goals.${c.id}:<its Monday>` : `${c.id} ${openDay(c, String(v.year))} to ${dueOf(c, String(v.year))} at ${workspace}#goals.${c.id}:${v.year}`)).join('; ')}`] : []),
     `read one: vantage_read <key>. ${years.length ? `Another year: ${years.map((y) => `${workspace}#goals:${y}`).join(', ')}` : ''}`,
   ].join('\n');
 }

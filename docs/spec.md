@@ -4216,7 +4216,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   confidence said that week or a stale number, lists only those goals,
   and never files a second task while one is open or after its person
   discarded it. A number set by hand is stale when it was last measured
-  before the last dated checkpoint was due. Only the person and their
+  before the last dated checkpoint was due. Fresh numbers come first: a
+  round that opens for a person queues a run of each connector their
+  goals are measured from. The pack names each field that waits for a
+  draft, one not written yet or a draft older than the goal's newest
+  note, measure, or attestation, and a goal's round
+  (`<goal>#checkpoint.<checkpoint>`) holds its record since the last
+  dated checkpoint: what a drafted field is written from, and nothing
+  else. The goals job drafts each open round after the day's notes and
+  measures; it never says a confidence, never sends a round on, and
+  never writes over the person's words. A goal carried into a new year
+  links `follows` to the goal of an earlier year it came from, and
+  each names the other. Only the person and their
   manager read a round, in the pack, the goal's history, and the change
   feed, and none of it reaches the catalog. A
   goal's pace is the share of its own period that has passed, nothing

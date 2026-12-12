@@ -38,6 +38,7 @@ function linkedText(rel: LinkRel, target: string): string {
   if (rel === 'waits-on') return `made it wait on ${target}`;
   if (rel === 'duplicates') return `marked it a copy of ${target}`;
   if (rel === 'threatens') return `marked it a risk to ${target}`;
+  if (rel === 'follows') return `carried it on from ${target}`;
   return `linked it to ${target}`;
 }
 

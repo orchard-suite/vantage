@@ -6,7 +6,8 @@
  * its person discarded it. A weekly check-in asks only when a goal needs
  * its owner: they did not say how sure they are of it this week, or its
  * number went stale. It files none while an earlier week's ask is open.
- * Marking the task done says the person sent the round on.
+ * Marking the task done says the person sent the round on. A round that
+ * opens reads its person's source measures again.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -14,6 +15,7 @@ import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { liveWorkspace } from '../in-service.ts';
 import { askOf, packHref } from './checkpoint-read.ts';
+import { refreshSources } from './checkpoint-refresh.ts';
 import { mint } from './codes.ts';
 import { holdSubject, itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -30,6 +32,8 @@ import { saveBody } from './write.ts';
 
 /** One goal a person owns, as the pass reads it. */
 interface OwnedGoal {
+  readonly id: string;
+  readonly workspaceId: string;
   readonly owner: string;
   readonly kindId: string;
   readonly own: boolean;
@@ -42,7 +46,7 @@ interface OwnedGoal {
 /** Every goal a person owns in a year, in an organization, by person. */
 async function ownedGoals(db: Db, orgId: string, year: number): Promise<Map<string, OwnedGoal[]>> {
   const rows = await db.query<OwnedGoal>(
-    `select i.owner_id as owner, i.kind_id as "kindId", (w.kind = 'personal' and w.owner_user_id = i.owner_id) as own, i.state, i.class, i.labels,
+    `select i.id, i.workspace_id as "workspaceId", i.owner_id as owner, i.kind_id as "kindId", (w.kind = 'personal' and w.owner_user_id = i.owner_id) as own, i.state, i.class, i.labels,
             (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'measured') as measured
        from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
       where i.org_id = $1 and i.owner_kind = 'user' and ${GOAL_ROOT} and ${liveWorkspace('w')}
@@ -112,6 +116,7 @@ export async function fileAsks(ctx: AppContext, orgId: string, day: string): Pro
   const now = Number(day.slice(0, 4));
   const lists = new Map<string, readonly Checkpoint[]>();
   const filed: Appended[] = [];
+  const opened = new Map<string, readonly OwnedGoal[]>();
   // A round of next year may open before the year turns.
   for (const year of [now, now + 1]) {
     for (const [person, goals] of await ownedGoals(ctx.db, orgId, year)) {
@@ -127,10 +132,14 @@ export async function fileAsks(ctx: AppContext, orgId: string, day: string): Pro
         if (c.every && !need) continue;
         const made = await fileAsk(ctx, orgId, person, c, round, need);
         if (made) filed.push(made);
+        if (made) opened.set(`${person} ${year}`, goals);
       }
     }
   }
   if (filed.length) await noticeWrite(ctx, HUB, filed);
-  ctx.log.info('checkpoint.asks', { orgId, day, filed: filed.length });
+  // Fresh numbers come first: a round that opened reads its person's source measures again.
+  let queued = 0;
+  for (const goals of opened.values()) queued += (await refreshSources(ctx, goals)).queued;
+  ctx.log.info('checkpoint.asks', { orgId, day, filed: filed.length, sourceRuns: queued });
   return filed.map((a) => a.after.key);
 }

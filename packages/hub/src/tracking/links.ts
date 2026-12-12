@@ -17,7 +17,7 @@ import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
 import type { Discarded, LinkRel } from './state.ts';
 import { discardedMark } from './discarded.ts';
 import { isMilestone } from './milestone.ts';
-import { isGoal } from './goal.ts';
+import { isGoal, yearOf } from './goal.ts';
 import { goalSettings } from './goal-settings.ts';
 import { rootOf, takesPart, type KindRow } from './kinds.ts';
 import { codeTaken } from './codes.ts';
@@ -28,8 +28,8 @@ import { isRunTarget, runTarget } from '../catalog/runs.ts';
 import { namesRecord, recordWaitTarget } from './record-waits.ts';
 import { isInsight, RECORD_TARGET } from '../insights/insight.ts';
 
-/** The relations that name another item: where it came from, what it is part of or waits on, the milestone it works toward, an item it relates to or duplicates, and for a risk, what it threatens. */
-export const ITEM_RELS: readonly LinkRel[] = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens'];
+/** The relations that name another item: where it came from, what it is part of or waits on, the milestone it works toward, an item it relates to or duplicates, for a risk, what it threatens, and for a goal, the goal of an earlier year it carries on. */
+export const ITEM_RELS: readonly LinkRel[] = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'follows'];
 
 /** An incident on the estate's event desk, as a realized risk names what it became. */
 const INCIDENT = /^incident:[\w.-]{1,100}$/;
@@ -39,6 +39,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   const t = target.trim();
   if (t.startsWith('pipeline:')) throw badRequest(rel === 'proof' ? 'a pipeline is named as pipeline:<host/owner/name>@<sha>, the commit it ran for, with no run id or time' : `a pipeline is only ever proof; a ${rel} link names something else`);
   if (rel === 'threatens' && !isRisk(f.kind.definition)) throw badRequest(`threatens links a risk to what it threatens; ${f.item.key} is not a risk (a kind built on base: risk)`);
+  if (rel === 'follows' && !isGoal(f.kind.definition)) throw badRequest(`follows links a goal to the goal of an earlier year it carries on (VAN-3161); ${f.item.key} is not a goal (a kind built on base: goal)`);
   if (rel === 'became' && !isRisk(f.kind.definition) && !isInsight(f.kind.definition)) throw badRequest(`became links a risk or an insight to what it became; ${f.item.key} is neither (a kind built on base: risk or base: insight)`);
   if (rel === 'became') {
     if (INCIDENT.test(t) && isRisk(f.kind.definition)) return t;
@@ -59,6 +60,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot link to itself`);
     if (rel === 'toward' && !isMilestone(other.kind.definition) && !isGoal(other.kind.definition)) throw badRequest(`${other.item.key} is neither a milestone nor a goal; toward names an item of a kind built on base: milestone or base: goal`);
+    if (rel === 'follows') refuseNotCarried(f.item, other);
     if (rel === 'part-of') await refuseLoop(ctx, f.item, other);
     if (rel === 'part-of') refuseNotPart(f.kind, other.kind, other.item.key);
     return other.item.id;
@@ -85,6 +87,14 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (rel !== 'view' && !model?.nodes.has(id)) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
   if (rel === 'view' && !model?.views.some((v) => v.id === id)) throw badRequest(`${m[1]}/${m[2]} has no view ${id}; vantage_outline ${m[1]}/${m[2]} lists its views`);
   return `${at.doc.id}#${id}`;
+}
+
+/** Refuses a goal that carries on something that is no goal, a goal of its own year or a later one, or the goal that carries it on. */
+function refuseNotCarried(item: Found['item'], other: Found): void {
+  if (!isGoal(other.kind.definition)) throw badRequest(`${other.item.key} is not a goal; follows names the goal of an earlier year that ${item.key} carries on`);
+  const [mine, theirs] = [yearOf(item.labels), yearOf(other.item.labels)];
+  if (mine !== undefined && theirs !== undefined && theirs >= mine) throw badRequest(`${other.item.key} is a goal of ${theirs} and ${item.key} of ${mine}; a goal carries on one of an earlier year`);
+  if (other.item.links.some((l) => l.rel === 'follows' && l.target === item.id)) throw badRequest(`${other.item.key} carries on ${item.key} already; two goals cannot each carry the other on`);
 }
 
 /** The kept target of the link an item holds of this relation, named in the words a caller uses; undefined when it holds none. It never asks whether the thing still exists. */

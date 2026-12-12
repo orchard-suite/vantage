@@ -56,12 +56,12 @@ describe("a goal's checkpoint events", () => {
       { at: '2027-06-21T10:00:00.000Z', fields: { comment: 'In my own words.' } },
       { at: '2027-06-22T10:00:00.000Z', draft: true, fields: { comment: 'A newer draft.', learned: 'A newer draft.' } },
     ]);
-    expect(k).toEqual({ fields: { comment: { text: 'In my own words.', draft: false, at: '2027-06-21T10:00:00.000Z' }, learned: { text: 'A newer draft.', draft: true, at: '2027-06-22T10:00:00.000Z' } } });
+    expect(k).toEqual({ fields: { comment: { text: 'In my own words.', draft: false, at: '2027-06-21T10:00:00.000Z', position: 0 }, learned: { text: 'A newer draft.', draft: true, at: '2027-06-22T10:00:00.000Z', position: 0 } } });
     const sent = keptOf([{ at: '2027-06-28T10:00:00.000Z', fields: { comment: 'Sent.', percent: '65%' }, sent: true }]);
     expect(sent.sent).toEqual({ at: '2027-06-28T10:00:00.000Z', changed: false });
     expect(keptOf([{ at: '2027-06-28T10:00:00.000Z', fields: { comment: 'Sent.' }, sent: true }, { at: '2027-06-29T10:00:00.000Z', fields: { comment: 'One more line.' } }]).sent).toEqual({ at: '2027-06-28T10:00:00.000Z', changed: true });
     // A draft after it was sent changes nothing the person sent.
-    expect(keptOf([{ at: '2027-06-28T10:00:00.000Z', fields: { comment: 'Sent.' }, sent: true }, { at: '2027-06-29T10:00:00.000Z', draft: true, fields: { comment: 'Later draft.' } }])).toEqual({ fields: { comment: { text: 'Sent.', draft: false, at: '2027-06-28T10:00:00.000Z' } }, sent: { at: '2027-06-28T10:00:00.000Z', changed: false } });
+    expect(keptOf([{ at: '2027-06-28T10:00:00.000Z', fields: { comment: 'Sent.' }, sent: true }, { at: '2027-06-29T10:00:00.000Z', draft: true, fields: { comment: 'Later draft.' } }])).toEqual({ fields: { comment: { text: 'Sent.', draft: false, at: '2027-06-28T10:00:00.000Z', position: 0 } }, sent: { at: '2027-06-28T10:00:00.000Z', changed: false } });
     expect(keptOf([])).toEqual({ fields: {} });
   });
 });

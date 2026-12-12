@@ -3414,7 +3414,8 @@ the item that replaced it.
   `link` takes `came-from`, `part-of`, `waits-on`, `toward` (a
   milestone or a goal), `relates` or `duplicates` (another item), from a risk
   `threatens` (an item or a milestone) or `became` (an item, or
-  `incident:<id>` on the event desk), `box` or `view`
+  `incident:<id>` on the event desk), from a goal `follows` (the goal of
+  an earlier year it carries on), `box` or `view`
   (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
 - `place` puts an item in order among the items of its kind in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
@@ -5962,12 +5963,28 @@ goals:
   hand that was last measured before the last dated checkpoint was due,
   or never. Measure it before the round goes anywhere. A number a
   source keeps is never stale.
+- **Fresh numbers come first.** When a round opens for a person, the hub
+  reads again each source their goals are measured from: it queues a
+  run of each connector it runs, and measures from what the others last
+  sent. Never run a connector for it yourself.
 - **Read a person's pack** at their personal workspace:
   `vantage_read ~#goals.mid-year` is this round, `~#goals.mid-year:2027`
-  one it names. It lists the person's own fields, then each goal they
-  own that year with every field ready to copy, when it was sent, and a
-  number that wants a look first. A long field is cut short; one goal's
-  round in full is `GOAL-3#checkpoint.mid-year:2027`.
+  one it names. It lists each goal they own that year with every field
+  ready to copy, when it was sent, and a number that wants a look
+  first, then the person's own fields. A long field is cut short; one
+  goal's round in full is `GOAL-3#checkpoint.mid-year:2027`. A dated
+  round's head says the day it opens and the day it is due. Its `to
+  draft` lines name what waits for a draft: a field not written yet,
+  and a draft the record moved past (`the record moved since`). A goal
+  nobody noted or measured since the last checkpoint is not named:
+  there is nothing to draft it from, and its line says so.
+- **Draft from the record, never from nothing.**
+  `GOAL-3#checkpoint.mid-year:2027` ends with what the goal's record
+  says since the last checkpoint: each note, measure, and attestation,
+  oldest first. A drafted field is written from those lines, in the
+  owner's voice, within its `max`. A goal whose record says nothing
+  since is left, and the answer says so. A person's own drafted field,
+  such as a narrative, is written from their goals' fields.
 - **Keep a drafted field** for the goal's owner:
   `vantage_item {"actions":[{"item":"GOAL-3","checkpoint":{"id":"mid-year","fields":{"comment":"..."}}}]}`,
   or `POST /items/GOAL-3/checkpoint`. In a session the owner started,
@@ -5992,11 +6009,18 @@ goals:
   names the round and its fields and never the words. A teammate who
   opens the goal, an admin, and the catalog see none of it. A manager
   reads and changes nothing.
+- **A goal carried into a new year follows the one it came from.**
+  Write the new year's goal, then link it:
+  `{"item":"GOAL-9","link":{"rel":"follows","target":"GOAL-3"}}`. Each
+  names the other in its links (`Carries on`, `Carried on by`). Only a
+  goal follows, and only a goal of an earlier year. The old goal keeps
+  its own number and its own rounds; nothing is copied.
 
 ### The goals job
 
 The goals job is a personal job (guide#jobs) that keeps one person's
-goals current from their journal, once a day. Install it on
+goals current from their journal, once a day, and drafts each round of
+a checkpoint while it is open (guide#goal-checkpoints). Install it on
 `{"on": "nightly", "at": "21:00"}` so it reads the whole day: on the
 journal trigger it fires 30 minutes after the first quiet spell, often
 long before the day ends. An
@@ -6013,8 +6037,8 @@ run by hand reads the day its ask names, else that `day`):
    last. Work that serves a goal is anywhere in the day, often late in
    it, so a goal is never left for evidence in a part not read. A run
    that could not read the whole day writes nothing and says so in its
-   summary. A day with no page, or none that serves a goal, ends the
-   run with nothing written.
+   summary. A day with no page, or none that serves a goal, notes and
+   measures nothing, and goes on to step 5.
 2. Find the person's goals for the day's year and their draft goals
    for the year after it, in one read: `?base: goal owner: me (label:
    year=<year> or label: year=<year+1> state: draft)`, their goals in
@@ -6055,6 +6079,38 @@ run by hand reads the day its ask names, else that `day`):
    the value for a measure, and for a goal left, what kept it out (named
    by key, no evidence, a number that did not move). A run keeps only
    its writes; the summary is how a person sees what it read.
+5. Draft each round that is open on the day, after the day's notes and
+   measures are written. `~#goals:<year>` has a line, `rounds with a
+   field to draft`, that names each one with the day it opens and the
+   day it is due. A round is open when the run's day is from one
+   through the other. None open, or no such line: this step writes
+   nothing.
+   - **Read the round's pack**, `~#goals.<checkpoint>:<round>`. Its `to
+     draft` line names the goals with a field that waits: one not
+     written yet, or a draft the record moved past. A goal the pack
+     says nothing was noted or measured on is not named: leave it, and
+     name it in the summary. A pack with no `to draft` line is done:
+     leave it.
+   - **Read each of those goals' rounds in one call**,
+     `GOAL-3#checkpoint.<checkpoint>:<round>`: its fields, what each
+     asks for, and the goal's record since the last checkpoint.
+   - **Write each field that waits from that record**, in the owner's
+     voice ("I", "we"), in plain sentences: what was done, what it
+     changed, and what is still owed, with the numbers the record
+     gives. Stay inside the field's `max`. Say nothing the record does
+     not say. A goal whose record says nothing since the last
+     checkpoint is left, named in the summary.
+   - **Then the person's own drafted fields**, when the pack's `to
+     draft for the whole review` line names one: write it from the
+     goals' fields as they now stand, the ones you just wrote and the
+     ones the person wrote, and keep it on the round's task (the
+     pack's `asked by` line). A pack with no task has nowhere to keep
+     it: leave it and say so.
+   - **Keep them all in one call**, a `checkpoint` action for each
+     goal, then one for the task, last. The answer says which fields it left
+     because the person wrote them: those stay theirs.
+   - Add to the summary each round drafted, the fields written, and
+     the goals left.
 
 **Its rules.**
 
@@ -6076,14 +6132,22 @@ run by hand reads the day its ask names, else that `day`):
   year's evidence shows for each goal, for the review.
 - **It never attests, says a goal's confidence, moves a goal's state,
   edits its title, body, or labels, links work, or writes the journal.**
-  It notes and measures, and nothing else. The hub refuses an attestation
-  or a confidence from it in any case.
+  It notes, measures, and drafts an open round's fields, and nothing
+  else. The hub refuses an attestation or a confidence from it in any
+  case.
+- **It never sends a round on.** It never moves the round's task, and
+  never marks a round sent: only the person does, by their own hand,
+  once they pasted it into the other system. The hub refuses the job.
+- **A draft never takes the place of the person's words.** A field the
+  person wrote is theirs; the hub leaves it, and the job never tries
+  again with other words.
 - **Evidence only.** Each note and measure names the day's work it
   stands on. A plan, an intention, or a meeting about a goal with nothing
   decided is not progress. A decision the day made toward a goal (a plan
   agreed, a change signed) is: note it, though its number did not move.
-- **Small.** Read only the day and the goals it may serve. Nothing that
-  serves a goal means nothing written and the run ends.
+- **Small.** Read only the day, the goals it may serve, and the pack of
+  a round that is open. A day that serves no goal, with no round open,
+  means nothing written and the run ends.
 
 **Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
 the run has:
@@ -6095,6 +6159,10 @@ the run has:
 | Read a goal | `vantage_read GOAL-3`, `GOAL-3#measure`, `GOAL-3#line` | `GET /text/read?address=GOAL-3` (or `GOAL-3%23measure`, `GOAL-3%23line`) |
 | Note | `vantage_item` `{"item": "GOAL-3", "note": "...", "from": "..."}` | `POST /items/GOAL-3/notes` `{"text": "...", "from": "..."}` |
 | Measure | `vantage_item` `{"item": "GOAL-3", "measure": 42, "note": "..."}` | `POST /items/GOAL-3/measure` `{"value": 42, "note": "..."}` |
+| Find the open rounds | `vantage_read ~#goals:<year>` | `GET /text/read?address=~%23goals:<year>` |
+| Read a round's pack | `vantage_read ~#goals.mid-year:2027` | `GET /text/read?address=~%23goals.mid-year:2027` |
+| Read a goal's round and its record | `vantage_read GOAL-3#checkpoint.mid-year:2027` | `GET /text/read?address=GOAL-3%23checkpoint.mid-year:2027` |
+| Keep a draft | `vantage_item` `{"item": "GOAL-3", "checkpoint": {"id": "mid-year", "round": "2027", "fields": {"comment": "..."}}}` | `POST /items/GOAL-3/checkpoint` `{"id": "mid-year", "round": "2027", "fields": {"comment": "..."}}` |
 
 An HTTP write sends an `Idempotency-Key` header where the runtime lets
 it; otherwise one write each, as above, never the same one twice.

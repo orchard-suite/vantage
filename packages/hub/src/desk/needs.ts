@@ -55,7 +55,7 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
 };
 
 /** What a link need asks for, in a person's words: the item, never its key. */
-const LINK_TITLE: Readonly<Record<string, string>> = { duplicates: 'The item it repeats', 'part-of': 'The item it is part of', 'waits-on': 'The item it waits on', relates: 'A related item', decision: 'The decision behind it', 'came-from': 'Where it came from' };
+const LINK_TITLE: Readonly<Record<string, string>> = { duplicates: 'The item it repeats', 'part-of': 'The item it is part of', 'waits-on': 'The item it waits on', relates: 'A related item', decision: 'The decision behind it', 'came-from': 'Where it came from', follows: 'The goal it carries on' };
 
 /** The people an owner may be: the reader, then everyone the workspace grants by name, and its owner. */
 async function owners(ctx: AppContext, f: Found): Promise<Option[]> {

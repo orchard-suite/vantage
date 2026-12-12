@@ -4,7 +4,7 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
-import { EDITED, NOTE_EVENT, UNRETRACTED, withNote } from './note-sql.ts';
+import { EDITED, NOTE_EVENT, RESTATED, UNRETRACTED, withNote } from './note-sql.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
@@ -504,8 +504,6 @@ export async function history(ctx: AppContext, f: Found, opts: { before?: number
   return { lines, total: f.item.events, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
 }
 
-/** A note from a place that noted the item again later: the newer note says it now (VAN-3085), and the history keeps both. */
-const RESTATED = "(e.type = 'noted' and e.data ? 'from' and exists (select 1 from item_events n where n.item_id = e.item_id and n.type = 'noted' and n.data ->> 'from' = e.data ->> 'from' and n.position > e.position))";
 
 /** An item's notes, newest first: the notes, the notes a move, a measure, or an attestation carried, and of the notes from one place only the newest; each with its id and its newest words, and none that was retracted. */
 export async function notes(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {

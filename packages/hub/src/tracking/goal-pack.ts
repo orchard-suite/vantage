@@ -15,7 +15,8 @@ import { dayOf } from '../day.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { liveWorkspace } from '../in-service.ts';
 import { askOf, readsCheckpoints, roundEvents, type Ask } from './checkpoint-read.ts';
-import { computed, dueOf, factsOf, freshSince, isOccurrence, keptOf, needsOwner, occurrenceOf, overallPercent, roundYear, staleText, sureThisWeek, type GoalFacts, type Kept, type KeptEvent } from './goal-checkpoint.ts';
+import { movedAt, type Moved } from './checkpoint-record.ts';
+import { computed, dueOf, factsOf, freshSince, isOccurrence, keptOf, needsOwner, occurrenceOf, openDay, overallPercent, roundYear, staleText, sureThisWeek, type GoalFacts, type Kept, type KeptEvent } from './goal-checkpoint.ts';
 import type { Checkpoint, CheckpointField } from './goal-settings.ts';
 import { personGoals, type PersonGoalRow, type PersonGoals } from './my-goals.ts';
 
@@ -34,7 +35,12 @@ export interface PackField {
   readonly ask?: string;
   /** The most characters the review system takes. */
   readonly max?: number;
+  /** A draft older than the record it was written from: the record moved since, so it wants drafting again. */
+  readonly behind?: true;
 }
+
+/** Whether a field waits for a draft: nothing written yet, or a draft the record moved past. */
+export const wantsDraft = (f: PackField): boolean => f.how === 'open' || f.behind === true;
 
 export interface PackGoal {
   readonly key: string;
@@ -48,6 +54,8 @@ export interface PackGoal {
   readonly stale?: string;
   /** At a weekly check-in: its owner did not say how sure they are of it this week. */
   readonly unsure?: true;
+  /** A drafted field waits and its record says nothing since the last checkpoint: there is nothing to draft it from. */
+  readonly silent?: true;
 }
 
 export interface Pack {
@@ -60,6 +68,10 @@ export interface Pack {
   /** The round: a year, or the Monday of a week. */
   readonly occurrence: string;
   readonly due: string;
+  /** The day the round opens: a job drafts it from then through the day it is due. */
+  readonly opens: string;
+  /** The day the last dated checkpoint before this round was due: a drafted field is written from the record after it. */
+  readonly since: string;
   /** The person's own fields, once across their goals. */
   readonly own: readonly PackField[];
   /** Department goals first, then personal, each the heaviest first. */
@@ -76,8 +88,8 @@ export interface Pack {
   readonly checkpoints: readonly { readonly id: string; readonly name: string }[];
 }
 
-/** One field as a pack shows it, from what the record says and what the round keeps. */
-function fieldOf(f: CheckpointField, facts: GoalFacts, kept: Kept): PackField {
+/** One field as a pack shows it, from what the record says and what the round keeps; `moved` is where in the log the record a draft is written from last moved. */
+function fieldOf(f: CheckpointField, facts: GoalFacts, kept: Kept, moved?: number): PackField {
   if (f.reads) {
     const text = computed(f, facts);
     const was = kept.sent ? kept.fields[f.id]?.text : undefined;
@@ -85,13 +97,16 @@ function fieldOf(f: CheckpointField, facts: GoalFacts, kept: Kept): PackField {
   }
   const k = kept.fields[f.id];
   const shape = { ...(f.ask ? { ask: f.ask } : {}), ...(f.max ? { max: f.max } : {}) };
-  return k?.text ? { id: f.id, name: f.name, how: k.draft ? 'drafted' : 'written', text: k.text, at: k.at, ...shape } : { id: f.id, name: f.name, how: 'open', ...shape };
+  if (!k?.text) return { id: f.id, name: f.name, how: 'open', ...shape };
+  // A round that is sent stands as it was sent: nothing drafts it again.
+  const behind = k.draft && !kept.sent && moved !== undefined && moved > k.position;
+  return { id: f.id, name: f.name, how: k.draft ? 'drafted' : 'written', text: k.text, at: k.at, ...shape, ...(behind ? { behind: true as const } : {}) };
 }
 
 /** One goal's round of a checkpoint, from its facts and the events it keeps. */
-export function goalRound(c: Checkpoint, g: { readonly key: string; readonly title: string; readonly workspace: string; readonly weight?: number | undefined }, facts: GoalFacts, events: readonly KeptEvent[], stale: string | undefined): PackGoal {
+export function goalRound(c: Checkpoint, g: { readonly key: string; readonly title: string; readonly workspace: string; readonly weight?: number | undefined; /** Where in the log its record last moved. */ readonly moved?: number | undefined }, facts: GoalFacts, events: readonly KeptEvent[], stale: string | undefined): PackGoal {
   const kept = keptOf(events);
-  return { key: g.key, title: g.title, workspace: g.workspace, ...(g.weight !== undefined ? { weight: g.weight } : {}), fields: c.goal.map((f) => fieldOf(f, facts, kept)), ...(kept.sent ? { sent: kept.sent } : {}), ...(stale ? { stale } : {}) };
+  return { key: g.key, title: g.title, workspace: g.workspace, ...(g.weight !== undefined ? { weight: g.weight } : {}), fields: c.goal.map((f) => fieldOf(f, facts, kept, g.moved)), ...(kept.sent ? { sent: kept.sent } : {}), ...(stale ? { stale } : {}) };
 }
 
 const rowFacts = (r: PersonGoalRow): GoalFacts => factsOf({ title: r.title, state: r.state, weight: r.weight, category: r.category }, r.goal);
@@ -132,6 +147,7 @@ export async function packOf(ctx: AppContext, p: Principal, slug: string, checkp
   const ask = shown(found) ? found : undefined;
   const events = await roundEvents(ctx.dbRead, [...rows.map((r) => r.id), ...(ask ? [ask.id] : [])], at.owner, c.id, occurrence);
   const since = freshSince(g.checkpoints, dueOf(c, occurrence));
+  const moved = [...c.goal, ...c.person].some((f) => f.drafted) ? await movedAt(ctx.dbRead, rows.map((r) => r.id)) : new Map<string, Moved>();
   const all = rows.map((r) => {
     const stale = r.goal.measure ? staleText(r.goal.measure, since) : undefined;
     const at = r.goal.confidence?.at;
@@ -139,10 +155,15 @@ export async function packOf(ctx: AppContext, p: Principal, slug: string, checkp
     // A week asks about a goal only while it needs its owner; a dated round lists every goal.
     const needs = !c.every || needsOwner({ done, confidenceAt: at, stale }, occurrence);
     const unsure = c.every !== undefined && !done && !sureThisWeek(at, occurrence);
-    return { needs, round: { ...goalRound(c, r, rowFacts(r), events.get(r.id) ?? [], stale), ...(unsure ? { unsure: true as const } : {}) } };
+    const round = goalRound(c, { ...r, moved: moved.get(r.id)?.position }, rowFacts(r), events.get(r.id) ?? [], stale);
+    // A field that waits has nothing to be drafted from when nobody noted or measured the goal after the last checkpoint.
+    const silent = round.fields.some(wantsDraft) && !((moved.get(r.id)?.day ?? '') > since);
+    return { needs, round: { ...round, ...(unsure ? { unsure: true as const } : {}), ...(silent ? { silent: true as const } : {}) } };
   });
   const goals = all.filter((x) => x.needs).map((x) => x.round);
   // The person's own fields are kept on the round's ask; a computed one reads their goals' percents by review weight.
-  const own = c.person.map((f) => fieldOf(f, ownFacts(rows), keptOf(ask ? (events.get(ask.id) ?? []) : [])));
-  return { person: g.person, workspace: at.slug, readOnly: at.readOnly, checkpoint: { id: c.id, name: c.name, ...(c.system ? { system: c.system } : {}), ...(c.every ? { every: c.every } : {}) }, occurrence, due: dueOf(c, occurrence), own, goals, ...(ask ? { ask: { key: ask.key, done: ask.class === 'done' } } : {}), quiet: all.length - goals.length, sent: goals.filter((x) => x.sent).length, closed: g.closed, checkpoints: g.checkpoints.map((x) => ({ id: x.id, name: x.name })) };
+  // The narrative is written from the goals' fields: it is behind once a goal's record or one of its fields moved.
+  const newest = Math.max(0, ...[...moved.values()].map((m) => m.position), ...rows.flatMap((r) => (events.get(r.id) ?? []).map((e) => e.position ?? 0)));
+  const own = c.person.map((f) => fieldOf(f, ownFacts(rows), keptOf(ask ? (events.get(ask.id) ?? []) : []), newest));
+  return { person: g.person, workspace: at.slug, readOnly: at.readOnly, checkpoint: { id: c.id, name: c.name, ...(c.system ? { system: c.system } : {}), ...(c.every ? { every: c.every } : {}) }, occurrence, due: dueOf(c, occurrence), opens: openDay(c, occurrence), since, own, goals, ...(ask ? { ask: { key: ask.key, done: ask.class === 'done' } } : {}), quiet: all.length - goals.length, sent: goals.filter((x) => x.sent).length, closed: g.closed, checkpoints: g.checkpoints.map((x) => ({ id: x.id, name: x.name })) };
 }

@@ -5,7 +5,7 @@
  * discards it, by their own hand or their agent's in a session, never a
  * background run. Only a closed item nothing needs is discarded: a live
  * item's part-of, waits-on, toward, or proof link to it refuses it. A
- * relates, duplicates, or came-from link stays and reads as discarded, and
+ * relates, duplicates, came-from, or follows link stays and reads as discarded, and
  * a record or a document that cites its key is history: it stays as
  * written, never blocks, and reads as the pointer. Restore is the undo, by
  * the same people. Both are events (VAN-3006).
@@ -26,7 +26,7 @@ import { overrides } from '../roles.ts';
 /** The links from a live item that need what they point at: the only thing that refuses a discard. */
 export const NEEDS: readonly LinkRel[] = ['part-of', 'waits-on', 'toward', 'proof'];
 /** The links from a live item that only mention it: they stay, and read as discarded. */
-export const MENTIONS: readonly LinkRel[] = ['relates', 'duplicates', 'came-from'];
+export const MENTIONS: readonly LinkRel[] = ['relates', 'duplicates', 'came-from', 'follows'];
 
 export interface DiscardInput {
   readonly note: string;
