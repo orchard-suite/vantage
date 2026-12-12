@@ -108,18 +108,37 @@ export interface PlaceGoal {
   readonly parent?: string;
 }
 
-/** A goal above a cut, on the line of a goal in it: what any reader of that goal sees of it (VAN-2035), and nothing more. */
+/** A goal named as a part of another, with its share of it as the link says it. */
+export interface GoalLink {
+  readonly key: string;
+  readonly share?: number;
+}
+
+/** A goal outside a cut, above or beside a goal in it: what any reader of that goal sees of it (VAN-2035), and nothing more. */
 export interface AboveGoal {
   readonly goal: SightGoal;
   /** Its kind's address, for the kind's own words. */
   readonly kind?: string;
+  /** The first goal it is part of that the reader may name. */
   readonly parent?: string;
+  /** Every goal it is part of that the reader may name, each with its share of it. */
+  readonly parents: readonly GoalLink[];
+}
+
+/** How much of the lines around a cut a read brings back. */
+export interface PlaceReach {
+  /** Every goal a goal of the cut is part of, through every parent; absent, only the line through each goal's first parent. */
+  readonly every?: boolean;
+  /** The goals beside the cut's goals, under each goal they are part of. */
+  readonly beside?: boolean;
 }
 
 export interface PlaceGoals {
   readonly goals: readonly PlaceGoal[];
   /** The line above the cut: each goal a goal of the cut is part of, to the top. */
   readonly above: readonly AboveGoal[];
+  /** The goals beside the cut's goals under the goals they are part of, when the read asked for them. */
+  readonly beside: readonly AboveGoal[];
   /** How many goals the cut holds, with the filter in force; more than it shows past `PLACE_MAX`. */
   readonly total: number;
   /** Why the reader's filter was not read; the cut then shows without it. */
@@ -130,7 +149,7 @@ export interface PlaceGoals {
 export const cutQuery = (cut: Cut, year: number): FindQuery => ({ bases: ['goal'], year, ...(cut.kind === 'mine' ? { owner: 'me' } : {}), ...(cut.scope ? { scope: cut.scope } : {}) });
 
 /** A cut's goals for a year, narrowed by the reader's filter, with the line above them. */
-export async function placeGoals(ctx: AppContext, p: Principal, cut: Cut, year: number, query?: string): Promise<PlaceGoals> {
+export async function placeGoals(ctx: AppContext, p: Principal, cut: Cut, year: number, query?: string, reach: PlaceReach = {}): Promise<PlaceGoals> {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw badRequest('a year is four digits, 2000 to 2100');
   const within = cutQuery(cut, year);
   let error: string | undefined;
@@ -151,26 +170,33 @@ export async function placeGoals(ctx: AppContext, p: Principal, cut: Cut, year: 
     }),
   );
   const held = new Set(goals.map((g) => g.row.key));
-  // One goal under each parent the cut does not hold reads that parent's line: goals that share a parent share its line.
-  const under = new Map<string, PlaceGoal>();
-  for (const g of goals) if (g.parent && !held.has(g.parent) && !under.has(g.parent)) under.set(g.parent, g);
+  // One goal under each parent reads that parent's line: goals that share a parent share its line. A parent the cut holds is read only for the goals beside.
+  const readers = new Map<string, PlaceGoal>();
+  for (const g of goals) for (const up of reach.every ? g.goal.parents.map((x) => x.key) : g.parent ? [g.parent] : []) if ((reach.beside || !held.has(up)) && !readers.has(up)) readers.set(up, g);
   const above = new Map<string, AboveGoal>();
+  const beside = new Map<string, AboveGoal>();
+  const named = (steps: readonly SightStep[]): GoalLink[] => steps.flatMap((s) => (s.goal ? [{ key: s.goal.key, ...(s.share !== undefined ? { share: s.share } : {}) }] : []));
+  const climb = (steps: readonly SightStep[], depth: number): void => {
+    // The line through a goal's first parent alone, unless the read asked for every line.
+    for (const step of reach.every ? steps : steps.filter((s) => s.goal).slice(0, 1)) {
+      if (!step.goal) continue;
+      const parents = named(step.above);
+      if (!held.has(step.goal.key) && !above.has(step.goal.key)) above.set(step.goal.key, { goal: step.goal, parents, ...(parents[0] ? { parent: parents[0].key } : {}) });
+      if (reach.beside && depth === 0) for (const b of step.beside) if (b.goal && !held.has(b.goal.key) && !beside.has(b.goal.key)) beside.set(b.goal.key, { goal: b.goal, parent: step.goal.key, parents: [{ key: step.goal.key, ...(b.share !== undefined ? { share: b.share } : {}) }] });
+      if (depth + 1 < LINE_DEPTH) climb(step.above, depth + 1);
+    }
+  };
   await Promise.all(
-    [...under].map(async ([parent, child]) => {
-      let steps = (await sightOf(ctx, p, items.get(child.row.key)!)).above;
-      let key: string | undefined = parent;
-      for (let depth = 0; key && depth < LINE_DEPTH; depth++) {
-        const step: SightStep | undefined = steps.find((s) => s.goal?.key === key);
-        if (!step?.goal || held.has(step.goal.key)) break;
-        const up = step.above.find((s) => s.goal)?.goal?.key;
-        if (!above.has(step.goal.key)) above.set(step.goal.key, { goal: step.goal, ...(up ? { parent: up } : {}) });
-        steps = step.above;
-        key = up;
-      }
+    [...new Set(readers.values())].map(async (child) => {
+      const steps = (await sightOf(ctx, p, items.get(child.row.key)!)).above;
+      climb(reach.every ? steps : steps.filter((s) => s.goal?.key === child.parent), 0);
     }),
   );
-  const kinds = above.size ? new Map((await ctx.dbRead.query<{ key: string; address: string }>('select i.key, k.address from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])', [p.orgId, [...above.keys()]])).map((r) => [r.key, r.address])) : new Map<string, string>();
-  return { goals, above: [...above.values()].map((a) => ({ ...a, ...(kinds.has(a.goal.key) ? { kind: kinds.get(a.goal.key)! } : {}) })), total: page.total, ...(error ? { error } : {}) };
+  for (const key of above.keys()) beside.delete(key);
+  const outside = [...above.keys(), ...beside.keys()];
+  const kinds = outside.length ? new Map((await ctx.dbRead.query<{ key: string; address: string }>('select i.key, k.address from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])', [p.orgId, outside])).map((r) => [r.key, r.address])) : new Map<string, string>();
+  const kinded = (a: AboveGoal): AboveGoal => ({ ...a, ...(kinds.has(a.goal.key) ? { kind: kinds.get(a.goal.key)! } : {}) });
+  return { goals, above: [...above.values()].map(kinded), beside: [...beside.values()].map(kinded), total: page.total, ...(error ? { error } : {}) };
 }
 
 /** A goal read by its shape (VAN-5054): one with child goals, one with a measure and none, or neither. */

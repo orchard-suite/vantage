@@ -30,7 +30,7 @@ export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | u
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
 
-const VIEW_ICON: Record<ViewId, IconName> = { focus: 'target', list: 'list', board: 'board', backlog: 'rows', timeline: 'timeline', table: 'table', tree: 'tree' };
+const VIEW_ICON: Record<ViewId, IconName> = { focus: 'target', list: 'list', board: 'board', backlog: 'rows', timeline: 'timeline', table: 'table', tree: 'tree', picture: 'target' };
 
 /** The place a head stands on: a view of the rows, the lineup, analytics, or the lifecycle. */
 export type HeadPlace = ViewId | 'lineup' | 'analytics' | 'lifecycle';

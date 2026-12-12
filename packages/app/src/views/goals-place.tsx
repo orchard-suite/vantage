@@ -3,9 +3,9 @@
  * head with the view tabs and Display at its right; the scope switch
  * (Mine, each scope on the reader's chain by its own name, up to
  * everyone) and the year; the views down the left; the filter bar and
- * Save view; then the cut's goals in the list engine, nested under the
- * goals they are part of, a goal that is part of nothing in a group of
- * its own.
+ * Save view; then the cut's goals: as one picture, the place's first
+ * lens, or in the list engine, nested under the goals they are part of,
+ * a goal that is part of nothing in a group of its own.
  */
 import { useCallback, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -14,6 +14,7 @@ import { ViewMenu, ViewTabs } from '../kit/view-tabs.tsx';
 import { FilterBarView, SaveView, ViewsAside } from './work-bars.tsx';
 import { DisplayPopover, useRememberView } from './list/display.tsx';
 import { ListEngine } from './list/engine.tsx';
+import { GoalsPicture } from './goals-picture.tsx';
 
 type Place = ViewOf<'goals-place'>;
 
@@ -57,7 +58,7 @@ function GoalsPlace({ m }: { readonly m: Place }) {
         actions={
           <>
             <ViewMenu label={m.tabs.label} tabs={m.tabs.tabs} />
-            <DisplayPopover o={m.list.source.options} pop={m.pop} />
+            {m.picture ? null : <DisplayPopover o={m.list.source.options} pop={m.pop} />}
           </>
         }
       />
@@ -76,7 +77,7 @@ function GoalsPlace({ m }: { readonly m: Place }) {
           <p className="ls-say" role="alert" hidden={!said}>
             {said}
           </p>
-          <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />
+          {m.picture ? <GoalsPicture p={m.picture} none={m.list.source.empty.html} say={setSaid} /> : <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />}
         </div>
       </div>
     </div>

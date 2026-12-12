@@ -298,7 +298,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   server.registerTool(
     'vantage_deck_from',
     {
-      description: 'Write a deck from what was published (guide#deck-slides): a status edition, status/<scope> or status/<scope>@<n>, or an Orrery report, report:<source>/<key>, read through an Orrery source of the workspace. A report\'s blocks stay bound to its data sets. Writes the deck view and its page into the document; edit it like any deck.',
+      description: 'Write a deck from what was published (guide#deck-slides): a status edition, status/<scope> or status/<scope>@<n>; an Orrery report, report:<source>/<key>, read through an Orrery source of the workspace; or the Goals place, goals/<cut> or goals/<cut>#<year>, one slide of its picture as you see it today. A report\'s blocks stay bound to its data sets. Writes the deck view and its page into the document; edit it like any deck.',
       inputSchema: { from: z.string(), to: z.string().describe('The document, workspace/document; made when missing'), view: z.string().optional().describe('The deck view id; default from its title') },
     },
     guarded<{ from: string; to: string; view?: string | undefined }>('vantage_deck_from', async ({ from, to, view }) => {

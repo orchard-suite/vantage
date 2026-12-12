@@ -5,9 +5,10 @@
  */
 import { CONTENT_TYPES, filenameFor, type Artifact, type Stamp } from '@vantage/publish';
 import { renderDrawio, renderPdf, renderPptx, renderVsdx } from '@vantage/export';
-import { layoutRoadmap, layoutView, type Layout, type RoadmapData } from '@vantage/layout';
-import { isLiveView, pictureViews, type ResolvedDeckView, type ResolvedRoadmapView } from '@vantage/model';
-import { declaredSize, drawRoadmap, linkSvgText, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
+import { layoutGoals, layoutRoadmap, layoutView, type Layout } from '@vantage/layout';
+import { isLiveView, pictureViews, type ResolvedDeckView } from '@vantage/model';
+import type { LiveItems } from '@vantage/mcp';
+import { declaredSize, drawGoals, drawRoadmap, linkSvgText, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
 import type { ObservedModel } from '@vantage/connectors';
 import { bundleFor, loadOverlaid, type ImportMap } from '../documents/model.ts';
 import { resourcesFrom, type ResourceData } from './resources.ts';
@@ -34,8 +35,8 @@ export interface ProduceInput {
   readonly refreshUrl: string;
   /** Stored pictures by `<view>.<svg|png>`, reused when there is no title block; a stored PNG's SVG says how far the budget scaled it down. */
   readonly stored: Readonly<Record<string, Uint8Array>>;
-  /** Each roadmap view's items, read by the hub for the copy's reader (VAN-3036); a roadmap view with none is left out. */
-  readonly roadmaps?: Readonly<Record<string, RoadmapData>> | undefined;
+  /** What each roadmap and goals view draws, read by the hub for the copy's reader (VAN-3036, VAN-5054); a view with none is left out. */
+  readonly live?: LiveItems | undefined;
 }
 
 export interface ProducedFile {
@@ -60,10 +61,14 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
   if (!model) return { files: [], warnings, reused: 0, rendered: 0, error: `document does not parse: ${diagnostics.map((d) => d.message).join('; ')}` };
   const theme = input.theme ?? (model.theme === 'dark' ? 'dark' : 'light');
   const views = pictureViews(input.views?.length ? model.views.filter((v) => input.views!.includes(v.id)) : model.views);
-  // A roadmap is a picture of its items, never of the document: an SVG or a PNG of the rows the hub read, and nothing in a PDF, draw.io, or Visio file.
-  const roadmapSvg = (view: ResolvedRoadmapView): string | undefined => {
-    const data = input.roadmaps?.[view.id];
-    return data ? drawRoadmap(layoutRoadmap(data, { look: view.look }), theme) : undefined;
+  // A roadmap or a goal tree is a picture of what the hub read, never of the document: an SVG or a PNG, and nothing in a PDF, draw.io, or Visio file.
+  const liveSvg = (view: (typeof views)[number]): string | undefined => {
+    if (view.kind === 'roadmap') {
+      const data = input.live?.roadmaps?.[view.id];
+      return data ? drawRoadmap(layoutRoadmap(data, { look: view.look }), theme) : undefined;
+    }
+    const goals = view.kind === 'goals' ? input.live?.goals?.[view.id] : undefined;
+    return goals ? drawGoals(layoutGoals(goals), theme) : undefined;
   };
   for (const id of input.views ?? []) if (!views.some((v) => v.id === id)) warnings.push(`view ${id} is not in the document`);
   const { stamp } = input;
@@ -128,7 +133,7 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
       continue;
     }
     for (const view of views) {
-      const drawn = view.kind === 'roadmap' ? roadmapSvg(view) : undefined;
+      const drawn = liveSvg(view);
       if (isLiveView(view.kind) && !drawn) continue;
       const stored = block || isLiveView(view.kind) ? undefined : input.stored[`${view.id}.${format}`];
       if (stored) {

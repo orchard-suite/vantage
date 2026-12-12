@@ -1,10 +1,11 @@
 import { withDom } from '../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
+import { act } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DisplayOptions } from '../../../hub/src/web/list/display.ts';
 import type { ListRow } from '../../../hub/src/web/list/model.ts';
 import { drawIn } from '../testing/frame.tsx';
-import { withWire } from '../testing/wire.ts';
+import { settle, wire, withWire } from '../testing/wire.ts';
 import { GoalsPlaceView } from './goals-place.tsx';
 
 withDom();
@@ -130,5 +131,54 @@ describe('the Goals place', () => {
     const c = drawIn(<GoalsPlaceView view={none} />).container;
     expect(c.textContent).toContain('Save view');
     expect(c.textContent).toContain('Checkout Team has no goal for 2027 that you may see.');
+  });
+
+  const PICTURE = {
+    label: '2 goals for 2027, in Checkout Team, as a tree',
+    svg: '/api/v1/goals/picture?cut=checkout&year=2027',
+    png: '/api/v1/goals/picture?cut=checkout&year=2027&format=png',
+    deck: { at: '/api/v1/goals/deck', body: { cut: 'checkout', year: 2027 } },
+    empty: false,
+  };
+  const DRAWN = '<svg width="300" height="200"><a href="/w/checkout-team/work/TEAM-1" target="_top"><text>Lead the migration</text></a></svg>';
+
+  test('the picture lens reads the tree at the width it has, in the theme worn, and offers it as a PNG and a deck slide', async () => {
+    // The picture is read as an SVG, never JSON, so this test answers the hub itself.
+    const sent: { url: string; method: string; body: unknown }[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+      sent.push({ url, method: String(init.method ?? 'GET'), body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
+      return url.startsWith('/api/v1/goals/deck') ? new Response(JSON.stringify({ url: '/w/bob/goals#goals-checkout-2027' }), { headers: { 'content-type': 'application/json' } }) : new Response(DRAWN, { headers: { 'content-type': 'image/svg+xml' } });
+    }) as typeof fetch;
+    const real = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 412 });
+    document.documentElement.setAttribute('data-theme', 'dark');
+    try {
+      const c = drawIn(<GoalsPlaceView view={place({ picture: PICTURE })} />).container;
+      await settle();
+      // No table and no Display: the picture is the lens.
+      expect([c.querySelector('[role=treegrid]'), c.textContent?.includes('Display')]).toEqual([null, false]);
+      const tree = c.querySelector('.gpl-tree')!;
+      expect([tree.getAttribute('role'), tree.getAttribute('aria-label'), tree.querySelector('text')?.textContent]).toEqual(['img', PICTURE.label, 'Lead the migration']);
+      expect(sent[0]!.url).toBe('/api/v1/goals/picture?cut=checkout&year=2027&width=412&theme=dark&ground=none');
+      const png = c.querySelector<HTMLAnchorElement>('.gpl-out a')!;
+      expect([png.textContent, png.getAttribute('href'), png.hasAttribute('download')]).toEqual(['PNG', '/api/v1/goals/picture?cut=checkout&year=2027&format=png&theme=dark', true]);
+      // A goal in the picture opens in place.
+      act(() => void tree.querySelector('text')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })));
+      expect(location.pathname).toBe('/w/checkout-team/work/TEAM-1');
+      const deck = [...c.querySelectorAll('.gpl-out button')].find((b) => b.textContent === 'Deck slide')!;
+      act(() => void deck.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await settle();
+      expect(sent.at(-1)).toEqual({ url: '/api/v1/goals/deck', method: 'POST', body: { cut: 'checkout', year: 2027 } });
+      expect(`${location.pathname}${location.hash}`).toBe('/w/bob/goals#goals-checkout-2027');
+    } finally {
+      if (real) Object.defineProperty(HTMLElement.prototype, 'clientWidth', real);
+      document.documentElement.removeAttribute('data-theme');
+    }
+  });
+
+  test('a cut with no goal draws no picture and says so', () => {
+    const sent = wire();
+    const c = drawIn(<GoalsPlaceView view={place({ picture: { ...PICTURE, empty: true } })} />).container;
+    expect([c.querySelector('.gpl-tree'), c.textContent?.includes('Checkout Team has no goal for 2027 that you may see.'), sent.length]).toEqual([null, true, 0]);
   });
 });

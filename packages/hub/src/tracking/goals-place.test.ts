@@ -1,4 +1,4 @@
-/** The Goals place (VAN-5054): the switch a reader's own chain of scopes makes, the cut it reads with the line above it, a goal's word for its shape, and the same place as text at `goals`. */
+/** The Goals place (VAN-5054): the switch a reader's own chain of scopes makes, the cut it reads with the line above it, a goal's word for its shape, its picture, and the same place as text at `goals`. */
 import { describe, expect, test } from 'bun:test';
 import { pageModel, testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';
@@ -10,6 +10,7 @@ import { goalsPlaceModel, placeHref } from '../web/goals-place-model.ts';
 import { dayOf } from '../day.ts';
 import { measure } from './measure.ts';
 import { cutNamed, cutsFor, cutsOf, placeGoals, shapeOf } from './goals-place.ts';
+import { goalTree, goalTreeFor, namedTree, pictureReach } from './goals-tree.ts';
 import { link, put } from './write.ts';
 
 const scope = (id: string, name: string, kind: string, more: Partial<Scope> = {}): Scope => ({ id, name, kind, facets: [], profile: {}, topics: {}, ...more });
@@ -140,7 +141,7 @@ describe('the Goals place', () => {
 
   test('the table nests goals under the line above them, sets a goal that is part of nothing apart, and words each by its shape', async () => {
     const { t, bob } = await seeded();
-    const m = await goalsPlaceModel(t.ctx, bob.principal, { cut: 'checkout', year: 2026 });
+    const m = await goalsPlaceModel(t.ctx, bob.principal, { cut: 'checkout', year: 2026, view: 'tree' });
     const rows = m.list.source.rows;
     expect(rows.map((r) => [r.key, r.parent, r.groups['line'], r.closed === true, r.quiet === true])).toEqual([
       ['PAY-1', 'SHOP-1', '', true, true],
@@ -162,10 +163,10 @@ describe('the Goals place', () => {
     // A link names what the place would not choose itself: a cut that is not the one it opens on, a year that is not this one.
     const year = dayOf().startsWith('2026') ? undefined : 2026;
     expect(m.cuts.map((c) => [c.text, c.on, c.href])).toEqual([
-      ['Mine', false, placeHref({ year })],
-      ['Checkout Team', true, placeHref({ cut: 'checkout', year })],
-      ['Payments', false, placeHref({ cut: 'payments', year })],
-      ['Shop', false, placeHref({ cut: 'everyone', year })],
+      ['Mine', false, placeHref({ year, view: 'tree' })],
+      ['Checkout Team', true, placeHref({ cut: 'checkout', year, view: 'tree' })],
+      ['Payments', false, placeHref({ cut: 'payments', year, view: 'tree' })],
+      ['Shop', false, placeHref({ cut: 'everyone', year, view: 'tree' })],
     ]);
     expect(placeHref({ cut: 'checkout', year: 2027, view: 'table', query: 'owner: me' })).toBe('/goals?cut=checkout&year=2027&view=table&query=owner%3A+me');
     expect(rows.find((r) => r.key === 'TEAM-1')!.cells['progress']).toMatchObject({ kind: 'progress', parts: { attributed: 0.5, attested: 0 }, label: 'TEAM-1' });
@@ -181,12 +182,88 @@ describe('the Goals place', () => {
 
   test('the page opens at /goals on the reader own cut, and refuses a cut that is not theirs', async () => {
     const { t, ada, bob } = await seeded();
-    const page = await pageModel(t, '/goals?year=2026', bob.headers, 'goals-place');
+    const page = await pageModel(t, '/goals?year=2026&view=tree', bob.headers, 'goals-place');
     expect([page.title, page.view.cuts.find((c) => c.on)?.text, page.view.list.source.rows.filter((r) => !r.closed).map((r) => r.key)]).toEqual(['Goals', 'Mine', ['TEAM-1', 'TEAM-3']]);
+    // With no view named, the place opens on the picture: no rows, and where the page reads the tree and takes it out.
+    const first = (await pageModel(t, '/goals?year=2026', bob.headers, 'goals-place')).view;
+    expect([first.tabs.tabs.map((x) => [x.label, x.current === true]), first.list.source.rows.length]).toEqual([[['Picture', true], ['Tree', false], ['Table', false]], 0]);
+    expect(first.picture).toEqual({
+      label: '2 goals for 2026, yours, as a tree: the top goals at the head, each goal under the goals it is part of',
+      svg: '/api/v1/goals/picture?cut=mine&year=2026',
+      png: '/api/v1/goals/picture?cut=mine&year=2026&format=png',
+      deck: { at: '/api/v1/goals/deck', body: { cut: 'mine', year: 2026 } },
+      empty: false,
+    });
+    expect((await pageModel(t, '/goals?year=2031', bob.headers, 'goals-place')).view.picture?.empty).toBe(true);
     // Ada answers for payments, so the place opens there for her.
     expect((await pageModel(t, '/goals?year=2026', ada.headers, 'goals-place')).view.cuts.find((c) => c.on)?.text).toBe('Payments');
     expect((await t.app.request('/goals?cut=ledger', { headers: bob.headers })).status).toBe(400);
     expect((await t.app.request('/goals?year=26', { headers: bob.headers })).status).toBe(400);
+  });
+
+  test('the picture reads every line above with its shares, and for a person the goals beside theirs', async () => {
+    const { t, bob } = await seeded();
+    const cs = await cutsFor(t.ctx, bob.principal);
+    const mine = cutNamed(cs, 'mine');
+    expect(pictureReach(mine)).toEqual({ every: true, beside: true });
+    expect(pictureReach(cutNamed(cs, 'checkout'))).toEqual({ every: true, beside: false });
+    const read = await placeGoals(t.ctx, bob.principal, mine, 2026, undefined, pictureReach(mine));
+    expect(read.above.map((x) => [x.goal.key, x.parents]).sort()).toEqual([
+      ['PAY-1', [{ key: 'SHOP-1', share: 100 }]],
+      ['SHOP-1', []],
+    ]);
+    // Deploy daily is another person's goal under the same goal as Bob's own.
+    expect(read.beside.map((x) => [x.goal.key, x.goal.owner, x.parents])).toEqual([['TEAM-2', 'ada@example.com', [{ key: 'PAY-1', share: 70 }]]]);
+    const tree = goalTree(read).goals;
+    expect(tree.map((g) => [g.key, g.quiet === true, g.apart === true, g.url, g.parents])).toEqual([
+      // A goal above the cut that Bob may not open is drawn quiet and opens nothing.
+      ['PAY-1', true, false, undefined, [{ key: 'SHOP-1', share: 1 }]],
+      ['SHOP-1', true, false, undefined, []],
+      ['TEAM-1', false, false, '/w/checkout-team/work/TEAM-1', [{ key: 'PAY-1', share: 0.3 }]],
+      ['TEAM-3', false, true, '/w/checkout-team/work/TEAM-3', []],
+      ['TEAM-2', true, false, '/w/checkout-team/work/TEAM-2', [{ key: 'PAY-1', share: 0.7 }]],
+    ]);
+    expect(tree.find((g) => g.key === 'TEAM-1')).toMatchObject({ owner: 'bob@example.com', attributed: 0.5, attested: 0 });
+    // A scope's tree is every goal it and the scopes under it own, heaviest first, with the line above them and nothing beside.
+    const team = await goalTreeFor(t.ctx, bob.principal, { cut: 'checkout', year: 2026 });
+    expect([team.cut.id, team.year, team.total, team.data.goals.map((g) => g.key)]).toEqual(['checkout', 2026, 4, ['PAY-1', 'SHOP-1', 'TEAM-1', 'TEAM-3', 'TEAM-2', 'TEAM-4']]);
+    // The picture names an owner as people do: the name they go by, or their address's name part.
+    expect(namedTree({ goals: [{ key: 'A-1', title: 'One', owner: 'ada@example.com', parents: [] }, { key: 'A-2', title: 'Two', owner: 'bob@example.com', parents: [] }, { key: 'A-3', title: 'Three', parents: [] }] }, new Map([['ada@example.com', 'Ada Park']])).goals.map((g) => g.owner)).toEqual(['Ada Park', 'bob', undefined]);
+  });
+
+  test('the picture is an SVG and a PNG at one address, placed for the width asked, and a deck of one slide', async () => {
+    const { t, bob } = await seeded();
+    const at = '/api/v1/goals/picture?cut=checkout&year=2026';
+    const svg = await t.app.request(at, { headers: bob.headers });
+    expect([svg.status, svg.headers.get('content-type'), svg.headers.get('content-disposition'), svg.headers.get('cache-control')]).toEqual([200, 'image/svg+xml', 'inline; filename="goals-checkout-2026.svg"', 'private, no-store']);
+    const drawn = await svg.text();
+    for (const words of ['Grow the business', 'Lead the migration', 'Ship from one pipeline', 'Part of nothing', 'Tidy the runbooks', '30% share']) expect(drawn).toContain(words);
+    // A goal Bob may open is a link; a goal above the cut that is closed to him is none.
+    expect(drawn).toContain('href="/w/checkout-team/work/TEAM-1"');
+    expect(drawn).not.toContain('work/SHOP-1');
+    // A phone's width hangs the tree down the page: it is no wider than the page, in the theme asked, with no ground of its own.
+    const width = (text: string): number => Number(/<svg[^>]* width="([\d.]+)"/.exec(text)?.[1]);
+    const phone = await (await t.app.request(`${at}&width=360&theme=dark&ground=none`, { headers: bob.headers })).text();
+    expect([width(phone) <= 360, width(phone) < width(drawn), phone.includes('data-theme="dark"'), phone.includes('<rect width="100%"'), drawn.includes('<rect width="100%"')]).toEqual([true, true, true, false, true]);
+    const png = await t.app.request(`${at}&format=png`, { headers: bob.headers });
+    expect([png.status, png.headers.get('content-type'), [...new Uint8Array(await png.arrayBuffer()).slice(0, 4)]]).toEqual([200, 'image/png', [0x89, 0x50, 0x4e, 0x47]]);
+    for (const bad of ['format=gif', 'cut=ledger', 'width=wide', 'year=26', 'theme=sepia']) expect((await t.app.request(`/api/v1/goals/picture?${bad}`, { headers: bob.headers })).status).toBe(400);
+    expect((await t.app.request(at)).status).toBe(401);
+
+    // The deck is one slide in the reader's own workspace, its picture a file of the document; made again, it takes the last one's place.
+    const make = () => t.json('/api/v1/goals/deck', { method: 'POST', headers: bob.headers, body: JSON.stringify({ cut: 'checkout', year: 2026 }) });
+    const made = await make();
+    const deck = made.body as { url: string; from: string };
+    expect([made.status, deck.from, /^\/w\/[a-z0-9-]+\/goals#goals-checkout-2026$/.test(deck.url)]).toEqual([200, 'goals/checkout#2026', true]);
+    const space = deck.url.split('/')[2]!;
+    const page = (await readText(t.ctx, bob.principal, [`${space}/goals/pages/goals-checkout-2026.md`])).text;
+    expect(page).toContain('## Goals for 2026, Checkout Team {#goals}');
+    expect(page).toContain('layout: picture');
+    expect(page).toContain('](assets/goals-checkout-2026.png)');
+    expect(page).toContain('vantage_deck_from with from: goals/checkout#2026');
+    expect(await outline(t.ctx, bob.principal, parseAddress(`${space}/goals`))).toContain('assets/goals-checkout-2026.png');
+    expect((await make()).status).toBe(200);
+    expect((await t.json('/api/v1/goals/deck', { method: 'POST', headers: bob.headers, body: JSON.stringify({ cut: 'mine', year: 2031 }) })).status).toBe(400);
   });
 
   test('an agent reads the same place as text at goals, cut by the same scopes', async () => {

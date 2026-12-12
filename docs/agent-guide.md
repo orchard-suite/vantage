@@ -901,8 +901,12 @@ rows grow: keep a bound table under its `limit`.
 into a document: from an Orrery report, `report:<source>/<key>`, a cover,
 a slide a heading, and a slide a block, bound to the report's data sets;
 or from a status edition, `status/<scope>` or `status/<scope>@<n>`, its
-words and its facts by kind, each proof in the notes. Edit it like any
-deck. When a slide it made does not fit, the answer carries the deck's
+words and its facts by kind, each proof in the notes; or from the Goals
+place, `goals/<cut>` or `goals/<cut>#<year>`, one `picture` slide of the
+cut's goal tree as you see it today, the picture a file of the document.
+A deck is read by everyone who may open its document, so the goals
+slide is a picture of the day it was made: make it again to bring it up
+to date. Edit it like any deck. When a slide it made does not fit, the answer carries the deck's
 text to mend and write.
 
 Rules that make a deck good:
@@ -1404,15 +1408,21 @@ ring's lower right is its owner's confidence: green for high, amber for
 medium, red for low. A goal that is part of several is drawn once, with
 a dashed line to each further one. A goal above the reader's cut is
 drawn quiet. A goal that is part of nothing stands apart under its own
-head. The first levels run across the page and the rest hang under them
-as rows, so three goals and three hundred both fit a page; past 12
-goals the rings and words draw smaller, and past 80 smaller again with
-one line a goal.
+head. Under a goal's title stand its key, its share of the goal above
+it, and its owner. The first levels run across the page and the rest
+hang under them as rows, so three goals and three hundred both fit a
+page; past 12 goals the rings and words draw smaller, and past 80
+smaller again with one line a goal. A page as narrow as a phone hangs
+every level it must and gives titles less room before the tree would
+run past it.
 
 An agent never reads the picture: read the goals as text at `goals`
 (the Goals place). The CLI draws one from a file of goals as the hub
 answers them: `vantage render goals.yaml --view goals --items goals.json
---format png`. Each goal in the file has a `key`, a `title`, and its
+--format png`. In a hub, a document's goals view is drawn for each
+reader at the width of their window, in the viewer and in an SVG or PNG
+export; a publication has no reader, so it leaves the view out and says
+so. Each goal in the file has a `key`, a `title`, and its
 `parents` (each a `key` and a `share` from 0 to 1), and may have a
 `url`, an `owner`, `attributed` and `attested` (each 0 to 1), a `pace`
 (0 to 1) with `behind`, a `confidence`, `quiet` for a goal above the
@@ -5884,11 +5894,18 @@ the goal's own page, under Line of sight.
   year=2027`). No goal has a type: one with child goals reads as an
   objective, one with a measure and no child goals as a key result, and
   one with neither as a goal, in the kind's own words (`words:` below).
-  People read the same at `/goals`, on the rail after My work: a nested
-  table and a flat one, with columns a person picks, the item query as
-  its filter, and a filter saved as a view (a saved query over `base:
-  goal`). A row of the line above the cut that the reader may not open
-  opens nothing.
+  People read the same at `/goals`, on the rail after My work. It opens
+  on a picture, the goal tree of a goals view (guide#goals-view): cut to
+  Mine, every line from your goals to the top, each hop with its share,
+  and the goals of other owners beside yours, drawn quiet; cut to a
+  scope, every goal it and the scopes under it own, with the lines above
+  them. It is drawn for the page's own width, so on a phone the tree
+  hangs down the page at full type. It saves as a PNG, and as a deck of
+  one slide in your own workspace. Its other lenses are a nested table
+  and a flat one, with columns a person picks, the item query as its
+  filter, and a filter saved as a view (a saved query over `base:
+  goal`). A goal above the cut that the reader may not open opens
+  nothing, in the picture or the table.
 - **A goal kind's `goals:` block** tailors five things, each with a
   default when absent; the fourth is its checkpoints
   (guide#goal-checkpoints):

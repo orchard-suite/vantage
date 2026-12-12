@@ -12,6 +12,12 @@ export const STAGE_STYLES = `
 .v-rm-pane[hidden]{display:none}
 .v-roadmap .v-canvas,.v-roadmap .v-viewcard,.v-roadmap .v-toolbar,.v-roadmap .v-minimap{display:none}
 .v-rm-guest{margin:auto;color:var(--muted)}
+.v-goals{flex:1;min-height:0;overflow:auto;padding:16px 20px 24px}
+.v-goals-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
+.v-goals-head h2{margin:0;font-size:18px;font-weight:600}
+.v-goals-head a{color:var(--muted);font-size:13px;white-space:nowrap}
+.v-goals-tree{min-height:120px;overflow-x:auto}
+.v-goals-tree>svg{display:block;max-width:none;margin:0 auto}
 .v-canvas{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:clip;overscroll-behavior:none}
 /* The head and foot bands: the drawing and its prose pass under the view card and end above the story card and toolbar, instead of showing through round them. */
 .v-area::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--head,0px);background:linear-gradient(to top,transparent,var(--bg) 20px);pointer-events:none;z-index:2}

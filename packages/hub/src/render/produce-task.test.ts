@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderPng } from '@vantage/render';
-import { ROADMAP_FIXTURE } from '@vantage/layout';
+import { GOALS_FIXTURE, ROADMAP_FIXTURE } from '@vantage/layout';
 import { SAMPLE_YAML } from '../testing.ts';
 import { produce, type ProduceInput } from './produce-task.ts';
 import { NO_RESOURCES } from './resources.ts';
@@ -24,7 +24,7 @@ describe('produce', () => {
 
   test('a roadmap exports as a picture of the items the hub read for its reader, and stays out of a pdf', async () => {
     const yaml = 'title: Comet roadmap\nkind: { prefix: CMT, name: Comet slices, base: roadmap-item }\n';
-    const base = { ...input({}), yaml, views: ['roadmap'], roadmaps: { roadmap: ROADMAP_FIXTURE } };
+    const base = { ...input({}), yaml, views: ['roadmap'], live: { roadmaps: { roadmap: ROADMAP_FIXTURE } } };
     const svg = await produce({ ...base, formats: ['svg'] });
     expect(svg.files).toHaveLength(1);
     const text = new TextDecoder().decode(svg.files[0]!.bytes);
@@ -32,8 +32,18 @@ describe('produce', () => {
     expect(text).toContain('Slice 9: The lab');
     const pdf = await produce({ ...base, formats: ['pdf'] });
     expect(pdf.warnings).toContain('roadmap roadmap left out of the pdf: export it as an svg or a png');
-    const none = await produce({ ...base, formats: ['svg'], roadmaps: {} });
+    const none = await produce({ ...base, formats: ['svg'], live: {} });
     expect(none.files).toEqual([]);
+  });
+
+  test('a goals view exports as a picture of the goals the hub read for its reader, and stays out of a pdf', async () => {
+    const yaml = 'title: Our goals\nviews:\n  - id: goals\n    kind: goals\n    title: Our goals\n    cut: everyone\n';
+    const base = { ...input({}), yaml, views: ['goals'], live: { goals: { goals: GOALS_FIXTURE } } };
+    const svg = await produce({ ...base, formats: ['svg'] });
+    expect(svg.files.map((f) => f.viewId)).toEqual(['goals']);
+    expect(new TextDecoder().decode(svg.files[0]!.bytes)).toContain(`data-to="${GOALS_FIXTURE.goals[1]!.key}"`);
+    expect((await produce({ ...base, formats: ['pdf'] })).warnings).toContain('goals goals left out of the pdf: export it as an svg or a png');
+    expect((await produce({ ...base, formats: ['svg'], live: {} })).files).toEqual([]);
   });
 
   test('a deck leaves as PowerPoint, and a document with none says so', async () => {

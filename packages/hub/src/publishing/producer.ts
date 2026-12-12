@@ -16,9 +16,11 @@ import { bundleUrl, freshnessDays, observedForDocument } from '../worker/artifac
 import { storedArtifact } from '../documents/derived.ts';
 import { dayOf } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
-import { loadModelFromText, type ResolvedRoadmapView } from '@vantage/model';
-import type { RoadmapData } from '@vantage/layout';
+import { LIVE_VIEW_KINDS, isLiveView, loadModelFromText, type ResolvedGoalsView, type ResolvedRoadmapView } from '@vantage/model';
+import type { GoalTreeData, RoadmapData } from '@vantage/layout';
+import type { LiveItems } from '@vantage/mcp';
 import { queryRoadmap, roadmapOf } from '../tracking/roadmap-view.ts';
+import { goalTreeFor } from '../tracking/goals-tree.ts';
 import { keysIn, termKeysIn, type KeyLink } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 
@@ -27,21 +29,28 @@ export interface ProducerInput {
   readonly version: VersionRow;
   readonly stamp: Stamp;
   readonly onWarning: (message: string) => void;
-  /** Who the copy is for: a roadmap view draws the items this reader may see (VAN-3036). A publication run has no reader, so its roadmaps are left out. */
+  /** Who the copy is for: a roadmap or a goals view draws what this reader may see (VAN-3036, VAN-5054). A publication run has no reader, so those views are left out. */
   readonly reader?: Principal | undefined;
 }
 
-/** Each roadmap view's items as the reader may see them, read here because the render pool reaches no database. */
-export async function roadmapsFor(ctx: AppContext, yaml: string, reader: Principal | undefined, warn: (m: string) => void): Promise<Record<string, RoadmapData>> {
-  const views = (loadModelFromText(yaml).model?.views ?? []).filter((v): v is ResolvedRoadmapView => v.kind === 'roadmap');
+/** What each roadmap and goals view draws, as the reader may see it, read here because the render pool reaches no database. */
+export async function liveFor(ctx: AppContext, yaml: string, reader: Principal | undefined, warn: (m: string) => void): Promise<LiveItems> {
+  const views = (loadModelFromText(yaml).model?.views ?? []).filter((v): v is ResolvedRoadmapView | ResolvedGoalsView => isLiveView(v.kind));
   if (!views.length) return {};
   if (!reader) {
-    warn(`roadmap ${views.map((v) => v.id).join(', ')} left out: a roadmap draws the items of the person who reads it, and a publication has no reader`);
+    for (const kind of LIVE_VIEW_KINDS) {
+      const ids = views.filter((v) => v.kind === kind).map((v) => v.id);
+      if (ids.length) warn(`${kind} ${ids.join(', ')} left out: a ${kind} view draws what the person who reads it may see, and a publication has no reader`);
+    }
     return {};
   }
-  const out: Record<string, RoadmapData> = {};
-  for (const v of views) out[v.id] = v.of ? await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) }) : await queryRoadmap(ctx, reader, v.query ?? '', { toward: v.toward, title: v.title });
-  return out;
+  const roadmaps: Record<string, RoadmapData> = {};
+  const goals: Record<string, GoalTreeData> = {};
+  for (const v of views) {
+    if (v.kind === 'goals') goals[v.id] = (await goalTreeFor(ctx, reader, { cut: v.cut, year: v.year })).data;
+    else roadmaps[v.id] = v.of ? await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) }) : await queryRoadmap(ctx, reader, v.query ?? '', { toward: v.toward, title: v.title });
+  }
+  return { roadmaps, goals };
 }
 
 /**
@@ -83,7 +92,7 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
         }
       }
     }
-    const roadmaps = await roadmapsFor(ctx, yaml, input.reader, input.onWarning);
+    const live = await liveFor(ctx, yaml, input.reader, input.onWarning);
     const keys = await copyLinks(ctx, version, resources.files, input.reader, document.workspace_id);
     log.info('produce.start', { formats: publication.formats, views: publication.views ?? [], titleBlock: Boolean(publication.titleBlock), theme: publication.theme ?? null, stored: Object.keys(stored).length });
     const out = await ctx.render.run('produce', {
@@ -101,7 +110,7 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
       publishedOn: dayOf(stamp.publishedAt),
       refreshUrl: bundleUrl(ctx, document.id),
       stored,
-      roadmaps,
+      live,
     });
     for (const w of out.warnings) input.onWarning(w);
     if (out.error) throw new Error(out.error);

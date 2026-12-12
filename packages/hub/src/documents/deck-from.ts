@@ -5,7 +5,8 @@
  * other. A report's blocks stay bound: each reads the data set of the same
  * name from the report's newest edition, through an Orrery source of the
  * deck's workspace, so the deck follows the report as it publishes. A status
- * edition never changes, so its deck is static.
+ * edition never changes, so its deck is static. A cut of the Goals place
+ * makes a deck of one slide, its picture (deck-from-goals.ts).
  */
 import { parse as parseYaml, stringify } from 'yaml';
 import type { DeckData } from '@vantage/model';
@@ -17,6 +18,7 @@ import { FACT_KINDS, type Fact, type FactKind } from '../status/facts.ts';
 import { currentOf, editionAt, statusAt, type StatusEdition } from '../status/edition.ts';
 import { connectorIn } from '../sources/repo.ts';
 import { orreryReader } from './deck-data.ts';
+import { deckFromGoals, isGoalsFrom } from './deck-from-goals.ts';
 import { applyEdits } from './edit.ts';
 import { loadStored } from './model.ts';
 import { documentBySlug, headVersion } from './repo.ts';
@@ -27,6 +29,8 @@ export interface MadeDeck {
   readonly title: string;
   readonly markdown: string;
   readonly data: Readonly<Record<string, DeckData>>;
+  /** Files its slides show, by their path in the document's folder. */
+  readonly files?: Readonly<Record<string, Uint8Array>>;
 }
 
 /** The most bullets a made slide holds, under a layout's eight, so long lines still fit. */
@@ -220,8 +224,9 @@ function yamlOf(map: Record<string, unknown>): string {
   return Object.entries(map).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('');
 }
 
-/** What a deck is made from: `status/<scope>` (`@n` for one edition), or `report:<source>/<key>`. */
+/** What a deck is made from: `status/<scope>` (`@n` for one edition), `report:<source>/<key>`, or `goals/<cut>` (`#<year>` for one year). */
 export async function makeDeck(ctx: AppContext, p: Principal, from: string, workspace: string): Promise<MadeDeck> {
+  if (isGoalsFrom(from)) return deckFromGoals(ctx, p, from);
   if (from.startsWith('status/')) {
     const at = statusAt(from.slice('status/'.length));
     const e = at.number !== undefined ? await editionAt(ctx.db, p.orgId, at.scope, at.number) : (await currentOf(ctx.db, p.orgId, at.scope)).published;
@@ -230,7 +235,7 @@ export async function makeDeck(ctx: AppContext, p: Principal, from: string, work
     return deckFromStatus(e, scope?.title ?? at.scope);
   }
   const m = /^report:([a-z0-9][a-z0-9-]*)\/(.+)$/.exec(from);
-  if (!m) throw badRequest(`a deck is made from status/<scope>, status/<scope>@<n>, or report:<source>/<key>; ${from} is neither`);
+  if (!m) throw badRequest(`a deck is made from status/<scope>, status/<scope>@<n>, report:<source>/<key>, or goals/<cut>; ${from} is none of them`);
   const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
   const source = await connectorIn(ctx.db, ws.id, m[1]!);
   if (!source || source.connector !== 'orrery') throw badRequest(`${workspace} has no Orrery source ${m[1]}; a report is read through one (guide#deck-slides)`);
@@ -249,7 +254,7 @@ export async function makeDeck(ctx: AppContext, p: Principal, from: string, work
 const REFUSED_TEXT = 6_000;
 
 /** Makes a deck and writes it into a document, as a deck view and its page, as one version; a document that does not exist is made. */
-export async function writeDeckFrom(ctx: AppContext, p: Principal, from: string, to: string, view: string | undefined): Promise<{ text: string; isError: boolean }> {
+export async function writeDeckFrom(ctx: AppContext, p: Principal, from: string, to: string, view: string | undefined): Promise<{ text: string; isError: boolean; view: string }> {
   const at = /^([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)$/.exec(to);
   if (!at) throw badRequest(`to: is a document, workspace/document; ${to} is not one`);
   const made = await makeDeck(ctx, p, from, at[1]!);
@@ -262,9 +267,10 @@ export async function writeDeckFrom(ctx: AppContext, p: Principal, from: string,
   const entry = { id, kind: 'deck', title: made.title, group: 'Decks', file, ...(Object.keys(made.data).length ? { data: made.data } : {}) };
   const has = head ? (loadStored(head.yaml).model?.views ?? []).some((v) => v.id === id) : false;
   const yaml = head ? applyEdits(head.yaml, [has ? { op: 'set', path: `views.${id}`, value: entry } : { op: 'add', path: 'views', value: entry }]) : stringify({ title: made.title, views: [entry] });
-  const results = await write(ctx, p, [{ address: to, text: yaml, ...(head ? { base: head.id } : {}) }, { address: `${to}/${file}`, text: made.markdown }], undefined, { message: `deck ${id} from ${from}`, surface: 'mcp' });
+  const files = made.files ? Object.fromEntries(Object.entries(made.files).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')])) : undefined;
+  const results = await write(ctx, p, [{ address: to, text: yaml, ...(head ? { base: head.id } : {}) }, { address: `${to}/${file}`, text: made.markdown }], files, { message: `deck ${id} from ${from}`, surface: 'mcp' });
   const answer = changeText(results);
   const slides = (made.markdown.match(/^## /gm) ?? []).length;
-  if (answer.isError) return { text: `${answer.text}\nThe deck as made (${slides} slides), to mend and write to ${to}/${file}:\n${made.markdown.slice(0, REFUSED_TEXT)}`, isError: true };
-  return { text: `${answer.text}\ndeck ${id}: ${slides} slides from ${from}${Object.keys(made.data).length ? `, its blocks bound to ${Object.keys(made.data).join(', ')}` : ''}. Look at it with vantage_render view ${id}.`, isError: false };
+  if (answer.isError) return { text: `${answer.text}\nThe deck as made (${slides} slides), to mend and write to ${to}/${file}:\n${made.markdown.slice(0, REFUSED_TEXT)}`, isError: true, view: id };
+  return { text: `${answer.text}\ndeck ${id}: ${slides} slides from ${from}${Object.keys(made.data).length ? `, its blocks bound to ${Object.keys(made.data).join(', ')}` : ''}. Look at it with vantage_render view ${id}.`, isError: false, view: id };
 }

@@ -137,6 +137,8 @@ export interface BundleView extends BundlePicture {
   readonly asDocument?: string;
   /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
   readonly roadmap?: { readonly of: string; readonly look: RoadmapLook; readonly toward?: string; readonly query?: string };
+  /** Goal trees: the cut and the year it draws, each the Goals place's own choice when absent; the goals come from the hub (VAN-5054). */
+  readonly goals?: { readonly cut?: string; readonly year?: number };
 }
 
 /** What the reader is looking at, for the hub panels: the view, the picture on the stage, and the selected box. */
