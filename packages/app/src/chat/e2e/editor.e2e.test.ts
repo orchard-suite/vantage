@@ -7,8 +7,8 @@
  * The cases that need no browser are in `../composer/prompt-editor.input.test.tsx`.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { chromium, type Browser, type Page } from 'playwright-core';
-import { findChrome } from '../../../../renderer/src/chrome.ts';
+import type { Browser, Page } from 'playwright-core';
+import { closeContexts, sharedBrowser } from './browser.ts';
 import { COMPOSER_DRAFT_STORAGE_KEY } from '../composer/draft-store.ts';
 import { LIST_OPEN_STORAGE_KEY } from '../keys/use-page-shell.ts';
 import { startChatHub, type ChatHub } from './hub.ts';
@@ -18,16 +18,14 @@ let hub: ChatHub;
 let browser: Browser;
 
 beforeAll(async () => {
-  const chrome = findChrome();
-  if (!chrome) throw new Error('the editor e2e needs Chromium: set CHROME_PATH');
   hub = await startChatHub();
-  browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
-});
+  browser = await sharedBrowser();
+}, LONG);
 
 afterAll(async () => {
-  await browser?.close();
+  await closeContexts(browser);
   await hub?.close();
-});
+}, LONG);
 
 /** A new chat whose box holds `value`, restored from storage. */
 async function boxWith(value: string): Promise<Page> {
