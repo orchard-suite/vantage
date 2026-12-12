@@ -67,14 +67,14 @@ describe('commits meet lines, and the hub finishes', () => {
     await push([commit('a', ['AUTH-1'], ['AUTH-1#1'])]);
     let list = await lines(t, p, 'AUTH-1');
     expect(list.map((c) => c.tick?.evidence)).toEqual([{ commit: `${REPO}@${sha('a').slice(0, 8)}` }, undefined, undefined]);
-    // A met line is progress; nobody holds the item, so it stays where it starts (VAN-3136).
-    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    // A met line is work that landed; nobody holds the item, so it rests, started (VAN-3136, VAN-3164).
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('resting');
 
     // A release carries both commits; the live line is still open, so the item is not finished.
     await push([commit('a', ['AUTH-1'], ['AUTH-1#1'], V1), commit('b', ['AUTH-1'], ['AUTH-1#2'], V1)]);
     list = await lines(t, p, 'AUTH-1');
     expect(list.map((c) => !!c.tick)).toEqual([true, true, false]);
-    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('resting');
 
     // The check meets the last line: the hub reports it done, and the release it already has ships it.
     await tick(t.ctx, p, 'AUTH-1', { criterion: 3, check: 'https://shop.example.com/health' }, 't1');
@@ -85,8 +85,9 @@ describe('commits meet lines, and the hub finishes', () => {
   test('every line met before the release waits for it, and the release finishes it', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: '## Done when\n\n- Prices answer from the cache.\n' }, 'r1');
+    // Every line met and waiting on its release is under way, held or not (VAN-3136).
     await push([commit('a', ['AUTH-1'], ['AUTH-1#1'])]);
-    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('building');
     await push([commit('a', ['AUTH-1'], ['AUTH-1#1'], V1)]);
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
   });
@@ -103,7 +104,7 @@ describe('commits meet lines, and the hub finishes', () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: 'The shop reads prices from a cache.' }, 'r1');
     await push([commit('a', ['AUTH-1'], [], V1)]);
-    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('resting');
   });
 
   test('agentic work whose lines are met and released passes its check by proof and ships (VAN-3135)', async () => {

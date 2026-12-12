@@ -3911,8 +3911,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   An item is under way only while someone is on it (VAN-3136): a person
   holds it, a run's claim is live, or its met lines wait on a release.
   Whoever starts or reopens an item holds it, or its run claims it. The
-  worker's start pass and the end of each claim move an item nobody is
-  on back to where its work starts. A workspace that mirrors a tracker
+  worker's start pass and the end of each claim move started work nobody
+  is on to rest (VAN-3164): it stays started, in progress, until it
+  ships, drops, or its owner sets it aside. A kind's `start_limit` caps
+  the started items of each stream, a top level outcome and its parts,
+  or work under no outcome (VAN-3165); a hold or claim past it is
+  refused with the stream and who holds what, and every board lists
+  what is in flight first, by stream. A workspace that mirrors a tracker
   is left alone: its tracker holds its items. While a run's claim holds, another agent run's
   writes to the item are refused. After an unfinished end the item is
   held two minutes for the same agent, and the next claim answers a

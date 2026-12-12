@@ -115,6 +115,13 @@ i.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(
 .rm-menu-list{position:absolute;right:0;bottom:30px;z-index:6;display:flex;flex-direction:column;gap:2px;box-sizing:border-box;width:max-content;min-width:200px;max-width:min(520px,calc(100vw - 32px));max-height:min(60vh,520px);padding:6px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel);box-shadow:var(--shadow2);font-size:var(--fs-xs)}
 .rm-menu-note{margin:2px 8px 4px;color:var(--muted)}
 .rm-layers .rm-menu-list label{display:flex;align-items:center;gap:6px;padding:3px 6px;white-space:nowrap;cursor:pointer}
+.rm-flight{display:flex;flex-direction:column;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.rm-flight h3{margin:0;font-size:var(--fs-m);font-weight:650}
+.rm-flight-stream{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rm-flight-name{min-width:140px;color:var(--muted);font-size:var(--fs-xs);font-weight:590}
+.rm-flight-item{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.rm-flight-item:hover{border-color:var(--line2)}
+.rm-flight-item>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rm-gaps-one{display:flex;align-items:baseline;gap:8px;padding:3px 8px;white-space:nowrap}
 .rm-gaps-one em{flex:none;color:var(--warn-ink);font-style:normal;font-weight:590}
 .rm-gaps-one>*:last-child{overflow:hidden;text-overflow:ellipsis;color:inherit}

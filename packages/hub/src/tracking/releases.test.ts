@@ -9,7 +9,8 @@ import { get } from './read.ts';
 import { hold, link, move, put } from './write.ts';
 
 const PLAN = `title: Platform roadmap
-kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
+# These tests hold several items at once; a stream's start limit is tested beside streams.ts.
+kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, start_limit: 0 }
 views: []
 `;
 const REPO = 'github.com/acme/shop';

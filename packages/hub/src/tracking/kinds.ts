@@ -44,6 +44,8 @@ export interface KindDef {
   readonly free?: true;
   /** An open item with no event for this many days is stale (VAN-3071). */
   readonly staleDays?: number;
+  /** Items one stream starts at a time (VAN-3165); absent or 0, no limit. */
+  readonly startLimit?: number;
   /** Each old state the lifecycle no longer draws, to the state its items take when the kind is saved (VAN-3071). */
   readonly restate?: Readonly<Record<string, string>>;
   /** Each old label the kind no longer has, to the label its items' value moves to, or `drop` (VAN-3085). */
@@ -183,6 +185,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
         ? base!.drawnIn
         : { view: base!.drawnIn.view, kind: k.base! };
   const staleDays = k.stale_days ?? base?.staleDays;
+  const startLimit = k.start_limit ?? base?.startLimit;
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
   // A kind may turn a step up from its base's level, never down (VAN-3135).
@@ -207,6 +210,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
     ...((own ? own.free : base?.free) ? { free: true as const } : {}),
     ...(staleDays !== undefined ? { staleDays } : {}),
+    ...(startLimit ? { startLimit } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
     ...(goals ? { goals } : {}),

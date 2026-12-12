@@ -430,6 +430,9 @@ function checkLifecycle(view: LifecycleView, path: string, bag: DiagnosticBag): 
     if (ids.has(s.id)) bag.error('duplicate-state', `state ${s.id} is declared twice`, { path: `${path}.states[${j}]` });
     ids.add(s.id);
   });
+  const rests = view.states.filter((s) => s.rest);
+  for (const s of rests.filter((x) => x.class !== 'in-progress')) bag.error('rest-state', `state ${s.id} rests, so it is in-progress: started work nobody is on now`, { path });
+  if (rests.length > 1) bag.error('rest-state', `${rests.map((s) => s.id).join(' and ')} both rest; a lifecycle draws one state for started work at rest`, { path });
   const pairs = new Set<string>();
   view.moves.forEach((m, j) => {
     for (const end of [m.from, m.to]) if (!ids.has(end)) bag.error('unknown-state', `move refers to unknown state ${end}`, { path: `${path}.moves[${j}]`, hint: `States: ${[...ids].join(', ')}` });

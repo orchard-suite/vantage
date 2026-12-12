@@ -50,16 +50,17 @@ describe('proof moves tell the people an item names', () => {
     expect(await told(ada)).toEqual([]);
   });
 
-  test('a commit on work nobody holds moves and tells nothing; work someone takes tells the owner, and work that stops goes back quietly (VAN-3136)', async () => {
+  test('a commit on work nobody holds rests it and tells nothing; work someone takes tells the owner, and work that stops rests quietly (VAN-3136, VAN-3164)', async () => {
     const { t, ada, bob, told } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'bob@example.com' }, 'r1');
     const linked = await linkCommits(t.ctx, ada.principal.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: 'a1b2c3d4e5f6', commits: [{ sha: 'a1b2c3d4e5f6', title: 'feat: cache', work: ['ADA-1'], at: '2026-11-20T10:00:00Z', files: [] }] }], '2026-11-20T10:05:00Z');
-    expect(linked.moved).toEqual([]);
+    expect(linked.moved).toEqual(['ADA-1']);
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('resting');
     expect(await told(bob)).toEqual([]);
     await hold(t.ctx, ada.principal, 'ADA-1', 'me', 'h1');
     expect((await told(bob)).map((n) => n.title)).toEqual(['ADA-1 moved to Building: Prices answer from a cache']);
     await release(t.ctx, ada.principal, 'ADA-1', 'me', 'x1');
-    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('planned');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-1')).item.state).toBe('resting');
     expect(await told(bob)).toHaveLength(1);
   });
 });

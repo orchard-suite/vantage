@@ -47,6 +47,7 @@ import { requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
+import { startWait } from './streams.ts';
 import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
 import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
@@ -509,10 +510,12 @@ export async function hold(ctx: AppContext, p: Principal, ref: string, person: s
   requireAuthor(f);
   const userId = await personOf(ctx, p, person);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const name = userId === p.userId ? 'you' : person!;
     if (s.holders.includes(userId)) return { events: [], line: `unchanged: ${name} already hold ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    const wait = s.holders.length ? undefined : await startWait(tx, ctx, f.kind.definition, s);
+    if (wait) throw new HttpError(409, wait);
     return { events: [{ id: s.id, data: { type: 'held', userId } }], line: `${s.key} is held by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }
