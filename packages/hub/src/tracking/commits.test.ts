@@ -4,6 +4,7 @@ import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
 import { hold, move, put, release } from './write.ts';
+import { reworkUnheld } from './worked.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -72,6 +73,21 @@ describe('a commit names its item, and the hub links it as proof', () => {
     expect(plan.state).toBe('resting');
     expect(plan.began).not.toBeNull();
     expect(plan.links.filter((l) => l.rel === 'proof')).toHaveLength(2);
+    await t.ctx.db.close();
+  });
+
+  test('a worker of a new release moves work an older rule left not started with a commit landed to rest, and leaves work set aside (VAN-3164)', async () => {
+    const { t, p, push } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Retire the old API' }, 'r2');
+    await push([commit('a', '2026-11-01T10:00:00Z', ['AUTH-1', 'AUTH-2'])]);
+    // AUTH-1 stands where an older release left landed work: planned.
+    await t.ctx.db.query("update item_rows set state = 'planned', class = 'not-started' where key = 'AUTH-1'");
+    await move(t.ctx, p, 'AUTH-2', { to: 'aside', note: 'Waits on the vendor.' }, 'a2');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    expect(await reworkUnheld(t.ctx)).toBe(1);
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('resting');
+    expect((await findItem(t.ctx, p, 'AUTH-2')).item.state).toBe('aside');
     await t.ctx.db.close();
   });
 

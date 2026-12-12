@@ -369,7 +369,7 @@ export function createWorker(ctx: AppContext): Worker {
         log.info('worker.shipped-kinds', { changed: await relayShipped(ctx.db, log) });
         log.info('worker.space-lists', { made: await backfillLists(ctx) });
         await judgeChecks(ctx);
-        // An item an older release left under way with nobody on it goes back now (VAN-3136).
+        // An item an older release left under way, or not started with work landed, with nobody on it, moves now (VAN-3136, VAN-3164).
         await reworkUnheld(ctx);
       })().catch((err: unknown) => log.warn('worker.release-pass.failed', { error: err as Error }));
       busy = loop();
