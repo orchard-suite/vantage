@@ -12,7 +12,8 @@ import { hold, move, put, release } from './write.ts';
 import { ask } from './questions.ts';
 
 const PLAN = `title: Platform roadmap
-kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
+# These tests hold several items at once; a stream's start limit is tested beside streams.ts.
+kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, start_limit: 0 }
 views: []
 `;
 const WORK = `title: Shop work
@@ -49,8 +50,8 @@ describe('an orphan', () => {
     for (const k of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await hold(t.ctx, p, k, 'me', `h-${k}`);
     await push([commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], V1), commit('b', '2026-11-01T11:00:00Z', ['AUTH-2'], V1), commit('c', '2026-11-02T13:00:00Z', ['AUTH-2']), commit('d', '2026-11-01T12:00:00Z', ['AUTH-3'], V1)]);
     for (const k of ['AUTH-1', 'AUTH-2']) await release(t.ctx, p, k, 'me', `x-${k}`);
-    // Work nobody is on went back to Planned, and stays started work (VAN-3136).
-    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    // Work nobody is on rests, and stays started work (VAN-3136, VAN-3164).
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('resting');
     expect(await orphan()).toEqual(['AUTH-1']);
 
     // Letting go of AUTH-3 now that it is released says how to report it.
@@ -113,11 +114,11 @@ describe("started work in its owner's agents' queue", () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: '## Done when\n\n- Prices answer from the cache.\n- (live) A price shows in a second.\n' }, 'r1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Orders retry a failed payment', owner: 'me', body: '## Done when\n\n- Payments retry.\n' }, 'r2');
-    // Started once, then let go: still started work, though it stands in Planned again (VAN-3136).
+    // Started once, then let go: it rests, still started work (VAN-3136, VAN-3164).
     await hold(t.ctx, p, 'AUTH-1', 'me', 'h1');
     await push([commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'])]);
     await release(t.ctx, p, 'AUTH-1', 'me', 'x1');
-    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('planned');
+    expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('resting');
     const row = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
     const agent = { ...p, agent: { id: row.id, label: 'vantage on laptop-1' } };
     const offered = await queue(t.ctx, agent);

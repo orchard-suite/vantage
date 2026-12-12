@@ -51,6 +51,8 @@ import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
 import { sizesOf, sizesText } from '../tracking/sizes.ts';
+import { inFlightLines } from '../tracking/streams.ts';
+import { restOf } from '../tracking/worked.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -236,6 +238,8 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         ]
       : []),
   ];
+  // Started work comes first, by stream, where the kind counts it (VAN-3164).
+  if (part === undefined && (def.startLimit || restOf(def))) lines.push('', ...(await inFlightLines(ctx.dbRead, ctx, p.orgId, [kind.id])));
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));
   if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${at}#<state>, or vantage_find with in: ${at}`);

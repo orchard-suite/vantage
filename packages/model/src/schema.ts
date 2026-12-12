@@ -426,6 +426,7 @@ export const LifecycleStateSchema = z
     evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
     optional: z.boolean().optional().describe('In a binding lifecycle: a kind built on it may leave this state out, joining each proof move into it to the proof moves out of it'),
     limit: z.number().int().min(1).max(10000).optional().describe('Work in flight this state holds (VAN-3043): past it, every board that shows it is marked, and the agent queue gives out no item whose next step would be into it. A person\'s move still lands'),
+    rest: z.boolean().optional().describe('Started work nobody is on now (VAN-3164): an in-progress state the hub\'s `work stops` move lands in, so the item reads as started and at rest, never as not started. Proof moves it on once someone is on it again. At most one state rests'),
     description: z.string().optional(),
   })
   .strict();
@@ -496,6 +497,7 @@ export const KindSchema = z
     goals: GoalsSchema.optional().describe('For a kind built on goal (VAN-3108, VAN-3161): its review categories, whether personal goals may roll up into its goals, and its checkpoints'),
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     sprout: KindSproutSchema.optional(),
+    start_limit: z.number().int().min(0).max(50).optional().describe('Items one stream starts at a time (VAN-3165): a stream is a top level outcome and its parts, and work under no outcome is one stream. A start past it waits and says why. 0 turns it off. Taken from the base unless named here'),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),
     restate: z
       .record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.string().regex(/^[a-z][a-z0-9-]*$/))

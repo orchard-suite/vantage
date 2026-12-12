@@ -27,6 +27,7 @@ import { resumeCard } from './resume.ts';
 import { sameSession, wakeHolds } from './wake.ts';
 import { budgetStop } from './budget.ts';
 import { beatClaims } from './store.ts';
+import { startWait } from './streams.ts';
 
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -71,6 +72,9 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
       const moved = movedLines(staleCard(await movedUnder({ ...ctx, db: tx }, s, new Set((await accessibleWorkspaces(tx, p)).map((x) => x.id)))), s.key);
       throw new HttpError(409, `${s.key} is stale: what it was approved against moved since. ${moved.join('; ')}. Its owner says it still holds or sends it back to be shaped; vantage_queue offers it again then`);
     }
+    // A stream starts one item at a time (VAN-3165): a start past its limit waits and says why.
+    const wait = s.claim && claimedBy(s.claim, p) ? undefined : await startWait(tx, ctx, f.kind.definition, s);
+    if (wait) throw new HttpError(409, wait);
     const run = runOf(p);
     // A wait an agent run made is resumed by that run's session (ORC-1021): another agent run waits until the wake's hold ends.
     const waited = s.resume?.woke ? s.resume : s.waiter;

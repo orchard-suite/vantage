@@ -125,6 +125,14 @@ export interface RoadmapData {
   readonly waiting?: readonly string[];
   /** Every open milestone the items work toward, soonest first (VAN-3053); the first is `milestone`. */
   readonly milestones?: readonly RoadmapMilestone[];
+  /** What is in flight, by stream (VAN-3164, VAN-3165): each stream's outcome, none for work under no outcome, and its started items with who holds each. Absent where no kind drawn counts started work. */
+  readonly inFlight?: readonly FlightStream[];
+}
+
+/** One stream's started items: under way, or at rest with nobody on them. */
+export interface FlightStream {
+  readonly stream?: { readonly key: string; readonly title: string; readonly url?: string };
+  readonly items: readonly { readonly key: string; readonly title: string; readonly stateText: string; readonly url?: string; readonly holder?: string }[];
 }
 
 /** The reader's choices: the look, and for a path the outcome it follows. */

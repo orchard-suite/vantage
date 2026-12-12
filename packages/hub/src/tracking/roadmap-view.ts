@@ -30,6 +30,8 @@ import { factWhere } from './facts.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { maySteer } from '../steering/text.ts';
+import { inFlight } from './streams.ts';
+import { restOf } from './worked.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
 export const ROADMAP_MAX = 400;
@@ -201,6 +203,11 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   });
   const milestones = await milestonesOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
   const milestone = milestones[0];
+  // Started work comes first, by stream, where a kind drawn counts it (VAN-3164).
+  const counting = kinds.filter((k) => k.definition.startLimit || restOf(k.definition));
+  const flying = counting.length ? await inFlight(ctx.dbRead, p.orgId, counting.map((k) => k.id)) : undefined;
+  const link = (x: { workspace: string; key: string }): string => itemUrl(x.workspace, x.key);
+  const inFlightData = flying?.map((g) => ({ ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}), items: g.items.map((x) => ({ key: x.key, title: x.title, stateText: stateTextOf(defs.get(x.kindId) ?? counting[0]!.definition, x.state), url: link(x), ...(x.holder ? { holder: x.holder } : {}) })) }));
   return {
     kind: title,
     author: lineup ? await maySteer(ctx, p, lineup) : kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
@@ -211,6 +218,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     today,
     ...(milestone ? { milestone } : {}),
     ...(milestones.length > 1 ? { milestones } : {}),
+    ...(inFlightData ? { inFlight: inFlightData } : {}),
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
 }

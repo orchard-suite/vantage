@@ -188,7 +188,8 @@ export function provenPath(def: KindDef, from: string, want: ItemState['class'],
       for (const m of proofMoves.filter((x) => x.from === path[path.length - 1])) {
         if (seen.has(m.to)) continue;
         const p = [...path, m.to];
-        if (classOf(def, m.to) === want) return p.slice(1);
+        // Rest is reached only by its own rule (VAN-3164), never as the way to a class.
+        if (classOf(def, m.to) === want && m.to !== restOf(def)) return p.slice(1);
         seen.add(m.to);
         next.push(p);
       }
@@ -343,8 +344,37 @@ export function nothingToShip(def: KindDef, s: ItemState, proof: Pick<Proof, 'co
 /** Whether a met Done when may finish an item: it is open, under way or not, and someone ticked a line of it. */
 const mayFinish = (s: Pick<ItemState, 'class' | 'ticks'>): boolean => (s.class === 'in-progress' || s.class === 'not-started') && s.ticks.length > 0;
 
-/** Whether a state of a kind draws a `work stops` move out, back to where its work starts (VAN-3136). */
-export const stopsIn = (def: KindDef, state: string): boolean => classOf(def, state) === 'in-progress' && def.moves.some((m) => m.from === state && (m.who ?? []).includes('proof') && classOf(def, m.to) === 'not-started');
+/** The state a kind's started work rests in when nobody is on it (VAN-3164); none for a kind whose work goes back to where it starts. */
+export const restOf = (def: Pick<KindDef, 'states'>): string | undefined => def.states.find((x) => x.rest)?.id;
+
+/** The proof move a kind draws from one state straight to another, if any. */
+const proofMove = (def: KindDef, from: string, to: string | undefined): boolean => !!to && def.moves.some((m) => m.from === from && m.to === to && (m.who ?? []).includes('proof'));
+
+/** Whether a state of a kind draws a `work stops` move out: back to where its work starts (VAN-3136), or to rest (VAN-3164). */
+export const stopsIn = (def: KindDef, state: string): boolean => classOf(def, state) === 'in-progress' && state !== restOf(def) && def.moves.some((m) => m.from === state && (m.who ?? []).includes('proof') && (classOf(def, m.to) === 'not-started' || m.to === restOf(def)));
+
+/** Whether proof says work landed: a commit, a part or a named item done, a box seen, or a pipeline verified. */
+const progressed = (p: Proof): boolean => p.commits.length > 0 || p.verified.length > 0 || p.items.some((i) => i.class === 'done') || p.boxes.some((b) => b.seen === true);
+
+/**
+ * Where a kind with a rest state takes started work (VAN-3164): an item
+ * under way that nobody is on rests; one at rest that someone is on again
+ * resumes; one never started whose work landed, or that began and went
+ * back under an older rule, rests. Undefined when the rest rule says
+ * nothing and the class rule decides.
+ */
+function restStep(def: KindDef, s: ItemState, want: ItemState['class'], proof: Proof): string[] | undefined {
+  const rest = restOf(def);
+  if (!rest) return undefined;
+  if (s.state === rest) {
+    if (want === 'not-started') return [];
+    if (want !== 'in-progress') return undefined;
+    const resume = def.moves.find((m) => m.from === rest && (m.who ?? []).includes('proof') && classOf(def, m.to) === 'in-progress');
+    return resume ? [resume.to] : [];
+  }
+  if (want !== 'not-started' || !proofMove(def, s.state, rest)) return undefined;
+  return s.class === 'in-progress' || s.began !== null || progressed(proof) ? [rest] : undefined;
+}
 
 /** Whether an item stands where its kind draws a `work stops` move out. */
 const mayStop = (def: KindDef, s: Pick<ItemState, 'class' | 'state'>): boolean => s.class === 'in-progress' && stopsIn(def, s.state);
@@ -364,7 +394,8 @@ function metFinish(def: KindDef, s: ItemState, proof: Proof, met: boolean, check
 /** For a kind proof never moves on: back to where its work starts once nobody is on it, by the `work stops` move it draws (VAN-3136). */
 function stopSteps(def: KindDef, s: ItemState, held: boolean, proof: Proof): Step[] {
   if (held || !mayStop(def, s) || waitsOnProof(def, s.state)) return [];
-  return provenPath(def, s.state, 'not-started').map((to) => ({ to, at: proof.at ?? '' }));
+  const to = proofMove(def, s.state, restOf(def)) ? [restOf(def)!] : provenPath(def, s.state, 'not-started');
+  return to.map((x) => ({ to: x, at: proof.at ?? '' }));
 }
 
 /**
@@ -422,7 +453,7 @@ async function proofSteps(tx: Db, orgId: string, def: KindDef, s: ItemState, pro
   if (!want) return [];
   // Done by a person's move: proof only certifies it, moving it on to a done state; it never undoes their word.
   if (doneByPerson(def, s)) return want === 'done' ? provenPath(def, s.state, want, true).map((to) => ({ to, at: proof.at ?? '' })) : [];
-  return provenPath(def, s.state, want).map((to) => ({ to, at: proof.at ?? '' }));
+  return (restStep(def, s, want, proof) ?? provenPath(def, s.state, want)).map((to) => ({ to, at: proof.at ?? '' }));
 }
 
 /** Whether an item is done because a person or an agent moved it there, not proof (VAN-3079): the move it came in by is not a proof move. */

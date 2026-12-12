@@ -1,6 +1,6 @@
 vantage: 1
 title: Roadmap item
-description: The kind of planned outcome the hub ships. Its state is worked out from its proof, never typed, except that a person or an agent may report it done, which makes it done on their word until its proof certifies it (VAN-3079). A workspace builds on it with a kind block of its own (prefix, name, base roadmap-item).
+description: The kind of planned outcome the hub ships. Its state is worked out from its proof, never typed, and started work nobody is on rests and still reads as started (VAN-3164), except that a person or an agent may report it done, which makes it done on their word until its proof certifies it (VAN-3079). A workspace builds on it with a kind block of its own (prefix, name, base roadmap-item).
 kind:
   prefix: ROAD
   name: Roadmap item
@@ -11,6 +11,7 @@ kind:
     - { name: start, type: date, title: Starts }
     - { name: end, type: date, title: Ends }
   lifecycle: lifecycle
+  start_limit: 1
 views:
   - id: lifecycle
     kind: lifecycle
@@ -19,18 +20,30 @@ views:
     direction: down
     states:
       - { id: planned, text: Planned, class: not-started }
-      - { id: building, text: Building, class: in-progress, description: 'Someone is on it now: a person holds it, a run claims it, or a part of it is under way (VAN-3136). When nobody is, it goes back to Planned and keeps its progress' }
+      - { id: building, text: Building, class: in-progress, description: 'Someone is on it now: a person holds it, a run claims it, or a part of it is under way (VAN-3136). When nobody is, it rests' }
+      - { id: resting, text: 'Started, at rest', class: in-progress, rest: true, description: 'Started, and nobody is on it now (VAN-3164): it keeps its progress and still counts in its stream until it ships, drops, or its owner sets it aside' }
+      - { id: aside, text: Set aside, class: not-started, description: 'Started once, and its owner set it aside: it keeps its progress and no longer counts in its stream' }
       - { id: reported, text: Reported done, class: done, description: 'Done on the word of the person or agent who reported it (attested, VAN-3079). Proof it names certifies it: once every piece is done, it moves to Shipped' }
       - { id: shipped, text: Shipped, class: done, description: Every piece of its proof says done }
       - { id: dropped, text: Dropped, class: parked }
     moves:
       - { from: planned, to: building, label: work starts, who: [proof] }
+      - { from: planned, to: resting, label: work landed, who: [proof] }
       - { from: building, to: shipped, label: proof lands, who: [proof] }
-      - { from: building, to: planned, label: work stops, who: [proof] }
+      - { from: building, to: resting, label: work stops, who: [proof] }
+      - { from: resting, to: building, label: work resumes, who: [proof] }
+      - { from: resting, to: shipped, label: proof lands, who: [proof] }
+      - { from: resting, to: aside, label: set aside, who: [author], needs: [note] }
+      - { from: aside, to: building, label: work starts, who: [proof] }
+      - { from: aside, to: shipped, label: proof lands, who: [proof] }
       - { from: planned, to: reported, label: report done, who: [author], needs: [note] }
       - { from: building, to: reported, label: report done, who: [author], needs: [note] }
+      - { from: resting, to: reported, label: report done, who: [author], needs: [note] }
+      - { from: aside, to: reported, label: report done, who: [author], needs: [note] }
       - { from: reported, to: shipped, label: proof lands, who: [proof] }
       - { from: shipped, to: building, label: reopen, who: [author], people: true, needs: [note] }
       - { from: planned, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: building, to: dropped, label: drop, who: [author], needs: [note] }
+      - { from: resting, to: dropped, label: drop, who: [author], needs: [note] }
+      - { from: aside, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: dropped, to: planned, label: restore, who: [author], needs: [note] }

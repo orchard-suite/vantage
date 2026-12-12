@@ -45,13 +45,13 @@ describe('a commit names its item, and the hub links it as proof', () => {
     expect(item.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:gitlab.example.com/acme/platform/shop@${sha('c')}@2026-11-03T10:00:00Z`]);
   });
 
-  test('a Work trailer links the commit once, with its repository, hash, and time, as progress that starts nothing (VAN-3136)', async () => {
+  test('a Work trailer links the commit once, with its repository, hash, and time, as work that landed: the item rests, started and under way for nobody (VAN-3136, VAN-3164)', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
     const first = commit('a', '2026-11-01T10:00:00Z', ['AUTH-1']);
     await push([first]);
     let plan = (await findItem(t.ctx, p, 'AUTH-1')).item;
-    expect(plan.state).toBe('planned');
+    expect(plan.state).toBe('resting');
     expect(plan.links.filter((l) => l.rel === 'proof').map((l) => l.target)).toEqual([`commit:gitlab.example.com/acme/platform/shop@${sha('a')}@2026-11-01T10:00:00Z`]);
     const [card] = await get(t.ctx, p, ['AUTH-1']);
     if (!card || !('card' in card)) throw new Error('no card');
@@ -64,12 +64,12 @@ describe('a commit names its item, and the hub links it as proof', () => {
     const linked = await t.ctx.db.query<{ actor_kind: string }>("select e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'linked'");
     expect(linked.map((e) => e.actor_kind)).toEqual(['system', 'system']);
 
-    // Someone on it puts it under way; when they let go it goes back to where it starts, keeping its commits.
+    // Someone on it puts it under way; when they let go it rests, keeping its commits.
     await hold(t.ctx, p, 'AUTH-1', 'me', 'h1');
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('building');
     await release(t.ctx, p, 'AUTH-1', 'me', 'x1');
     plan = (await findItem(t.ctx, p, 'AUTH-1')).item;
-    expect(plan.state).toBe('planned');
+    expect(plan.state).toBe('resting');
     expect(plan.began).not.toBeNull();
     expect(plan.links.filter((l) => l.rel === 'proof')).toHaveLength(2);
     await t.ctx.db.close();

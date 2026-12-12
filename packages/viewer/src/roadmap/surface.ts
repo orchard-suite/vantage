@@ -13,6 +13,7 @@ import { isOpen, type RoadmapData, type RoadmapItem } from '@vantage/layout/core
 import { h } from '../dom.ts';
 import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
+import { renderFlight } from './flight.ts';
 import { renderPath } from './path.ts';
 import { fillSheet, type SheetMoves } from './sheet.ts';
 import type { Place, RoadmapSource } from './source.ts';
@@ -127,7 +128,8 @@ export class RoadmapSurface {
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.opts.look === 'timeline' ? { back: () => this.follow(undefined) } : {}) });
     // An opened place keeps its way back to every place above its outcomes.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
-    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), content);
+    // What is in flight comes first, in every look (VAN-3164).
+    this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), ...(data.inFlight ? [renderFlight(data.inFlight, item)] : []), content);
     if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.item(this.openKey);
   }

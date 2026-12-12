@@ -2750,7 +2750,8 @@ views: []
   in the file; it is the record of what moved.
 - A save that changes a kind's moves works its open items out again
   under the moves it draws now, once the save commits: a kind that
-  gains `work stops` sends an item nobody is on back at once (VAN-3136).
+  gains `work stops` sends an item nobody is on to rest at once
+  (VAN-3164).
 - A save that takes a label off a kind, by itself or by moving onto
   another base, names where its items' values go: `kind.relabel: {
   horizon: drop, promised: due }`. Each label the kind no longer has goes
@@ -2848,6 +2849,10 @@ views:
 
 - Every state is one of four classes: `not-started`, `in-progress`,
   `done`, `parked`. A list or a report reads any kind by them.
+- `rest: true` marks the one `in-progress` state where started work
+  nobody is on waits (VAN-3164); a proof move into it fires when the
+  item's holder lets go. `start_limit: 1` on a kind caps how many items
+  each stream starts at a time (VAN-3165).
 - `limit: 3` on a state caps the work in flight there (VAN-3043). Past
   it, every board that shows the state marks it, counting every item of
   the kind whatever a board narrows to; a person's move still lands. The
@@ -6892,12 +6897,28 @@ document.
   `proof` link. Shipped when every piece is done and every proof box is
   seen by a connector. Building means someone is on it (VAN-3136): a
   person holds it, a run's claim on it is live, or every line of its Done
-  when is met and waits on its release. Landed work is progress, never a
-  start. Whoever moves an item into building holds it while they work it,
-  or, for an agent, its run claims it. When nobody is on it any more, the
-  hub moves it back to where its work starts (its `work stops` move) and
-  tells nobody: the run's end already told the owner. A part stands
-  started as long as it began, so its parent reads it as under way. A box is proof
+  when is met and waits on its release. Whoever moves an item into
+  building holds it while they work it, or, for an agent, its run claims
+  it. Started work nobody is on rests (VAN-3164): when nobody is on it
+  any more, or a commit lands for an item nobody started, the hub moves
+  it to `resting` ("Started, at rest", class `in-progress`, its `work
+  stops` or `work landed` move) and tells nobody. It keeps its progress
+  and reads as started; the next holder or claim moves it back to
+  building. Only its owner takes it out of a stream without finishing
+  it: `set aside`, with a note, moves it to `aside` (class
+  `not-started`). A part stands started as long as it began, so its
+  parent reads it as under way.
+- A stream is a top level outcome and every part under it; work under
+  no outcome is one stream of its own, per kind (VAN-3165). A stream
+  starts at most its kind's `start_limit` items at a time (1 on the
+  roadmap item; `start_limit: 0` turns it off). A started item is one
+  building or resting with no open part; an item at rest counts until it
+  ships, drops, or is set aside. A hold or a claim that would start one
+  more is refused with 409, naming the stream, each started item, and
+  who holds it or that nobody does: finish one, or have its owner set it
+  aside. A claim on an outcome with open parts, or a commit, is never
+  refused. The kind's outline and its roadmap list what is in flight
+  first, by stream, each item with who holds it or that nobody does. A box is proof
   only when it is bound to something a connector reads. Proof moves an
   item forward, never back (VAN-3130): a commit that names a shipped item
   links as follow-up proof, its release links too, and the item stays
