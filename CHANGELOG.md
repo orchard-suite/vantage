@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.9.0](https://github.com/orchard-suite/vantage/compare/v6.8.2...v6.9.0) (2026-12-12)
+
+### Features
+
+* **vantage:** the engine draws a goal tree ([d04f310](https://github.com/orchard-suite/vantage/commit/d04f31046f4e0e24c3b9b2b2781cc5d08c1d340d))
+
+### Bug Fixes
+
+* **vantage:** chat e2e files share one browser ([bab13df](https://github.com/orchard-suite/vantage/commit/bab13df05bb0ae209b2c7a4483754169d549cee6))
+
 ## [6.8.2](https://github.com/orchard-suite/vantage/compare/v6.8.1...v6.8.2) (2026-12-12)
 
 ### Bug Fixes
