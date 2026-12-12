@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.14.3](https://github.com/orchard-suite/vantage/compare/v6.14.2...v6.14.3) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** take a call as the one it meant ([80fa528](https://github.com/orchard-suite/vantage/commit/80fa52868e0f98e4995aa0e09ba9c7c7b0903186))
+* **vantage:** refuse fewer agent writes and reads ([765adce](https://github.com/orchard-suite/vantage/commit/765adce9cba40976a576c8cd0f710d1981336443))
+
 ## [6.14.2](https://github.com/orchard-suite/vantage/compare/v6.14.1...v6.14.2) (2026-12-12)
 
 ### Bug Fixes
