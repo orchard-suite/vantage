@@ -37,7 +37,7 @@ async function world() {
   await beat(t.ctx, session, undefined, SEAT);
   let n = 0;
   /** A roadmap item, under an outcome when one is named. */
-  const plan = async (title: string, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', ...(parent ? { parent } : {}) }, `p${++n}`)).key;
+  const plan = async (title: string, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', place: 'last', ...(parent ? { parent } : {}) }, `p${++n}`)).key;
   /** An item started, then let go: it rests. */
   const rest = async (key: string): Promise<void> => {
     await hold(t.ctx, p, key, 'me', `h-${key}`);

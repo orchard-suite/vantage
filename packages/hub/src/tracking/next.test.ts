@@ -1,0 +1,175 @@
+/** The one order (VAN-3164, VAN-3165, VAN-5055): every reader that names a next item names the same one, for a stream and for a program. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { replaceScopes } from '../scopes/repo.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from './access.ts';
+import { itemTransaction } from './feed.ts';
+import { listsFor } from './projects.ts';
+import { beat } from './liveness.ts';
+import { hold, link, put, release } from './write.ts';
+import { append, HUB, stateById } from './store.ts';
+import { orderPass } from './order-check.ts';
+import { programNext } from './next.ts';
+import { queue } from './queue.ts';
+import { kindOutline } from '../text/items.ts';
+import { roadmapOf } from './roadmap-view.ts';
+import { programPartText } from '../program/thing.ts';
+import { deskParts } from '../desk/read.ts';
+import type { EventData } from './state.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const PLAN = `title: Shop roadmap
+kind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item, parts: [PLAN] }
+views: []
+`;
+const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
+
+async function world() {
+  const t = await testApp();
+  opened.push(t);
+  const ada = await t.bearer('ada');
+  const p = ada.principal;
+  const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[];
+  const ws = spaces.find((w) => w.kind !== 'personal') ?? spaces[0]!;
+  const own = spaces.find((w) => w.kind === 'personal')!;
+  await listsFor(t.ctx, own.id);
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
+  await replaceScopes(t.ctx.db, p.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
+  const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+  const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
+  await beat(t.ctx, session, undefined, SEAT);
+  let n = 0;
+  /** A roadmap item in the program, last in its place, under an outcome when one is named. */
+  const plan = async (title: string, opts: { parent?: string; horizon?: string } = {}): Promise<string> =>
+    (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', ...(opts.parent ? { parent: opts.parent } : {}), ...(opts.horizon ? { labels: { horizon: opts.horizon } } : {}) }, `p${++n}`)).key;
+  const item = async (key: string) => (await findItem(t.ctx, p, key)).item;
+  /** Started, then let go: it rests, and its stream runs. */
+  const rest = async (key: string): Promise<void> => {
+    await hold(t.ctx, p, key, 'me', `h-${key}`);
+    await release(t.ctx, p, key, 'me', `x-${key}`);
+  };
+  const happen = async (key: string, data: EventData) => {
+    const id = (await item(key)).id;
+    await itemTransaction(t.ctx.db, async (tx) => {
+      await append(tx, { orgId: p.orgId, itemId: id, before: await stateById(tx, id, true), data, actor: HUB, key: undefined, answer: 'test', named: () => [] });
+    });
+  };
+  const kindId = async (): Promise<string> => (await t.ctx.db.query<{ id: string }>("select id from item_kinds where address like '%shop-roadmap'"))[0]!.id;
+  /** The program's answer, as `<stream key or none>:<next key or none>`. */
+  const answer = async (): Promise<string[]> => (await programNext(t.ctx.db, p.orgId, [await kindId()])).map((s) => `${s.top?.key ?? 'none'}:${s.next?.key ?? 'none'}`);
+  const order = async (goals: readonly string[]): Promise<string> => {
+    const { key } = await put(t.ctx, session, { kind: `${own.slug}/orders`, title: 'Ship the shop roadmap' }, `o-${goals.join('-')}`);
+    for (const g of goals) await link(t.ctx, session, key, { rel: 'waits-on', target: g }, `l-${key}-${g}`);
+    return key;
+  };
+  return { t, p, session, plan, item, rest, happen, answer, order, pass: () => orderPass(t.ctx, p.orgId) };
+}
+
+describe('the one order', () => {
+  test('outcomes go horizon first, then place; parts go by place; an item with open parts is never next, its first open part is', async () => {
+    const w = await world();
+    const later = await w.plan('Retire the old API', { horizon: 'later' });
+    await w.plan('Remove the old routes', { parent: later });
+    const now = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const cache = await w.plan('Cache the price list', { parent: now });
+    const read = await w.plan('Read prices through the cache', { parent: now });
+    // Nothing runs, so the program names the first stream that may start: the outcome in now, at its first part.
+    expect(await w.answer()).toEqual([`${now}:${cache}`]);
+    // Place orders the parts: the second part moved first is next.
+    await put(w.t.ctx, w.p, { item: read, place: 'first' }, 'move-read');
+    expect(await w.answer()).toEqual([`${now}:${read}`]);
+  });
+
+  test('an item held, blocked, or past its stream\'s limit is skipped, and the answer says why', async () => {
+    const w = await world();
+    const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const held = await w.plan('Cache the price list', { parent: outcome });
+    const blocked = await w.plan('Read prices through the cache', { parent: outcome });
+    const waiting = await w.plan('Show prices on the board', { parent: outcome });
+    const other = await w.plan('Agree the cache size');
+    await link(w.t.ctx, w.p, blocked, { rel: 'waits-on', target: other }, 'w1');
+    await hold(w.t.ctx, w.p, held, 'me', 'h1');
+    const [s] = await programNext(w.t.ctx.db, w.p.orgId, [(await w.item(outcome)).kindId]);
+    expect(s?.next).toBeUndefined();
+    expect(s?.skipped.map((x) => [x.key, x.why])).toEqual([
+      [held, expect.stringMatching(/^held by /)],
+      [blocked, `waits on ${other}`],
+      [waiting, `its stream starts 1 item at a time, and ${held} is started`],
+    ]);
+  });
+
+  test('two running streams: the board, the queue, the program read, the Desk, and an order all name the same next item of each', async () => {
+    const w = await world();
+    const cache = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const list = await w.plan('Cache the price list', { parent: cache });
+    const read = await w.plan('Read prices through the cache', { parent: cache });
+    const ship = await w.plan('Orders ship the same day', { horizon: 'now' });
+    const pick = await w.plan('Pick orders by aisle', { parent: ship });
+    const labels = await w.plan('Print the labels', { parent: ship });
+    await w.plan('Retire the old API', { horizon: 'later' });
+    await w.rest(list);
+    await w.rest(pick);
+    const expected = [`${cache}:${list}`, `${ship}:${pick}`];
+    expect(await w.answer()).toEqual(expected);
+    // An order of every part, linked out of order, starts the first in the one order.
+    const o = await w.order([labels, read, pick, list]);
+    await w.pass();
+    const told = (await w.t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [o])).map((r) => r.news);
+    expect(told.at(-1)).toContain(`${list} (Cache the price list) is next`);
+    for (const k of [read, pick, labels]) await put(w.t.ctx, w.p, { item: k, delegate: true }, `d-${k}`);
+    // The board, as an agent and as a person reads it.
+    const board = await kindOutline(w.t.ctx, w.p, 'PLAN', undefined);
+    const nextAt = board.indexOf('next, by running stream');
+    expect(board.indexOf(`[${list} (Cache the price list)]`, nextAt)).toBeGreaterThan(nextAt);
+    expect(board.indexOf(`[${pick} (Pick orders by aisle)]`, nextAt)).toBeGreaterThan(nextAt);
+    expect((await roadmapOf(w.t.ctx, w.p, 'PLAN')).next?.map((s) => `${s.stream?.key}:${s.item?.key}`)).toEqual(expected);
+    // The queue: each stream's next item, in the one order; the rest wait on their stream.
+    const q = await queue(w.t.ctx, w.session, { kinds: ['PLAN'] });
+    expect(q.cards.map((c) => c.key).slice(0, 2)).toEqual([list, pick]);
+    expect(q.cards.map((c) => c.key)).not.toContain(read);
+    expect(q.cards.map((c) => c.key)).not.toContain(labels);
+    // The program read the chief of staff and the roadmap skill read.
+    const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
+    expect(program).toContain(`Prices answer from a cache: [${list}]`);
+    expect(program).toContain(`Orders ship the same day: [${pick}]`);
+    // The Desk's free to start.
+    const desk = (await deskParts(w.t.ctx, w.p)).parts.freed.map((r) => r.key);
+    expect(desk).toEqual(expect.arrayContaining([list, pick]));
+    expect(desk).not.toContain(read);
+    expect(desk).not.toContain(labels);
+  });
+
+  test('the queue gives a program\'s items in its order, not oldest first', async () => {
+    const w = await world();
+    const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const old = await w.plan('Cache the price list', { parent: outcome });
+    const newer = await w.plan('Read prices through the cache', { parent: outcome });
+    await put(w.t.ctx, w.p, { item: newer, place: 'first' }, 'move-newer');
+    await put(w.t.ctx, w.p, { item: old, title: 'Cache the whole price list' }, 'touch-old');
+    for (const k of [old, newer]) await put(w.t.ctx, w.p, { item: k, delegate: true }, `d-${k}`);
+    const q = await queue(w.t.ctx, w.session, { kinds: ['PLAN'] });
+    expect(q.cards.map((c) => c.key)).toEqual([newer, old]);
+  });
+
+  test('a move on the roadmap steers an order: B moved ahead of A starts first once the goal at work ships (VAN-5055)', async () => {
+    const w = await world();
+    const work = await w.plan('Cache the price list');
+    const a = await w.plan('Read prices through the cache');
+    const b = await w.plan('Show prices on the board');
+    const o = await w.order([work, a, b]);
+    await w.pass();
+    await hold(w.t.ctx, w.p, work, 'me', 'h-work');
+    await put(w.t.ctx, w.p, { item: b, place: 'first' }, 'move-b');
+    await w.happen(work, { type: 'moved', from: 'building', to: 'shipped', class: 'done' });
+    await w.pass();
+    const told = (await w.t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [o])).map((r) => r.news);
+    expect(told.at(-1)).toContain(`${b} (Show prices on the board) is next`);
+    expect(told.at(-1)).not.toContain(`${a} (Read prices through the cache) is next`);
+  });
+});

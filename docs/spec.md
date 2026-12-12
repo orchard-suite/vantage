@@ -3941,7 +3941,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the started items of each stream, a top level outcome and its parts,
   or work under no outcome (VAN-3165); a hold or claim past it is
   refused with the stream and who holds what, and every board lists
-  what is in flight first, by stream. A workspace that mirrors a tracker
+  what is in flight first, by stream. One function answers what is next
+  (`tracking/next.ts`): outcomes by horizon then place, parts by place,
+  an item with open parts never next, and an item held, blocked, asked,
+  or past its stream's limit skipped with why; for a program, the next
+  item of each running stream. The board, the queue, the program read
+  (`#next`), the Desk's free to start, and an order's check all call it.
+  A workspace that mirrors a tracker
   is left alone: its tracker holds its items. While a run's claim holds, another agent run's
   writes to the item are refused. After an unfinished end the item is
   held two minutes for the same agent, and the next claim answers a

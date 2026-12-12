@@ -19,6 +19,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { waitingGates } from './gates.ts';
 import { questionFor } from '../tracking/questions.ts';
 import type { ItemState } from '../tracking/state.ts';
+import { placesIn, programNext, streamKinds } from '../tracking/next.ts';
 
 /** How long a mention stays on the Desk unanswered. */
 export const MENTION_DAYS = 7;
@@ -75,6 +76,22 @@ export async function questionsOf(ctx: AppContext, p: Pick<Principal, 'orgId' | 
   return out;
 }
 
+/**
+ * What is free for the reader to start: items of theirs whose waits all
+ * closed, except that an item in a stream is free only when it is that
+ * stream's next item in the one order (VAN-3164, VAN-3165); every next
+ * item of theirs is.
+ */
+async function toStart(ctx: AppContext, p: Principal): Promise<Row[]> {
+  const kinds = await streamKinds(ctx.dbRead, p.orgId);
+  const [freed, places, streams] = await Promise.all([find(ctx, p, { owner: 'me', fact: 'freed', limit: CHECK_PAGE }), placesIn(ctx.dbRead, p.orgId, kinds), programNext(ctx.dbRead, p.orgId, kinds)]);
+  const inStreams = new Set([...places.values()].map((x) => x.key));
+  const next = streams.flatMap((s) => (s.next ? [s.next.key] : []));
+  const mineNext = next.length ? (await find(ctx, p, { owner: 'me', keys: next, limit: next.length })).rows : [];
+  const out = [...mineNext, ...freed.rows.filter((r) => !inStreams.has(r.key))];
+  return out.filter((r, i) => out.findIndex((x) => x.key === r.key) === i).slice(0, CHECK_PAGE);
+}
+
 /** What the Desk's queue is folded from, beside the reader's own work and the names of their spaces. */
 export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;
 
@@ -86,13 +103,13 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
     unansweredMentions(ctx, p),
     find(ctx, p, { owner: 'me', fact: 'orphan', limit: CHECK_PAGE }),
     find(ctx, p, { owner: 'me', fact: 'unproven', limit: CHECK_PAGE }),
-    find(ctx, p, { owner: 'me', fact: 'freed', limit: CHECK_PAGE }),
+    toStart(ctx, p),
     waitingGates(ctx, p),
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
-  const keys = [...new Set([...m.waiting.rows, ...orphan.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
+  const keys = [...new Set([...m.waiting.rows, ...orphan.rows, ...unproven.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
   const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking)]);
-  return { parts: { proposals, insights, tasks, mentions, orphan: orphan.rows, unproven: unproven.rows, freed: freed.rows, weights, questions, gates }, mine: m };
+  return { parts: { proposals, insights, tasks, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */

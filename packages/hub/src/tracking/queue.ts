@@ -22,6 +22,7 @@ import { inService } from '../in-service.ts';
 import { steered } from '../steering/queue.ts';
 import { anySteering } from '../steering/rules.ts';
 import { budgetStop } from './budget.ts';
+import { inOneOrder, placesIn, streamKinds } from './next.ts';
 
 /** The most rows the queue orders under steering before it cuts to the limit. */
 const CANDIDATES = 1000;
@@ -38,6 +39,8 @@ export interface QueueAnswer {
   readonly budget?: string;
   /** Items held back because every step that starts their work leads into a state at its limit (VAN-3043). */
   readonly limited?: number;
+  /** Items that wait their turn in the one order: their stream is at its start limit, or their open parts are the work (VAN-3165). */
+  readonly turn?: number;
 }
 
 /**
@@ -147,12 +150,16 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const steers = await anySteering(ctx.db, p.orgId);
   const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; began: Date | null; address: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null; open_work: number | null; answered: boolean }>(
     `select i.open_work, i.began, i.id, i.key, i.title, i.state, i.class, k.address, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until, i.answer is not null as answered
-       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, (i.answer is not null) desc, i.updated_at asc, i.key limit ${steers ? CANDIDATES : limit}`,
+       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, (i.answer is not null) desc, i.updated_at asc, i.key limit ${CANDIDATES}`,
     params,
   );
+  // A program's items come in its one order, and one that may not start now waits (VAN-3164, VAN-3165).
+  const places = await placesIn(ctx.db, p.orgId, await streamKinds(ctx.db, p.orgId));
+  const may = found.filter((r) => !places.get(r.id)?.skip);
+  const skipped = found.length - may.length;
   // Under steering the order is worked out over every row the agent may take, then cut to the limit.
-  const steer = steers ? await steered(ctx.db, p.orgId, found.map((r) => ({ ...r, scope: r.serves, resume: r.resume_until !== null, row: r })), limit) : undefined;
-  const rows = steer ? steer.picked.map((x) => x.row) : found;
+  const steer = steers ? await steered(ctx.db, p.orgId, may.map((r) => ({ ...r, scope: r.serves, resume: r.resume_until !== null, row: r })), may.length) : undefined;
+  const rows = inOneOrder(steer ? steer.picked.map((x) => x.row) : may, (r) => places.get(r.id)).slice(0, limit);
   const cards: QueueCard[] = [];
   const reach = rows.length ? await climbReach(ctx, p) : undefined;
   for (const r of rows) {
@@ -170,15 +177,15 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const next = last.next ? (last.next.length > RUN_TEXT_MAX ? `${last.next.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.next) : undefined;
     cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}), ...(r.answered ? { answered: true as const } : {}) });
   }
-  return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}) };
+  return { cards, total: total - skipped - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}), ...(skipped ? { turn: skipped } : {}) };
 }
 
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
 export function queueText(q: QueueAnswer): string {
   if (q.budget) return `nothing to pick up: ${q.budget}. Note on each item you hold what you did so far, and stop; your owner is told, and a budget is raised at vantage_read budgets`;
-  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : ''].filter(Boolean).join('; ');
+  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more wait their turn in the one order: their stream starts no more now, or their open parts are the work (guide#the-one-order)` : ''].filter(Boolean).join('; ');
   if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
-  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'oldest first'}:`];
+  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'oldest first, and a program\'s items in its one order'}:`];
   if (held) lines.push(held);
   for (const c of q.cards) {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);

@@ -121,6 +121,7 @@ i.rm-gap{position:relative;flex:0 0 auto;width:8px;height:8px;border-radius:var(
 .rm-flight-name{min-width:140px;color:var(--muted);font-size:var(--fs-xs);font-weight:590}
 .rm-flight-item{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
 .rm-flight-item:hover{border-color:var(--line2)}
+.rm-flight-why{color:var(--muted);font-size:var(--fs-xs)}
 .rm-flight-item>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rm-gaps-one{display:flex;align-items:baseline;gap:8px;padding:3px 8px;white-space:nowrap}
 .rm-gaps-one em{flex:none;color:var(--warn-ink);font-style:normal;font-weight:590}
