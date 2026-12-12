@@ -6,7 +6,7 @@
 import { CONTENT_TYPES, filenameFor, type Artifact, type Stamp } from '@vantage/publish';
 import { renderDrawio, renderPdf, renderPptx, renderVsdx } from '@vantage/export';
 import { layoutRoadmap, layoutView, type Layout, type RoadmapData } from '@vantage/layout';
-import { pictureViews, type ResolvedDeckView, type ResolvedRoadmapView } from '@vantage/model';
+import { isLiveView, pictureViews, type ResolvedDeckView, type ResolvedRoadmapView } from '@vantage/model';
 import { declaredSize, drawRoadmap, linkSvgText, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
 import type { ObservedModel } from '@vantage/connectors';
 import { bundleFor, loadOverlaid, type ImportMap } from '../documents/model.ts';
@@ -116,8 +116,8 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
         warnings.push(`${format} skipped: the document has no views`);
         continue;
       }
-      for (const v of views) if (v.kind === 'roadmap') warnings.push(`roadmap ${v.id} left out of the ${format}: export it as an svg or a png`);
-      const all = views.filter((v) => v.kind !== 'roadmap').map((v) => layoutOf(v.id));
+      for (const v of views) if (isLiveView(v.kind)) warnings.push(`${v.kind} ${v.id} left out of the ${format}: export it as an svg or a png`);
+      const all = views.filter((v) => !isLiveView(v.kind)).map((v) => layoutOf(v.id));
       if (!all.length) continue;
       let bytes: Uint8Array;
       if (format === 'pdf') bytes = await renderPdf(all.map((layout) => ({ layout, ...(block ? { titleBlock: { ...block, subtitle: layout.title } } : {}) })), { theme, ...res, title: model.title, ...(model.author ? { author: model.author } : {}) });
@@ -129,8 +129,8 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
     }
     for (const view of views) {
       const drawn = view.kind === 'roadmap' ? roadmapSvg(view) : undefined;
-      if (view.kind === 'roadmap' && !drawn) continue;
-      const stored = block || view.kind === 'roadmap' ? undefined : input.stored[`${view.id}.${format}`];
+      if (isLiveView(view.kind) && !drawn) continue;
+      const stored = block || isLiveView(view.kind) ? undefined : input.stored[`${view.id}.${format}`];
       if (stored) {
         // A stored picture was drawn for readers in the hub; the copy's keys link as it leaves (VAN-0005).
         files.push(make(format, view.id, format === 'svg' && res.keys ? enc.encode(linkSvgText(new TextDecoder().decode(stored), res.keys)) : stored));

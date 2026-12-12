@@ -29,7 +29,7 @@ function sections(groups: readonly PickerGroup[]): { name: string; views: Bundle
 /** The picture a card shows: the view's own, or the one a page is read beside. Pages, and roadmaps, which draw from live items, show a glyph. */
 function pictureOf(view: BundleView, bundle: Bundle): BundleView | undefined {
   const pic = view.kind === 'doc' && view.beside !== undefined ? pictureById(bundle, view.beside) : view;
-  return pic && pic.kind !== 'doc' && pic.kind !== 'roadmap' && pic.svg ? pic : undefined;
+  return pic && pic.kind !== 'doc' && pic.kind !== 'roadmap' && pic.kind !== 'goals' && pic.svg ? pic : undefined;
 }
 
 export class Overview {
@@ -122,7 +122,7 @@ export class Overview {
       img.loading = 'lazy';
       img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pic.svg)}`;
       thumb.appendChild(img);
-    } else thumb.appendChild(icon(view.kind === 'roadmap' ? 'roadmap' : 'doc', 28));
+    } else thumb.appendChild(icon(view.kind === 'roadmap' || view.kind === 'goals' ? view.kind : 'doc', 28));
     const words = h('div', 'v-ov-words');
     const title = h('div', 'v-ov-name');
     title.appendChild(h('span', undefined, view.title));

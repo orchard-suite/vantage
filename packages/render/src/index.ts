@@ -31,6 +31,7 @@ export { FileStyleSource } from './style/file-styles.ts';
 export { draftSource, previewStyle, PREVIEW_SLIDES, type ContrastLine, type FollowingDeck, type StylePreview } from './style/preview.ts';
 export { ttfWidths } from './style/ttf.ts';
 export { drawRoadmap, roadmapPicture, type RoadmapPicture } from './roadmap.ts';
+export { drawGoals, goalsPicture, type GoalsPicture } from './goals.ts';
 export { awayBox, awayHref, awayPicture, awayView, splitAway, type AwayRef, type AwaySource } from './away.ts';
 export { pageCard } from './page-card.ts';
 export { matchSite, plainText, SITE_TEXT_LIMIT, type SiteEntry, type SiteIndex } from './site-index.ts';

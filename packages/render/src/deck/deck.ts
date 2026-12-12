@@ -4,7 +4,7 @@
  * does not fit reported as an error the save refuses, with its line.
  */
 import { figureOf, layoutSlide, layoutView, RULES, type SlideFigure, type SlideFrame } from '@vantage/layout';
-import type { Diagnostic, Model, ResolvedDeckView } from '@vantage/model';
+import { isLiveView, type Diagnostic, type Model, type ResolvedDeckView } from '@vantage/model';
 import { renderSvg } from '../render-svg.ts';
 import { assetHref, dataUrl, mimeOf, type DeckResources } from '../hrefs.ts';
 import { awayPicture, awayView, splitAway, type AwaySource } from '../away.ts';
@@ -216,11 +216,11 @@ export function deckDiagnostics(model: Model, res: DeckResources): Diagnostic[] 
     };
     const unknown = [
       ...deck.parsed.nodes.filter((n) => boxName(model, n, res.away) === undefined && !(splitAway(n) && !res.away)).map((n) => `box ${n}`),
-      ...deck.parsed.figures.filter((f) => { const k = kindOf(f); return k === undefined || k === 'doc' || k === 'deck' || k === 'roadmap'; }).map((f) => `view ${f}`),
+      ...deck.parsed.figures.filter((f) => { const k = kindOf(f); return k === undefined || k === 'doc' || k === 'deck' || isLiveView(k); }).map((f) => `view ${f}`),
       ...deck.parsed.files.filter((f) => !/^https?:/i.test(f) && ((!mimeOf(f) && !isHtmlSlide(f)) || res.assets?.read(docFileRef(v, f)) === undefined)).map((f) => `file ${f}`),
     ];
     // A document holds one form (VAN-3110): a deck in a diagram's document is the old shape, and the check names the move.
-    if (model.views.some((x) => x.kind !== 'doc' && x.kind !== 'deck' && x.kind !== 'roadmap')) out.push({ severity: 'warning', code: 'deck-elsewhere', message: `deck ${v.id} sits in a diagram's document, and a document holds one form`, path: `views.${v.id}`, hint: 'Move the deck to a document of its own: name this document\'s boxes as [[document>box]] and embed its pictures with ![](view:document>view)' });
+    if (model.views.some((x) => x.kind !== 'doc' && x.kind !== 'deck' && !isLiveView(x.kind))) out.push({ severity: 'warning', code: 'deck-elsewhere', message: `deck ${v.id} sits in a diagram's document, and a document holds one form`, path: `views.${v.id}`, hint: 'Move the deck to a document of its own: name this document\'s boxes as [[document>box]] and embed its pictures with ![](view:document>view)' });
     if (unknown.length) out.push({ severity: 'error', code: 'deck-unknown-target', message: `deck ${v.id} points at what does not exist: ${unknown.join(', ')}`, hint: 'Name a box id or a picture view, of this document or as document>id of another in the workspace, or an attached picture (svg, png, jpg, gif, webp)' });
   }
   return out;

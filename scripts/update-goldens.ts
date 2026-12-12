@@ -2,7 +2,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { loadModelFromFile } from '@vantage/model';
-import { layoutView, GOLDEN_SETS, goldenPath, signature } from '@vantage/layout';
+import { GOAL_GOLDENS, goalGoldenPath, goalSignature, layoutGoals, layoutView, GOLDEN_SETS, goldenPath, signature } from '@vantage/layout';
 
 const root = join(import.meta.dir, '..');
 for (const set of GOLDEN_SETS) {
@@ -15,3 +15,7 @@ for (const set of GOLDEN_SETS) {
   writeFileSync(file, `${JSON.stringify(out, null, 2)}\n`);
   console.log(`${file}: ${Object.keys(out).length} views`);
 }
+
+const goals = Object.fromEntries(Object.entries(GOAL_GOLDENS).map(([name, data]) => [name, goalSignature(layoutGoals(data()))]));
+writeFileSync(goalGoldenPath(root), `${JSON.stringify(goals, null, 2)}\n`);
+console.log(`${goalGoldenPath(root)}: ${Object.keys(goals).length} goal trees`);

@@ -2,15 +2,15 @@
  * A document's form (VAN-3041): what it holds, read from its views, so it
  * can never disagree with them. A workspace shows its documents by form.
  */
-import type { Document, Model } from '@vantage/model';
+import { isLiveView, type Document, type Model } from '@vantage/model';
 import { docText, parseDeck, type AssetSource } from '@vantage/render';
 import type { DocumentForm } from './form-words.ts';
 
 export { FORMS, partsLabel, type DocumentForm } from './form-words.ts';
 
-/** A picture of the model: any view but a page of prose, a deck, or a roadmap. */
+/** A picture of the model: any view but a page of prose, a deck, or one the hub draws from its items (a roadmap, a goal tree). */
 function isPicture(kind: string): boolean {
-  return kind !== 'doc' && kind !== 'deck' && kind !== 'roadmap';
+  return kind !== 'doc' && kind !== 'deck' && !isLiveView(kind);
 }
 
 /**
@@ -22,7 +22,7 @@ export function documentForm(model: Model | undefined, document: Document | unde
   const kinds = model?.views.map((v) => v.kind) ?? [];
   if (kinds.some(isPicture)) return 'diagram';
   if (document?.kind && !document.views.length) return 'kind';
-  if (document?.kind || kinds.includes('roadmap')) return 'roadmap';
+  if (document?.kind || kinds.some(isLiveView)) return 'roadmap';
   if (kinds.includes('deck') && !kinds.includes('doc')) return 'deck';
   if (kinds.includes('doc')) return 'pages';
   if (document?.style) return 'style';

@@ -11,7 +11,7 @@
  * text and answers text: the hub applies it.
  */
 import { parse, stringify } from 'yaml';
-import { slug as slugOf } from '@vantage/model';
+import { isLiveView, slug as slugOf } from '@vantage/model';
 
 export interface FormSource {
   /** The diagram's slug, and the slugs its workspace already holds. */
@@ -49,7 +49,7 @@ export interface FormPlan {
 interface RawView { id: string; kind?: string; title?: string; group?: string; beside?: string; file?: string; text?: string; [key: string]: unknown }
 interface RawDoc { title?: string; description?: string; nodes?: unknown[]; views?: RawView[]; docs?: { pages?: string[] }; evidence?: { to: string; [key: string]: unknown }[]; [key: string]: unknown }
 
-const PICTURE = (v: RawView): boolean => v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'roadmap';
+const PICTURE = (v: RawView): boolean => v.kind !== 'doc' && v.kind !== 'deck' && !isLiveView(v.kind ?? 'relation');
 const MOVES = (v: RawView): boolean => v.kind === 'doc' || v.kind === 'deck';
 
 /** Markdown with its code left alone: fenced blocks and inline code pass through, the rest goes through `change`. A box's link is prose even when its words are code. */

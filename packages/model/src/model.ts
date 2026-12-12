@@ -4,7 +4,7 @@
  */
 import type { Artifact, DocsContract, EvidenceTie } from './schema-docs.ts';
 import type { NodeRole, NodeShape } from './types.ts';
-import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, Head, PageView, Provenance, RelationKind, RoadmapLook, RoadmapView, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
+import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, GoalsView, Head, PageView, Provenance, RelationKind, RoadmapLook, RoadmapView, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
 import type { Annotation, Fact, Highlight, NodeSize, Pins, StoryPath } from './schema-story.ts';
 import type { Diagnostic } from './diagnostics.ts';
 import type { DeckStyle } from './schema-style.ts';
@@ -140,6 +140,11 @@ export interface ResolvedRoadmapView extends Omit<RoadmapView, 'tags' | 'look' |
   readonly look: RoadmapLook;
 }
 
+/** A goal tree: the cut and the year it draws are the hub's to fill where the view names none (VAN-5054). */
+export interface ResolvedGoalsView extends Omit<GoalsView, 'tags'> {
+  readonly tags: readonly string[];
+}
+
 /** A page of prose: Markdown from a file beside the document or written in it, read alone or beside a view. */
 export interface ResolvedDocView extends Omit<DocView, 'tags'> {
   readonly tags: readonly string[];
@@ -157,7 +162,7 @@ export interface ResolvedDeckView extends Omit<DeckView, 'tags'> {
 /** A view whose content is Markdown: a doc view's page or a deck's slides. */
 export type ResolvedProseView = ResolvedDocView | ResolvedDeckView;
 
-export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView | ResolvedDeckView | ResolvedRoadmapView;
+export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView | ResolvedDeckView | ResolvedRoadmapView | ResolvedGoalsView;
 
 /** Whether a view's content is Markdown the document carries: a doc view or a deck. */
 export function isProseView<V extends { readonly kind: string }>(v: V): v is Extract<V, { readonly kind: 'doc' | 'deck' }> {
@@ -194,6 +199,11 @@ const DOCUMENT_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._/-]+$/;
 export function isDocumentPath(path: string): boolean {
   return DOCUMENT_PATH.test(path);
 }
+
+/** The kinds of view a hub draws from its items each time one is read (VAN-3036, VAN-5054): the document holds no item, so no picture of one is stored, lent, or set in a file of pages. */
+export const LIVE_VIEW_KINDS = ['roadmap', 'goals'] as const;
+export type LiveViewKind = (typeof LIVE_VIEW_KINDS)[number];
+export const isLiveView = (kind: string): kind is LiveViewKind => (LIVE_VIEW_KINDS as readonly string[]).includes(kind);
 
 /** The views that are pictures: every view but the doc views and decks, which are Markdown. Exports and publications of pictures walk these. */
 export function pictureViews<V extends { readonly kind: string }>(views: readonly V[]): V[] {

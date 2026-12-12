@@ -8,7 +8,7 @@
  */
 import { strToU8, zipSync } from 'fflate';
 import { figureOf, layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type SlideFigure, type SlideItem } from '@vantage/layout';
-import { splitAway, splitKeys, type Model, type ResolvedDeckView } from '@vantage/model';
+import { isLiveView, splitAway, splitKeys, type Model, type ResolvedDeckView } from '@vantage/model';
 import { assetHref, drawDeck, renderPng, renderSvg, type DeckResources, type DrawnSlide, type Resources, type Theme, type ThemeName } from '@vantage/render';
 import * as P from './parts.ts';
 import { drawsAsShapes, Ids, path, picture, rect, table, textBox, txBody, viewShapes, type Para, type Run } from './shapes.ts';
@@ -62,7 +62,7 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
       const at = splitAway(id);
       const from = at ? opts.away?.model(at.document) : model;
       const v = from?.views.find((x) => x.id === (at?.ref ?? id));
-      if (from && v && v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'roadmap') views.set(id, { layout: figureOf(layoutView(from, v)), res: at ? (opts.away?.resources(at.document) ?? {}) : opts });
+      if (from && v && v.kind !== 'doc' && v.kind !== 'deck' && !isLiveView(v.kind)) views.set(id, { layout: figureOf(layoutView(from, v)), res: at ? (opts.away?.resources(at.document) ?? {}) : opts });
     }
     return views.get(id);
   };

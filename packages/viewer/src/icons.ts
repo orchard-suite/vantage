@@ -34,6 +34,7 @@ const PATHS = {
   deck: '<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M8 11v2.5M5.5 13.5h5M4.5 6h4M4.5 8.5h7"/>',
   timeline: '<path d="M2 8h12"/><circle cx="4.5" cy="8" r="1.5"/><circle cx="11" cy="8" r="1.5"/><path d="M7.5 4.5v7"/>',
   roadmap: '<path d="M2 4h6M5 8h7M3 12h5"/><path d="M13 3v10"/>',
+  goals: '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/>',
   walkthrough: '<circle cx="4" cy="12" r="1.5"/><circle cx="12" cy="4" r="1.5"/><path d="M5.5 12H9a2 2 0 0 0 0-4H7a2 2 0 0 1 0-4h3.5"/>',
   part: '<path d="M8 2 13.5 5v6L8 14l-5.5-3V5Z" stroke-dasharray="2 1.6"/>',
   share: '<path d="M7 9a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-.6.6M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l.6-.6"/>',

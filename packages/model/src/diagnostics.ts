@@ -75,6 +75,7 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'roadmap-kind': 'roadmap-view',
   'roadmap-lanes': 'roadmap-view',
   'roadmap-items': 'roadmap-view',
+  'goals-items': 'goals-view',
   'doc-file-missing': 'doc-a-page-of-prose',
   'doc-file-outside': 'doc-a-page-of-prose',
   'doc-source': 'doc-a-page-of-prose',

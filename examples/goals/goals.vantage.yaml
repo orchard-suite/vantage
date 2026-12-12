@@ -1,0 +1,10 @@
+vantage: 1
+title: Shop goals
+description: The shop's goals for a year as one picture. A goals view holds no goal of its own; a hub draws it from the goals its reader may see, and the command line draws it from goals.json, the goals as a hub answers them.
+views:
+  - id: goals
+    kind: goals
+    title: The shop's goals
+    question: Which goals carry the shop's promise to shoppers, and how far along is each?
+    cut: everyone
+    year: 2026

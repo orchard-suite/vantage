@@ -1381,6 +1381,44 @@ them (`GET /api/v1/kinds/<space>:<kind>/roadmap`, which takes the list's
 filters): `vantage render plan.yaml --view plan --items items.json --look
 path`.
 
+### Goals view
+
+A goals view is a goal tree (VAN-5054): the goals of one cut of the Goals
+place, drawn from the hub each time it is read. Like a roadmap, it holds
+no goal of its own, so it never goes stale.
+
+```yaml
+  - id: goals
+    kind: goals
+    title: Our goals
+    cut: everyone     # mine, everyone, or a scope by its id, with every scope under it; by default the cut the Goals place opens on for the reader
+    year: 2026        # by default this year
+```
+
+The top goals stand at the head, and each goal under the first goal it
+is part of. A branch is as wide as the goal's share of the goal above
+it. A goal is a ring in two shades: what the work under it brought, then
+what its owner attested. A tick on the ring marks where its period says
+it should stand today, in red when the goal is behind it. A dot at the
+ring's lower right is its owner's confidence: green for high, amber for
+medium, red for low. A goal that is part of several is drawn once, with
+a dashed line to each further one. A goal above the reader's cut is
+drawn quiet. A goal that is part of nothing stands apart under its own
+head. The first levels run across the page and the rest hang under them
+as rows, so three goals and three hundred both fit a page; past 12
+goals the rings and words draw smaller, and past 80 smaller again with
+one line a goal.
+
+An agent never reads the picture: read the goals as text at `goals`
+(the Goals place). The CLI draws one from a file of goals as the hub
+answers them: `vantage render goals.yaml --view goals --items goals.json
+--format png`. Each goal in the file has a `key`, a `title`, and its
+`parents` (each a `key` and a `share` from 0 to 1), and may have a
+`url`, an `owner`, `attributed` and `attested` (each 0 to 1), a `pace`
+(0 to 1) with `behind`, a `confidence`, `quiet` for a goal above the
+cut, and `apart` for one that is part of nothing. A PDF, draw.io, or
+Visio file leaves a goals view out, as it does a roadmap.
+
 ### Entity and class diagrams
 
 Use `profiles: [uml]` and `type: class` (facts are attributes, bullets are

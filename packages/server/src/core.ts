@@ -2,9 +2,9 @@
  * The operations every surface shares: CLI, HTTP API, and MCP all call
  * these. Text in, diagnostics and pictures out.
  */
-import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView, type ResolvedRoadmapView, type RoadmapLook } from '@vantage/model';
-import { exploreLayouts, layoutRoadmap, layoutView, type Layout, type QualityMetrics, type RoadmapData } from '@vantage/layout';
-import { contactSheet, deckSheet, drawDeck, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type AwaySource, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
+import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView, type ResolvedGoalsView, type ResolvedRoadmapView, type RoadmapLook } from '@vantage/model';
+import { exploreLayouts, layoutGoals, layoutRoadmap, layoutView, type GoalTreeData, type Layout, type QualityMetrics, type RoadmapData } from '@vantage/layout';
+import { contactSheet, deckSheet, drawDeck, drawGoals, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type AwaySource, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
 import { drawHtmlSync, findChrome } from '@vantage/renderer';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -155,6 +155,8 @@ export interface RenderRequest extends Source {
   readonly slide?: string | undefined;
   /** A roadmap view's items as a hub answers them, and the look to draw; a roadmap holds no item of its own (VAN-3036). */
   readonly roadmap?: { readonly data: RoadmapData; readonly look?: RoadmapLook | undefined } | undefined;
+  /** A goals view's goals as a hub answers them; a goals view holds no goal of its own (VAN-5054). */
+  readonly goals?: GoalTreeData | undefined;
 }
 
 export interface RenderResult {
@@ -190,6 +192,7 @@ export function renderModel(model: Model, res: DeckResources, req: DrawOptions<R
   }
   if (view.kind === 'deck') return renderDeckView(model, view, res, theme, req, diagnostics);
   if (view.kind === 'roadmap') return renderRoadmapView(model, view, theme, req, diagnostics);
+  if (view.kind === 'goals') return renderGoalsView(model, view, theme, req, diagnostics);
   const layout = layoutView(model, view);
   const svg = renderSvg(layout, {
     theme,
@@ -389,6 +392,16 @@ function hintsYaml(h: { arrange?: readonly Record<string, unknown>[]; collapse?:
     for (const a of h.arrange) lines.push(`  - { ${Object.entries(a).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ')} }`);
   }
   return lines.length ? lines.join('\n') : '(no hints: the view as written)';
+}
+
+/** A goal tree drawn from the goals it is given. */
+function renderGoalsView(model: Model, view: ResolvedGoalsView, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
+  if (!req.goals) return { diagnostics: [...diagnostics, { severity: 'error', code: 'goals-items', message: `goals view ${view.id} draws goals from a hub; pass them as a file with --items`, hint: 'A hub draws a goals view live in the viewer and in its exports' }] };
+  const placed = layoutGoals(req.goals);
+  const svg = drawGoals(placed, theme, { background: !req.transparent });
+  const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 2 }).bytes : undefined;
+  const layout = { ...layoutView(model, view), width: placed.width, height: placed.height };
+  return { result: { viewId: view.id, layout, svg, ...(png ? { png } : {}) }, diagnostics };
 }
 
 /** A roadmap drawn from the items it is given, in the look asked for or the view's own. */

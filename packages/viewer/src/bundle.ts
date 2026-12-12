@@ -109,7 +109,7 @@ export interface BundlePicture {
 export interface BundleView extends BundlePicture {
   readonly id: string;
   readonly title: string;
-  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc' | 'deck' | 'roadmap';
+  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc' | 'deck' | 'roadmap' | 'goals';
   readonly group?: string;
   /** A part other views extend; out of the picker until the reader turns on Show parts. */
   readonly hidden?: boolean;

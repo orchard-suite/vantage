@@ -368,6 +368,15 @@ export const RoadmapViewSchema = viewBase
   })
   .strict();
 
+/** A goal tree (VAN-5054): the goals of one cut of the Goals place, drawn from the hub each time it is read, never held in the file. */
+export const GoalsViewSchema = viewBase
+  .extend({
+    kind: z.literal('goals'),
+    cut: z.string().regex(/^[a-z0-9][a-z0-9:._-]*$/, 'mine, everyone, or a scope by its id').optional().describe("Whose goals it draws: mine, everyone, or a scope by its id, with every scope under it; by default the cut the Goals place opens on for the reader"),
+    year: z.number().int().min(2000).max(2100).optional().describe('The year whose goals it draws; by default this year'),
+  })
+  .strict();
+
 /** The four classes every state falls in, so a roadmap, a list, or a report reads any kind the same way. */
 export const STATE_CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as const;
 export type StateClass = (typeof STATE_CLASSES)[number];
@@ -464,6 +473,7 @@ export const ViewSchema = z.discriminatedUnion('kind', [
   DeckViewSchema,
   LifecycleViewSchema,
   RoadmapViewSchema,
+  GoalsViewSchema,
 ]);
 
 /** The kinds the hub ships, which a kind may build on. */
@@ -565,6 +575,7 @@ export type TimelineView = z.output<typeof TimelineViewSchema>;
 export type DocView = z.output<typeof DocViewSchema>;
 export type DeckView = z.output<typeof DeckViewSchema>;
 export type RoadmapView = z.output<typeof RoadmapViewSchema>;
+export type GoalsView = z.output<typeof GoalsViewSchema>;
 export type TimelineItem = z.output<typeof TimelineItemSchema>;
 export type SequenceStep = SequenceStepOutput;
 export type Arrangement = z.output<typeof ArrangementSchema>;

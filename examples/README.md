@@ -70,6 +70,20 @@ move its lifecycle view does not draw.
 |---|---|
 | How an access request moves (lifecycle) | Who decides an access request, and what does each move need? |
 
+## goals
+
+`examples/goals/goals.vantage.yaml`. A goal tree. A goals view holds no goal
+of its own: a hub draws it from the goals its reader may see. The command
+line draws it from `goals.json`, the goals as a hub answers them:
+
+```sh
+bun packages/cli/src/main.ts render examples/goals/goals.vantage.yaml --items examples/goals/goals.json --format png --out out/goals
+```
+
+| View | Question |
+|---|---|
+| The shop's goals (goals) | Which goals carry the shop's promise to shoppers, and how far along is each? |
+
 ## Authoring rules used here
 
 - Every relation has a verb-phrase label, the way a real set would read it

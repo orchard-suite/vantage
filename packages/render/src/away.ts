@@ -8,7 +8,7 @@
  * as a plain link; a folder leaves it for the hub to check.
  */
 import { computeVisible, figureOf, layoutView } from '@vantage/layout';
-import { elsewhereDocument, splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
+import { elsewhereDocument, isLiveView, splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
 import type { Resources } from './hrefs.ts';
 import { renderSvg } from './render-svg.ts';
 import type { ThemeName } from './theme.ts';
@@ -57,7 +57,7 @@ export function awayPicture(away: AwaySource, document: string, id: string, them
   if (elsewhereDocument(document)) return undefined;
   const model = away.model(document);
   const view = model?.views.find((v) => v.id === id);
-  if (!model || !view || view.kind === 'doc' || view.kind === 'deck' || view.kind === 'roadmap') return undefined;
+  if (!model || !view || view.kind === 'doc' || view.kind === 'deck' || isLiveView(view.kind)) return undefined;
   const layout = figureOf(layoutView(model, view));
   return { svg: renderSvg(layout, { theme, ...away.resources(document), background: false }), w: layout.width, h: layout.height };
 }

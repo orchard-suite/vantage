@@ -29,7 +29,7 @@ export interface Lender<V, K> {
   readonly kit?: K | undefined;
 }
 
-const isPicture = (v: Lendable): boolean => v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'walkthrough' && v.kind !== 'roadmap';
+const isPicture = (v: Lendable): boolean => v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'walkthrough' && v.kind !== 'roadmap' && v.kind !== 'goals';
 
 /** The views of other documents these pages are read beside, by document. */
 export function wanted(views: readonly Lendable[]): Map<string, Set<string>> {

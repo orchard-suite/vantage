@@ -142,6 +142,10 @@ const NOT_A_SIZE: readonly { readonly file?: string; readonly re: RegExp; readon
   { file: 'text/measure.ts', re: /maxLines = #/, why: 'how many lines text may wrap to' },
   { file: 'roadmap/lanes.ts', re: /\bat\(#\)/, why: "a line's place on a card, counted from its top" },
   { file: 'roadmap/fixture.ts', re: /#/, why: 'a fixture roadmap: its counts of parts and its days' },
+  { file: 'goals/fixture.ts', re: /#/, why: 'a fixture goal tree: its counts of goals and its made-up numbers' },
+  { file: 'goals/tree.ts', re: /Math\.round\(\w+(?:\.\w+)? \* #\)/, why: 'a share or a progress said as a percent' },
+  { file: 'golden.ts', re: /goalForest\(#\)/, why: 'how many goals a kept tree holds' },
+  { file: 'golden.ts', re: /Math\.round\(m\.w \* #\)/, why: 'a branch width kept to a tenth' },
 ];
 
 describe('one home for every look value', () => {
