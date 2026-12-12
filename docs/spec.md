@@ -3629,7 +3629,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   offer Snooze; the Desk lists what is snoozed, with when each comes back
   and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
 - **The item page.** An item's page reads as sentences before fields:
-  its state, since when, who owns, holds, and works it; a warning when
+  its head says in one sentence its state, since when, and who works it
+  (the run at work now, a run paused for its agent, the people on it, or
+  nobody), above the track of its states; who owns it; a warning when
   the forecast waits on an item that has not started or is parked; the
   moves open to the reader; where its commits went; when it should be
   done (VAN-5044) as a heading in words, its range on a line from today,

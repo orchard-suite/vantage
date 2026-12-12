@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import type { ItemPageModel } from './item-page.ts';
-import { itemModel, type ItemModel, type PropValue } from './item-model.ts';
+import { itemModel, standsOf, type ItemModel, type PropValue } from './item-model.ts';
 import type { Card } from '../tracking/read.ts';
 import { setTimeZone } from '../day.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -80,6 +80,20 @@ describe('an item page in plain words', () => {
     expect(prop(m, 'Owner')).toEqual({ kind: 'nobody' });
     expect(prop(m, 'Working on it')).toEqual({ kind: 'people', who: ['user@example.com'] });
     expect(prop(m, 'Working')).toEqual({ kind: 'agent', who: 'an agent for user@example.com', words: 'an agent for user, until today, 8:40 PM CST' });
+  });
+
+  test('its head says where it stands and who works it in a sentence: the run at work, a paused run, the people on it, or nobody', () => {
+    setSystemTime(new Date('2026-12-01T18:00:00Z'));
+    setTimeZone('America/Chicago');
+    const says = (over: Partial<Card>, me?: string): string => standsOf(card(over), me);
+    expect(says({ working: { by: 'shop on laptop-1 for user@example.com', until: '2026-11-30T02:40:00Z', seen: '2026-11-30T01:59:00Z' } })).toBe('Building since Sun, Nov 29. shop on laptop-1 for user works on it now.');
+    expect(says({ resume: { agent: 'shop on laptop-1', until: '2026-12-01T21:00:00Z' } })).toBe('Building since Sun, Nov 29. Paused: shop on laptop-1 can pick it up again until today, 3:00 PM CST.');
+    expect(says({})).toBe('Building since Sun, Nov 29. User is on it.');
+    expect(says({}, 'user@example.com')).toBe('Building since Sun, Nov 29. You are on it.');
+    expect(says({ holders: [], state: 'resting', stateText: 'started, at rest', since: '2026-11-29' })).toBe('Started, at rest since Sun, Nov 29. Nobody works on it now.');
+    expect(says({ holders: [], state: 'planned', stateText: 'planned', class: 'not-started' })).toBe('Planned since Sun, Nov 29. Nobody has started it.');
+    expect(says({ holders: [], state: 'shipped', stateText: 'shipped', class: 'done', since: '2026-11-29' })).toBe('Shipped on Sun, Nov 29.');
+    expect(page(card({ holders: [] })).state.says).toBe('Building since Sun, Nov 29. Nobody works on it now.');
   });
 
   test('work it waits on that has not started is a warning, and the forecast leads with its two dates and its range', () => {

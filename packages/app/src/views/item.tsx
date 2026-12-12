@@ -75,19 +75,6 @@ function Track({ steps }: { readonly steps: readonly TrackStep[] }) {
 }
 
 /** Who is on it, in one short line; nothing when nobody is, since the buttons say what is left. */
-function Holding({ m }: { readonly m: ItemModel }) {
-  if (m.held) return <span>You're on it.</span>;
-  if (!m.holders.length) return null;
-  return (
-    <span className="it-held">
-      {m.holders.map((h) => (
-        <PersonLine key={h} who={h} />
-      ))}
-      <span>{m.holders.length > 1 ? 'are on it.' : 'is on it.'}</span>
-    </span>
-  );
-}
-
 /** Hold it, or watch it to hear about it without holding it. */
 function MoreMenu({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
@@ -137,15 +124,12 @@ function Band({ m }: { readonly m: ItemModel }) {
   return (
     <section className={moves.length ? 'it-band yours' : 'it-band'} aria-label="Your move">
       <p className="it-who">
-        {m.track ? null : (
-          <span className="it-state">
-            <Ring cls={m.cls} />
-            {m.state.text}
-          </span>
-        )}
+        <span className="it-state">
+          {m.track ? null : <Ring cls={m.cls} />}
+          {m.state.says}
+        </span>
         {(moves.length || m.sprout) && !asking ? <b>Your move.</b> : null}
         {m.state.ask && !asking ? <span>{m.state.ask}</span> : null}
-        <Holding m={m} />
       </p>
       <div className="it-moves">
         {leadSprout ? step : null}

@@ -120,7 +120,7 @@ export interface ItemModel {
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
   readonly partOf?: { readonly above: readonly KeyRef[]; readonly parent: KeyRef };
   /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
-  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string };
+  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
   readonly sprout?: { readonly button: string; readonly lead: boolean };
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
@@ -215,6 +215,33 @@ function waitsProse(c: Card, keys: KeyLinks): Prose | undefined {
   const first = c.class === 'in-progress' ? 'This work is under way, but it cannot finish before ' : 'It cannot finish before ';
   return { html: `<b>Waits on ${list(blockers.map((w) => keyedHtml(w.key, keys)))}</b>${list(blockers.map((w) => `${one(w)} ${STANDS[w.class!]}`))}. ${first}${blockers.length > 1 ? 'they do' : 'that does'}.` };
 }
+
+/**
+ * Where it stands and who works it, in plain words: its state and since
+ * when, then the run that works it now, the run it waits to resume, the
+ * people on it, or that nobody is. Every fact is one the card keeps.
+ */
+export function standsOf(c: Card, me?: string): string {
+  const day = dayText(c.since);
+  const on = day in AT_DAY ? day : `on ${day}`;
+  const head = c.class === 'done' ? `${cap(c.stateText)} ${on}.` : `${cap(c.stateText)} since ${day}.`;
+  const people = c.holders.map((h) => (h === me ? 'you' : h));
+  const who = c.working
+    ? named(`${c.working.by} works on it now.`)
+    : c.resume
+      ? `Paused: ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.`
+      : people.length
+        ? named(`${cap(list(people))} ${people.length > 1 || people[0] === 'you' ? 'are' : 'is'} on it.`)
+        : c.class === 'not-started'
+          ? 'Nobody has started it.'
+          : c.class === 'in-progress'
+            ? 'Nobody works on it now.'
+            : '';
+  return who ? `${head} ${who}` : head;
+}
+
+/** The near days a sentence says bare: "since today", not "since on today". */
+const AT_DAY: Readonly<Record<string, true>> = { today: true, yesterday: true, tomorrow: true };
 
 /** The side column's properties: who answers for it and works it, its plan, and where it comes from. */
 function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whence'> {
@@ -357,7 +384,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(ws && r.partsTotal ? { plan: planHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map((x) => ({ key: x.key, url: x.url, title: x.title })), parent: { key: parent.key, url: parent.url, title: parent.title } } } : {}),
-    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}) },
+    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), says: standsOf(c, m.me) },
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),

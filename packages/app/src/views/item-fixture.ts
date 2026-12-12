@@ -15,6 +15,7 @@ export function item(o: Partial<ItemModel> = {}): ItemModel {
     partOf: { above: [{ key: 'SW-1', url: '/w/shop/work/SW-1', title: 'Checkout' }], parent: { key: 'SW-2', url: '/w/shop/work/SW-2', title: 'Prices' } },
     state: {
       text: 'Doing',
+      says: 'Doing since today. Nobody works on it now.',
       moves: [
         { to: 'review', label: 'Submit, to Review', button: 'Submit', note: 'none', way: 'on' },
         { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required', way: 'aside' },
