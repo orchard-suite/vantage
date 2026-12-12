@@ -114,6 +114,20 @@ describe('a run is live while its bridge beats', () => {
     expect((await refusal(put(t.ctx, a, { item: 'AUTH-2', title: 'Still mine' }, 'u1'))).message).toContain('AUTH-2 is claimed by another run of yours (vantage on laptop-2); only the run that holds it writes to it');
   });
 
+  test('a session whose process closes and comes back under the same run is live again, with its claims back', async () => {
+    const { t, me, one, run } = await seeded();
+    const a = run(one, 'run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
+    expect((await endRun(t.ctx, a)).released).toEqual(['AUTH-1']);
+    // The host resumes the session: a new bridge beats under the same run.
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: ['AUTH-1'], taken: [] });
+    const row = (await t.ctx.db.query<{ ended: string | null; ended_at: Date | null }>("select ended, ended_at from runs where id = 'run-a'"))[0];
+    expect(row).toEqual({ ended: null, ended_at: null });
+    expect((await findItem(t.ctx, a, 'AUTH-1')).item.claim?.run).toBe('run-a');
+    expect((await find(t.ctx, me.principal, { working: 'me' })).rows.map((r) => [r.key, r.beats])).toEqual([['AUTH-1', true]]);
+  });
+
   test('a live claim fences its item from other agent runs, and a person stops the run', async () => {
     const { t, me, one, two, run } = await seeded();
     const a = run(one, 'run-a');

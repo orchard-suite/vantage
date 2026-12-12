@@ -3902,7 +3902,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `lost`, and claims past their end as `lapsed`, with the notice; a
   session that closes ends its claims as `exited` at once; a person stops
   a run by letting go of its claim (`stopped`), and the run's next write
-  to the item is refused. A lost run that beats again takes back each
+  to the item is refused. A lost or exited run that beats again (a
+  session resumed in a new process) is live again and takes back each
   claim nobody took. A commit the git connector reads that a live run's
   last beat stood on (its repository and commit) claims each item it
   names that nobody holds for that run; the bridge reads git in the

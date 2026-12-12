@@ -4027,7 +4027,8 @@ note you may change has Edit or retract under it.
   while the beats arrive: you never renew it, and never send a heartbeat
   yourself. A session that closes ends its claims at once; one that goes
   quiet for 45 seconds (a crash, a closed lid) loses them within a minute.
-  When a laptop wakes, its run takes back each claim nobody took, and the
+  When a laptop wakes, or a closed session is resumed, its run takes back
+  each claim nobody took, and the
   next answer says so, or says who took one: stop work on that item. With
   no bridge, a claim lasts 20 minutes, and any call you make on the item
   renews it. A claim that ends puts the item back in the queue. A claim's

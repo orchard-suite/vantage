@@ -99,8 +99,9 @@ export interface BeatAnswer extends Partial<RunNews> {
 
 /**
  * One beat of a run: keeps its seen time and its facts, renews its claims
- * once half of each has run, and, when the run was lost, takes back each
- * claim nobody took since. The first beat makes the run's row, so its first
+ * once half of each has run, and, when the run was lost or exited, takes
+ * back each claim nobody took since: a session whose process closes and
+ * comes back beats under the same run. The first beat makes the run's row, so its first
  * claim already lasts while it beats; a run is listed only once it acts on
  * an item. A run id another person's run holds is left as it is.
  */
@@ -112,7 +113,7 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
     `with old as (select ended from runs where org_id = $1 and id = $2),
           kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts, seat) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb, $6::jsonb)
                      on conflict (org_id, id) do update set seen_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), seat = coalesce(excluded.seat, runs.seat), agent_id = coalesce(runs.agent_id, excluded.agent_id),
-                       ended = case when runs.ended = 'lost' then null else runs.ended end, ended_at = case when runs.ended = 'lost' then null else runs.ended_at end
+                       ended = null, ended_at = null
                      where runs.user_id is not distinct from excluded.user_id returning 1)
      select (select ended from old) as was, (select count(*)::int from kept) as kept`,
     [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null],
@@ -122,20 +123,20 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   const taken: { item: string; by: string }[] = [];
   // Its own live claims, renewed in their rows once half of each has run, as a call on the item renews it; nothing is appended (VAN-3121).
   await beatClaims(ctx.db, { orgId: p.orgId, userId: p.userId, run, minutes: CLAIM_MINUTES, within: CLAIM_MINUTES / 2 });
-  if (row.was === 'lost') await takeBack(ctx, p, run, back, taken);
+  // A beat proves the session lives: one lost, or one whose process closed and came back under the same run (a resumed session), is at work again.
+  if (row.was) await takeBack(ctx, p, run, back, taken);
   const news = await newsOf(ctx.db, p.orgId, run);
   return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
 }
 
-/** A lost run beats again: each claim the pass ended as lost is its own again, unless another run took it. */
+/** A lost or exited run beats again: each claim its end let go of is its own again, unless another run took it. */
 async function takeBack(ctx: AppContext, p: Principal, run: string, back: string[], taken: { item: string; by: string }[]): Promise<void> {
   const actor = actorOf(p);
   const until = (): string => new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
   const told: Appended[] = [];
-  // The run was lost and beats again: each claim the pass ended as lost is its own again, unless another run took it.
   const lost = await ctx.db.query<{ id: string; key: string }>(
     `select distinct i.id, i.key from (select distinct k.item_id from ${keyed('$1', "'claim-run:' || $2::text")} k) claimed
-        cross join lateral (select * from item_events r where r.item_id = claimed.item_id and r.type = 'released' and r.data ->> 'how' = 'lost' and r.data ->> 'userId' = $3 offset 0) e
+        cross join lateral (select * from item_events r where r.item_id = claimed.item_id and r.type = 'released' and r.data ->> 'how' in ('lost', 'exited') and r.data ->> 'userId' = $3 offset 0) e
         join items i on i.id = e.item_id
       where exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.data ->> 'run' = $2 and c.position < e.position)
         and not exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position and c.data ->> 'run' = $2)
