@@ -50,8 +50,13 @@ export interface Checkpoint {
 export interface GoalSettings {
   readonly categories?: readonly string[];
   readonly contributors: boolean;
+  /** What the kind calls a goal with child goals, and one with a measure and none (VAN-5054). */
+  readonly words: { readonly parent: string; readonly leaf: string };
   readonly checkpoints: readonly Checkpoint[];
 }
+
+/** The words a kind that names none calls a goal by its shape. */
+export const SHAPE_WORDS = { parent: 'Objective', leaf: 'Key result' } as const;
 
 export const REVIEWS_DEFAULT = { mid: 6, end: 12 } as const;
 
@@ -73,6 +78,7 @@ export function goalSettings(def: Pick<KindDef, 'goals'>): GoalSettings {
   return {
     ...(g?.categories?.length ? { categories: g.categories } : {}),
     contributors: g?.contributors ?? true,
+    words: { parent: g?.words?.parent ?? SHAPE_WORDS.parent, leaf: g?.words?.leaf ?? SHAPE_WORDS.leaf },
     checkpoints: checkpointsOf(g),
   };
 }

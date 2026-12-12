@@ -56,11 +56,13 @@ export interface KindDef {
   readonly stepRules?: Readonly<Record<string, string>>;
 }
 
-/** What a goal kind may tailor (VAN-3108, VAN-3161): its review categories, whether personal goals roll up into it, and its checkpoints, or the review months read as two of them. */
+/** What a goal kind may tailor (VAN-3108, VAN-3161, VAN-5054): its review categories, whether personal goals roll up into it, its words for a goal by shape, and its checkpoints, or the review months read as two of them. */
 export interface GoalKindSettings {
   readonly categories?: readonly string[];
   readonly contributors?: boolean;
   readonly reviews?: { readonly mid?: number; readonly end?: number };
+  /** What it calls a goal by its shape (VAN-5054): one with child goals, and one with a measure and none. */
+  readonly words?: { readonly parent?: string; readonly leaf?: string };
   readonly checkpoints?: readonly CheckpointBlock[];
 }
 
@@ -228,7 +230,10 @@ function layGoals(base: GoalKindSettings | undefined, own: NonNullable<Document[
   const end = own?.reviews?.end ?? base?.reviews?.end;
   const reviews = { ...(mid !== undefined ? { mid } : {}), ...(end !== undefined ? { end } : {}) };
   const checkpoints = own?.checkpoints ?? base?.checkpoints;
-  return { ...(categories ? { categories } : {}), ...(contributors !== undefined ? { contributors } : {}), ...(Object.keys(reviews).length ? { reviews } : {}), ...(checkpoints ? { checkpoints } : {}) };
+  const parent = own?.words?.parent ?? base?.words?.parent;
+  const leaf = own?.words?.leaf ?? base?.words?.leaf;
+  const words = { ...(parent ? { parent } : {}), ...(leaf ? { leaf } : {}) };
+  return { ...(categories ? { categories } : {}), ...(contributors !== undefined ? { contributors } : {}), ...(Object.keys(reviews).length ? { reviews } : {}), ...(Object.keys(words).length ? { words } : {}), ...(checkpoints ? { checkpoints } : {}) };
 }
 
 /** What a move keeps from its gate: an approval, people only, an independent review, and proof. */

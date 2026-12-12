@@ -2,7 +2,7 @@
  * The list engine's row views: List (sections by group, a row per thing,
  * its properties at the right), Table (a column per property), and Backlog
  * (the open rows ranked by hand, numbered, each with a grip). Every row
- * opens in the peek; a row a person may order carries a grip and drags to
+ * opens in the peek, but one the reader may not open; a row a person may order carries a grip and drags to
  * its place. Each cell sits in a named grid column (look.ts), so a row can
  * never hand its title the width of another cell.
  */
@@ -17,6 +17,7 @@ import { CellView, MarkView, PropCells, RowKey, SubLine } from './cells.tsx';
 /** What a row carries for the peek: a click or Enter opens it there; a link, a button, or a box inside keeps its own act. */
 export function usePeekRow(r: ListRow) {
   const l = useList();
+  if (r.closed) return { 'data-key': r.key };
   return {
     tabIndex: 0,
     'data-peek': r.href,

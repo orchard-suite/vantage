@@ -26,8 +26,11 @@ export const ViewDisplaySchema = z
   .strict();
 export type ViewDisplay = z.output<typeof ViewDisplaySchema>;
 
-/** Where a display is kept: a space's slug and the list in it, `<space>/<kind's slug there>`, or `<space>/*` for all its work. A place kept under a kind's old prefix still reads, and no list answers to it. */
-export const PlaceSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}\/(\*|[A-Z][A-Z0-9]{1,11}|[a-z0-9][a-z0-9-]{0,79})$/);
+/** Where a display is kept: a space's slug and the list in it, `<space>/<kind's slug there>`, or `<space>/*` for all its work, or `goals` for the Goals place. A place kept under a kind's old prefix still reads, and no list answers to it. */
+export const PlaceSchema = z.string().regex(/^(goals|[a-z0-9][a-z0-9-]{0,79}\/(\*|[A-Z][A-Z0-9]{1,11}|[a-z0-9][a-z0-9-]{0,79}))$/);
+
+/** The place key of the Goals place (VAN-5054), which is in no space. */
+export const GOALS_PLACE = 'goals';
 
 /** The place key of a space's list: a kind by its address, or all the space's work. */
 export const placeOf = (space: string, kind: string | undefined): string => `${space}/${kind ? kind.slice(kind.indexOf('/') + 1) : '*'}`;

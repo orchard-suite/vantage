@@ -36,6 +36,16 @@ function workFilters(view: ViewOf<'work'>): Readonly<Record<string, string>> {
   return out;
 }
 
+/** The Goals place's filters: each cut of the switch, each year, and each view, by their words, to the address each opens. */
+function goalsFilters(view: ViewOf<'goals-place'>): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const c of view.cuts) out[`Whose goals: ${c.text}`] = c.href;
+  for (const y of view.years) out[`Year: ${y.year}`] = y.href;
+  for (const s of [...view.views.built, ...view.views.saved]) out[`View: ${s.text}`] = s.href;
+  if (view.filter.clear) out['Clear filters'] = view.filter.clear;
+  return out;
+}
+
 export const DECLARATIONS: Declarations = {
   desk: (v) => {
     const open = v.desk.rows.find((r) => r.id === v.open);
@@ -64,6 +74,12 @@ export const DECLARATIONS: Declarations = {
   plan: page('plan'),
   map: page('map'),
   goals: page('goals'),
+  // The place by the cut and year it shows, then its first goals the reader may open.
+  'goals-place': (v) => {
+    const cut = v.cuts.find((c) => c.on);
+    const open = v.list.source.rows.filter((r) => !r.closed).slice(0, 10);
+    return { things: [{ kind: 'goals', title: v.words, address: `goals${cut ? `/${cut.id}` : ''}#${v.year}` }, ...open.map((r): PageThing => ({ kind: 'goal', title: r.title, address: r.key }))], acts: ['go', 'panel', 'filter'], filters: goalsFilters(v) };
+  },
   'goal-pack': page('goals'),
   style: page('style'),
   time: page('time'),

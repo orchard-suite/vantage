@@ -3,6 +3,7 @@
  * is the first rung of the climb: an agent reads an outline, then asks for
  * the one part it needs.
  */
+import { goalsPlaceLines } from './goals-place-text.ts';
 import { levelsOf, spaceSteps, stepsText } from '../tracking/steps.ts';
 import { gatesLine } from '../tracking/gates.ts';
 import { jobActsIn } from '../jobs/triage.ts';
@@ -333,6 +334,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(await yourDayOutline(ctx, p, a.day), `vantage_read ${dayAddress(a.day)}#<HH:MM>`);
     case 'glossary':
       return fit(await glossaryOutline(ctx, p, a.workspace), `vantage_read ${glossaryAddress(a.workspace)}#<word>`);
+    case 'goals':
+      return fit(await goalsPlaceLines(ctx, p, a.cut, a.part), `vantage_outline "?base: goal"`);
     case 'standards':
       return fit(await standardsOutline(ctx, p), 'vantage_outline standard/<scope>');
     case 'policies':

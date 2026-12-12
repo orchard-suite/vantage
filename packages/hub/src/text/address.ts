@@ -23,7 +23,7 @@ import { badRequest } from '../http.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files', 'goals']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -111,6 +111,8 @@ export type Address =
   | { readonly kind: 'day'; readonly day?: string; readonly part?: string }
   /** A Word or Excel file in the reader's own store (VAN-5028): `files/<id>`, by the id the store gives it, read and changed as text through the runtime's gate. */
   | { readonly kind: 'file'; readonly id: string; readonly part?: string }
+  /** The Goals place (VAN-5054): `goals` the cut it opens on for the caller, `goals/mine`, `goals/<scope>`, `goals/everyone`; `#<year>` names a year. */
+  | { readonly kind: 'goals'; readonly cut?: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -196,6 +198,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('files/') && head.length > 'files/'.length) return { kind: 'file', id: head.slice('files/'.length), ...withPart };
   if (head === 'glossary') return { kind: 'glossary', ...withPart };
   if (head.startsWith('glossary/') && head.length > 'glossary/'.length) return { kind: 'glossary', workspace: head.slice('glossary/'.length), ...withPart };
+  if (head === 'goals') return { kind: 'goals', ...withPart };
+  if (head.startsWith('goals/') && head.length > 'goals/'.length) return { kind: 'goals', cut: head.slice('goals/'.length), ...withPart };
   if (head === 'queries') return { kind: 'queries' };
   if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
@@ -336,6 +340,8 @@ export function thingAddress(a: Address): string {
       return `files/${a.id}`;
     case 'day':
       return a.day ? `day/${a.day}` : 'day';
+    case 'goals':
+      return a.cut ? `goals/${a.cut}` : 'goals';
     case 'mine':
       return MINE;
     case 'ask':

@@ -175,7 +175,7 @@ export const FRAME_CSS = `
 .kbtn{width:44px;height:44px;border:0;background:none}
 .ib{width:44px;height:44px}
 kbd{display:none!important}
-.tabbar{display:grid;grid-template-columns:repeat(6,1fr);align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabbar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
 .tabbar>a,.tabbar>button,.tb-more>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:4px 0;border:0;background:none;color:var(--muted);font:var(--w-medium) var(--fs-s)/1 var(--font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tabbar>[aria-current=page],.tb-more>button[aria-current=page],.tabbar>[aria-pressed=true]{color:var(--ink)}
 .tb-more{position:relative;display:flex}

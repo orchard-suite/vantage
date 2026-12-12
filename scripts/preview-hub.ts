@@ -30,6 +30,7 @@ import { seedOrders } from './preview-seed-orders.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
+import { seedGoalLines } from './preview-seed-goals.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -294,6 +295,8 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', `/items/${crews.key}/measure`, { value: 3, note: 'Three crews trained.' });
   await call(t, ada.headers, 'POST', `/items/${goalKeys[3]}/links`, { rel: 'part-of', target: goalKeys[2], share: 60 });
   await call(t, ada.headers, 'POST', `/items/${crews.key}/links`, { rel: 'part-of', target: goalKeys[2], share: 40 });
+  // The goals above and beside the team's, so the Goals place shows lines through every level of the scope tree (VAN-5054).
+  await seedGoalLines((h, m, path, b) => call(t, h, m, path, b), { ada, sam, bob, cy, dee }, { acme: acme.slug, technology: technology.slug, platform: platform.slug, payments: payments.slug }, top.key, year);
   // The owner says how sure she is of each (VAN-3161): high needs no reason, the others say what is in the way.
   const sure: readonly (readonly [number, string, string?])[] = [[0, 'high'], [1, 'high'], [2, 'medium', 'The label printers ship two weeks late.'], [3, 'low', 'Four of the ten stores have no printer yet.']];
   for (const [i, level, note] of sure) await call(t, ada.headers, 'POST', `/items/${goalKeys[i]}/confidence`, { level, ...(note ? { note } : {}) });

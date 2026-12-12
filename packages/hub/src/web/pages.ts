@@ -65,6 +65,7 @@ import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { deskModel, inboxAsk } from './desk-routes.ts';
 import { mineRoutes } from './mine-page.ts';
+import { goalsPlaceRoutes } from './goals-place-page.ts';
 import { INBOX, type DeskModel } from './desk-model.ts';
 import { MINE } from './inbox-ahead.ts';
 import { deskCount } from './rail-badges.ts';
@@ -262,6 +263,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', governanceRoutes(ctx));
   app.route('/', homesRoutes(ctx));
   app.route('/', mineRoutes(ctx));
+  app.route('/', goalsPlaceRoutes(ctx));
 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');
