@@ -4094,8 +4094,8 @@ note you may change has Edit or retract under it.
   title, why now, the choices, and your pick marked Recommended with its
   reason. The Desk and Sprout draw it with the same card: digits pick a
   choice, and one choice sends at once. The hub's own questions (a run in
-  the catalog that did not end well) carry a title, why, and choice
-  lines, and mark no pick.
+  the catalog that did not end well, on an item no agent works) carry a
+  title, why, and choice lines, and mark no pick.
 
   ```json
   {"item": "SW-12", "ask": "**How long should the price cache live?**", "header": "Cache life",
@@ -7069,9 +7069,16 @@ decide the run once, where it is (ORC-1019).
 - Ended well, the wait is gone: the item is free to start, or its
   holder goes on. A routine `on: event` with `events: [waited]` starts
   the owner's agent on it then; with none, its next turn reads its
-  owner. Failed, declined, cancelled, or sent back, the hub
-  writes a note that names the item's owner, with the reason; what
-  follows is theirs to say.
+  owner. Failed, declined, cancelled, or sent back, it is work before
+  it is a question (VAN-3162). On an item delegated to agents, the hub
+  asks nobody: it writes a note to the next run with what the run asked
+  for, the catalog's words, and its link, and the item comes back to
+  the queue with that note on its card (`for the next run:`). Find why
+  in the system the run called (its logs, its correlation id), fix what
+  you can, and ask the owner only for a decision that is theirs, with
+  your pick. On an item no agent works, the hub asks its owner what
+  follows, in plain words: what the run asked for, the catalog's words
+  as its own, and that no agent has looked.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.
 
 ### Waiting on a record
@@ -7092,8 +7099,10 @@ asks them, and the work goes on by itself.
 - When a ruling takes the record out of proposed, each open item that
   waits on it gets one `waited` event saying how. Accepted, the wait
   is gone, and the item is free to start. Declined, deprecated, or
-  superseded, the wait ends too, and the hub asks the item's owner what
-  follows, with the ruling's reason and the record's link.
+  superseded, the wait ends too. On an item delegated to agents, its
+  next run hears it, with the ruling's reason and the record's link, to
+  change the work to fit; on one no agent works, the hub asks its owner
+  what follows (VAN-3162).
 - Unlink it by the same citation.
 
 #### The session that waited resumes

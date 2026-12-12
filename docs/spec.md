@@ -4447,9 +4447,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it, and every five minutes as the net; an end the net finds first is
   logged as a missed event (`catalog.run.missed`). Each end appends one
   `waited` event to every open item that waits on the run, which the
-  broker carries; an end that is not well asks the item's owner what
-  follows, with the reason, the run's link, and two answers (ask for it
-  again, change the work), and the item stays where it is (VAN-3137). An Inbox row of the run's approval names
+  broker carries. An end that is not well is work first (VAN-3162): on
+  an item delegated to agents it is a note to the next run, with what
+  the run asked for, the catalog's words, and the run's link, and the
+  queue offers the item again; on an item no agent works it asks the
+  owner what follows, in plain words, with two answers (ask for it
+  again, change the work), and says no agent has looked. Either way
+  the item stays where it is (VAN-3137). An Inbox row of the run's approval names
   the items it frees, and a question whose words link a catalog run is
   refused.
   The session that waited resumes (ORC-1021). The event that makes a

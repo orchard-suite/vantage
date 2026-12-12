@@ -38,7 +38,7 @@ const ENDED_WELL = new Set(['succeeded']);
 const ENDED = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled', 'returned']);
 
 /** What the hub asks when a run did not end well (VAN-3147). */
-const RUN_ASK: WaitAsk = {
+export const RUN_ASK: WaitAsk = {
   header: 'The run did not end well',
   why: 'This item waits on that run, and cannot go on until you say what follows.',
   choices: [
@@ -48,6 +48,9 @@ const RUN_ASK: WaitAsk = {
   follows: 'What follows is yours to say: ask for it again, or change the work.',
   linkWord: 'Its run',
   noReason: 'The catalog gave no reason.',
+  said: 'The catalog said',
+  whatWord: 'It asked for',
+  agents: 'Find why in the system the run called (its logs, its correlation id), and fix what you can. Ask the owner only for a decision that is theirs, with your pick (VAN-3162).',
 };
 
 /** The kept form of a run a caller names; only an item's wait may name one, and only on a hub that reads a catalog. */
@@ -111,7 +114,14 @@ async function waiters(db: Db, orgId: string, runId: string): Promise<{ id: stri
   );
 }
 
-const RunSchema = z.object({ id: z.string(), action: z.string().default(''), state: z.string(), entityTitle: z.string().nullish(), label: z.string().nullish(), link: z.string().nullish(), summary: z.string().nullish(), decidedBy: z.string().nullish(), canDecide: z.boolean().optional(), log: z.array(z.object({ message: z.string() }).loose()).default([]) }).loose();
+const RunSchema = z.object({ id: z.string(), action: z.string().default(''), state: z.string(), entityTitle: z.string().nullish(), label: z.string().nullish(), link: z.string().nullish(), summary: z.string().nullish(), decidedBy: z.string().nullish(), inputTitles: z.record(z.string(), z.string()).nullish(), canDecide: z.boolean().optional(), log: z.array(z.object({ message: z.string() }).loose()).default([]) }).loose();
+
+/** What a run asked for, in plain words: its action, on what, with the titles of its inputs, and who approved it (VAN-3162). */
+export function askedFor(run: Pick<z.output<typeof RunSchema>, 'action' | 'entityTitle' | 'inputTitles' | 'decidedBy'>): string | undefined {
+  if (!run.action) return undefined;
+  const inputs = Object.values(run.inputTitles ?? {}).filter(Boolean);
+  return `${run.action}${run.entityTitle ? ` on ${run.entityTitle}` : ''}${inputs.length ? ` (${inputs.join(', ')})` : ''}${run.decidedBy ? `, approved by ${run.decidedBy}` : ''}`;
+}
 
 /** What one read did: whether the run ended now, and whether the net found an end no event named. */
 export interface RunRead {
@@ -158,7 +168,8 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
   // An end the net found that no event named first.
   const missed = cause === 'net' && !kept?.heard_at;
   if (missed) log.warn('catalog.run.missed', { state: run.state });
-  for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: run.state, well: ENDED_WELL.has(run.state), ...(reason ? { reason } : {}), ...(run.link ? { link: run.link } : {}) }, RUN_ASK);
+  const what = askedFor(run);
+  for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: run.state, well: ENDED_WELL.has(run.state), ...(reason ? { reason } : {}), ...(run.link ? { link: run.link } : {}) }, RUN_ASK, what);
   // The session that waited on it is woken now, not on the next pass (ORC-1021).
   await wakePass(ctx, orgId);
   return { ended: true, missed, items: items.length };

@@ -22,7 +22,11 @@ lifecycle moves it through, and the people and runs that hold it. Read
    (`guide#steering-a-department`). Each card
    names what to read first, with sizes, the last run's handoff note,
    and a note its owner left for the next run (`for the next run:`).
-   Read both before anything else. A note that says to plan the item
+   Read both before anything else. A note from the hub that says a run
+   or a ruling the item waited on failed is your work, not your
+   person's (VAN-3162): find why in the system that ran it (its logs,
+   its correlation id), fix what you can, and ask the owner only for a
+   decision that is theirs, with your pick. A note that says to plan the item
    asks you to chart it: follow the `roadmap` skill's Chart mode, and
    build nothing. Past the item and its state's
    page, read-first climbs: the item's parent and each roadmap item

@@ -2,21 +2,23 @@
  * A wait on something outside the item's own kind ended: a catalog run
  * (ORC-1019) or a record's ruling (VAN-3156). Each item that waited gets one
  * `waited` event saying how it ended, which the estate's broker carries to
- * whoever starts work on it (VAN-6002). One that did not end well goes to
- * the item's owner as a question, with the reason and a link; an item with
- * nobody to ask keeps it as a note.
+ * whoever starts work on it (VAN-6002). One that did not end well is work
+ * before it is a question (VAN-3162): an item its owner delegated to agents
+ * gets the end as a note to its next run, and only an item no agent works
+ * asks its owner, in plain words. An item with nobody to ask keeps it as a
+ * note.
  */
 import type { AppContext } from '../context.ts';
 import { append, HUB, stateById } from './store.ts';
 import { itemTransaction } from './feed.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { QUESTION_MAX, type EventData } from './state.ts';
+import { NEXT_ROUND, NOTE_MAX, QUESTION_MAX, type EventData } from './state.ts';
 import { hubAsks } from './questions.ts';
 import { clip } from './notices.ts';
 import { endedWords } from './waited-words.ts';
 
-/** What the hub asks an item's owner when its wait did not end well (VAN-3147): it has no view to recommend, so it marks no pick. */
+/** What the hub asks an item's owner when its wait did not end well and no agent works it (VAN-3147, VAN-3162): it has no view to recommend, so it marks no pick. */
 export interface WaitAsk {
   readonly header: string;
   readonly why: string;
@@ -27,10 +29,19 @@ export interface WaitAsk {
   readonly linkWord: string;
   /** The reason the question gives when its source gave none. */
   readonly noReason: string;
+  /** Who the reason's words are, such as "The catalog said". */
+  readonly said: string;
+  /** What leads the thing it waited for, such as "It asked for". */
+  readonly whatWord: string;
+  /** What the item's next run is told to do with it, on an item delegated to agents (VAN-3162). */
+  readonly agents: string;
 }
 
-/** Tells one item that waited how its wait ended; one that did not end well asks the item's owner what follows (VAN-3137). */
-export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>, ask: WaitAsk): Promise<void> {
+/** The line that says no agent looked, on the owner's question. */
+export const NOBODY_LOOKED = 'No agent works this item, so nobody has looked into why.';
+
+/** Tells one item that waited how its wait ended; one that did not end well goes to its agents first, else asks its owner what follows (VAN-3137, VAN-3162). `what` says in plain words what it waited for. */
+export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string, data: Extract<EventData, { type: 'waited' }>, ask: WaitAsk, what?: string): Promise<void> {
   await itemTransaction(ctx.db, async (tx) => {
     const before = await stateById(tx, itemId, true);
     if (!before || before.class === 'done' || before.class === 'parked') return;
@@ -42,10 +53,18 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
     const s = await append(tx, { orgId, itemId, before, data, actor: HUB, key: undefined, answer: `${before.key}: ${data.target} ${ran}`, named });
     if (data.well) return;
     const link = data.link ? ` [${ask.linkWord}](${data.link}).` : '';
-    const follows = `\n\n${ask.follows}`;
-    const reason = clip(data.reason ?? ask.noReason, QUESTION_MAX - data.target.length - ran.length - link.length - follows.length - 8);
+    const head = `**${data.target} ${ran}.**${what ? ` ${ask.whatWord}: ${what}.` : ''}`;
+    const said = (reason: string) => (data.reason ? `${ask.said}: ${reason}` : reason);
+    if (before.delegate) {
+      const tail = `${link}\n\n${ask.agents}`;
+      const text = `${head} ${said(clip(data.reason ?? ask.noReason, NOTE_MAX - head.length - ask.said.length - tail.length - 8))}${tail}`;
+      await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${before.key}: told its next run`, named });
+      return;
+    }
+    const follows = `\n\n${NOBODY_LOOKED} ${ask.follows}`;
+    const reason = clip(data.reason ?? ask.noReason, QUESTION_MAX - head.length - ask.said.length - link.length - follows.length - 8);
     const { header, why, choices } = ask;
-    const asked = await hubAsks(tx, orgId, s, kind.definition, `**${data.target} ${ran}.** ${reason}${link}${follows}`, named, { header, why, choices });
-    if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `**${data.target} ${ran}.** ${data.reason ?? ask.noReason}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
+    const asked = await hubAsks(tx, orgId, s, kind.definition, `${head} ${said(reason)}${link}${follows}`, named, { header, why, choices });
+    if (asked === s) await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text: `${head} ${said(data.reason ?? ask.noReason)}${link}` }, actor: HUB, key: undefined, answer: `${before.key}: noted`, named });
   });
 }

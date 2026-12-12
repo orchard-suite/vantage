@@ -56,7 +56,7 @@ export async function recordsWaitedOn(db: Db, orgId: string, links: readonly { r
 export const recordText = (w: WaitedRecord): string => `${w.ref}, for ${w.rulers} to rule on it`;
 
 /** What the hub asks when a record an item waits on was ruled any way but accepted. */
-const RECORD_ASK: WaitAsk = {
+export const RECORD_ASK: WaitAsk = {
   header: 'The record was not accepted',
   why: 'This item waited on that ruling, and cannot go on until you say what follows.',
   choices: [
@@ -66,6 +66,9 @@ const RECORD_ASK: WaitAsk = {
   follows: 'What follows is yours to say: change the work, or drop it.',
   linkWord: 'The record',
   noReason: 'The ruling gave no reason.',
+  said: 'The ruling said',
+  whatWord: 'It waited on',
+  agents: 'Read the ruling, and change the work to fit it. Ask the owner only for a decision that is theirs, such as whether to drop the work, with your pick (VAN-3162).',
 };
 
 /** The open items that wait on this record. */
@@ -82,7 +85,7 @@ export async function recordRuled(ctx: AppContext, orgId: string, id: string, re
   const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [row.workspace_id]))[0]?.slug ?? '';
   const ref = refOf(row);
   const link = `${ctx.config.PUBLIC_URL}${recordUrl(ws, ref)}`;
-  for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: ref, state: row.status, well: row.status === 'accepted', ...(reason && row.status !== 'accepted' ? { reason } : {}), link }, RECORD_ASK);
+  for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: ref, state: row.status, well: row.status === 'accepted', ...(reason && row.status !== 'accepted' ? { reason } : {}), link }, RECORD_ASK, `${ref} (${row.title})`);
   await wakePass(ctx, orgId);
   return items.length;
 }
