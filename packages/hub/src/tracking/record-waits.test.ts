@@ -8,6 +8,9 @@ import { itemOutline } from '../text/items.ts';
 import { findItem } from './access.ts';
 import { hasFact } from './facts.ts';
 import { frontierOf } from './frontier.ts';
+import { queue } from './queue.ts';
+import { RECORD_ASK } from './record-waits.ts';
+import { NOBODY_LOOKED } from './waited.ts';
 import { link, put } from './write.ts';
 
 const opened: TestApp[] = [];
@@ -70,6 +73,25 @@ describe('an item that waits on a proposed record', () => {
     expect(text).toContain(`**${w.proposed.ref} was declined.**`);
     expect(text).toContain('Orders stay where they are this year.');
     expect(text).toContain(`/w/${w.ws.slug}/decisions/${w.proposed.ref}`);
+    // It names the record by its title, whose words the reason is, and that no agent looked (VAN-3162).
+    expect(text).toContain(`It waited on: ${w.proposed.ref} (${w.proposed.title}). The ruling said: declined: Orders stay where they are this year.`);
+    expect(text).toContain(NOBODY_LOOKED);
+  });
+
+  test('a declined record on an item delegated to agents asks nobody: its next run hears it, and the queue offers it (VAN-3162)', async () => {
+    const w = await world();
+    await put(w.t.ctx, w.p, { item: 'ADA-1', delegate: true }, 'd1');
+    await link(w.t.ctx, w.p, 'ADA-1', { rel: 'waits-on', target: w.proposed.ref }, 'l1');
+    await ruleDecision(w.t.ctx, w.p, w.proposed.ref, { decline: 'Orders stay where they are this year.' });
+    const [waited, noted, ...rest] = await w.events();
+    expect(waited).toEqual({ type: 'waited', data: expect.objectContaining({ state: 'declined', well: false }) });
+    expect(rest).toEqual([]);
+    expect(noted).toEqual({ type: 'noted', data: expect.objectContaining({ to: 'next' }) });
+    const text = String(noted?.data['text']);
+    expect(text).toContain(`**${w.proposed.ref} was declined.** It waited on: ${w.proposed.ref} (${w.proposed.title}). The ruling said: declined: Orders stay where they are this year.`);
+    expect(text).toContain(RECORD_ASK.agents);
+    expect((await w.item()).questions).toEqual([]);
+    expect((await queue(w.t.ctx, w.p)).cards.find((c) => c.key === 'ADA-1')?.next).toContain(`${w.proposed.ref} was declined`);
   });
 
   test('a record already ruled is refused, by its status', async () => {

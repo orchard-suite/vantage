@@ -7,7 +7,9 @@ import { findItem } from '../tracking/access.ts';
 import { hasFact } from '../tracking/facts.ts';
 import { ask } from '../tracking/questions.ts';
 import { link, put } from '../tracking/write.ts';
-import { readRun, runCause, runsNet, RUNS_EVENT } from './runs.ts';
+import { queue } from '../tracking/queue.ts';
+import { NOBODY_LOOKED } from '../tracking/waited.ts';
+import { readRun, RUN_ASK, runCause, runsNet, RUNS_EVENT } from './runs.ts';
 import { waitingElsewhere } from './waits.ts';
 
 const opened: TestApp[] = [];
@@ -29,7 +31,7 @@ function catalog() {
       calls.push({ url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers).entries()), body: undefined });
       const json = url.includes('/v1/mine/approvals')
         ? { blueprint: 'it_approval', waiting: 1, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', fields: { source: 'orrery', kind: 'action run', url: 'https://catalog.example.com/actions/runs/r1' }, requester: 'ada@example.com', updatedAt: '2026-12-01T10:00:00Z', actions: [] }] }
-        : { id: 'r1', action: 'Apply', entityTitle: 'shop network', state: run.state, summary: run.summary, link: 'https://catalog.example.com/actions/runs/r1', canDecide: run.canDecide, log: [] };
+        : { id: 'r1', action: 'Apply', entityTitle: 'shop network', inputTitles: { 'zone:east': 'East zone' }, decidedBy: 'ada@example.com', state: run.state, summary: run.summary, link: 'https://catalog.example.com/actions/runs/r1', canDecide: run.canDecide, log: [] };
       return new Response(JSON.stringify(json), { status: 200, headers: { 'content-type': 'application/json' } });
     },
     { preconnect: () => undefined },
@@ -102,7 +104,9 @@ describe('an item that waits on a catalog run', () => {
     await w.work();
     const said = await w.events();
     expect(said.map((e) => e.type)).toEqual(['waited', 'asked']);
-    expect(String(said[1]!.data['text'])).toContain('**run:orrery#r1 was declined.** Not during the sale.');
+    // It says what was asked in plain words, whose words the reason is, and that no agent looked (VAN-3162).
+    expect(String(said[1]!.data['text'])).toContain('**run:orrery#r1 was declined.** It asked for: Apply on shop network (East zone), approved by ada@example.com. The catalog said: Not during the sale.');
+    expect(String(said[1]!.data['text'])).toContain(NOBODY_LOOKED);
     // The hub says why and offers both, with no pick: it has no view to recommend (VAN-3147).
     expect(said[1]!.data).toMatchObject({ header: 'The run did not end well', why: expect.stringContaining('waits on that run'), choices: [{ label: 'Ask for it again' }, { label: 'Change the work' }], to: [{ kind: 'user', id: w.p.userId }] });
     expect((said[1]!.data['choices'] as { pick?: true }[]).some((c) => c.pick)).toBe(false);
@@ -111,6 +115,26 @@ describe('an item that waits on a catalog run', () => {
     expect(after.state).toBe(state);
     expect(after.questions).toHaveLength(1);
     expect(await hasFact(w.t.ctx.db, after.id, 'waiting')).toBe(true);
+  });
+
+  test('a run that fails on an item delegated to agents asks nobody: its next run hears it, and the queue offers it (VAN-3162)', async () => {
+    const w = await world();
+    await put(w.t.ctx, w.p, { item: 'ADA-1', delegate: true }, 'd1');
+    w.net.run.state = 'failed';
+    w.net.run.summary = 'webhook answered 500';
+    await w.work();
+    const said = await w.events();
+    expect(said.map((e) => e.type)).toEqual(['waited', 'noted']);
+    expect(said[1]!.data).toMatchObject({ to: 'next' });
+    const text = String(said[1]!.data['text']);
+    expect(text).toContain('**run:orrery#r1 failed.** It asked for: Apply on shop network (East zone), approved by ada@example.com. The catalog said: webhook answered 500 [Its run](https://catalog.example.com/actions/runs/r1).');
+    expect(text).toContain(RUN_ASK.agents);
+    const after = await w.item();
+    expect(after.questions).toHaveLength(0);
+    expect(await hasFact(w.t.ctx.db, after.id, 'waiting')).toBe(false);
+    const offered = await queue(w.t.ctx, w.p);
+    expect(offered.cards.map((c) => c.key)).toContain('ADA-1');
+    expect(offered.cards.find((c) => c.key === 'ADA-1')?.next).toContain('run:orrery#r1 failed');
   });
 
   test('the net reads a run no event named, and reports its end as a missed event', async () => {
