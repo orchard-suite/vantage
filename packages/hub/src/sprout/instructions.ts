@@ -31,13 +31,19 @@ export interface Layers {
 
 export const NO_LAYERS: Layers = { estate: '', workspaces: [] };
 
+/** Where the chief of staff brief lives: the plugin's `orchestrate` skill, the one text a desktop client and the hub follow (VAN-5049 point 19). */
+export const CHIEF_OF_STAFF_FILE = join(import.meta.dir, '..', '..', '..', '..', 'skills', 'orchestrate', 'SKILL.md');
+
+/** A skill's text without its header. */
+export const skillBody = (text: string): string => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
+
 /**
- * The chief of staff skill that ships with Vantage, in the hub's own terms
- * (VAN-5042 points 5 and 17): what the person's conversation for the day
- * does. It is the slot's default; the skill an estate names at `sprout`
- * fills it instead.
+ * The chief of staff skill that ships with Vantage (VAN-5042 points 5 and
+ * 17): what the person's conversation for the day does, read from the
+ * plugin's own skill without its header. It is the slot's default; the
+ * skill an estate names at `sprout` fills it instead.
  */
-export const CHIEF_OF_STAFF = readFileSync(join(import.meta.dir, 'chief-of-staff.md'), 'utf8').trim();
+export const CHIEF_OF_STAFF = skillBody(readFileSync(CHIEF_OF_STAFF_FILE, 'utf8'));
 
 /** The person a session works for, as Sprout is told of them when it opens. */
 export interface Person {

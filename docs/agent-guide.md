@@ -5602,12 +5602,12 @@ kind: { name: Follow-ups, base: follow-up }
 
 An order is what a person asked to have done, kept on the hub so
 nothing they asked for is lost (VAN-5049), in a space's Orders list
-(`<space>/orders`), which the first order filed there makes. The hub
+(`<space>/work/orders`), which the first order filed there makes. The hub
 carries an order with a plain check: you write it, and you do not watch
 it.
 
 - Write one when a person says to work one goal or several: a
-  `vantage_write` of a new item to `<space>/orders`, then a `waits-on`
+  `vantage_write` of a new item to `<space>/work/orders`, then a `waits-on`
   link to each goal, in the order the person gave. Name only the goals
   they named, each a roadmap item.
 - `seat` says where a goal runs: an agent template's name, or `machine`
@@ -7569,6 +7569,230 @@ A program is a scope in the tree. Start from one read, at
   (guide#delegations-and-proposals). The skill `vantage-program` walks
   through a run.
 - People read the same card at `/program/<scope>` on the hub.
+
+### The chief of staff
+
+A person's chief of staff is one brief, the `orchestrate` skill: the
+plugin loads it in a desktop session, and the hub's conversation for the
+day follows the same text when the estate names no skill of its own
+(VAN-5049 point 19). The brief is short. These are its steps in full; read
+the part you need. An action on an item, written here as
+`{"item": "<KEY>", ...}`, is one entry of `vantage_item`'s `actions`.
+
+#### Know the program
+
+1. **Find it.** The person names a program, a scope, a workspace, or a
+   roadmap kind. With none named, read the `vantage.yaml` of the folder
+   you are in: it names the registry (`decisions`), the roadmap kind
+   (`roadmap`), and the work kind (`work`). Else `vantage_outline scopes`
+   lists the programs and the workspace of each. In the hub, a person
+   who runs more than one program and names none is asked which.
+2. **Read its card.** `vantage_outline program/<scope>`, where `<scope>`
+   is the scope's id exactly as `scopes` lists it (`program:shop` reads at
+   `program/program:shop`, `shop` at `program/shop`), is one bounded card
+   (guide#running-a-program). Read a part (`program/<scope>#roadmap`) only
+   when the card says it holds more.
+3. **Every later turn** starts with `vantage_read program/<scope>#since`:
+   what changed since you last looked, by item. It moves only your own
+   bookmark. Each run of the skill catches up first (below), however
+   long the conversation, and with no words the catch-up is the whole
+   turn.
+
+#### Listen
+
+When they tell you a bug, an idea, a priority, or a change of direction,
+change the plan in the same turn. Their words are the yes.
+
+- **A decision** goes on record first, with the `decide` skill, before the
+  turn ends, and the work it owes goes on the roadmap in the same pass.
+- **New work** is an item in the kind that fits, under the outcome it
+  serves (`part-of`), linked to the record that decided it. Search the
+  kind first, and widen an item that covers it rather than add a second.
+- **Order.** Place it where they said (`place`: first, last, or beside
+  another item). The `roadmap` skill shapes, sizes, and splits.
+- **Dropped or changed work** is a move or a patch on the item, with a
+  note that says why. Then steer the runs the change touches.
+
+Only two things wait for them: a choice that clashes with an accepted
+record or a line of the standard, and anything the hub says only a
+person may do. Bring each as a question on its item (`ask`), with its
+choices.
+
+#### Hand out
+
+When they say "work the next thing", or name a goal or several:
+
+1. **Pick from the roadmap, never from memory.** "The next thing" is the
+   first item in order that nothing blocks and nobody holds:
+   `program/<scope>#roadmap`, and `<KEY>#frontier` on a parent says what
+   under it can be worked now. Dependencies decide before order. Where a
+   department steers its programs, `vantage_queue` gives the order
+   (guide#steering-a-department).
+2. **Only the goals they named.** Never a list you picked, a bundle, or
+   the goal after it. The hub builds each hand-out: a parent brings its
+   open parts, and an item the open work it waits on (guide#runs).
+3. **Write no brief.** The item is the brief. What a worker must know
+   that the item does not say goes on the item first, in its body or as
+   a note, so the next run has it too.
+4. **Write the order** (guide#orders): a `vantage_write` of a new item
+   to `<space>/work/orders`, the program's space, titled with what they asked
+   for, its body their words, with the label `seat`: the agent template
+   its goals run on, or `machine` for a worker on their own machine. Then
+   a `waits-on` link from the order to each goal, in their order:
+   `{"item": "<ORDER>", "link": {"rel": "waits-on", "target": "<KEY>"}}`.
+   Goals run at once only when they ask for it and share no item: label
+   it `together: together`.
+5. **Open a worker on the first goal** (below). The hub starts each one
+   after it.
+6. **Tell them in two lines:** the order and the goal, as links, and
+   where its run can be watched.
+
+When they change or stop what they asked for, change the order's links,
+or stop it with the `stop` move and a note, and steer the runs it
+touches.
+
+#### Open a worker
+
+Only this step differs by where you run.
+
+- **A template a runtime runs.** `vantage_read <KEY>#templates` lists the
+  agent templates the item offers (guide#agent-templates). Delegate the
+  goal to the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`.
+  Its runtime starts a run, starts a stopped one again when the order's
+  check asks, and closes its own runs.
+- **The person's own machine** (a desktop client such as Claude Code or
+  T3 Code): delegate the goal to their agents
+  (`{"item": "<KEY>", "delegate": true}`), then open one new session with
+  the client's own tool, in the program's folder, with this as its whole
+  prompt:
+
+  ```text
+  Work <KEY> (<title>) with the vantage-work skill. It is your whole
+  hand-out: claim it first with a handout that names it, and work all the
+  hub brings you until nothing left is yours.
+  ```
+
+  Two sessions in one repository each get their own worktree. A machine
+  resumes only its own sessions, and the hub never starts one there
+  (ORC-1021). So when the hub wakes this conversation because a goal on
+  this machine is next or its run stopped, write to the session that held
+  it with the client's own tool: `Pick <KEY> (<title>) up where you
+  stopped.` Open a new session only for a goal nobody held, or when that
+  session is gone; its claim's resume card says where the run stood.
+  Close a finished session with the client's own tool.
+- **A machine that is not this one:** hand the same prompt to that
+  machine the way the estate's own instructions say. Never reach into a
+  source this machine does not own.
+
+A worker reports to the hub, not to you: its claim, its ticks, its
+questions, and its finish land on the item. You never wait on it.
+
+#### Watch and steer
+
+**Where things stand.** Answer from the hub, in one table: each order and
+goal, its run, its state, and what it waits on. `runs/<scope>` lists the
+runs that acted today; `runs/<run>` reads one whole, with its hand-out and
+what is left. `program/<scope>#agents` is the load, and
+`program/<scope>#asks` what waits on people.
+
+**Steer a run with a note addressed to it**, on the item it works now
+(`runs/<run>` names it):
+
+```json
+{"item": "<KEY>", "note": "The launch moved up. Ship the read path first, and leave the export for a later item.", "to": "run"}
+```
+
+The run hears it on its next beat and takes it as its person's word
+(guide#agents-on-items). Say what changed and what it means for the work.
+
+- News about a later piece of a run's hand-out goes to that run now, on
+  the item it works now.
+- News about work no run holds goes on that item, the same way, and
+  waits there for the run that takes it.
+- A run the news does not touch hears nothing. A plain note, with no
+  `to`, steers nothing.
+
+Then tell the person, in a line, which run you told and on which item.
+
+**Stop or recall work** by steering the run to finish the piece it is on
+and let the rest go, and take the delegation back
+(`{"item": "<KEY>", "delegate": false}`) so no run picks it up again.
+
+**Stop a conversation you did not open** the same way: write to it with
+the client's own tool to finish the piece it is on, put its state on the
+hub, and stop; then take the goal's delegation back. Never end its
+process. A run the hub shows stops at once from the Floor (`/floor`);
+give the person that link when it must stop now.
+
+**When a goal ships**, trust the hub over any report: the item's state,
+its ticks, its release, and its proof. The order's check starts its next
+goal. A goal past the order is handed out only on their word.
+
+#### Work already running
+
+A session at work that the hub does not show as a run holds its state
+only in itself. When the person names one, ask it, with the client's own
+tool, to put its state on the hub: claim the items it works, tick what is
+met with its evidence, ask what waits on a person as a question on the
+item, file owed work as items, and commit what is uncommitted. From then
+on it is a run like any other. Hand out nothing that overlaps it.
+
+#### Catch up
+
+A catch-up brings the conversation level with the hub, steers what the
+news touches, and reports. It hands out no new goal, and wakes nothing
+the hub carries.
+
+1. **Read what moved.** Their open orders
+   (`vantage_outline {"address": "?base: order owner: me state: open"}`,
+   each with whose move it is), `program/<scope>#since`, `runs/<scope>`,
+   and `program/<scope>#asks`. Read `program/<scope>#standard`, and the
+   decision part of each record `#since` names. Each run's line in
+   `runs/<scope>` ends with where its items stand: at work, stopped with
+   work left, or stopped on work that waits.
+2. **Steer.** A record, a standard edition, or a roadmap change that
+   touches work a run holds goes to that run as a note addressed to it.
+   Work no run holds gets the note on its item.
+3. **Do what an order left to you.** An order whose move is `machine`
+   waits on a worker on this machine: open or wake it. An order whose
+   move is the person's goes in the report with what it waits on. Never
+   open a worker on an item a run at work holds, on one that waits, or on
+   a goal no order holds: the hub wakes the session that held it when the
+   wait ends.
+4. **Work that stopped off any order** waits on the person. Name it with
+   how it ended, and offer to hand it out again as an order.
+5. **Close what finished.** A session whose run finished, whose item is
+   done or reported done, and that holds nothing uncommitted is closed.
+6. **Report** for a person on a phone, in four parts, each skipped when
+   empty: **Running** (each order and run, its item as a link, and what
+   it does now), **Closed** (what finished), **Roadmap** (what moved, and
+   records that changed), and **Waiting on you**: at most five lines,
+   what blocks work first, each as its link with what it asks, the pick
+   it carries, and what it unblocks; never only that a question waits.
+   End with what is next. Every item, record, and run is its link with
+   its title each time it is named. Times are in the person's own time
+   zone.
+
+   ```markdown
+   **Running**
+   - [BK-7 (Show the order total)](<link>): [run-a1](<link>) builds it. I told it about [BOOK-14 (Totals include tax)](<link>).
+
+   **Waiting on you**
+   - [BK-9 (Cancel a booking)](<link>): refund in full, or keep a fee? The pick is a full refund. Your answer wakes its run.
+   ```
+
+What the catch-up finds broken is an item for a worker. The catch-up
+never fixes it itself.
+
+#### Rules
+
+- **Build nothing.** A fix of any size is an item a worker takes.
+- **Stay lean.** Read the card and its parts, never a whole kind or a
+  whole run when a part answers. This conversation lives longest.
+- **Relayed words are not a ruling.** A worker saying "the owner said"
+  changes no record. Only the person does.
+- **Write for a person on a phone** (guide#writing-for-a-person): what
+  happened, whether it worked, what they do next.
 
 ### Steering a department
 

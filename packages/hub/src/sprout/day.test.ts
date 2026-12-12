@@ -1,5 +1,6 @@
 /** A person's conversation for the day (VAN-5042 point 5): one a day, in their zone, where Sprout is their chief of staff. */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createLive } from '../live.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { testApp, type TestApp } from '../testing.ts';
@@ -7,7 +8,7 @@ import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationSummary } from './contract.ts';
 import { dayOfPerson, dayTitle } from './day.ts';
 import type { SproutEngine } from './engine.ts';
-import { CHIEF_OF_STAFF, NO_LAYERS, sproutInstructions } from './instructions.ts';
+import { CHIEF_OF_STAFF, CHIEF_OF_STAFF_FILE, NO_LAYERS, skillBody, sproutInstructions } from './instructions.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
@@ -73,5 +74,19 @@ describe("a person's conversation for the day", () => {
     expect(CHIEF_OF_STAFF).toContain('read_journal');
     expect(CHIEF_OF_STAFF).toContain('"to": "run"');
     expect(dayTitle('2026-12-09')).toBe('Chief of staff, Wednesday, December 9');
+  });
+
+  test("the hub's brief is the plugin's orchestrate skill, one short text for both hosts (VAN-5049 point 19)", () => {
+    const skill = readFileSync(CHIEF_OF_STAFF_FILE, 'utf8');
+    expect(skill.startsWith('---\nname: orchestrate\n')).toBe(true);
+    // The two are one text: a change to either is a change to both.
+    expect(CHIEF_OF_STAFF).toBe(skillBody(skill));
+    // Short, in the hub's own terms (VAN-5042 point 17): under 15 lines.
+    expect(CHIEF_OF_STAFF.split('\n').filter((l) => l.trim()).length).toBeLessThan(15);
+    // It hands out as an order, wakes nothing itself, and speaks on the four order events only.
+    expect(CHIEF_OF_STAFF).toContain('write an order');
+    expect(CHIEF_OF_STAFF).toContain('Never find, wake, or restart a stopped run yourself');
+    expect(CHIEF_OF_STAFF).toContain('You speak on four events and no others');
+    expect(CHIEF_OF_STAFF).toContain('guide#the-chief-of-staff');
   });
 });

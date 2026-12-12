@@ -4,15 +4,21 @@
  * cache's run finished, the search run's session ended with work left,
  * the run removing a saved card asked Ada a question and stopped, and the
  * run charging a saved card waited on a task of hers, which she did, so
- * the hub woke it and it works again.
+ * the hub woke it and it works again. Ada's order of the two saved card
+ * parts, run together on the builder, holds both; no order holds the
+ * search work.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
 import { wakePass } from '../../packages/hub/src/tracking/wake.ts';
 import { readSince } from '../../packages/hub/src/program/since.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
+import { orderPass } from '../../packages/hub/src/tracking/order-check.ts';
 import { act, BUILDER, floor, floorOptions } from '../worlds/floor.ts';
 import { keyOf, record } from '../worlds/shop.ts';
+
+/** The key the hub gives Ada's order. */
+const ORDER = 'SHOPW-14';
 
 export default {
   options: floorOptions,
@@ -75,5 +81,11 @@ export default {
     await act(ada, { item: task, move: 'done' });
     await wakePass(hub.ctx, DEFAULT_ORG);
     await act(charge, { item: f.charge, claim: true }, { item: f.charge, move: 'building' });
+    // The two saved card parts are on her order, run together on the builder; the search goal she handed out before orders.
+    const order = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/orders', text: '---\ntitle: Pay with a saved card\nlabels:\n  seat: builder\n  together: together\n---\nRemove a saved card, and charge one.\n' }], message: 'Ordered this morning' }));
+    if (order !== ORDER) throw new Error(`the catch-up case names the order ${ORDER}, and the hub filed ${order}`);
+    await act(ada, { item: order, link: { rel: 'waits-on', target: f.remove } }, { item: order, link: { rel: 'waits-on', target: f.charge } });
+    // The hub's check carried the order through all of it.
+    await orderPass(hub.ctx, DEFAULT_ORG);
   },
 } satisfies Seed;
