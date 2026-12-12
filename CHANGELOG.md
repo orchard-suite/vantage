@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.7.0](https://github.com/orchard-suite/vantage/compare/v6.6.0...v6.7.0) (2026-12-12)
+
+### Features
+
+* **vantage:** the goals job drafts open rounds ([4927040](https://github.com/orchard-suite/vantage/commit/492704047c7fca0e2407b7cdbcededd1a28349b4))
+
+### Bug Fixes
+
+* **vantage:** a weekly round names no open day ([eaf4a4a](https://github.com/orchard-suite/vantage/commit/eaf4a4a6ef03d06b4a7a6d7b867616b2f9981f72))
+
 ## [6.6.0](https://github.com/orchard-suite/vantage/compare/v6.5.0...v6.6.0) (2026-12-12)
 
 ### Features
