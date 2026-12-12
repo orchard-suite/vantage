@@ -513,14 +513,16 @@ export async function reworkWorkspace(ctx: AppContext, orgId: string, workspaceI
 }
 
 /**
- * Works out again, each in a transaction of its own, every item under way
- * that nobody is on (VAN-3136). A worker of a new release runs it once the
- * shipped kinds reach the kinds built on them, so an item a rule of an
- * older release left under way goes back at once, not at the night's
+ * Works out again, each in a transaction of its own, every item nobody is
+ * on that is under way or has a landed commit (VAN-3136, VAN-3164). A
+ * worker of a new release runs it once the shipped kinds reach the kinds
+ * built on them, so an item a rule of an older release left under way, or
+ * left not started with work landed, moves at once, not at the night's
  * review. Answers how many items moved.
  */
 export async function reworkUnheld(ctx: AppContext): Promise<number> {
-  const rows = await ctx.db.query<{ id: string; org_id: string }>(`select id, org_id from items where class = 'in-progress' and holders = '[]'::jsonb and (claim_until is null or claim_until <= now()) and ${inService('items.workspace_id')} and not exists (select 1 from workspace_mirrors m where m.workspace_id = items.workspace_id and m.live) order by org_id, key`);
+  const landed = "exists (select 1 from item_links l where l.item_id = items.id and l.rel = 'proof' and l.target like 'commit:%')";
+  const rows = await ctx.db.query<{ id: string; org_id: string }>(`select id, org_id from items where (class = 'in-progress' or (class = 'not-started' and ${landed})) and holders = '[]'::jsonb and (claim_until is null or claim_until <= now()) and ${inService('items.workspace_id')} and not exists (select 1 from workspace_mirrors m where m.workspace_id = items.workspace_id and m.live) order by org_id, key`);
   let moved = 0;
   for (const r of rows) moved += (await reworkAlone(ctx, r.org_id, async () => [r.id])).length;
   ctx.log.info('tracking.unheld-reworked', { items: rows.length, moved });
