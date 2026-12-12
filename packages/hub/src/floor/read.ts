@@ -92,6 +92,8 @@ export interface FloorFilter {
   readonly item?: string | undefined;
   /** Runs that acted since then; runs at work now are always in. */
   readonly since?: Date | undefined;
+  /** Only runs that started before then, for a day that is over. */
+  readonly before?: Date | undefined;
   readonly limit?: number | undefined;
 }
 
@@ -120,22 +122,55 @@ interface RunRow {
   readonly turn_at: Date | null;
 }
 
-/** The runs the reader may see that match, newest first, each read whole for its card. */
-export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<FloorRun[]> {
-  const params: unknown[] = [p.orgId, f.since ?? new Date(Date.now() - FLOOR_DAYS * DAY)];
-  const at = (v: unknown): string => `$${params.push(v)}`;
-  // The whole Floor reads as its person's own; estate reach opens a scope, a space, or an item it names (VAN-3132).
+/** The reach a Floor read sees through: the whole Floor reads as its person's own; estate reach opens a scope, a space, or an item it names (VAN-3132). */
+async function floorReach(ctx: AppContext, p: Principal, f: FloorFilter) {
   const wide = await reachOf(ctx, p);
-  const reach = f.scope || f.workspace || f.item ? wide : blended(wide);
+  return f.scope || f.workspace || f.item ? wide : blended(wide);
+}
+
+/** The conditions on a run `r` that the filter names and the reader may see, its values pushed onto `params` after `$1` (the org) and `$2` (since). */
+function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>, params: unknown[]): string {
+  const at = (v: unknown): string => `$${params.push(v)}`;
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
+  return `r.org_id = $1 and r.agent_id is not null
+        and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where})
+        ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''} ${f.before ? `and r.started_at < ${at(f.before)}` : ''}`;
+}
+
+/** The most days back the Floor's calendar marks, and the most runs it reads to mark them. */
+export const FLOOR_HISTORY_DAYS = 400;
+const HISTORY_RUNS = 5000;
+
+/** The estate's days on which a run the reader may see was at work, oldest first: each day from its start to when it was last heard. */
+export async function floorDays(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<string[]> {
+  const params: unknown[] = [p.orgId, new Date(Date.now() - FLOOR_HISTORY_DAYS * DAY)];
+  const match = runMatch(f, await floorReach(ctx, p, f), params);
+  const rows = await ctx.dbRead.query<{ started_at: Date; heard: Date }>(
+    `select r.started_at, greatest(r.seen_at, r.last_at) as heard from runs r where ${match} and greatest(r.seen_at, r.last_at) >= $2 order by r.started_at desc limit ${HISTORY_RUNS}`,
+    params,
+  );
+  const days = new Set<string>();
+  for (const r of rows) {
+    // A run open for days marks each of them, up to two weeks.
+    for (let d = dayOf(r.started_at), last = dayOf(r.heard), n = 0; d <= last && n < 14; d = nextDay(d), n++) days.add(d);
+  }
+  return [...days].sort();
+}
+
+/** The calendar day after a YYYY-MM-DD. */
+export const nextDay = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+
+/** The runs the reader may see that match, newest first, each read whole for its card. */
+export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<FloorRun[]> {
+  const params: unknown[] = [p.orgId, f.since ?? new Date(Date.now() - FLOOR_DAYS * DAY)];
+  const reach = await floorReach(ctx, p, f);
+  const match = runMatch(f, reach, params);
   const runs = await ctx.dbRead.query<RunRow>(
     `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at, r.turn, r.turn_at
-       from runs r where r.org_id = $1 and r.agent_id is not null
+       from runs r where ${match}
         and (r.last_at >= $2 or greatest(r.seen_at, r.last_at) >= $2 or exists (select 1 from items c where c.org_id = $1 and c.claim_run = r.id and c.claim_until > now()))
-        and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where})
-        ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''}
       order by greatest(r.seen_at, r.last_at) desc limit ${Math.min(Math.max(1, f.limit ?? 100), 200)}`,
     params,
   );

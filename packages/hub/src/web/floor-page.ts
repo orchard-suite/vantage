@@ -15,7 +15,8 @@ import type { FloorRun } from '../floor/read.ts';
 import type { RunSpan } from '../floor/spans.ts';
 import { agentName, runHref, shortWhen } from '../floor/words.ts';
 import type { TodayRun } from './today-model.ts';
-import { dayLine, laneState, ranToday, restartOf, type DayLine, type LaneState, type Restart } from './floor-day.ts';
+import { dayText } from '../day.ts';
+import { dayEnd, dayLine, laneState, ranOn, restartOf, type DayLine, type LaneState, type Restart } from './floor-day.ts';
 
 /** A choice the Floor's filters offer: its words and the value it puts in the address. */
 export interface FloorChoice {
@@ -51,8 +52,26 @@ export interface FloorInput {
   readonly programs: readonly FloorChoice[];
   /** The space the page is narrowed to, by name. */
   readonly spaceName?: string;
-  readonly today: Date;
+  /** The first instant of the day shown, and that day and today as YYYY-MM-DD. */
+  readonly day: Date;
+  readonly dayKey: string;
+  readonly todayKey: string;
+  /** Every day a run the reader may see was at work, oldest first. */
+  readonly active: readonly string[];
   readonly now: number;
+}
+
+/** The day shown and the ways to another: the days before and after it that agents worked, today, and a calendar of every such day. */
+export interface DayPager {
+  readonly day: string;
+  readonly today: string;
+  /** The day in words: Today, Yesterday, or Wed, Dec 2. */
+  readonly label: string;
+  readonly prev?: { readonly href: string; readonly label: string };
+  readonly next?: { readonly href: string; readonly label: string };
+  /** The page with no day named: today. */
+  readonly base: string;
+  readonly active: readonly string[];
 }
 
 /** A piece of the page's sentence; a count is in its state's color. */
@@ -94,6 +113,7 @@ export interface FloorView {
   readonly group: FloorGroup;
   readonly narrowed?: { readonly name: string; readonly every: string };
   readonly day: DayLine;
+  readonly pager: DayPager;
   /** Runs that stopped before they finished on an earlier day. */
   readonly earlier: readonly StoppedRow[];
   /** How many such runs the list leaves out. */
@@ -108,8 +128,8 @@ export const STOPPED_SHOWN = 8;
 export const DELIVERED_SHOWN = 8;
 
 /** The Floor's address with one filter changed; an empty value drops it. */
-export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group'>, change: Partial<Record<'owner' | 'scope' | 'space' | 'group', string>>): string {
-  const next = { owner: v.owner, scope: v.scope, space: v.space, group: v.group === 'none' ? '' : v.group, ...change };
+export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group'> & { readonly dayKey?: string; readonly todayKey?: string }, change: Partial<Record<'owner' | 'scope' | 'space' | 'group' | 'day', string>>): string {
+  const next = { owner: v.owner, scope: v.scope, space: v.space, group: v.group === 'none' ? '' : v.group, day: v.dayKey && v.dayKey !== v.todayKey ? v.dayKey : '', ...change };
   const q = Object.entries(next).filter(([, x]) => x).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join('&');
   return `/floor${q ? `?${q}` : ''}`;
 }
@@ -117,10 +137,15 @@ export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'gro
 /** Whom a waiting run waits on: its question's owner, else the person it acts for. */
 const waitsOn = (r: FloorRun): string | null => (r.asks ? r.asks.owner : r.person.id);
 
-/** The page's sentence: how many runs work now, wait on the reader or on someone else, sit open with no item, and stopped, and how many ran today, each in its state's color. */
-export function floorHead(runs: readonly FloorRun[], today: Date, reader: string): HeadPart[] {
-  const on = runs.filter((r) => ranToday(r, today));
+/** The page's sentence: how many runs work now, wait on the reader or on someone else, sit open with no item, and stopped, and how many ran today, each in its state's color. A day that is over says how many ran on it and how many of those stopped. */
+export function floorHead(runs: readonly FloorRun[], day: Date, reader: string, past?: string): HeadPart[] {
+  const on = runs.filter((r) => ranOn(r, day, dayEnd(day)));
   const of = (s: LaneState): FloorRun[] => on.filter((r) => laneState(r) === s);
+  if (past) {
+    const stopped = on.filter((r) => r.stop && Date.parse(r.stop.at) < dayEnd(day).getTime()).length;
+    if (!on.length) return [{ text: `No agent ran ${past}.` }];
+    return [{ text: `${on.length} ran ${past}` }, ...(stopped ? [{ text: ', ' }, { text: `${stopped} stopped`, tone: 'stopped' as const }] : []), { text: '.' }];
+  }
   const you = of('waits').filter((r) => waitsOn(r) === reader).length;
   const others = of('waits').length - you;
   const counts: HeadPart[] = [
@@ -164,10 +189,32 @@ export function ownerOptions(owners: readonly FloorChoice[], owner: string, href
   return [{ label: 'Anyone', href: href(''), pressed: !owner }, ...owners.map((o) => ({ label: o.label, href: href(o.value), pressed: owner === o.value }))];
 }
 
-export function floorView(v: FloorInput): FloorView {
-  const earlier = v.runs.filter((r) => r.state === 'stopped' && !ranToday(r, v.today)).sort((a, b) => b.heard.localeCompare(a.heard));
+/** The pager over the days agents worked: the nearest such day on each side, and today after the last. */
+export function dayPager(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group' | 'dayKey' | 'todayKey' | 'active'>): DayPager {
+  const at = (day: string): string => floorHref(v, { day: day === v.todayKey ? '' : day });
+  const words = (day: string): string => {
+    const t = dayText(day, v.todayKey);
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  const prev = [...v.active].reverse().find((d) => d < v.dayKey);
+  const next = v.dayKey < v.todayKey ? (v.active.find((d) => d > v.dayKey && d < v.todayKey) ?? v.todayKey) : undefined;
   return {
-    head: floorHead(v.runs, v.today, v.reader),
+    day: v.dayKey,
+    today: v.todayKey,
+    label: words(v.dayKey),
+    ...(prev ? { prev: { href: at(prev), label: words(prev) } } : {}),
+    ...(next ? { next: { href: at(next), label: words(next) } } : {}),
+    base: floorHref(v, { day: '' }),
+    active: v.active,
+  };
+}
+
+export function floorView(v: FloorInput): FloorView {
+  const isToday = v.dayKey === v.todayKey;
+  const past = isToday ? undefined : ((t) => (t === 'yesterday' ? t : `on ${t}`))(dayText(v.dayKey, v.todayKey));
+  const earlier = isToday ? v.runs.filter((r) => r.state === 'stopped' && !ranOn(r, v.day, dayEnd(v.day))).sort((a, b) => b.heard.localeCompare(a.heard)) : [];
+  return {
+    head: floorHead(v.runs, v.day, v.reader, past),
     reader: v.reader,
     owners: ownerOptions(v.owners, v.owner, (o) => floorHref(v, { owner: o })),
     programs: v.programs.length ? [{ label: 'Every program', href: floorHref(v, { scope: '', space: '' }), pressed: !v.scope && !v.space }, ...v.programs.map((o) => ({ label: o.label, href: floorHref(v, { scope: o.value, space: '' }), pressed: v.scope === o.value }))] : [],
@@ -177,7 +224,8 @@ export function floorView(v: FloorInput): FloorView {
     ],
     group: v.group,
     ...(v.space ? { narrowed: { name: v.spaceName ?? v.space, every: floorHref(v, { space: '' }) } } : {}),
-    day: dayLine(v.runs, v.spans, v.programOf, v.reader, v.today, v.now),
+    day: dayLine(v.runs, v.spans, v.programOf, v.reader, v.day, v.now),
+    pager: dayPager(v),
     earlier: earlier.slice(0, STOPPED_SHOWN).map(stoppedRow),
     earlierMore: Math.max(0, earlier.length - STOPPED_SHOWN),
     delivered: deliveredRows(v.jobs),

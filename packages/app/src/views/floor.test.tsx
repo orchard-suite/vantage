@@ -14,7 +14,7 @@ withWire();
 
 const hours = Array.from({ length: 25 }, (_, h) => ({ at: h / 24, label: `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`, work: h >= 8 && h <= 17 }));
 const RESTART = { method: 'PUT' as const, url: '/api/v1/items', body: { item: 'SW-3', delegate: true }, title: 'The next agent run takes it up where this one stopped' };
-const lane = { href: '', program: 'Shop', agent: 'beacon · studio-mac', claimed: false, resume: false, restart: null, words: '' };
+const lane = { href: '', program: 'Shop', agent: 'beacon · studio-mac', person: 'Ada Example', claimed: false, resume: false, restart: null, words: '' };
 
 const FLOOR: ViewOf<'floor'> = {
   kind: 'floor',
@@ -35,11 +35,12 @@ const FLOOR: ViewOf<'floor'> = {
     work: { from: 8 / 24, to: 17 / 24 },
     now: 0.5,
     rows: [
-      { ...lane, id: 'run-a', href: '/runs/run-a', key: 'SW-1', title: 'Cache the prices', state: 'working', status: 'working 2 h', life: { from: 0.3, to: 0.5 }, spans: [{ key: 'SW-1', from: 0.35, to: 0.5, open: true }], claimed: true },
-      { ...lane, id: 'run-c', href: '/runs/run-c', key: 'SW-3', title: 'Warm the cache', state: 'stopped', program: null, status: 'stopped 9:20 AM', life: { from: 0.1, to: 0.4 }, before: 'Dec 1', spans: [{ key: 'SW-3', from: 0.2, to: 0.4, open: false }], restart: RESTART },
-      { ...lane, id: 'run-b', href: '/runs/run-b', key: 'SW-2', title: 'Read through the cache', state: 'finished', status: 'finished 9:00 AM', life: { from: 0.32, to: 0.38 }, spans: [] },
+      { ...lane, id: 'run-a', href: '/runs/run-a', key: 'SW-1', title: 'Cache the prices', state: 'working', status: 'working 2 h', tag: 'working', life: { from: 0.3, to: 0.5 }, spans: [{ key: 'SW-1', from: 0.35, to: 0.5, open: true }], claimed: true },
+      { ...lane, id: 'run-c', href: '/runs/run-c', key: 'SW-3', title: 'Warm the cache', state: 'stopped', program: null, status: 'stopped 9:20 AM', tag: 'stopped', life: { from: 0.1, to: 0.4 }, before: 'Dec 1', spans: [{ key: 'SW-3', from: 0.2, to: 0.4, open: false }], restart: RESTART },
+      { ...lane, id: 'run-b', href: '/runs/run-b', key: 'SW-2', title: 'Read through the cache', state: 'finished', status: 'finished 9:00 AM', tag: 'done', life: { from: 0.32, to: 0.38 }, spans: [] },
     ],
   },
+  pager: { day: '2026-12-12', today: '2026-12-12', label: 'Today', prev: { href: '/floor?day=2026-12-10', label: 'Thu, Dec 10' }, base: '/floor', active: ['2026-11-30', '2026-12-10', '2026-12-12'] },
   earlier: [{ id: 'run-d', agent: 'beacon · studio-mac', key: 'SW-4', itemHref: '/w/shop/work/SW-4', title: 'Trim the cache', heard: 'Dec 1, 9:00 AM', last: 'added a note: the cache warms on deploy', restart: RESTART, notes: '/runs/run-d' }],
   earlierMore: 0,
   delivered: [
@@ -65,7 +66,10 @@ describe('Agents', () => {
     expect([bar.className, bar.style.left, bar.style.width]).toEqual(['dy-bar working', '35.000%', '15.000%']);
     expect(c.querySelector('[data-run=run-c] .dy-bar')?.className).toBe('dy-bar stopped');
     expect(c.querySelector('[data-run=run-c] .dy-flag')).not.toBeNull();
-    expect(c.querySelector('[data-run=run-c] .dy-st')?.textContent).toBe('stopped 9:20 AM, open since Dec 1');
+    expect(c.querySelector('[data-run=run-c] .dy-st')?.textContent).toBe('stopped');
+    // Whose agent it is: the person it acts for, by face.
+    expect(c.querySelector('[data-run=run-c] .dy-name .face')?.getAttribute('aria-label')).toBe('Ada Example');
+    expect(c.querySelector('[data-run=run-c] .dy-t')?.getAttribute('title')).toBe('Warm the cache\nstopped 9:20 AM, open since Dec 1');
     // The hours outside 8 AM to 5 PM are dimmed; the labels skip the closing midnight.
     expect(c.querySelectorAll('.dy-off')).toHaveLength(2);
     expect(c.querySelectorAll('.dy-tick')).toHaveLength(24);
@@ -137,6 +141,32 @@ describe('Agents', () => {
   test('says when no agent ran here today', () => {
     const c = drawIn(<FloorView view={{ ...FLOOR, head: [{ text: 'No agent ran today.' }], day: { ...FLOOR.day, rows: [] }, earlier: [], delivered: [], filtered: true }} />).container;
     expect(c.querySelector('.dy-empty')?.textContent).toBe('No agent ran here today.');
+  });
+
+  test('the pager steps to the day before with agents, and its calendar marks each day agents ran', () => {
+    const c = drawIn(<FloorView view={FLOOR} />).container;
+    const pager = c.querySelector('.fl-pager')!;
+    expect(pager.querySelector('a[title="Thu, Dec 10"]')?.getAttribute('href')).toBe('/floor?day=2026-12-10');
+    expect(pager.querySelector('[aria-disabled=true]')?.getAttribute('aria-label')).toBe('Day after: none');
+    expect(pager.lastElementChild?.textContent).toBe('Now');
+    fireEvent.click([...pager.querySelectorAll('button')].find((b) => b.textContent === 'Today')!);
+    const ran = [...c.querySelectorAll('.cal-d.ran')].map((d) => [d.textContent, d.getAttribute('href')]);
+    expect(ran).toEqual([
+      ['10', '/floor?day=2026-12-10'],
+      ['12', '/floor'],
+    ]);
+    expect(c.querySelector('.cal-d[aria-current=date]')?.textContent).toBe('12');
+    expect(c.querySelectorAll('.cal-d.off')).toHaveLength(19);
+    fireEvent.click(c.querySelector('[aria-label="Month before"]')!);
+    expect([...c.querySelectorAll('.cal-d.ran')].map((d) => d.textContent)).toEqual(['30']);
+    expect((c.querySelector('[aria-label="Month before"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('a day that is over has no now line, and Now leads back to today', () => {
+    const view = { ...FLOOR, day: { ...FLOOR.day, now: null }, pager: { ...FLOOR.pager, day: '2026-12-10', label: 'Thu, Dec 10', next: { href: '/floor', label: 'Today' } } };
+    const c = drawIn(<FloorView view={view} />).container;
+    expect(c.querySelector('.dy-now')).toBeNull();
+    expect([...c.querySelectorAll('.fl-pager a')].find((a) => a.textContent === 'Now')?.getAttribute('href')).toBe('/floor');
   });
 });
 

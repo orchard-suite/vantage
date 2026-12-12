@@ -1,6 +1,6 @@
 /**
- * The day on the Agents page (VAN-5044 point 5, VANW-1357): every run of
- * today on one line of the whole day in the estate's time zone, its
+ * The day on the Agents page (VAN-5044 point 5, VANW-1357, VANW-1365): every
+ * run of one day on one line of the whole day in the estate's time zone, its
  * working hours lit and the rest dimmed. A lane is one run: a thin line
  * while its session was open, and a bar for each item it held, so work
  * reads apart from a session that only sat open. Each lane says how the run
@@ -46,11 +46,15 @@ export interface DayRow {
   /** The program its item is under, for grouping. */
   readonly program: string | null;
   readonly agent: string;
+  /** The person it acts for, by name: the face on its line. */
+  readonly person: string;
   /** How it stands, in a few words: "waits on you since 1:12 PM". */
   readonly status: string;
-  /** When its session was open today, as shares of the day. */
+  /** How it stands in a word or two, for its one line: "working", "waits on you", "done". */
+  readonly tag: string;
+  /** When its session was open that day, as shares of the day. */
   readonly life: { readonly from: number; readonly to: number };
-  /** Its session opened before today: the day it did. */
+  /** Its session opened before that day: the day it did. */
   readonly before?: string;
   readonly spans: readonly DaySpan[];
   /** Steer and Stop are offered while it holds an item. */
@@ -66,7 +70,8 @@ export interface DayLine {
   readonly hours: readonly { readonly at: number; readonly label: string; readonly work: boolean }[];
   /** The working hours, as shares of the day. */
   readonly work: { readonly from: number; readonly to: number };
-  readonly now: number;
+  /** Now, as a share of the day; none on a day that is over. */
+  readonly now: number | null;
   readonly rows: readonly DayRow[];
 }
 
@@ -88,8 +93,14 @@ export function restartOf(r: FloorRun): Restart | null {
 /** How a lane stands. A session open that holds no item is idle: it is at work on nothing, so it never counts as working. */
 export const laneState = (r: FloorRun): LaneState => (r.state === 'working' ? (r.asks || r.waits ? 'waits' : r.claimed ? 'working' : 'idle') : r.state);
 
-/** A run belongs on today's line: it works now, or it was heard today. */
-export const ranToday = (r: FloorRun, today: Date): boolean => r.state === 'working' || Date.parse(r.heard) >= today.getTime();
+/** A run belongs on a day's line: it started before the day ended, and it works now or was heard since the day began. */
+export const ranOn = (r: FloorRun, from: Date, to: Date): boolean => Date.parse(r.started) < to.getTime() && (r.state === 'working' || Date.parse(r.heard) >= from.getTime());
+
+/** The first instant after the estate's day that starts at `day`. */
+export const dayEnd = (day: Date): Date => instantOf(wallOf(day).getTime() + 24 * HOUR);
+
+const TAGS: Record<Exclude<LaneState, 'waits'>, string> = { working: 'working', idle: 'idle', stopped: 'stopped', finished: 'done' };
+const tagOf = (r: FloorRun, state: LaneState, reader: string): string => (state === 'waits' ? ((r.asks ? r.asks.owner : r.person.id) === reader ? 'waits on you' : 'waits') : TAGS[state]);
 
 function statusOf(r: FloorRun, state: LaneState, reader: string, now: number): string {
   if (state === 'waits') return `${runStatus(r, reader).text} since ${shortWhen(r.waits ?? r.heard)}`;
@@ -114,21 +125,21 @@ function joined(spans: readonly DaySpan[]): DaySpan[] {
   return out;
 }
 
-/** Today's runs on the whole day; the runs that need their person first, then those at work, stopped, and finished, each by when it started. */
-export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], programOf: (workspace: string) => string | null, reader: string, today: Date, now: number): DayLine {
-  const wall0 = wallOf(today).getTime();
-  const t0 = today.getTime();
-  const t1 = instantOf(wall0 + 24 * HOUR).getTime();
+/** One day's runs on the whole day; the runs that need their person first, then those at work, idle, stopped, and finished, each by when it started. */
+export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], programOf: (workspace: string) => string | null, reader: string, day: Date, now: number): DayLine {
+  const wall0 = wallOf(day).getTime();
+  const t0 = day.getTime();
+  const t1 = dayEnd(day).getTime();
   const share = (at: number): number => Math.round(Math.min(1, Math.max(0, (at - t0) / (t1 - t0))) * 10_000) / 10_000;
   const hours = Array.from({ length: 25 }, (_, h) => ({ at: share(instantOf(wall0 + h * HOUR).getTime()), label: hourWords(h), work: h >= WORK_HOURS.from && h <= WORK_HOURS.to }));
   const rows = runs
-    .filter((r) => ranToday(r, today))
+    .filter((r) => ranOn(r, day, new Date(t1)))
     .map((r) => ({ r, state: laneState(r) }))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.r.started.localeCompare(b.r.started))
     .slice(0, DAY_ROWS)
     .map(({ r, state }): DayRow => {
       const live = r.state === 'working';
-      const end = live ? now : Date.parse(r.heard);
+      const end = live ? Math.min(now, t1) : Date.parse(r.heard);
       const own = spans.filter((s) => s.run === r.id);
       const title = r.item?.title ?? r.name;
       const status = statusOf(r, state, reader, now);
@@ -141,7 +152,9 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], pr
         state,
         program: r.item ? programOf(r.item.workspace) : null,
         agent: agentName(r.agent),
+        person: r.person.name,
         status,
+        tag: tagOf(r, state, reader),
         life: { from: share(started), to: share(end) },
         ...(started < t0 ? { before: shortWhen(r.started).replace(/, \d.*$/, '') } : {}),
         // An item it holds runs to now while it works; one a run left without a release ends when it was last heard.
@@ -152,5 +165,5 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], pr
         words: `${agentName(r.agent)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(r.heard)}, ${status}`,
       };
     });
-  return { hours, work: { from: hours[WORK_HOURS.from]!.at, to: hours[WORK_HOURS.to]!.at }, now: share(now), rows };
+  return { hours, work: { from: hours[WORK_HOURS.from]!.at, to: hours[WORK_HOURS.to]!.at }, now: now >= t0 && now < t1 ? share(now) : null, rows };
 }

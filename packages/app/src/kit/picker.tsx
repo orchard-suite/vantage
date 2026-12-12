@@ -6,7 +6,7 @@
  * bounded set the product fixes (a few states, a few views) stays a
  * segmented control.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Icon } from './icon.tsx';
 import { useDismiss } from './controls.tsx';
 
@@ -20,6 +20,23 @@ export interface PickOption {
   readonly count?: number;
 }
 
+/** The least room an open menu keeps from the window's edge, in pixels. */
+const EDGE = 8;
+
+/** Keeps an open menu inside the window: one that would cross an edge slides back in, so a narrow screen never scrolls sideways. */
+export function useFit(open: boolean, menu: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!el) return;
+    el.style.translate = '';
+    if (!open) return;
+    const r = el.getBoundingClientRect();
+    const room = document.documentElement.clientWidth - EDGE;
+    const over = r.right > room ? r.right - room : r.left < EDGE ? r.left - EDGE : 0;
+    if (over) el.style.translate = `${-Math.min(over, r.left - EDGE)}px 0`;
+  }, [open, menu]);
+}
+
 /** The fewest options before the menu offers a box to find one. */
 export const FIND_FROM = 8;
 
@@ -28,6 +45,8 @@ export function Picker({ label, options, onPick, align = 'left' }: { readonly la
   const [q, setQ] = useState('');
   const at = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useFit(open, menu);
   const close = (): void => {
     setOpen(false);
     setQ('');
@@ -62,7 +81,7 @@ export function Picker({ label, options, onPick, align = 'left' }: { readonly la
         <span className="lbl">{current?.label}</span>
         <Icon name="chevron" size={12} />
       </button>
-      <div className={`menu pk-menu${open ? ' open' : ''}`} role="menu" aria-label={label} onKeyDown={keys}>
+      <div className={`menu pk-menu${open ? ' open' : ''}`} ref={menu} role="menu" aria-label={label} onKeyDown={keys}>
         {find ? <input className="field pk-find" type="search" placeholder={`Find ${label.toLowerCase()}`} aria-label={`Find ${label.toLowerCase()}`} value={q} onChange={(e) => setQ(e.target.value)} /> : null}
         <div className="pk-list">
           {shown.map((o, n) => {

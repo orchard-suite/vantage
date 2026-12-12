@@ -3815,8 +3815,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its bar: Steer, Stop, and its page while it holds an item; Resume once a
   person stopped it; Restart (resume a run a person stopped, else hand its
   item back to its person's agents, so the next run takes it up where it
-  stopped) and its notes once it stopped. The lanes are one list, or
-  grouped under the program their item's space serves (`group=program`).
+  stopped) and its notes once it stopped. A lane is one line: the face of
+  the person its agent acts for, its key, its title, and its state in a word, the full title and status on hover; its
+  bars wear the run colors (green working, amber striped waits, red
+  stopped, slate done). The lanes are one list, or grouped under the
+  program their item's space serves (`group=program`). The day pages
+  (VANW-1365): `day=YYYY-MM-DD` shows a day that is over, its runs and how
+  many of them stopped, with no now line; back and forward step to the
+  nearest day agents worked, a calendar marks every such day in the last
+  400 and jumps to any, and Now scrolls today back to the present, or
+  comes back to today from another day.
   What is not today's waits in a side panel: the reader's delivered jobs,
   newest first, a job's repeats of the same words folded into one line
   with how many and since when, and the runs that stopped on an earlier

@@ -14,14 +14,15 @@ import { HttpError, unauthorized } from '../http.ts';
 import { accessibleWorkspaces, memberWorkspaces } from '../authz.ts';
 import { sendPage } from './app-page.ts';
 import { readerScopes } from './shell-data.ts';
-import { dayOf } from '../day.ts';
+import { dayOf, instantOf } from '../day.ts';
 import { linksFor } from '../text/links.ts';
 import { isRun, runWhole } from '../tracking/runs.ts';
 import { lineage, listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { chainOf, policyRows, resolve, type Layer } from '../decisions/policy.ts';
 import { type Policy } from '../decisions/policy-schema.ts';
-import { floorRuns, startOfToday } from '../floor/read.ts';
+import { floorDays, floorRuns, startOfToday } from '../floor/read.ts';
+import { dayEnd } from './floor-day.ts';
 import { runSpans } from '../floor/spans.ts';
 import { deskRun, recentRuns } from '../desk/acts.ts';
 import { jobRun } from './today.ts';
@@ -70,9 +71,15 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     if (space && !ws) throw new HttpError(404, `no space ${space} you can open`);
     const person = owner === 'me' ? p.userId : owner || undefined;
     const group = c.req.query('group') === 'program' ? 'program' : 'none';
-    const runs = await floorRuns(ctx, p, { person, scope: scope || undefined, workspace: ws?.id });
-    const today = startOfToday();
-    const [cards, spaces, jobs, spans] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p), recentRuns(ctx, p, JOB_DAYS, DELIVERED_SHOWN * 4), runSpans(ctx, p, runs.map((r) => r.id), today)]);
+    // The day shown: today, or a day that is over, named in the address in the estate's time zone.
+    const todayKey = dayOf();
+    const asked = c.req.query('day') ?? '';
+    if (asked && !/^\d{4}-\d{2}-\d{2}$/.test(asked)) throw new HttpError(400, `day ${asked} is not a YYYY-MM-DD`);
+    const dayKey = asked && asked < todayKey ? asked : todayKey;
+    const day = dayKey === todayKey ? startOfToday() : instantOf(Date.parse(`${dayKey}T00:00:00Z`));
+    const filter = { person, scope: scope || undefined, workspace: ws?.id };
+    const [runs, active] = await Promise.all([floorRuns(ctx, p, dayKey === todayKey ? filter : { ...filter, since: day, before: dayEnd(day), limit: 200 }), floorDays(ctx, p, filter)]);
+    const [cards, spaces, jobs, spans] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p), recentRuns(ctx, p, JOB_DAYS, DELIVERED_SHOWN * 4), runSpans(ctx, p, runs.map((r) => r.id), day)]);
     const scopes = await readerScopes(ctx, p.orgId, spaces);
     const programs = scopes.filter((s) => s.kind === 'program').sort((a, b) => a.name.localeCompare(b.name));
     // A space's program: the one it serves, else the first program its owner scope sits in.
@@ -83,7 +90,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     };
     const under = new Map(spaces.map((w) => [w.slug, programIn(w.program) ?? programIn(w.scope)]));
     const choices: FloorChoice[] = programs.map((s) => ({ label: s.name, value: s.id }));
-    const view = floorView({ runs, spans, programOf: (slug) => under.get(slug) ?? null, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, group, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), today, now: Date.now() });
+    const view = floorView({ runs, spans, programOf: (slug) => under.get(slug) ?? null, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, group, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), day, dayKey, todayKey, active, now: Date.now() });
     return sendPage(ctx, c, { title: 'Agents', place, crumbs: [{ label: 'Agents' }], actions: [{ label: 'All agents', icon: 'users', href: '/agents' }], view: { kind: 'floor', ...view } });
   });
 

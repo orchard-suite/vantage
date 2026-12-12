@@ -1,6 +1,6 @@
 /**
- * The day on the Agents page (VANW-1357): today, midnight to midnight, as
- * one scrolling line. It opens on the working hours with a little of each
+ * The day on the Agents page (VANW-1357, VANW-1365): one day, midnight to
+ * midnight, as one scrolling line, each run's lane on one line. It opens on the working hours with a little of each
  * side showing; the hours outside them are dimmed. Each run is a lane: a
  * thin line while its session was open, a bar for each item it held, in
  * its state's color, and the acts at the end of its bar: Steer, Stop, and
@@ -12,6 +12,7 @@ import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type F
 import type { DayLine, DayRow, LaneState, Restart } from '../../../hub/src/web/floor-day.ts';
 import type { FloorGroup } from '../../../hub/src/web/floor-page.ts';
 import { Icon } from '../kit/icon.tsx';
+import { PersonFace } from '../kit/marks.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 
@@ -164,15 +165,12 @@ function Lane({ r, steering, onSteer }: { readonly r: DayRow; readonly steering:
     <div className={`dy-row ${r.state}`} data-run={r.id} title={r.words}>
       <a className="dy-name" href={r.href}>
         <span className={`dy-dot ${r.state}`} aria-hidden="true" />
-        <span className="dy-tx">
-          <span className="dy-l1">
-            {r.key ? <span className="key">{r.key}</span> : null}
-            <span className="dy-t" title={r.title}>
-              {r.title}
-            </span>
-          </span>
-          <span className={`dy-st ${r.state}`}>{r.before ? `${r.status}, open since ${r.before}` : r.status}</span>
+        <PersonFace who={r.person} size="sm" />
+        {r.key ? <span className="key">{r.key}</span> : null}
+        <span className="dy-t" title={`${r.title}\n${r.before ? `${r.status}, open since ${r.before}` : r.status}`}>
+          {r.title}
         </span>
+        <span className={`dy-st ${r.state}`}>{r.tag}</span>
       </a>
       <div className="dy-tr">
         <i className={`dy-life ${r.state}`} style={{ left: pct(r.life.from), width: pct(Math.max(0, r.life.to - r.life.from)) }} />
@@ -201,9 +199,14 @@ function groups(rows: readonly DayRow[]): { readonly name: string; readonly rows
     .map(([name, rows]) => ({ name: name || 'No program', rows }));
 }
 
-export function Day({ d, group, empty }: { readonly d: DayLine; readonly group: FloorGroup; readonly empty: string }) {
+/**
+ * One day's lanes. `home` counts the reader's asks to go back to now: each
+ * new count scrolls the day to where it opened.
+ */
+export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readonly group: FloorGroup; readonly empty: string; readonly home?: number }) {
   const scroller = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const goHome = useRef<() => void>(() => undefined);
   const [steer, setSteer] = useState<string | null>(null);
   const vis = (d.work.to - d.work.from) / HOUR + 2 * MARGIN;
   useLayoutEffect(() => {
@@ -217,15 +220,20 @@ export function Day({ d, group, empty }: { readonly d: DayLine; readonly group: 
       const w = bar.offsetWidth;
       if (!w) return;
       if (at === null) {
-        // Leave room after now for the acts at the end of a bar at work.
+        const from = narrow ? d.work.from : d.work.from - MARGIN * HOUR;
+        // Today, leave room after now for the acts at the end of a bar at work; a day that is over opens on its working hours.
         const shown = el.clientWidth - (el.querySelector<HTMLElement>('.dy-corner')?.offsetWidth ?? 0);
         const room = narrow ? ROOM_NARROW : ROOM;
-        at = Math.max(narrow ? d.now - 2.5 * HOUR : d.work.from - MARGIN * HOUR, (d.now * w + room - shown) / w);
+        at = d.now === null ? from : Math.max(narrow ? d.now - 2.5 * HOUR : from, (d.now * w + room - shown) / w);
       }
       el.scrollLeft = w * at;
     };
     const keep = (): void => {
       if (bar.offsetWidth && at !== null) at = el.scrollLeft / bar.offsetWidth;
+    };
+    goHome.current = () => {
+      at = null;
+      place();
     };
     place();
     const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
@@ -238,6 +246,9 @@ export function Day({ d, group, empty }: { readonly d: DayLine; readonly group: 
     // Only where the day opens; a read again keeps the reader's place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useLayoutEffect(() => {
+    if (home) goHome.current();
+  }, [home]);
   const lane = (r: DayRow) => (
     <Fragment key={r.id}>
       <Lane r={r} steering={steer === r.id} onSteer={() => setSteer(steer === r.id ? null : r.id)} />
@@ -271,7 +282,7 @@ export function Day({ d, group, empty }: { readonly d: DayLine; readonly group: 
             {d.hours.map((h) => (
               <i key={h.at} className={`dy-hr${h.work ? ' work' : ''}`} style={{ left: pct(h.at) }} />
             ))}
-            <i className="dy-now" style={{ left: pct(d.now) }} />
+            {d.now === null ? null : <i className="dy-now" style={{ left: pct(d.now) }} />}
           </div>
           {d.rows.length ? null : <p className="dy-empty">{empty}</p>}
           {group === 'program'

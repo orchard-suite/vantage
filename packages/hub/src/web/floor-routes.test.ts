@@ -10,6 +10,7 @@ import { put } from '../tracking/write.ts';
 import { claim, finish } from '../tracking/work.ts';
 import { beat } from '../tracking/liveness.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
+import { dayOf, dayText } from '../day.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -107,6 +108,25 @@ describe("the Floor's pages", () => {
     expect(v.day.rows.map((r) => r.id)).toEqual(['run-b']);
     expect(v.earlier.map((r) => [r.id, r.key, r.notes])).toEqual([['run-a', 'ADA-1', '/runs/run-a']]);
     expect(v.earlier[0]?.last).toBeTruthy();
+  });
+
+  test('a day that is over pages in by its date: its runs, its words, and no now; the calendar marks each day agents worked (VANW-1365)', async () => {
+    const { t, get, page } = await seeded();
+    await t.ctx.db.query("update runs set started_at = now() - interval '50 hours', last_at = now() - interval '49 hours', seen_at = now() - interval '49 hours' where id = 'run-b'");
+    const then = dayOf(Date.now() - 49 * 3_600_000);
+    const today = (await page('/floor', 'floor')).view;
+    expect(today.day.rows.map((r) => r.id)).toEqual(['run-a']);
+    expect(today.pager.active).toContain(then);
+    expect(today.pager.prev?.href).toBe(`/floor?day=${then}`);
+    expect(today.pager.next).toBeUndefined();
+    const v = (await page(`/floor?day=${then}&group=program`, 'floor')).view;
+    expect(v.day.rows.map((r) => [r.id, r.tag, r.person])).toEqual([['run-b', 'done', 'ada']]);
+    expect(v.day.now).toBeNull();
+    expect(words(v)).toBe(`1 ran ${((x) => (x === 'yesterday' ? x : `on ${x}`))(dayText(then))}.`);
+    expect(v.pager.next?.href).toBe('/floor?group=program');
+    expect(v.groups[0]?.href).toBe(`/floor?day=${then}`);
+    expect(v.earlier).toEqual([]);
+    expect((await get('/floor?day=Tuesday')).status).toBe(400);
   });
 
   test("the Program picker holds only the programs the reader's own spaces sit under", async () => {

@@ -1,5 +1,5 @@
 /**
- * Agents (VAN-5017, VAN-5044 point 5, VANW-1357): one screen. One sentence
+ * Agents (VAN-5017, VAN-5044 point 5, VANW-1357, VANW-1365): one screen. One sentence
  * of how many runs work now, wait on a person, and stopped, and how many
  * ran today; the filters (whose agents, which program, one list or by
  * program); and the day, every run of today as a lane with its acts on it.
@@ -16,6 +16,7 @@ import { Icon } from '../kit/icon.tsx';
 import { Picker } from '../kit/picker.tsx';
 import { AgentFace, KeyChip, PersonLine, PageHeader } from '../kit/marks.tsx';
 import { Day, RestartButton } from './floor-day.tsx';
+import { Pager } from './floor-pager.tsx';
 
 /** A row of filters under its label. */
 export const FilterRow = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
@@ -92,12 +93,14 @@ function Past({ m, onClose, inside }: { readonly m: ViewOf<'floor'>; readonly on
 
 export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
   const [past, setPast] = useState(false);
+  const [home, setHome] = useState(0);
   const toggle = useRef<HTMLButtonElement>(null);
   return (
     <div className="fl-page fl-floor fills">
       <header className="fl-bar">
         <h1 className="fl-line">{m.head.map((p, i) => (p.tone ? <b key={i} className={`fl-n ${p.tone}`}>{p.text}</b> : <span key={i}>{p.text}</span>))}</h1>
         <div className="fl-tools">
+          <Pager p={m.pager} onNow={() => setHome(home + 1)} />
           <Picker label="Owner" options={m.owners} />
           {m.programs.length ? <Picker label="Program" options={m.programs} /> : null}
           <Segmented label="Group the lanes" options={m.groups} />
@@ -115,7 +118,7 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
         </p>
       ) : null}
       <div className="fl-body">
-        <Day d={m.day} group={m.group} empty={`No agent ran${m.filtered ? ' here' : ''} today.`} />
+        <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent ran${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
         {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
       </div>
     </div>

@@ -4267,7 +4267,7 @@ runs.
   and a person sees them on Agents (`/floor`): today as one timeline, a
   lane per run with a bar for each item it held and its state (working,
   waits, idle when open with no item, stopped, done), with Steer, Stop, Resume, and Restart on the
-  lane; runs that stopped on an earlier day in a side panel; each run's
+  lane; any day that is over at `/floor?day=2026-11-29`; runs that stopped on an earlier day in a side panel; each run's
   page at `/runs/<run>` and each agent's at `/agents/<agent>`.
 
 ### Analytics

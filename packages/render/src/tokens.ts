@@ -61,6 +61,8 @@ export interface Surfaces {
   readonly change: Readonly<Record<'add' | 'chg' | 'del' | 'rep', string>>;
   /** How a program, a goal, or a run is going. */
   readonly health: Readonly<Record<'ok' | 'risk' | 'off', string>>;
+  /** An agent run's state on the Agents day, as its bar and dot: working, waiting on its person (striped with `waitDeep`), stopped, and done. */
+  readonly run: Readonly<Record<'work' | 'wait' | 'waitDeep' | 'stop' | 'done', string>>;
 }
 
 export type Lane = 'approve' | 'answer' | 'decide' | 'do' | 'tidy';
@@ -105,6 +107,7 @@ export const LIGHT: Surfaces = {
   lane: { approve: '#8a5d00', answer: '#1f6a9e', decide: '#6a45c0', do: '#23733f', tidy: '#67625a' },
   change: { add: '#23733f', chg: '#8a5d00', del: '#b3352b', rep: '#963c7f' },
   health: { ok: '#23733f', risk: '#8a5d00', off: '#b3352b' },
+  run: { work: '#2f9e6a', wait: '#d6912a', waitDeep: '#a86d16', stop: '#d64545', done: '#9aa0ab' },
 };
 
 export const DARK: Surfaces = {
@@ -141,6 +144,7 @@ export const DARK: Surfaces = {
   lane: { approve: '#e8b04a', answer: '#6cb6e8', decide: '#b79cf0', do: '#6fcf8e', tidy: '#8f8b81' },
   change: { add: '#6fcf8e', chg: '#e8b04a', del: '#f07067', rep: '#e98fd0' },
   health: { ok: '#6fcf8e', risk: '#e8b04a', off: '#f07067' },
+  run: { work: '#4cc38a', wait: '#e5a84b', waitDeep: '#b9842f', stop: '#e86a6a', done: '#6f7480' },
 };
 
 /** The path and family stroke colors the chrome reuses for chips, badges, and diff stories. */
@@ -254,6 +258,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     ...Object.entries(s.lane).map(([k, v]) => `--lane-${k}:${v}`),
     ...Object.entries(s.change).map(([k, v]) => `--${k}:${v}`),
     ...Object.entries(s.health).map(([k, v]) => `--health-${k}:${v}`),
+    ...Object.entries(s.run).map(([k, v]) => `--run-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v}`),
     ...Object.entries(paths).map(([k, v]) => `--path-${k}:${v}`),
     ...Object.entries(code).map(([k, v]) => `--code-${k}:${v}`),
   ].join(';');
