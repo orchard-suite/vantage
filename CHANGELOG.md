@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.8.0](https://github.com/orchard-suite/vantage/compare/v6.7.0...v6.8.0) (2026-12-12)
+
+### Features
+
+* **vantage:** goals are a place on the rail ([904d568](https://github.com/orchard-suite/vantage/commit/904d568056242782b7e49ab2fe5a4eb46b5bbc4e))
+
 ## [6.7.0](https://github.com/orchard-suite/vantage/compare/v6.6.0...v6.7.0) (2026-12-12)
 
 ### Features
