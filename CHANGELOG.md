@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.18.0](https://github.com/orchard-suite/vantage/compare/v6.17.2...v6.18.0) (2026-12-12)
+
+### Features
+
+* **vantage:** every reader asks one order ([0a48549](https://github.com/orchard-suite/vantage/commit/0a485490e1ab302a70476ac3975018518858e169))
+
 ## [6.17.2](https://github.com/orchard-suite/vantage/compare/v6.17.1...v6.17.2) (2026-12-12)
 
 ### Bug Fixes
