@@ -11,3 +11,5 @@ examples
 skills
 *.md
 !docs/agent-guide.md
+# The hub reads the chief of staff brief from the plugin's skill.
+!skills/orchestrate/SKILL.md
