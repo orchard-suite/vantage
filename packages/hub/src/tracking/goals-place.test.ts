@@ -186,7 +186,7 @@ describe('the Goals place', () => {
     expect([page.title, page.view.cuts.find((c) => c.on)?.text, page.view.list.source.rows.filter((r) => !r.closed).map((r) => r.key)]).toEqual(['Goals', 'Mine', ['TEAM-1', 'TEAM-3']]);
     // With no view named, the place opens on the picture: no rows, and where the page reads the tree and takes it out.
     const first = (await pageModel(t, '/goals?year=2026', bob.headers, 'goals-place')).view;
-    expect([first.tabs.tabs.map((x) => [x.label, x.current === true]), first.list.source.rows.length]).toEqual([[['Picture', true], ['Tree', false], ['Table', false]], 0]);
+    expect([first.tabs.tabs.map((x) => [x.label, x.current === true]), first.list.source.rows.length]).toEqual([[['Picture', true], ['Tree', false], ['Table', false], ['Heat map', false]], 0]);
     expect(first.picture).toEqual({
       label: '2 goals for 2026, yours, as a tree: the top goals at the head, each goal under the goals it is part of',
       svg: '/api/v1/goals/picture?cut=mine&year=2026',
@@ -199,6 +199,33 @@ describe('the Goals place', () => {
     expect((await pageModel(t, '/goals?year=2026', ada.headers, 'goals-place')).view.cuts.find((c) => c.on)?.text).toBe('Payments');
     expect((await t.app.request('/goals?cut=ledger', { headers: bob.headers })).status).toBe(400);
     expect((await t.app.request('/goals?year=26', { headers: bob.headers })).status).toBe(400);
+  });
+
+  test('the heat map has a row per area in the tree order and a column per month, each cell opening that area goals', async () => {
+    const { t, ada } = await seeded();
+    const view = (await pageModel(t, '/goals?cut=everyone&year=2026&view=heat', ada.headers, 'goals-place')).view;
+    const heat = view.heat!;
+    expect([view.list.source.rows.length, view.picture, heat.months.length]).toEqual([0, undefined, 12]);
+    // A row opens the table of that area's goals in the same cut and year.
+    const opens = (href = ''): string[] => {
+      const q = new URL(href, 'http://hub').searchParams;
+      return [q.get('cut') ?? '', q.get('year') ?? String(new Date().getUTCFullYear()), q.get('view') ?? '', q.get('query') ?? ''];
+    };
+    expect(heat.rows.map((r) => [r.name, r.depth, ...opens(r.href)])).toEqual([
+      ['Shop', 0, 'everyone', '2026', 'table', 'scope: shop'],
+      ['Payments', 1, 'everyone', '2026', 'table', 'scope: payments'],
+      ['Checkout Team', 2, 'everyone', '2026', 'table', 'scope: checkout'],
+    ]);
+    const table = (await pageModel(t, heat.rows[2]!.href!, ada.headers, 'goals-place')).view.list.source.rows.filter((r) => !r.closed);
+    expect(table.map((r) => r.key).sort()).toEqual(['TEAM-1', 'TEAM-2', 'TEAM-3', 'TEAM-4']);
+    // Nothing moved before today, so January is within the pace and February behind it, for each of the four checkout goals.
+    const checkout = heat.rows[2]!;
+    expect([checkout.cells[0]!.mark, checkout.cells[1]!.mark]).toEqual(['pace', 'behind']);
+    expect(checkout.cells[1]!.title).toBe('Checkout Team, Feb: 4 goals at 0% against a pace of 16%, behind pace; 4 behind');
+    // This month reads today, with TEAM-1 half measured: a mean of an eighth over the four.
+    const now = new Date();
+    if (now.getUTCFullYear() === 2026) expect(checkout.cells[now.getUTCMonth()]!.text).toBe('13%');
+    expect(heat.label).toMatch(/^Goals for 2026 by area and month: 3 areas, \d+ months behind pace$/);
   });
 
   test('the picture reads every line above with its shares, and for a person the goals beside theirs', async () => {

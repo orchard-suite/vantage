@@ -4286,7 +4286,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `vantage_deck_from` with `goals/<cut>#<year>`), a snapshot because a
   deck is drawn once for every reader. A document's goals view is drawn
   for each reader the same way, in the viewer and in an SVG or PNG
-  export. Its table is the list engine's (VAN-5017): goals
+  export. A heat map lens lays the cut's goals out as one row per scope
+  and one column per month, each cell the scope's goals against their
+  pace at the month's end, built from each goal's history, opening that
+  scope's table. Its table is the list engine's (VAN-5017): goals
   nested under the goal each is part of, with the line above the cut as
   a line of sight shows it, a goal that is part of nothing in a group of
   its own, columns a person picks, the item query as its filter, and a

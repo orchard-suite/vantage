@@ -181,4 +181,34 @@ describe('the Goals place', () => {
     const c = drawIn(<GoalsPlaceView view={place({ picture: { ...PICTURE, empty: true } })} />).container;
     expect([c.querySelector('.gpl-tree'), c.textContent?.includes('Checkout Team has no goal for 2027 that you may see.'), sent.length]).toEqual([null, true, 0]);
   });
+
+  const cell = (mark: 'ahead' | 'pace' | 'behind' | undefined, text: string, title: string) => ({ ...(mark ? { mark } : {}), text, title });
+  const empty = (name: string, m: string) => cell(undefined, '', `${name}, ${m}: no goal ran`);
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+  const HEAT = {
+    months: MONTHS,
+    label: 'Goals for 2027 by area and month: 2 areas, 1 month behind pace',
+    rows: [
+      { scope: 'payments', name: 'Payments', depth: 0, href: '/goals?cut=checkout&view=table&query=scope%3A+payments', cells: [cell('ahead', '30%', 'Payments, Jan: 1 goal at 30% against a pace of 8%, ahead of pace'), ...MONTHS.slice(1).map((m) => empty('Payments', m))] },
+      { scope: '', name: 'No area', depth: 0, cells: [cell('behind', '0%', 'No area, Jan: 1 goal at 0% against a pace of 30%, behind pace; 1 behind'), ...MONTHS.slice(1).map((m) => empty('No area', m))] },
+    ],
+  };
+
+  test('the heat map is a row per area and a column per month, each cell its mark in color and in words, opening that area goals', () => {
+    const c = drawIn(<GoalsPlaceView view={place({ heat: HEAT })} />).container;
+    expect([c.querySelector('[role=treegrid]'), c.textContent?.includes('Display')]).toEqual([null, false]);
+    const table = c.querySelector('.gpl-heat table')!;
+    expect([table.getAttribute('aria-label'), texts(table, 'thead th')]).toEqual([HEAT.label, ['Area', ...MONTHS]]);
+    const [pay, none] = [...table.querySelectorAll('tbody tr')];
+    expect([pay!.querySelector('th a')?.getAttribute('href'), none!.querySelector('th a'), none!.querySelector('th')?.textContent]).toEqual([HEAT.rows[0]!.href, null, 'No area']);
+    const jan = pay!.querySelector('td')!;
+    expect([jan.getAttribute('data-mark'), jan.querySelector('a')?.getAttribute('href'), jan.querySelector('a')?.getAttribute('aria-label'), jan.textContent]).toEqual(['ahead', HEAT.rows[0]!.href, HEAT.rows[0]!.cells[0]!.title, '30%']);
+    // A row with no area to open still says its cell in words, and a month with no goal is blank.
+    expect([none!.querySelector('td')?.getAttribute('data-mark'), none!.querySelector('td a'), none!.querySelectorAll('td')[1]!.hasAttribute('data-mark')]).toEqual(['behind', null, false]);
+  });
+
+  test('a heat map with no area draws the empty words', () => {
+    const c = drawIn(<GoalsPlaceView view={place({ heat: { ...HEAT, rows: [] } })} />).container;
+    expect([c.querySelector('.gpl-heat'), c.textContent?.includes('Checkout Team has no goal for 2027 that you may see.')]).toEqual([null, true]);
+  });
 });

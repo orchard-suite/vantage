@@ -20,6 +20,7 @@ import { totalOf } from '../tracking/goal-parts.ts';
 import { paceMark, paceText } from '../tracking/goal-pace.ts';
 import { cutNamed, cutsFor, placeGoals, shapeWord, standsApart, wordOf, type AboveGoal, type Cut, type PlaceGoal } from '../tracking/goals-place.ts';
 import { kindNamed, stateOf, type KindDef } from '../tracking/kinds.ts';
+import { goalsHeat, type PlaceHeat } from './goals-heat-model.ts';
 import { allOf, parseQuery } from '../tracking/query.ts';
 import { ownSaved, type SavedQuery } from '../tracking/saved-query.ts';
 import { isView, resolveDisplay, VIEW_TEXT, type Display, type DisplayOptions, type Source, type ViewId } from './list/display.ts';
@@ -47,9 +48,12 @@ const GOAL_QUERY = 'base: goal';
 /** The picture's lens; the place opens on it. */
 const PICTURE: ViewId = 'picture';
 
-const VIEWS: readonly ViewId[] = [PICTURE, 'tree', 'table'];
+/** The heat map's lens: scopes down, months across. */
+const HEAT: ViewId = 'heat';
 
-const VIEW_ICONS = { picture: 'target', tree: 'tree', table: 'table' } as const;
+const VIEWS: readonly ViewId[] = [PICTURE, 'tree', 'table', HEAT];
+
+const VIEW_ICONS = { picture: 'target', tree: 'tree', table: 'table', heat: 'grid' } as const;
 
 const PROPS: readonly Prop[] = [
   { id: 'shape', text: 'Shape', track: 'max-content' },
@@ -120,6 +124,8 @@ export interface GoalsPlaceModel {
   readonly list: { readonly source: ListSource; readonly display: Display & { readonly source: Source } };
   /** The picture, when it is the lens on show. */
   readonly picture?: PlacePicture;
+  /** The heat map, when it is the lens on show. */
+  readonly heat?: PlaceHeat;
   /** A view the address named that the reader does not open on yet: the page remembers it. */
   readonly remember?: ViewId;
 }
@@ -260,8 +266,8 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
   const [prefs, saved] = await Promise.all([readPrefs(ctx.dbRead, p.userId), ownSaved(ctx, p)]);
   const mine = mineAt(prefs, GOALS_PLACE);
   const display = resolveDisplay(OPTIONS, { view: ask.view, mine });
-  // The picture is drawn at its own address, for the page's width; here it needs the cut's count alone.
-  const drawn = display.view === PICTURE;
+  // The picture and the heat map lay out no rows: the picture is drawn at its own address, for the page's width, and the map from each goal's history.
+  const drawn = display.view === PICTURE || display.view === HEAT;
   const read = await placeGoals(ctx, p, cut, year, query);
   const remember = isView(ask.view) && VIEWS.includes(ask.view) && ask.view !== (mine.view ?? OPTIONS.fallback.view) ? ask.view : undefined;
 
@@ -304,7 +310,8 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
     views: viewsOf(at, query, goalViews(saved)),
     pop: { place: GOALS_PLACE, display, sharedWords: VIEW_TEXT[OPTIONS.fallback.view] },
     list: { source, display },
-    ...(drawn ? { picture: { label: `${words}, as a tree: the top goals at the head, each goal under the goals it is part of`, svg: placeHref({ cut: cut.id, year, query }, PICTURE_AT), png: `${placeHref({ cut: cut.id, year, query }, PICTURE_AT)}&format=png`, deck: { at: DECK_AT, body: { cut: cut.id, year } }, empty: inCut === 0 } } : {}),
+    ...(display.view === PICTURE ? { picture: { label: `${words}, as a tree: the top goals at the head, each goal under the goals it is part of`, svg: placeHref({ cut: cut.id, year, query }, PICTURE_AT), png: `${placeHref({ cut: cut.id, year, query }, PICTURE_AT)}&format=png`, deck: { at: DECK_AT, body: { cut: cut.id, year } }, empty: inCut === 0 } } : {}),
+    ...(display.view === HEAT ? { heat: await goalsHeat(ctx, p, read.goals, year, (scope) => placeHref({ cut: keep.cut, year: keep.year, view: 'table', query: `scope: ${scope}` })) } : {}),
     ...(remember ? { remember } : {}),
   };
 }

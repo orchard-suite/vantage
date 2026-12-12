@@ -5901,8 +5901,13 @@ the goal's own page, under Line of sight.
   scope, every goal it and the scopes under it own, with the lines above
   them. It is drawn for the page's own width, so on a phone the tree
   hangs down the page at full type. It saves as a PNG, and as a deck of
-  one slide in your own workspace. Its other lenses are a nested table
-  and a flat one, with columns a person picks, the item query as its
+  one slide in your own workspace. Its heat map is a row per scope of
+  the cut's goals, in the scope tree's order, and a column per month:
+  each cell is the scope's goals at the month's end (today, for this
+  month) against their pace, read from each goal's history, colored
+  ahead, on pace, or behind by the rule a goal reads behind, and it
+  opens the table of that scope's goals. Its other lenses are a nested
+  table and a flat one, with columns a person picks, the item query as its
   filter, and a filter saved as a view (a saved query over `base:
   goal`). A goal above the cut that the reader may not open opens
   nothing, in the picture or the table.
