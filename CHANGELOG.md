@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.8.1](https://github.com/orchard-suite/vantage/compare/v6.8.0...v6.8.1) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** eval cases load, graders compile ([b68545a](https://github.com/orchard-suite/vantage/commit/b68545a27565f28aa9604440309333df53dbf496))
+
 ## [6.8.0](https://github.com/orchard-suite/vantage/compare/v6.7.0...v6.8.0) (2026-12-12)
 
 ### Features
