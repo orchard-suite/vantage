@@ -7,6 +7,7 @@ import { move, put } from './write.ts';
 import { claim } from './work.ts';
 import { ask } from './questions.ts';
 import { leftOf } from './left.ts';
+import { runsThing } from './runs-text.ts';
 
 const KINDS = [
   'title: Shop roadmap\nkind: { prefix: SR, name: Shop roadmap, base: roadmap-item, parts: [SR, SW] }\nviews: []\n',
@@ -73,6 +74,36 @@ describe("what is left of a run's hand-out", () => {
     expect(keys(left.person)).toEqual(['ADA-6']);
     expect(left.person[0]!.why).toContain('to answer its question');
     expect(left.next[0]!.url).toContain('/work/ADA-2');
+  });
+
+  test('a session reads what is left of its own run as text, before it replies, without knowing the run’s name', async () => {
+    const { t, me, a, b } = await world();
+    await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of ADA-1', items: ['ADA-1'] });
+    const text = await runsThing(t.ctx, a, 'this', 'left');
+    expect(text).toContain('runs/this#left: what is left of "Open the shop"');
+    expect(text).toContain('Yours now (3): work these before your closing reply.');
+    expect(text).toMatch(/- \[ADA-3 \(Stock the shelves\)\]\(\S+\/work\/ADA-3\): /);
+    expect(text).toContain('Yours after those (1):');
+    expect(text).not.toContain('Write your closing reply');
+    // By its name it reads the same pieces.
+    expect(await runsThing(t.ctx, me.principal, 'run-aaaa1111', 'left')).toBe(text.replace('runs/this#left', 'runs/run-aaaa1111#left'));
+    // A run with no hand-out, and a session that has not acted yet, hold nothing open.
+    await claim(t.ctx, b, 'ADA-2', undefined, 'c2');
+    expect(await runsThing(t.ctx, b, 'this', 'left')).toContain('keeps no hand-out, so nothing holds its turn open');
+    const fresh = { ...a, run: 'run-cccc3333' };
+    expect(await runsThing(t.ctx, fresh, 'this', 'left')).toContain('keeps no hand-out');
+    expect(await runsThing(t.ctx, fresh, 'this', undefined)).toContain('has acted on no item yet');
+  });
+
+  test('once nothing is the run’s, the text says to close, and names what waits on a person', async () => {
+    const { t, me, a } = await world();
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Order the till', owner: 'me' }, 'w9');
+    await claim(t.ctx, a, 'ADA-7', undefined, 'c1', { words: 'ADA-7 alone', items: ['ADA-7'] });
+    await ask(t.ctx, a, 'ADA-7', 'Which till?', 'q1', { header: 'A question', why: 'The order waits on it.', words: true });
+    const text = await runsThing(t.ctx, a, 'this', 'left');
+    expect(text).toContain('Waits on a person or another run (1): name these in your closing reply.');
+    expect(text).toContain('Nothing left is yours now. Write your closing reply once.');
+    expect(text).not.toContain('Yours now');
   });
 
   test('a piece another run holds is not this run’s; a run with no hand-out, or another person’s, has nothing left', async () => {

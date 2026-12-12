@@ -3771,7 +3771,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hand-out to the end: `GET /api/v1/runs/<run>/left` answers the open
   pieces (a parent brings its parts and the work it waits on) as the
   run's turn, after other pieces, or a person's, and the plugin's Stop
-  hook sends the session back while any piece is its turn. `runs/<scope>`
+  hook sends the session back while any piece is its turn. The text
+  space answers the same at `runs/<run>#left`, and `runs/this` names the
+  reader's own run, so a session reads what is left before it replies.
+  `runs/<scope>`
   answers the runs that acted in a scope or workspace in a day or a week,
   newest first, twenty a page, naming the windows beside it and the read
   that goes on; `runs/<run>` answers one run whole: agent, machine,

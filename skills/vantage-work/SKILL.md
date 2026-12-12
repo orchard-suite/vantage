@@ -125,6 +125,10 @@ piece, and never to ask whether to go on.
 2. **The turn does not end while a piece is yours.** At each stop the
    plugin's hook reads what is left (`GET /runs/<run>/left`) and sends
    you back with the next pieces, titled and linked. Take the next one.
+   The hook runs after your reply is on screen, so everything it sends
+   you back for lands under that reply. Read what is left yourself
+   first: `vantage_read runs/this#left`, before you write your closing
+   reply. Work what it says is yours, then reply once.
 3. **Stop only where a person must act**: an answer, an approval, a
    sign-in, an apply. For words (a fact, a choice), ask on the item
    (`ask`), on any kind and in any state. For an act only they can do
@@ -138,6 +142,11 @@ piece, and never to ask whether to go on.
    link it `waits-on run:<catalog>#<id>`. For a ruling on a proposed
    record, link it `waits-on` the record (`SHOP-2001`), never a task
    that asks for the ruling. Each makes the turn theirs, and moves nothing.
+   A Done when line that only a later day can meet (a week of traffic,
+   a count after a release) is work of its own: make it a part
+   (`"promote": {"criterion": 3}`) and give the part its `start` day.
+   The item closes on the lines that are met, and the part waits on its
+   day, on nobody's turn.
    Never write a `(person)` line: the hub refuses it. An approval or a
    review the lifecycle draws is never a task either: when a move is
    refused because it is a person's, the item's next turn already names
