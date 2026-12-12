@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.19.0](https://github.com/orchard-suite/vantage/compare/v6.18.0...v6.19.0) (2026-12-12)
+
+### Features
+
+* **vantage:** agents day pages through any day ([f81987d](https://github.com/orchard-suite/vantage/commit/f81987d15df3af34b0a2a9012f78c1297c578a55))
+
 ## [6.18.0](https://github.com/orchard-suite/vantage/compare/v6.17.2...v6.18.0) (2026-12-12)
 
 ### Features
