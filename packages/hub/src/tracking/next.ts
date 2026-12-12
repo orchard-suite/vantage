@@ -10,8 +10,10 @@
  * first open part is. An item that is held, blocked, asks a question, or
  * would start one past its stream's limit is skipped, and the answer says
  * why. Asked for a program, the answer is the next item of each running
- * stream (one with an item started), in the streams' order; with none
- * running, the first stream that has a next item.
+ * stream (one with an item started or held), in the streams' order; with
+ * none running, the first stream that has a next item. The next goal to
+ * hand out is the first stream not running that has a next item: its
+ * outcome, or that item where it is under no outcome.
  */
 import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
@@ -178,11 +180,21 @@ export async function streamsNext(db: Db, orgId: string, kindIds: readonly strin
 
 /** A program's answer: the next item of each running stream, in the streams' order; with none running, the first stream that has a next item. */
 export async function programNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
-  const all = await streamsNext(db, orgId, kindIds);
+  return programOf(await streamsNext(db, orgId, kindIds));
+}
+
+/** A program's answer, from its streams. */
+export function programOf(all: readonly StreamNext[]): StreamNext[] {
   const running = all.filter((s) => s.running);
   if (running.length) return running;
   const first = all.find((s) => s.next);
   return first ? [first] : [];
+}
+
+/** The next goal to hand out, from a program's streams: the first stream, in the one order, that runs nothing yet, and its next item; its outcome is the goal, or the item itself where it is under no outcome. */
+export function goalOf(all: readonly StreamNext[]): { readonly goal: Pick<NextItem, 'key' | 'title' | 'workspace'>; readonly first: NextItem } | undefined {
+  const s = all.find((x) => !x.running && x.next);
+  return s?.next ? { goal: s.top ?? s.next, first: s.next } : undefined;
 }
 
 /**

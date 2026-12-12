@@ -138,6 +138,9 @@ describe('the one order', () => {
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
     expect(program).toContain(`Prices answer from a cache: [${list}]`);
     expect(program).toContain(`Orders ship the same day: [${pick}]`);
+    // The outcome that runs nothing yet is the next goal to hand out; the running streams' next items are their runs'.
+    expect(program).toContain('the next goal to hand out is');
+    expect(program).toContain('Retire the old API');
     // The Desk's free to start.
     const desk = (await deskParts(w.t.ctx, w.p)).parts.freed.map((r) => r.key);
     expect(desk).toEqual(expect.arrayContaining([list, pick]));

@@ -26,7 +26,7 @@ import { questionLine } from '../tracking/question-shape.ts';
 import type { Question } from '../tracking/state.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import type { KindDef } from '../tracking/kinds.ts';
-import { programNext } from '../tracking/next.ts';
+import { goalOf, programOf, streamsNext } from '../tracking/next.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
@@ -97,6 +97,8 @@ export interface ProgramFacts {
   readonly today: string;
   /** The next item of each running stream, from the one order every reader asks. */
   readonly next: readonly NextLine[];
+  /** The next goal to hand out: the first stream that runs nothing yet, its outcome or its item, and the item it starts at. */
+  readonly goal?: { readonly key: string; readonly title: string; readonly first: ItemLine };
   readonly roadmap: readonly RoadmapHorizon[];
   readonly milestones: Page<MilestoneLine>;
   readonly waits: Page<ItemLine>;
@@ -319,12 +321,15 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
 }
 
 /** The one order's answer for the scope's roadmaps: each running stream's next item. Items the reader may not see are left out. */
-async function nextUp(ctx: AppContext, w: Where): Promise<NextLine[]> {
+async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'next' | 'goal'>> {
   const kinds = (await ctx.dbRead.query<{ id: string }>(`select distinct i.kind_id as id from ${ITEMS} where ${w.sql} and coalesce((k.definition ->> 'startLimit')::int, 0) > 0`, w.params)).map((r) => r.id);
-  const streams = await programNext(ctx.dbRead, w.params[0] as string, kinds);
-  const keys = streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...(s.next ? [s.next.key] : []), ...s.skipped.map((x) => x.key)]);
+  const all = await streamsNext(ctx.dbRead, w.params[0] as string, kinds);
+  const streams = programOf(all);
+  const goal = goalOf(all);
+  const keys = [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...(s.next ? [s.next.key] : []), ...s.skipped.map((x) => x.key)]), ...(goal ? [goal.goal.key, goal.first.key] : [])];
   const seen = new Set(keys.length ? (await ctx.dbRead.query<{ key: string }>(`select i.key from ${ITEMS} where ${w.sql} and i.key = any($${w.next}::text[])`, [...w.params, keys])).map((r) => r.key) : []);
-  return streams
+  const shown = goal && seen.has(goal.goal.key) && seen.has(goal.first.key) ? { goal: { key: goal.goal.key, title: goal.goal.title, first: { key: goal.first.key, title: goal.first.title, state: goal.first.state } } } : {};
+  const next = streams
     .filter((s) => !s.top || seen.has(s.top.key))
     .map((s) => ({
       stream: s.top ? `${s.top.key} ${s.top.title}` : 'work under no outcome',
@@ -332,6 +337,7 @@ async function nextUp(ctx: AppContext, w: Where): Promise<NextLine[]> {
       ...(s.next && seen.has(s.next.key) ? { next: { key: s.next.key, title: s.next.title, state: s.next.state } } : {}),
       skipped: s.skipped.filter((x) => seen.has(x.key)).map((x) => ({ key: x.key, title: x.title, state: x.state, note: x.why })),
     }));
+  return { next, ...shown };
 }
 
 /** Everything the program read says of one scope and the scopes under it. */
@@ -357,5 +363,5 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
   ]);
-  return { today, next: up, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, orphan: shipped, closing: closed, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, ...up, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, orphan: shipped, closing: closed, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
 }
