@@ -1797,9 +1797,11 @@ export interface IndexTarget {
   journal job ships). Each day keeps its own versions (`journal_versions`,
   text in the page store by hash; `journal_days` holds the head), each with
   its author, the agent it came through, and its surface. A day's revision
-  is the first 12 hex digits of the SHA-256 of its trimmed text; a write
-  names the revision it read, and one against a moved day saves nothing
-  and answers the day as it stands. A day holds up to 256 KB. A rollback
+  is the first 12 hex digits of the SHA-256 of its trimmed text; a whole
+  write names the revision it read, and one against a moved day saves
+  nothing and answers the day as it stands. Edits apply to the day as it
+  stands and need no revision: each edit's old text, found once, holds
+  them to the page. A day holds up to 256 KB. A rollback
   writes the old text as a new version. The five verbs reach it with no
   verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
   and the workspace's Journal tab reads it by day and calendar and edits it

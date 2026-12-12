@@ -216,7 +216,7 @@ export async function writeContractPages(ctx: AppContext, p: Principal, reqs: re
     seen.add(clean.toLowerCase());
     const home = pageHome(clean);
     const before = await pageNow(ctx, ws, home);
-    if (journalRevision(before.text) !== revision) throw new ContractRefusal(namedStaleText(clean, before.text));
+    if (revision !== undefined && journalRevision(before.text) !== revision) throw new ContractRefusal(namedStaleText(clean, before.text));
     const next = composed(before.text, req.page, req.edits);
     const slug = before.at?.doc.slug ?? (await freeSlug(ctx, ws, clean, claimed));
     claimed.add(slug);

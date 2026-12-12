@@ -121,6 +121,13 @@ export async function recordAt(ctx: AppContext, p: Principal, ref: string, role:
 }
 
 /** The whole text of the thing an address names. A workspace, a registry, and the root have an outline and no text. */
+/** A read of an address whose answer is an outline, not lines of its own: a kind, a workspace, a registry. */
+export class NoOwnText extends HttpError {
+  constructor(message: string) {
+    super(400, message);
+  }
+}
+
 export async function readThing(ctx: AppContext, p: Principal, given: Address): Promise<TextThing> {
   const a = await placeAddress(ctx, p, given);
   switch (a.kind) {
@@ -253,6 +260,6 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'day':
       return { ...(await yourDayThing(ctx, p, a.day)), kind: 'markdown' };
     default:
-      throw badRequest(`${thingAddress(a) || 'that'} has no text of its own; vantage_outline it for what is inside`);
+      throw new NoOwnText(`${thingAddress(a) || 'that'} has no text of its own; vantage_outline it for what is inside`);
   }
 }

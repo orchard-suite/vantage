@@ -1740,7 +1740,18 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
 `guide#sequence-view`), a YAML path (`platform/shop#views.context`,
-`#nodes.orders-api`), or lines (`#L120-180`).
+`#nodes.orders-api`), or lines (`#L120-180`, or `#L120-L180`). A thing
+that opens with front matter (an item, a record) also reads `#card` (the
+front matter; `#header` too) and `#body` (the rest). A part that is not
+there is refused with the parts that are. An address with no text of its
+own (a workspace, a registry, a kind) reads as its outline.
+
+A call with an argument the tool does not take is taken as the one call
+it meant, where only one fits: a word for the argument (`q` for `query`),
+its singular or plural, or one entry of a list sent bare
+(`{address, old, new}` for a patch). The answer ends with the shape it
+was taken as; send that shape next time. A call that could mean two is
+refused with the arguments the tool takes.
 
 A workspace's outline lists its documents as far as its size limit lets
 it, then says how many it showed and the call for the next page:
@@ -1764,7 +1775,10 @@ Climb, and stop as soon as you can act:
    in `in` to look there). Across the hub or a workspace, items are the
    few the search index finds every word in, and the answer says how many
    more hold them; a pattern across a workspace reads its first 60 items,
-   and names the lists that hold the rest. Words with a bar between them
+   and names the lists that hold the rest. A pattern across the hub, or a
+   workspace of more than 40 documents, looks in the records and documents
+   the index finds any of its words in (runs of three letters or more),
+   and says so; a pattern with no such word needs a place in `in`. Words with a bar between them
    (`cart|basket`) that match nothing as words are read as the pattern
    they are, where `in` names a place. Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
@@ -2101,6 +2115,12 @@ Settings, and nobody writes a team journal yet; it only reads.
   page of days at a time), `write_journal`, `list_pages`, `read_page`,
   and `write_page`. A client with no plugin keeps the journal with them;
   on a laptop they sit in the `journal` group of `vantage_tool`.
+  `read_journal` with `outline` lists a day's subjects, and with
+  `subject` reads one. `write_journal` with `edits` changes the day as it
+  stands and needs no revision; a whole `page` needs the revision you
+  read, and is refused when the day moved since. `write_page` is the
+  same: edits need no fresh revision. A missed edit names the lines most
+  like it.
 
 ## Comments in a hub
 

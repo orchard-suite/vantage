@@ -343,7 +343,7 @@ function offsets(text: string, range: Range | undefined): { start: number; end: 
 }
 
 /** The lines of `text` most like the first line of `old`, for a patch that missed. */
-function nearest(text: string, old: string): string {
+export function nearest(text: string, old: string): string {
   const probe = (old.split('\n').find((l) => l.trim()) ?? '').trim().toLowerCase();
   const words = probe.split(/\W+/).filter((w) => w.length > 2);
   if (!words.length) return '';

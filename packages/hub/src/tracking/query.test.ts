@@ -202,11 +202,12 @@ describe('the command form', () => {
 });
 
 describe('queries in the text space', () => {
-  test('a query sent under another argument name is refused with the call it meant, never answered as the workspace list', async () => {
+  test('a query sent under another argument name is taken as the call it meant, never answered as the workspace list', async () => {
     const { hub } = await seeded();
     const r = await hub.attempt('vantage_outline', { query: '?kind: SW limit: 3' });
-    expect(r.isError).toBe(true);
-    expect(r.text).toBe('vantage_outline takes address, not query: vantage_outline {"address":"?kind: SW limit: 3"}');
+    expect(r.isError).toBeFalsy();
+    expect(r.text).toContain('3 items');
+    expect(r.text).toContain('(taken as vantage_outline {"address":"?kind: SW limit: 3"}; send that shape next time)');
     const through = await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', note: 'x' }], where: 'SW' } });
     expect(through.isError).toBe(true);
     expect(through.text).toContain('where is not one of them');

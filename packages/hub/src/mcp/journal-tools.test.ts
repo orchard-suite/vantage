@@ -128,4 +128,25 @@ describe('the journal tool contract on the hub', () => {
     expect(lineOf(newLine)).toBe(lineOf(tail) + 4);
     await t.ctx.db.close();
   });
+
+  test('edits land on the day as it stands with no revision or a stale one; a whole page still needs the one it read', async () => {
+    const t = await testApp();
+    const a = await agent(t, (await t.bearer('ada')).headers);
+    const day = '2026-11-30';
+    await a.call('write_journal', { date: day, revision: 'e3b0c44298fc', page: '# Monday\n\n## Shipped\n\nThe store.\n\n## Decided\n\nOne page a day.' });
+    expect((await a.attempt('write_journal', { date: day, edits: [{ old: 'The store.', new: 'The store and its tests.' }] })).isError).toBe(false);
+    expect((await a.attempt('write_journal', { date: day, revision: 'e3b0c44298fc', edits: [{ old: 'One page a day.', new: 'One page a day, kept short.' }] })).isError).toBe(false);
+    const stale = await a.attempt('write_journal', { date: day, revision: 'e3b0c44298fc', page: '# Blind' });
+    expect(stale.text).toContain('the page changed since that revision');
+    expect((await a.attempt('write_journal', { date: day, page: '# Blind' })).text).toContain('revision is required with a whole page');
+    // A missed edit names the lines most like it.
+    expect((await a.attempt('write_journal', { date: day, edits: [{ old: 'The store and tests.', new: 'x' }] })).text).toContain('Nearest lines: L5: The store and its tests.');
+    const outline = await a.call('read_journal', { date: day, outline: true });
+    expect(outline).toContain('Its subjects, in order:');
+    expect(outline).toContain('- Shipped (');
+    expect(outline).toContain('- Decided (');
+    expect(await a.call('read_journal', { date: day, subject: 'Decided' })).toContain('## Decided\n\nOne page a day, kept short.');
+    expect(await a.call('read_journal', { date: day, subject: 'Nowhere' })).toContain('No subject on the page is "Nowhere".');
+    await t.ctx.db.close();
+  });
 });

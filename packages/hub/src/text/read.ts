@@ -10,10 +10,10 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { BUDGET, guideOutline, schemaOutline } from '@vantage/mcp';
 import { DOCUMENTS_PART, MAP_PART, parseAddress, partOf, type Address } from './address.ts';
-import { workspaceDocuments } from './outline.ts';
+import { outline, workspaceDocuments } from './outline.ts';
 import { taught, topicOf } from './teach.ts';
 import { partOfThing } from './parts.ts';
-import { readThing } from './things.ts';
+import { NoOwnText, readThing } from './things.ts';
 import { itemPart, placeAddress } from './items.ts';
 import { standingActs } from '../tracking/standing-text.ts';
 import { routineRuns } from '../tracking/routine-text.ts';
@@ -95,7 +95,17 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
         room -= o.length;
         continue;
       }
-      const thing = await readThing(ctx, p, a);
+      const thing = await readThing(ctx, p, a).catch(async (err: unknown) => {
+        if (!(err instanceof NoOwnText)) throw err;
+        // An address with no lines of its own reads as its outline, which is what it holds.
+        const o = await outline(ctx, p, a);
+        return { outlined: o.length > room ? `${o.slice(0, room)}\n--- stopped at the size limit ---` : o };
+      });
+      if ('outlined' in thing) {
+        out.push(`=== ${raw}: no text of its own; its outline ===\n${thing.outlined}`);
+        room -= thing.outlined.length;
+        continue;
+      }
       const mine = held[raw] ?? held[thing.address];
       if (mine !== undefined && mine === thing.version) {
         out.push(`=== ${raw}  version ${thing.version}  unchanged${part === undefined ? await leaseNote(ctx, p, a, thing.version) : ''} ===`);

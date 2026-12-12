@@ -5,6 +5,7 @@
  * docs/pages.md are the contract; the contract test holds this file to it.
  */
 import { badRequest } from '../http.ts';
+import { nearest } from '../text/change.ts';
 import { journalRevision } from './store.ts';
 
 /** One passage to replace: its old text, found once, and the new. */
@@ -13,11 +14,18 @@ export interface Edit {
   readonly new: string;
 }
 
-/** What a write names: a revision, and either a whole page or edits. Answers the revision. */
-export function writeArgs(revision: string | undefined, page: string | undefined, edits: readonly Edit[] | undefined): string {
-  const r = (revision ?? '').trim();
-  if (!r) throw badRequest('revision is required: pass the revision of the page you composed against, from a read or your last write');
+/**
+ * What a write names: either a whole page or edits, and for a page the
+ * revision it was composed against. Edits apply to the page as it stands
+ * when the write lands, so they need no revision and a stale one is no
+ * matter: each edit's old text, found once, is what holds them to the page.
+ * Answers the revision a page write checks, undefined for edits.
+ */
+export function writeArgs(revision: string | undefined, page: string | undefined, edits: readonly Edit[] | undefined): string | undefined {
   if (!page === !edits?.length) throw badRequest('pass either page (the whole page) or edits, not both and not neither');
+  if (edits?.length) return undefined;
+  const r = (revision ?? '').trim();
+  if (!r) throw badRequest('revision is required with a whole page: pass the revision of the page you composed against, from a read or your last write, or send edits, which need none');
   return r;
 }
 
@@ -34,7 +42,7 @@ export function applyEdits(page: string, edits: readonly Edit[]): string {
       return;
     }
     const n = out.split(e.old).length - 1;
-    if (n === 0) throw badRequest(`edit ${i + 1}: its old text is not on the page`);
+    if (n === 0) throw badRequest(`edit ${i + 1}: its old text is not on the page${nearest(out, e.old)}`);
     if (n > 1) throw badRequest(`edit ${i + 1}: its old text appears ${n} times; include more of the passage around it`);
     out = out.replace(e.old, () => e.new);
   });
@@ -105,6 +113,32 @@ function subjects(page: string): Subject[] {
     else out[out.length - 1]?.lines.push(line);
   }
   return out.map((s) => ({ heading: s.heading, text: s.lines.join('\n').trim() }));
+}
+
+/** The subjects whose heading is the name given, ignoring case, or, when none is, those whose heading holds it. */
+function namedSubjects(all: readonly Subject[], name: string): Subject[] {
+  const want = name.trim().replace(/^##\s+/, '').trim().toLowerCase();
+  const exact = all.filter((s) => s.heading.toLowerCase() === want);
+  return exact.length ? exact : all.filter((s) => s.heading.toLowerCase().includes(want));
+}
+
+function outlineOf(head: string, all: readonly Subject[]): string {
+  if (!all.length) return `${head} It has no subjects yet. Add one with write_journal edits: an edit whose old is empty adds its new text at the end of the page.`;
+  return `${head} Its subjects, in order:\n${all.map((s) => `\n- ${s.heading} (${s.text.length} characters)`).join('')}\n\nRead one with read_journal and subject. Change it, or add a new one, with write_journal edits.`;
+}
+
+/** A day read by its subjects: the outline, or one subject's text, as the journal plugin answers them (VAN-5015). */
+export function subjectText(label: string, day: string, page: string, subject: string | undefined): string {
+  const head = `The ${label} for ${day}. Revision ${journalRevision(page)}.`;
+  const all = subjects(page);
+  if (!subject?.trim()) return outlineOf(head, all);
+  const found = namedSubjects(all, subject);
+  if (found.length !== 1) {
+    const why = found.length > 1 ? `${found.length} subjects on the page match "${subject}"; name one exactly.` : `No subject on the page is "${subject}".`;
+    return `${why} ${outlineOf(head, all)}`;
+  }
+  const one = found[0]!;
+  return `${head} One subject of it, as it reads on the page:\n\n## ${one.heading}\n\n${one.text}`;
 }
 
 /** The text of every subject a write took off the page, for its writer to check. */

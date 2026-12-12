@@ -15,9 +15,9 @@ import { HttpError } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { PERSONAL } from '../text/workspace-at.ts';
-import { dayText, isDay, journalDays, writeDay } from '../journal/store.ts';
+import { dayText, isDay, journalDays, journalRevision, writeDay } from '../journal/store.ts';
 import { dayLink, journalWorkspace, keepsJournal } from '../journal/text.ts';
-import { composed, pageText, staleText, writeArgs, writtenText, type Edit } from '../journal/contract.ts';
+import { composed, pageText, staleText, subjectText, writeArgs, writtenText, type Edit } from '../journal/contract.ts';
 import { ContractRefusal, PAGES_AT_ONCE, listPages, readContractPage, writeContractPages, type PageWrite } from '../journal/pages.ts';
 import { text, type ToolResult } from './run.ts';
 import { ownSpace } from '../areas/area.ts';
@@ -80,19 +80,31 @@ async function readRange(ctx: AppContext, p: Principal, name: string | undefined
   return `${head}\n\n${out.join('\n\n')}${more}`;
 }
 
+/** How many times edits are applied again to a day another writer changed while they were written. */
+const EDIT_TRIES = 4;
+
 export function registerJournalTools(server: McpServer, ctx: AppContext, p: Principal): void {
   server.registerTool(
     'read_journal',
     {
-      description: 'Read one day\'s page of the journal, with its revision. Read the page before your first write to it, and pass that revision to write_journal. With from or to, read the days written between them, oldest first, a page of days at a time.',
-      inputSchema: { journal: journalArg, date: dateArg, from: z.string().optional().describe('YYYY-MM-DD: read the days from this one on. Leave out to read one day.'), to: z.string().optional().describe('YYYY-MM-DD: read the days up to this one.') },
+      description: 'Read one day\'s page of the journal, with its revision. With outline, only the day\'s subjects and their sizes; with subject, only that subject\'s text. Before an edit, read the outline and the one subject you change, not the whole page. With from or to, read the days written between them, oldest first, a page of days at a time.',
+      inputSchema: {
+        journal: journalArg,
+        date: dateArg,
+        from: z.string().optional().describe('YYYY-MM-DD: read the days from this one on. Leave out to read one day.'),
+        to: z.string().optional().describe('YYYY-MM-DD: read the days up to this one.'),
+        outline: z.boolean().optional().describe("True for the day's subjects and their sizes, not the page."),
+        subject: z.string().optional().describe('One subject of the day, by its heading, without the ##.'),
+      },
     },
-    async (a: { journal?: string | undefined; date?: string | undefined; from?: string | undefined; to?: string | undefined }) =>
+    async (a: { journal?: string | undefined; date?: string | undefined; from?: string | undefined; to?: string | undefined; outline?: boolean | undefined; subject?: string | undefined }) =>
       contract(async () => {
         if (a.from?.trim() || a.to?.trim()) return readRange(ctx, p, a.journal, a.from, a.to);
         const day = dayArg(a.date);
         const { ws, label } = await journalOf(ctx, p, a.journal, 'viewer');
-        return pageText(label, day, (await dayText(ctx, ws, day)).text.trim());
+        const page = (await dayText(ctx, ws, day)).text.trim();
+        if (a.outline || a.subject?.trim()) return subjectText(label, day, page, a.subject);
+        return pageText(label, day, page);
       }),
   );
 
@@ -100,20 +112,24 @@ export function registerJournalTools(server: McpServer, ctx: AppContext, p: Prin
     'write_journal',
     {
       description:
-        'Write one day\'s page of the journal. A day is one page: the day\'s diary, written as if at the end of the day with everything known so far, and recomposed as the day goes on so it reads as one account. Pass exactly one of edits (passages to replace, each exactly as it reads on the page and found once; an edit with no old text adds its new text at the end of the page, as a new subject) or page (the whole page, rewritten). Edits apply to the whole stored page, so send edits to a long page: a page composed from a read the size limit cut is refused. Pass the revision of the page you composed against, from read_journal or your last write. If the page changed since, nothing is written and the result gives you the page as it now stands: compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. Every write is a version its owner can roll back.',
-      inputSchema: { journal: journalArg, date: dateArg, revision: z.string().describe('The revision of the page you composed against.'), page: z.string().optional().describe('The whole page, rewritten. Leave out when you pass edits.'), edits: editsArg },
+        'Write one day\'s page of the journal. A day is one page: the day\'s diary, written as if at the end of the day with everything known so far, and recomposed as the day goes on so it reads as one account. Pass exactly one of edits (passages to replace, each exactly as it reads on the page and found once) or page (the whole page, rewritten). Edits apply to the page as it stands when the write lands, so they need no revision; an edit whose old is empty adds its new text at the end of the page, as a new subject. Send edits to a long page: a page composed from a read the size limit cut is refused. A whole page needs the revision of the page you composed against, from read_journal or your last write: if the page changed since, nothing is written and the result gives you the page as it now stands, so compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. Every write is a version its owner can roll back.',
+      inputSchema: { journal: journalArg, date: dateArg, revision: z.string().optional().describe('The revision of the page you composed against. Needed with page; edits need none.'), page: z.string().optional().describe('The whole page, rewritten. Leave out when you pass edits.'), edits: editsArg },
     },
-    async (a: { journal?: string | undefined; date?: string | undefined; revision: string; page?: string | undefined; edits?: Edit[] | undefined }) =>
+    async (a: { journal?: string | undefined; date?: string | undefined; revision?: string | undefined; page?: string | undefined; edits?: Edit[] | undefined }) =>
       contract(async () => {
-        const revision = writeArgs(a.revision, a.page, a.edits);
+        const checked = writeArgs(a.revision, a.page, a.edits);
         const day = dayArg(a.date);
         const { ws, label } = await journalOf(ctx, p, a.journal, 'author');
-        const now = (await dayText(ctx, ws, day)).text.trim();
-        const next = composed(now, a.page, a.edits);
-        const w = await writeDay(ctx, p, ws, day, `${next}\n`, { revision, surface: p.surface, message: 'write_journal' });
-        if (w.status === 'moved') throw new ContractRefusal(staleText(label, day, w.state.text.trim()));
-        if (w.state.text.trim() !== next) throw new HttpError(500, `the ${label} for ${day} in Vantage does not match what was written`);
-        return writtenText(label, day, dayLink(ctx, ws.slug, day), now, next);
+        // Edits land on the page as it stands: a write that another writer beat to the day applies them again to what it left.
+        for (let tries = 1; ; tries++) {
+          const now = (await dayText(ctx, ws, day)).text.trim();
+          const next = composed(now, a.page, a.edits);
+          const w = await writeDay(ctx, p, ws, day, `${next}\n`, { revision: checked ?? journalRevision(now), surface: p.surface, message: 'write_journal' });
+          if (w.status === 'moved' && !checked && tries < EDIT_TRIES) continue;
+          if (w.status === 'moved') throw new ContractRefusal(staleText(label, day, w.state.text.trim()));
+          if (w.state.text.trim() !== next) throw new HttpError(500, `the ${label} for ${day} in Vantage does not match what was written`);
+          return writtenText(label, day, dayLink(ctx, ws.slug, day), now, next);
+        }
       }),
   );
 
@@ -140,7 +156,7 @@ export function registerJournalTools(server: McpServer, ctx: AppContext, p: Prin
     'write_page',
     {
       description:
-        'Write Markdown pages of the operating record. For one page, pass path, its revision, and exactly one of edits (passages to replace, each exactly as it reads on the page and found once; an edit with no old text adds its new text at the end of the page, as a new subject) or page (the whole page, rewritten). For many at once, such as a set of new pages that link each other, pass pages: a list of those, each with its own path and revision; they are checked against each other and saved in one write, and a page that moved writes none of them. Edits apply to the whole stored page, so send edits to a long page: a page composed from a read the size limit cut is refused. Pass the revision of the page you composed against, from read_page, list_pages, or your last write. If the page changed since, nothing is written and the result gives you the page as it now stands: compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. A new page makes its own document, in the folders its path names: its slug is its path with .md dropped and / as -, and its title is its first # heading. The result names where each page is. Journal pages are written with write_journal, not here.',
+        'Write Markdown pages of the operating record. For one page, pass path, its revision, and exactly one of edits (passages to replace, each exactly as it reads on the page and found once; an edit with no old text adds its new text at the end of the page, as a new subject) or page (the whole page, rewritten). For many at once, such as a set of new pages that link each other, pass pages: a list of those, each with its own path and revision; they are checked against each other and saved in one write, and a page that moved writes none of them. Edits apply to the page as it stands when the write lands, so a page that changed since its revision still takes them; send edits to a long page: a page composed from a read the size limit cut is refused. Pass the revision of the page you composed against, from read_page, list_pages, or your last write. A whole page that changed since its revision is not written, and the result gives you the page as it now stands: compose against it and write again. When a write takes a "## " subject off the page, the result returns its text: confirm every fact in it was woven in elsewhere. A new page makes its own document, in the folders its path names: its slug is its path with .md dropped and / as -, and its title is its first # heading. The result names where each page is. Journal pages are written with write_journal, not here.',
       inputSchema: {
         path: pathArg.optional(),
         revision: z.string().optional().describe('The revision of the page you composed against.'),

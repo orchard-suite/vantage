@@ -35,7 +35,7 @@
   "hub": {
     "estate": "1aad096a020e0958",
     "list_pages": "0bd7288b6198d830",
-    "read_journal": "ed3541b424870f25",
+    "read_journal": "c64b5a1c4d1015ce",
     "read_page": "d8fe5dea9a30cfee",
     "vantage_access": "095905911f81c463",
     "vantage_bundle": "a03e998d856d0842",
@@ -84,8 +84,8 @@
     "vantage_workspace_icons": "5b25b0b3a4b0c237",
     "vantage_workspaces": "a526cf5b90920978",
     "vantage_write": "6645ba273d07d311",
-    "write_journal": "3a223559c33bb35f",
-    "write_page": "6746aeaff2627d0e"
+    "write_journal": "74465c9f4b374627",
+    "write_page": "38d933b8d5a73cfe"
   },
   "sprout": {
     "html_render": "d13635f6623293c2",

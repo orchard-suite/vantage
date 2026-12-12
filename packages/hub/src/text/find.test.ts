@@ -98,4 +98,11 @@ describe('find across the hub', () => {
     const counted = await a.call('vantage_find', { query: 'apps sign in', count: true });
     expect(counted.split('\n')[1]).toBe('[PLAT-2001 (Apps sign in through one identity provider)](http://hub.test/w/platform/decisions/PLAT-2001): 2');
   });
+
+  test('a pattern across the hub looks where its words are, and one with no word names where to look', async () => {
+    const found = await a.call('vantage_find', { query: 'sign in.*(shop|token)', regex: true });
+    expect(found).toContain('platform/shop/pages/guide.md:3: Apps sign in before they call the Shop API.');
+    expect(found).toContain('Apps sign in with a short lived token.');
+    expect((await a.attempt('vantage_find', { query: '\\d+', regex: true })).text).toContain('a pattern with no word of three letters needs a place to look');
+  });
 });

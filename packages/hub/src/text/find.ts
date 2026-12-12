@@ -105,6 +105,19 @@ async function registryHays(ctx: AppContext, p: Principal, prefix: string): Prom
   });
 }
 
+/** The literal words of a pattern, longest first, for the search index to shortlist where it can match: runs of three or more letters outside a class or an escape. */
+function patternWords(pattern: string): string[] {
+  const runs = pattern.replace(/\[[^\]]*\]|\\[A-Za-z]/g, ' ').match(/[A-Za-z][A-Za-z0-9_-]{2,}/g) ?? [];
+  return [...new Set(runs.map((w) => w.toLowerCase()))].sort((a, b) => b.length - a.length).slice(0, 6);
+}
+
+/** What the index finds for any of the words, once each, up to cap. */
+async function byWords<T>(words: readonly string[], search: (word: string) => Promise<readonly T[]>, key: (t: T) => string, cap: number): Promise<T[]> {
+  const seen = new Map<string, T>();
+  for (const found of await Promise.all(words.map(search))) for (const t of found) if (!seen.has(key(t))) seen.set(key(t), t);
+  return [...seen.values()].slice(0, cap);
+}
+
 async function haystack(ctx: AppContext, p: Principal, given: Address, query: string, regex: boolean): Promise<{ hays: Hay[]; picked?: string; rest?: string }> {
   const a = await placeAddress(ctx, p, given);
   switch (a.kind) {
@@ -178,7 +191,8 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       const docs = await listDocuments(ctx.db, ws.id, p);
       const hays: Hay[] = [];
       for (const r of await listRegistries(ctx, p, ws.slug)) hays.push(...(await registryHays(ctx, p, r.prefix)));
-      if (docs.length > SCAN_ALL && regex) throw badRequest(`${ws.slug} holds ${docs.length} documents; a pattern needs one document or registry in "in"`);
+      const words = regex && docs.length > SCAN_ALL ? patternWords(query) : [];
+      if (docs.length > SCAN_ALL && regex && !words.length) throw badRequest(`${ws.slug} holds ${docs.length} documents and the pattern has no word of three letters to pick them by; name one document or registry in "in"`);
       const items = await spaceItems(ctx, p, ws, query, regex);
       const rest = items.more;
       hays.push(...items.hays);
@@ -186,14 +200,23 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
         for (const d of docs) hays.push(...(await documentHays(ctx, p, { workspace: ws.slug, document: d.slug })));
         return { hays, ...(rest ? { rest } : {}) };
       }
-      const hits = (await searchDocuments(ctx.dbRead, p, query, 100)).filter((h) => h.workspaceSlug === ws.slug).slice(0, SHORTLIST);
+      const inSpace = async (q: string) => (await searchDocuments(ctx.dbRead, p, q, 100)).filter((h) => h.workspaceSlug === ws.slug);
+      const hits = regex ? await byWords(words, inSpace, (h) => h.documentSlug, SCAN_ALL) : (await inSpace(query)).slice(0, SHORTLIST);
       for (const h of hits) hays.push(...(await documentHays(ctx, p, { workspace: ws.slug, document: h.documentSlug })));
-      return { hays, picked: `the ${hits.length} best matching of ${docs.length} documents`, ...(rest ? { rest } : {}) };
+      const picked = regex ? `the ${hits.length} of ${docs.length} documents that hold ${words.join(' or ')}` : `the ${hits.length} best matching of ${docs.length} documents`;
+      return { hays, picked, ...(rest ? { rest } : {}) };
     }
     case 'root': {
-      if (regex) throw badRequest('a pattern needs a place to look: name a workspace, a document, a registry, or a record in "in"');
+      const words = regex ? patternWords(query) : [];
+      if (regex && !words.length) throw badRequest('a pattern with no word of three letters needs a place to look: name a workspace, a document, a registry, or a record in "in"');
       const scope = { personal: 'own' } as const;
-      const [records, docs, items] = await Promise.all([searchDecisions(ctx, p, query, SHORTLIST, scope), searchDocuments(ctx.dbRead, p, query, SHORTLIST, scope), itemsByIndex(ctx, p, query)]);
+      const [records, docs, items] = regex
+        ? await Promise.all([
+            byWords(words, (w) => searchDecisions(ctx, p, w, SHORTLIST, scope), (r) => r.ref, SHORTLIST),
+            byWords(words, (w) => searchDocuments(ctx.dbRead, p, w, SHORTLIST, scope), (h) => `${h.workspaceSlug}/${h.documentSlug}`, SCAN_ALL),
+            { hays: [] as Hay[], more: undefined as string | undefined },
+          ])
+        : await Promise.all([searchDecisions(ctx, p, query, SHORTLIST, scope), searchDocuments(ctx.dbRead, p, query, SHORTLIST, scope), itemsByIndex(ctx, p, query)]);
       const hays: Hay[] = [];
       for (const r of records) hays.push(await thingHay(ctx, p, { kind: 'record', ref: r.ref }));
       hays.push(...items.hays);
@@ -212,7 +235,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
         into.push(hay(`${ws.slug}/${doc.slug}`, narrowYaml(n, head.yaml), { link, tier }));
         for (const path of shownPages(n, pagePaths(head))) into.push(hay(`${ws.slug}/${doc.slug}/${path}`, narrowPage(n, path, (await readPage(ctx, head, path)) ?? '') ?? '', { link, tier }));
       }
-      return { hays: [...hays, ...mine], picked: 'best matches, yours last', ...(items.more ? { rest: items.more } : {}) };
+      return { hays: [...hays, ...mine], picked: regex ? `the records and documents that hold ${words.join(' or ')}, yours last` : 'best matches, yours last', ...(items.more ? { rest: items.more } : {}) };
     }
   }
 }
