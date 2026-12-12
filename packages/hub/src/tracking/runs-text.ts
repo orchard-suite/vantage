@@ -6,12 +6,16 @@
  * caller's own runs;
  * `runs/<run>` answers one run whole, and `runs/<run>#events@<position>`
  * reads its events on. The Runs tab draws the same answers.
+ * `runs/<run>#left` says what is left of the run's hand-out (VAN-3131),
+ * and `runs/this` is the reader's own run, so a session reads what is
+ * left before it replies without knowing what its run is called.
  */
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
+import { runOf, type Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { clockOf, dayText } from '../day.ts';
 import { eventWhat } from './event-text.ts';
+import { leftOf, type Left, type LeftItem } from './left.ts';
 import { tookText } from './took.ts';
 
 export { tookText } from './took.ts';
@@ -115,15 +119,37 @@ export function runText(ctx: Pick<AppContext, 'config'>, r: RunWhole, after?: nu
   ].join('\n');
 }
 
-/** `runs/<run>` or `runs/<scope>`, with its part: a window for a scope, `events@<position>` for a run. */
+/** The reader's own run, for a session that does not know what its run is called. */
+export const THIS_RUN = 'this';
+
+/** What is left of a run's hand-out as text: whose turn each open piece is, and whether the run may write its closing reply. */
+export function leftText(id: string, left: Left): string {
+  const lines = (pieces: readonly LeftItem[]): string[] => pieces.map((x) => `- [${x.key} (${x.title})](${x.url}): ${x.why}`);
+  const head = `runs/${id}#left: what is left of ${left.handout ? `"${left.handout}"` : 'this run\'s hand-out'}`;
+  if (!left.handout && !left.next.length && !left.after.length && !left.person.length) return [head, 'This run keeps no hand-out, so nothing holds its turn open.'].join('\n');
+  return [
+    head,
+    ...(left.next.length ? [`Yours now (${left.next.length}): work these before your closing reply.`, ...lines(left.next)] : []),
+    ...(left.after.length ? [`Yours after those (${left.after.length}):`, ...lines(left.after)] : []),
+    ...(left.person.length ? [`Waits on a person or another run (${left.person.length}): name these in your closing reply.`, ...lines(left.person)] : []),
+    ...(left.more ? [`The hand-out reaches ${left.more} more items past what was read.`] : []),
+    ...(left.next.length ? [] : ['Nothing left is yours now. Write your closing reply once.']),
+  ].join('\n');
+}
+
+/** `runs/<run>` or `runs/<scope>`, with its part: a window for a scope; `events@<position>` or `left` for a run. `runs/this` is the reader's own run. */
 export async function runsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
-  if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a workspace slug, ~ for every workspace you may open, estate, or a run');
-  if (await isRun(ctx, p, id)) {
-    if (part === undefined) return runText(ctx, await runWhole(ctx, p, id));
+  if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a workspace slug, ~ for every workspace you may open, estate, a run, or this for your own run');
+  const run = id === THIS_RUN ? runOf(p) : id;
+  const known = await isRun(ctx, p, run);
+  if (part === 'left' && (known || id === THIS_RUN)) return leftText(id, await leftOf(ctx, p, run));
+  if (known) {
+    if (part === undefined) return runText(ctx, await runWhole(ctx, p, run));
     const m = /^events(?:@(\d+))?$/.exec(part);
-    if (!m) throw badRequest(`runs/${id} has one part, #events@<position>, which reads its events after that position`);
+    if (!m) throw badRequest(`runs/${id} has two parts: #left, what is left of its hand-out, and #events@<position>, which reads its events after that position`);
     const after = Number(m[1] ?? 0);
-    return runText(ctx, await runWhole(ctx, p, id, { after }), after);
+    return runText(ctx, await runWhole(ctx, p, run, { after }), after);
   }
+  if (id === THIS_RUN) return 'runs/this: this session has acted on no item yet, so it has no run to read. Its run starts with its first claim.';
   return runsText(await runsIn(ctx, p, await whereOf(ctx, p, id), windowOf(part)));
 }

@@ -4224,7 +4224,13 @@ runs.
   turn), `after` (waits on other pieces of the hand-out), and `person`
   (a person's turn, or another run's), each with why. The plugin's Stop
   hook reads it at every stop and sends the session back while `next`
-  holds anything. A piece becomes a person's turn when you ask on it
+  holds anything. A session reads the same answer as text at
+  `runs/this#left` (`this` is its own run, whatever it is called), and
+  reads it before its closing reply: the hook runs after the reply is on
+  screen, so what it sends back lands under it. A line of Done when that
+  only a later day can meet becomes a part with a `start` day
+  (`promote`), so the item closes on what is met and the part waits on
+  its day. A piece becomes a person's turn when you ask on it
   (any kind, any state), or link it waits-on the catalog run they
   decide.
 - On a laptop, whoever starts a session can hand it out instead:
@@ -4253,7 +4259,8 @@ runs.
   release, and the proof its run record names; the items it filed; and
   its events, each claim one line that says whether it was extended. It names the run
   before and after it. A long run's events go on at
-  `runs/<run>#events@<position>`.
+  `runs/<run>#events@<position>`, and `runs/<run>#left` says what is
+  left of its hand-out. `runs/this` is the reader's own run.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
   and a person sees them on Agents (`/floor`): one card per run at work,
