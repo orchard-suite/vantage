@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.17.1](https://github.com/orchard-suite/vantage/compare/v6.17.0...v6.17.1) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** an order goes on past goals at rest ([e537584](https://github.com/orchard-suite/vantage/commit/e537584e9e91ec2ba817e3d348e37ca5449c0d00))
+
 ## [6.17.0](https://github.com/orchard-suite/vantage/compare/v6.16.1...v6.17.0) (2026-12-12)
 
 ### Features
