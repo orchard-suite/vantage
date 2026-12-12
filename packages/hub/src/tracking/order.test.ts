@@ -92,6 +92,16 @@ describe('the order kind', () => {
     const chat = await put(w.t.ctx, { ...w.p, conversation: 'conv-1' }, { kind: `${w.own.slug}/orders`, title: 'Tidy the docs' }, 'o-chat');
     expect((await w.item(chat.key)).labels['from']).toBe('sprout:conv-1');
   });
+  test('an order of two goals reads them back in the order given, and the check starts them in it', async () => {
+    const w = await world();
+    // Given in the reverse of the order they were filed.
+    const key = await w.order(w.session, [w.two, w.one]);
+    const ids = new Map([[(await w.item(w.one)).id, w.one], [(await w.item(w.two)).id, w.two]]);
+    expect((await w.item(key)).links.filter((l) => l.rel === 'waits-on').map((l) => ids.get(l.target))).toEqual([w.two, w.one]);
+    await w.pass();
+    expect((await w.item(w.two)).delegate).toBeTruthy();
+    expect((await w.item(w.one)).delegate).toBeFalsy();
+  });
   test('a text write to a space with no Orders list makes it, and a space the writer only reads makes none', async () => {
     const w = await world();
     const made = await commitItem(w.t.ctx, w.p, { create: true, prefix: `${w.own.slug}/orders` }, '---\ntitle: Ship the price cache\nlabels:\n  seat: builder\n---\nCache the prices, then show them.\n', undefined);

@@ -111,11 +111,23 @@ When they say "work the next thing", or name a goal:
    its notes, its parent, and the records it links. What the worker must
    know that the item does not say, you write on the item first, in its
    body or as a note. Then the next run has it too.
-4. **Open a worker on it** (section 4), and tell the person in two lines:
+4. **Write the order** before the worker opens (VAN-5049): a
+   `vantage_write` of a new item to `<workspace>/orders`, the program's
+   workspace, titled with what they asked for, then a `waits-on` link to
+   each goal, in the order they gave (`guide#orders`). It holds only the
+   goals they named: the one you picked for "the next thing", or each
+   goal they listed. The hub stamps who gave it and this conversation.
+   When a goal ships, the hub starts the next and wakes this
+   conversation; open that goal's worker then.
+5. **Open a worker on it** (section 4), and tell the person in two lines:
    the goal, as its link, and where its run can be watched.
 
-More than one goal runs at once only when they ask for it, and only when
-the goals share no item. Each still gets its own worker.
+When they name several goals, they run one after another, each its own
+hand-out as the order reaches it. More than one goal runs at once only
+when they ask for it, and only when the goals share no item: write the
+order with `together: together` in its labels. Each still gets its own
+worker. When they change or stop what they asked for, change the
+order's links, or stop it with the `stop` move and a note.
 
 ## 4. Open, wake, and close a worker
 
