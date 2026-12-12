@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.16.0](https://github.com/orchard-suite/vantage/compare/v6.15.1...v6.16.0) (2026-12-12)
+
+### Features
+
+* **vantage:** read what is left before a reply ([43f39d0](https://github.com/orchard-suite/vantage/commit/43f39d0c6211ac29643b35e29d90f2f7e2b32210))
+
 ## [6.15.1](https://github.com/orchard-suite/vantage/compare/v6.15.0...v6.15.1) (2026-12-12)
 
 ### Bug Fixes
