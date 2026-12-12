@@ -6,18 +6,15 @@
  */
 import type { AppContext } from '../../context.ts';
 import type { Principal } from '../../auth/principal.ts';
-import { CHIEF_OF_STAFF } from '../instructions.ts';
+import { CHIEF_OF_STAFF, skillBody } from '../instructions.ts';
 import { sproutSettings } from '../settings.ts';
 import { conversationSkills } from './session.ts';
-
-/** A skill's text without its header. */
-const body = (text: string): string => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '').trim();
 
 export async function chiefOfStaff(ctx: AppContext, p: Principal, conversationId: string): Promise<string> {
   const { chief } = await sproutSettings(ctx.db, p.orgId);
   if (!chief) return CHIEF_OF_STAFF;
   const skill = (await conversationSkills(ctx, p, conversationId)).find((s) => s.kind === 'skill' && `${s.namespace}:${s.name}` === chief);
-  const text = skill ? body(skill.files['SKILL.md'] ?? '') : '';
+  const text = skill ? skillBody(skill.files['SKILL.md'] ?? '') : '';
   if (!text) ctx.log.warn('sprout.chief.default', { conversationId, chief, reason: skill ? 'empty' : 'not loaded' });
   return text || CHIEF_OF_STAFF;
 }

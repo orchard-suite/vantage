@@ -6,6 +6,7 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.json ./
 COPY packages ./packages
 COPY docs/agent-guide.md ./docs/agent-guide.md
+COPY skills/orchestrate/SKILL.md ./skills/orchestrate/SKILL.md
 COPY examples ./examples
 RUN bun install --frozen-lockfile
 RUN bun run build
@@ -18,6 +19,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/docs ./docs
 COPY --from=build /app/examples ./examples
+COPY --from=build /app/skills ./skills
 COPY deploy/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && mkdir -p /data/blobs && chown -R bun:bun /data
 USER bun

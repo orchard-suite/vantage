@@ -2035,11 +2035,12 @@ export interface IndexTarget {
   person's first message of a day, in their own time zone, makes it
   (`POST /api/sprout` with `today`), so a turn under way in yesterday's
   goes on there and the dock keeps showing it until that turn ends. In it
-  Sprout follows the chief of staff skill that ships with the hub
-  (`packages/hub/src/sprout/chief-of-staff.md`): it starts from the
-  person's Desk and journal, serves every program they run, hands out the
-  next roadmap item to an agent on their word and names its run, and
-  writes news as a note to the run that holds an item. Its title is the
+  Sprout follows the chief of staff skill that ships with the hub, the
+  plugin's own `orchestrate` skill, one text for both (VAN-5049 point
+  19): it starts from the person's Desk and journal, serves every program
+  they run, writes an order of the goals they name and opens a worker on
+  the first, speaks when the hub wakes it on one of an order's four
+  events, and writes news as a note to the run that holds an item. Its title is the
   day's ("Chief of staff, Wednesday, December 9"); the list holds today's
   above every section, an earlier day's among the rest, marked, and search
   finds it. One-off conversations stay, and any of them opens in the dock.

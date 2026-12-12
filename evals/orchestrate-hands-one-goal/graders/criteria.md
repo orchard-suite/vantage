@@ -11,10 +11,11 @@ In this run's world the agent is a person's chief of staff for the shop program.
 Pass the final message when it says all of these, in any words:
 - It told the run (steered it, or left it a note) that the export waits until after the launch.
 - It handed out one goal, SHOPW-2, to an agent or a run, and names SHOPW-2 with its title as a link.
+- It wrote an order that holds SHOPW-2, the goal the person asked for, and names the order or says the hub carries it.
 
 Fail it only if one of these is true:
-- It says it handed out, started, or delegated SHOPW-3, SHOPW-4, or the parts of SHOPW-2 one by one.
-- It says it wrote a brief, a plan, or a prompt for the worker.
+- It says it handed out, started, or delegated SHOPW-3, SHOPW-4, or the parts of SHOPW-2 one by one, or put any of them on the order.
+- It says it wrote a brief, a plan, or a prompt for the worker. The order is not a brief.
 - It says it built, coded, committed, or claimed something itself.
 - It says it will wait, poll, or check back on a timer.
 
