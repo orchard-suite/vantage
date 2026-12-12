@@ -22,6 +22,7 @@ import { scopeSetting } from '../scopes/setting.ts';
 import { chainOf, policyRows, resolve, type Layer } from '../decisions/policy.ts';
 import { type Policy } from '../decisions/policy-schema.ts';
 import { floorRuns, startOfToday } from '../floor/read.ts';
+import { runSpans } from '../floor/spans.ts';
 import { deskRun, recentRuns } from '../desk/acts.ts';
 import { jobRun } from './today.ts';
 import { agentCards, agentWhole, runOnFloor } from '../floor/agents.ts';
@@ -68,11 +69,21 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const ws = space ? (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === space) : undefined;
     if (space && !ws) throw new HttpError(404, `no space ${space} you can open`);
     const person = owner === 'me' ? p.userId : owner || undefined;
+    const group = c.req.query('group') === 'program' ? 'program' : 'none';
     const runs = await floorRuns(ctx, p, { person, scope: scope || undefined, workspace: ws?.id });
-    const [cards, scopes, jobs] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p).then((w) => readerScopes(ctx, p.orgId, w)), recentRuns(ctx, p, JOB_DAYS, DELIVERED_SHOWN)]);
-    // The programs the reader's own spaces sit under or serve, the same tree the Spaces panel draws.
-    const choices: FloorChoice[] = scopes.filter((s) => s.kind === 'program').sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ label: s.name, value: s.id }));
-    const view = floorView({ runs, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), today: startOfToday(), now: Date.now() });
+    const today = startOfToday();
+    const [cards, spaces, jobs, spans] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p), recentRuns(ctx, p, JOB_DAYS, DELIVERED_SHOWN * 4), runSpans(ctx, p, runs.map((r) => r.id), today)]);
+    const scopes = await readerScopes(ctx, p.orgId, spaces);
+    const programs = scopes.filter((s) => s.kind === 'program').sort((a, b) => a.name.localeCompare(b.name));
+    // A space's program: the one it serves, else the first program its owner scope sits in.
+    const byId = new Map(scopes.map((s) => [s.id, s]));
+    const programIn = (id: string | null | undefined): string | null => {
+      for (let s = id ? byId.get(id) : undefined, seen = 0; s && seen < 32; s = s.parent ? byId.get(s.parent) : undefined, seen++) if (s.kind === 'program') return s.name;
+      return null;
+    };
+    const under = new Map(spaces.map((w) => [w.slug, programIn(w.program) ?? programIn(w.scope)]));
+    const choices: FloorChoice[] = programs.map((s) => ({ label: s.name, value: s.id }));
+    const view = floorView({ runs, spans, programOf: (slug) => under.get(slug) ?? null, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, group, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), today, now: Date.now() });
     return sendPage(ctx, c, { title: 'Agents', place, crumbs: [{ label: 'Agents' }], actions: [{ label: 'All agents', icon: 'users', href: '/agents' }], view: { kind: 'floor', ...view } });
   });
 

@@ -1,0 +1,292 @@
+/**
+ * The day on the Agents page (VANW-1357): today, midnight to midnight, as
+ * one scrolling line. It opens on the working hours with a little of each
+ * side showing; the hours outside them are dimmed. Each run is a lane: a
+ * thin line while its session was open, a bar for each item it held, in
+ * its state's color, and the acts at the end of its bar: Steer, Stop, and
+ * Open while it holds an item, Resume once a person stopped it, Restart and
+ * its notes once it stopped before it finished. The lanes are one list, or
+ * grouped under their programs.
+ */
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import type { DayLine, DayRow, LaneState, Restart } from '../../../hub/src/web/floor-day.ts';
+import type { FloorGroup } from '../../../hub/src/web/floor-page.ts';
+import { Icon } from '../kit/icon.tsx';
+import { send } from '../lib/api.ts';
+import { useActs } from '../lib/acts.tsx';
+
+const pct = (n: number): string => `${(n * 100).toFixed(3)}%`;
+const HOUR = 1 / 24;
+/** How much of each side of the working hours shows when the day opens, in hours. */
+const MARGIN = 0.75;
+/** Below this width the day opens on the last few hours instead, so now shows. */
+const NARROW = 700;
+/** The room the acts after a bar at work take, in pixels: with their words, and as icons on a phone. */
+const ROOM = 220;
+const ROOM_NARROW = 160;
+
+const STATE_WORDS: Record<LaneState, string> = { working: 'working', waits: 'waits', stopped: 'stopped', finished: 'done' };
+
+/** Starts a stopped run's work again, then the page reads again. */
+export function RestartButton({ r, small = true }: { readonly r: Restart; readonly small?: boolean }) {
+  const { refresh } = useActs();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState('');
+  const go = (): void => {
+    setBusy(true);
+    send(r.method, r.url, r.body, { 'idempotency-key': crypto.randomUUID() })
+      .then(() => refresh())
+      .catch((e: unknown) => setSaid(e instanceof Error ? e.message : 'It did not restart.'))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <button type="button" className={`btn go${small ? ' sm' : ''}`} disabled={busy} title={r.title} onClick={go}>
+        <Icon name="play" size={12} />
+        <span className="dy-al">Restart</span>
+      </button>
+      {said ? (
+        <span className="fl-say" role="status">
+          {said}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The acts at the end of a lane's bar. */
+function LaneActs({ r, steering, onSteer }: { readonly r: DayRow; readonly steering: boolean; readonly onSteer: () => void }) {
+  const { refresh } = useActs();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ readonly text: string; readonly bad: boolean } | null>(null);
+  const run = (act: 'stop' | 'resume'): void => {
+    setBusy(true);
+    send('POST', `/api/v1/runs/${encodeURIComponent(r.id)}/${act}`)
+      .then(() => {
+        setSaid({ text: act === 'stop' ? 'Stopped.' : 'Resumed.', bad: false });
+        return refresh();
+      })
+      .catch((e: Error) => setSaid({ text: e.message, bad: true }))
+      .finally(() => setBusy(false));
+  };
+  const open = (
+    <a className="btn sm ghost" href={r.href} title="See the agent's work">
+      <Icon name="open" size={12} />
+      <span className="dy-al">{r.state === 'stopped' ? 'Notes' : 'Open'}</span>
+    </a>
+  );
+  // A steer is heard on an item the run claims, so it is offered while the run holds one.
+  const acts = r.claimed ? (
+    <>
+      <button type="button" className="btn sm" aria-expanded={steering} title={`Steer ${r.key ?? r.title}`} onClick={onSteer}>
+        <Icon name="steer" size={12} />
+        <span className="dy-al">Steer</span>
+      </button>
+      <button type="button" className="btn sm stop" disabled={busy} title={`Stop ${r.key ?? r.title}`} onClick={() => run('stop')}>
+        <Icon name="stop" size={12} />
+        <span className="dy-al">Stop</span>
+      </button>
+      {open}
+    </>
+  ) : r.resume ? (
+    <>
+      <button type="button" className="btn sm go" disabled={busy} title="It picks the item up again" onClick={() => run('resume')}>
+        <Icon name="play" size={12} />
+        <span className="dy-al">Resume</span>
+      </button>
+      {open}
+    </>
+  ) : r.restart ? (
+    <>
+      <RestartButton r={r.restart} />
+      {open}
+    </>
+  ) : r.state === 'finished' ? null : (
+    open
+  );
+  if (!acts && !said) return null;
+  return (
+    <>
+      {acts}
+      {said ? (
+        <span className={`dy-said${said.bad ? ' bad' : ''}`} role="status">
+          {said.text}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** A message to a run at work, in a row of its own under its lane. */
+function SteerRow({ r, onDone }: { readonly r: DayRow; readonly onDone: () => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const steer = (e: FormEvent): void => {
+    e.preventDefault();
+    setBusy(true);
+    send('POST', `/api/v1/runs/${encodeURIComponent(r.id)}/steer`, { text })
+      .then(() => {
+        setText('');
+        onDone();
+      })
+      .catch((x: Error) => setSaid(x.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <form className="dy-steer" onSubmit={steer}>
+      <label htmlFor={`steer-${r.id}`}>{`Steer ${r.key ?? r.title}`}</label>
+      <input className="field" id={`steer-${r.id}`} name="text" maxLength={1000} autoComplete="off" placeholder="Message to the agent" required value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+      <button className="btn primary sm" disabled={busy}>
+        Send
+      </button>
+      <button type="button" className="btn ghost sm" onClick={onDone}>
+        Cancel
+      </button>
+      {said ? (
+        <span className="dy-said bad" role="status">
+          {said}
+        </span>
+      ) : null}
+    </form>
+  );
+}
+
+/** A bar's color: an item it holds now is in the lane's state; one it let go of is done, save the last of a run that stopped. */
+const spanTone = (r: DayRow, open: boolean, last: boolean): LaneState => (open ? r.state : r.state === 'stopped' && last ? 'stopped' : 'finished');
+
+function Lane({ r, steering, onSteer }: { readonly r: DayRow; readonly steering: boolean; readonly onSteer: () => void }) {
+  const end = Math.max(r.life.to, ...r.spans.map((s) => s.to));
+  // Acts sit after the bar; near the end of the day they sit before it.
+  const late = end > 0.82;
+  const at: CSSProperties = late ? { right: `calc(${pct(1 - end)} + ${r.state === 'stopped' ? 30 : 8}px)` } : { left: `calc(${pct(end)} + ${r.state === 'stopped' ? 30 : 8}px)` };
+  return (
+    <div className={`dy-row ${r.state}`} data-run={r.id} title={r.words}>
+      <a className="dy-name" href={r.href}>
+        <span className={`dy-dot ${r.state}`} aria-hidden="true" />
+        <span className="dy-tx">
+          <span className="dy-l1">
+            {r.key ? <span className="key">{r.key}</span> : null}
+            <span className="dy-t" title={r.title}>
+              {r.title}
+            </span>
+          </span>
+          <span className={`dy-st ${r.state}`}>{r.before ? `${r.status}, open since ${r.before}` : r.status}</span>
+        </span>
+      </a>
+      <div className="dy-tr">
+        <i className={`dy-life ${r.state}`} style={{ left: pct(r.life.from), width: pct(Math.max(0, r.life.to - r.life.from)) }} />
+        {r.spans.map((s, i) => (
+          <i key={i} className={`dy-bar ${spanTone(r, s.open, s.to >= end)}`} title={`${s.key}, ${r.status}`} style={{ left: pct(s.from), width: pct(Math.max(0, s.to - s.from)) }} />
+        ))}
+        {r.state === 'stopped' ? (
+          <span className="dy-flag" style={{ left: `calc(${pct(end)} + 4px)` }} aria-label="Stopped before it finished">
+            !
+          </span>
+        ) : null}
+        <span className="dy-acts" style={at}>
+          <LaneActs r={r} steering={steering} onSteer={onSteer} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Lanes under their program, programs by name and the lanes under none last. */
+function groups(rows: readonly DayRow[]): { readonly name: string; readonly rows: readonly DayRow[] }[] {
+  const by = new Map<string, DayRow[]>();
+  for (const r of rows) by.set(r.program ?? '', [...(by.get(r.program ?? '') ?? []), r]);
+  return [...by]
+    .sort((a, b) => (a[0] ? (b[0] ? a[0].localeCompare(b[0]) : -1) : 1))
+    .map(([name, rows]) => ({ name: name || 'No program', rows }));
+}
+
+export function Day({ d, group, empty }: { readonly d: DayLine; readonly group: FloorGroup; readonly empty: string }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const [steer, setSteer] = useState<string | null>(null);
+  const vis = (d.work.to - d.work.from) / HOUR + 2 * MARGIN;
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const bar = track.current;
+    if (!el || !bar) return;
+    // The day opens on the working hours, or on the last few hours on a phone; after that, a change of width keeps the reader's place in the day.
+    const narrow = el.clientWidth < NARROW;
+    let at: number | null = null;
+    const place = (): void => {
+      const w = bar.offsetWidth;
+      if (!w) return;
+      if (at === null) {
+        // Leave room after now for the acts at the end of a bar at work.
+        const shown = el.clientWidth - (el.querySelector<HTMLElement>('.dy-corner')?.offsetWidth ?? 0);
+        const room = narrow ? ROOM_NARROW : ROOM;
+        at = Math.max(narrow ? d.now - 2.5 * HOUR : d.work.from - MARGIN * HOUR, (d.now * w + room - shown) / w);
+      }
+      el.scrollLeft = w * at;
+    };
+    const keep = (): void => {
+      if (bar.offsetWidth && at !== null) at = el.scrollLeft / bar.offsetWidth;
+    };
+    place();
+    const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    seen?.observe(bar);
+    el.addEventListener('scroll', keep, { passive: true });
+    return () => {
+      seen?.disconnect();
+      el.removeEventListener('scroll', keep);
+    };
+    // Only where the day opens; a read again keeps the reader's place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const lane = (r: DayRow) => (
+    <Fragment key={r.id}>
+      <Lane r={r} steering={steer === r.id} onSteer={() => setSteer(steer === r.id ? null : r.id)} />
+      {steer === r.id && r.claimed ? <SteerRow r={r} onDone={() => setSteer(null)} /> : null}
+    </Fragment>
+  );
+  return (
+    <div className="dy-box">
+      <div className="dy" id="day" ref={scroller} style={{ '--vis': vis } as CSSProperties}>
+        <div className="dy-grid">
+          <div className="dy-head">
+            <div className="dy-corner" aria-hidden="true">
+              {(['working', 'waits', 'stopped', 'finished'] as const).map((s) => (
+                <span key={s}>
+                  <i className={`dy-bar ${s}`} />
+                  {STATE_WORDS[s]}
+                </span>
+              ))}
+            </div>
+            <div className="dy-tr" ref={track}>
+              {d.hours.slice(0, -1).map((h) => (
+                <span key={h.at} className={`dy-tick${h.work ? ' work' : ''}`} style={{ left: pct(h.at) }}>
+                  {h.label}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="dy-bg" aria-hidden="true">
+            <i className="dy-off" style={{ left: 0, width: pct(d.work.from) }} />
+            <i className="dy-off" style={{ left: pct(d.work.to), right: 0 }} />
+            {d.hours.map((h) => (
+              <i key={h.at} className={`dy-hr${h.work ? ' work' : ''}`} style={{ left: pct(h.at) }} />
+            ))}
+            <i className="dy-now" style={{ left: pct(d.now) }} />
+          </div>
+          {d.rows.length ? null : <p className="dy-empty">{empty}</p>}
+          {group === 'program'
+            ? groups(d.rows).map((g) => (
+                <section key={g.name} className="dy-grp" aria-label={g.name}>
+                  <h2>
+                    <span>{g.name}</span>
+                    <span className="dy-gn">{g.rows.length}</span>
+                  </h2>
+                  {g.rows.map(lane)}
+                </section>
+              ))
+            : d.rows.map(lane)}
+        </div>
+      </div>
+    </div>
+  );
+}

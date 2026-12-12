@@ -3795,16 +3795,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the reader may open, so a run that worked nothing they may open is not
   listed.
 - **The Floor and agents as members (VAN-5017).** `/floor` is Agents
-  (VAN-5044): one sentence of how many agents work now, how many runs
-  stopped before they finished, and how many ran today; every run the
-  reader may see at work now, one Floor card each, with Steer and Stop;
-  every run of the day on one timeline, a bar from its start to the last
-  time the hub heard it, by state, a stopped run's bar ending in a dashed
-  tail to when its claim ended; the runs that stopped, each with its last
-  act, Restart (resume a run a person stopped, else hand its item back to
-  its person's agents, so the next run takes it up where it stopped), and
-  its notes; and the reader's delivered jobs, newest first, with the day
-  for any not from today. It narrows by the person the agents act for, a
+  (VAN-5044, VANW-1357), one screen: one line of how many runs work now,
+  wait on the reader, wait on someone else, and stopped, and how many ran
+  today, each count in its state's color; then the day, midnight to
+  midnight in the estate's time zone, opening on the working hours (8 AM
+  to 5 PM) with a little of each side, the hours outside them dimmed, and
+  scrolling to either midnight. Each run of today is a lane: a thin line
+  while its session was open, and a bar for each item it held, from its
+  claim to its release, so work reads apart from a session that only sat
+  open. A lane says how the run stands: working, waits (its turn is its
+  person's, or it asked a question), stopped before it finished (flagged),
+  or done, the ones that need someone first. Its acts sit at the end of
+  its bar: Steer, Stop, and its page while it holds an item; Resume once a
+  person stopped it; Restart (resume a run a person stopped, else hand its
+  item back to its person's agents, so the next run takes it up where it
+  stopped) and its notes once it stopped. The lanes are one list, or
+  grouped under the program their item's space serves (`group=program`).
+  What is not today's waits in a side panel: the reader's delivered jobs,
+  newest first, a job's repeats of the same words folded into one line
+  with how many and since when, and the runs that stopped on an earlier
+  day, each with its last act and Restart. It narrows by the person the agents act for, a
   program's scope, or a space. The old Runs addresses (`/runs/~`,
   `/runs/estate`, `/runs/<scope>`, a workspace's Runs tab) lead there. A
   person steers a run (a note on the item it claims), stops it (every

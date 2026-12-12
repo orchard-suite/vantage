@@ -1,19 +1,21 @@
 /**
- * Agents (VAN-5017, VAN-5044 point 5), as the app draws it: one sentence
- * of how many agents work now, how many runs stopped, and how many ran
- * today; each run at work with Steer and Stop; every run of the day on
- * one timeline; the runs that stopped before they finished, each with its
- * last act, Restart, and its notes; and the reader's delivered jobs,
- * newest first. Filters read the address: whose agents (the person they
- * act for), and which program or space their items are under. It
- * replaces the Runs pages, whose addresses lead here.
+ * Agents (VAN-5017, VAN-5044 point 5, VANW-1357), as the app draws it: one
+ * sentence of how many runs work now, how many wait on their person, how
+ * many stopped, and how many ran today; then the day itself, every run of
+ * today as a lane with its acts on it, as one list or by program. What is
+ * not today's (runs that stopped on an earlier day) and the reader's
+ * delivered jobs wait in a side panel. Filters read the address: whose
+ * agents (the person they act for), which program or space their items are
+ * under, and how the lanes group. It replaces the Runs pages, whose
+ * addresses lead here.
  */
 import { itemHref } from './item-href.ts';
 import type { AgentCard } from '../floor/agents.ts';
-import { floorGroups, type FloorRun } from '../floor/read.ts';
+import type { FloorRun } from '../floor/read.ts';
+import type { RunSpan } from '../floor/spans.ts';
 import { agentName, runHref, shortWhen } from '../floor/words.ts';
 import type { TodayRun } from './today-model.ts';
-import { dayLine, type DayLine } from './floor-day.ts';
+import { dayLine, laneState, ranToday, restartOf, type DayLine, type LaneState, type Restart } from './floor-day.ts';
 
 /** A choice the Floor's filters offer: its words and the value it puts in the address. */
 export interface FloorChoice {
@@ -21,15 +23,22 @@ export interface FloorChoice {
   readonly value: string;
 }
 
-/** One option of a filter row: its words, its address, and whether the page is narrowed by it. */
+/** One option of a filter: its words, its address, and whether the page is narrowed by it. */
 export interface FilterOption {
   readonly label: string;
   readonly href: string;
   readonly pressed: boolean;
 }
 
+/** How the day's lanes group: one list, or under each program. */
+export type FloorGroup = 'none' | 'program';
+
 export interface FloorInput {
   readonly runs: readonly FloorRun[];
+  /** When each run held its items. */
+  readonly spans: readonly RunSpan[];
+  /** The program a space sits under, by the space's slug. */
+  readonly programOf: (workspace: string) => string | null;
   /** The reader's job runs, newest first. */
   readonly jobs: readonly TodayRun[];
   readonly reader: string;
@@ -37,6 +46,7 @@ export interface FloorInput {
   readonly owner: string;
   readonly scope: string;
   readonly space: string;
+  readonly group: FloorGroup;
   readonly owners: readonly FloorChoice[];
   readonly programs: readonly FloorChoice[];
   /** The space the page is narrowed to, by name. */
@@ -45,21 +55,14 @@ export interface FloorInput {
   readonly now: number;
 }
 
-/** A piece of the page's sentence; a count that has a section below links to it. */
+/** A piece of the page's sentence; a count is in its state's color. */
 export interface HeadPart {
   readonly text: string;
   readonly href?: string;
+  readonly tone?: LaneState;
 }
 
-/** The act that starts a stopped run's work again: resume the run a person stopped, or hand its item back to the person's agents. */
-export interface Restart {
-  readonly method: 'POST' | 'PUT';
-  readonly url: string;
-  readonly body: Record<string, unknown>;
-  readonly title: string;
-}
-
-/** A run that stopped before it finished, as the Stopped list draws it. */
+/** A run that stopped on an earlier day, as the side panel lists it. */
 export interface StoppedRow {
   readonly id: string;
   readonly agent: string;
@@ -74,9 +77,11 @@ export interface StoppedRow {
   readonly notes: string;
 }
 
-/** A delivered job, with the day for one not from today. */
+/** A delivered job, its repeats folded into one line with how many and since when. */
 export interface DeliveredRow extends TodayRun {
   readonly when: string;
+  readonly count: number;
+  readonly first?: string;
 }
 
 export interface FloorView {
@@ -85,49 +90,50 @@ export interface FloorView {
   readonly owners: readonly FilterOption[];
   /** Empty when the reader's spaces sit under no program. */
   readonly programs: readonly FilterOption[];
+  readonly groups: readonly FilterOption[];
+  readonly group: FloorGroup;
   readonly narrowed?: { readonly name: string; readonly every: string };
-  /** The runs at work now. */
-  readonly working: readonly FloorRun[];
-  readonly day: DayLine | null;
-  readonly stopped: readonly StoppedRow[];
-  /** How many stopped runs the list leaves out. */
-  readonly stoppedMore: number;
+  readonly day: DayLine;
+  /** Runs that stopped before they finished on an earlier day. */
+  readonly earlier: readonly StoppedRow[];
+  /** How many such runs the list leaves out. */
+  readonly earlierMore: number;
   readonly delivered: readonly DeliveredRow[];
   /** Some filter narrows the page, so an empty one says "here". */
   readonly filtered: boolean;
 }
 
-/** The most stopped runs and delivered jobs the page lists. */
+/** The most earlier stopped runs and delivered lines the side panel lists. */
 export const STOPPED_SHOWN = 8;
 export const DELIVERED_SHOWN = 8;
 
 /** The Floor's address with one filter changed; an empty value drops it. */
-export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space'>, change: Partial<Record<'owner' | 'scope' | 'space', string>>): string {
-  const next = { owner: v.owner, scope: v.scope, space: v.space, ...change };
+export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group'>, change: Partial<Record<'owner' | 'scope' | 'space' | 'group', string>>): string {
+  const next = { owner: v.owner, scope: v.scope, space: v.space, group: v.group === 'none' ? '' : v.group, ...change };
   const q = Object.entries(next).filter(([, x]) => x).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join('&');
   return `/floor${q ? `?${q}` : ''}`;
 }
 
-const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+/** Whom a waiting run waits on: its question's owner, else the person it acts for. */
+const waitsOn = (r: FloorRun): string | null => (r.asks ? r.asks.owner : r.person.id);
 
-/** The page's sentence: how many agents work now, how many runs stopped before they finished, and how many ran today. */
-export function floorHead(runs: readonly FloorRun[], today: Date): HeadPart[] {
-  const g = floorGroups(runs, today);
-  const agents = new Set(g.working.map((r) => r.agent.id)).size;
-  const ran = runs.filter((r) => r.state === 'working' || Date.parse(r.heard) >= today.getTime()).length;
-  const parts: HeadPart[] = [{ text: agents ? `${plural(agents, 'agent')} at work.` : 'No agent is at work.' }];
-  if (g.stopped.length) {
-    parts.push({ text: ' ' }, { text: plural(g.stopped.length, 'run'), href: '#stopped' }, { text: ` stopped before ${g.stopped.length === 1 ? 'it' : 'they'} finished${ran ? ', and ' : '.'}` });
-    if (ran) parts.push({ text: `${ran} ran today`, href: '#day' }, { text: '.' });
-  } else if (ran) parts.push({ text: ' ' }, { text: `${plural(ran, 'run')} today`, href: '#day' }, { text: '.' });
+/** The page's sentence: how many runs work now, wait on the reader or on someone else, and stopped, and how many ran today, each in its state's color. */
+export function floorHead(runs: readonly FloorRun[], today: Date, reader: string): HeadPart[] {
+  const on = runs.filter((r) => ranToday(r, today));
+  const of = (s: LaneState): FloorRun[] => on.filter((r) => laneState(r) === s);
+  const you = of('waits').filter((r) => waitsOn(r) === reader).length;
+  const others = of('waits').length - you;
+  const counts: HeadPart[] = [
+    ...(of('working').length ? [{ text: `${of('working').length} working`, tone: 'working' as const }] : []),
+    ...(you ? [{ text: `${you} ${you === 1 ? 'waits' : 'wait'} on you`, tone: 'waits' as const }] : []),
+    ...(others ? [{ text: `${others} ${others === 1 ? 'waits' : 'wait'} on someone else`, tone: 'waits' as const }] : []),
+    ...(of('stopped').length ? [{ text: `${of('stopped').length} stopped`, tone: 'stopped' as const }] : []),
+  ];
+  if (!counts.length) return [{ text: on.length ? `No agent is at work. ${on.length} ran today.` : 'No agent ran today.' }];
+  const parts: HeadPart[] = [];
+  counts.forEach((c, i) => parts.push(...(i ? [{ text: ', ' }] : []), c));
+  parts.push({ text: `, and ${on.length} ran today.` });
   return parts;
-}
-
-/** How a stopped run starts again: a run a person stopped resumes while it beats; else its item goes back to its person's agents, and the next run takes it up where this one stopped. */
-function restartOf(r: FloorRun): Restart | null {
-  if (r.stop?.resumable) return { method: 'POST', url: `/api/v1/runs/${encodeURIComponent(r.id)}/resume`, body: {}, title: 'It picks the item up again' };
-  if (!r.item) return null;
-  return { method: 'PUT', url: '/api/v1/items', body: { item: r.item.key, delegate: true }, title: 'The next agent run takes it up where this one stopped' };
 }
 
 const stoppedRow = (r: FloorRun): StoppedRow => ({
@@ -141,24 +147,39 @@ const stoppedRow = (r: FloorRun): StoppedRow => ({
   notes: runHref(r.id),
 });
 
+/** The reader's jobs, newest first, each run of one job that said the same thing folded into one line. */
+export function deliveredRows(jobs: readonly TodayRun[]): DeliveredRow[] {
+  const out: DeliveredRow[] = [];
+  for (const j of [...jobs].sort((a, b) => b.at.localeCompare(a.at))) {
+    const same = out.findIndex((d) => d.who === j.who && d.text === j.text && d.state === j.state);
+    if (same >= 0) out[same] = { ...out[same]!, count: out[same]!.count + 1, first: shortWhen(j.at) };
+    else if (out.length < DELIVERED_SHOWN) out.push({ ...j, when: shortWhen(j.at), count: 1 });
+  }
+  return out;
+}
+
+/** The people a page of agents offers: anyone, you, then each other person, by name. Data, so the page draws them as a picker. */
+export function ownerOptions(owners: readonly FloorChoice[], owner: string, href: (value: string) => string): FilterOption[] {
+  return [{ label: 'Anyone', href: href(''), pressed: !owner }, ...owners.map((o) => ({ label: o.label, href: href(o.value), pressed: owner === o.value }))];
+}
+
 export function floorView(v: FloorInput): FloorView {
-  const g = floorGroups(v.runs, v.today);
-  const stopped = [...g.stopped].sort((a, b) => b.heard.localeCompare(a.heard));
+  const earlier = v.runs.filter((r) => r.state === 'stopped' && !ranToday(r, v.today)).sort((a, b) => b.heard.localeCompare(a.heard));
   return {
-    head: floorHead(v.runs, v.today),
+    head: floorHead(v.runs, v.today, v.reader),
     reader: v.reader,
-    owners: [{ label: 'Anyone', href: floorHref(v, { owner: '' }), pressed: !v.owner }, ...v.owners.map((o) => ({ label: o.label, href: floorHref(v, { owner: o.value }), pressed: v.owner === o.value }))],
-    programs: v.programs.length ? [{ label: 'All', href: floorHref(v, { scope: '', space: '' }), pressed: !v.scope && !v.space }, ...v.programs.map((o) => ({ label: o.label, href: floorHref(v, { scope: o.value, space: '' }), pressed: v.scope === o.value }))] : [],
+    owners: ownerOptions(v.owners, v.owner, (o) => floorHref(v, { owner: o })),
+    programs: v.programs.length ? [{ label: 'Every program', href: floorHref(v, { scope: '', space: '' }), pressed: !v.scope && !v.space }, ...v.programs.map((o) => ({ label: o.label, href: floorHref(v, { scope: o.value, space: '' }), pressed: v.scope === o.value }))] : [],
+    groups: [
+      { label: 'One list', href: floorHref(v, { group: '' }), pressed: v.group === 'none' },
+      { label: 'By program', href: floorHref(v, { group: 'program' }), pressed: v.group === 'program' },
+    ],
+    group: v.group,
     ...(v.space ? { narrowed: { name: v.spaceName ?? v.space, every: floorHref(v, { space: '' }) } } : {}),
-    working: g.working,
-    day: dayLine(v.runs, v.today, v.now),
-    stopped: stopped.slice(0, STOPPED_SHOWN).map(stoppedRow),
-    stoppedMore: Math.max(0, stopped.length - STOPPED_SHOWN),
-    delivered: [...v.jobs]
-      .sort((a, b) => b.at.localeCompare(a.at))
-      .slice(0, DELIVERED_SHOWN)
-      // The time alone for today; the day with it for any other.
-      .map((j) => ({ ...j, when: shortWhen(j.at) })),
+    day: dayLine(v.runs, v.spans, v.programOf, v.reader, v.today, v.now),
+    earlier: earlier.slice(0, STOPPED_SHOWN).map(stoppedRow),
+    earlierMore: Math.max(0, earlier.length - STOPPED_SHOWN),
+    delivered: deliveredRows(v.jobs),
     filtered: !!(v.owner || v.scope || v.space),
   };
 }
@@ -169,5 +190,5 @@ export function ownerChoices(cards: readonly Pick<AgentCard, 'person'>[], runs: 
   for (const x of [...cards.map((c) => c.person), ...runs.flatMap((r) => (r.person.id ? [{ id: r.person.id, name: r.person.name }] : []))]) if (!seen.has(x.id)) seen.set(x.id, x.name);
   const out: FloorChoice[] = [{ label: 'You', value: 'me' }];
   for (const [id, name] of [...seen].sort((a, b) => a[1].localeCompare(b[1]))) if (id !== reader) out.push({ label: name.split(/[\s@]/)[0] || name, value: id });
-  return out.slice(0, 6);
+  return out;
 }

@@ -12,77 +12,131 @@ import { AgentsView, FloorView } from './floor.tsx';
 withDom();
 withWire();
 
+const hours = Array.from({ length: 25 }, (_, h) => ({ at: h / 24, label: `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`, work: h >= 8 && h <= 17 }));
+const RESTART = { method: 'PUT' as const, url: '/api/v1/items', body: { item: 'SW-3', delegate: true }, title: 'The next agent run takes it up where this one stopped' };
+const lane = { href: '', program: 'Shop', agent: 'beacon · studio-mac', claimed: false, resume: false, restart: null, words: '' };
+
 const FLOOR: ViewOf<'floor'> = {
   kind: 'floor',
-  head: [{ text: '1 agent at work.' }, { text: ' ' }, { text: '1 run', href: '#stopped' }, { text: ' stopped before it finished, and ' }, { text: '3 ran today', href: '#day' }, { text: '.' }],
+  head: [{ text: '1 working', tone: 'working' }, { text: ', ' }, { text: '1 stopped', tone: 'stopped' }, { text: ', and 3 ran today.' }],
   reader: 'u1',
   owners: [
     { label: 'Anyone', href: '/floor', pressed: true },
     { label: 'You', href: '/floor?owner=me', pressed: false },
   ],
   programs: [],
-  working: [RUN],
+  groups: [
+    { label: 'One list', href: '/floor', pressed: true },
+    { label: 'By program', href: '/floor?group=program', pressed: false },
+  ],
+  group: 'none',
   day: {
-    ticks: [
-      { at: 0, label: '8 AM' },
-      { at: 0.5, label: '10 AM' },
-    ],
+    hours,
+    work: { from: 8 / 24, to: 17 / 24 },
+    now: 0.5,
     rows: [
-      { id: 'run-a', href: '/runs/run-a', key: 'SW-1', title: 'Cache the prices', state: 'working', from: 0.2, to: 1, words: 'beacon on SW-1, 8:30 AM to now, working now' },
-      { id: 'run-c', href: '/runs/run-c', key: 'SW-3', title: 'Warm the cache', state: 'stopped', from: 0.1, to: 0.3, tail: 0.4, words: 'beacon on SW-3, 8:15 AM to 9:00 AM, stopped at 9:20 AM' },
+      { ...lane, id: 'run-a', href: '/runs/run-a', key: 'SW-1', title: 'Cache the prices', state: 'working', status: 'working 2 h', life: { from: 0.3, to: 0.5 }, spans: [{ key: 'SW-1', from: 0.35, to: 0.5, open: true }], claimed: true },
+      { ...lane, id: 'run-c', href: '/runs/run-c', key: 'SW-3', title: 'Warm the cache', state: 'stopped', program: null, status: 'stopped 9:20 AM', life: { from: 0.1, to: 0.4 }, before: 'Dec 1', spans: [{ key: 'SW-3', from: 0.2, to: 0.4, open: false }], restart: RESTART },
+      { ...lane, id: 'run-b', href: '/runs/run-b', key: 'SW-2', title: 'Read through the cache', state: 'finished', status: 'finished 9:00 AM', life: { from: 0.32, to: 0.38 }, spans: [] },
     ],
   },
-  stopped: [{ id: 'run-c', agent: 'beacon · studio-mac', key: 'SW-3', itemHref: '/w/shop/work/SW-3', title: 'Warm the cache', heard: '9:00 AM', last: 'added a note: the cache warms on deploy', restart: { method: 'PUT', url: '/api/v1/items', body: { item: 'SW-3', delegate: true }, title: 'The next agent run takes it up where this one stopped' }, notes: '/runs/run-c' }],
-  stoppedMore: 0,
+  earlier: [{ id: 'run-d', agent: 'beacon · studio-mac', key: 'SW-4', itemHref: '/w/shop/work/SW-4', title: 'Trim the cache', heard: 'Dec 1, 9:00 AM', last: 'added a note: the cache warms on deploy', restart: RESTART, notes: '/runs/run-d' }],
+  earlierMore: 0,
   delivered: [
-    { id: 'j-2', kind: 'job', who: 'goals', state: 'finished', at: '2026-12-01T15:00:00Z', text: 'made 2 things', href: '/runs/j-2', when: '9:00 AM' },
-    { id: 'j-1', kind: 'job', who: 'budget', state: 'failed', at: '2026-11-30T15:00:00Z', text: 'failed', href: '/runs/j-1', when: 'yesterday, 9:00 AM' },
+    { id: 'j-2', kind: 'job', who: 'goals', state: 'finished', at: '2026-12-01T15:00:00Z', text: 'made 2 things', href: '/runs/j-2', when: '9:00 AM', count: 3, first: 'Nov 29, 9:00 AM' },
+    { id: 'j-1', kind: 'job', who: 'budget', state: 'failed', at: '2026-11-30T15:00:00Z', text: 'failed', href: '/runs/j-1', when: 'yesterday, 9:00 AM', count: 1 },
   ],
   filtered: false,
 };
 
+const acts = (sent: () => void = () => undefined) => ({ act: () => undefined, say: () => undefined, refresh: async () => void sent() });
+
 describe('Agents', () => {
-  test('one sentence leads, each run at work is its card, and the day is a lane per run with a stopped run tailing off', () => {
+  test('one line leads, and the day is a lane per run: its life, a bar per item it held, and its state', () => {
     const c = drawIn(<FloorView view={FLOOR} />).container;
-    expect(c.querySelector('h1.fl-line')?.textContent).toBe('1 agent at work. 1 run stopped before it finished, and 3 ran today.');
-    expect([...c.querySelectorAll('h1.fl-line a')].map((a) => a.getAttribute('href'))).toEqual(['#stopped', '#day']);
-    expect(c.querySelectorAll('.fl-sec .fcard')).toHaveLength(1);
-    expect([...c.querySelectorAll('.fcard button')].map((b) => b.textContent)).toEqual(['Steer', 'Stop']);
-    expect([...c.querySelectorAll('.fl-lane .fl-bar')].map((b) => [b.className, (b as HTMLElement).style.left, (b as HTMLElement).style.width])).toEqual([
-      ['fl-bar working', '20.00%', '80.00%'],
-      ['fl-bar stopped', '10.00%', '20.00%'],
+    expect(c.querySelector('h1.fl-line')?.textContent).toBe('1 working, 1 stopped, and 3 ran today.');
+    expect([...c.querySelectorAll('h1.fl-line .fl-n')].map((b) => b.className)).toEqual(['fl-n working', 'fl-n stopped']);
+    expect([...c.querySelectorAll('.dy-row')].map((r) => [r.getAttribute('data-run'), r.className])).toEqual([
+      ['run-a', 'dy-row working'],
+      ['run-c', 'dy-row stopped'],
+      ['run-b', 'dy-row finished'],
     ]);
-    const tail = c.querySelector('.fl-lane .fl-tail') as HTMLElement;
-    expect([tail.style.left, tail.style.width]).toEqual(['30.00%', '10.00%']);
-    expect(c.querySelector('[aria-label="Whose agents"] [aria-current=page]')?.textContent).toBe('Anyone');
+    const bar = c.querySelector('[data-run=run-a] .dy-bar') as HTMLElement;
+    expect([bar.className, bar.style.left, bar.style.width]).toEqual(['dy-bar working', '35.000%', '15.000%']);
+    expect(c.querySelector('[data-run=run-c] .dy-bar')?.className).toBe('dy-bar stopped');
+    expect(c.querySelector('[data-run=run-c] .dy-flag')).not.toBeNull();
+    expect(c.querySelector('[data-run=run-c] .dy-st')?.textContent).toBe('stopped 9:20 AM, open since Dec 1');
+    // The hours outside 8 AM to 5 PM are dimmed; the labels skip the closing midnight.
+    expect(c.querySelectorAll('.dy-off')).toHaveLength(2);
+    expect(c.querySelectorAll('.dy-tick')).toHaveLength(24);
+    expect(c.querySelectorAll('.dy-tick.work')).toHaveLength(10);
+    expect(c.querySelector('[aria-label=Owner] [aria-checked=true]')?.textContent).toBe('Anyone');
     expect(c.querySelector('[aria-label=Program]')).toBeNull();
-    expect(c.querySelector('.fl-empty')).toBeNull();
+    expect(c.querySelector('.dy-grp')).toBeNull();
   });
 
-  test('a stopped run shows its last act, restarts where it stopped, and reads its notes; delivered jobs list newest first', async () => {
-    const sent = wire();
+  test('a run at work is steered and stopped from its lane', async () => {
+    const sent = wire(() => ({}));
     let refreshed = 0;
     const c = drawIn(
-      <ActsContext.Provider value={{ act: () => undefined, say: () => undefined, refresh: async () => void refreshed++ }}>
+      <ActsContext.Provider value={acts(() => refreshed++)}>
         <FloorView view={FLOOR} />
       </ActsContext.Provider>,
     ).container;
-    expect(c.querySelector('.fl-st-l')?.textContent).toBe('Last: added a note: the cache warms on deploy');
-    expect(c.querySelector('.fl-st-a a')?.getAttribute('href')).toBe('/runs/run-c');
-    fireEvent.click([...c.querySelectorAll('.fl-st-a button')].find((b) => b.textContent === 'Restart where it stopped')!);
+    const at = (run: string) => [...c.querySelectorAll(`[data-run=${run}] .dy-acts .btn`)].map((b) => b.textContent);
+    expect([at('run-a'), at('run-c'), at('run-b')]).toEqual([['Steer', 'Stop', 'Open'], ['Restart', 'Notes'], []]);
+    fireEvent.click(c.querySelector('[data-run=run-a] .dy-acts button')!);
+    const field = c.querySelector('.dy-steer input') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'Ship it' } });
+    fireEvent.submit(c.querySelector('.dy-steer')!);
     await settle();
-    expect(sent[0]).toMatchObject({ url: '/api/v1/items', method: 'PUT', body: { item: 'SW-3', delegate: true } });
+    expect(sent[0]).toMatchObject({ url: '/api/v1/runs/run-a/steer', method: 'POST', body: { text: 'Ship it' } });
+    expect(c.querySelector('.dy-steer')).toBeNull();
+    fireEvent.click([...c.querySelectorAll('[data-run=run-a] .dy-acts button')].find((b) => b.textContent === 'Stop')!);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: '/api/v1/runs/run-a/stop', method: 'POST' });
     expect(refreshed).toBe(1);
-    expect([...c.querySelectorAll('.fl-dl')].map((d) => [d.querySelector('b')?.textContent, d.querySelector('.fl-when')?.textContent])).toEqual([
-      ['goals', '9:00 AM'],
-      ['budget', 'yesterday, 9:00 AM'],
-    ]);
-    expect(c.querySelector('.fl-dl .bad')?.textContent).toBe('failed');
   });
 
-  test('says when no agent is at work here', () => {
-    const c = drawIn(<FloorView view={{ ...FLOOR, working: [], day: null, stopped: [], delivered: [], filtered: true }} />).container;
-    expect(c.querySelector('.fl-empty b')?.textContent).toBe('No agent is at work here right now.');
+  test('a stopped run restarts from its lane', async () => {
+    const sent = wire(() => ({}));
+    const c = drawIn(
+      <ActsContext.Provider value={acts()}>
+        <FloorView view={FLOOR} />
+      </ActsContext.Provider>,
+    ).container;
+    fireEvent.click(c.querySelector('[data-run=run-c] .dy-acts button')!);
+    await settle();
+    expect(sent[0]).toMatchObject({ url: '/api/v1/items', method: 'PUT', body: { item: 'SW-3', delegate: true } });
+  });
+
+  test('by program, lanes sit under their program by name, and the lanes under none last', () => {
+    const c = drawIn(<FloorView view={{ ...FLOOR, group: 'program' }} />).container;
+    expect([...c.querySelectorAll('.dy-grp')].map((g) => [g.querySelector('h2 span')?.textContent, [...g.querySelectorAll('.dy-row')].map((r) => r.getAttribute('data-run'))])).toEqual([
+      ['Shop', ['run-a', 'run-b']],
+      ['No program', ['run-c']],
+    ]);
+  });
+
+  test('the side panel opens on asking: delivered jobs with repeats folded, and runs stopped on an earlier day with Restart', () => {
+    const c = drawIn(<FloorView view={FLOOR} />).container;
+    expect(c.querySelector('.fl-past')).toBeNull();
+    const open = [...c.querySelectorAll('.fl-tools button')].find((b) => b.textContent?.startsWith('Delivered'))!;
+    expect(open.textContent).toBe('Delivered21 stopped earlier');
+    fireEvent.click(open);
+    expect([...c.querySelectorAll('.fl-dl')].map((d) => [d.querySelector('b')?.textContent, d.querySelector('.fl-when')?.textContent])).toEqual([
+      ['goals', '3 times, Nov 29, 9:00 AM to 9:00 AM'],
+      ['budget', 'yesterday, 9:00 AM'],
+    ]);
+    expect(c.querySelector('.fl-st-l')?.textContent).toBe('Last: added a note: the cache warms on deploy');
+    expect([...c.querySelectorAll('.fl-st-a .btn')].map((b) => b.textContent)).toEqual(['Restart', 'Read its notes']);
+    fireEvent.click(c.querySelector('.fl-past [aria-label=Close]')!);
+    expect(c.querySelector('.fl-past')).toBeNull();
+  });
+
+  test('says when no agent ran here today', () => {
+    const c = drawIn(<FloorView view={{ ...FLOOR, head: [{ text: 'No agent ran today.' }], day: { ...FLOOR.day, rows: [] }, earlier: [], delivered: [], filtered: true }} />).container;
+    expect(c.querySelector('.dy-empty')?.textContent).toBe('No agent ran here today.');
   });
 });
 

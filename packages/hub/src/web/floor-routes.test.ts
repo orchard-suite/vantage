@@ -42,51 +42,84 @@ async function seeded() {
   return { t, me, other, ws, agent, get, page };
 }
 
-const runIds = (v: FloorView): string[] => [...v.working.map((r) => r.id), ...v.stopped.map((r) => r.id)];
+/** The runs the page shows that did not finish: today's lanes at work, waiting, or stopped, and the ones that stopped on an earlier day. */
+const runIds = (v: FloorView): string[] => [...v.day.rows.filter((r) => r.state !== 'finished').map((r) => r.id), ...v.earlier.map((r) => r.id)];
+const words = (v: FloorView): string => v.head.map((p) => p.text).join('');
 
 describe("the Floor's pages", () => {
-  test('Agents says what works now, draws each run at work, and lays the day out as one timeline (VAN-5044)', async () => {
+  test('Agents counts the runs at work, and lays the day out with the items each run held (VANW-1357)', async () => {
     const { page } = await seeded();
     const floor = await page('/floor', 'floor');
     expect(floor.place).toEqual({ kind: 'runs' });
     const v = floor.view;
-    expect(v.head.map((p) => p.text).join('')).toBe('1 agent at work. 2 runs today.');
-    expect(v.head.find((p) => p.href)?.href).toBe('#day');
-    expect(v.working.map((r) => [r.id, r.claimed])).toEqual([['run-a', true]]);
-    // Each of the day's runs is a lane from its start to the last time it was heard, by state.
-    expect(v.day?.rows.map((r) => [r.id, r.key, r.state])).toEqual([
-      ['run-a', 'ADA-1', 'working'],
-      ['run-b', 'ADA-2', 'finished'],
+    expect(words(v)).toBe('1 working, and 2 ran today.');
+    expect(v.head.find((p) => p.tone)).toEqual({ text: '1 working', tone: 'working' });
+    // The runs that need someone come first, then those at work, stopped, and finished.
+    expect(v.day.rows.map((r) => [r.id, r.key, r.state, r.claimed])).toEqual([
+      ['run-a', 'ADA-1', 'working', true],
+      ['run-b', 'ADA-2', 'finished', false],
     ]);
-    for (const r of v.day?.rows ?? []) expect(0 <= r.from && r.from <= r.to && r.to <= 1).toBe(true);
-    expect(v.day?.rows[0]?.to).toBe(1);
+    // A lane is the session's life, with a bar for each item it held; one it still holds is open.
+    expect(v.day.rows.map((r) => r.spans.map((s) => [s.key, s.open]))).toEqual([[['ADA-1', true]], [['ADA-2', false]]]);
+    for (const r of v.day.rows) for (const x of [r.life, ...r.spans]) expect(0 <= x.from && x.from <= x.to && x.to <= 1).toBe(true);
+    // The whole day, its working hours lit.
+    expect([v.day.hours.length, v.day.hours.filter((h) => h.work).map((h) => h.label)[0]]).toEqual([25, '8 AM']);
+    expect(v.day.work.from).toBeLessThan(v.day.work.to);
     expect(runIds((await page('/floor?owner=me', 'floor')).view)).toEqual(['run-a']);
     expect(runIds((await page('/floor?scope=shop', 'floor')).view)).toEqual(['run-a']);
     const elsewhere = (await page('/floor?scope=elsewhere', 'floor')).view;
     expect([runIds(elsewhere), elsewhere.filtered]).toEqual([[], true]);
   });
 
-  test('a run a person stopped lists under Stopped with its last act, Restart, and its notes', async () => {
+  test('the lanes group under their programs on asking, and the choice stays in every filter', async () => {
+    const { page } = await seeded();
+    const v = (await page('/floor?group=program', 'floor')).view;
+    expect(v.group).toBe('program');
+    expect(v.day.rows.map((r) => r.program)).toEqual(['Shop', 'Shop']);
+    expect(v.groups.map((g) => [g.label, g.pressed])).toEqual([['One list', false], ['By program', true]]);
+    expect(v.programs.map((o) => o.href)).toEqual(['/floor?group=program', '/floor?scope=shop&group=program']);
+  });
+
+  test('a run whose turn is its person reads as waiting on them, and its next act puts it back to work', async () => {
+    const { t, me, page } = await seeded();
+    expect((await t.json('/api/v1/runs/run-a/turn', { method: 'POST', headers: me.headers, body: JSON.stringify({ turn: 'person' }) })).status).toBe(200);
+    const v = (await page('/floor', 'floor')).view;
+    expect(words(v)).toBe('1 waits on you, and 2 ran today.');
+    expect(v.day.rows[0]?.state).toBe('waits');
+    expect(v.day.rows[0]?.status).toStartWith('waits on you since');
+  });
+
+  test('a run a person stopped stays on the day as stopped, with Resume', async () => {
     const { t, me, page } = await seeded();
     expect((await t.json('/api/v1/runs/run-a/stop', { method: 'POST', headers: me.headers })).status).toBe(200);
     const v = (await page('/floor', 'floor')).view;
-    expect(v.head.map((p) => p.text).join('')).toBe('No agent is at work. 1 run stopped before it finished, and 2 ran today.');
-    expect(v.stopped.map((r) => [r.id, r.key, r.notes, r.restart?.url])).toEqual([['run-a', 'ADA-1', '/runs/run-a', '/api/v1/runs/run-a/resume']]);
-    expect(v.stopped[0]?.last).toBeTruthy();
-    expect(v.day?.rows.find((r) => r.id === 'run-a')?.state).toBe('stopped');
+    expect(words(v)).toBe('1 stopped, and 2 ran today.');
+    const lane = v.day.rows.find((r) => r.id === 'run-a');
+    expect([lane?.state, lane?.resume, lane?.restart?.url, lane?.href]).toEqual(['stopped', true, '/api/v1/runs/run-a/resume', '/runs/run-a']);
+    expect(v.earlier).toEqual([]);
   });
 
-  test("the Program row holds only the programs the reader's own spaces sit under", async () => {
+  test('a run that stopped on an earlier day leaves the day for the side panel, with its last act and Restart', async () => {
+    const { t, me, page } = await seeded();
+    expect((await t.json('/api/v1/runs/run-a/stop', { method: 'POST', headers: me.headers })).status).toBe(200);
+    await t.ctx.db.query("update runs set started_at = now() - interval '2 days', last_at = now() - interval '2 days', seen_at = now() - interval '2 days' where id = 'run-a'");
+    const v = (await page('/floor', 'floor')).view;
+    expect(v.day.rows.map((r) => r.id)).toEqual(['run-b']);
+    expect(v.earlier.map((r) => [r.id, r.key, r.notes])).toEqual([['run-a', 'ADA-1', '/runs/run-a']]);
+    expect(v.earlier[0]?.last).toBeTruthy();
+  });
+
+  test("the Program picker holds only the programs the reader's own spaces sit under", async () => {
     const { page, other } = await seeded();
     const mine = (await page('/floor', 'floor')).view;
-    expect(mine.programs.map((o) => o.href)).toEqual(['/floor', '/floor?scope=shop']);
+    expect(mine.programs.map((o) => [o.label, o.href])).toEqual([['Every program', '/floor'], ['Shop', '/floor?scope=shop']]);
     expect((await page('/floor', 'floor', other)).view.programs).toEqual([]);
   });
 
   test('a reader who sees none of its items sees no run and no agent', async () => {
     const { get, page, other, agent } = await seeded();
     const v = (await page('/floor', 'floor', other)).view;
-    expect([runIds(v), v.day]).toEqual([[], null]);
+    expect([runIds(v), v.day.rows, words(v)]).toEqual([[], [], 'No agent ran today.']);
     expect((await page('/agents', 'agents', other)).view.empty).toBe('No agents yet. Connect one from Account.');
     expect((await get(`/agents/${agent.id}`, other)).status).toBe(404);
   });

@@ -220,6 +220,17 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/notes`, { text: 'Read the newest message. Saving the draft failed: the mail service answered 502.' });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { ask: 'The mail tools failed, so I could not save the draft. Should I try again once they work, or leave it?', header: 'Try the draft again?', why: 'The reply waits on it.', choices: [{ label: 'Try again', line: 'Save the draft once the mail tools work.', pick: true, because: 'The reply is still wanted.' }, { label: 'Leave it', line: 'Drop the draft; no reply goes out.' }] });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/release`, {});
+  // The day the Agents page draws: each run started hours ago and held its item for part of it, one waits on Ada, one runs past midnight.
+  await call(t, comets('run-away'), 'POST', '/runs/run-away/turn', { turn: 'person' });
+  for (const [run, key, start, held, freed] of [['run-early', keys[6]!, 9, 8.5, 7], ['run-done', keys[1]!, 7, 6.5, 5], ['run-stopped', keys[2]!, 6, 5.5, 3], ['run-held', keys[8]!, 5, 4.5, 2], ['run-asked', drafted.key, 4.5, 4, 3.5], ['run-live', keys[0]!, 3.5, 3, 0], ['run-away', 'PAY-1', 2.5, 2, 0], ['run-paused', keys[5]!, 1.5, 1.2, 0]] as const) {
+    const item = (await t.ctx.db.query<{ id: string }>('select id from item_rows where key = $1', [key]))[0]!.id;
+    const move = async (type: string, hours: number): Promise<unknown> => t.ctx.db.query("update item_events set at = now() - make_interval(secs => $3) where item_id = $1 and type = $4 and (type = 'released' or data ->> 'run' = $2)", [item, run, hours * 3600, type]);
+    await t.ctx.db.query('update runs set started_at = now() - make_interval(secs => $2) where id = $1', [run, start * 3600]);
+    await move('claimed', held);
+    if (!freed) continue;
+    await move('released', freed);
+    await t.ctx.db.query('update runs set last_at = now() - make_interval(secs => $2), seen_at = now() - make_interval(secs => $2) where id = $1', [run, freed * 3600]);
+  }
 
   // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and conflicts of every kind.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/registries`, { prefix: 'BEA', name: 'Beacon decisions' });
