@@ -109,7 +109,7 @@ describe("a person's pack (VAN-3161)", () => {
     await keepCheckpoint(t.ctx, { ...a, background: { kind: 'routine', ref: 'r1' } }, 'ADA-1', { checkpoint: 'mid-year', fields: { comment: 'Halfway through the course.' } }, 'k1');
     await keepCheckpoint(t.ctx, a, 'DEPT-1', { checkpoint: 'mid-year', fields: { comment: OWN }, sent: true }, 'k2');
     const text = (await readText(t.ctx, a, [`${mine}#goals.mid-year:2027`])).text;
-    expect(text).toContain('my Mid-year review for 2027, due 2027-06-30, to copy into the review system: 2 goals, 1 sent');
+    expect(text).toContain('my Mid-year review for 2027, opens 2027-06-16, due 2027-06-30, to copy into the review system: 2 goals, 1 sent');
     expect(text).toContain('For the whole review:\n  Overall percent: 80%\n  Narrative: not written yet');
     expect(text).toMatch(/DEPT-1 {2}Ship faster {2}in \S+ {2}weight 60 {2}sent \d{4}-\d{2}-\d{2}\n {2}Status: Completed\n {2}Comment \(written \d{4}-\d{2}-\d{2}, 35 of 200 characters\):\n {4}Shipping went from weekly to daily\./);
     expect(text).toMatch(/ADA-1 {2}Learn Go {2}in \S+ {2}weight 40 {2}not sent\n {2}Status: In Progress\n {2}Comment \(a draft \d{4}-\d{2}-\d{2}, 27 of 200 characters\):\n {4}Halfway through the course\./);
@@ -137,7 +137,7 @@ describe("a person's pack (VAN-3161)", () => {
     const theirs = await packOf(t.ctx, bob, mine, 'mid-year', '2027');
     expect([theirs.readOnly, theirs.goals.map((g) => g.key), theirs.closed]).toEqual([true, ['ADA-1'], 1]);
     const text = (await readText(t.ctx, bob, [`${mine}#goals.mid-year:2027`])).text;
-    expect(text).toContain("'s Mid-year review for 2027, due 2027-06-30, to copy into the review system: 1 goal, 0 sent; you read it as their manager and change nothing");
+    expect(text).toContain("'s Mid-year review for 2027, opens 2027-06-16, due 2027-06-30, to copy into the review system: 1 goal, 0 sent; you read it as their manager and change nothing");
     expect(text).toContain('Halfway through the course.');
     expect(text).toContain('1 more of their goals you may not open');
     expect(text).not.toContain('keep a field');

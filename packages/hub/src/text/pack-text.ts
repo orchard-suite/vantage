@@ -53,7 +53,7 @@ export function packText(v: Pack): string {
   const mine = v.ask && !v.ask.done ? v.own.filter(wantsDraft).map((f) => f.name) : [];
   const send = v.ask ? `Only you send it on: mark ${v.ask.key} done, by your own hand.` : "Only you mark a goal's round sent, on its page.";
   return [
-    `${v.readOnly ? `${v.person.name}'s` : 'my'} ${c.name} for ${v.occurrence}, opens ${v.opens}, due ${v.due}${c.system ? `, to copy into ${c.system}` : ''}: ${v.goals.length} goal${v.goals.length === 1 ? '' : 's'}, ${v.sent} sent${v.readOnly ? '; you read it as their manager and change nothing' : ''}`,
+    `${v.readOnly ? `${v.person.name}'s` : 'my'} ${c.name} for ${v.occurrence}${c.every ? '' : `, opens ${v.opens}`}, due ${v.due}${c.system ? `, to copy into ${c.system}` : ''}: ${v.goals.length} goal${v.goals.length === 1 ? '' : 's'}, ${v.sent} sent${v.readOnly ? '; you read it as their manager and change nothing' : ''}`,
     ...(v.ask ? [`asked by ${v.ask.key}, ${v.ask.done ? 'done: the round is sent' : 'open'}`] : []),
     ...v.goals.flatMap((g) => [
       `${g.key}  ${g.title}  in ${g.workspace}${g.weight !== undefined ? `  weight ${g.weight}` : ''}  ${sentText(g)}`,

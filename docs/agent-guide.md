@@ -5972,8 +5972,8 @@ goals:
   one it names. It lists each goal they own that year with every field
   ready to copy, when it was sent, and a number that wants a look
   first, then the person's own fields. A long field is cut short; one
-  goal's round in full is `GOAL-3#checkpoint.mid-year:2027`. The pack's
-  head says the day the round opens and the day it is due. Its `to
+  goal's round in full is `GOAL-3#checkpoint.mid-year:2027`. A dated
+  round's head says the day it opens and the day it is due. Its `to
   draft` lines name what waits for a draft: a field not written yet,
   and a draft the record moved past (`the record moved since`). A goal
   nobody noted or measured since the last checkpoint is not named:
