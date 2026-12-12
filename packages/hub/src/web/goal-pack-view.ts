@@ -29,6 +29,8 @@ export interface PackGoalModel {
   readonly stale?: string;
   /** At a weekly check-in: its owner has not said how sure they are of it this week. */
   readonly unsure?: true;
+  /** A field waits for a draft, and nothing was noted or measured since the last checkpoint to write it from. */
+  readonly silent?: true;
 }
 
 export interface PackModel {
@@ -82,6 +84,7 @@ export function packModel(v: Pack, year: number, doneState?: string): PackModel 
       ...(g.sent ? { sent: { day: g.sent.at.slice(0, 10), changed: g.sent.changed } } : {}),
       ...(g.stale ? { stale: g.stale } : {}),
       ...(g.unsure ? { unsure: true as const } : {}),
+      ...(g.silent ? { silent: true as const } : {}),
     })),
     sent: v.sent,
     closed: v.closed,

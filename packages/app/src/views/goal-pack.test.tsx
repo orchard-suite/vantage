@@ -116,4 +116,14 @@ describe("a person's pack for a round of a checkpoint (VAN-3161)", () => {
     const none = drawIn(<GoalPackView view={pack({ weekly: true, own: [], goals: [], quiet: 3 })} />).container;
     expect(texts(none, '.dec-page > .gl-none')).toEqual(['Nothing needs you this week: all 3 goals are up to date.']);
   });
+
+  test('a draft the record moved past says so', () => {
+    const behind = pack({ goals: [{ key: 'DEPT-1', url: '/w/team/work/DEPT-1', title: 'Ship faster', where: 'team', fields: [{ id: 'comment', name: 'Comment', how: 'drafted', text: 'Weekly became daily.', behind: true, keptOn: 'DEPT-1' }] }], own: [] });
+    expect(texts(drawIn(<GoalPackView view={behind} />).container, '.gp-how')).toEqual(['A draft, older than the record']);
+  });
+
+  test('a goal with nothing to draft from says why its field is empty', () => {
+    const quiet = pack({ goals: [{ key: 'DEPT-2', url: '/w/team/work/DEPT-2', title: 'Label every shelf', where: 'team', fields: [{ id: 'comment', name: 'Comment', how: 'open', keptOn: 'DEPT-2' }], silent: true }], own: [] });
+    expect(texts(drawIn(<GoalPackView view={quiet} />).container, '.gp-goal > .gl-none')).toContain('No draft yet: nothing was noted or measured on it since the last checkpoint.');
+  });
 });

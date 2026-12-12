@@ -74,6 +74,7 @@ const OUT: Partial<Record<LinkRel, string>> = {
   'came-from': 'Came from',
   threatens: 'Threatens',
   became: 'Became',
+  follows: 'Carries on',
   decision: 'Decisions',
   box: 'Boxes',
   view: 'Views',
@@ -90,10 +91,11 @@ const IN: Partial<Record<LinkRel, string>> = {
   'came-from': 'Led to',
   threatens: 'Threatened by',
   became: 'Came of',
+  follows: 'Carried on by',
   proof: 'Proves',
 };
 /** The order groups read in: what holds it, what it holds, then what it is about and what proves it. */
-const ORDER = ['Waits on', 'Frees', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
+const ORDER = ['Waits on', 'Frees', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Carries on', 'Carried on by', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
 
 interface ItemRow {
   readonly id: string;

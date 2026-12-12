@@ -55,7 +55,7 @@ export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', r
 export const RUN_ENDED: Readonly<Record<RunOutcome, string>> = { done: 'done', failed: 'failed', waiting: 'waiting for a person', aborted: 'stopped', budget: 'out of budget' };
 
 /** What a link says its other end is, in a person's words. */
-const relWords = (rel: LinkRel): string => (rel === 'came-from' ? 'where it came from' : rel === 'became' ? 'what it turned into' : rel.replace(/-/g, ' '));
+const relWords = (rel: LinkRel): string => (rel === 'came-from' ? 'where it came from' : rel === 'became' ? 'what it turned into' : rel === 'follows' ? 'the goal it carries on' : rel.replace(/-/g, ' '));
 
 /** What an event did, in a few words, with no one named. */
 export function eventWhat(d: EventData, renewals?: Renewals | null): string {

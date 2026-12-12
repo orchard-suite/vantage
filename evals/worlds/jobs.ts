@@ -60,5 +60,7 @@ export async function lastFire(hub: CaseHub, install: string): Promise<{ run: st
 export async function firedRun(hub: CaseHub, job: { readonly install: string; readonly template: string; readonly by: Caller; readonly person?: Caller }): Promise<SignIn> {
   const fire = await lastFire(hub, job.install);
   const files = { [FIRED_FILE]: `${JSON.stringify({ install: job.install, trigger: fire.trigger }, null, 1)}\n` };
-  return job.person ? { who: job.person, agent: job.template, run: fire.run, files } : { who: job.by, agent: job.template, run: fire.run, install: job.install, files };
+  // A job's runtime names the install as the run's kind, so the hub reads the run as a background run: its words are a draft, and it approves nothing.
+  const runKind = `routine:${job.install}`;
+  return job.person ? { who: job.person, agent: job.template, run: fire.run, runKind, files } : { who: job.by, agent: job.template, run: fire.run, runKind, install: job.install, files };
 }

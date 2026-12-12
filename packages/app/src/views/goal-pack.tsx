@@ -19,7 +19,7 @@ type Pack = ViewOf<'goal-pack'>;
 const itemApi = (key: string): string => `/api/v1/items/${encodeURIComponent(key)}`;
 
 /** How a field came to say what it says, in a few words. */
-const howText = (f: PackFieldModel, readOnly: boolean): string => (f.how === 'computed' ? 'From the record' : f.how === 'drafted' ? 'A draft from the record' : f.how === 'written' ? (readOnly ? 'Their words' : 'Your words') : 'Not written yet');
+const howText = (f: PackFieldModel, readOnly: boolean): string => (f.how === 'computed' ? 'From the record' : f.how === 'drafted' ? (f.behind ? 'A draft, older than the record' : 'A draft from the record') : f.how === 'written' ? (readOnly ? 'Their words' : 'Your words') : 'Not written yet');
 
 /** One field: its name, how it came to be, its words, a button that copies them, and for its person a way to change them in place. */
 function Field({ f, m }: { readonly f: PackFieldModel; readonly m: Pack }) {
@@ -120,6 +120,7 @@ function Goal({ g, m }: { readonly g: PackGoalModel; readonly m: Pack }) {
         </p>
       ) : null}
       {g.unsure ? m.readOnly ? <p className="gl-none">They have not said how sure they are of it this week.</p> : <ConfidenceForm api={itemApi(g.key)} id={`-${g.key}`} /> : null}
+      {g.silent ? <p className="gl-none">No draft yet: nothing was noted or measured on it since the last checkpoint.</p> : null}
       {g.fields.map((f) => (
         <Field key={f.id} f={f} m={m} />
       ))}

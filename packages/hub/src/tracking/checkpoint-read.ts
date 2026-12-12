@@ -24,12 +24,12 @@ export async function checkpointsFor(db: Db, orgId: string, personId: string, ye
 export async function roundEvents(db: Db, itemIds: readonly string[], personId: string, checkpoint: string, occurrence: string): Promise<Map<string, KeptEvent[]>> {
   const out = new Map<string, KeptEvent[]>();
   if (!itemIds.length) return out;
-  const rows = await db.query<{ item_id: string; at: Date; fields: Record<string, string> | null; draft: boolean | null; sent: boolean | null }>(
-    `select item_id, at, data -> 'fields' as fields, (data ->> 'draft')::boolean as draft, (data ->> 'sent')::boolean as sent from item_events
+  const rows = await db.query<{ item_id: string; position: string; at: Date; fields: Record<string, string> | null; draft: boolean | null; sent: boolean | null }>(
+    `select item_id, position, at, data -> 'fields' as fields, (data ->> 'draft')::boolean as draft, (data ->> 'sent')::boolean as sent from item_events
       where item_id = any($1::text[]) and type = 'checkpoint' and data ->> 'userId' = $2 and data ->> 'checkpoint' = $3 and data ->> 'occurrence' = $4 order by position`,
     [[...itemIds], personId, checkpoint, occurrence],
   );
-  for (const r of rows) out.set(r.item_id, [...(out.get(r.item_id) ?? []), { at: new Date(r.at).toISOString(), fields: r.fields ?? {}, ...(r.draft ? { draft: true as const } : {}), ...(r.sent ? { sent: true as const } : {}) }]);
+  for (const r of rows) out.set(r.item_id, [...(out.get(r.item_id) ?? []), { at: new Date(r.at).toISOString(), position: Number(r.position), fields: r.fields ?? {}, ...(r.draft ? { draft: true as const } : {}), ...(r.sent ? { sent: true as const } : {}) }]);
   return out;
 }
 
