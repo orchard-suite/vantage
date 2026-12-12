@@ -5651,7 +5651,13 @@ it.
 - The hub stamps `from` (the conversation or run that wrote it) and
   keeps `move` (whose move it is: `run`, `machine`, or `person`) and
   `tries`. Do not set them.
-- When a goal closes, the hub starts the next. A run that goes quiet is
+- When a goal closes, the hub starts the next, in its turn, whether it
+  is not started or at rest. A goal at rest that nobody holds is not
+  under way, until the order starts it (VAN-3164). When the next goal's
+  stream is full, nothing starts: the order says which items fill the
+  stream under `Waits on you:`, and it is the person's move (VAN-3165).
+  A goal that reaches done is said once, even when it moves from
+  reported to shipped. A run that goes quiet is
   nudged with a note it hears on its next beat; if it does not come
   back, or a run stops, the goal starts once more, and a second stop
   asks the person; a goal's question makes

@@ -33,6 +33,8 @@ import { dayOfPerson, today } from '../sprout/day.ts';
 import { feedBound, itemTransaction } from './feed.ts';
 import { append, HUB, stateById } from './store.ts';
 import { kindById, type KindDef } from './kinds.ts';
+import { restOf } from './worked.ts';
+import { startWait } from './streams.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { hubAsksOf } from './questions.ts';
 import { WAITS } from './facts.ts';
@@ -122,10 +124,19 @@ interface Goal {
   readonly waits: boolean;
   /** The run that last claimed it. */
   readonly run: string | null;
+  /** It rests: started once, and nobody is on it (VAN-3164). */
+  readonly resting: boolean;
+  /** The order started it after it last moved, so a goal at rest is under way for the order. */
+  readonly ordered: boolean;
+  /** Its kind's states of class done: a move between two of them is no news. */
+  readonly doneStates: readonly string[];
+  /** Why it may not start now: its stream holds as many started items as it may (VAN-3165). */
+  readonly full: string | null;
 }
 
 const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.class === 'parked';
-const started = (g: Goal): boolean => g.held || g.delegated || g.class === 'in-progress';
+/** Under way: someone holds it, or it is delegated or in progress; a goal at rest only once the order started it. */
+const started = (g: Goal): boolean => g.held || (g.resting ? g.ordered : g.delegated || g.class === 'in-progress');
 const named = (g: Pick<Goal, 'key' | 'title'>): string => `${g.key} (${g.title})`;
 
 /** A run that ended this way left its work undone. */
@@ -133,9 +144,14 @@ const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
 /** A claim that ended this way ended with its run gone; a run that went quiet (`lost`) is nudged first. */
 const STOPPED_CLAIM = new Set(['lapsed']);
 
-async function goalsOf(db: Db, orderId: string): Promise<Goal[]> {
-  return db.query<Goal>(
-    `select i.id, i.key, i.title, i.class,
+type GoalRow = Omit<Goal, 'resting' | 'doneStates' | 'full'> & { readonly kind_id: string; readonly state: string; readonly org_id: string };
+
+/** The order's goals in the order they were linked, each with whether it rests, its kind's done states, and whether its stream is full. */
+async function goalsOf(ctx: AppContext, db: Db, orderId: string): Promise<Goal[]> {
+  const rows = await db.query<GoalRow>(
+    `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id,
+            coalesce((select max(t.position) from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? i.id)
+              > (select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved'), false) as ordered,
             (i.holders <> '[]'::jsonb or (i.claim_until is not null and i.claim_until > now())) as held,
             (i.delegated_by is not null) as delegated,
             jsonb_array_length(i.questions) > 0 as asked,
@@ -146,6 +162,16 @@ async function goalsOf(db: Db, orderId: string): Promise<Goal[]> {
       order by l.ord`,
     [orderId],
   );
+  const defs = new Map<string, KindDef | undefined>();
+  const goals: Goal[] = [];
+  for (const r of rows) {
+    if (!defs.has(r.kind_id)) defs.set(r.kind_id, (await kindById(db, r.kind_id))?.definition);
+    const def = defs.get(r.kind_id);
+    const resting = def !== undefined && r.state === restOf(def);
+    const full = def && !r.held && !closed(r) ? ((await startWait(db, ctx, def, { id: r.id, orgId: r.org_id, kindId: r.kind_id, key: r.key, class: r.class as ItemState['class'] })) ?? null) : null;
+    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, delegated: r.delegated, asked: r.asked, waits: r.waits, run: r.run, ordered: r.ordered, resting, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], full });
+  }
+  return goals;
 }
 
 /** What the check found on one order in one pass. */
@@ -194,7 +220,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
     const g = byId.get(e.item_id);
     if (!g) continue;
     const d = e.data;
-    if (d.type === 'moved' && d.class === 'done') {
+    // A goal says it is done once: a move from one done state to another, reported to shipped, is no news.
+    if (d.type === 'moved' && d.class === 'done' && !g.doneStates.includes(d.from)) {
       say('shipped', `${named(g)} is done.`);
       heard = true;
       tries = 0;
@@ -245,9 +272,14 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   }
   const working = open.filter((g) => started(g) && !stopped.has(g.id) && !quiet.has(g.id));
   const ready = open.filter((g) => !started(g) && !g.waits && !g.asked);
-  const start = askTwice ? [] : order.labels['together'] === TOGETHER ? ready : working.length || restart.length || waking.length || nudge.length ? [] : ready.slice(0, 1);
+  const turn = askTwice ? [] : order.labels['together'] === TOGETHER ? ready : working.length || restart.length || waking.length || nudge.length ? [] : ready.slice(0, 1);
+  // A goal whose stream is full waits, in its turn, and the order says what fills the stream and asks its person (VAN-3165).
+  const full = turn.filter((g) => g.full);
+  const start = turn.filter((g) => !g.full);
+  for (const g of full) say('waits', `${g.full}.`);
+  if (full.length && order.labels['move'] !== 'person') heard = true;
   for (const g of start) say('next', seat === MACHINE ? `${named(g)} is next. Open a worker on it on this machine.` : `${named(g)} is next, and it starts on ${seat}.`);
-  const asking = askTwice !== undefined || open.some((g) => g.asked);
+  const asking = askTwice !== undefined || full.length > 0 || open.some((g) => g.asked);
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
   if (!asking && !moving) for (const g of open) say('next', `${named(g)} waits on work outside this order.`);
   // With nothing new to say, the line says where its goals stand, so a change of whose move it is reads with its why.
@@ -264,7 +296,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   if (!order || order.class !== 'in-progress') return;
   const kind = await kindById(ctx.db, order.kindId);
   if (!kind) return;
-  const goals = await goalsOf(ctx.db, orderId);
+  const goals = await goalsOf(ctx, ctx.db, orderId);
   const ids = new Set([orderId, ...goals.map((g) => g.id)]);
   const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut);
   if (c.none) return;
@@ -293,7 +325,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     if (c.askTwice) s = await hubAsksOf(tx, orgId, s, s.owner ? [s.owner] : [], `${named(c.askTwice)} stopped ${c.tries} times. Try it again, or let it go?`, name);
     // A pass logs what it did: a line for each act, and none when it only found the order as it was.
     const acted = c.speaks || c.start.length + c.restart.length + c.nudge.length > 0 || Object.keys(labels).length > 0;
-    if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), parts: c.parts, ...(c.speaks ? {} : { quiet: true as const }) }, actor: HUB, key: undefined, answer: c.speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });
+    if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), parts: c.parts, ...(c.speaks ? {} : { quiet: true as const }), ...(c.start.length + c.restart.length ? { started: [...c.start, ...c.restart].map((g) => g.id) } : {}) }, actor: HUB, key: undefined, answer: c.speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });
     if (c.log.length && c.speaks) s = await wakeSession(ctx, tx, s, name);
     if (c.done) await finish(tx, orgId, s, kind.definition, name);
     for (const n of c.nudge) await nudge(tx, orgId, s, n.goal, n.position);
