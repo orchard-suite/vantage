@@ -22,6 +22,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
 import { LOST_SECONDS } from './liveness.ts';
 import { WAKE_HOLD_DAYS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import { wakeWords, type OrderNews } from './order.ts';
 
 /**
  * Whether a wake's hold still holds: before its end, or, for no longer
@@ -97,8 +98,10 @@ export interface ListenerWake {
   readonly run: string;
   readonly seat: Seat;
   readonly until: string;
-  /** What moved, when an order's news woke the session that wrote it (VAN-5049). */
+  /** What moved, when an order's news woke the session that wrote it (VAN-5049): its log line. */
   readonly news?: string;
+  /** The whole wake the session hears for an order's news: what shipped, what is next, and what waits on its person. */
+  readonly message?: string;
 }
 
 /** The item (aliased `i`, its kind `k`) is an order: its wake is news for the session that wrote it, read even once it is done, and nobody ever claims it. */
@@ -118,15 +121,18 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
          awake_since = case when listeners.seen_at < now() - make_interval(secs => ${LOST_SECONDS}) then now() else listeners.awake_since end`,
     [c.orgId, c.userId, c.machine, JSON.stringify(c.apps)],
   );
-  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; news: string | null }>(
+  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; told: { news: string; parts?: OrderNews } | null }>(
     `select i.key, i.title, i.resume_run as run, r.seat, i.resume_until as until,
-            case when ${ORDER} then (select e.data ->> 'news' from item_events e where e.item_id = i.id and e.type = 'told' and not (e.data ? 'quiet') order by e.position desc limit 1) end as news
+            case when ${ORDER} then (select e.data from item_events e where e.item_id = i.id and e.type = 'told' and not (e.data ? 'quiet') order by e.position desc limit 1) end as told
        from items i join item_kinds k on k.id = i.kind_id join runs r on r.org_id = i.org_id and r.id = i.resume_run
       where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and (${ORDER} or (${UNCLAIMED} and i.class not in ('done', 'parked'))) and ${WAKE_HELD}
       order by i.resume_until limit 50`,
     [c.orgId, c.userId, c.machine],
   );
-  return rows.map((r) => ({ item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString(), ...(r.news ? { news: r.news } : {}) }));
+  return rows.map((r) => {
+    const told = r.told ? { news: r.told.news, message: wakeWords(r, r.told.parts ?? { shipped: [], next: [r.told.news], waits: [] }) } : {};
+    return { item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString(), ...told };
+  });
 }
 
 /** A listener goes: its person opted out on this machine. */
