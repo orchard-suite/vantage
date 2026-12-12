@@ -12,6 +12,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import { GROUPS, READS, groupOf } from './catalog.ts';
 import { BUDGET } from './budget.ts';
+import { meantArguments, shaped } from './meant.ts';
 
 /** Whatever holds the tools: an MCP server in this process, a hub over HTTP, or both. */
 export interface Backend {
@@ -89,18 +90,12 @@ export function bounded(result: CallToolResult, tool: string): CallToolResult {
   return cut ? { ...result, content } : result;
 }
 
-/** A value sent under the wrong name, as the right argument takes it: the one string of a list, a list of the one string, or nothing when it cannot be that argument's. */
-function shaped(type: unknown, value: unknown): unknown {
-  if (type === 'string') return typeof value === 'string' ? value : Array.isArray(value) && value.length === 1 && typeof value[0] === 'string' ? value[0] : undefined;
-  if (type === 'array') return Array.isArray(value) ? value : typeof value === 'string' ? [value] : undefined;
-  return value;
-}
-
 /**
  * An argument a tool does not take is refused, never dropped: a dropped
  * argument changes what the call asks, as an outline that loses its
  * address answers the root. A schema that takes any argument is not
- * checked.
+ * checked. The front first takes the call the agent meant where only one
+ * fits (`meant.ts`); this is the answer when none does.
  */
 export function unknownArguments(t: Tool, args: Record<string, unknown>): CallToolResult | undefined {
   const s = t.inputSchema as { properties?: Record<string, unknown>; additionalProperties?: unknown };
@@ -119,6 +114,21 @@ export function unknownArguments(t: Tool, args: Record<string, unknown>): CallTo
     if (meant !== undefined) return text(`${t.name} takes ${only}, not ${wrong}: ${t.name} ${JSON.stringify({ [only!]: meant })}`, true);
   }
   return text(`${t.name} takes ${names.length ? names.join(', ') : 'no arguments'}; ${extra.join(', ')} ${extra.length === 1 ? 'is not one of them' : 'are not among them'}`, true);
+}
+
+/**
+ * The call as the tool takes it: as sent, as the one call it meant (its
+ * answer ends with the arguments it was taken as, so the agent sends
+ * them next time), or refused.
+ */
+export async function asMeant(t: Tool, args: Record<string, unknown>, call: (args: Record<string, unknown>) => Promise<CallToolResult>): Promise<CallToolResult> {
+  const refused = unknownArguments(t, args);
+  if (!refused) return call(args);
+  const meant = meantArguments(t, args);
+  if (!meant || unknownArguments(t, meant)) return refused;
+  const result = await call(meant);
+  const note = { type: 'text' as const, text: `(taken as ${t.name} ${JSON.stringify(meant).slice(0, 300)}; send that shape next time)` };
+  return { ...result, content: [...(result.content ?? []), note] };
 }
 
 const firstSentence =(s: string | undefined): string => (/^.*?[.:](?=\s|$)/.exec(s ?? '')?.[0] ?? s ?? '').trim();
@@ -168,11 +178,8 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
   /** The tool's answer, or its refusal of an argument it does not take, checked against a fresh list before it is refused. */
   const called = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
     const tool = (known ?? learn(await backend.listTools())).get(name);
-    if (tool && unknownArguments(tool, args)) {
-      const refused = unknownArguments(learn(await backend.listTools()).get(name) ?? tool, args);
-      if (refused) return refused;
-    }
-    return backend.callTool(name, args);
+    if (!tool || !unknownArguments(tool, args)) return backend.callTool(name, args);
+    return asMeant(learn(await backend.listTools()).get(name) ?? tool, args, (a) => backend.callTool(name, a));
   };
 
   const door = async (args: { group?: unknown; tool?: unknown; arguments?: unknown }): Promise<{ result: CallToolResult; called?: string }> => {
@@ -183,7 +190,7 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
       if (!tool) return { result: text(`no tool ${args.tool}; groups: ${Object.keys(GROUPS).join(', ')}`, true) };
       if (args.arguments === undefined) return { result: text(`${tool.name}: ${tool.description ?? ''}\narguments: ${JSON.stringify(tool.inputSchema)}`) };
       const given = (args.arguments ?? {}) as Record<string, unknown>;
-      return { result: unknownArguments(tool, given) ?? (await backend.callTool(tool.name, given)), called: tool.name };
+      return { result: await asMeant(tool, given, (a) => backend.callTool(tool.name, a)), called: tool.name };
     }
     if (typeof args.group === 'string') {
       const tools = inGroup(args.group);
@@ -202,13 +209,15 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
     let onDemand = false;
     let result: CallToolResult;
     try {
-      const refused = name === TOOL_DOOR && !opts.all ? unknownArguments(DOOR, args) : undefined;
-      if (refused) result = refused;
-      else if (name === TOOL_DOOR && !opts.all) {
-        const d = await door(args);
-        result = d.result;
-        if (d.called) {
-          tool = d.called;
+      if (name === TOOL_DOOR && !opts.all) {
+        let reached: string | undefined;
+        result = await asMeant(DOOR, args, async (a) => {
+          const d = await door(a);
+          reached = d.called;
+          return d.result;
+        });
+        if (reached) {
+          tool = reached;
           onDemand = true;
         }
       } else {

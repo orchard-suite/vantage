@@ -62,7 +62,7 @@ export interface Range {
 
 /** `L12`, `L12-40`: a range of lines an address names after `#`. */
 export function lineRange(part: string, total: number): Range | undefined {
-  const m = /^L(\d+)(?:-(\d+))?$/i.exec(part);
+  const m = /^L(\d+)(?:-L?(\d+))?$/i.exec(part);
   if (!m) return undefined;
   const from = Math.max(1, Number(m[1]));
   const to = Math.min(total, m[2] ? Number(m[2]) : from);
