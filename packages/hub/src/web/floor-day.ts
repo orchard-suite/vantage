@@ -15,8 +15,8 @@ import { agentName, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { tookText } from '../tracking/took.ts';
 import { itemHref } from './item-href.ts';
 
-/** How a lane stands: working in a turn, waiting on its person, stopped before it finished, or finished. */
-export type LaneState = 'working' | 'waits' | 'stopped' | 'finished';
+/** How a lane stands: working on an item, waiting on its person, open with no item in hand, stopped before it finished, or finished. */
+export type LaneState = 'working' | 'waits' | 'idle' | 'stopped' | 'finished';
 
 /** The act that starts a stopped run's work again: resume the run a person stopped, or hand its item back to the person's agents. */
 export interface Restart {
@@ -75,7 +75,7 @@ const HOUR = 3_600_000;
 export const WORK_HOURS = { from: 8, to: 17 } as const;
 /** The most lanes the day draws; the rest are on the agents' pages. */
 export const DAY_ROWS = 60;
-const ORDER: Record<LaneState, number> = { waits: 0, working: 1, stopped: 2, finished: 3 };
+const ORDER: Record<LaneState, number> = { waits: 0, working: 1, idle: 2, stopped: 3, finished: 4 };
 const hourWords = (h: number): string => `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`;
 
 /** How a stopped run starts again: a run a person stopped resumes while it beats; else its item goes back to its person's agents, and the next run takes it up where this one stopped. */
@@ -85,16 +85,16 @@ export function restartOf(r: FloorRun): Restart | null {
   return { method: 'PUT', url: '/api/v1/items', body: { item: r.item.key, delegate: true }, title: 'The next agent run takes it up where this one stopped' };
 }
 
-/** How a lane stands. */
-export const laneState = (r: FloorRun): LaneState => (r.state === 'working' ? (r.asks || r.waits ? 'waits' : 'working') : r.state);
+/** How a lane stands. A session open that holds no item is idle: it is at work on nothing, so it never counts as working. */
+export const laneState = (r: FloorRun): LaneState => (r.state === 'working' ? (r.asks || r.waits ? 'waits' : r.claimed ? 'working' : 'idle') : r.state);
 
 /** A run belongs on today's line: it works now, or it was heard today. */
 export const ranToday = (r: FloorRun, today: Date): boolean => r.state === 'working' || Date.parse(r.heard) >= today.getTime();
 
 function statusOf(r: FloorRun, state: LaneState, reader: string, now: number): string {
   if (state === 'waits') return `${runStatus(r, reader).text} since ${shortWhen(r.waits ?? r.heard)}`;
-  // A session open that holds no item is not at work on anything: it says so.
-  if (state === 'working') return r.claimed ? `working ${tookText(Math.max(0, now - Date.parse(r.started)))}` : `open ${tookText(Math.max(0, now - Date.parse(r.started)))}, holds no item`;
+  if (state === 'working') return `working ${tookText(Math.max(0, now - Date.parse(r.started)))}`;
+  if (state === 'idle') return `open ${tookText(Math.max(0, now - Date.parse(r.started)))}, holds no item`;
   if (state === 'stopped') return `${runStatus(r, reader).text} ${shortWhen(r.stop?.at ?? r.heard)}`;
   return `finished ${shortWhen(r.heard)}`;
 }

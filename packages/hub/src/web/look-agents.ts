@@ -5,7 +5,7 @@ export const AGENTS_CSS = `
 .fl-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px 20px 12px;border-bottom:1px solid var(--line)}
 .fl-line{flex:0 1 auto;min-width:0;margin:0;font:590 var(--fs-2xl)/1.2 var(--font);letter-spacing:var(--tight);color:var(--ink);white-space:nowrap}
 .fl-n{font-weight:inherit}
-.fl-n.working{color:var(--health-ok)}.fl-n.waits{color:var(--health-risk)}.fl-n.stopped{color:var(--health-off)}
+.fl-n.idle{color:var(--muted)}.fl-n.working{color:var(--health-ok)}.fl-n.waits{color:var(--health-risk)}.fl-n.stopped{color:var(--health-off)}
 .fl-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
 .fl-cnt{font:400 var(--fs-xs)/1 var(--mono);color:var(--muted)}
 .fl-cnt.stopped{color:var(--bad-ink)}
@@ -58,7 +58,7 @@ export const AGENTS_CSS = `
 .dy-st{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--fs-xs);color:var(--muted)}
 .dy-st.working{color:var(--health-ok)}.dy-st.waits{color:var(--health-risk)}.dy-st.stopped{color:var(--health-off)}
 .dy-dot{width:8px;height:8px;flex:none;border-radius:var(--r-pill);background:var(--faint)}
-.dy-dot.working{background:var(--health-ok)}.dy-dot.waits{background:var(--health-risk)}.dy-dot.stopped{background:var(--health-off)}
+.dy-dot.idle{background:none;box-shadow:inset 0 0 0 1.5px var(--muted)}.dy-dot.working{background:var(--health-ok)}.dy-dot.waits{background:var(--health-risk)}.dy-dot.stopped{background:var(--health-off)}
 .dy-tr{position:relative;min-height:44px}
 .dy-life{position:absolute;top:50%;height:2px;margin-top:-1px;min-width:2px;border-radius:var(--r-2xs);background:var(--line2)}
 .dy-bar{position:absolute;top:50%;height:14px;margin-top:-7px;min-width:4px;border-radius:var(--r-2xs);background:var(--faint)}

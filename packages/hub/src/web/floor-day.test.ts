@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { FloorRun } from '../floor/read.ts';
 import { dayLine } from './floor-day.ts';
+import { floorHead } from './floor-page.ts';
 
 const today = new Date(Date.now() - 6 * 3_600_000);
 const at = (min: number): string => new Date(Date.now() - min * 60_000).toISOString();
@@ -46,8 +47,13 @@ describe('the day', () => {
     expect(lane.spans.map((s) => s.open)).toEqual([false, true]);
   });
 
-  test('a session open that holds no item says so', () => {
+  test('a session open that holds no item is idle, and says so', () => {
     const lane = day({ ...run, claimed: false }, []);
-    expect([lane.state, lane.status]).toEqual(['working', 'open 2 h, holds no item']);
+    expect([lane.state, lane.status]).toEqual(['idle', 'open 2 h, holds no item']);
+  });
+
+  test('the headline counts an idle session apart from the runs at work', () => {
+    const head = floorHead([run, { ...run, id: 'run-b', claimed: false }], today, 'u1');
+    expect(head.map((p) => p.text).join('')).toBe('1 working, 1 idle, and 2 ran today.');
   });
 });

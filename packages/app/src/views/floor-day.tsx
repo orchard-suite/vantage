@@ -25,7 +25,7 @@ const NARROW = 700;
 const ROOM = 220;
 const ROOM_NARROW = 160;
 
-const STATE_WORDS: Record<LaneState, string> = { working: 'working', waits: 'waits', stopped: 'stopped', finished: 'done' };
+const STATE_WORDS: Record<LaneState, string> = { working: 'working', waits: 'waits', idle: 'idle', stopped: 'stopped', finished: 'done' };
 
 /** Starts a stopped run's work again, then the page reads again. */
 export function RestartButton({ r, small = true }: { readonly r: Restart; readonly small?: boolean }) {

@@ -117,7 +117,7 @@ export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'gro
 /** Whom a waiting run waits on: its question's owner, else the person it acts for. */
 const waitsOn = (r: FloorRun): string | null => (r.asks ? r.asks.owner : r.person.id);
 
-/** The page's sentence: how many runs work now, wait on the reader or on someone else, and stopped, and how many ran today, each in its state's color. */
+/** The page's sentence: how many runs work now, wait on the reader or on someone else, sit open with no item, and stopped, and how many ran today, each in its state's color. */
 export function floorHead(runs: readonly FloorRun[], today: Date, reader: string): HeadPart[] {
   const on = runs.filter((r) => ranToday(r, today));
   const of = (s: LaneState): FloorRun[] => on.filter((r) => laneState(r) === s);
@@ -127,6 +127,7 @@ export function floorHead(runs: readonly FloorRun[], today: Date, reader: string
     ...(of('working').length ? [{ text: `${of('working').length} working`, tone: 'working' as const }] : []),
     ...(you ? [{ text: `${you} ${you === 1 ? 'waits' : 'wait'} on you`, tone: 'waits' as const }] : []),
     ...(others ? [{ text: `${others} ${others === 1 ? 'waits' : 'wait'} on someone else`, tone: 'waits' as const }] : []),
+    ...(of('idle').length ? [{ text: `${of('idle').length} idle`, tone: 'idle' as const }] : []),
     ...(of('stopped').length ? [{ text: `${of('stopped').length} stopped`, tone: 'stopped' as const }] : []),
   ];
   if (!counts.length) return [{ text: on.length ? `No agent is at work. ${on.length} ran today.` : 'No agent ran today.' }];

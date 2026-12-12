@@ -3808,9 +3808,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   scrolling to either midnight. Each run of today is a lane: a thin line
   while its session was open, and a bar for each item it held, from its
   claim to its release, so work reads apart from a session that only sat
-  open. A lane says how the run stands: working, waits (its turn is its
-  person's, or it asked a question), stopped before it finished (flagged),
-  or done, the ones that need someone first. Its acts sit at the end of
+  open. A lane says how the run stands: working (it holds an item), waits
+  (its turn is its person's, or it asked a question), idle (its session is
+  open but holds no item, so it never counts as working), stopped before
+  it finished (flagged), or done, the ones that need someone first. Its acts sit at the end of
   its bar: Steer, Stop, and its page while it holds an item; Resume once a
   person stopped it; Restart (resume a run a person stopped, else hand its
   item back to its person's agents, so the next run takes it up where it

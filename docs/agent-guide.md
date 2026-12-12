@@ -4266,7 +4266,7 @@ runs.
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
   and a person sees them on Agents (`/floor`): today as one timeline, a
   lane per run with a bar for each item it held and its state (working,
-  waits, stopped, done), with Steer, Stop, Resume, and Restart on the
+  waits, idle when open with no item, stopped, done), with Steer, Stop, Resume, and Restart on the
   lane; runs that stopped on an earlier day in a side panel; each run's
   page at `/runs/<run>` and each agent's at `/agents/<agent>`.
 
