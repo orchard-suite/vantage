@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.8.2](https://github.com/orchard-suite/vantage/compare/v6.8.1...v6.8.2) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** open a recurring sitting's transcript ([6dae500](https://github.com/orchard-suite/vantage/commit/6dae500a7fd36ea57a808fb63243c6aef7cca251))
+
 ## [6.8.1](https://github.com/orchard-suite/vantage/compare/v6.8.0...v6.8.1) (2026-12-12)
 
 ### Bug Fixes
