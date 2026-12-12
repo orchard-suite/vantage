@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.10.0](https://github.com/orchard-suite/vantage/compare/v6.9.0...v6.10.0) (2026-12-12)
+
+### Features
+
+* **vantage:** a failed wait goes to agents first ([a09b206](https://github.com/orchard-suite/vantage/commit/a09b206aa51beac5d357a6130580020a355ced2a))
+
 ## [6.9.0](https://github.com/orchard-suite/vantage/compare/v6.8.2...v6.9.0) (2026-12-12)
 
 ### Features
