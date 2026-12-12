@@ -24,7 +24,7 @@ const SPROUT_SHARED = ['packages/hub/src/sprout/evals/', 'scripts/sprout-eval.ts
 /** The plugin's manifest: its version belongs to the release, so a version alone is no change. */
 export const MANIFEST = '.claude-plugin/plugin.json';
 /** The scripts the plugin's hooks run in an agent's session, as `hooks/hooks.json` names them. */
-export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/landed-check.sh', 'scripts/left-check.sh', 'scripts/onboard-check.sh', 'scripts/standard-check.sh'] as const;
+export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/landed-check.sh', 'scripts/left-check.sh', 'scripts/onboard-check.sh', 'scripts/standard-check.sh', 'scripts/turn.sh'] as const;
 /**
  * What the evals judge: the plugin an agent loads (its skills, hooks, the
  * scripts its hooks run, its manifest and server config), the cases and
