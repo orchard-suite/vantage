@@ -1088,16 +1088,23 @@ export interface IndexTarget {
 - Home is Today (`/`, VAN-5044): a short written brief of the person's
   day. The date, then one sentence whose numbers are links (what waits on
   them opens the Inbox; what shipped today and the goals behind pace open
-  their sections). Then, in sections: the asks that free the most (five,
-  with the rest in the Inbox), each with the acts that need nothing
-  pressed in place and a question answered in its own form; their day so
-  far (VAN-5052), told in chapters: each conversation or run of them back
-  to back with a card per meeting or Teams call and its transcript, and
-  one sentence for the mail and the items closed between them, whose
-  counts open their rows in place, a burst folded into one count, read
+  their sections). Then, in sections: their day so far first (VAN-5052,
+  VAN-5056), as a ribbon short enough to sit above the asks: the day
+  midnight to midnight, scrolling sideways and opening on now, the hours
+  outside work hatched, with a Talk lane of a bar for each meeting or
+  Teams call at its true length, a Mail lane of what came in and what was
+  sent each quarter hour, and a Work lane of the items closed each half
+  hour, each kind in its own color; a mark names itself on hover and
+  opens a card under the strip (a meeting's people, its transcript to
+  read or download as a file, and Teams); the meeting that just ended
+  sits above the strip with its transcript; and the full day opens in a
+  view that fills the window, the day as one line of nodes over its
+  chapters as cards, whose counts open their rows in place. It is read
   live as the person through their tools at the gate and kept nowhere
   (VAN-3157), and read again each minute so a transcript shows soon after
-  Teams posts it; a bar of
+  Teams posts it. Then the asks that free the most (five,
+  with the rest in the Inbox), each with the acts that need nothing
+  pressed in place and a question answered in its own form; a bar of
   questions for Sprout built from the page's numbers; each program the
   person stewards, as a sentence with its health and a bar of its work by
   class; the year's goals, each a bar with a tick at its own period's

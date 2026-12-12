@@ -1,9 +1,9 @@
 /**
  * Today's sections (VAN-5044 point 1), in the order a person reads them by
- * default. Each person orders them and hides any (`today.sections`); a
+ * default: Your day first, as a strip above the asks (VAN-5056). Each person orders them and hides any (`today.sections`); a
  * section a later release adds shows at its default place.
  */
-export const TODAY_SECTIONS = ['asks', 'day', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'] as const;
+export const TODAY_SECTIONS = ['day', 'asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'] as const;
 export type TodaySection = (typeof TODAY_SECTIONS)[number];
 
 /** Each section's name, as Arrange this page lists it. */

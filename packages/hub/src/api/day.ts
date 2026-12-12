@@ -11,7 +11,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { dayModel } from '../day/model.ts';
-import { readTranscript } from '../day/transcript.ts';
+import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
 
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -28,6 +28,19 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const ref = c.req.query('ref');
     if (!ref) throw badRequest('ref names the transcript, as the day hands it out');
     return c.json(await readTranscript(ctx, principal(c), ref));
+  });
+
+  reg.add({ method: 'get', path: '/day/transcript/download', summary: "One meeting's transcript as a text file to keep (VAN-5056 point 4): read live as the caller, like the reader's, and kept nowhere by the hub. name is the meeting's title, for the file's name and its first line", tag: 'day', query: ['ref', 'name'], auth: 'user', responses: { '200': 'text/plain, as an attachment', '403': 'not signed in for your tools, or viewing as someone', '404': 'gone from Teams', '409': 'no tools of yours read meetings' } });
+  app.get('/day/transcript/download', async (c) => {
+    const ref = c.req.query('ref');
+    if (!ref) throw badRequest('ref names the transcript, as the day hands it out');
+    const title = c.req.query('name')?.trim() || 'Meeting';
+    const file = transcriptName(title);
+    return c.body(transcriptFile(await readTranscript(ctx, principal(c), ref), title), 200, {
+      'content-type': 'text/plain; charset=utf-8',
+      'content-disposition': `attachment; filename="${file.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, "'")}"; filename*=UTF-8''${encodeURIComponent(file)}`,
+      'cache-control': 'no-store',
+    });
   });
 
   return app;

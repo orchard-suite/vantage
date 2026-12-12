@@ -1,4 +1,4 @@
-/** Today's "Your day" (VAN-5052): the hub's own rows first, then the whole day told in chapters, a burst as one count, and a transcript read in place. */
+/** Today's "Your day" (VAN-5056): the hub's own rows first, then the whole day on the ribbon, the meeting just ended with its transcript, a mark's card, and the full day. */
 import { withDom } from '../testing/dom.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -35,6 +35,7 @@ beforeEach(() => {
     const url = String(input);
     asked.push(url);
     const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    if (url.includes('/api/v1/day/transcript/download')) return Promise.resolve(new Response('Beacon roadmap walk\n', { status: 200, headers: { 'content-type': 'text/plain', 'content-disposition': `attachment; filename="Beacon roadmap walk transcript.txt"; filename*=UTF-8''Beacon%20roadmap%20walk%20transcript.txt` } }));
     if (url.includes('/api/v1/day/transcript')) return Promise.resolve(json({ lines: [{ at: '00:00:01', who: 'Sam Sample', text: 'Let us start with Beacon.' }], cut: false }));
     if (url.includes('sources=own')) return Promise.resolve(json(model(OWN, true)));
     // The whole day waits on the person's tools until the test lets it answer.
@@ -57,38 +58,72 @@ function draw() {
   ).container;
 }
 
+const bars = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.dd-bar')].map((b) => b.getAttribute('aria-label'));
+
 describe('Your day', () => {
-  test("draws the hub's own rows at once, then the whole day in chapters", async () => {
+  test("draws the hub's own rows at once, then the whole day on the ribbon with the meeting just ended above it", async () => {
     const c = draw();
     await settle();
-    expect(c.querySelector('.td-p')?.textContent).toContain('closed SW-1');
+    expect(c.querySelector('.dd-pill')?.getAttribute('aria-label')).toBe('SW-1 Show the sale price');
     expect(c.querySelector('.td-note')?.textContent).toContain('Reading your mail');
     await act(async () => whole?.());
     await settle();
-    const labels = [...c.querySelectorAll('.td-when b')].map((b) => b.textContent);
-    expect(labels).toEqual(['Meeting', 'Back to back', 'Mail and work', 'Meeting']);
-    expect(c.textContent).toContain('Two conversations back to back');
-    // Twenty-two mails in under an hour are one count, never twenty-two rows.
-    expect(c.textContent).toContain('22 mails came in inside the hour, most from Fay');
-    expect([...c.querySelectorAll('.td-tx')].map((t) => t.textContent)).toEqual(['Transcript', 'Not recorded', 'Transcript', 'Transcript not posted yet']);
-    expect(c.querySelector('.td-just')?.closest('.td-m')?.textContent).toContain('Ember launch check-in');
-    expect(c.querySelector('.td-now')?.textContent).toContain('Now,');
+    expect(bars(c)).toHaveLength(4);
+    expect(bars(c)[0]).toContain('Beacon roadmap walk');
+    expect(bars(c)[0]).toContain('transcript ready');
+    // Twenty-two mails in under an hour sit in a few bins on the mail lane, never twenty-two marks.
+    const bins = [...c.querySelectorAll('.dd-bin.up')];
+    expect(bins.length).toBeLessThan(5);
+    expect(bins.reduce((n, b) => n + Number(b.querySelector('em')?.textContent ?? 1), 0)).toBe(22);
+    const just = c.querySelector('.dd-just')!;
+    expect(just.textContent).toContain('Ember launch check-in');
+    expect(just.textContent).toContain('Transcript not posted yet');
+    expect(c.querySelector('.dd-now')).not.toBeNull();
+    expect(c.querySelector('.td-sh')?.textContent).toContain('4 conversations, 22\u00a0in, 1\u00a0closed');
   });
 
-  test('a count opens its rows in place, and a transcript opens in the reader', async () => {
+  test('a meeting opens its card with who was there and its transcript to read or download', async () => {
+    const realUrl = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    URL.createObjectURL = () => 'blob:transcript';
+    URL.revokeObjectURL = () => undefined;
     const c = draw();
     await settle();
     await act(async () => whole?.());
     await settle();
-    const count = [...c.querySelectorAll<HTMLElement>('.td-op')].find((o) => o.textContent === '22 mails came in')!;
-    expect(count.getAttribute('aria-expanded')).toBe('false');
+    const beacon = [...c.querySelectorAll<HTMLElement>('.dd-bar')].find((b) => b.getAttribute('aria-label')?.startsWith('Beacon'))!;
+    fireEvent.click(beacon);
+    expect(beacon.getAttribute('aria-expanded')).toBe('true');
+    const card = c.querySelector('.dd-card')!;
+    expect(card.querySelector('.dd-ct')?.textContent).toBe('Beacon roadmap walk');
+    expect(card.querySelector('.dd-ppl')?.textContent).toContain('Sam Sample, Bob, Cy');
+    fireEvent.click([...card.querySelectorAll('button')].find((b) => b.textContent === 'Download')!);
+    await settle();
+    expect(asked.some((u) => u.includes('/api/v1/day/transcript/download?ref=om-a%2Ft1&name=Beacon+roadmap+walk'))).toBe(true);
+    fireEvent.click([...card.querySelectorAll('button')].find((b) => b.textContent === 'Read transcript')!);
+    await settle();
+    expect(c.querySelector('.td-lines')?.textContent).toContain('Let us start with Beacon.');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(c.querySelector('.dd-card')).toBeNull();
+    URL.createObjectURL = realUrl.create;
+    URL.revokeObjectURL = realUrl.revoke;
+  });
+
+  test('the full day tells the chapters, and a row says who, and opens its items in place', async () => {
+    const c = draw();
+    await settle();
+    await act(async () => whole?.());
+    await settle();
+    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent === 'Full day')!);
+    await settle();
+    const full = c.querySelector('.dd-full')!;
+    expect([...full.querySelectorAll('.dd-chap .dd-ct')].map((t) => t.textContent)).toEqual(['Beacon roadmap walk', 'Two back to back, 50 min', '22 came in and one closed', 'Ember launch check-in', 'Between things']);
+    expect(full.querySelectorAll('.dd-node.talk')).toHaveLength(4);
+    const count = [...full.querySelectorAll<HTMLElement>('.dd-op')].find((o) => o.textContent === 'From Fay and Gus')!;
+    expect(count.nextElementSibling?.classList.contains('dd-fm')).toBe(false);
     fireEvent.click(count);
     expect(count.getAttribute('aria-expanded')).toBe('true');
-    expect(document.getElementById(count.getAttribute('aria-controls')!)?.classList.contains('open')).toBe(true);
     expect(document.getElementById(count.getAttribute('aria-controls')!)?.querySelectorAll('li')).toHaveLength(22);
-    fireEvent.click(c.querySelector('.td-tx.ready')!);
-    await settle();
-    expect(asked.some((u) => u.includes('/api/v1/day/transcript?ref=om-a%2Ft1'))).toBe(true);
-    expect(c.querySelector('.td-lines')?.textContent).toContain('Let us start with Beacon.');
+    fireEvent.click(full.querySelector('[aria-label="Close the full day"]')!);
+    expect(c.querySelector('.dd-fd')).toBeNull();
   });
 });

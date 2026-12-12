@@ -70,7 +70,7 @@ export const DESK_CSS = `
 .dq-g .gd{stroke-dasharray:2.4 2}
 .dq-g .gf{fill:currentColor}
 .dq-g .gk{fill:var(--panel)}
-.t-amber{color:var(--warn-ink)}.t-red{color:var(--path-red)}.t-vio{color:var(--accent-ink)}.t-blue{color:var(--path-blue)}.t-green{color:var(--path-emerald)}.t-slate{color:var(--path-slate)}
+.t-amber{color:var(--warn-ink)}.t-red{color:var(--bad-ink)}.t-vio{color:var(--accent-ink)}.t-blue{color:var(--path-blue)}.t-green{color:var(--path-emerald)}.t-slate{color:var(--path-slate)}
 .dq-open{color:var(--ink);text-decoration:none;font:var(--w-medium) var(--fs-m)/1.35 var(--font);letter-spacing:-.006em;overflow-wrap:anywhere;text-wrap:pretty}
 .dq-open::after{content:"";position:absolute;inset:0}
 .dq-open:focus-visible{outline:none}.dq-row:has(.dq-open:focus-visible){box-shadow:inset 0 0 0 2px var(--accent)}

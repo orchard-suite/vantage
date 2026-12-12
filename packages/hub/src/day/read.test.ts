@@ -27,6 +27,7 @@ async function world(grant = true, tools: readonly object[] = TOOLS) {
   const graph: Record<string, [string, unknown]> = {
     '/v1.0/me/mailFolders/inbox/messages': ['mail.read', { value: [{ id: 'm1', subject: SUBJECT, from: { emailAddress: { name: 'Ada' } }, receivedDateTime: at }] }],
     '/v1.0/me/mailFolders/sentitems/messages': ['mail.read', { value: [] }],
+    '/v1.0/me/onlineMeetings/om-a/transcripts/t1/content': ['mail.calendar', 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n<v Sam Sample>Let us start with Beacon.</v>\n\n00:00:05.000 --> 00:00:07.000\n<v Ada>The launch is Friday.</v>\n'],
     '/v1.0/me/calendarView': ['mail.calendar', { value: [{ id: 'e1', subject: 'Comet standup', start: { dateTime: at.slice(0, 19) }, end: { dateTime: at.slice(0, 19) } }] }],
   };
   s.net.also = (c) => {
@@ -108,6 +109,18 @@ describe("a person's day", () => {
     const day = await readDay(t.ctx, ada.principal);
     expect(day.gaps).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
     expect(called).toEqual([]);
+    await t.ctx.db.close();
+  });
+
+  test('a transcript downloads as a text file named for its meeting, read live and kept nowhere', async () => {
+    const { t, ada, ended } = await world();
+    const r = await t.app.request('/api/v1/day/transcript/download?ref=om-a%2Ft1&name=Beacon%3A%20roadmap%20walk', { headers: ada.headers });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toContain('text/plain');
+    expect(r.headers.get('content-disposition')).toBe(`attachment; filename="Beacon roadmap walk transcript.txt"; filename*=UTF-8''Beacon%20roadmap%20walk%20transcript.txt`);
+    expect(await r.text()).toBe('Beacon: roadmap walk\n\n00:00:01  Sam Sample\nLet us start with Beacon.\n\n00:00:05  Ada\nThe launch is Friday.\n');
+    expect(ended).toHaveLength(1);
+    expect((await t.app.request('/api/v1/day/transcript/download', { headers: ada.headers })).status).toBe(400);
     await t.ctx.db.close();
   });
 });

@@ -1,0 +1,258 @@
+/**
+ * What Your day's ribbon and full day share (VAN-5056): each kind's word,
+ * icon, and color, clocks in the hub's zone, a conversation's state and its
+ * transcript's acts, the rows a mark opens, and the transcript reader.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { Activity } from '../../../hub/src/day/activity.ts';
+import type { Transcript } from '../../../hub/src/day/transcript.ts';
+import { get } from '../lib/api.ts';
+import { hubFetch } from '../lib/door.ts';
+import { Icon, type IconName } from '../kit/icon.tsx';
+import { KeyChip, PersonFace } from '../kit/marks.tsx';
+
+export type Kind = Activity['kind'];
+
+/** Each kind: its word, the word for many, and its icon. Its color is `dk-<kind>` (look-day.ts). */
+export const KIND: Readonly<Record<Kind, { readonly word: string; readonly many: string; readonly icon: IconName }>> = {
+  meeting: { word: 'Teams meeting', many: 'meetings', icon: 'video' },
+  call: { word: 'Teams call', many: 'calls', icon: 'phone' },
+  'mail-in': { word: 'Mail in', many: 'came in', icon: 'inbox' },
+  'mail-out': { word: 'Sent', many: 'sent', icon: 'send' },
+  closed: { word: 'Closed', many: 'closed', icon: 'check' },
+};
+
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** A clock in the hub's zone: 9:05, with AM or PM when `ampm`. */
+export function clockOf(zone: string, ampm = false): (at: string) => string {
+  const f = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zone });
+  return (at) => (ampm ? f.format(new Date(at)).replace(/\s/g, ' ') : f.format(new Date(at)).replace(/\s?[AP]M$/, ''));
+}
+
+/** A stretch of time in the hub's zone, its half of the day said once at the end, or at both ends when it crosses noon: 9:00 to 9:30 AM, 11:30 AM to 12:10 PM. */
+export function spanOf(zone: string): (from: string, to: string) => string {
+  const f = clockOf(zone, true);
+  return (from, to) => {
+    const [a, b] = [f(from), f(to)];
+    if (a === b) return a;
+    return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} to ${b}` : `${a} to ${b}`;
+  };
+}
+
+/** A count of minutes as a length: 45 min, 1 h, 2 h 5 m. */
+export function minutesWord(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} m` : ''}`;
+}
+
+/** The length between two instants: 45 min, 1 h, 2 h 5 m. */
+export const lengthOf = (from: string, to: string): string => minutesWord((Date.parse(to) - Date.parse(from)) / 60_000);
+
+/** Who was there, as words: 5 people, or with the one other person. */
+export function peopleOf(a: Activity): string {
+  const n = a.people ?? a.who.length;
+  return n > 2 ? `${n} people` : a.who[0] ? `with ${a.who[0]}` : '';
+}
+
+/** A conversation's name: a meeting's title, or who a call was with. */
+export const talkName = (a: Activity): string => (a.kind === 'call' ? `Call ${a.dir === 'out' ? 'to' : 'from'} ${a.title}` : a.title);
+
+/** One line that says what a mark is, for its tooltip and its label. */
+export function sayOne(a: Activity): string {
+  if (a.kind === 'mail-in') return `${a.who[0] ?? 'Someone'}: ${a.title}`;
+  if (a.kind === 'mail-out') return `To ${a.who.join(', ') || 'nobody named'}: ${a.title}`;
+  if (a.kind === 'closed') return `${a.key ? `${a.key} ` : ''}${a.title}`;
+  return talkName(a);
+}
+
+/** Fetches a transcript as its file and hands it to the browser to keep. */
+export async function downloadTranscript(a: Activity): Promise<void> {
+  const r = await hubFetch(`/api/v1/day/transcript/download?${new URLSearchParams({ ref: a.transcriptRef ?? '', name: a.title })}`);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}) as { error?: string })).error ?? 'The transcript did not download.');
+  const name = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1];
+  const url = URL.createObjectURL(await r.blob());
+  const link = Object.assign(document.createElement('a'), { href: url, download: name ? decodeURIComponent(name) : 'transcript.txt' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Where a conversation stands against now: on now, still to come, or ended. */
+export function whenOf(a: Activity, now: string | undefined): 'on' | 'later' | 'done' {
+  if (!now) return 'done';
+  if (Date.parse(a.at) > Date.parse(now)) return 'later';
+  return Date.parse(a.end ?? a.at) > Date.parse(now) ? 'on' : 'done';
+}
+
+/** A conversation's state as chips: just ended, on now, to come, and its transcript's. */
+export function TalkState({ a, just, now }: { readonly a: Activity; readonly just: boolean; readonly now: string | undefined }) {
+  const when = whenOf(a, now);
+  return (
+    <>
+      {just ? <span className="dd-chip just">Just ended</span> : null}
+      {when === 'on' ? <span className="dd-chip just">On now</span> : null}
+      {when === 'later' ? <span className="dd-chip">To come</span> : null}
+      {when === 'done' && a.transcript === 'waiting' ? (
+        <span className="dd-chip" title="Today checks each minute">
+          Transcript not posted yet
+        </span>
+      ) : null}
+      {when === 'done' && a.transcript === 'none' ? <span className="dd-chip quiet">Not recorded</span> : null}
+    </>
+  );
+}
+
+/** Downloads a transcript as a file, and says why when it cannot. */
+export function DownloadButton({ a, small = false }: { readonly a: Activity; readonly small?: boolean }) {
+  const [said, setSaid] = useState('');
+  const [busy, setBusy] = useState(false);
+  const take = (): void => {
+    setBusy(true);
+    setSaid('');
+    downloadTranscript(a)
+      .catch((e: Error) => setSaid(e.message))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <button type="button" className={`btn${small ? ' sm' : ''}`} disabled={busy} onClick={take}>
+        <Icon name="download" size={13} />
+        Download
+      </button>
+      {said ? (
+        <span className="dd-said" role="status">
+          {said}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The meeting in Teams. */
+export function TeamsLink({ a, small = false }: { readonly a: Activity; readonly small?: boolean }) {
+  if (!a.href) return null;
+  return (
+    <a className={`btn${small ? ' sm' : ''}`} href={a.href} target="_blank" rel="noreferrer">
+      <Icon name="open" size={13} />
+      Open in Teams
+    </a>
+  );
+}
+
+/** A ready transcript's acts, and the meeting in Teams. */
+export function TalkActs({ a, read, small = false }: { readonly a: Activity; readonly read: (a: Activity) => void; readonly small?: boolean }) {
+  const ready = a.transcript === 'ready' && !!a.transcriptRef;
+  if (!ready && !a.href) return null;
+  return (
+    <span className="dd-acts">
+      {ready ? (
+        <>
+          <button type="button" className={`btn primary${small ? ' sm' : ''}`} onClick={() => read(a)}>
+            <Icon name="quote" size={13} />
+            Read transcript
+          </button>
+          <DownloadButton a={a} small={small} />
+        </>
+      ) : null}
+      <TeamsLink a={a} small={small} />
+    </span>
+  );
+}
+
+/** Who was there: up to five faces, then their names, and how many more. */
+export function People({ a }: { readonly a: Activity }) {
+  const n = a.people ?? a.who.length;
+  if (!a.who.length) return null;
+  const named = a.who.slice(0, 3).join(', ');
+  return (
+    <div className="dd-ppl">
+      <span className="dd-faces">
+        {a.who.slice(0, 5).map((w) => (
+          <PersonFace key={w} who={w} />
+        ))}
+      </span>
+      <span>
+        {named}
+        {n > 3 ? ` and ${n - Math.min(3, a.who.length)} more` : ''}
+      </span>
+    </div>
+  );
+}
+
+/** One row a mark or a count opens: its time, its kind, and where it lives. */
+export function ItemRow({ a, clock }: { readonly a: Activity; readonly clock: (at: string) => string }) {
+  const out = a.href && !a.href.startsWith('/');
+  const title = a.kind === 'closed' || a.kind === 'meeting' || a.kind === 'call' ? talkName(a) : a.title;
+  return (
+    <li className={`dd-row dk-${a.kind}`}>
+      <span className="dd-rt">{clock(a.at)}</span>
+      <Icon name={KIND[a.kind].icon} size={14} />
+      <span className="dd-rl">
+        {a.kind === 'closed' && a.key ? <KeyChip k={a.key} {...(a.href ? { href: a.href } : {})} /> : null}{' '}
+        {a.href ? (
+          <a href={a.href} {...(out ? { target: '_blank', rel: 'noreferrer' } : {})}>
+            {title}
+          </a>
+        ) : (
+          title
+        )}
+        {a.kind === 'mail-in' ? <small>From {a.who[0] ?? 'someone'}</small> : null}
+        {a.kind === 'mail-out' ? <small>To {a.who.join(', ') || 'nobody named'}</small> : null}
+        {a.kind === 'closed' && a.byAgent ? <small>By your agent</small> : null}
+      </span>
+    </li>
+  );
+}
+
+/** The transcript reader: who spoke and when, read live as the person, with Download and the meeting in Teams beside it. */
+export function Reader({ a, close }: { readonly a: Activity | undefined; readonly close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const q = useQuery({ queryKey: ['day-transcript', a?.transcriptRef], queryFn: ({ signal }) => get<Transcript>(`/api/v1/day/transcript?ref=${encodeURIComponent(a!.transcriptRef!)}`, signal), enabled: !!a?.transcriptRef, staleTime: 5 * 60_000, retry: false });
+  useEffect(() => {
+    const d = ref.current;
+    if (a && d && !d.open) d.showModal?.();
+    if (!a && d?.open) d.close();
+  }, [a]);
+  return (
+    <dialog className="td-reader" ref={ref} aria-label={a ? `Transcript of ${a.title}` : 'Transcript'} onClose={close} onClick={(e) => e.target === ref.current && close()}>
+      {a ? (
+        <div className="td-rd">
+          <header className="td-rh">
+            <div>
+              <p className="td-rk">Transcript</p>
+              <h3>{a.title}</h3>
+            </div>
+            <span className="dd-acts">
+              <DownloadButton a={a} small />
+              <TeamsLink a={a} small />
+            </span>
+            <button type="button" className="td-x" aria-label="Close" onClick={close}>
+              <Icon name="close" size={14} />
+            </button>
+          </header>
+          <div className="td-rb">
+            {q.isPending ? <p className="td-note">Reading the transcript…</p> : null}
+            {q.isError ? <p className="td-note">{(q.error as Error).message}</p> : null}
+            {q.data ? (
+              <ol className="td-lines">
+                {q.data.lines.map((l, i) => (
+                  <li key={i}>
+                    <span className="td-lt">{l.at}</span>
+                    <span>
+                      <b>{l.who || 'Someone'}</b>
+                      {l.text}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {q.data?.cut ? <p className="td-note">The transcript is longer than the hub passes on. Open it in Teams for the rest.</p> : null}
+          </div>
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
