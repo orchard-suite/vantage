@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.12.0](https://github.com/orchard-suite/vantage/compare/v6.11.0...v6.12.0) (2026-12-12)
+
+### Features
+
+* **vantage:** an order's wake says shipped, next, waits ([3dc1d7b](https://github.com/orchard-suite/vantage/commit/3dc1d7ba09588d8ad9b51b6017ad036e7c46326f))
+
 ## [6.11.0](https://github.com/orchard-suite/vantage/compare/v6.10.0...v6.11.0) (2026-12-12)
 
 ### Features
