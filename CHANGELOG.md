@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.14.2](https://github.com/orchard-suite/vantage/compare/v6.14.1...v6.14.2) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** hub image keeps the brief's skill ([b725a50](https://github.com/orchard-suite/vantage/commit/b725a502eab7ef6f0c3ce574b16a14727813c6e9))
+
 ## [6.14.1](https://github.com/orchard-suite/vantage/compare/v6.14.0...v6.14.1) (2026-12-12)
 
 ### Bug Fixes
