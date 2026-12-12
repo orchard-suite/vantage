@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.14.0](https://github.com/orchard-suite/vantage/compare/v6.13.0...v6.14.0) (2026-12-12)
+
+### Features
+
+* **vantage:** one chief of staff brief for hub and desk ([488b6fc](https://github.com/orchard-suite/vantage/commit/488b6fca15a3078a56c9bcefd48bd88842fded54))
+
 ## [6.13.0](https://github.com/orchard-suite/vantage/compare/v6.12.0...v6.13.0) (2026-12-12)
 
 ### Features
