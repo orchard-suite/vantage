@@ -33,6 +33,33 @@ describe('eval hub', () => {
     expect(standIns).toEqual([]);
   });
 
+  test('the judge can load every case: its case file is one YAML object, and each pattern a grader names is one the judge reads', () => {
+    const bad: string[] = [];
+    for (const name of cases) {
+      // A file of several documents reads as a list of them.
+      const one: unknown = Bun.YAML.parse(readFileSync(join(EVAL_DIR, name, 'case.yaml'), 'utf8'));
+      if (typeof one !== 'object' || one === null || Array.isArray(one)) bad.push(`${name}/case.yaml is not one YAML object`);
+      for (const f of files(join(EVAL_DIR, name)).filter((p) => p.startsWith('graders/'))) {
+        const head = /^---\n([\s\S]*?)\n---/.exec(readFileSync(join(EVAL_DIR, name, f), 'utf8'))?.[1];
+        const fields = head === undefined ? undefined : (Bun.YAML.parse(head) as Record<string, unknown> | null);
+        if (!fields || typeof fields['type'] !== 'string') {
+          bad.push(`${name}/${f} names no type`);
+          continue;
+        }
+        for (const field of ['input_match', 'pattern']) {
+          const pattern = fields[field];
+          if (pattern === undefined) continue;
+          try {
+            new RegExp(String(pattern));
+          } catch (err) {
+            bad.push(`${name}/${f} ${field}: ${(err as Error).message}`);
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   test("each case's scaffold asks for its own seed at the port the judge named in its run's copy of the tree, with no environment, and names its workspace", async () => {
     const asked: string[] = [];
     const hub = Bun.serve({ hostname: '127.0.0.1', port: freePort(), fetch: async (r) => (asked.push(`${new URL(r.url).pathname} ${await r.text()}`), Response.json({ url: 'http://127.0.0.1:1', token: 't' })) });
