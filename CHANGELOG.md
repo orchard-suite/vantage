@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.11.0](https://github.com/orchard-suite/vantage/compare/v6.10.0...v6.11.0) (2026-12-12)
+
+### Features
+
+* **vantage:** goals open on a picture of the tree ([76829c2](https://github.com/orchard-suite/vantage/commit/76829c2b26a331da6193927fb5745ba6891df366))
+* **vantage:** goals show a heat map by month ([1ef5c77](https://github.com/orchard-suite/vantage/commit/1ef5c77a9734dc28ab189d9aabb4d7db97a7b478))
+
 ## [6.10.0](https://github.com/orchard-suite/vantage/compare/v6.9.0...v6.10.0) (2026-12-12)
 
 ### Features
