@@ -148,10 +148,23 @@ export interface Deps {
   readonly now?: () => Date;
 }
 
+/** The longest title the hub takes for an item. */
+const TITLE_MAX = 80;
+
+/** The held item's title: as many of the cases that fell as fit in a title the hub takes, then how many more. */
+export function heldTitle(names: readonly string[]): string {
+  const head = 'Eval cases fell after a landing: ';
+  for (let n = Math.min(names.length, 3); n > 0; n--) {
+    const title = `${head}${names.slice(0, n).join(', ')}${names.length > n ? `, and ${names.length - n} more` : ''}`;
+    if (title.length <= TITLE_MAX) return title;
+  }
+  return `${names.length} eval ${names.length === 1 ? 'case' : 'cases'} fell after a landing`;
+}
+
 /** The work item a held version files: what fell, at which change, and what done looks like. */
 export function heldItem(commit: string, base: string | undefined, changed: readonly string[], failed: readonly Verdict[], reports: string): string {
   const names = failed.map((v) => v.name);
-  const title = `Eval cases fell after a landing: ${names.slice(0, 3).join(', ')}${names.length > 3 ? `, and ${names.length - 3} more` : ''}`;
+  const title = heldTitle(names);
   const listed = changed.slice(0, 20).map((p) => `- \`${p}\``);
   return [
     '---',

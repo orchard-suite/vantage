@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
 import type { Case } from './eval-pick.ts';
-import { changedInputs, changedInTree, heldItem, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
+import { changedInputs, changedInTree, heldItem, heldTitle, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
 
 let base: string;
 let work: string;
@@ -203,6 +203,9 @@ describe('an eval run after a landing', () => {
     const failed = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, score: undefined, runs: 0, bar: 0.5, ok: false }));
     const text = heldItem('1234567890abcdef', undefined, [], failed, '~/.cache/vantage/eval-run/reports/x');
     expect(text).toContain('title: "Eval cases fell after a landing: a, b, c, and 2 more"');
+    // A title the hub would refuse names fewer cases.
+    expect(heldTitle(['orchestrate-catches-up', 'orchestrate-catches-up-own-work'])).toBe('Eval cases fell after a landing: orchestrate-catches-up, and 1 more');
+    expect(heldTitle(['an-eval-case-whose-name-alone-runs-past-the-longest-title-the-hub-takes'])).toBe('1 eval case fell after a landing');
     expect(text).toContain('found 5 cases below their own recent scores');
     expect(text).toContain('- `a` scored nothing over 0 runs. Its bar is 0.50.');
     expect(text).toContain('short: Evals fell at 12345678');
