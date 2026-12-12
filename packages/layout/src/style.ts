@@ -383,6 +383,36 @@ export const RULES = {
     flow: { head: 220, col: 252, card: 220, cardPad: 10, titleLines: 2, mark: 18, lanePad: 6, laneGap: 6, laneMin: 64 },
     quietDays: 7,
   },
+  /**
+   * Goal trees (VAN-5054). A tree picks its density by how many goals it
+   * holds. Per density: a ring's radius, a top goal's, and the ring's
+   * width; the type sizes of a title, the facts under it, and the number in
+   * the ring; the room a title takes and its lines; the gaps between goals
+   * side by side, between levels, and between rows that hang; and the width
+   * of a whole branch, which a share takes its part of.
+   */
+  goals: {
+    pad: 28,
+    /** The page a tree is fit to when it picks how many levels run across. */
+    page: { w: 1440, h: 900 },
+    /** The most goals a roomy tree holds, and a regular one. */
+    roomyMax: 12,
+    regularMax: 80,
+    density: {
+      roomy: { r: 22, top: 26, band: 5, title: 13, small: 11, pct: 12, text: 176, lines: 2, gapX: 30, gapY: 58, row: 14, trunk: 12 },
+      regular: { r: 16, top: 19, band: 4, title: 12, small: 10.5, pct: 9.5, text: 152, lines: 2, gapX: 22, gapY: 46, row: 10, trunk: 10 },
+      dense: { r: 8, top: 11, band: 3, title: 11, small: 0, pct: 0, text: 136, lines: 1, gapX: 16, gapY: 34, row: 7, trunk: 7 },
+    },
+    /** The gap from a ring to its words, a line's least width, the room between a ring and the end of a line, the room between a spine and the rings that hang off it, and the turn of a hanging line. */
+    textGap: 9,
+    thin: 1.25,
+    clear: 3,
+    spineGap: 9,
+    turn: 5,
+    /** The goals that are part of nothing: the room above their head, and under it. */
+    apart: { above: 40, head: 18, under: 20, base: 12, note: 112 }, empty: { w: 240, h: 16, base: 12 },
+    lineHeight: 1.3,
+  },
   /** What legibility counts as a trip for the reader. */
   legibility: {
     /** A label farther than this from its own line is adrift. */

@@ -6,7 +6,7 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, elsewhereDocument, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
+import { assetRefs, citableRef, isLiveView, elsewhereDocument, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
@@ -117,7 +117,7 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
     }
     const view = awayView(away, m.document, m.id);
     if (!view) out.push(`view ${at}${m.id}`);
-    else if (m.kind === 'figure' && (view.kind === 'doc' || view.kind === 'deck' || view.kind === 'roadmap')) out.push(`view ${at}${m.id} as a figure`);
+    else if (m.kind === 'figure' && (view.kind === 'doc' || view.kind === 'deck' || isLiveView(view.kind))) out.push(`view ${at}${m.id} as a figure`);
     else if (m.targetKind === 'node' && m.target !== undefined && !model.nodes.has(m.target)) out.push(`box ${m.target} in view ${at}${m.id}`);
     else if (m.targetKind === 'anchor' && m.target !== undefined && !awayHeadings(away, m.document, m.id)?.some((h) => h.id === m.target)) out.push(`heading ${m.target} of ${at}${m.id}`);
   }
@@ -132,7 +132,7 @@ function besideMissing(view: DocView, away: AwaySource | undefined): string[] {
   if (!away.model(at.document)) return away.partial ? [] : [`document ${at.document} (no document of this workspace has that slug)`];
   const walked = awayView(away, at.document, at.ref);
   if (!walked) return [`view ${view.beside}`];
-  return walked.kind === 'doc' || walked.kind === 'deck' || walked.kind === 'roadmap' || walked.kind === 'walkthrough' ? [`view ${view.beside} as the picture beside the page`] : [];
+  return walked.kind === 'doc' || walked.kind === 'deck' || isLiveView(walked.kind) || walked.kind === 'walkthrough' ? [`view ${view.beside} as the picture beside the page`] : [];
 }
 
 /** Boxes, views, headings, and files the pages point at that do not exist, here or in another document of the workspace, picture paths that leave the document, and how well the pages cover the model. */
@@ -185,7 +185,7 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
 
 /** A picture of the model: any view but a page, a deck, or a roadmap. */
 export function isPictureView(v: ResolvedView): boolean {
-  return v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'roadmap';
+  return v.kind !== 'doc' && v.kind !== 'deck' && !isLiveView(v.kind);
 }
 
 /**

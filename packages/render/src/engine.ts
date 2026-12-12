@@ -58,3 +58,4 @@ export class Engine {
   }
 }
 export { drawRoadmap, roadmapPicture, type RoadmapPicture } from './roadmap.ts';
+export { drawGoals, goalsPicture, type GoalsPicture } from './goals.ts';

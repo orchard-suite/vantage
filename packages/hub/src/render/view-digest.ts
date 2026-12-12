@@ -107,7 +107,8 @@ export class ViewDigests {
         return h.digest('hex');
       }
       case 'roadmap':
-        // A roadmap stores no picture: the viewer draws it from the hub's items (VAN-3036).
+      case 'goals':
+        // A roadmap or a goal tree stores no picture: the viewer draws it from the hub's items (VAN-3036, VAN-5054).
         return h.update(JSON.stringify(view)).digest('hex');
       case 'walkthrough':
         return h.update(this.ctx.document).update(JSON.stringify(anchorList(anchors))).digest('hex');

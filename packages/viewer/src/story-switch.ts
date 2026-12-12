@@ -25,7 +25,7 @@ export function storyPair(bundle: Bundle, view: BundleView | undefined, base: Bu
     if (!base || base === view) return undefined;
     return { on: 'story', picture: lentHref(base) ?? formatRoute({ view: base.id }), stories: [{ title: view.title, href: formatRoute({ view: view.id }) }] };
   }
-  if (view.kind === 'deck' || view.kind === 'roadmap' || view.kind === 'walkthrough') return undefined;
+  if (view.kind === 'deck' || (view.kind === 'roadmap' || view.kind === 'goals') || view.kind === 'walkthrough') return undefined;
   const own = bundle.views.filter((v) => v.kind === 'doc' && v.beside === view.id).map((v) => ({ title: v.title, href: formatRoute({ view: v.id }) }));
   const away = (bundle.hub?.stories ?? []).filter((s) => s.view === view.id).map((s) => ({ title: s.title, href: `${encodeURIComponent(s.document)}#${encodeURIComponent(s.page)}` }));
   const stories = [...own, ...away];

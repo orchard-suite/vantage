@@ -362,6 +362,9 @@ export function resolveViews(
         out.push({ ...view, of, look: view.look === 'path' || view.look === 'flow' ? view.look : 'timeline', tags: view.tags ?? [] });
         break;
       }
+      case 'goals':
+        out.push({ ...view, tags: view.tags ?? [] });
+        break;
       case 'deck': {
         if ((view.file === undefined) === (view.text === undefined)) {
           bag.error('deck-source', `deck ${view.id} needs one of file or text`, { path, hint: 'Name a Markdown file with `file:`, or write a short deck in `text:`' });

@@ -1,0 +1,202 @@
+{
+  "goals": [
+    {
+      "key": "AGL-1",
+      "title": "Shoppers trust every price on the shelf",
+      "owner": "Dee",
+      "url": "/w/shop/work/AGL-1",
+      "parents": [],
+      "attributed": 0.5,
+      "attested": 0.21,
+      "pace": 0.9,
+      "quiet": true
+    },
+    {
+      "key": "TGL-1",
+      "title": "Prices are right in every channel",
+      "owner": "Cy",
+      "url": "/w/shop/work/TGL-1",
+      "parents": [
+        {
+          "key": "AGL-1",
+          "share": 0.6
+        }
+      ],
+      "attributed": 0.52,
+      "attested": 0.18,
+      "pace": 0.9,
+      "quiet": true
+    },
+    {
+      "key": "TGL-2",
+      "title": "The platform runs a month with no page at night",
+      "owner": "Cy",
+      "url": "/w/shop/work/TGL-2",
+      "parents": [
+        {
+          "key": "AGL-1",
+          "share": 0.4
+        }
+      ],
+      "attributed": 0.6,
+      "attested": 0.12,
+      "pace": 0.9,
+      "confidence": "high"
+    },
+    {
+      "key": "BCN-50",
+      "title": "Every store sells at the right price",
+      "owner": "Ada",
+      "url": "/w/shop/work/BCN-50",
+      "parents": [
+        {
+          "key": "TGL-1",
+          "share": 0.7
+        }
+      ],
+      "attributed": 0.56,
+      "attested": 0.2,
+      "pace": 0.9
+    },
+    {
+      "key": "PAY-4",
+      "title": "Refunds settle the same day",
+      "owner": "Sam",
+      "url": "/w/shop/work/PAY-4",
+      "parents": [
+        {
+          "key": "TGL-1",
+          "share": 0.3
+        },
+        {
+          "key": "TGL-2",
+          "share": 0.2
+        }
+      ],
+      "attributed": 0.55,
+      "attested": 0,
+      "pace": 0.9,
+      "behind": true
+    },
+    {
+      "key": "BCN-48",
+      "title": "Half the stores print their own labels",
+      "owner": "Ada",
+      "url": "/w/shop/work/BCN-48",
+      "parents": [
+        {
+          "key": "BCN-50",
+          "share": 0.4
+        }
+      ],
+      "attributed": 0.22,
+      "attested": 0,
+      "pace": 0.9,
+      "behind": true,
+      "confidence": "medium"
+    },
+    {
+      "key": "BCN-49",
+      "title": "Ten stores try the new shelf labels",
+      "owner": "Ada",
+      "url": "/w/shop/work/BCN-49",
+      "parents": [
+        {
+          "key": "BCN-48",
+          "share": 0.5
+        }
+      ],
+      "attributed": 0.2,
+      "attested": 0,
+      "pace": 0.1,
+      "behind": true,
+      "confidence": "low"
+    },
+    {
+      "key": "BCN-51",
+      "title": "Train the store crews on the printers",
+      "owner": "Sam",
+      "url": "/w/shop/work/BCN-51",
+      "parents": [
+        {
+          "key": "BCN-48",
+          "share": 0.5
+        }
+      ],
+      "attributed": 0.1,
+      "attested": 0.15,
+      "pace": 0.1
+    },
+    {
+      "key": "BCN-47",
+      "title": "Checkout answers in under a second",
+      "owner": "Ada",
+      "url": "/w/shop/work/BCN-47",
+      "parents": [
+        {
+          "key": "BCN-50",
+          "share": 0.3
+        }
+      ],
+      "attributed": 0.85,
+      "attested": 0,
+      "pace": 0.9,
+      "confidence": "high"
+    },
+    {
+      "key": "BCN-46",
+      "title": "Every store reads prices from the cache",
+      "owner": "Ada",
+      "url": "/w/shop/work/BCN-46",
+      "parents": [
+        {
+          "key": "BCN-50",
+          "share": 0.3
+        }
+      ],
+      "attributed": 0.7,
+      "attested": 0.22,
+      "pace": 0.9,
+      "confidence": "high"
+    },
+    {
+      "key": "PGL-1",
+      "title": "A deploy never wakes anyone",
+      "owner": "Bob",
+      "url": "/w/shop/work/PGL-1",
+      "parents": [
+        {
+          "key": "TGL-2",
+          "share": 0.5
+        }
+      ],
+      "attributed": 0.67,
+      "attested": 0,
+      "pace": 0.9,
+      "behind": true
+    },
+    {
+      "key": "PGL-2",
+      "title": "Every alert names its runbook",
+      "owner": "Bob",
+      "url": "/w/shop/work/PGL-2",
+      "parents": [
+        {
+          "key": "TGL-2",
+          "share": 0.3
+        }
+      ],
+      "attributed": 0.78,
+      "attested": 0,
+      "pace": 0.9
+    },
+    {
+      "key": "BCN-52",
+      "title": "Two store managers mentor a new hire",
+      "owner": "Ada",
+      "url": "/w/shop/work/BCN-52",
+      "parents": [],
+      "apart": true
+    }
+  ]
+}

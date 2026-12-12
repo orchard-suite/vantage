@@ -5,3 +5,4 @@ export { layoutView, anchorsOf, type Anchors } from './layout.ts';
 export { computeVisible, type VisibleSet, type VisibleNode } from './visible.ts';
 export { depthStops, openedView, scopedView, zoomedView, type ViewScope } from './scope.ts';
 export * from './roadmap/index.ts';
+export * from './goals/index.ts';

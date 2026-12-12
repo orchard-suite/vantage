@@ -153,7 +153,8 @@ These are built in the first phase they can apply to and never deferred.
 ## The engine (packages model, layout, render)
 
 Present: model with types, relations, views (relation, sequence, flow,
-walkthrough, page, timeline, doc, deck), story layer (facts, value, bullets, size, note, frames,
+walkthrough, page, timeline, doc, deck, and the two a hub draws from its
+items, roadmap and goals), story layer (facts, value, bullets, size, note, frames,
 gestures, layers, paths, annotations, highlights, legend), compositor,
 orthogonal router, labels, metrics, explore, SVG, PNG, standalone HTML.
 
@@ -4283,7 +4284,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   reads as an objective and one with a measure and none as a key
   result, in the kind's own words. An agent reads the same place at the
   address `goals`, `goals/<cut>`, and `#<year>`, within the outline's
-  size limit, with no tool of its own.
+  size limit, with no tool of its own. The layout engine draws goals as
+  a tree (VAN-5054 point 6), a view of kind `goals` that names a cut and
+  a year and holds no goal: the top goals at the head, each branch as
+  wide as its share, each goal a ring in two shades with a tick at its
+  pace and a mark for confidence, a goal that is part of several drawn
+  once with a line to each, and a goal that is part of nothing apart.
+  The first levels run across and the rest hang as rows, by whichever
+  count of levels fits a page best, at one of three densities by how
+  many goals there are. It renders to SVG and PNG; goldens keep the
+  placement of trees of 3, 30, and 300 goals.
 - **Discard.** An item made by mistake is discarded (VAN-3109): a
   `discarded` event keeps it whole, read only, and out of every list,
   search, query, count, queue, rollup, roadmap, goals page, Overview, and
