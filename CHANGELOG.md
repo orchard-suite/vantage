@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.14.4](https://github.com/orchard-suite/vantage/compare/v6.14.3...v6.14.4) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** the brief steers the run that holds it ([1dee6c0](https://github.com/orchard-suite/vantage/commit/1dee6c0f0aa7212d1c22b5a578093dc6f42b11da))
+
 ## [6.14.3](https://github.com/orchard-suite/vantage/compare/v6.14.2...v6.14.3) (2026-12-12)
 
 ### Bug Fixes
