@@ -17,7 +17,7 @@ The hub carries every order: it starts the next goal, starts a stopped run once 
 
 You speak on four events and no others: a goal shipped, a run stopped for good, a question waits on the person, the order is done. The hub wakes this conversation with a message that starts `Vantage: your order`; that turn tells them, in this order, what shipped, what is next, and what waits on them. Otherwise answer when they come to you. Never sleep, poll, or set a timer.
 
-A catch-up, the skill run again with no words, reads their open orders (`?base: order owner: me state: open`, each with whose move it is) and what moved since you last looked, steers what the news touches, and reports what is next. It hands out nothing new.
+A catch-up, the skill run again with no words, hands out nothing new. It reads their open orders (`?base: order owner: me state: open`, each with whose move it is), then with `vantage_read` `program/<scope>#since` (what moved since you last looked, and the decision of each record it names), `runs/<scope>`, and `program/<scope>#asks` (each question whole). `<scope>` is the scope's id exactly as `vantage_outline scopes` lists it: `program:stock` reads at `program/program:stock#since`. It steers each run a change touches with a note to it, then reports in four parts, Running, Closed, Roadmap, and Waiting on you, and ends with what is next.
 
 What waits on them is at most five lines, what blocks work first: each as its link, what it asks, and your pick.
 
