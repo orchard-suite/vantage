@@ -5,8 +5,11 @@
  * out back from the moment the preview starts: a meeting with its
  * transcript, four conversations back to back, a call, a burst of mail
  * between, a meeting that just ended whose transcript is not posted yet,
- * and one still to come. The organization switches the mail template on;
- * the items Ada closed come from the hub itself.
+ * and one still to come. Started with PREVIEW_DAY=extreme, the day holds
+ * the brief's extremes too: 300 mails, 40 of them in one hour, a six-hour
+ * meeting of 65 people over two others, and short meetings back to back.
+ * The organization switches the mail template on; the items Ada closed
+ * come from the hub itself.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 
@@ -44,7 +47,17 @@ interface Meeting {
   readonly transcript: boolean;
 }
 
+const EXTREME = process.env['PREVIEW_DAY'] === 'extreme';
+const CROWD = Array.from({ length: 65 }, (_, i) => `${['Sam', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal'][i % 8]} ${['Sample', 'Example', 'Placeholder', 'Tester', 'Demo'][Math.floor(i / 8) % 5]} ${Math.floor(i / 40) + 1}`);
+const EXTREMES: readonly Meeting[] = [
+  { id: 'm-party', subject: 'Year-end celebration for the whole floor, with the leadership team and guests', from: -420, to: -60, people: CROWD, transcript: false },
+  { id: 'm-sync-1', subject: 'Comet sync', from: -560, to: -545, people: ['Cy', 'Dee'], transcript: true },
+  { id: 'm-sync-2', subject: 'Beacon sync', from: -545, to: -530, people: ['Bob', 'Eve'], transcript: false },
+  { id: 'm-sync-3', subject: 'Globex sync', from: -530, to: -515, people: ['Hal', 'Fay'], transcript: true },
+];
+
 const MEETINGS: readonly Meeting[] = [
+  ...(EXTREME ? EXTREMES : []),
   { id: 'm-beacon', subject: 'Beacon roadmap walk', from: -335, to: -305, people: ['Sam Sample', 'Bob', 'Cy'], transcript: true },
   { id: 'm-comet', subject: 'Comet standup', from: -250, to: -235, people: ['Cy', 'Dee', 'Eve', 'Fay', 'Gus'], transcript: true },
   { id: 'm-globex', subject: 'Globex renewal terms with the account team', from: -233, to: -190, people: ['Hal', 'Bob', 'Sam Sample', 'Eve', 'Dee', 'Fay'], transcript: true },
@@ -62,6 +75,7 @@ const MAIL_IN = [
   ...[-245, -228, -200, -170, -150].map((min, i) => ({ min, from: ['Eve', 'Dee', 'Hal', 'Gus', 'Cy'][i]!, subject: ['Standup notes', 'Globex contract, redlined', 'Can you look at this today?', 'Delta Portal sketches', 'Lunch?'][i]! })),
   ...SENDERS.map((from, i) => ({ min: -128 + i * 2.6, from, subject: SUBJECTS[i % SUBJECTS.length]! })),
   { min: -8, from: 'Eve', subject: 'Ember launch: the checklist' },
+  ...(EXTREME ? Array.from({ length: 300 - 30 }, (_, i) => ({ min: i < 40 ? -95 + i * 1.4 : -720 + (i - 40) * 3, from: SENDERS[i % SENDERS.length]!, subject: `${SUBJECTS[i % SUBJECTS.length]!} (${i + 1})` })) : []),
 ];
 const MAIL_OUT = [
   { min: -298, to: ['Sam Sample', 'Bob'], subject: 'Re: Agenda for the Beacon walk' },

@@ -81,5 +81,15 @@ export async function readTranscript(ctx: AppContext, p: Principal, ref: string)
   }
 }
 
+/** A transcript as a file a person keeps: the meeting's name, then one paragraph per turn, with when and who. */
+export const transcriptFile = (t: Transcript, title: string): string =>
+  [title, '', ...t.lines.flatMap((l) => [`${l.at}  ${l.who || 'Someone'}`, l.text, '']), ...(t.cut ? ['The transcript was cut short: it is longer than the gate passes on. Open it in Teams for the rest.', ''] : [])].join('\n');
+
+/** A file name for a meeting's transcript: its title with the characters a file system refuses taken out. */
+export function transcriptName(title: string): string {
+  const base = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return `${base || 'Meeting'} transcript.txt`;
+}
+
 /** A transcript as Markdown, one line per turn. */
 export const transcriptText = (t: Transcript): string => [...t.lines.map((l) => `- ${l.at} **${l.who || 'Someone'}**: ${l.text}`), ...(t.cut ? ['', 'The transcript was cut short: it is longer than the gate passes on. Open it in Teams for the rest.'] : [])].join('\n');

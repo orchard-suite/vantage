@@ -4807,6 +4807,10 @@ day is `day/<YYYY-MM-DD>`.
   the template is off, they have not signed in for their tools, or the
   tools did not answer.
 - `vantage_outline day` counts each kind and lists the chapters.
+- Today draws the same day as a ribbon at the top of the page, with a
+  full day view a press away (VAN-5056). A person downloads a
+  transcript there as a text file; you read it with
+  `day#transcript:<ref>`.
 - The day is read only. A phone call outside Teams is not in it.
 
 ### Load and budgets
