@@ -75,6 +75,8 @@ export interface FloorRun {
   readonly summary: string | null;
   /** A person resumed it after a stop, and it has not claimed again yet. */
   readonly resumed: boolean;
+  /** It beats, but its turn ended and it waits for its person to write, since then (VANW-1354). */
+  readonly waits: string | null;
 }
 
 export interface FloorFilter {
@@ -114,6 +116,8 @@ interface RunRow {
   readonly ended_at: Date | null;
   readonly handout: HandOut | null;
   readonly resumed_at: Date | null;
+  readonly turn: 'agent' | 'person' | null;
+  readonly turn_at: Date | null;
 }
 
 /** The runs the reader may see that match, newest first, each read whole for its card. */
@@ -127,7 +131,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   params.push(...vis.params);
   const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
   const runs = await ctx.dbRead.query<RunRow>(
-    `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at
+    `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at, r.turn, r.turn_at
        from runs r where r.org_id = $1 and r.agent_id is not null
         and (r.last_at >= $2 or greatest(r.seen_at, r.last_at) >= $2 or exists (select 1 from items c where c.org_id = $1 and c.claim_run = r.id and c.claim_until > now()))
         and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where})
@@ -203,6 +207,8 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       asks: claim?.asked ? { owner: claim.owner_id } : null,
       summary: spend?.summary ?? null,
       resumed,
+      // A turn that ended with no act since: the session waits at its prompt for its person.
+      waits: state === 'working' && live && r.turn === 'person' && r.turn_at && r.turn_at >= r.last_at ? iso(r.turn_at) : null,
     };
   });
 }

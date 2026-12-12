@@ -23,6 +23,7 @@ const base: FloorRun = {
   asks: null,
   summary: null,
   resumed: false,
+  waits: null,
 };
 
 describe('the Floor in words', () => {

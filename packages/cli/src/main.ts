@@ -61,7 +61,9 @@ const HELP = `vantage <command> [options]
                   answer that stops the turn once. Silent when there are none, or this machine is not signed in to that hub.
   left --session <id>  The Stop hook's other check: while the open pieces of what this session's run was handed are
                   still its own turn, the hook's answer that sends the session back to them. Silent when none are, the run
-                  has no hand-out, or this machine is not signed in.
+                  has no hand-out, or this machine is not signed in. When none are, the session's turn is its person's.
+  turn agent|person --session <id>  Whose turn the session is on, for the Agents page: the plugin's hooks send agent
+                  as a turn starts and person as it ends. Silent when this machine is not signed in.
   listen          The opt-in listener (ORCR-233): resumes this machine's own agent sessions when a wait they made ends.
                   --install sets it up as a login agent that runs while the machine is awake; --uninstall takes it away;
                   --once beats once and says what it resumed. A T3 Code thread resumes by t3 thread send, a terminal
@@ -278,6 +280,18 @@ async function main(argv: string[]): Promise<number> {
       const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8_000) }));
       const reason = await leftCheck(rest, session).catch(() => undefined);
       if (reason) console.log(JSON.stringify({ decision: 'block', reason }));
+      // Nothing left is the agent's: the turn is its person's now (VANW-1354).
+      else await rest('POST', `/runs/${encodeURIComponent(session)}/turn`, { turn: 'person' }).catch(() => undefined);
+      return 0;
+    }
+    case 'turn': {
+      // Whose turn a session is on (VANW-1354): the plugin's hooks send it as a turn starts.
+      const link = readHubLink();
+      const session = str('session');
+      const turn = positional[0];
+      if (!link || !session || (turn !== 'agent' && turn !== 'person')) return 0;
+      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8_000) }));
+      await rest('POST', `/runs/${encodeURIComponent(session)}/turn`, { turn }).catch(() => undefined);
       return 0;
     }
     case 'connector': {

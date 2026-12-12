@@ -3904,7 +3904,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a run by letting go of its claim (`stopped`), and the run's next write
   to the item is refused. A lost or exited run that beats again (a
   session resumed in a new process) is live again and takes back each
-  claim nobody took. A commit the git connector reads that a live run's
+  claim nobody took. The plugin's hooks say whose turn a session is on
+  (`POST /runs/:id/turn`, VANW-1354): the agent's from a prompt or a tool
+  call, its person's once a turn ends with nothing left for the agent; a
+  live run whose turn is its person's, with no act since, reads on the
+  Agents page as waiting on them, not working. A commit the git connector reads that a live run's
   last beat stood on (its repository and commit) claims each item it
   names that nobody holds for that run; the bridge reads git in the
   session's folder, not the plugin's (VAN-5035). The plugin's Stop hook

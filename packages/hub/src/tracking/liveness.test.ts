@@ -11,7 +11,9 @@ import { find, history } from './read.ts';
 import { queue } from './queue.ts';
 import { note, put, release } from './write.ts';
 import { claim, finish } from './work.ts';
-import { beat, endRun, runsPass } from './liveness.ts';
+import { beat, endRun, runsPass, setTurn } from './liveness.ts';
+import { floorRuns } from '../floor/read.ts';
+import { runStatus } from '../floor/words.ts';
 import { PERSON_CHANNEL_PREFIX, rebuild } from './store.ts';
 import { tellFeed } from './feed-teller.ts';
 
@@ -126,6 +128,28 @@ describe('a run is live while its bridge beats', () => {
     expect(row).toEqual({ ended: null, ended_at: null });
     expect((await findItem(t.ctx, a, 'AUTH-1')).item.claim?.run).toBe('run-a');
     expect((await find(t.ctx, me.principal, { working: 'me' })).rows.map((r) => [r.key, r.beats])).toEqual([['AUTH-1', true]]);
+  });
+
+  test('a session whose turn ended waits on its person; a new turn makes it work again (VANW-1354)', async () => {
+    const { t, me, one, run } = await seeded();
+    const a = run(one, 'run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
+    const read = async () => (await floorRuns(t.ctx, me.principal)).find((r) => r.id === 'run-a')!;
+    expect((await read()).waits).toBeNull();
+    expect(await setTurn(t.ctx, me.principal, 'run-a', 'person')).toEqual({ turn: 'person' });
+    const waiting = await read();
+    expect([waiting.state, !!waiting.waits, runStatus(waiting, me.principal.userId).text]).toEqual(['working', true, 'waits on you']);
+    await setTurn(t.ctx, me.principal, 'run-a', 'agent');
+    expect(runStatus(await read(), me.principal.userId).text).toBe('working');
+    // An act after the turn ended means the agent works again, whatever the last turn said.
+    await setTurn(t.ctx, me.principal, 'run-a', 'person');
+    await t.ctx.db.query("update runs set turn_at = now() - interval '1 minute' where id = 'run-a'");
+    await note(t.ctx, a, 'AUTH-1', 'Back on it.', 'n1');
+    expect((await read()).waits).toBeNull();
+    // Another person's session is not the reader's to set.
+    const other = await t.bearer('stranger');
+    expect(await setTurn(t.ctx, other.principal, 'run-a', 'agent')).toEqual({ turn: null });
   });
 
   test('a live claim fences its item from other agent runs, and a person stops the run', async () => {

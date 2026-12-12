@@ -22,4 +22,5 @@ export const RUN: FloorRun = {
   asks: null,
   summary: null,
   resumed: false,
+  waits: null,
 };

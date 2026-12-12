@@ -160,6 +160,21 @@ async function takeBack(ctx: AppContext, p: Principal, run: string, back: string
   ctx.log.info('run.back', { run, back: back.length, taken: taken.length });
 }
 
+/** Whose turn a session is on: the agent's while it works, its person's once its turn ended and it waits for them. */
+export type Turn = 'agent' | 'person';
+
+/**
+ * Keeps whose turn one of the person's own runs is on (VANW-1354), as the
+ * plugin's hooks say it: a prompt or a tool call makes it the agent's, a
+ * turn that ends with nothing left for the agent makes it the person's. A
+ * run the person does not hold, or that never beat, is left as it is.
+ */
+export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: Turn): Promise<{ readonly turn: Turn | null }> {
+  const row = await maybe<{ turn: Turn }>(ctx.db, 'update runs set turn = $4, turn_at = now() where org_id = $1 and id = $2 and user_id = $3 returning turn', [p.orgId, run, p.userId, turn]);
+  if (row) await tellPerson(ctx.db, p.userId);
+  return { turn: row?.turn ?? null };
+}
+
 /** Ends a run as its session closes: each claim it holds ends as `exited`, and its person and the owner hear of work left open. */
 export async function endRun(ctx: AppContext, p: Principal): Promise<{ released: readonly string[] }> {
   if (!p.agent) throw new HttpError(403, 'only an agent ends its run');

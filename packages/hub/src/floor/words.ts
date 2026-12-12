@@ -22,12 +22,16 @@ export const money = (amount: number, currency: string): string => (currency.toU
 export function runStatus(r: FloorRun, reader: string): { readonly text: string; readonly tone: 'ok' | 'wait' | 'quiet' } {
   if (r.state === 'working') {
     if (r.asks) return { text: r.asks.owner === reader ? 'waits on you' : 'waits on an answer', tone: 'wait' };
+    if (r.waits) return { text: r.person.id === reader ? 'waits on you' : `waits on ${r.person.name}`, tone: 'wait' };
     if (r.resumed) return { text: 'resumed', tone: 'ok' };
     return { text: r.claimed ? 'working' : 'idle', tone: 'ok' };
   }
   if (r.state === 'stopped') return { text: { stopped: 'stopped', exited: 'closed', lost: 'not responding', lapsed: 'timed out' }[r.stop?.how ?? 'stopped'], tone: 'quiet' };
   return { text: 'finished', tone: 'quiet' };
 }
+
+/** A run that holds work but waits on a person: its question, or its turn ended and its session sits at the prompt. */
+export const waitsOnPerson = (r: Pick<FloorRun, 'state' | 'asks' | 'waits'>): boolean => r.state === 'working' && !!(r.asks || r.waits);
 
 /** The address of a run's page. */
 export const runHref = (id: string): string => `/runs/${encodeURIComponent(id)}`;

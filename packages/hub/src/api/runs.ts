@@ -13,10 +13,11 @@ import { runsThing } from '../tracking/runs-text.ts';
 import { leftOf } from '../tracking/left.ts';
 import { z } from 'zod';
 import { body } from './common.ts';
-import { beat, endRun } from '../tracking/liveness.ts';
+import { beat, endRun, setTurn } from '../tracking/liveness.ts';
 import { listenerBeat, listenerEnd } from '../tracking/wake.ts';
 import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
 
+const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
 
 /** Where the bridge's session stood in git when it beat (VAN-3080). */
@@ -51,6 +52,8 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const b = await body(c, BeatBody);
     return c.json(await beat(ctx, principal(c), b.facts, b.seat));
   });
+  reg.add({ method: 'post', path: '/runs/:id/turn', summary: "Whose turn one of your own sessions is on (VANW-1354): agent while it works a turn, person once its turn ended and it waits for you. The plugin's hooks send it as each turn starts and ends, so the Agents page tells an agent at work from one waiting on you", tag: 'floor', params: ['id'], auth: 'user', responses: { '200': '{ turn }' } });
+  app.post('/runs/:id/turn', async (c) => c.json(await setTurn(ctx, principal(c), c.req.param('id'), (await body(c, TurnBody)).turn)));
   reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORCR-233): the person's opt-in listener on this machine is awake. Answers the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in", tag: 'floor', auth: 'user', responses: { '200': '{ wakes }' } });
   app.post('/listeners/beat', async (c) => {
     const p = principal(c);
