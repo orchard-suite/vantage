@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.17.2](https://github.com/orchard-suite/vantage/compare/v6.17.1...v6.17.2) (2026-12-12)
+
+### Bug Fixes
+
+* **vantage:** an open run with no item is idle ([de6b6a6](https://github.com/orchard-suite/vantage/commit/de6b6a62c0f2eea02d4d5fabf0673adfcf1dbc75))
+* **vantage:** status draft eval judges dates by order ([a9f8ead](https://github.com/orchard-suite/vantage/commit/a9f8ead0a0beb6b2cd436f4161bc5a557bad16ee))
+
 ## [6.17.1](https://github.com/orchard-suite/vantage/compare/v6.17.0...v6.17.1) (2026-12-12)
 
 ### Bug Fixes
