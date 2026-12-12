@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.13.0](https://github.com/orchard-suite/vantage/compare/v6.12.0...v6.13.0) (2026-12-12)
+
+### Features
+
+* **vantage:** the chief of staff writes the order ([7baaa36](https://github.com/orchard-suite/vantage/commit/7baaa369320a86465cecf97088f980dec42284d8))
+
 ## [6.12.0](https://github.com/orchard-suite/vantage/compare/v6.11.0...v6.12.0) (2026-12-12)
 
 ### Features
