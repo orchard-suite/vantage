@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.21.0](https://github.com/orchard-suite/vantage/compare/v6.20.0...v6.21.0) (2026-12-12)
+
+### Features
+
+* **vantage:** your day as a ribbon and full day ([06fb99f](https://github.com/orchard-suite/vantage/commit/06fb99fba87d8c5c8f717114ceb951f45c4964a6))
+
 ## [6.20.0](https://github.com/orchard-suite/vantage/compare/v6.19.1...v6.20.0) (2026-12-12)
 
 ### Features
