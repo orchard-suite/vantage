@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.17.0](https://github.com/orchard-suite/vantage/compare/v6.16.1...v6.17.0) (2026-12-12)
+
+### Features
+
+* **vantage:** a session says whose turn it is on ([efba241](https://github.com/orchard-suite/vantage/commit/efba241a29efa865ad6ae0ddd8f5ba5b36823719))
+* **vantage:** filters over data open a picker ([0d404a3](https://github.com/orchard-suite/vantage/commit/0d404a33369c239a3b20070f29611266f67ad979))
+* **vantage:** pages use the full window width ([d8780b4](https://github.com/orchard-suite/vantage/commit/d8780b4d5b2bb5c4d8d6154aad25fd50ea2796ab))
+* **vantage:** agents fits one screen around the day ([1d9f0c2](https://github.com/orchard-suite/vantage/commit/1d9f0c2dd6db5691978df68eacee1522b14a7eca))
+
+### Bug Fixes
+
+* **vantage:** ship the turn hook in the plugin ([b46b71f](https://github.com/orchard-suite/vantage/commit/b46b71fc9999fa0267bb8590ef1a5dbccc5e94dd))
+
 ## [6.16.1](https://github.com/orchard-suite/vantage/compare/v6.16.0...v6.16.1) (2026-12-12)
 
 ### Bug Fixes
