@@ -1,7 +1,7 @@
 /** The viewer: the view list, the header, the stage with its inspector and story card, present mode. */
 import { alive, atEnd, dressPage } from './life.ts';
 import { drawingNote, firstStepRect, baseOf, firstView, pictureById, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
-import { RoadmapPane } from './roadmap-pane.ts';
+import { LiveViewPane } from './live-view-pane.ts';
 import { PanZoom } from './panzoom.ts';
 import { ZOOM_STEP } from './wheel.ts';
 import { Highlighter } from './highlight.ts';
@@ -94,7 +94,7 @@ export class App {
   /** Fires after any walkthrough or path step renders, from a click, a key, or `stepTo`; voice walkthroughs follow it. */
   onStep: (() => void) | undefined;
   /** Shows a roadmap view as its own page in place of the canvas (VAN-3036). */
-  readonly roadmap: RoadmapPane;
+  readonly live: LiveViewPane;
 
   constructor(private bundle: Bundle, mount: HTMLElement, engine: EngineSource | undefined) {
     this.shaper = new Reshaper(bundle, engine);
@@ -145,8 +145,8 @@ export class App {
     area.append(this.header.card, this.header.toolbar);
     this.empty = h('div', 'v-empty');
     area.appendChild(this.empty);
-    this.roadmap = new RoadmapPane(this.root, bundle.hub);
-    area.appendChild(this.roadmap.el);
+    this.live = new LiveViewPane(this.root, bundle.hub);
+    area.appendChild(this.live.el);
     this.panel = h('aside', 'v-panel');
     this.panel.setAttribute('aria-label', 'Details');
     area.appendChild(this.panel);
@@ -333,8 +333,7 @@ export class App {
     const ready = this.shaper.ready(base, this.zoom);
     this.mount(withPicture(base, ready ?? base), prev, true);
     this.reader.show(view);
-    if (view.kind === 'roadmap') this.roadmap.show(view);
-    else this.roadmap.leave();
+    this.live.show(view);
     if (view.kind !== 'walkthrough') this.stepper.attach(view.kind === 'doc' ? undefined : this.drawn);
     else this.walk.render(this.current, !keepCamera);
     // The view card's height is a top inset, so it takes its words before the camera frames the picture.

@@ -3,7 +3,9 @@
  * the first goal it is part of, each branch as wide as its share. The first
  * levels run across the page and the rest hang under them as rows, so a
  * tree of three goals and one of three hundred both fit a page: the tree
- * tries every count of levels across and keeps the one that fits best.
+ * tries every count of levels across and keeps the one that fits best. On
+ * a page as narrow as a phone every level hangs and the titles take less
+ * room, so the tree is read down the page at its own type sizes.
  */
 import type { Rect } from '../geometry.ts';
 import { fit } from '../roadmap/common.ts';
@@ -13,7 +15,7 @@ import { wrapText } from '../text/measure.ts';
 import type { GoalDensity, GoalMark, GoalNode, GoalTreeData, GoalTreeLayout } from './types.ts';
 
 const G = RULES.goals;
-type Sizes = (typeof G.density)[GoalDensity];
+type Sizes = { readonly [K in keyof (typeof G.density)[GoalDensity]]: number };
 
 /** The density a tree of this many goals draws at. */
 export const densityOf = (count: number): GoalDensity => (count <= G.roomyMax ? 'roomy' : count <= G.regularMax ? 'regular' : 'dense');
@@ -103,15 +105,28 @@ function measure(t: Twig, across: number, s: Sizes): void {
   t.bh = t.card.h + s.gapY + Math.max(...t.kids.map((k) => k.bh));
 }
 
+/** The page a tree is fit to: its room inside the padding. A page with no height is as tall as the tree needs. */
+interface Page {
+  readonly w: number;
+  readonly h: number;
+}
+
+/** What a caller may say of the page: its whole width, padding and all, and its height when it has one. */
+export interface GoalTreeOptions {
+  readonly page?: { readonly w: number; readonly h?: number };
+}
+
+const pageOf = (o: GoalTreeOptions): Page => (o.page ? { w: Math.max(1, o.page.w - G.pad * 2), h: o.page.h !== undefined ? Math.max(1, o.page.h - G.pad * 2) : Infinity } : G.page);
+
 /** The tops in rows no wider than the page, and the room they take. */
-function rows(tops: readonly Twig[], s: Sizes): { at: { x: number; y: number }[]; w: number; h: number } {
+function rows(tops: readonly Twig[], s: Sizes, page: Page): { at: { x: number; y: number }[]; w: number; h: number } {
   const at: { x: number; y: number }[] = [];
   let x = 0;
   let y = 0;
   let tall = 0;
   let wide = 0;
   for (const t of tops) {
-    if (x > 0 && x + t.bw > G.page.w) {
+    if (x > 0 && x + t.bw > page.w) {
       y += tall + s.gapY;
       x = 0;
       tall = 0;
@@ -125,7 +140,7 @@ function rows(tops: readonly Twig[], s: Sizes): { at: { x: number; y: number }[]
 }
 
 /** How much of its own size a picture keeps when it is fit to the page. */
-const fitOf = (w: number, h: number): number => Math.min(1, G.page.w / Math.max(1, w), G.page.h / Math.max(1, h));
+const fitOf = (w: number, h: number, page: Page): number => Math.min(1, page.w / Math.max(1, w), page.h / Math.max(1, h));
 
 const weightOf = (share: number | undefined, kids: number, s: Sizes): number => Math.max(G.thin, (share ?? 1 / Math.max(1, kids)) * s.trunk);
 
@@ -138,27 +153,54 @@ function widths(t: Twig, s: Sizes): number[] {
 
 const pctOf = (g: GoalNode): number | undefined => (g.attributed === undefined && g.attested === undefined ? undefined : Math.min(1, (g.attributed ?? 0) + (g.attested ?? 0)));
 
+/**
+ * The sizes a tree draws at on its page, and the tree grown at them. A page
+ * too narrow for the tree with every level hanging gives its titles less
+ * room, down to a least; a roomy tree that is still too wide draws at the
+ * regular sizes. A tree no squeeze fits keeps the least room and runs past
+ * the page.
+ */
+function sized(goals: readonly GoalNode[], page: Page): { density: GoalDensity; s: Sizes } & ReturnType<typeof grow> {
+  const first = densityOf(goals.length);
+  let last: ReturnType<typeof sized> | undefined;
+  for (const density of first === 'roomy' ? (['roomy', 'regular'] as const) : [first]) {
+    const full: Sizes = G.density[density];
+    const grown = grow(goals, full);
+    // The tree at its narrowest: the count of levels across that leaves its widest block least wide.
+    let narrowest = Infinity;
+    for (let across = 1; across <= grown.depth + 1; across++) {
+      for (const t of grown.tops) measure(t, across, full);
+      narrowest = Math.min(narrowest, Math.max(0, ...[...grown.tops, ...grown.apart].map((t) => t.bw)));
+    }
+    const over = narrowest - page.w;
+    if (over <= 0) return { density, s: full, ...grown };
+    const s = { ...full, text: Math.max(G.textMin, full.text - over) };
+    last = { density, s, ...grow(goals, s) };
+    if (full.text - over >= G.textMin) return last;
+  }
+  return last!;
+}
+
 /** The goals of a data set, placed. */
-export function layoutGoals(data: GoalTreeData): GoalTreeLayout {
-  const density = densityOf(data.goals.length);
-  const s = G.density[density];
+export function layoutGoals(data: GoalTreeData, opts: GoalTreeOptions = {}): GoalTreeLayout {
+  const page = pageOf(opts);
   const marks: GoalMark[] = [];
   const boxes: ({ id: string; name: string } & Rect)[] = [];
   if (!data.goals.length) {
     const label: Label = { x: G.pad, y: G.pad + G.empty.base, text: 'No goals to draw.' };
-    return { density, across: 1, width: G.pad * 2 + G.empty.w, height: G.pad * 2 + G.empty.h, marks: [{ t: 'note', label }], boxes };
+    return { density: densityOf(0), across: 1, width: G.pad * 2 + G.empty.w, height: G.pad * 2 + G.empty.h, marks: [{ t: 'note', label }], boxes };
   }
-  const { tops, apart, depth } = grow(data.goals, s);
+  const { density, s, tops, apart, depth } = sized(data.goals, page);
   // Every count of levels across, and the one whose picture keeps the most of its size on the page; a tie goes to more levels across.
   let best = { across: 1, fit: -1 };
   for (let across = 1; across <= depth + 1; across++) {
     for (const t of tops) measure(t, across, s);
-    const r = rows(tops, s);
-    const f = fitOf(r.w, r.h);
+    const r = rows(tops, s, page);
+    const f = fitOf(r.w, r.h, page);
     if (f >= best.fit) best = { across, fit: f };
   }
   for (const t of tops) measure(t, best.across, s);
-  const forest = rows(tops, s);
+  const forest = rows(tops, s, page);
   const centers = new Map<string, { x: number; y: number; r: number; quiet: boolean }>();
 
   const card = (t: Twig, x: number, y: number): void => {
@@ -171,7 +213,8 @@ export function layoutGoals(data: GoalTreeData): GoalTreeLayout {
     const weight = t.depth === 0 ? 'semibold' : 'medium';
     const wrapped = s.lines > 1 ? wrapText(g.title, s.title, weight, s.text, s.lines, G.lineHeight).lines : [fit(g.title, s.title, weight, s.text)];
     const share = t.share !== undefined ? `${Math.round(t.share * 100)}% share` : undefined;
-    const facts = s.small ? [g.key, g.owner, share].filter((p): p is string => Boolean(p)).join(' · ') : '';
+    // The share stands before the owner, so a long name is what a narrow goal cuts short.
+    const facts = s.small ? [g.key, share, g.owner].filter((p): p is string => Boolean(p)).join(' · ') : '';
     const high = wrapped.length * s.title * G.lineHeight + (facts ? s.small * G.lineHeight : 0);
     const top = cy - high / 2;
     const lines = wrapped.map((text, k): Label => ({ x: tx, y: top + (k + 1) * s.title * G.lineHeight - s.title * 0.3, text }));
@@ -226,7 +269,7 @@ export function layoutGoals(data: GoalTreeData): GoalTreeLayout {
 
   if (apart.length) {
     const cell = apart[0]!.card;
-    const room = Math.max(width, Math.min(G.page.w, apart.length * (cell.w + s.gapX) - s.gapX));
+    const room = Math.max(width, Math.min(page.w, apart.length * (cell.w + s.gapX) - s.gapX));
     const cols = Math.max(1, Math.floor((room + s.gapX) / (cell.w + s.gapX)));
     const y0 = (tops.length ? height + G.apart.above : 0) + G.pad;
     marks.push({ t: 'head', label: { x: G.pad, y: y0 + G.apart.base, text: 'Part of nothing' }, note: { x: G.pad + G.apart.note, y: y0 + G.apart.base, text: `${apart.length} · no goal above ${apart.length === 1 ? 'it' : 'them'} and none under ${apart.length === 1 ? 'it' : 'them'}` }, x1: G.pad, x2: G.pad + room, y: y0 + G.apart.head });

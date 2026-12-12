@@ -1,7 +1,10 @@
 /**
  * The Goals place as its page draws it (VAN-5054): the scope switch, the
- * year, and a table of the cut's goals that the list engine lays out
- * (VAN-5017), nested under the goals they are part of. The table is the
+ * year, and two lenses on the cut's goals. The first is one picture, the
+ * tree the layout engine draws: a person's own lines of sight, or a
+ * scope's whole tree with the line above it. The second is a table the
+ * list engine lays out (VAN-5017), nested under the goals they are part
+ * of. The table is the
  * item query over goals: its filter is the query every list reads, and a
  * saved view is that query, saved. A goal that is part of nothing sits in
  * a group of its own. A goal reads as its kind's word for its shape: one
@@ -17,6 +20,7 @@ import { totalOf } from '../tracking/goal-parts.ts';
 import { paceMark, paceText } from '../tracking/goal-pace.ts';
 import { cutNamed, cutsFor, placeGoals, shapeWord, standsApart, wordOf, type AboveGoal, type Cut, type PlaceGoal } from '../tracking/goals-place.ts';
 import { kindNamed, stateOf, type KindDef } from '../tracking/kinds.ts';
+import { goalsHeat, type PlaceHeat } from './goals-heat-model.ts';
 import { allOf, parseQuery } from '../tracking/query.ts';
 import { ownSaved, type SavedQuery } from '../tracking/saved-query.ts';
 import { isView, resolveDisplay, VIEW_TEXT, type Display, type DisplayOptions, type Source, type ViewId } from './list/display.ts';
@@ -30,6 +34,10 @@ import type { ViewTab } from './view-tabs.ts';
 /** Where the place is. */
 export const GOALS = '/goals';
 
+/** Where the hub draws a cut's picture for the reader who asks, and where it makes a deck of it. */
+const PICTURE_AT = '/api/v1/goals/picture';
+const DECK_AT = '/api/v1/goals/deck';
+
 /** The grouping the nested table lays its top rows out in: a line of goals, or a goal that is part of nothing. */
 const TREE_GROUP = 'line';
 const APART = 'apart';
@@ -37,7 +45,15 @@ const APART = 'apart';
 /** The query a saved view of the place keeps before the reader's own: it names goals. */
 const GOAL_QUERY = 'base: goal';
 
-const VIEWS: readonly ViewId[] = ['tree', 'table'];
+/** The picture's lens; the place opens on it. */
+const PICTURE: ViewId = 'picture';
+
+/** The heat map's lens: scopes down, months across. */
+const HEAT: ViewId = 'heat';
+
+const VIEWS: readonly ViewId[] = [PICTURE, 'tree', 'table', HEAT];
+
+const VIEW_ICONS = { picture: 'target', tree: 'tree', table: 'table', heat: 'grid' } as const;
 
 const PROPS: readonly Prop[] = [
   { id: 'shape', text: 'Shape', track: 'max-content' },
@@ -68,7 +84,7 @@ const OPTIONS: DisplayOptions = {
   orders: ORDERS,
   props: PROPS,
   columns: 'none',
-  fallback: { view: 'tree', base: { group: 'none', order: 'weight', props: ['shape', 'progress', 'confidence', 'owner'], density: 'comfortable' } },
+  fallback: { view: PICTURE, base: { group: 'none', order: 'weight', props: ['shape', 'progress', 'confidence', 'owner'], density: 'comfortable' } },
 };
 
 /** One choice of the switch, as a link. */
@@ -79,6 +95,20 @@ export interface CutLink {
   readonly on: boolean;
   /** The scope's level in the estate's own word, for the link's title. */
   readonly level?: string;
+}
+
+/** The picture of a cut: where the page reads it at its own width and theme, and where the same picture leaves the place. */
+export interface PlacePicture {
+  /** What the picture shows, in words, for a reader who cannot see it. */
+  readonly label: string;
+  /** The picture as an SVG; the page adds its width, its theme, and ground=none. */
+  readonly svg: string;
+  /** The picture as a PNG, as this reader sees the cut now. */
+  readonly png: string;
+  /** Where the page posts, and what, to make a deck of one slide that shows it. */
+  readonly deck: { readonly at: string; readonly body: { readonly cut: string; readonly year: number } };
+  /** Nothing to draw: the cut holds no goal this year. */
+  readonly empty: boolean;
 }
 
 export interface GoalsPlaceModel {
@@ -92,6 +122,10 @@ export interface GoalsPlaceModel {
   readonly views: WorkViews;
   readonly pop: WorkPop;
   readonly list: { readonly source: ListSource; readonly display: Display & { readonly source: Source } };
+  /** The picture, when it is the lens on show. */
+  readonly picture?: PlacePicture;
+  /** The heat map, when it is the lens on show. */
+  readonly heat?: PlaceHeat;
   /** A view the address named that the reader does not open on yet: the page remembers it. */
   readonly remember?: ViewId;
 }
@@ -105,14 +139,14 @@ export interface PlaceAsk {
 }
 
 /** The place's address for a cut, a year, a view, and a filter; what is absent is the place's own choice. */
-export function placeHref(a: PlaceAsk): string {
+export function placeHref(a: PlaceAsk, at: string = GOALS): string {
   const p = new URLSearchParams();
   if (a.cut) p.set('cut', a.cut);
   if (a.year !== undefined) p.set('year', String(a.year));
   if (a.view) p.set('view', a.view);
   if (a.query?.trim()) p.set('query', a.query.trim());
   const q = p.toString();
-  return q ? `${GOALS}?${q}` : GOALS;
+  return q ? `${at}?${q}` : at;
 }
 
 const text = (t: string, more: Omit<Extract<Cell, { kind: 'text' }>, 'kind' | 'text'> = {}): Cell => ({ kind: 'text', text: t, ...more });
@@ -229,9 +263,12 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
   const cs = await cutsFor(ctx, p);
   const cut = cutNamed(cs, ask.cut);
   const query = ask.query?.trim() || undefined;
-  const [read, prefs, saved] = await Promise.all([placeGoals(ctx, p, cut, year, query), readPrefs(ctx.dbRead, p.userId), ownSaved(ctx, p)]);
+  const [prefs, saved] = await Promise.all([readPrefs(ctx.dbRead, p.userId), ownSaved(ctx, p)]);
   const mine = mineAt(prefs, GOALS_PLACE);
   const display = resolveDisplay(OPTIONS, { view: ask.view, mine });
+  // The picture and the heat map lay out no rows: the picture is drawn at its own address, for the page's width, and the map from each goal's history.
+  const drawn = display.view === PICTURE || display.view === HEAT;
+  const read = await placeGoals(ctx, p, cut, year, query);
   const remember = isView(ask.view) && VIEWS.includes(ask.view) && ask.view !== (mine.view ?? OPTIONS.fallback.view) ? ask.view : undefined;
 
   const defs = new Map<string, KindDef | undefined>();
@@ -240,7 +277,7 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
   const byKey = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
   const shown = [...read.goals].sort((a, b) => order(a, b) || byKey(a.row.key, b.row.key));
   // The flat table is the cut alone; the nested one leads with the line above it.
-  const rows = [...(display.view === 'tree' ? [...read.above].sort((a, b) => byKey(a.goal.key, b.goal.key)).map((a) => aboveRow(a, a.kind ? defs.get(a.kind) : undefined)) : []), ...shown.map((g) => rowOf(g, defs.get(g.row.kind)))];
+  const rows = drawn ? [] : [...(display.view === 'tree' ? [...read.above].sort((a, b) => byKey(a.goal.key, b.goal.key)).map((a) => aboveRow(a, a.kind ? defs.get(a.kind) : undefined)) : []), ...shown.map((g) => rowOf(g, defs.get(g.row.kind)))];
   const inCut = read.goals.length;
   const apart = rows.filter((r) => r.groups[TREE_GROUP] === APART).length;
   const grouping: Grouping = { id: TREE_GROUP, text: 'Line', groups: [{ id: '', text: 'Lines of goals' }, { id: APART, text: 'Part of nothing', note: 'No goal above them and none under them.', count: apart }] };
@@ -268,11 +305,13 @@ export async function goalsPlaceModel(ctx: AppContext, p: Principal, ask: PlaceA
     years: [...new Set([year - 1, year, now, now + 1])].sort((a, b) => a - b).map((y) => ({ year: y, href: placeHref({ ...keep, year: y === now ? undefined : y, view: ask.view, query }), on: y === year })),
     cuts: cs.cuts.map((c) => ({ id: c.id, text: c.name, href: placeHref({ cut: c.id === cs.opens ? undefined : c.id, year: keep.year, view: ask.view, query }), on: c.id === cut.id, ...(c.level ? { level: c.level } : {}) })),
     words,
-    tabs: { label: 'Views of the goals', tabs: VIEWS.map((v) => ({ label: VIEW_TEXT[v], href: at(query, v), icon: v === 'tree' ? ('tree' as const) : ('table' as const), current: display.view === v, view: v })) },
+    tabs: { label: 'Views of the goals', tabs: VIEWS.map((v) => ({ label: VIEW_TEXT[v], href: at(query, v), icon: VIEW_ICONS[v as keyof typeof VIEW_ICONS], current: display.view === v, view: v })) },
     filter: barAt(GOALS, { cut: keep.cut, year: keep.year !== undefined ? String(keep.year) : undefined, view: ask.view }, query, 'Add a filter: owner:, state:, label:', [], { clear: query ? at(undefined) : undefined, error: read.error }),
     views: viewsOf(at, query, goalViews(saved)),
     pop: { place: GOALS_PLACE, display, sharedWords: VIEW_TEXT[OPTIONS.fallback.view] },
     list: { source, display },
+    ...(display.view === PICTURE ? { picture: { label: `${words}, as a tree: the top goals at the head, each goal under the goals it is part of`, svg: placeHref({ cut: cut.id, year, query }, PICTURE_AT), png: `${placeHref({ cut: cut.id, year, query }, PICTURE_AT)}&format=png`, deck: { at: DECK_AT, body: { cut: cut.id, year } }, empty: inCut === 0 } } : {}),
+    ...(display.view === HEAT ? { heat: await goalsHeat(ctx, p, read.goals, year, (scope) => placeHref({ cut: keep.cut, year: keep.year, view: 'table', query: `scope: ${scope}` })) } : {}),
     ...(remember ? { remember } : {}),
   };
 }

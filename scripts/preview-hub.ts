@@ -285,9 +285,13 @@ async function seed(t: TestApp): Promise<void> {
   const goalKeys: string[] = [];
   for (const [i, [title, value, period]] of goals.entries()) {
     const goal = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title, owner: ada.email, labels: { ...period, weight: 25 + i * 5, baseline: 0, target: 100 } })) as { key: string };
+    // A year goal has a reading at each past month's end, so the heat map has months to color: the first ran ahead early, the third fell behind.
+    const curve = [(f: number) => Math.sqrt(f), (f: number) => f, (f: number) => f * f][i];
+    if (curve && 'year' in period) for (let m = 1; m <= now.getUTCMonth(); m++) await call(t, ada.headers, 'POST', `/items/${goal.key}/measure`, { value: Math.round(value * curve(m / (now.getUTCMonth() + 1))), note: `Month ${m} report.` });
     await call(t, ada.headers, 'POST', `/items/${goal.key}/measure`, { value, note: 'Read from the store report.' });
     goalKeys.push(goal.key);
   }
+  await t.ctx.db.query("update item_events set at = make_timestamptz($1, substring(data->>'note' from 'Month (\\d+) report')::int, 1, 12, 0, 0, 'UTC') + interval '1 month' - interval '2 days' where item_id in (select id from item_rows where org_id = $2 and key = any($3::text[])) and type = 'measured' and data->>'note' like 'Month % report.'", [year, DEFAULT_ORG, goalKeys]);
   // A line of sight three goals long (VAN-2035): the three year goals under one for the company, and the season's goal under the labels goal, beside one of Sam's.
   const top = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BGL', title: 'Every store sells at the right price', owner: ada.email, labels: { year } })) as { key: string };
   for (const [i, share] of [50, 30, 20].entries()) await call(t, ada.headers, 'POST', `/items/${goalKeys[i]}/links`, { rel: 'part-of', target: top.key, share });

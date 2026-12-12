@@ -40,6 +40,7 @@ import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
 import { queryRoutes } from './queries.ts';
+import { goalRoutes } from './goals.ts';
 import { runRoutes } from './runs.ts';
 import { analyticsRoutes } from './analytics.ts';
 import { timeRoutes } from './time.ts';
@@ -63,7 +64,7 @@ import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
 import { thingRoutes } from './things.ts';
 
-export const API_VERSION = '2.10.0';
+export const API_VERSION = '2.11.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;
@@ -114,6 +115,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', homeRoutes(ctx, reg));
   app.route('/', favoriteRoutes(ctx, reg));
   app.route('/', queryRoutes(ctx, reg));
+  app.route('/', goalRoutes(ctx, reg));
   app.route('/', runRoutes(ctx, reg));
   app.route('/', analyticsRoutes(ctx, reg));
   app.route('/', timeRoutes(ctx, reg));

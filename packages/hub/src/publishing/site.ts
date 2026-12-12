@@ -28,7 +28,7 @@ import { documentById, versionById, type DocumentRow, type VersionRow } from '..
 import { freshnessDays, observedForDocument } from '../worker/artifacts.ts';
 import { dayOf } from '../day.ts';
 import { HUB_VERSION } from '../version.ts';
-import { roadmapsFor } from './producer.ts';
+import { liveFor } from './producer.ts';
 import { heldOf, holdsOf } from './site-holds.ts';
 import { keepText, keptText, sha256, type ManifestDoc, type SiteRecipe } from './site-manifest.ts';
 
@@ -106,7 +106,7 @@ async function drawOne(d: Draw, doc: DocumentRow, version: VersionRow, cut: read
     titleBlock: false,
     refreshUrl: '',
     stored: {},
-    roadmaps: await roadmapsFor(ctx, yaml, undefined, warn),
+    live: await liveFor(ctx, yaml, undefined, warn),
   };
   const key = inputKey({ input, title: doc.name, version: version.id });
   const base = { documentId: doc.id, workspaceId: doc.workspace_id, workspace: place.workspace, slug: doc.slug, title: doc.name, folder: place.folder, versionId: version.id, cut: [...cut].sort() };

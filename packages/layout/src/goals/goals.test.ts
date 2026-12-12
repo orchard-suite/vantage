@@ -50,7 +50,7 @@ describe('a goal tree', () => {
     // A goal not measured yet has an empty ring.
     expect(goalOf(l, 'BCN-52').parts).toBeUndefined();
     expect(goalOf(l, 'BCN-52').pct?.text).toBe('–');
-    expect(goalOf(l, 'BCN-50').facts?.text).toBe('BCN-50 · Ada · 70% share');
+    expect(goalOf(l, 'BCN-50').facts?.text).toBe('BCN-50 · 70% share · Ada');
   });
 
   test('a goal with several parents is drawn once, with a line to each', () => {
@@ -87,6 +87,40 @@ describe('a goal tree', () => {
 
   test("the example's goals are the fixture's, as a hub would answer them", () => {
     expect(JSON.parse(readFileSync(join(root, 'examples', 'goals', 'goals.json'), 'utf8'))).toEqual(JSON.parse(JSON.stringify(DATA)));
+  });
+});
+
+describe('a goal tree on the page it is given', () => {
+  const title = 'Move every service to the new pipeline';
+  /** A top goal, goals side by side under it, and goals under each of those. */
+  const fan = (kids: number, under: number): GoalNode[] => [
+    { key: 'BCN-1', title, owner: 'Ada', parents: [] },
+    ...Array.from({ length: kids }, (_, k): GoalNode[] => [
+      { key: `BCN-${k + 2}`, title, owner: 'Ada', parents: [{ key: 'BCN-1', share: 1 / kids }] },
+      ...Array.from({ length: under }, (_, u): GoalNode => ({ key: `BCN-${k + 2}${u}`, title, owner: 'Ada', parents: [{ key: `BCN-${k + 2}`, share: 0.5 }] })),
+    ]).flat(),
+  ];
+
+  test('a page as narrow as a phone hangs every level it must and squeezes the titles, so the tree is no wider than the page', () => {
+    const data = { goals: fan(3, 1) };
+    const desk = layoutGoals(data);
+    const phone = layoutGoals(data, { page: { w: 360 } });
+    expect([desk.across, desk.width > 360, desk.density]).toEqual([3, true, 'roomy']);
+    expect([phone.across, phone.width <= 360, phone.height > desk.height, phone.density]).toEqual([1, true, true, 'roomy']);
+    // Every goal is still inside the picture, with its share before its owner so a name is what gets cut.
+    for (const g of of(phone, 'goal')) expect(g.x >= 0 && g.x + g.w <= phone.width && g.y + g.h <= phone.height).toBe(true);
+    expect(goalOf(phone, 'BCN-20').facts?.text.startsWith('BCN-20 · 50% share')).toBe(true);
+    // The same page asked twice is the same picture, and a page with room changes nothing.
+    expect(layoutGoals(data, { page: { w: 360 } })).toEqual(phone);
+    expect(layoutGoals(data, { page: { w: G.page.w + G.pad * 2, h: G.page.h + G.pad * 2 } })).toEqual(desk);
+  });
+
+  test('a roomy tree too wide for a narrow page at its least title room draws at the regular sizes; one nothing fits keeps the least room and runs past the page', () => {
+    const tight = layoutGoals({ goals: fan(3, 3) }, { page: { w: 300 } });
+    expect([tight.density, tight.width <= 300]).toEqual(['regular', true]);
+    const past = layoutGoals({ goals: fan(3, 3) }, { page: { w: 160 } });
+    expect([past.density, past.width > 160]).toEqual(['regular', true]);
+    expect(Math.round(goalOf(past, 'BCN-1').w)).toBe(Math.round(2 * G.density.regular.top + G.textGap + G.textMin));
   });
 });
 

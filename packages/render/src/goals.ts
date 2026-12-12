@@ -5,7 +5,7 @@
  * low confidence take red. Runs in a browser too, so a page can draw goals
  * from live items with the same code an export uses.
  */
-import { layoutGoals, RULES, type GoalMark, type GoalTreeData, type GoalTreeLayout, type Label } from '@vantage/layout/core';
+import { layoutGoals, RULES, type GoalMark, type GoalTreeData, type GoalTreeLayout, type GoalTreeOptions, type Label } from '@vantage/layout/core';
 import { esc } from './svg.ts';
 import { THEMES, type Theme, type ThemeName } from './theme.ts';
 
@@ -75,7 +75,7 @@ export interface GoalsPicture {
   readonly edges: readonly never[];
 }
 
-export function goalsPicture(data: GoalTreeData, theme: ThemeName): GoalsPicture {
-  const layout = layoutGoals(data);
+export function goalsPicture(data: GoalTreeData, theme: ThemeName, opts: GoalTreeOptions = {}): GoalsPicture {
+  const layout = layoutGoals(data, opts);
   return { svg: drawGoals(layout, theme, { background: false }), width: layout.width, height: layout.height, boxes: layout.boxes.map((b) => ({ ...b, kind: 'leaf' as const })), edges: [] };
 }

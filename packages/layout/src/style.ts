@@ -405,6 +405,8 @@ export const RULES = {
     },
     /** The gap from a ring to its words, a line's least width, the room between a ring and the end of a line, the room between a spine and the rings that hang off it, and the turn of a hanging line. */
     textGap: 9,
+    /** The least room a title keeps when a page too narrow for the tree squeezes it. */
+    textMin: 104,
     thin: 1.25,
     clear: 3,
     spineGap: 9,
