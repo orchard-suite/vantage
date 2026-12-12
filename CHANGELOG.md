@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.15.0](https://github.com/orchard-suite/vantage/compare/v6.14.4...v6.15.0) (2026-12-12)
+
+### Features
+
+* **vantage:** started work rests, a stream starts one ([327e1a4](https://github.com/orchard-suite/vantage/commit/327e1a4efed41de7d18f07ef2d65a1ddad31e929))
+
 ## [6.14.4](https://github.com/orchard-suite/vantage/compare/v6.14.3...v6.14.4) (2026-12-12)
 
 ### Bug Fixes
