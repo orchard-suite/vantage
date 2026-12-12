@@ -49,7 +49,9 @@ Each rail place's address is one constant, `RAIL` in `frame/rail.tsx`. A
 part that builds a place repoints it there in one line.
 
 The page sits in `<main class="wrap">`, inside `.main`, a CSS container
-named `main`. Lay a page out by the room it has with
+named `main`. The wrap has no maximum width: a page uses the whole window, with a
+small even margin. Cap the measure of prose (a paragraph, a form), never a
+page. Lay a page out by the room it has with
 `@container main (max-width: ...)`, not the window: the open panel changes
 the width. Use a viewport `@media (max-width: 640px)` only for phone
 changes (type sizes, 44px tap targets, fixed bars).
@@ -132,7 +134,8 @@ piece live.
 | Another system | `SystemFace({ name, size })` | Orrery, GitHub, Jira, Dispatch: a square outline with two capitals. |
 | Nobody | `Nobody()`, `NobodyFace({ size })` | Where no one owns or holds a thing: a dashed face and "Nobody", never blank or "none". |
 | Menu button | `MenuButton({ label, items, align?, onPick? })` (`controls.tsx`) | Every choice of one among several, and every short menu: bordered, with a chevron, opening a `role=menu`. Never a native select. An item with `href` is a link; one with `checked` makes the menu pick one. |
-| Segmented control | `Segmented({ label, options, onPick? })` | Two to five views or modes. Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address; an option with a `count` draws it under its label, as the Desk's tabs do. |
+| Picker | `Picker({ label, options, onPick?, align? })` (`picker.tsx`) | Every filter over a list the data sets: programs, people, spaces. A button names the filter and its current choice; it opens a menu with a box to find one from eight choices up, so fifty cost one line. Never a row of chips for data. Options with `href` are links for a filter the page reads from its address. |
+| Segmented control | `Segmented({ label, options, onPick? })` | Two to five views or modes. A set the product fixes, never one the data sets (that is a picker). Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address; an option with a `count` draws it under its label, as the Desk's tabs do. |
 | Switch, copy, error | `Switch`, `CopyButton`, `WriteError` | An on and off setting; a value to copy; the words a write failed with. |
 | Time | `Time({ at, children })` (`time.tsx`) | Every moment a page shows, in the reader's form. |
 | Floor card | `FloorCard` (`app/src/views/floor-card.tsx`) | One agent run, wherever it shows: the Floor, the Desk's Floor column, an agent's page (CONSISTENCY rule 12). Its face, the item its line is about, its last act, time running, spend, and Steer and Stop while it works, Resume when a person stopped it. The acts post to `/api/v1/runs/<run>/{steer,stop,resume}`. Lay cards in `.fcards`. |

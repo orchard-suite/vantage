@@ -6,7 +6,7 @@
  * right. Titles wrap and never cut; a narrower page stacks the columns.
  */
 export const ROOM_CSS = `
-.room{display:flex;flex-direction:column;gap:22px;width:100%;max-width:1240px;margin:0 auto;padding-bottom:48px}
+.room{display:flex;flex-direction:column;gap:22px;width:100%;padding-bottom:48px}
 .room-views{display:flex}
 .room-about{padding-top:8px;border-top:1px solid var(--line)}
 .ov-health{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;align-items:baseline;padding-bottom:22px;border-bottom:1px solid var(--ink)}

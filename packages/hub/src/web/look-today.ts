@@ -8,7 +8,7 @@
  * with a card for each conversation and lists that open in place.
  */
 export const TODAY_CSS = `
-.td-page{display:flex;flex-direction:column;gap:34px;width:100%;max-width:1040px;margin:0 auto;padding:8px 0 48px}
+.td-page{display:flex;flex-direction:column;gap:34px;width:100%;padding:8px 0 48px}
 .td-brief{display:flex;flex-direction:column;gap:14px;padding-bottom:26px;border-bottom:1px solid var(--line2)}
 .td-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .td-date{margin:0;font:var(--w-medium) var(--fs-xs)/1.4 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--muted)}
@@ -24,7 +24,7 @@ export const TODAY_CSS = `
 .td-more{display:inline-flex;align-items:center;gap:3px;margin-left:auto;font-size:var(--fs-s);color:var(--muted);text-decoration:none}
 .td-more:hover{color:var(--ink)}
 .td-asks,.td-progs,.td-goals,.td-runs,.td-shipped{list-style:none;margin:0;padding:0}
-.td-ask{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.td-ask{display:grid;grid-template-columns:auto minmax(0,1fr) auto;max-width:1120px;align-items:start;gap:4px 12px;padding:14px 0;border-bottom:1px solid var(--line)}
 .td-ask>svg{margin-top:3px}
 .td-ab{display:flex;flex-direction:column;gap:4px;min-width:0}
 .td-at{font:var(--w-medium) var(--fs-l)/1.35 var(--font);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}

@@ -7,7 +7,7 @@
  * (`cg-`) shares its sections: filters, then people beside machines.
  */
 export const HUB_CSS = `
-.hb-page{display:flex;flex-direction:column;width:100%;max-width:1480px;margin:0 auto;padding:8px 0 64px}
+.hb-page{display:flex;flex-direction:column;width:100%;padding:8px 0 64px}
 .hb-mast{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 14px;padding-bottom:14px;border-bottom:1px solid var(--ink)}
 .hb-mast h1{margin:0;font:400 clamp(34px,4.4cqi,46px)/1 var(--display);letter-spacing:-.015em;color:var(--ink)}
 .hb-at{font-size:var(--fs-s);color:var(--muted)}

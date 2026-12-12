@@ -16,7 +16,6 @@ export interface StyleBuilderModel {
 }
 
 export const STYLE_BUILDER_CSS = `
-.wrap:has(>.sb){max-width:1600px}
 .sb{display:flex;flex-direction:column;gap:20px;min-width:0}
 .sb-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
 .sb-head h1{margin:2px 0 0;font-size:var(--fs-3xl);line-height:1.15;font-weight:590;letter-spacing:var(--tight)}

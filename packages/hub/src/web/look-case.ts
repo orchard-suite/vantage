@@ -2,7 +2,7 @@
 export const CASE_CSS = `
 .psub>span>a{display:inline-flex;align-items:center;min-height:24px}
 .psub a.key{min-width:24px;justify-content:center}
-.case{display:flex;flex-direction:column;gap:16px;max-width:1240px}
+.case{display:flex;flex-direction:column;gap:16px}
 .cs-part{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;color:var(--muted);font-size:var(--fs-s)}
 .cs-part>a:not(.key){color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
 .cs-part>a:not(.key):hover{color:var(--ink);text-decoration:underline}

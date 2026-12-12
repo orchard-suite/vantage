@@ -5,7 +5,7 @@
  * screen the columns stack, and each folds to its title but the first.
  */
 export const MINE_CSS = `
-.mw-page{display:flex;flex-direction:column;gap:22px;width:100%;max-width:1680px;margin:0 auto;padding:8px 0 48px}
+.mw-page{display:flex;flex-direction:column;gap:22px;width:100%;padding:8px 0 48px}
 .mw-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px}
 .mw-head h1{margin:0;font:400 clamp(34px,4.4cqi,52px)/1.06 var(--display);letter-spacing:-.015em;color:var(--ink)}
 .mw-head p{margin:8px 0 0;font-size:var(--fs-m);color:var(--muted)}

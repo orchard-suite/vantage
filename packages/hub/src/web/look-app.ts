@@ -11,7 +11,7 @@ export const APP_CSS = `
 .crumbs a:hover{color:var(--ink)}
 .crumbs .sep,.crumbs>svg{flex:none;color:var(--faint)}
 .crumbs [aria-current]{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wrap{width:100%;max-width:1240px;margin:0 auto;padding:28px 32px 64px;display:flex;flex-direction:column;gap:28px}
+.wrap{width:100%;margin:0;padding:24px 24px 64px;display:flex;flex-direction:column;gap:28px}
 .main:has(>.wrap>.fills){height:100vh;height:100dvh}
 .wrap:has(>.fills){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .fills{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column}

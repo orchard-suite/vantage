@@ -5,7 +5,6 @@
  * kind sets its tile, a kind of byte sets its stripe of the disk bar.
  */
 export const ADMIN_CSS = `
-.wrap:has(>.adm){max-width:1440px}
 .adm{display:flex;flex-direction:column;gap:20px;min-width:0}
 .adm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
 .adm-head h1{margin:0;font-size:var(--fs-3xl);line-height:1.15;font-weight:590;letter-spacing:var(--tight);display:flex;align-items:center;gap:10px;flex-wrap:wrap}

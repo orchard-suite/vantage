@@ -3,7 +3,7 @@
  * panels and the demo rows inside them. The parts it shows are the kit's.
  */
 export const KIT_CSS = `
-.k-page{max-width:1280px;margin:0 auto;padding:48px 40px 72px;display:flex;flex-direction:column;gap:28px}
+.k-page{padding:48px 40px 72px;display:flex;flex-direction:column;gap:28px}
 .k-head{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
 .k-head h1{margin:8px 0 8px;font:400 48px/50px var(--display);letter-spacing:-.015em}
 .k-head p{margin:0;font:400 18px/26px var(--font);color:var(--ink2);max-width:620px}
