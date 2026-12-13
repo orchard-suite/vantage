@@ -80,8 +80,8 @@ describe('past sessions', () => {
     expect(joined.sessions).toEqual([{ run: 'sess-9', made: true, pieces: 1, events: 2, refused: [] }]);
     expect(await rows()).toEqual([{ id: 'sess-9', events: 2 }]);
     expect(await sessionOf(t.ctx.db, me.principal.orgId, 'mcp:c1')).toBe('sess-9');
-    // Agents lists the session, by what its person first asked, with the piece's acts as its marks.
-    const floor = await floorRuns(t.ctx, me.principal, { sessions: true });
+    // The session's run reads whole, by what its person first asked, with the piece's acts as its marks.
+    const floor = await floorRuns(t.ctx, me.principal, { conversations: true });
     expect(floor.map((r) => [r.id, r.name, r.live])).toEqual([['sess-9', 'Why is the checkout test flaky?', false]]);
     expect((await runMarks(t.ctx, me.principal, ['sess-9'], FROM, TO)).map((m) => [m.run, m.key])).toEqual([['sess-9', 'AUTH-1'], ['sess-9', 'AUTH-2']]);
     expect((await runWhole(t.ctx, me.principal, 'sess-9')).events.length).toBe(2);
@@ -143,11 +143,11 @@ describe('past sessions', () => {
   test('a session the hub never heard of is added with no piece, for its own person', async () => {
     const { t, me, other, as } = await seeded();
     expect((await joinSessions(t.ctx, as, [past('sess-old', [], 'Walk me through the cache\nand the rest')])).sessions).toEqual([{ run: 'sess-old', made: true, pieces: 0, events: 0, refused: [] }]);
-    const [mine] = await floorRuns(t.ctx, me.principal, { sessions: true });
+    const [mine] = await floorRuns(t.ctx, me.principal, { conversations: true });
     expect([mine!.id, mine!.name, mine!.live, mine!.item]).toEqual(['sess-old', 'Walk me through the cache', false, null]);
     const row = (await t.ctx.db.query<{ started_at: Date; ended: string; seat: { machine: string } }>("select started_at, ended, seat from runs where id = 'sess-old'"))[0]!;
     expect([Math.round((Date.now() - row.started_at.getTime()) / HOUR), row.ended, row.seat.machine]).toEqual([3, 'exited', 'laptop-1']);
-    expect(await floorRuns(t.ctx, other.principal, { sessions: true })).toEqual([]);
+    expect(await floorRuns(t.ctx, other.principal, { conversations: true })).toEqual([]);
   });
 
   test('a person joins only their own runs, a machine only its own agent\'s unnamed calls, and a session or a job is never a piece', async () => {

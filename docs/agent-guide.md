@@ -4285,6 +4285,10 @@ makes names its run; a person's own act names none. So a session's work
 reads as that session, never as the person, and two sessions read as two
 runs.
 
+- A session is an agent run on Agents once it claims an item
+  (VAN-3169). Work that changes something is claimed before it starts.
+  Work already done with no item is filed after
+  (guide#work-filed-after).
 - Hand a run its bundle with its first claim: `{"item": "SW-12", "claim":
   true, "handout": {"name": "Checkout bundle", "words": "SW-12 and SW-14,
   then SW-15 if both finish", "items": ["SW-12", "SW-14", "SW-15"]}}`. Give
@@ -4346,9 +4350,38 @@ runs.
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
   and a person sees them on Agents (`/floor`): today as one timeline, a
   lane per run with a bar for each item it held and its state (working,
-  waits, idle when open with no item, stopped, done; a run that let go of its item where proof, a wait, or a person moves it next is done, not stopped), a mark for each note, link, or move it made, a lane by its first prompt for a session of theirs that touched no item, and the jobs no person started apart, with Steer, Stop, Resume, and Restart on the
+  waits, idle when open with no item, stopped, done; a run that let go of its item where proof, a wait, or a person moves it next is done, not stopped), a mark for each note, link, or move it made, and the jobs no person started apart. A session has a lane only once it claimed an item (VAN-3169): one that claimed nothing is a conversation, kept as a run and shown on Agents to nobody. The page has Steer, Stop, Resume, and Restart on the
   lane; any day that is over at `/floor?day=2026-11-29`; runs that stopped on an earlier day in a side panel; each run's
   page at `/runs/<run>` and each agent's at `/agents/<agent>`.
+
+### Work filed after
+
+Work that changed something is tracked work, even when it began in a
+conversation with no item: an operations job, a quick fix, a change made
+while answering a question. Before your closing reply, file it
+(VAN-3169). A conversation that only read, answered, or planned files
+nothing.
+
+1. Write the item for what was done, in the work kind of the workspace
+   that serves its program (`vantage_read scopes/<program>` names it),
+   as guide#writing-an-item says. Its Done when lines say what is true
+   now, each one a thing a person can check.
+2. Claim it and say when the work began: `{"item": "SW-12", "claim":
+   true, "began": "turn"}`. `turn` is when your person last wrote: use
+   it for work done in this turn. `session` is when your session opened:
+   use it when the work began with the session. Else give the instant
+   (`2026-11-29T15:04:00Z`), no earlier than your session's start and no
+   later than now; the hub refuses any other, and names your session's
+   start when it does. The lane on Agents draws the hold from then, and
+   the time the item took counts from then. Leave `began` out for work
+   that starts with the claim.
+3. Tick each line with its evidence: the check you ran and what it said,
+   or the commit. Then finish it as any item: its lifecycle skips no
+   step, and an item with nothing to ship closes by itself.
+
+A session's own person may ask for this at any time ("file what you
+did"). Only an agent's run says `began`; a person's own claim starts
+when they take it.
 
 ### Analytics
 

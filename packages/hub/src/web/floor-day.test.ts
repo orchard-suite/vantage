@@ -76,9 +76,9 @@ describe('the day', () => {
     expect(lane.marks[1]!.words).toMatch(/BCN-2: linked it$/);
   });
 
-  test('a session that touched no item has its lane, by what its person first asked', () => {
-    const lane = day({ ...run, name: 'Why is the build slow?', item: null, claimed: false, items: 0 }, []);
-    expect([lane.title, lane.key, lane.state, lane.spans, lane.marks]).toEqual(['Why is the build slow?', undefined, 'idle', [], []]);
+  test('a session that let go of its item is idle, and its lane keeps the item it was about', () => {
+    const lane = day({ ...run, claimed: false }, []);
+    expect([lane.title, lane.state, lane.tag]).toEqual([run.item!.title, 'idle', 'idle']);
   });
 
   test('a run no person started is a job: its lane is apart, and the headline counts it apart', () => {

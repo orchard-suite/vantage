@@ -66,6 +66,7 @@ interface Action {
   readonly showcase?: false | { file?: string | undefined; sentence?: string | undefined; none?: string | undefined } | undefined;
   readonly claim?: boolean | number | undefined;
   readonly estimate?: number | undefined;
+  readonly began?: string | undefined;
   readonly renew?: boolean | undefined;
   readonly handout?: HandOutInput | undefined;
   readonly finish?: { move?: string | undefined; summary: string; proof?: string[] | undefined; handoff?: string | undefined; seconds?: number | undefined; cost?: { amount: number; currency: string; tokens?: number | undefined } | undefined } | undefined;
@@ -167,6 +168,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes of agent work you told your person this sitting would take, without its waits');
+  if (a.began !== undefined && !a.claim) throw badRequest('began goes with a claim: when the work started, for work done before it had an item');
   const ruled = await onRecord(ctx, p, item, verbs[0], a);
   if (ruled) return ruled;
   switch (verbs[0]) {
@@ -193,7 +195,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'unlink':
       return link(ctx, p, a.item, { ...a.unlink!, remove: true }, key);
     case 'claim':
-      return claim(ctx, p, a.item, typeof a.claim === 'number' ? a.claim : undefined, key, a.handout, a.estimate);
+      return claim(ctx, p, a.item, typeof a.claim === 'number' ? a.claim : undefined, key, a.handout, a.estimate, a.began);
     case 'renew':
       return renew(ctx, p, a.item, key);
     case 'finish': {

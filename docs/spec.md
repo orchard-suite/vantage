@@ -3888,13 +3888,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   them. Each run of today is a lane: a thin line
   while its session was open, and a bar for each item it held, from its
   claim to its release, so work reads apart from a session that only sat
-  open. Every session has a lane (VAN-3167, VANW-1387). An act that is
+  open. A session has a lane once it claimed an item (VAN-3169,
+  VANW-1416): one that claimed nothing is a conversation, with no lane
+  and no place in the count, for its own person or anyone else, though
+  the hub keeps its run and its own page still opens for its person. A
+  bar starts where its claim says the work began (`began`), when that was
+  before the claim: work a session did before it had an item is filed
+  after, and reads at its real length. An act that is
   no hold (a note, a link, a move, a tick, a question) is a mark on the
   lane at its time; acts within two minutes are one mark, which names the
-  first three. A session that touched no item has a lane too, by the
-  first line its person asked of it, and only its own person sees it; a
-  read narrowed to a program, a space, or an item lists only what worked
-  on its items. A run no person started (a routine's or a delegation's,
+  first three. A read narrowed to a program, a space, or an item lists a
+  session where it claimed an item there. A run no person started (a routine's or a delegation's,
   as its run kind says) is a job: the jobs sit apart, under the sessions,
   folded into one line of when each ran that opens to a lane each, and
   the line above counts them apart. A lane says how the run stands: working (it holds an item), waits
@@ -4029,7 +4033,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person made is never taken by a key or a header. A beat's answer says
   what people said and did to the run since, and the session's hooks
   hand it to the agent after its next tool call or prompt. The run takes
-  its title from the first line of the session's first prompt. Its
+  its title from the first line of the session's first prompt that is
+  what was asked: a leading line wholly inside square brackets is a
+  harness's note about the message, never the name (VAN-3169). Its
   claims last while the beats arrive. A worker pass
   every 15 seconds ends the claims of a run unheard for 45 seconds as
   `lost`, and claims past their end as `lapsed`, with the notice; a

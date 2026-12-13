@@ -61,6 +61,7 @@ const action = {
     .optional()
     .describe("With claim: what this run was handed (guide#runs). Send it with the run's first claim; it is a field of the run, read at runs/<run>, and each item still ships alone"),
   estimate: z.number().int().min(1).max(10080).optional().describe("With claim: the agent work, in minutes and without its waits, you told your person this sitting would take (VAN-3124). The hub scores it against the minutes the agent worked; <KIND>#sizes reads the score. Send the number you said, never one made up after"),
+  began: z.string().min(1).max(40).optional().describe("With claim, for work this session did before it had an item (VAN-3169): when the work started. turn: when your person last wrote; session: when the session opened; or an instant, 2026-11-29T15:04:00Z, no earlier than the session's start. Leave it out for work that starts now"),
   renew: z.boolean().optional().describe('Keep your claim; the laptop does this for you while you work'),
   finish: z
     .object({

@@ -15,6 +15,7 @@ const REST = [
   'Comments, history, connectors, publishing, and record moves: vantage_tool.',
   'A rewrite of a thing that exists merges from the version you last read whole: read it first, or patch. Lease a thing before a long edit (vantage_lease); a lease never blocks.',
   'Edit code only in your own session\'s worktree and land from it, never in a shared checkout.',
+  'Work that changes something is tracked: claim its item first, or file it after (guide#work-filed-after).',
 ];
 
 const LAPTOP = 'You have a disk here. For more than a line or two, vantage_checkout into a folder, edit with your own tools, and vantage_sync. Give a path where a tool takes content.';

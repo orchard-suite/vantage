@@ -161,7 +161,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'merged':
       return `took in ${d.key}, with its ${d.notes} note${d.notes === 1 ? '' : 's'} and ${d.links.length} link${d.links.length === 1 ? '' : 's'}`;
     case 'claimed':
-      return `${d.back ? 'picked it back up' : 'started working on it'}, until ${clockOf(wasRenewed(d.until, renewals) ? (renewals?.until ?? d.until) : d.until)}${renewals?.n ? `, extended ${renewals.n} time${renewals.n === 1 ? '' : 's'}` : wasRenewed(d.until, renewals) ? ', extended' : ''}${d.estimate ? `, estimated ${tookText(d.estimate * 1000)}` : ''}${d.after ? (d.after.how === 'resumed' ? ', as the session that waited on it' : ', as a new session: the one that waited on it was gone') : ''}`;
+      return `${d.back ? 'picked it back up' : 'started working on it'}, until ${clockOf(wasRenewed(d.until, renewals) ? (renewals?.until ?? d.until) : d.until)}${renewals?.n ? `, extended ${renewals.n} time${renewals.n === 1 ? '' : 's'}` : wasRenewed(d.until, renewals) ? ', extended' : ''}${d.estimate ? `, estimated ${tookText(d.estimate * 1000)}` : ''}${d.began ? `, for work it began ${clockOf(d.began)}` : ''}${d.after ? (d.after.how === 'resumed' ? ', as the session that waited on it' : ', as a new session: the one that waited on it was gone') : ''}`;
     case 'renewed':
       return `kept working on it, until ${clockOf(d.until)}`;
     case 'ran':

@@ -178,14 +178,18 @@ export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: 
 
 /** The longest title a run keeps. */
 export const TITLE_MAX = 120;
+/** A line a harness wrote about the message, never the person's words: one wholly inside square brackets. */
+const HARNESS_NOTE = /^\[[^\]]*\]$/;
 
 /**
  * Names one of the person's own runs (VAN-3167): the first line of the
- * first prompt they typed, cut short. The first name holds; a run the
- * person does not hold is left as it is. Only its person is shown it.
+ * first prompt that is what was asked, cut short. A harness that sends a
+ * task puts a note of its own first; such a line is never the name
+ * (VAN-3169). The first name holds; a run the person does not hold is
+ * left as it is. Only its person is shown it.
  */
 export async function nameRun(ctx: AppContext, p: Principal, run: string, title: string): Promise<{ readonly title: string | null }> {
-  const line = (title.split('\n').find((l) => l.trim()) ?? '').replace(/\s+/g, ' ').trim();
+  const line = title.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).find((l) => l && !HARNESS_NOTE.test(l)) ?? '';
   if (!line) return { title: null };
   const cut = line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1).trimEnd()}…` : line;
   await ctx.db.query('update runs set title = $4 where org_id = $1 and id = $2 and user_id = $3 and title is null', [p.orgId, run, p.userId, cut]);

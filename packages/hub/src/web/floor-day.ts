@@ -5,8 +5,8 @@
  * while its session was open, a bar for each item it held, and a mark for
  * each other act it made on an item (a note, a link, a move, a tick, a
  * file), so work reads apart from a session that only sat open. Every run
- * of the day has its lane (VAN-3167): the sessions people opened, then the
- * runs no person started, the jobs, in a group of their own. Each lane
+ * of the day has its lane: the sessions that claimed an item (VAN-3169),
+ * then the runs no person started, the jobs, in a group of their own. Each lane
  * says how the run stands (working, waiting on its person, stopped,
  * finished) and the acts it takes there: steer and stop while it works,
  * resume or restart once it stopped.

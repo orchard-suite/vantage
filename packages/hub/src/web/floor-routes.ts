@@ -79,7 +79,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const dayKey = asked && asked < todayKey ? asked : todayKey;
     const day = dayKey === todayKey ? startOfToday() : instantOf(Date.parse(`${dayKey}T00:00:00Z`));
     // Every session is a run (VAN-3167): the reader's own are here whatever they touched.
-    const filter = { person, scope: scope || undefined, workspace: ws?.id, sessions: true };
+    const filter = { person, scope: scope || undefined, workspace: ws?.id };
     const end = dayEnd(day);
     // The day's runs; today also the runs that stopped on a day before, for the side panel.
     const [ofDay, before, active] = await Promise.all([

@@ -137,7 +137,7 @@ describe("the Floor's pages", () => {
     expect((await page('/floor', 'floor', other)).view.programs).toEqual([]);
   });
 
-  test('every session has a lane: one with no item by what its person asked, an act as a mark, and a job apart (VANW-1387)', async () => {
+  test('a session has a lane once it claimed: a conversation has none, and a job is apart (VANW-1416)', async () => {
     const { t, me, other, ws, agent, page } = await seeded();
     const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
     await t.ctx.db.query(
@@ -150,17 +150,16 @@ describe("the Floor's pages", () => {
     await note(t.ctx, run('sess-2'), 'ADA-1', 'The cache key leaves out the currency.', 'n1');
     await link(t.ctx, { ...run('job-ins_1-01'), background: { kind: 'routine', ref: 'ins_1' } }, 'ADA-2', { rel: 'relates', target: 'ADA-1' }, 'l1');
     const v = (await page('/floor', 'floor')).view;
-    expect(words(v)).toBe('1 working, 1 idle, and 4 ran today. 1 job ran.');
+    expect(words(v)).toBe('1 working, and 2 ran today. 1 job ran.');
     const by = new Map(v.day.rows.map((r) => [r.id, r]));
-    expect([...by.keys()].sort()).toEqual(['run-a', 'run-b', 'sess-1', 'sess-2']);
-    expect([by.get('sess-1')!.title, by.get('sess-1')!.key, by.get('sess-1')!.spans.length]).toEqual(['Why is the checkout test flaky?', undefined, 0]);
-    expect(by.get('sess-2')!.marks.map((m) => m.words)).toEqual([expect.stringContaining('ADA-1')]);
+    // The session that only sat open and the one that only noted are conversations: neither has a lane.
+    expect([...by.keys()].sort()).toEqual(['run-a', 'run-b']);
     // A job's line is the routine by name, with the item it touched as its key.
     expect(v.day.jobs.map((r) => [r.id, r.job, r.title, r.key, r.marks.length])).toEqual([['job-ins_1-01', 'routine', 'close-shipped', 'ADA-2', 1]]);
-    // Narrowed to a program, only what worked on its items is listed; and no other person sees a session that touched none.
-    expect((await page('/floor?scope=shop', 'floor')).view.day.rows.map((r) => r.id).sort()).toEqual(['run-a', 'run-b', 'sess-2']);
+    // Narrowed to a program, a session is listed where it claimed an item there.
+    expect((await page('/floor?scope=shop', 'floor')).view.day.rows.map((r) => r.id).sort()).toEqual(['run-a', 'run-b']);
     expect((await page('/floor', 'floor', other)).view.day.rows).toEqual([]);
-    // Its page opens for its person.
+    // A conversation's own page still opens for its person, and for nobody else.
     expect((await page('/runs/sess-1', 'run')).place).toBeDefined();
     expect((await t.app.request('/runs/sess-1', { headers: other.headers })).status).toBe(404);
   });

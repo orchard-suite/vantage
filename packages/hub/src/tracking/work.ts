@@ -26,6 +26,7 @@ import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
 import { resumeCard } from './resume.ts';
 import { sameSession, wakeHolds } from './wake.ts';
 import { budgetStop } from './budget.ts';
+import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { startWait } from './streams.ts';
 
@@ -41,8 +42,10 @@ const until = (minutes: number): string => new Date(Date.now() + minutes * 60_00
  * for the same agent; a claim after it answers where that run stood.
  * `estimate` is the agent time in minutes the sitting was said to take,
  * kept on the claim and scored against the time it took (VAN-3124).
+ * `began` is when the work started, for work a session did before it had
+ * an item (VAN-3169); the hold is read from then.
  */
-export async function claim(ctx: AppContext, p: Principal, ref: string, minutes: number | undefined, key: string | undefined, handout?: HandOutInput, estimate?: number): Promise<WriteAnswer> {
+export async function claim(ctx: AppContext, p: Principal, ref: string, minutes: number | undefined, key: string | undefined, handout?: HandOutInput, estimate?: number, began?: string): Promise<WriteAnswer> {
   requirePerson(p, 'a claim');
   const again = await repeat(ctx, p, key);
   if (again) return again;
@@ -76,6 +79,8 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const wait = s.claim && claimedBy(s.claim, p) ? undefined : await startWait(tx, ctx, f.kind.definition, s);
     if (wait) throw new HttpError(409, wait);
     const run = runOf(p);
+    if (began !== undefined && s.claim && holds && claimedBy(s.claim, p)) throw badRequest(`${s.key} is yours already: began goes with the claim that takes an item, for work done before it`);
+    const since = await beganOf(tx, p.orgId, actor.run ?? undefined, began);
     // A wait an agent run made is resumed by that run's session (ORC-1021): another agent run waits until the wake's hold ends.
     const waited = s.resume?.woke ? s.resume : s.waiter;
     const same = !!waited && (await sameSession(tx, p.orgId, waited.run, run));
@@ -92,7 +97,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     if (s.claim && !holds && !claimedBy(s.claim, p)) events.push({ id: s.id, data: { type: 'released', userId: s.claim.userId, how: Date.parse(s.claim.until) <= Date.now() ? 'lapsed' : 'lost' } });
     // After a wake, the history says whether the session that waited resumed the item or a new one took it.
     const after = s.resume?.woke ? { after: { run: s.resume.run, how: same ? ('resumed' as const) : ('taken' as const) } } : {};
-    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run, ...(estimate !== undefined ? { estimate: estimate * 60 } : {}), ...after } });
+    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run, ...(estimate !== undefined ? { estimate: estimate * 60 } : {}), ...(since ? { began: since } : {}), ...after } });
     if (given) await keepHandout(tx, p.orgId, actor, given);
     // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
     const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);
