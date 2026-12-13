@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.24.3](https://github.com/orchard-suite/vantage/compare/v6.24.2...v6.24.3) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** agents day opens on now and follows it ([85fe3b7](https://github.com/orchard-suite/vantage/commit/85fe3b707981e16a62e1a5f6dcfd3c9338efeff4))
+
 ## [6.24.2](https://github.com/orchard-suite/vantage/compare/v6.24.1...v6.24.2) (2026-12-13)
 
 ### Bug Fixes
