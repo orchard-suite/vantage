@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.36.3](https://github.com/orchard-suite/vantage/compare/v6.36.2...v6.36.3) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** program jobs find outcomes and words ([53641a6](https://github.com/orchard-suite/vantage/commit/53641a689932ad3e12911e7219afc61343554b26))
+
 ## [6.36.2](https://github.com/orchard-suite/vantage/compare/v6.36.1...v6.36.2) (2026-12-13)
 
 ### Bug Fixes
