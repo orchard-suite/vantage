@@ -86,6 +86,7 @@ jobs:
             scripts/session-lib.sh scripts/session-lib.sh
             scripts/paused.sh scripts/paused.sh
             scripts/spend.mjs scripts/spend.mjs
+            packages/mcp/src/run-meter.mjs scripts/run-meter.mjs
             scripts/sessions-join.mjs scripts/sessions-join.mjs
             scripts/eval-reply.sh scripts/eval-reply.sh
             scripts/eval-reply.ts scripts/eval-reply.ts

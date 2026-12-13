@@ -28,7 +28,7 @@ import { READ, WRITE, WRITE_SHAPE_FILES } from './verbs.ts';
 import { checkout, sync } from './workcopy.ts';
 import { restOf, textApiOf } from './hub-http.ts';
 import { staleCopies } from './standard-copy.ts';
-import { sessionRun, type CostOf } from './run-cost.ts';
+import { priceActions, sessionRun, type CostOf } from './run-cost.ts';
 import { gitFacts, type GitFacts } from './session-facts.ts';
 import { seatOf, type Seat } from './seat.ts';
 
@@ -276,23 +276,8 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   const claimedAt = new Map<string, string>();
   laptop.registerTool(ITEM.name, { description: `${ITEM.description} A file to attach is given by its path.`, inputSchema: ITEM.laptopShape }, (args) =>
     guarded(async () => {
-      const now = new Date().toISOString();
-      for (const a of args.actions) if (a.item && a.claim && !claimedAt.has(a.item)) claimedAt.set(a.item, now);
-      // A finish that names no cost carries what the estate's meter says the run cost, and one that names no
-      // seconds how long the run worked since this session claimed the item, when the meter can say (VAN-3124).
-      const priced = await Promise.all(
-        args.actions.map(async (a) => {
-          if (!a.finish || !opts.costOf) return a;
-          const since = a.item ? claimedAt.get(a.item) : undefined;
-          const timed = a.finish.seconds === undefined && since !== undefined;
-          if (a.finish.cost && !timed) return a;
-          const m = await opts.costOf(run, timed ? since : undefined);
-          if (!m) return a;
-          // No minute worked reads as the meter not knowing yet, never as a run that took no time.
-          return { ...a, finish: { ...a.finish, ...(a.finish.cost ? {} : { cost: m.cost }), ...(timed && m.seconds ? { seconds: m.seconds } : {}) } };
-        }),
-      );
-      for (const a of args.actions) if (a.item && a.finish) claimedAt.delete(a.item);
+      // A finish that names no cost or no seconds carries what the estate's meter says (VAN-3010, VAN-3124).
+      const priced = await priceActions(args.actions, claimedAt, opts.costOf, run, new Date().toISOString());
       const handed = handout ? priced.findIndex((a) => a.claim && !a.handout) : -1;
       // The bridge makes each action's key, so a call it sends again lands once.
       const actions = priced.map(({ attach, ...a }, i) => ({

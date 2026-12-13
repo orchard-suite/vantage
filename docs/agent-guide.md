@@ -4255,9 +4255,9 @@ note you may change has Edit or retract under it.
   "review", "summary": "...", "proof": ["commit abc1234"], "handoff":
   "...", "seconds": 640, "cost": {"amount": 0.42, "currency": "USD"}}}`.
   The run record, the move, and the release each land as their own event.
-  On a laptop whose estate names a cost meter, a finish with no `cost`
-  carries what the meter says the run cost; send `cost` only when your
-  runtime reported one. The skill `vantage-work` walks through it.
+  Where your session's estate names a cost meter, a finish with no `cost`
+  carries what the meter says the run cost, from the local bridge or the
+  plugin's hook alike; send `cost` only when your runtime reported one. The skill `vantage-work` walks through it.
 - `vantage_checkout` of a kind's list writes its items as files under
   `work/<space>/<kind>/`; a new file there is a new item of that kind on
   sync.
@@ -7609,8 +7609,8 @@ anyone for an estimate.
   median and 85th percentile of each item's runs' `seconds` summed,
   over items whose every record gave seconds), their clock time apart
   (the time from a claim to its record, where a record gave none, waits
-  included), and the open items already past one. A laptop's bridge
-  fills `seconds` from the estate's meter when you send none: the
+  included), and the open items already past one. Your session fills
+  `seconds` from the estate's meter when you send none: the
   minutes the run used tokens since it claimed the item, so a test
   suite or a person awaited is not counted. Read it before you size new work.
   That agent time is the estimate (VAN-3124): when you size work, or

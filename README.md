@@ -216,7 +216,9 @@ JSON line, `{"amount": 1.25, "currency": "USD", "tokens": 4200,
 "seconds": 900}`. `seconds` is how long the run worked since that claim,
 the minutes it used tokens in; the record keeps it as the run's agent
 time. A command that fails, takes more than ten seconds, or prints no
-cost leaves both out and never holds the finish. With `VANTAGE_HANDOUT` set, the
+cost leaves both out and never holds the finish. The remote plugin, which
+runs no bridge, does the same from its hook on the item call, with the
+same rule (`packages/mcp/src/run-meter.mjs`). With `VANTAGE_HANDOUT` set, the
 session's first claim carries it as the run's hand-out (VAN-3074): JSON
 with `words` and optional `name`, `items`, `query`, `by`, and `from`, or
 plain words.

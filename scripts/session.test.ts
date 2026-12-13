@@ -15,6 +15,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'vantage-session-'));
 const RELEASED = join(scratch, 'released', 'scripts');
 mkdirSync(RELEASED, { recursive: true });
 for (const f of ['session.sh', 'session-lib.sh', 'mcp-headers.sh', 'paused.sh', 'spend.mjs']) cpSync(join(HERE, f), join(RELEASED, f));
+cpSync(join(HERE, '..', 'packages', 'mcp', 'src', 'run-meter.mjs'), join(RELEASED, 'run-meter.mjs'));
 
 interface Call {
   readonly path: string;
@@ -49,8 +50,8 @@ function machine(opts: { readonly link?: string } = {}) {
   sleepers.push(claude);
   const env = { PATH: process.env['PATH'] ?? '', HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'), CLAUDE_PID: String(claude.pid), CLAUDE_PROJECT_DIR: home, VANTAGE_BEAT_SECONDS: '1' };
   const dir = join(home, 'state', 'vantage', 'sessions', String(claude.pid));
-  const run = async (script: string, args: readonly string[], input?: unknown, from = HERE): Promise<string> => {
-    const p = Bun.spawn(['sh', join(from, script), ...args], { env, stdin: input === undefined ? 'ignore' : Buffer.from(JSON.stringify(input)), stdout: 'pipe', stderr: 'ignore' });
+  const run = async (script: string, args: readonly string[], input?: unknown, from = HERE, more: Record<string, string> = {}): Promise<string> => {
+    const p = Bun.spawn(['sh', join(from, script), ...args], { env: { ...env, ...more }, stdin: input === undefined ? 'ignore' : Buffer.from(JSON.stringify(input)), stdout: 'pipe', stderr: 'ignore' });
     const out = await new Response(p.stdout).text();
     await p.exited;
     return out;
@@ -58,7 +59,7 @@ function machine(opts: { readonly link?: string } = {}) {
   return {
     claude,
     dir,
-    hook: (cmd: string, input?: unknown, from?: string) => run('session.sh', [cmd], input, from),
+    hook: (cmd: string, input?: unknown, from?: string, more?: Record<string, string>) => run('session.sh', [cmd], input, from, more),
     loop: (from?: string) => Bun.spawn(['sh', join(from ?? HERE, 'session.sh'), 'loop', String(claude.pid)], { env, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }),
     headers: async (from?: string) => JSON.parse(await run('mcp-headers.sh', [], undefined, from)) as Record<string, string>,
     helperEnv: { ...env, CLAUDE_CODE_MCP_SERVER_URL: `${HUB}/mcp` },
@@ -311,6 +312,23 @@ describe("a session's hooks", () => {
     const [spend] = await called('spend', 1, from);
     expect(spend!.body).toEqual({ usage: [{ model: 'claude-opus-5-5', input: 10, cacheWrite: 500, cacheWrite1h: 0, cacheRead: 1000, output: 50 }], peak: 1510 });
     expect(JSON.stringify(spend!.body)).not.toContain('words');
+  });
+
+  test('where no bridge runs, a finish with no seconds carries what the meter says since this session claimed the item; in a checkout the bridge does it', async () => {
+    const meter = join(scratch, 'meter');
+    writeFileSync(meter, '#!/bin/sh\n[ -n "$3" ] && echo "{\\"amount\\":0.5,\\"currency\\":\\"USD\\",\\"seconds\\":90,\\"run\\":\\"$2\\"}"\n', { mode: 0o755 });
+    const more = { VANTAGE_RUN_COST: `${meter} cost` };
+    const call = (action: object) => ({ session_id: 'session-1', tool_name: 'mcp__plugin_vantage_vantage__vantage_item', tool_input: { actions: [{ item: 'SW-12', ...action }] } });
+    const released = machine();
+    await released.hook('start', { session_id: 'session-1', source: 'startup' }, RELEASED);
+    expect(await released.hook('meter', call({ claim: true }), RELEASED, more)).toBe('');
+    const out = JSON.parse(await released.hook('meter', call({ finish: { proof: 'tests pass' } }), RELEASED, more)) as { hookSpecificOutput: { updatedInput: unknown } };
+    expect(out.hookSpecificOutput.updatedInput).toEqual({ actions: [{ item: 'SW-12', finish: { proof: 'tests pass', cost: { amount: 0.5, currency: 'USD' }, seconds: 90 } }] });
+    released.claude.kill();
+    const checkout = machine();
+    await checkout.hook('start', { session_id: 'session-2', source: 'startup' });
+    await checkout.hook('meter', call({ claim: true }), HERE, more);
+    expect(await checkout.hook('meter', call({ finish: {} }), HERE, more)).toBe('');
   });
 });
 
