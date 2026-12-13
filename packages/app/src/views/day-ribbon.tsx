@@ -2,7 +2,8 @@
  * Your day's ribbon (VAN-5056 point 2): the day, midnight to midnight, as
  * one strip that scrolls sideways and opens on now, or on the working hours
  * of a past day; the hours outside them hatched, as on the Agents page.
- * Three lanes: Talk, a bar for each meeting or call at its true length;
+ * Up to three lanes, each drawn only while a connected source fills it
+ * (the day's `sees`): Talk, a bar for each meeting or call at its true length;
  * Mail, a bin a quarter hour wide for what came in above the line and what
  * was sent below it, its height its count; Work, a pill for each half
  * hour's closes. A mark says what it is on hover, and a press opens its
@@ -269,6 +270,8 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
   const shown = picked ? (picked.id.startsWith('t:') ? r.bars.find((b) => `t:${b.a.id}` === picked.id) : r.bins.find((b) => `b:${b.id}` === picked.id)) : undefined;
   const count = (k: Activity['kind']) => acts.filter((a) => a.kind === k).length;
   const talks = count('meeting') + count('call');
+  // A lane draws only while a connected source fills it.
+  const sees = (...kinds: readonly Activity['kind'][]) => kinds.some((k) => m.sees.includes(k));
   const ready = acts.filter((a) => isTalk(a) && a.transcript === 'ready').length;
   const back = () => {
     const s = scroller.current;
@@ -310,30 +313,38 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
                 </span>
               ) : null}
             </div>
-            <div className="dd-name">
-              <b>Talk</b>
-              <span>{talks}</span>
-              {ready ? (
-                <span className="dd-rk" title="Transcripts ready to read">
-                  <i>
-                    <Icon name="quote" size={9} />
-                  </i>
-                  {ready} ready
-                </span>
-              ) : null}
-            </div>
-            <div className="dd-track dd-talk" style={{ height: r.rows * ROW_H + BAR_TOP + 2 }}>
-              {r.bars.map(bar)}
-            </div>
-            <div className="dd-name">
-              <b>Mail</b>
-              <span className="dk-mail-in">{count('mail-in')} in</span>
-              <span className="dk-mail-out">{count('mail-out')} sent</span>
-            </div>
-            <div className="dd-track dd-mail" style={{ height: MAIL_H }}>
-              <i className="dd-mid" />
-              {r.bins.filter((b) => b.kind !== 'closed').map(bin)}
-            </div>
+            {sees('meeting', 'call') ? (
+              <>
+                <div className="dd-name">
+                  <b>Talk</b>
+                  <span>{talks}</span>
+                  {ready ? (
+                    <span className="dd-rk" title="Transcripts ready to read">
+                      <i>
+                        <Icon name="quote" size={9} />
+                      </i>
+                      {ready} ready
+                    </span>
+                  ) : null}
+                </div>
+                <div className="dd-track dd-talk" style={{ height: r.rows * ROW_H + BAR_TOP + 2 }}>
+                  {r.bars.map(bar)}
+                </div>
+              </>
+            ) : null}
+            {sees('mail-in', 'mail-out') ? (
+              <>
+                <div className="dd-name">
+                  <b>Mail</b>
+                  <span className="dk-mail-in">{count('mail-in')} in</span>
+                  <span className="dk-mail-out">{count('mail-out')} sent</span>
+                </div>
+                <div className="dd-track dd-mail" style={{ height: MAIL_H }}>
+                  <i className="dd-mid" />
+                  {r.bins.filter((b) => b.kind !== 'closed').map(bin)}
+                </div>
+              </>
+            ) : null}
             <div className="dd-name">
               <b>Work</b>
               <span>{count('closed')} closed</span>

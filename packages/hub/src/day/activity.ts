@@ -82,6 +82,8 @@ export interface DaySource {
   readonly name: string;
   /** Whether it reads through the person's tools at the gate; one that does not reads before the gate answers. */
   readonly live: boolean;
+  /** The kinds of activity it fills: a lane Today draws only while a source that fills it is connected. */
+  readonly kinds: readonly ActivityKind[];
   read(ctx: AppContext, p: Principal, w: DayWindow, tools: SourceTools): Promise<SourceRead>;
 }
 

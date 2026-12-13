@@ -22,11 +22,14 @@ const DAY: Activity[] = [
 ];
 const OWN: Activity[] = [{ id: 'closed:SW-1', kind: 'closed', at: min(-100), title: 'Show the sale price', who: [], key: 'SW-1', href: '/w/shop/work/SW-1' }];
 
-const model = (activity: Activity[], own: boolean, gaps: DayModel['gaps'] = []): DayModel => ({ day: '2026-12-11', label: 'today', today: true, prev: '2026-12-10', zone: 'America/Chicago', at: min(0), own, fold: foldDay(activity, NOW), gaps });
+const ALL: DayModel['sees'] = ['closed', 'mail-in', 'mail-out', 'meeting', 'call'];
+const model = (activity: Activity[], own: boolean, gaps: DayModel['gaps'] = [], sees: DayModel['sees'] = ALL): DayModel => ({ day: '2026-12-11', label: 'today', today: true, prev: '2026-12-10', zone: 'America/Chicago', at: min(0), own, fold: foldDay(activity, NOW), gaps, sees });
 
 let realFetch: typeof fetch;
 let asked: string[];
 let whole: (() => void) | undefined;
+/** The whole day as a hub with no Microsoft 365 tools answers it. */
+let unhooked = false;
 
 beforeEach(() => {
   realFetch = globalThis.fetch;
@@ -39,12 +42,13 @@ beforeEach(() => {
     if (url.includes('/api/v1/day/transcript')) return Promise.resolve(json({ lines: [{ at: '00:00:01', who: 'Sam Sample', text: 'Let us start with Beacon.' }], cut: false }));
     if (url.includes('sources=own')) return Promise.resolve(json(model(OWN, true)));
     // The whole day waits on the person's tools until the test lets it answer.
-    return new Promise<Response>((answer) => (whole = () => answer(json(model([...OWN, ...DAY], false)))));
+    return new Promise<Response>((answer) => (whole = () => answer(json(unhooked ? model(OWN, false, [{ source: 'microsoft', gap: 'off' }], ['closed']) : model([...OWN, ...DAY], false)))));
   }) as typeof fetch;
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
   whole = undefined;
+  unhooked = false;
 });
 
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
@@ -80,6 +84,19 @@ describe('Your day', () => {
     expect(just.textContent).toContain('Transcript not posted yet');
     expect(c.querySelector('.dd-now')).not.toBeNull();
     expect(c.querySelector('.td-sh')?.textContent).toContain('4 conversations, 22\u00a0in, 1\u00a0closed');
+  });
+
+  test('a day with no mail or meetings connected draws only the Work lane', async () => {
+    unhooked = true;
+    const c = draw();
+    await settle();
+    // While the tools are still read, every lane stands, so a hub that has them does not grow when they answer.
+    expect([...c.querySelectorAll('.dd-name b')].map((b) => b.textContent)).toEqual(['Talk', 'Mail', 'Work']);
+    await act(async () => whole?.());
+    await settle();
+    expect([...c.querySelectorAll('.dd-name b')].map((b) => b.textContent)).toEqual(['Work']);
+    expect(c.querySelector('.dd-pill')?.getAttribute('aria-label')).toBe('SW-1 Show the sale price');
+    expect(c.querySelector('.td-note')?.textContent).toContain('an admin switches on');
   });
 
   test('a meeting opens its card with who was there and its transcript to read or download', async () => {

@@ -207,6 +207,7 @@ export async function calls(call: ProductCall, w: DayWindow, person: string | un
 export const microsoftSource: DaySource = {
   name: 'microsoft',
   live: true,
+  kinds: ['mail-in', 'mail-out', 'meeting', 'call'],
   async read(ctx, p, w, tools) {
     const call = tools.reads(GRAPH);
     // Tools that are on but none at Graph are a gap too, never an empty day.
