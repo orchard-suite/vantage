@@ -7017,6 +7017,23 @@ proposed.
 - **One proposal per run.** An open proposal of its own that already
   names a change is left as it stands.
 
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
+| Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
+| List the outcomes | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
+| What changed | `vantage_read program/<scope>#since` | `GET /text/read?address=program%2F<scope>%23since` |
+| Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
+| Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
+| Place it | `vantage_item` with `place` | `PUT /items` `{"item": "PAY-10", "place": {"after": "PAY-9"}}` |
+| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [...]}` |
+| File a proposal | `vantage_write` to the proposal kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
+
+An HTTP write sends an `Idempotency-Key` header.
+
 ### The program week job
 
 The program week job writes a program's week (VAN-3067, VAN-3072): a
@@ -7046,20 +7063,13 @@ under a standing delegation over the program whose policy lists
 4. End with a summary: the edition that waits for the owner to publish,
    and each conflict filed, by link.
 
-**Their calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
 the run has:
 
 | Step | Hub's tools | HTTP |
 |---|---|---|
 | Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
 | Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
-| List the outcomes | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
-| What changed | `vantage_read program/<scope>#since` | `GET /text/read?address=program%2F<scope>%23since` |
-| Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
-| Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
-| Place it | `vantage_item` with `place` | `PUT /items` `{"item": "PAY-10", "place": {"after": "PAY-9"}}` |
-| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [...]}` |
-| File a proposal | `vantage_write` to the proposal kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
 | Read the status draft | `vantage_read status/<scope>` | `GET /text/read?address=status%2F<scope>` |
 | Write its words | `vantage_write` to `status/<scope>`, text `## Words` and the words | `POST /text/write` `{"writes": [{"address": "status/<scope>", "text": "## Words\n\n..."}]}` |
 | Read the sweep | `vantage_read <PREFIX>#sweep` | `GET /text/read?address=<PREFIX>%23sweep` |
