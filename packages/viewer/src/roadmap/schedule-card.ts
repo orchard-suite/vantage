@@ -2,7 +2,9 @@
  * One card on the Schedule (VAN-3166), on a laptop and on a phone: its
  * rank and key, its title, its size and time, what it waits on and how
  * many it frees, and for the card at work how long it has worked and
- * whether its builder went quiet. A label shows only when it says
+ * whether its builder went quiet. Its bar spans the likely to the late
+ * time, with a tick at likely, and turns amber past likely and red past
+ * late. A label shows only when it says
  * something, as plain words, never a pill. A critical card and a stuck
  * one stand out by their edge.
  */
@@ -22,14 +24,32 @@ export const waitsWords = (c: ScheduleCard): string => `waits on ${c.waitsOn.len
 /** Its size and time: "S · 45 m to 1 h 12 m". */
 export const sizeWords = (c: ScheduleCard): string => [c.size ?? 'no size', timeText(c.time)].join(' · ');
 
+/** How a card at work stands against its size: under its likely time, past it, or past its late time. */
+export type Pace = 'on' | 'over' | 'late';
+
 /** The words of a card at work: how long it worked against its size, and how long its builder has been quiet. */
-export function liveWords(c: ScheduleCard, now: number): { readonly worked: string; readonly quiet?: string; readonly share: number } | undefined {
+export interface LiveWords {
+  readonly worked: string;
+  readonly quiet?: string;
+  readonly pace: Pace;
+  /** How far the bar fills, as a share of the late time, at most 1. */
+  readonly fill: number;
+  /** Where the likely time sits on the bar, as a share of the late time. */
+  readonly tick: number;
+}
+
+export function liveWords(c: ScheduleCard, now: number): LiveWords | undefined {
   if (!c.live) return undefined;
   const took = Math.max(0, (now - Date.parse(c.live.since)) / 60_000);
-  const share = c.time.likely ? took / c.time.likely : 0;
-  const worked = share > 1.5 ? `At work ${minutesText(took)}, ${share.toFixed(1)} times its size` : `At work ${minutesText(took)} of a likely ${minutesText(c.time.likely)}`;
+  const { likely } = c.time;
+  const late = Math.max(c.time.late, likely);
+  const pace: Pace = took > late ? 'late' : took > likely ? 'over' : 'on';
+  const worked =
+    pace === 'late' ? `At work ${minutesText(took)}, ${minutesText(took - late)} past its late ${minutesText(late)}`
+    : pace === 'over' ? `At work ${minutesText(took)}, ${minutesText(took - likely)} past its likely ${minutesText(likely)}`
+    : `At work ${minutesText(took)} of a likely ${minutesText(likely)}`;
   const quiet = c.live.waits ? `Waits for its person since ${clock(c.live.heard)}` : c.live.quiet >= QUIET_SHOWN ? `Quiet since ${clock(c.live.heard)}, ${minutesText(c.live.quiet)}` : undefined;
-  return { worked, ...(quiet ? { quiet } : {}), share };
+  return { worked, ...(quiet ? { quiet } : {}), pace, fill: late ? Math.min(1, took / late) : 0, tick: late ? likely / late : 1 };
 }
 
 export interface CardHost {
@@ -57,11 +77,14 @@ export function scheduleCard(c: ScheduleCard, host: CardHost, opts: { readonly l
   if (said.length) el.appendChild(h('span', `sc-line${c.critical ? ' crit' : ''}`, said.join(' · ')));
   const live = liveWords(c, host.now);
   if (live) {
-    const bar = h('i', 'sc-bar');
+    const bar = h('i', `sc-bar ${live.pace}`);
     const fill = h('b');
-    fill.style.width = `${Math.min(100, Math.round(live.share * 100))}%`;
-    bar.appendChild(fill);
-    el.append(bar, h('span', `sc-line${c.live?.stuck ? ' bad' : ''}`, live.worked));
+    fill.style.width = `${Math.round(live.fill * 100)}%`;
+    const tick = h('i', 'sc-likely');
+    tick.style.left = `${Math.round(live.tick * 100)}%`;
+    bar.append(fill, tick);
+    const tone = c.live?.stuck || live.pace === 'late' ? ' bad' : live.pace === 'over' ? ' over' : '';
+    el.append(bar, h('span', `sc-line${tone}`, live.worked));
     if (live.quiet) el.appendChild(h('span', `sc-line${c.live?.stuck ? ' bad' : ''}`, live.quiet));
   }
   const open = (e: Event): void => {
