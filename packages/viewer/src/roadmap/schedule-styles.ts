@@ -73,9 +73,11 @@ export const SC_CSS = `
 .sc-title{font-size:var(--fs-s);font-weight:650;line-height:1.3}
 .sc-line{color:var(--ink2);font-size:var(--fs-xs);line-height:1.35}
 .sc-line.waits{color:var(--warn-ink)}.sc-line.crit{color:var(--accent-ink);font-weight:590}.sc-line.bad{color:var(--bad-ink);font-weight:590}
-.sc-bar{display:block;height:4px;margin:3px 0 1px;border-radius:var(--r-pill);background:var(--line)}
+.sc-bar{position:relative;display:block;height:4px;margin:5px 0 3px;border-radius:var(--r-pill);background:var(--line)}
 .sc-bar b{display:block;height:100%;border-radius:var(--r-pill);background:var(--ok-ink)}
-.sc-card.stuck .sc-bar b{background:var(--bad-ink)}
+.sc-bar.over b{background:var(--health-risk)}.sc-bar.late b,.sc-card.stuck .sc-bar b{background:var(--health-off)}
+.sc-bar .sc-likely{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;background:var(--ink)}
+.sc-line.over{color:var(--health-risk);font-weight:590}
 .sc-late{position:absolute;top:12px;bottom:12px;border-left:2px solid var(--ok-ink);border-right:1px dashed var(--line2);background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 8px)}
 .sc-end{position:absolute;top:0;left:6px;color:var(--ok-ink);font-size:var(--fs-xs);white-space:nowrap}
 .sc-end.late{top:auto;bottom:0;left:calc(100% + 6px);color:var(--ink2)}
