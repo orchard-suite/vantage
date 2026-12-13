@@ -4087,7 +4087,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the started items of each stream, a top level outcome and its parts,
   or work under no outcome (VAN-3165); a hold or claim past it is
   refused with the stream and who holds what, and every board lists
-  what is in flight first, by stream. One function answers what is next
+  what is in flight first, by stream. `now` has a gate (VAN-3164 point
+  5, ORC-0072, `tracking/now-gate.ts`), judged as each event of a write
+  is appended so no door skips it: a new roadmap item with no `Seen in
+  use` section lands in `later`; a move into `now` is made only by a
+  person who owns the item, with a cost seen in use, under the kind's
+  `now_limit` of top level outcomes for its program; anyone else's move,
+  an agent's always, lands as a proposal for the owner, one card on
+  their Desk that one press accepts; a move out asks nobody. One function answers what is next
   (`tracking/next.ts`): outcomes by horizon then place, parts by place,
   an item with open parts never next, and an item held, blocked, asked,
   or past its stream's limit skipped with why; for a program, the next

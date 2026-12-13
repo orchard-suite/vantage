@@ -125,7 +125,11 @@ Each step is a proposal the person can change, never a silent choice.
    level is a register of whole commitments by its own rule.
 6. **Order it.** A `waits-on` link says an item cannot start before
    another. `horizon` says when: `now` is being worked or next to start,
-   `next` follows it, `later` is everything else. Inside `now` and `next`,
+   `next` follows it, `later` is everything else. `now` is gated
+   (`guide#roadmaps`): an item goes there only with a `## Seen in use`
+   section and its owner's yes, so setting `horizon: now` files the
+   proposal the owner accepts, and a new item with no such section
+   lands in `later`. Inside `now` and `next`,
    put the items in the order they should be worked with `place`
    (`{"item": "PLAN-4", "place": "first"}`, then `{"after": "PLAN-4"}` for
    each one after it); every list, board, and outline shows that order.

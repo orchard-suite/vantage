@@ -23,6 +23,7 @@ import { startState } from './kinds.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { WRITTEN_TITLE_MAX } from './state.ts';
 import { commit, saveBody, type Pending, type WriteAnswer } from './write.ts';
+import { gatesNow, landsIn, saysYes } from './now-gate.ts';
 
 /** The most items one copy makes. */
 export const STAMP_MAX = 200;
@@ -134,6 +135,9 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, input: S
       const dated = new Set(dateLabels(f));
       const labels: Record<string, LabelValue> = Object.fromEntries(Object.entries(s.labels).map(([k, v]) => [k, dated.has(k) && typeof v === 'string' && days ? moved(v, days) : v]));
       const text = await bodyText(tx, s);
+      // A copy is new work: it passes the gate into now as any new item does (VAN-3164), and an outcome only its owner puts in now waits in next.
+      landsIn(def, labels, text ?? undefined, parent !== null);
+      if (labels['horizon'] === 'now' && parent === null && gatesNow(def) && !saysYes(p, s.owner)) labels['horizon'] = 'next';
       const bodyId = text?.trim() ? await saveBody(tx, id, text) : null;
       const start = startState(def);
       const title = parent === null && input.title ? input.title.trim() : s.title;

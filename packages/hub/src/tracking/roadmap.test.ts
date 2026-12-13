@@ -9,6 +9,9 @@ import { importRoadmap, parseRoadmap } from './import.ts';
 import { kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
 
+/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
+
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
@@ -49,7 +52,7 @@ describe('roadmap items work out their state from proof', () => {
   test('parts move a roadmap item through building to shipped, as events the hub makes, and never back', async () => {
     const s = await seeded();
     const { t, p } = s;
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r1');
     await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'AUTH-1' }, 'w1');
     await put(t.ctx, p, { kind: 'SW', title: 'Read prices through the cache', parent: 'AUTH-1' }, 'w2');
     expect(await stateOf(s, 'AUTH-1')).toBe('planned');
@@ -172,7 +175,7 @@ describe('roadmap items work out their state from proof', () => {
   test('a document\'s plan lists the items a reader may see that add, change, or retire its boxes, and a lifecycle view counts its states', async () => {
     const s = await seeded();
     const { t, p, ws } = s;
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Add the cache', labels: { horizon: 'next' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Add the cache', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r1');
     await link(t.ctx, p, 'AUTH-1', { rel: 'adds', target: `${ws.slug}/shop#cache` }, 'l1');
     await link(t.ctx, p, 'AUTH-1', { rel: 'changes', target: `${ws.slug}/shop#api` }, 'l2');
     const me = await t.bearer('author');

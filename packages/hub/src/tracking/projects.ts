@@ -28,6 +28,8 @@ export const TASK_LIST = 'Tasks';
 export const WORK_LIST = 'Work';
 /** The list of orders a space gets with its first order (VAN-5049): what its people asked to have done, carried by the hub. */
 export const ORDER_LIST = 'Orders';
+/** The list of proposals a space gets with the first one the hub files for it (VAN-3164): a move into now that waits for its owner's yes. */
+export const PROPOSAL_LIST = 'Proposals';
 /** The list a space gets when it connects a repository (VAN-3135, VAN-3154): work an agent builds and proof ships. */
 export const AGENTIC_LIST = 'Agentic work';
 
@@ -203,21 +205,23 @@ export async function bringOver(ctx: AppContext): Promise<number> {
 
 /**
  * The kind a new item is filed to: the kind the name names, or, for
- * `<space>/orders` in a personal or team space the caller authors in and
- * that keeps no order kind yet, its Orders list, made now (VAN-5049).
- * Nobody files an order by hand, so a space keeps no empty Orders list.
+ * `<space>/orders` or `<space>/proposals` in a personal or team space the
+ * caller authors in and that keeps no kind of that job yet, its Orders
+ * (VAN-5049) or Proposals (VAN-3164) list, made now. The hub files those
+ * itself, so a space keeps no empty list of them.
  */
 export async function kindToFile(ctx: AppContext, p: Principal, name: string): Promise<KindRow | undefined> {
   const named = await kindNamed(ctx.db, p.orgId, name);
-  const m = named || p.module ? null : /^([a-z0-9][a-z0-9-]*)\/(?:work\/)?orders$/.exec(name.trim());
+  const m = named || p.module ? null : /^([a-z0-9][a-z0-9-]*)\/(?:work\/)?(orders|proposals)$/.exec(name.trim());
   if (!m) return named;
+  const [base, title] = m[2] === 'orders' ? (['order', ORDER_LIST] as const) : (['proposal', PROPOSAL_LIST] as const);
   const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === m[1] && w.role === 'author');
   if (!space) return undefined;
   return ctx.db.transaction(async (tx) => {
     const ws = await maybe<{ id: string; org_id: string; slug: string }>(tx, 'select id, org_id, slug from workspaces where id = $1 and kind = any($2::text[]) and disabled_at is null for update', [space.id, LISTED]);
-    if (!ws || (await kindsIn(tx, ws.org_id, [ws.id])).some((k) => rootOf(k.definition) === 'order')) return undefined;
-    const kind = await registerBuiltin(tx, ws, 'order', 'orders', ORDER_LIST);
-    if (kind) ctx.log.info('project.space-list', { workspaceId: ws.id, base: 'order', address: kind.address });
+    if (!ws || (await kindsIn(tx, ws.org_id, [ws.id])).some((k) => rootOf(k.definition) === base)) return undefined;
+    const kind = await registerBuiltin(tx, ws, base, m[2]!, title);
+    if (kind) ctx.log.info('project.space-list', { workspaceId: ws.id, base, address: kind.address });
     return kind;
   });
 }

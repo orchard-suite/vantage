@@ -47,7 +47,7 @@ async function world() {
   let n = 0;
   /** A roadmap item in the program, last in its place, under an outcome when one is named. */
   const plan = async (title: string, opts: { parent?: string; horizon?: string } = {}): Promise<string> =>
-    (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', ...(opts.parent ? { parent: opts.parent } : {}), ...(opts.horizon ? { labels: { horizon: opts.horizon } } : {}) }, `p${++n}`)).key;
+    (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', body: '## Seen in use\n\nA buyer waited on the prices.\n', ...(opts.parent ? { parent: opts.parent } : {}), ...(opts.horizon ? { labels: { horizon: opts.horizon } } : {}) }, `p${++n}`)).key;
   const item = async (key: string) => (await findItem(t.ctx, p, key)).item;
   /** Started, then let go: it rests, and its stream runs. */
   const rest = async (key: string): Promise<void> => {

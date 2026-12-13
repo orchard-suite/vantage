@@ -64,10 +64,10 @@ describe('forecasts in the hub', () => {
     const { t, a, ada, ws } = await seeded();
     const today = dayOf();
     await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: addDays(today, 6) } }, 'm1');
-    await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', labels: { horizon: 'now', start: today, end: addDays(today, 3) } }, 'p1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', labels: { horizon: 'later', start: today, end: addDays(today, 3) } }, 'p1');
     // Each has its own owner, so no lane queues one behind another.
-    await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', owner: 'bob@example.com', labels: { horizon: 'now', start: today, end: addDays(today, 6) } }, 'p2');
-    await put(t.ctx, a, { kind: 'PLAN', title: 'A side task', owner: 'carol@example.com', labels: { horizon: 'now', start: today, end: addDays(today, 6) } }, 'p3');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', owner: 'bob@example.com', labels: { horizon: 'later', start: today, end: addDays(today, 6) } }, 'p2');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'A side task', owner: 'carol@example.com', labels: { horizon: 'later', start: today, end: addDays(today, 6) } }, 'p3');
     for (const k of ['ADA-8', 'ADA-9', 'ADA-10']) await link(t.ctx, a, k, { rel: 'toward', target: 'ADA-7' }, `t-${k}`);
     await kept(t, a.orgId);
     const lone = await itemPart(t.ctx, a, 'ADA-9', 'forecast');
@@ -97,7 +97,7 @@ describe('forecasts in the hub', () => {
     // A milestone's own date counts at once, before the job keeps the next forecast.
     const [later] = await get(t.ctx, a, ['ADA-7']);
     expect(later && 'card' in later && later.card.milestone?.status).toBe('on track');
-    expect((await findItem(t.ctx, a, 'ADA-9')).item.labels).toEqual({ horizon: 'now', start: today, end: addDays(today, 6) });
+    expect((await findItem(t.ctx, a, 'ADA-9')).item.labels).toEqual({ horizon: 'later', start: today, end: addDays(today, 6) });
   });
 
   test('a forecast is kept at the feed position; after an event a read serves the kept one and asks the worker once', async () => {
@@ -136,8 +136,8 @@ describe('forecasts in the hub', () => {
     const { t, a } = await seeded();
     const today = dayOf();
     await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: addDays(today, 6) } }, 'm1');
-    await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', labels: { horizon: 'now' } }, 'p1');
-    await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', owner: 'bob@example.com', labels: { horizon: 'now' } }, 'p2');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', labels: { horizon: 'later' } }, 'p1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', owner: 'bob@example.com', labels: { horizon: 'later' } }, 'p2');
     for (const k of ['ADA-8', 'ADA-9']) await link(t.ctx, a, k, { rel: 'toward', target: 'ADA-7' }, `t-${k}`);
     await link(t.ctx, a, 'ADA-9', { rel: 'waits-on', target: 'ADA-8' }, 'w1');
     const body = 'Run the two in parallel.\n\n```proposal\nreason: The cache does not block the checkout.\nchanges:\n  - { id: c1, do: link, item: ADA-9, rel: waits-on, target: ADA-8, remove: true }\n```\n';

@@ -2894,7 +2894,8 @@ views:
 - `rest: true` marks the one `in-progress` state where started work
   nobody is on waits (VAN-3164); a proof move into it fires when the
   item's holder lets go. `start_limit: 1` on a kind caps how many items
-  each stream starts at a time (VAN-3165).
+  each stream starts at a time (VAN-3165). `now_limit: 4` caps the top
+  level outcomes a program holds in `now` (VAN-3164); `0` turns it off.
 - `limit: 3` on a state caps the work in flight there (VAN-3043). Past
   it, every board that shows the state marks it, counting every item of
   the kind whatever a board narrows to; a person's move still lands. The
@@ -7192,7 +7193,24 @@ document.
   Timeline (`&view=schedule`, `ranked`, `timeline`), or a list.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
-  `horizon: now`, and its order inside the horizon with `place`.
+  `horizon: next`, and its order inside the horizon with `place`.
+- `now` has a gate (VAN-3164, ORC-0072). Use pulls the roadmap: an item
+  is worked now only when its body has a `## Seen in use` section that
+  names a cost seen in use (time a person lost, work that waited,
+  something that broke, something nobody was told), in plain words.
+  - A new roadmap item with no such section lands in `later`, whatever
+    horizon it names, and the answer says so.
+  - A move into `now` is its owner's yes. When you set `horizon: now`,
+    the hub keeps the item where it is and files a proposal, `Move PLAN-4
+    into now`, for its owner: one card on their Desk, which one press
+    accepts. The answer names it. Asked again, it names the one that
+    waits. A new item you file into `now` lands in `next` and asks the
+    same way. You never make the move, and never accept it.
+  - `now` holds at most the kind's `now_limit` top level outcomes for a
+    program (4 on the roadmap item). A yes past it is refused with 409,
+    naming each outcome now holds: the owner moves one out first. A part
+    goes into `now` beside its outcome and never counts.
+  - A move out of `now` asks nobody.
 - The timeline draws an item with a start and an end as a bar, a parent
   as a bar over its parts' span, an item with one date as a point, and
   each milestone its items link toward as a marker at its date.

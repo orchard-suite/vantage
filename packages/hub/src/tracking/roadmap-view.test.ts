@@ -8,6 +8,9 @@ import { KIND_CHANNEL_PREFIX } from './store.ts';
 import { link, move, put } from './write.ts';
 import { tellFeed } from './feed-teller.ts';
 
+/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
+
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
@@ -38,9 +41,9 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
 
   test('the items come by horizon in place order, with parts, waits, proof, and where their dates come from', async () => {
     const { t, me, p, ws } = await seeded();
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now', start: '2026-03-01', end: '2026-03-20' } }, 'r1');
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Checkout reads the cache', labels: { horizon: 'next' } }, 'r2');
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Old search, done before the hub', labels: { horizon: 'now' } }, 'r3');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: SEEN, labels: { horizon: 'now', start: '2026-03-01', end: '2026-03-20' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Checkout reads the cache', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r2');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Old search, done before the hub', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r3');
     await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'AUTH-1' }, 'w1');
     await move(t.ctx, p, 'AUTH-4', { to: 'doing' }, 'm1');
     await link(t.ctx, p, 'AUTH-2', { rel: 'waits-on', target: 'AUTH-1' }, 'l1');
@@ -73,8 +76,8 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     const heard: string[] = [];
     const stop = await t.ctx.db.listen(channelName(KIND_CHANNEL_PREFIX, kind.id), (x) => heard.push(x));
     await tellFeed(t.ctx.db);
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now' } }, 'r1');
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Search by size', labels: { horizon: 'now' } }, 'r2');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Search by size', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r2');
     await new Promise((r) => setTimeout(r, 50));
     // The write itself tells nobody (VAN-3120).
     expect(heard).toEqual([]);

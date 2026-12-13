@@ -36,7 +36,7 @@ describe('roadmap health facts', () => {
   test('a roadmap reads each open item with its horizon, size, outcome, parts, and waits, and the detectors raise what is wrong', async () => {
     const { t, p, ws } = await world();
     let n = 0;
-    const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
+    const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
     const outcome = await item('Shoppers pay in one step', { horizon: 'now', size: 'L' });
     const form = await item('One-step form', { horizon: 'now', size: 'M' }, outcome);
     const cache = await item('Cache the prices', { horizon: 'later', size: 'S' }, outcome);

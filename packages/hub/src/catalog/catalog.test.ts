@@ -16,6 +16,9 @@ import { decideApproval } from './approvals.ts';
 import { writeEdition } from '../standards/repo.ts';
 import { EMPTY_BODY } from '../standards/model.ts';
 
+/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
+
 const KINDS = [
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
   'title: Shop proposals\nkind: { prefix: PROP, name: Shop proposals, base: proposal }\nviews: []\n',
@@ -57,7 +60,7 @@ async function seeded(push: Record<string, unknown> | null = PUSH) {
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'node-1' });
   const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on node-1' }, surface: 'mcp' };
   await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file'], ends: nextYear });
-  await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Cache the prices', labels: { horizon: 'now' }, owner: 'me' }, 'r1');
+  await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Cache the prices', body: SEEN, labels: { horizon: 'now' }, owner: 'me' }, 'r1');
   await link(t.ctx, ada.principal, 'PLAN-1', { rel: 'box', target: `${ws.slug}/checkout#shop-api` }, 'l1');
   const org = (await t.ctx.db.query<{ slug: string }>('select slug from orgs where id = $1', [ada.principal.orgId]))[0]!.slug;
   const sent = (path: string) => net.calls.filter((c) => c.url.endsWith(path)).map((c) => JSON.parse(c.body ?? '{}') as Record<string, unknown>);
