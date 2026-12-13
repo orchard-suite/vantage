@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.36.1](https://github.com/orchard-suite/vantage/compare/v6.36.0...v6.36.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** claim for the session that made a commit ([84df79b](https://github.com/orchard-suite/vantage/commit/84df79b5132a9c969551e17ed4470fe615b5effa))
+
 ## [6.36.0](https://github.com/orchard-suite/vantage/compare/v6.35.1...v6.36.0) (2026-12-13)
 
 ### Features
