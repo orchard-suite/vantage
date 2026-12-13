@@ -145,24 +145,40 @@ async function joinPiece(tx: Db, p: Principal, s: PastSession, piece: z.output<t
   const whole = piece.first === undefined && piece.last === undefined;
   if (piece.part === s.run) return `${piece.part} is the session itself`;
   if (typeof last === 'number' && last < first) return `${piece.part} names a stretch that ends before it starts`;
-  // What was joined before stands: the same join again changes nothing, and a stretch one session holds is never another's.
-  const over = await tx.query<{ run: string; by_user: string | null }>('select run, by_user from run_parts where org_id = $1 and part = $2 and first <= $4 and last >= $3', [p.orgId, piece.part, first, last]);
+  // What was joined before stands: the same join again changes nothing, and an event one session holds is never another's.
+  const over = await tx.query<{ run: string; by_user: string | null; first: string; last: string }>('select run, by_user, first, last from run_parts where org_id = $1 and part = $2 and first <= $4 and last >= $3 order by first', [p.orgId, piece.part, first, last]);
   if (over.some((o) => o.by_user !== p.userId)) return `${piece.part} is no run of yours`;
-  if (over.some((o) => o.run !== s.run)) return `${piece.part} is already joined to ${over.find((o) => o.run !== s.run)!.run} there`;
-  if (over.length) return { events: 0, agent: null, handout: null };
+  const [from, to] = [BigInt(first), BigInt(last)];
+  // A stretch that ends inside another session's, or a whole run part of which is another's, claims what is that session's.
+  const theirs = over.find((o) => o.run !== s.run && (whole || BigInt(o.first) <= from || BigInt(o.last) >= to));
+  if (theirs) return `${piece.part} is already joined to ${theirs.run} there`;
+  // A machine names a stretch by the events it was offered, and one joined before is offered no more: the stretch is joined around it.
+  const gaps: (readonly [bigint, bigint])[] = [];
+  let open = from;
+  for (const o of over) {
+    if (BigInt(o.first) > open) gaps.push([open, BigInt(o.first) - 1n]);
+    if (BigInt(o.last) >= open) open = BigInt(o.last) + 1n;
+  }
+  if (open <= to) gaps.push([open, to]);
+  if (!gaps.length) return { events: 0, agent: null, handout: null };
   const part = await factsOf(tx, p, piece.part);
   if (!part || part.user_id !== p.userId) return `${piece.part} is no run of yours`;
   if (!part.piece) return `${piece.part} is a session or a job of its own, never a piece of another`;
   if (!part.placeable) return `${piece.part} holds the calls of an agent that never signed in from this machine, so this machine's sessions made none of them`;
-  await tx.query('insert into run_parts (org_id, part, run, first, last, by_user) values ($1, $2, $3, $4, $5, $6)', [p.orgId, piece.part, s.run, first, last, p.userId]);
-  // The kept keys move with the piece; the events no worker filed yet are found under the session by the same rule.
-  await tx.query(`update event_keys set key = 'run:' || $3 where org_id = $1 and key = 'run:' || $2 and position between $4 and $5`, [p.orgId, piece.part, s.run, first, last]);
-  const brought = await maybe<{ n: number }>(
-    tx,
-    `select count(*)::int as n from ${keyed('$1', "'run:' || $3::text")} k ${eventOf('k', 'e')} where e.run = $2 and e.position between $4 and $5`,
-    [p.orgId, piece.part, s.run, first, last],
-  );
-  const n = brought?.n ?? 0;
+  let n = 0;
+  for (const [f, l] of gaps.map(([f, l]) => [String(f), String(l)] as const)) {
+    await tx.query('insert into run_parts (org_id, part, run, first, last, by_user) values ($1, $2, $3, $4, $5, $6)', [p.orgId, piece.part, s.run, f, l, p.userId]);
+    // The kept keys move with the piece; the events no worker filed yet are found under the session by the same rule.
+    await tx.query(`update event_keys set key = 'run:' || $3 where org_id = $1 and key = 'run:' || $2 and position between $4 and $5`, [p.orgId, piece.part, s.run, f, l]);
+    const brought = await maybe<{ n: number }>(
+      tx,
+      `select count(*)::int as n from ${keyed('$1', "'run:' || $3::text")} k ${eventOf('k', 'e')} where e.run = $2 and e.position between $4 and $5`,
+      [p.orgId, piece.part, s.run, f, l],
+    );
+    n += brought?.n ?? 0;
+    // A gap that held none of the run's events says nothing, so it keeps no row.
+    if (!brought?.n && !whole) await tx.query('delete from run_parts where org_id = $1 and part = $2 and first = $3', [p.orgId, piece.part, f]);
+  }
   // A piece with no event left is gone: its session's row answers for it.
   await tx.query('update runs set events = greatest(events - $3, 0) where org_id = $1 and id = $2', [p.orgId, piece.part, n]);
   await tx.query(`delete from runs where org_id = $1 and id = $2 and ($3::boolean or events = 0)`, [p.orgId, piece.part, whole]);

@@ -100,6 +100,26 @@ describe('past sessions', () => {
     expect((await runWhole(t.ctx, me.principal, 'sess-9')).events.length).toBe(3);
   });
 
+  test('a stretch named on a later pass joins around the events joined before it', async () => {
+    const { t, me, as, rows, keys, lump } = await seeded();
+    for (const [i, text] of ['First of one session.', 'One of another.', 'Second of the first.', 'Another of the other.', 'Third of the first.'].entries()) await note(t.ctx, as, 'AUTH-1', text, `n${i}`);
+    const [a, b, c, d, e] = (await piecesOf(t.ctx, as, FROM, TO)).events.map((x) => x.position) as [number, number, number, number, number];
+    await joinSessions(t.ctx, as, [past('sess-b', [{ part: lump, first: b, last: b }, { part: lump, first: d, last: d }], 'Check the cache numbers')]);
+    // The machine is offered only what is left, so the three it places now read as one stretch.
+    expect((await piecesOf(t.ctx, as, FROM, TO)).events.map((x) => x.position)).toEqual([a, c, e]);
+    const joined = await joinSessions(t.ctx, as, [past('sess-a', [{ part: lump, first: a, last: e }])]);
+    expect(joined.sessions.map((s) => [s.run, s.pieces, s.events, s.refused])).toEqual([['sess-a', 1, 3, []]]);
+    expect(await rows()).toEqual([{ id: 'sess-a', events: 3 }, { id: 'sess-b', events: 2 }]);
+    expect((await runWhole(t.ctx, me.principal, 'sess-a')).events.map((x) => x.position)).toEqual([a, c, e]);
+    expect((await runWhole(t.ctx, me.principal, 'sess-b')).events.map((x) => x.position)).toEqual([b, d]);
+    // The keys built again say the same, and the same join again changes nothing.
+    await follow(t.ctx.db, eventKeys);
+    const before = await keys();
+    await t.ctx.db.transaction((tx) => eventKeys.rebuild(tx, Number.MAX_SAFE_INTEGER));
+    expect(await keys()).toEqual(before);
+    expect((await joinSessions(t.ctx, as, [past('sess-a', [{ part: lump, first: a, last: e }])])).sessions[0]).toMatchObject({ pieces: 0, events: 0, refused: [] });
+  });
+
   test('a run that held the calls of many sessions joins by stretches, and what nobody placed stays its own', async () => {
     const { t, me, as, rows, lump } = await seeded();
     for (const [i, text] of ['First of one session.', 'One of another session.', 'Second of the first.', 'Nobody knows whose.'].entries()) await note(t.ctx, as, 'AUTH-1', text, `n${i}`);

@@ -4036,7 +4036,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a script nobody ran in a session, a bulk act, a call two sessions
   could each have made. Those events stay where they are. Only times,
   item keys, that first line, and the folder leave the machine. A person
-  joins only their own runs, and a join sent again changes nothing.
+  joins only their own runs, and a join sent again changes nothing. A
+  stretch named on a later pass is joined around what was joined
+  before, and one that ends on another session's event is refused.
   An item is under way only while someone is on it (VAN-3136): a person
   holds it, a run's claim is live, or its met lines wait on a release.
   Whoever starts or reopens an item holds it, or its run claims it. The
