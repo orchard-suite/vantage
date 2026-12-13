@@ -178,9 +178,9 @@ describe('the whole join', () => {
 
     // A dry run says what it would join and sends nothing.
     expect(await run(true)).toMatchObject({ sessions: 2, called: 1, made: 0, pieces: 1, events: 2 });
-    expect((await floorRuns(t.ctx, me.principal, { sessions: true })).map((r) => r.id)).toEqual(['mcp:c1']);
+    expect((await floorRuns(t.ctx, me.principal, { conversations: true })).map((r) => r.id)).toEqual(['mcp:c1']);
     expect(await run(false)).toMatchObject({ sessions: 2, called: 1, made: 1, pieces: 1, events: 2, left: [], refused: [] });
-    const floor = await floorRuns(t.ctx, me.principal, { sessions: true });
+    const floor = await floorRuns(t.ctx, me.principal, { conversations: true });
     expect(floor.map((r) => [r.id, r.name, r.agent.host])).toEqual([['sess-1', 'Why is the checkout test flaky?', 'laptop-1']]);
     // Run again, it finds nothing left to place.
     expect(await run(false)).toMatchObject({ made: 0, pieces: 0, events: 0, refused: [] });

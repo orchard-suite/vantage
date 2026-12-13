@@ -26,6 +26,7 @@ import type { EventData, RunRecord } from './state.ts';
 import type { HandOut } from './handout.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { feedBound } from './feed.ts';
+import { CLAIM_BEGAN } from './began.ts';
 import { eventOf, keyed, runOfEvent } from '../models/event-keys.ts';
 
 /** The most runs one read of a window lists; the answer names the call that reads on. */
@@ -351,7 +352,7 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from ${ofRun} where ${its} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, seen, ...vis.params]);
   if (!Number(counted?.n ?? 0) && !run.handout && !own) throw new HttpError(404, `no run ${id} you can see; runs/<scope> lists the runs in a scope`);
   const worked = await ctx.dbRead.query<{ id: string; key: string; title: string; state: string; class: string; size: string | null; first: Date; claimed: Date | null; ran: RunRecord | null; only_created: boolean }>(
-    `select i.id, i.key, i.title, i.state, i.class, i.labels->>'size' as size, min(e.at) as first, min(e.at) filter (where e.type = 'claimed') as claimed,
+    `select i.id, i.key, i.title, i.state, i.class, i.labels->>'size' as size, min(e.at) as first, min(${CLAIM_BEGAN('e')}) filter (where e.type = 'claimed') as claimed,
             (array_agg(e.data->'run' order by e.position desc) filter (where e.type = 'ran'))[1] as ran, bool_and(e.type = 'created') as only_created
        from ${ofRun} where ${its} and ${vis.sql}
       group by i.id, i.key, i.title, i.state, i.class, i.labels->>'size' order by min(e.position)`,

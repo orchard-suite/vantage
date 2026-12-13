@@ -18,6 +18,7 @@ import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import type { KindDef } from './kinds.ts';
 import { tookText } from './runs-text.ts';
+import { CLAIM_BEGAN } from './began.ts';
 
 /** How far back finished work counts toward what a size means now. */
 export const SIZE_DAYS = 90;
@@ -65,7 +66,7 @@ export const overruns = (finished: number, over: number): boolean => finished >=
  */
 const RUN_SQL = (e: string): string =>
   `select coalesce((${e}.data -> 'run' ->> 'seconds')::float8, extract(epoch from ${e}.at - s.start)::float8) as seconds, ${e}.data -> 'run' ? 'seconds' as given, s.estimate
-     from (select min(c.at) as start, (array_agg((c.data ->> 'estimate')::float8 order by c.position) filter (where c.data ? 'estimate'))[1] as estimate
+     from (select min(${CLAIM_BEGAN('c')}) as start, (array_agg((c.data ->> 'estimate')::float8 order by c.position) filter (where c.data ? 'estimate'))[1] as estimate
              from item_events c where c.item_id = ${e}.item_id and c.type = 'claimed' and c.position < ${e}.position
               and c.position > coalesce((select max(q.position) from item_events q where q.item_id = ${e}.item_id and q.type = 'ran' and q.position < ${e}.position), 0)) s`;
 

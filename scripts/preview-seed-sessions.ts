@@ -1,9 +1,10 @@
 /**
- * The preview hub's sessions (VAN-3167): what Agents draws beside the runs
- * that hold items. A session of Ada's still open that touched no item, one
- * that ended, one that only wrote notes and a link, notes from a run at
- * work, and the jobs no person started: a routine through the night and
- * the day, and one run under a delegation.
+ * The preview hub's sessions (VAN-3169): what Agents draws beside the runs
+ * that hold items, and what it leaves out. Three conversations of Ada's
+ * that claimed nothing (one still open, one that ended, one that only
+ * wrote notes and a link) have no lane. Notes from a run at work are its
+ * marks. The jobs no person started sit apart: a routine through the
+ * night and the day, and one run under a delegation.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 

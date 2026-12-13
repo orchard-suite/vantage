@@ -4,9 +4,10 @@
  * the item it works, what it did last, how long it has run, and what it
  * cost. A run is seen through its events on items the reader may see
  * (VAN-3074), so the Floor never shows a run the reader could not read.
- * A session is a run before it touches an item (VAN-3167): a read that
- * asks for sessions lists the reader's own as well, by what they first
- * asked of it, and nobody else's.
+ * A session is listed where it claimed an item (VAN-3169): one that
+ * claimed nothing is a conversation, and no list holds it. A job is
+ * listed where it acted. One run's own page reads the run whatever it
+ * did, and its person's own session with it.
  * The Floor page, the Desk's Floor column, and an agent's page draw this.
  */
 import type { AppContext } from '../context.ts';
@@ -106,8 +107,8 @@ export interface FloorFilter {
   readonly since?: Date | undefined;
   /** Only runs that started before then, for a day that is over. */
   readonly before?: Date | undefined;
-  /** Also the reader's own sessions that touched no item they may see (VAN-3167); a scope, a space, or an item leaves them out. */
-  readonly sessions?: boolean | undefined;
+  /** Also the runs that claimed nothing (VAN-3169): any run that acted on an item the reader may see, and the reader's own sessions. One run's own page asks; a list never does. */
+  readonly conversations?: boolean | undefined;
   readonly limit?: number | undefined;
 }
 
@@ -152,10 +153,11 @@ function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>,
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
-  // A person's own session is theirs to see whatever it touched; narrowed to items, only what worked on them is.
-  const own = f.sessions && !(f.scope || f.workspace || f.item) ? ` or r.user_id = ${at(reader)}` : '';
+  const acted = (more = ''): string => `exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where}${more})`;
+  // A session is a run on a list once it claimed an item there; a job no person started is listed where it acted.
+  const listed = f.conversations ? `(${acted()}${f.scope || f.workspace || f.item ? '' : ` or r.user_id = ${at(reader)}`})` : acted(" and (r.background is not null or e.type = 'claimed')");
   return `r.org_id = $1 and r.agent_id is not null
-        and (exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where})${own})
+        and ${listed}
         ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''} ${f.before ? `and r.started_at < ${at(f.before)}` : ''}`;
 }
 

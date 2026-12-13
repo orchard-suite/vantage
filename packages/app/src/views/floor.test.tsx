@@ -139,7 +139,7 @@ describe('Agents', () => {
     expect(c.querySelector('.fl-past')).toBeNull();
   });
 
-  test('an act is a mark on its lane, a session with no item has a lane by its title, and jobs fold into one line apart', () => {
+  test('an act is a mark on its lane, a lane with no hold that day reads by its title, and jobs fold into one line apart', () => {
     const asked = { ...lane, id: 'sess-1', href: '/runs/sess-1', title: 'Why is the checkout test flaky?', state: 'idle' as const, status: 'idle 20 m', tag: 'idle', life: { from: 0.4, to: 0.5 }, spans: [], marks: [{ at: 0.45, words: '10:48 AM · SW-2: added a note' }] };
     const job = (id: string, from: number) => ({ ...lane, id, href: `/runs/${id}`, title: 'close-shipped', state: 'finished' as const, status: 'finished 6:00 AM', tag: 'done', life: { from, to: from + 0.01 }, spans: [], job: 'routine' as const, words: `close-shipped, ${id}` });
     const c = drawIn(<FloorView view={{ ...FLOOR, day: { ...FLOOR.day, rows: [...FLOOR.day.rows, asked], jobs: [job('job-1', 0.25), job('job-2', 0.6)] } }} />).container;

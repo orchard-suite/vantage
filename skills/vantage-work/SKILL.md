@@ -99,6 +99,14 @@ tracked before its first change, not after it lands.
    ask: `{"item": "SW-12", "delegate": true}`. A
    decision made in this conversation is recorded first, with `decide`.
 3. **Claim it and start it**, in one call, as in "Take one".
+   Work you already did with no item is filed after, before your closing
+   reply: write its item, claim it with when the work began (`"claim":
+   true, "began": "turn"` for work done in this turn, `"session"` for
+   work that began with the session, else the instant), tick each line
+   with its evidence, and finish it
+   (`guide#work-filed-after`). A session shows on Agents only once it
+   claims an item (VAN-3169); a conversation that only read or answered
+   files nothing.
 4. **Name it in every commit.** Where `vantage.yaml` names a `work` kind,
    each commit names the item, or the roadmap item it is part of, in
    any form the hub reads: `Work: SW-12`, `#SW-12`, a bare `SW-12`, or

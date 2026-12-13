@@ -50,7 +50,9 @@ describe('a session reports its own run', () => {
     expect(beat.status).toBe(200);
     expect(beat.body).toEqual({ back: [], taken: [] });
     expect((await hook('turn', 'session-1', KEY, { turn: 'agent' })).body).toEqual({ turn: 'agent' });
-    expect((await hook('name', 'session-1', KEY, { title: '\n  Cache the prices   for the shop\nand then the rest' })).body).toEqual({ title: 'Cache the prices for the shop' });
+    // A harness's note about the message is never the name (VAN-3169): alone it names nothing, and before the task it is skipped.
+    expect((await hook('name', 'session-1', KEY, { title: '[Sent by a tool, not typed in this chat.]\n' })).body).toEqual({ title: null });
+    expect((await hook('name', 'session-1', KEY, { title: '[Sent by a tool, not typed in this chat.]\n\n  Cache the prices   for the shop\nand then the rest' })).body).toEqual({ title: 'Cache the prices for the shop' });
     // The first name holds.
     expect((await hook('name', 'session-1', KEY, { title: 'Something else' })).body).toEqual({ title: 'Cache the prices for the shop' });
     expect(await row('session-1')).toMatchObject({ beats: true, ended: null, turn: 'agent', title: 'Cache the prices for the shop', seat: { machine: 'laptop-1', dir: '/home/ada/shop' }, facts: { branch: 'main' } });
