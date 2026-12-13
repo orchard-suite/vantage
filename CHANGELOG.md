@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.32.4](https://github.com/orchard-suite/vantage/compare/v6.32.3...v6.32.4) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** an exit says its session ended ([0204a5b](https://github.com/orchard-suite/vantage/commit/0204a5b5c95d2c8ffdeb80d5fc80e884864d6192))
+
 ## [6.32.3](https://github.com/orchard-suite/vantage/compare/v6.32.2...v6.32.3) (2026-12-13)
 
 ### Bug Fixes
