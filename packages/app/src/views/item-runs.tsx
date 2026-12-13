@@ -245,7 +245,7 @@ export function Runs({ p }: { readonly p: RunsShown }) {
 }
 
 /**
- * Start (ORC-1025): order the item. On the reader's machine it is one
+ * Start with agents (ORC-1025): order the item. On the reader's machine it is one
  * press, which wakes the conversation they named there for its program.
  * With none named, the menu says what to do, and offers the agent
  * templates it may run on instead.
@@ -258,17 +258,17 @@ export function StartMenu({ api, start }: { readonly api: string; readonly start
       <>
         <button type="button" className="btn sm" disabled={w.busy} title={`Order it: your conversation (${start.machine}) opens a worker on it`} onClick={() => void w.run('POST', `${api}/start`, {})}>
           <Icon name="play" size={14} />
-          Start
+          Start with agents
         </button>
         <WriteError text={w.error} />
       </>
     );
   }
   return (
-    <details className="item-more item-start">
+    <details className="item-more item-hand item-start">
       <summary className="btn sm">
         <Icon name="play" size={14} />
-        Start
+        Start with agents
       </summary>
       <div className="menu" role="menu">
         <p className="item-quiet">{start.says}</p>
