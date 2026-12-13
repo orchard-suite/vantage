@@ -4039,7 +4039,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its helper sends a run key beside the run header: the door keeps the
   key's hash on the run as the signed-in connection starts, and the key
   then opens the session routes for that one run (`POST
-  /session/beat`, `turn`, `name`, `spend`, `stop`, `end`) with its
+  /session/beat`, `turn`, `name`, `opened`, `spend`, `stop`, `end`) with its
   person's reach and nothing else of the hub. On those routes the key is
   the call's bearer (`Authorization: Bearer vrk_<key>`), so it passes an
   estate's front door as a token does; it signs in no one anywhere else. A run somebody else's
@@ -4048,7 +4048,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hand it to the agent after its next tool call or prompt. The run takes
   its title from the first line of the session's first prompt that is
   what was asked: a leading line wholly inside square brackets is a
-  harness's note about the message, never the name (VAN-3169). Its
+  harness's note about the message, never the name (VAN-3169). The hub
+  starts a run when it first hears of it, and a session may have been
+  open before that: one resumed in a new process, or one that began
+  while the hub could not be reached. The session's hooks read when it
+  opened from its transcript, the first line with a time that is the
+  session's own (a fork carries the lines of the session it left, and
+  those are not), and say it once (`POST /session/opened`). The run's
+  start moves back to it, never forward, and never past the hub's own
+  clock, so a claim's `began` is bounded by when the session opened, not
+  by when the hub first heard of it (VANW-1428). Its
   claims last while the beats arrive. A worker pass
   every 15 seconds ends the claims of a run unheard for 45 seconds as
   `lost`, and claims past their end as `lapsed`, with the notice; a

@@ -6,7 +6,8 @@
 #   loop    the beat: every 15 seconds while the process lives, with where
 #           the session sits and stands in git; then it ends the run.
 #   prompt  UserPromptSubmit: the turn is the agent's, the first prompt's
-#           first line names the run, and the session hears its news.
+#           first line names the run, the session says when it opened,
+#           and it hears its news.
 #   turn    PreToolUse: the turn is the agent's, or its person's while a
 #           tool asks them something and waits for the answer.
 #   heard   PostToolUse: what people said and did to the run since; the
@@ -80,6 +81,24 @@ commits() {
   printf '%s' "$1" | grep -q '"command"[[:space:]]*:[[:space:]]*"[^"]*commit' || return 0
   c_shas="$(printf '%s' "$1" | grep -oE '\[[^]"\\[:space:]]+( \(root-commit\))? [0-9a-f]{7,40}\] ' | sed -E 's/.* ([0-9a-f]+)\] $/"\1"/' | awk '!seen[$0]++' | head -20 | paste -sd, -)"
   [ -n "$c_shas" ] && printf '[%s]' "$c_shas"
+}
+
+# Keeps when the session opened, as its transcript tells it: the first
+# line with a time that is the session's own. A session resumed in a new
+# process was open before this process; a fork carries the lines of the
+# session it left, and those are not its own.
+keep_opened() {
+  [ -e "$dir/opened" ] && return 0
+  o_file="$(printf '%s' "$1" | vantage_field transcript_path)"
+  [ -f "$o_file" ] || return 0
+  o_at="$(grep -v '"forkedFrom":{"sessionId":"' "$o_file" 2>/dev/null | grep -m1 -o '"timestamp":"[0-9TZ:.-]*"' | sed 's/^"timestamp":"//; s/"$//')"
+  case "$o_at" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*Z) printf '%s' "$o_at" > "$dir/opened" ;; esac
+}
+
+# Says when the session opened, once the hub knows the run.
+opened() {
+  [ -s "$dir/opened" ] && [ ! -e "$dir/opened-sent" ] || return 0
+  post opened "{\"at\":\"$(cat "$dir/opened")\"}" >/dev/null && : > "$dir/opened-sent"
 }
 
 # Says what the run heard since, in the host's own shape for a hook that adds context.
@@ -162,6 +181,7 @@ if [ "$cmd" = loop ]; then
       said="$(printf '%s' "$out" | tr -d '\n\r' | sed -nE 's/.*"said"[[:space:]]*:[[:space:]]*"((\\.|[^"\\])*)".*/\1/p')"
       [ -n "$said" ] && printf '%s\\n' "$said" >> "$dir/news"
       name
+      opened
       want="$(cat "$dir/turn" 2>/dev/null)"
       [ -n "$want" ] && turn "$want"
     elif [ "$early" -gt 0 ]; then
@@ -183,10 +203,12 @@ dir="$(vantage_dir "$pid")"
 
 case "$cmd" in
   start)
-    session="$(tr -d '\n\r' | vantage_field session_id)"
+    input="$(tr -d '\n\r')"
+    session="$(printf '%s' "$input" | vantage_field session_id)"
     case "$session" in '' | *[!A-Za-z0-9._:-]*) exit 0 ;; esac
     dir="$(vantage_claim "$pid")" || exit 0
     umask 077
+    keep_opened "$input"
     # The run is written last and whole: the headers helper waits for it, then reads the key.
     [ -s "$dir/key" ] || { od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$dir/key.$$" && mv "$dir/key.$$" "$dir/key"; }
     [ -s "$dir/dir" ] || printf '%s' "${CLAUDE_PROJECT_DIR:-$PWD}" > "$dir/dir"
@@ -209,8 +231,9 @@ case "$cmd" in
       printf '%s' "$input" | sed -nE 's/.*"prompt"[[:space:]]*:[[:space:]]*"((\\.|[^"\\])*)".*/\1/p' |
         awk '{ s = substr($0, 1, 400); sub(/\\u[0-9a-fA-F]?[0-9a-fA-F]?[0-9a-fA-F]?$/, "", s); n = 0; while (n < length(s) && substr(s, length(s) - n, 1) == "\\") n++; if (n % 2) s = substr(s, 1, length(s) - 1); printf "%s", s }' > "$dir/title"
     fi
+    keep_opened "$input"
     heard UserPromptSubmit
-    (name; turn agent) </dev/null >/dev/null 2>&1 &
+    (name; opened; turn agent) </dev/null >/dev/null 2>&1 &
     ;;
   turn)
     [ -s "$dir/run" ] || exit 0
