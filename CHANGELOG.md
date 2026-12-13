@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.36.0](https://github.com/orchard-suite/vantage/compare/v6.35.1...v6.36.0) (2026-12-13)
+
+### Features
+
+* **vantage:** keep the photo a front door names ([aeab026](https://github.com/orchard-suite/vantage/commit/aeab026ae6e0db7f86251e6cb22fbb2df648c047))
+
 ## [6.35.1](https://github.com/orchard-suite/vantage/compare/v6.35.0...v6.35.1) (2026-12-13)
 
 ### Bug Fixes
