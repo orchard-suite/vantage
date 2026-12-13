@@ -90,9 +90,64 @@ export async function savePhoto(db: Db, blob: BlobStore, log: Logger, at: { read
   if (before && !(await db.query('select 1 from users where org_id = $1 and photo = $2 limit 1', [at.orgId, before])).length) await blob.delete(keyOf(at.orgId, before));
 }
 
+/** A photo's name as the hub and the front door both give it. */
+const NAME = /^[0-9a-f]{32}\.([a-z]+)$/;
+/** How long a photo the front door named but could not give waits before the hub asks again. */
+const DOOR_RETRY_MS = 10 * 60_000;
+
+/**
+ * The photo the front door names for a person signed in through it, from
+ * where it serves them: the photo, null when the name is empty (they keep
+ * none), or undefined when it could not be read or is not what its name,
+ * a hash of its bytes, says it is.
+ */
+export async function readDoorPhoto(base: string, name: string, log: Logger, fetcher: typeof fetch = fetch): Promise<Photo | null | undefined> {
+  if (!name) return null;
+  const ext = NAME.exec(name)?.[1];
+  if (!ext || !(ext in TYPES)) {
+    log.warn('photo.read', { source: 'door', outcome: 'unusable', reason: 'name' });
+    return undefined;
+  }
+  try {
+    const got = await fetcher(`${base.replace(/\/$/, '')}/${name}`, { signal: AbortSignal.timeout(PHOTO_WAIT_MS) });
+    if (!got.ok) {
+      log.warn('photo.read', { source: 'door', outcome: 'refused', status: got.status });
+      return undefined;
+    }
+    const photo: Photo = { type: TYPES[ext as PhotoExt], bytes: new Uint8Array(await got.arrayBuffer()) };
+    if (!photo.bytes.length || photo.bytes.length > PHOTO_MAX_BYTES || photoName(photo) !== name) {
+      log.warn('photo.read', { source: 'door', outcome: 'unusable', bytes: photo.bytes.length });
+      return undefined;
+    }
+    log.info('photo.read', { source: 'door', outcome: 'found', bytes: photo.bytes.length });
+    return photo;
+  } catch (err) {
+    log.warn('photo.read', { source: 'door', outcome: 'unreachable', error: err as Error });
+    return undefined;
+  }
+}
+
+/** Each person's door photo being read now, and when one the door could not give was last asked for, by person and name. */
+const reading = new Set<string>();
+const missed = new Map<string, number>();
+
+/** Keeps the photo the front door names for a person, off the request's path: once at a time, and a photo it could not give not again for a while. */
+export function followDoorPhoto(db: Db, blob: BlobStore, log: Logger, base: string, at: { readonly orgId: string; readonly userId: string }, name: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const key = `${at.userId}/${name}`;
+  if (reading.has(key) || Date.now() - (missed.get(key) ?? 0) < DOOR_RETRY_MS) return Promise.resolve();
+  reading.add(key);
+  return readDoorPhoto(base, name, log, fetcher)
+    .then(async (photo) => {
+      if (photo === undefined) missed.set(key, Date.now());
+      else await savePhoto(db, blob, log, at, photo);
+    })
+    .catch((err: unknown) => log.warn('photo.save.failed', { error: err as Error }))
+    .finally(() => reading.delete(key));
+}
+
 /** A photo someone in the organization keeps, by its name; undefined for one no one keeps. */
 export async function readPhoto(db: Db, blob: BlobStore, orgId: string, name: string): Promise<Photo | undefined> {
-  const ext = /^[0-9a-f]{32}\.([a-z]+)$/.exec(name)?.[1];
+  const ext = NAME.exec(name)?.[1];
   if (!ext || !(ext in TYPES)) return undefined;
   if (!(await db.query('select 1 from users where org_id = $1 and photo = $2 limit 1', [orgId, name])).length) return undefined;
   const bytes = await blob.get(keyOf(orgId, name));

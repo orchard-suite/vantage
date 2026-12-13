@@ -100,6 +100,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 - name: SIGN_IN_GROUPS
   value: {{ join "," .Values.auth.signInGroups | quote }}
+{{- with .Values.auth.proxyPhotoUrl }}
+- name: PROXY_PHOTO_URL
+  value: {{ . | quote }}
+{{- end }}
 - name: TEAM_WORKSPACES
   value: {{ .Values.governance.teamWorkspaces | quote }}
 - name: PUBLICATION_APPROVAL

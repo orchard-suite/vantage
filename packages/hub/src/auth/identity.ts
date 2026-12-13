@@ -39,6 +39,8 @@ export interface UserRow {
   /** What the job runtime last said of their grant (VAN-3114); null while it has not said. */
   readonly runtime_grant: 'held' | 'none' | null;
   readonly disabled_at: Date | null;
+  /** The name of the photo they keep (auth/photos.ts); null for none. */
+  readonly photo: string | null;
   /** Their object id in the identity provider, from their last sign-in that carried one. */
   readonly object_id: string | null;
 }

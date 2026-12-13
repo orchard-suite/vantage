@@ -5,7 +5,9 @@ import { silentLogger } from '../log.ts';
 import { loadConfig } from '../config.ts';
 import { TEST_ENV } from '../testing.ts';
 import { oidcProviderFrom } from './oidc.ts';
-import { photoName, readGraphPhoto, savePhoto, type Photo } from './photos.ts';
+import { followDoorPhoto, photoName, readDoorPhoto, readGraphPhoto, savePhoto, type Photo } from './photos.ts';
+import { testContext } from '../testing.ts';
+import { authenticate } from './authenticate.ts';
 
 const JPEG = (n: number): Photo => ({ type: 'image/jpeg', bytes: new Uint8Array([0xff, 0xd8, n]) });
 
@@ -124,5 +126,48 @@ describe('signing in with Entra', () => {
     const done = await provider.complete(`?code=abc&state=${new URL(url).searchParams.get('state')}`, flowCookie);
     expect(done.photo).toEqual({ type: 'image/jpeg', bytes: new Uint8Array([7]) });
     expect(g.tokens).toEqual(['Bearer graph-token']);
+  });
+});
+
+describe('a photo through the front door', () => {
+  const DOOR = 'http://door.test/photos/';
+  /** A door that serves each photo by its name, and records what it was asked. */
+  const door = (...photos: Photo[]): { fetcher: typeof fetch; asked: string[] } => {
+    const asked: string[] = [];
+    const fetcher = (async (url: string | URL | Request) => {
+      const name = String(url).slice(DOOR.length);
+      asked.push(name);
+      const p = photos.find((x) => photoName(x) === name);
+      return p ? picture(new Uint8Array(p.bytes), p.type) : new Response('', { status: 404 });
+    }) as typeof fetch;
+    return { fetcher, asked };
+  };
+
+  test('is read by the name the door gave, and only when its bytes are what the name says', async () => {
+    const name = photoName(JPEG(1));
+    expect(await readDoorPhoto(DOOR, name, silentLogger, door(JPEG(1)).fetcher)).toEqual(JPEG(1));
+    expect(await readDoorPhoto(DOOR, '', silentLogger, door().fetcher)).toBeNull();
+    expect(await readDoorPhoto(DOOR, '../../etc/passwd', silentLogger, door().fetcher)).toBeUndefined();
+    const liar = (async () => picture(new Uint8Array([9, 9]))) as unknown as typeof fetch;
+    expect(await readDoorPhoto(DOOR, name, silentLogger, liar)).toBeUndefined();
+    expect(await readDoorPhoto(DOOR, name, silentLogger, door().fetcher)).toBeUndefined();
+  });
+
+  test('a sign-in through the door names a photo the hub keeps, an empty name takes it away, and a hub not told where the door keeps photos reads none', async () => {
+    const ctx = await testContext({ env: { AUTH_MODE: 'proxy', PROXY_PHOTO_URL: DOOR } });
+    const name = photoName(JPEG(4));
+    const req = (photo?: string) => new Request('http://hub.test/', { headers: { 'x-forwarded-user': 'pat@example.com', ...(photo === undefined ? {} : { 'x-forwarded-photo': photo }) } });
+    const first = await authenticate(ctx.db, ctx.config, ctx.log, req(name), 'browser');
+    expect(first.doorPhoto).toBe(name);
+    const at = { orgId: first.principal!.orgId, userId: first.principal!.userId };
+    const d = door(JPEG(4));
+    await followDoorPhoto(ctx.db, ctx.blob, silentLogger, DOOR, at, name, d.fetcher);
+    expect((await ctx.db.query<{ photo: string | null }>('select photo from users where id = $1', [at.userId]))[0]!.photo).toBe(name);
+    await followDoorPhoto(ctx.db, ctx.blob, silentLogger, DOOR, at, '', d.fetcher);
+    expect((await ctx.db.query<{ photo: string | null }>('select photo from users where id = $1', [at.userId]))[0]!.photo).toBeNull();
+    expect(d.asked).toEqual([name]);
+    expect((await authenticate(ctx.db, ctx.config, ctx.log, req(), 'browser')).doorPhoto).toBeUndefined();
+    const silent = await testContext({ env: { AUTH_MODE: 'proxy' } });
+    expect((await authenticate(silent.db, silent.config, silent.log, req(name), 'browser')).doorPhoto).toBeUndefined();
   });
 });
