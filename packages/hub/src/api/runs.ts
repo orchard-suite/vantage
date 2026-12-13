@@ -16,6 +16,7 @@ import { body } from './common.ts';
 import { beat, endRun, setTurn } from '../tracking/liveness.ts';
 import { listenerBeat, listenerEnd } from '../tracking/wake.ts';
 import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
+import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 
 const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
@@ -54,6 +55,8 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   });
   reg.add({ method: 'post', path: '/runs/:id/turn', summary: "Whose turn one of your own sessions is on (VANW-1354): agent while it works a turn, person once its turn ended and it waits for you. The plugin's hooks send it as each turn starts and ends, so the Agents page tells an agent at work from one waiting on you", tag: 'floor', params: ['id'], auth: 'user', responses: { '200': '{ turn }' } });
   app.post('/runs/:id/turn', async (c) => c.json(await setTurn(ctx, principal(c), c.req.param('id'), (await body(c, TurnBody)).turn)));
+  reg.add({ method: 'post', path: '/runs/:id/spend', summary: "What one of your runs spent so far (VAN-3065), in the one shape every runtime sends (ORC-4007): its tokens by kind for each model, and its peak, the most context one of its turns read since its report before. Totals only, never words. The hub prices it at API prices and keeps it when it adds to the report before; an item's activity counts it against the items the run worked", tag: 'floor', params: ['id'], body: { usage: '[{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }]', peak: 'tokens' }, auth: 'user', responses: { '200': '{ kept, usd? }' } });
+  app.post('/runs/:id/spend', async (c) => c.json(await reportSpend(ctx, principal(c), c.req.param('id'), await body(c, SpendSchema))));
   reg.add({ method: 'post', path: '/listeners/beat', summary: "A listener's beat (ORCR-233): the person's opt-in listener on this machine is awake. Answers the wakes that hold an item for a session the person started on this machine (ORC-1021), each with the run, its seat, and until when, for the listener to resume in the app it started in", tag: 'floor', auth: 'user', responses: { '200': '{ wakes }' } });
   app.post('/listeners/beat', async (c) => {
     const p = principal(c);

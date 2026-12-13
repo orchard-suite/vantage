@@ -50,6 +50,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   sprout_turns: kind('sprout_use'),
   users: kind('person'),
   runs: kind('run'),
+  run_spend: part('run'),
   teams: kind('team'),
   listeners: kind('listener'),
   tokens: kind('token'),

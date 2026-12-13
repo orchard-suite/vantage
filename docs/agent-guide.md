@@ -4047,6 +4047,10 @@ note you may change has Edit or retract under it.
   item, or say in a note what is left and whose turn it is. It names each
   item once per session, and again only after a new commit for it lands
   (VAN-3136).
+- At every stop the plugin's Stop hook also sends what your session spent
+  so far to its run: tokens by kind for each model, and the most context
+  a turn read. Totals only, never your words. An item's activity shows
+  what a run spent on it; send nothing yourself.
 - History says how each claim ended: finished, released, exited, lost
   (its run stopped answering), lapsed (it ran past its end), or stopped
   (a person stopped the run). After a run ends unfinished, its item is

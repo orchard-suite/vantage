@@ -12,6 +12,7 @@ import { STARTER } from './starter.ts';
 import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { landedCommand } from './landed.ts';
+import { spendCommand } from './spend.ts';
 import { install, listen, uninstall } from './listen.ts';
 
 interface Args {
@@ -282,6 +283,14 @@ async function main(argv: string[]): Promise<number> {
       if (reason) console.log(JSON.stringify({ decision: 'block', reason }));
       // Nothing left is the agent's: the turn is its person's now (VANW-1354).
       else await rest('POST', `/runs/${encodeURIComponent(session)}/turn`, { turn: 'person' }).catch(() => undefined);
+      return 0;
+    }
+    case 'spend': {
+      // What the session spent so far, as its run's spend (VAN-3065): totals only.
+      const link = readHubLink();
+      const [session, transcript] = [str('session'), str('transcript')];
+      if (!link || !session || !transcript) return 0;
+      await spendCommand(link, session, transcript).catch(() => undefined);
       return 0;
     }
     case 'turn': {

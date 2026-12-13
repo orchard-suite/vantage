@@ -14,7 +14,7 @@ export const HUB_BLUEPRINTS: readonly Blueprint[] = [
     id: `${PREFIX}run`,
     title: 'Run',
     group: GROUP,
-    description: inventory('one working session of one agent the hub tracks, wherever it ran: what it was handed, its agent, the machine it sat on, its state, how it ended, and the work items it worked. What it was handed is named only when it worked a team workspace\'s items.'),
+    description: inventory('one working session of one agent the hub tracks, wherever it ran: what it was handed, its agent, the machine it sat on, its state, how it ended, what it spent, and the work items it worked. What it was handed is named only when it worked a team workspace\'s items.'),
     fields: {
       person: person('For'),
       agent: { type: 'string', title: 'Agent' },
@@ -24,6 +24,9 @@ export const HUB_BLUEPRINTS: readonly Blueprint[] = [
       state: { type: 'enum', title: 'State', values: ['live', 'ended'] },
       ended: { type: 'string', title: 'How it ended', description: 'Such as exited or lost; empty while live.' },
       events: { type: 'number', title: 'Events', description: 'How many item events it made.' },
+      cost_usd: { type: 'number', title: 'Cost', description: 'What it spent so far, in US dollars at API prices, as its runtime reported its tokens.' },
+      tokens: { type: 'number', title: 'Tokens', description: 'Every token it spent so far: fresh input, cache writes, cache reads, and output.' },
+      peak: { type: 'number', title: 'Peak', description: 'The most context one of its turns read, in tokens.' },
       started_at: { type: 'datetime', title: 'Started' },
       ended_at: { type: 'datetime', title: 'Ended' },
       url,
