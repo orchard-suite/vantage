@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.38.0](https://github.com/orchard-suite/vantage/compare/v6.37.1...v6.38.0) (2026-12-13)
+
+### Features
+
+* **vantage:** show when a card runs past its time ([1f0bf20](https://github.com/orchard-suite/vantage/commit/1f0bf2086d99b09330b75a97d3cb990c60c23d59))
+
 ## [6.37.1](https://github.com/orchard-suite/vantage/compare/v6.37.0...v6.37.1) (2026-12-13)
 
 ### Bug Fixes
