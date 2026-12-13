@@ -22,10 +22,9 @@ export function setPeople(names: Readonly<Record<string, string>>, how: NameShow
   show = how;
 }
 
-/** Where a person's photo is, from an address (or `person:<address>`), when they keep one. */
+/** Where a person's photo is, from an address (or `person:<address>`), or the name they go by when it is theirs alone; undefined when they keep none. */
 export function photoOf(raw: string): string | undefined {
-  const a = normalAddress(raw);
-  return a ? photos.get(a) : undefined;
+  return photos.get(normalAddress(raw) ?? raw.trim());
 }
 
 /** How the reader reads people in rows. */

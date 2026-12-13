@@ -57,7 +57,7 @@ describe('a kept photo', () => {
     await savePhoto(t.ctx.db, t.ctx.blob, silentLogger, at, JPEG(1));
     const path = `/people/photos/${photoName(JPEG(1))}`;
     const faces = (await frameOf(t, bo.headers)).faces;
-    expect(faces).toEqual({ 'ada@example.com': path, 'ada.alias@example.com': path });
+    expect(faces).toEqual({ 'ada@example.com': path, 'ada.alias@example.com': path, ada: path });
 
     const got = await t.app.request(path, { headers: bo.headers });
     expect(got.status).toBe(200);
@@ -82,6 +82,20 @@ describe('a kept photo', () => {
     await savePhoto(t.ctx.db, t.ctx.blob, silentLogger, at, null);
     expect(await stored(JPEG(2))).toBe(false);
     expect((await frameOf(t, ada.headers)).faces).toEqual({});
+  });
+
+  test('a page that names a person by the name only they go by draws their photo; a name two people share draws none', async () => {
+    const t = await testApp();
+    const ada = await t.bearer('ada');
+    const bo = await t.bearer('bo');
+    const cy = await t.bearer('cy');
+    await t.ctx.db.query("update users set display_name = 'Ada Example' where id = $1", [ada.principal.userId]);
+    await t.ctx.db.query("update users set display_name = 'Sam Sample' where id = any($1::text[])", [[bo.principal.userId, cy.principal.userId]]);
+    for (const [who, n] of [[ada, 1], [bo, 2]] as const) await savePhoto(t.ctx.db, t.ctx.blob, silentLogger, { orgId: who.principal.orgId, userId: who.principal.userId }, JPEG(n));
+    const faces = (await frameOf(t, cy.headers)).faces;
+    expect(faces['Ada Example']).toBe(`/people/photos/${photoName(JPEG(1))}`);
+    expect(faces['bo@example.com']).toBe(`/people/photos/${photoName(JPEG(2))}`);
+    expect(faces['Sam Sample']).toBeUndefined();
   });
 
   test('a disabled person shows no photo', async () => {

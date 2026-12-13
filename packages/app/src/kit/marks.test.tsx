@@ -5,10 +5,10 @@ import { Face, PersonFace, PersonLine, PersonRail } from './marks.tsx';
 
 withDom();
 
-const frame = { ...testFrame(), people: { 'ada@example.com': 'Ada Example', 'bo@example.com': 'Bo Sample' }, faces: { 'ada@example.com': '/people/photos/abc.jpg' } };
+const frame = { ...testFrame(), people: { 'ada@example.com': 'Ada Example', 'bo@example.com': 'Bo Sample' }, faces: { 'ada@example.com': '/people/photos/abc.jpg', 'Ada Example': '/people/photos/abc.jpg' } };
 
 describe('a person face', () => {
-  test('draws the photo the person keeps, by any form of their address, in every face', () => {
+  test('draws the photo the person keeps, by any form of their address or the name only they go by, in every face', () => {
     const { container } = drawIn(
       <>
         <PersonFace who="ada@example.com" />
@@ -16,11 +16,12 @@ describe('a person face', () => {
         <Face who="ada@example.com" />
         <PersonLine who="ada@example.com" />
         <PersonRail who="ada@example.com" />
+        <PersonFace who="Ada Example" />
       </>,
       frame,
     );
     const photos = [...container.querySelectorAll('.avatar img')].map((i) => i.getAttribute('src'));
-    expect(photos).toEqual(Array(5).fill('/people/photos/abc.jpg'));
+    expect(photos).toEqual(Array(6).fill('/people/photos/abc.jpg'));
     expect(container.querySelector('.avatar')?.getAttribute('aria-label')).toBe('Ada Example');
   });
 

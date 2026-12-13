@@ -77,7 +77,12 @@ export async function accountNames(db: Db, orgId: string, names: readonly string
 /** The organization's people as a page draws them: the name and the photo each address's person goes by. */
 export interface OrgPeople {
   readonly names: ReadonlyMap<string, string>;
-  /** The photo each address's person keeps, by its name in the store; a disabled person shows none. */
+  /**
+   * The photo each person keeps, by the name in the store, keyed by each
+   * address they hold, and by the name they go by when no one else in the
+   * organization goes by it: a page that names a person by that name draws
+   * the face its label names. A disabled person shows none.
+   */
   readonly photos: ReadonlyMap<string, string>;
 }
 
@@ -87,13 +92,16 @@ export interface OrgPeople {
  * where a record, an item, or a sentence names someone by an address.
  */
 export async function orgPeople(db: Db, orgId: string): Promise<OrgPeople> {
-  const rows = await db.query<{ address: string; name: string; photo: string | null }>(
-    "select a.address, btrim(coalesce(u.display_name, '')) as name, case when u.disabled_at is null then u.photo end as photo from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and (btrim(coalesce(u.display_name, '')) <> '' or (u.photo is not null and u.disabled_at is null))",
+  const rows = await db.query<{ address: string; user_id: string; name: string; photo: string | null }>(
+    "select a.address, a.user_id, btrim(coalesce(u.display_name, '')) as name, case when u.disabled_at is null then u.photo end as photo from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and (btrim(coalesce(u.display_name, '')) <> '' or (u.photo is not null and u.disabled_at is null))",
     [orgId],
   );
+  const holders = new Map<string, Set<string>>();
+  for (const r of rows) if (r.name) holders.set(r.name, (holders.get(r.name) ?? new Set()).add(r.user_id));
+  const byName = rows.flatMap((r) => (r.photo && r.name && !normalAddress(r.name) && holders.get(r.name)!.size === 1 ? [[r.name, r.photo] as const] : []));
   return {
     names: new Map(rows.filter((r) => r.name && !normalAddress(r.name)).map((r) => [r.address, r.name])),
-    photos: new Map(rows.flatMap((r) => (r.photo ? [[r.address, r.photo] as const] : []))),
+    photos: new Map([...rows.flatMap((r) => (r.photo ? [[r.address, r.photo] as const] : [])), ...byName]),
   };
 }
 
