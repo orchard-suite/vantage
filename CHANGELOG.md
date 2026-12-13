@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.36.5](https://github.com/orchard-suite/vantage/compare/v6.36.4...v6.36.5) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** give each program job its calls ([c60e591](https://github.com/orchard-suite/vantage/commit/c60e5919e217aa0e09586d7e35347574fc4d5a40))
+
 ## [6.36.4](https://github.com/orchard-suite/vantage/compare/v6.36.3...v6.36.4) (2026-12-13)
 
 ### Bug Fixes
