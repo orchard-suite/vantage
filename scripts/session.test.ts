@@ -165,6 +165,35 @@ describe("a session's hooks", () => {
     expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'agent' });
   });
 
+  test('a tool that asks the person makes the turn theirs while it waits, and the agent\'s once they answer', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    await m.hook('turn', { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'ls' } });
+    expect((await called('turn', 1, from))[0]!.body).toEqual({ turn: 'agent' });
+    const ask = { hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_input: { questions: [{ question: 'Rebuild the host?' }] } };
+    await m.hook('turn', ask);
+    expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'person' });
+    await m.hook('heard', { ...ask, hook_event_name: 'PostToolUse', tool_response: { answers: { 'Rebuild the host?': 'Yes' } } });
+    expect((await called('turn', 3, from))[2]!.body).toEqual({ turn: 'agent' });
+  });
+
+  test('a shell call that commits reports the commits git printed, once each; one that only prints them reports none', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    const shell = (command: string, stdout: string) => ({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command }, tool_response: { stdout, stderr: '' } });
+    await m.hook('heard', shell('cat notes.txt', '[main 1a2b3c4d] feat: someone else\n'));
+    await m.hook('heard', shell('git add -A && git commit -m "feat: cache prices"', '[main 3deddf15d] feat: cache prices\n 2 files changed\n[main (root-commit) abcdef1] first\n[main 3deddf15d] feat: cache prices\n'));
+    const [made] = await called('commits', 1, from);
+    expect(made!.body).toEqual({ shas: ['3deddf15d', 'abcdef1'] });
+    expect(made!.headers).toMatchObject({ 'x-vantage-run': 'session-1' });
+    await Bun.sleep(200);
+    expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/commits')).toHaveLength(1);
+  });
+
   test('a long prompt is cut where its text stays whole', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });

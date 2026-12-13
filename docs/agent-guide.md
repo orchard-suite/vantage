@@ -4104,11 +4104,15 @@ note you may change has Edit or retract under it.
   renews it. A claim that ends puts the item back in the queue. A claim's
   end, and every time in an item's history and notes, is given in the
   hub's time zone with its short name (`2026-11-27 19:20 CST`).
-- A commit claims for its session (VAN-5035). The beat carries where
-  your session's folder stands in git, and when the `git` connector reads
-  a commit your session stood on that names an item nobody holds, the
-  hub claims it for your run. Claim before you build all the same: a
+- A commit claims for its session (VAN-5035). The plugin reports each
+  commit git prints for your shell calls, in any folder, and when the
+  `git` connector reads one that names an item nobody holds, the hub
+  claims it for your run. A commit made quietly (`git commit -q`) is not
+  reported and claims nothing. Claim before you build all the same: a
   claim the hub makes comes after the work.
+- While you ask your person a question (a question tool, a plan to
+  approve, a secret), the Agents page shows your session waiting on
+  them, and working again once they answer.
 - When your turn ends, the plugin's Stop hook reads the commits this
   session landed on the default branch and the items they name. An item
   still under way with a Done when line open, past what the commits'

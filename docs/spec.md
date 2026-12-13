@@ -4058,12 +4058,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   session resumed in a new process) is live again and takes back each
   claim nobody took. The plugin's hooks say whose turn a session is on
   (`POST /session/turn`, VANW-1354): the agent's from a prompt or a tool
-  call, its person's once a turn ends with nothing left for the agent; a
-  live run whose turn is its person's, with no act since, reads on the
-  Agents page as waiting on them, not working. A commit the git connector reads that a live run's
-  last beat stood on (its repository and commit) claims each item it
-  names that nobody holds for that run; the bridge reads git in the
-  session's folder, not the plugin's (VAN-5035). The plugin's Stop hook
+  call, its person's while a tool asks them something (a question, a
+  plan to approve, a secret) and once a turn ends with nothing left for
+  the agent; a live run whose turn is its person's, with no act since,
+  reads on the Agents page as waiting on them, not working. The hooks
+  report each commit git prints for a session's shell call that commits
+  (`POST /session/commits`, VANW-1426). A commit the git connector reads
+  that a live run reported making claims each item it names that nobody
+  holds for that run; a run whose folder only stands on the commit
+  claims nothing, since another session in the same checkout made it
+  (VAN-5035). The plugin's Stop hook
   (`scripts/landed-check.sh`) stops a turn when the session landed
   commits for an item under way with Done when lines still open. It
   names each item once per session, and again only after a new commit

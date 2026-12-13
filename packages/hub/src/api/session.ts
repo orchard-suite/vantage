@@ -1,6 +1,6 @@
 /**
  * A session's own report on its run (VAN-3167): its beat, whose turn it is
- * on, its name, what it spent, what is left of its hand-out as its turn
+ * on, its name, the commits it made, what it spent, what is left of its hand-out as its turn
  * ends, and its end. The plugin's hooks call these, the same in both
  * editions. A caller names its run in the run header, and its bearer is
  * an agent's token or the key its session registered over its signed-in
@@ -17,13 +17,14 @@ import { body } from './common.ts';
 import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { runKeyPrincipal } from '../tracking/run-key.ts';
-import { beat, endRun, nameRun, setTurn } from '../tracking/liveness.ts';
+import { beat, COMMITS_MAX, endRun, nameRun, reportCommits, setTurn } from '../tracking/liveness.ts';
 import { leftOf } from '../tracking/left.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 import { BeatBody } from './runs.ts';
 
 const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const NameBody = z.object({ title: z.string().min(1).max(4000) }).strict();
+const CommitsBody = z.object({ shas: z.array(z.string().regex(/^[0-9a-fA-F]{7,40}$/)).min(1).max(COMMITS_MAX) }).strict();
 
 type Session = Principal & { readonly run: string };
 
@@ -57,6 +58,11 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   app.post('/session/name', async (c) => {
     const p = await session(c);
     return c.json(await nameRun(ctx, p, p.run, (await body(c, NameBody)).title));
+  });
+  reg.add({ method: 'post', path: '/session/commits', summary: `The commits the session made, as git printed them for it (VANW-1426). A commit that names an item nobody holds claims it for this run, and for no other run in the same checkout. ${who}`, tag: 'floor', auth: 'none', body: { shas: `[sha], 7 to 40 hex characters, at most ${COMMITS_MAX}` }, responses: { '200': '{ kept }' } });
+  app.post('/session/commits', async (c) => {
+    const p = await session(c);
+    return c.json(await reportCommits(ctx, p, (await body(c, CommitsBody)).shas));
   });
   reg.add({ method: 'post', path: '/session/spend', summary: `What the session spent so far, as its run's spend: tokens by kind for each model, and the most context a turn read. Totals only. ${who}`, tag: 'floor', auth: 'none', body: { usage: '[{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }]', peak: 'tokens' }, responses: { '200': '{ kept, usd? }' } });
   app.post('/session/spend', async (c) => {

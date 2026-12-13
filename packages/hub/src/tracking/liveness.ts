@@ -57,12 +57,29 @@ export async function claimHolds(db: Db, orgId: string, c: Claim): Promise<boole
   return !gone?.gone;
 }
 
-/** The live run whose last beat stood on this commit in this repository (VAN-5035), when one does: the session that made it. */
-export async function runAtCommit(db: Db, orgId: string, repository: string, sha: string): Promise<{ readonly run: string; readonly userId: string; readonly agentId: string | null } | undefined> {
+/** The most commits one report names. */
+export const COMMITS_MAX = 20;
+
+/** Keeps the commits a session says it made (VANW-1426), as git printed them for it. */
+export async function reportCommits(ctx: AppContext, p: Principal & { readonly run: string }, shas: readonly string[]): Promise<{ readonly kept: number }> {
+  const kept = [...new Set(shas.map((s) => s.toLowerCase()))];
+  if (!kept.length) return { kept: 0 };
+  await ctx.db.query('insert into run_commits (org_id, run_id, sha) select $1, $2, unnest($3::text[]) on conflict do nothing', [p.orgId, p.run, kept]);
+  return { kept: kept.length };
+}
+
+/**
+ * The live run that said it made this commit (VANW-1426, amending
+ * VAN-5035), when one did. A run whose folder only stands on the commit
+ * made nothing: another session in the same checkout did.
+ */
+export async function runAtCommit(db: Db, orgId: string, sha: string): Promise<{ readonly run: string; readonly userId: string; readonly agentId: string | null } | undefined> {
   const row = await maybe<{ id: string; user_id: string; agent_id: string | null }>(
     db,
-    `select r.id, r.user_id, r.agent_id from runs r where r.org_id = $1 and r.beats and r.user_id is not null and r.facts ->> 'repository' = $2 and r.facts ->> 'commit' = $3 and not ${RUN_GONE_SQL} order by r.seen_at desc limit 1`,
-    [orgId, repository, sha],
+    `select r.id, r.user_id, r.agent_id from run_commits c join runs r on r.org_id = c.org_id and r.id = c.run_id
+      where c.org_id = $1 and left(c.sha, 7) = left($2, 7) and $2 like c.sha || '%' and r.user_id is not null and not ${RUN_GONE_SQL}
+      order by c.at desc limit 1`,
+    [orgId, sha.toLowerCase()],
   );
   return row ? { run: row.id, userId: row.user_id, agentId: row.agent_id } : undefined;
 }

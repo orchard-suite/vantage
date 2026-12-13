@@ -7,7 +7,7 @@ import type { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { linkCommits } from './commits.ts';
 import { criteriaOf } from './criteria.ts';
-import { beat } from './liveness.ts';
+import { beat, reportCommits } from './liveness.ts';
 import { bodyOf } from './read.ts';
 import { tick } from './tick.ts';
 import { claim } from './work.ts';
@@ -143,15 +143,20 @@ describe('commits meet lines, and the hub finishes', () => {
 });
 
 describe('a commit claims for its session', () => {
-  test('a commit a beating run stands on claims the item nobody holds for that run; one held stays with its holder', async () => {
+  test('a commit claims the item nobody holds for the run that said it made it, never a run that only stands on it; one held stays with its holder', async () => {
     const { t, p, agent, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices empty on a change', body: BODY }, 'r2');
     const other = { ...agent, run: 'run-b' };
     await beat(t.ctx, other, { repository: REPO, commit: sha('c') });
     await claim(t.ctx, other, 'AUTH-2', undefined, 'c1');
+    // An idle session in the same checkout: its folder stands on the commit another session made.
+    const idle = { ...agent, run: 'run-idle' };
+    await beat(t.ctx, idle, { repository: REPO, branch: 'main', commit: sha('b') });
     const session = { ...agent, run: 'run-a' };
-    await beat(t.ctx, session, { repository: REPO, branch: 'main', commit: sha('b') });
+    await beat(t.ctx, session, { repository: 'github.com/acme/other', branch: 'main', commit: sha('e') });
+    await reportCommits(t.ctx, session, [sha('b').slice(0, 9)]);
+    await beat(t.ctx, idle, { repository: REPO, branch: 'main', commit: sha('b') });
     await push([commit('a', ['AUTH-1', 'AUTH-2'], []), commit('b', ['AUTH-1', 'AUTH-2'], [])]);
     expect((await findItem(t.ctx, p, 'AUTH-2')).item.claim?.run).toBe('run-b');
     const claimed = (await findItem(t.ctx, p, 'AUTH-1')).item;
@@ -159,10 +164,10 @@ describe('a commit claims for its session', () => {
     expect(claimed.claim?.agentId).toBe(agent.agent.id);
   });
 
-  test('a commit no live run stands on claims nothing', async () => {
+  test('a commit no live run said it made claims nothing, though a run stands on it', async () => {
     const { t, p, agent, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', body: BODY }, 'r1');
-    await beat(t.ctx, { ...agent, run: 'run-a' }, { repository: REPO, commit: sha('f') });
+    await beat(t.ctx, { ...agent, run: 'run-a' }, { repository: REPO, commit: sha('a') });
     await push([commit('a', ['AUTH-1'], [])]);
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.claim).toBeNull();
   });

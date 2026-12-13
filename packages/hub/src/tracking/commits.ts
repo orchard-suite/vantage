@@ -162,11 +162,11 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
   return out;
 }
 
-/** Claims an open item nobody holds for the live run whose head is this commit (VAN-5035); the state unchanged otherwise. */
+/** Claims an open item nobody holds for the live run that said it made this commit (VAN-5035, VANW-1426); the state unchanged otherwise. */
 async function claimForRun(tx: Db, orgId: string, s: ItemState, c: CommitProof, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
   if (s.class === 'done' || s.class === 'parked' || s.holders.length) return s;
   if (s.claim && (await claimHolds(tx, orgId, s.claim))) return s;
-  const r = await runAtCommit(tx, orgId, c.repository, c.sha);
+  const r = await runAtCommit(tx, orgId, c.sha);
   if (!r) return s;
   const until = new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
   return append(tx, { orgId, itemId: s.id, before: s, data: { type: 'claimed', userId: r.userId, until, agentId: r.agentId, run: r.run }, actor: HUB, key: undefined, answer: `${s.key} is claimed for the run that made commit ${c.repository}@${c.sha.slice(0, 8)}`, named });

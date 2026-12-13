@@ -7,8 +7,12 @@
 #           the session sits and stands in git; then it ends the run.
 #   prompt  UserPromptSubmit: the turn is the agent's, the first prompt's
 #           first line names the run, and the session hears its news.
-#   turn    PreToolUse: the turn is the agent's.
-#   heard   PostToolUse: what people said and did to the run since.
+#   turn    PreToolUse: the turn is the agent's, or its person's while a
+#           tool asks them something and waits for the answer.
+#   heard   PostToolUse: what people said and did to the run since; the
+#           turn is the agent's again once a question is answered; and
+#           the commits git printed for a shell call, which the hub
+#           claims items for (VANW-1426).
 #   stop    Stop: while a piece of its hand-out is the run's own, the turn
 #           goes on (VAN-3131); otherwise the turn is its person's.
 #   spend   Stop: what the session spent so far, totals only (VAN-3065).
@@ -60,6 +64,22 @@ turn() {
 name() {
   [ -s "$dir/title" ] && [ ! -e "$dir/named" ] || return 0
   post name "{\"title\":\"$(cat "$dir/title")\"}" >/dev/null && : > "$dir/named"
+}
+
+# Whether a hook's input is a call to a tool that waits on the person: a question, a plan to approve, a secret to give.
+asks() {
+  case "$(printf '%s' "$1" | vantage_field tool_name)" in
+    AskUserQuestion | ExitPlanMode | *__request_secret) return 0 ;;
+  esac
+  return 1
+}
+
+# The commits git printed in a shell call that commits, `[main 1a2b3c4] subject`, as a JSON list; nothing when there are none.
+commits() {
+  [ "$(printf '%s' "$1" | vantage_field tool_name)" = Bash ] || return 0
+  printf '%s' "$1" | grep -q '"command"[[:space:]]*:[[:space:]]*"[^"]*commit' || return 0
+  c_shas="$(printf '%s' "$1" | grep -oE '\[[^]"\\[:space:]]+( \(root-commit\))? [0-9a-f]{7,40}\] ' | sed -E 's/.* ([0-9a-f]+)\] $/"\1"/' | awk '!seen[$0]++' | head -20 | paste -sd, -)"
+  [ -n "$c_shas" ] && printf '[%s]' "$c_shas"
 }
 
 # Says what the run heard since, in the host's own shape for a hook that adds context.
@@ -194,11 +214,19 @@ case "$cmd" in
     ;;
   turn)
     [ -s "$dir/run" ] || exit 0
-    [ "$(cat "$dir/sent-turn" 2>/dev/null)" = agent ] && exit 0
-    (turn agent) </dev/null >/dev/null 2>&1 &
+    input="$(tr -d '\n\r')"
+    want=agent
+    asks "$input" && want=person
+    [ "$(cat "$dir/sent-turn" 2>/dev/null)" = "$want" ] && exit 0
+    (turn "$want") </dev/null >/dev/null 2>&1 &
     ;;
   heard)
+    input="$(tr -d '\n\r')"
     heard PostToolUse
+    [ -s "$dir/run" ] || exit 0
+    asks "$input" && { (turn agent) </dev/null >/dev/null 2>&1 & }
+    made="$(commits "$input")"
+    [ -n "$made" ] && { (post commits "{\"shas\":$made}" 5) </dev/null >/dev/null 2>&1 & }
     ;;
   stop)
     input="$(tr -d '\n\r')"

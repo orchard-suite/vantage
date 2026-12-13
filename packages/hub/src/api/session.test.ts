@@ -62,6 +62,16 @@ describe('a session reports its own run', () => {
     expect((await row('session-1'))?.ended).toBe('exited');
   });
 
+  test('the key reports the commits its session made, kept once each, and a sha that is not one is refused', async () => {
+    const { t, connect, hook } = await seeded();
+    await connect('session-1', KEY);
+    await hook('beat', 'session-1', KEY);
+    expect((await hook('commits', 'session-1', KEY, { shas: ['3deddf15d', '3DEDDF15D'] })).body).toEqual({ kept: 1 });
+    expect((await hook('commits', 'session-1', KEY, { shas: ['3deddf15d'] })).status).toBe(200);
+    expect((await t.ctx.db.query<{ run_id: string; sha: string }>('select run_id, sha from run_commits')).map((r) => [r.run_id, r.sha])).toEqual([['session-1', '3deddf15d']]);
+    expect((await hook('commits', 'session-1', KEY, { shas: ['main'] })).status).toBe(400);
+  });
+
   test('a stop while a piece of the hand-out is the run\'s own answers the hook\'s block', async () => {
     const { t, me, run, connect, hook } = await seeded();
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
