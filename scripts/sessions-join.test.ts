@@ -107,7 +107,7 @@ describe('which session made each event', () => {
     expect([out.placed, out.named, out.alone, out.left.map((l) => l.events)]).toEqual([5, 5, 0, [2]]);
   });
 
-  test('a bulk call names no item: its events go to the only session with a call of their kind in flight (a shell call for what came by the API, a tool call for what came through MCP), and never for a connection', () => {
+  test('a bulk call names no item: its events go to the only session with a call to the hub in flight, a shell call when they came outside MCP, and never for a connection', () => {
     const shell = (run: string, from: number, to: number, key: string, speaks: boolean) => ({ run, spoke: true, started: at(0), ended: at(900), calls: [{ from: Date.parse(at(from)), to: Date.parse(at(to)), keys: new Set(key ? [key] : []), shell: true, speaks }] });
     // sess-e ran a script of its own that names an item and nothing of the hub: it makes that item's event, and no other.
     const sessions = [shell('sess-a', 10, 40, '', true), session('sess-b', [[100, 101, 'SW-2']]), session('sess-c', [[200, 201, 'SW-3']]), session('sess-d', [[200, 201, 'SW-4']]), shell('sess-e', 300, 301, 'SW-5', false)];
@@ -124,12 +124,13 @@ describe('which session made each event', () => {
       { ...event('agent:agt_1', 8, 100.6, 'SW-9'), surface: 'api' },
       { ...event('mcp:c9', 9, 100.5, 'SW-9'), surface: 'mcp' },
     ]);
+    // A script may speak MCP itself, so the shell call in flight made the third event too.
     expect([...out.pieces]).toEqual([
-      ['sess-a', [{ part: 'agent:agt_1', first: 1, last: 2 }]],
+      ['sess-a', [{ part: 'agent:agt_1', first: 1, last: 3 }]],
       ['sess-b', [{ part: 'agent:agt_1', first: 4, last: 4 }]],
       ['sess-e', [{ part: 'agent:agt_1', first: 6, last: 6 }]],
     ]);
-    expect([out.placed, out.named, out.alone, out.left.map((l) => [l.part, l.events])]).toEqual([4, 1, 3, [['agent:agt_1', 4], ['mcp:c9', 1]]]);
+    expect([out.placed, out.named, out.alone, out.left.map((l) => [l.part, l.events])]).toEqual([5, 1, 4, [['agent:agt_1', 3], ['mcp:c9', 1]]]);
   });
 });
 

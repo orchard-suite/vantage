@@ -109,10 +109,9 @@ export function readSession(run, transcripts, hub) {
  * is a session's when that session's call was in flight as the hub wrote
  * it: the one such call that names the event's item, or, for a run of
  * unnamed calls, the only call to the hub in flight, since a bulk call
- * names no item. The hub says how each event reached it, and a call of
- * the other kind is no evidence alone: a tool call made what came through
- * MCP, a shell call what came any other way. A shell call never made an
- * event the hub got through MCP, whatever it names. A run
+ * names no item. The hub says how each event reached it: one that came
+ * outside MCP was a shell call's, so a tool call in flight is no evidence
+ * alone that its session made it. A run
  * the hub named for a connection was one session's: it goes whole to the
  * session whose calls name more of its events than any other's. A run
  * that held many sessions' calls goes by stretches, and a stretch ends at
@@ -136,8 +135,8 @@ export function place(sessions, parts, events) {
     const by = new Set();
     const any = new Set();
     for (const c of flying.get(Math.floor(t / MINUTE)) ?? []) {
-      if (t < c.from || t > c.to || (c.shell && tool)) continue;
-      if (c.speaks && (e.surface === undefined || c.shell !== tool)) any.add(c.run);
+      if (t < c.from || t > c.to) continue;
+      if (c.speaks && (tool || c.shell || e.surface === undefined)) any.add(c.run);
       if (c.keys.has(e.key)) by.add(c.run);
     }
     if (by.size === 1) return { run: [...by][0], named: true };

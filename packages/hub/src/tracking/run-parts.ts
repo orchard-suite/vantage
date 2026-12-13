@@ -55,7 +55,7 @@ export interface PieceEvent {
   readonly at: string;
   readonly key: string;
   readonly type: string;
-  /** How the call reached the hub: one made through MCP was no shell call. */
+  /** How the call reached the hub: one that came outside MCP was a shell call's, never a tool call's. */
   readonly surface: string;
 }
 

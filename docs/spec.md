@@ -4020,9 +4020,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   session's call was in flight as the hub wrote it: the one such call
   that names the event's item, or, in an agent's run, the only call to
   the hub in flight, since a bulk call names no item. The hub says how
-  each event reached it, and only a call of that kind is evidence alone:
-  a tool call for what came through MCP, a shell call that speaks to
-  the hub for the rest. A connection goes whole to the session whose
+  each event reached it: one that came outside MCP was a shell call's,
+  so a tool call in flight is no evidence alone. A connection goes whole to the session whose
   calls name more of its events than any other's; an agent's run goes by
   stretches, each ending at an event no one session could have made. An
   agent's run is its machine's to place: the hub offers it only to an
