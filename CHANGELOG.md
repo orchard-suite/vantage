@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.36.2](https://github.com/orchard-suite/vantage/compare/v6.36.1...v6.36.2) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** let a session say when it opened ([7200d68](https://github.com/orchard-suite/vantage/commit/7200d68918a738da62ae118e95b0119923d8127c))
+
 ## [6.36.1](https://github.com/orchard-suite/vantage/compare/v6.36.0...v6.36.1) (2026-12-13)
 
 ### Bug Fixes
