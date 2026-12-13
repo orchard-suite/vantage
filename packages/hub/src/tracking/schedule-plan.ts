@@ -22,6 +22,8 @@ export interface PlanItem {
   readonly title: string;
   readonly short?: string;
   readonly url: string;
+  /** Its kind, by address. */
+  readonly kind?: string;
   readonly state: string;
   readonly stateText: string;
   readonly class: StateClass;
@@ -226,6 +228,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       title: i.title,
       ...(i.short ? { short: i.short } : {}),
       url: i.url,
+      ...(i.kind ? { kind: i.kind } : {}),
       rank: rank.get(i.key) ?? 0,
       ...(i.size ? { size: i.size } : {}),
       time: i.time,

@@ -25,6 +25,7 @@ import { renderLanes } from './lanes.ts';
 import { renderFlight } from './flight.ts';
 import { renderPath } from './path.ts';
 import { fillSheet, type SheetMoves } from './sheet.ts';
+import { syncPicks, type Picks } from './pick.ts';
 import type { Place, RoadmapSource } from './source.ts';
 import { RM_CSS } from './styles.ts';
 import { renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
@@ -38,8 +39,10 @@ export interface SurfaceOptions {
   readonly onLook?: (look: BarLook) => void;
   /** The outcome a path follows, or the one the timeline opens on. */
   readonly outcome?: string;
-  /** Cards carry a checkbox for the page's acts on many items. */
-  readonly pick?: boolean;
+  /** The page's picks: each open card, row, and bar carries a box for its acts on many items. */
+  readonly picks?: Picks;
+  /** A view of a list (VAN-3168): the list's tabs switch the look, so the bar shows no switch, and Ranked shows only this kind's items. */
+  readonly view?: { readonly kind?: string };
   /** Told when the reader opens an outcome's path or goes back, so a page can keep it in its address. */
   readonly onOutcome?: (key: string | undefined) => void;
   /** On a map, the place opened to its outcomes (VAN-3126). */
@@ -99,7 +102,9 @@ export class RoadmapSurface {
     this.sheet.hidden = true;
     this.sheet.setAttribute('aria-label', 'Item');
     this.look = opts.look;
-    this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => ((this.program = program), (this.words = words), this.draw()) }, this.barLook()) : undefined;
+    this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => ((this.program = program), (this.words = words), this.draw()) }, this.barLook(), { switch: !opts.view }) : undefined;
+    const picks = opts.picks;
+    this.unwatch = picks?.watch(() => syncPicks(this.el, picks));
     this.el.append(...(this.bar ? [this.bar.el] : []), this.error, this.body, this.sheet);
     this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
     if (typeof matchMedia === 'function') {
@@ -123,9 +128,17 @@ export class RoadmapSurface {
     });
   }
 
-  /** Stops it: a read in flight is dropped. */
+  /** Stops it: a read in flight is dropped, and it stops watching the picks. */
   close(): void {
     this.reading++;
+    this.unwatch?.();
+  }
+
+  private readonly unwatch: (() => void) | undefined;
+
+  /** The page's picks, for a look's host, when it has them. */
+  private pickOf(): { readonly picks?: Picks } {
+    return this.opts.picks ? { picks: this.opts.picks } : {};
   }
 
   /** Whether it draws the builders' schedule, or a look of it. */
@@ -194,9 +207,9 @@ export class RoadmapSurface {
       this.look === 'flow' && this.outcome === undefined
         ? renderFlow({ data, item })
         : this.look === 'lanes'
-        ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
+        ? renderLanes({ data, item, shelves: this.shelves, ...this.pickOf(), place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
         : timeline
-          ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
+          ? renderTimeline({ data, item, ...this.pickOf(), scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.look !== 'path' ? { back: () => this.follow(undefined) } : {}) });
     // An opened place keeps its way back to every place above its outcomes.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
@@ -213,7 +226,9 @@ export class RoadmapSurface {
     const as = `${this.look}\n${this.phone}`;
     const keep = as === this.drawnAs ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
     this.drawnAs = as;
-    const host = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
+    const kind = this.opts.view?.kind;
+    const order = this.source.steer ? { place: (k: string, horizon: string | undefined, place: Place) => void this.place(k, horizon, place) } : {};
+    const host = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
     const steer = this.source.steer;
     const moves = renderMoves(d.moves, { nudge: async (run, key) => (steer ? steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.') });
     this.body.replaceChildren(moves, this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));

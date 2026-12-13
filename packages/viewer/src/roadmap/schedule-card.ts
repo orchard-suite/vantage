@@ -8,6 +8,7 @@
  */
 import { minutesText, QUIET_SHOWN, timeText, type ScheduleCard, type ScheduleLane, type ScheduleProgram } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { pickBox, type Picks } from './pick.ts';
 
 /** A clock time in the reader's own zone: 2:59 PM. */
 export const clock = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -35,6 +36,8 @@ export interface CardHost {
   /** Opens the card's sheet. */
   open(key: string): void;
   readonly now: number;
+  /** The page's picks, when the reader may act on many items. */
+  readonly picks?: Picks;
 }
 
 /** A card's face. `compact` is the phone's, which drops the waits line on cards past the first. */
@@ -47,6 +50,7 @@ export function scheduleCard(c: ScheduleCard, host: CardHost, opts: { readonly l
   const top = h('div', 'sc-top');
   top.append(h('b', 'sc-rank', `#${c.rank}`), h('span', 'rm-key', c.key));
   if (opts.compact) top.appendChild(h('span', 'sc-when', startsWords(c)));
+  if (host.picks) top.appendChild(pickBox(c.key, host.picks));
   el.append(top, h('b', 'sc-title', c.short ?? c.title), h('span', 'sc-line', sizeWords(c)));
   if (!opts.compact || c.live || c.waitsOn.length) el.appendChild(h('span', `sc-line${c.waitsOn.length ? ' waits' : ''}`, waitsWords(c)));
   const said = [...(c.critical ? ['On the critical path'] : []), ...(c.says ?? [])];

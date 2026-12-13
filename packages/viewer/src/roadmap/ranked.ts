@@ -3,10 +3,14 @@
  * in its one order, for sorting a long backlog, grouped by horizon. Each
  * row says its size, its time, what it waits on, how many it frees, and
  * when it likely starts; rails at the left join an item to what it waits
- * on, red where the item is ranked ahead of what it waits on.
+ * on, red where the item is ranked ahead of what it waits on. It is a work
+ * kind's backlog too (VAN-3168): on a kind's Work tab it shows that kind's
+ * items, and a person who may order them drags a row to its place.
  */
 import { minutesText, timeText, type ScheduleCard, type ScheduleData, type ScheduleProgram } from '@vantage/layout/core';
+import type { Place } from './source.ts';
 import { h } from '../dom.ts';
+import { pickBox, type Picks } from './pick.ts';
 import { matches } from './schedule.ts';
 
 /** A row's height, which the rails are drawn against. */
@@ -20,12 +24,18 @@ export interface RankedHost {
   readonly data: ScheduleData;
   readonly program?: string;
   readonly words?: string;
+  /** The page's picks, when the reader may act on many items. */
+  readonly picks?: Picks;
+  /** Only cards of this kind, by address: a kind's Work tab shows its own items. */
+  readonly kind?: string;
   open(key: string): void;
+  /** Puts a row in its place, in the horizon of the row it was dropped by; none when the reader may not order. */
+  place?(key: string, horizon: string | undefined, place: Place): void;
 }
 
 export function renderRanked(host: RankedHost): HTMLElement {
   const el = h('div', 'rk');
-  const shown = host.data.programs.filter((p) => (!host.program || p.id === host.program) && p.order.length);
+  const shown = host.data.programs.filter((p) => (!host.program || p.id === host.program) && rowsOf(host, p).length);
   if (!shown.length) return h('p', 'rm-none', 'No program here has open work.');
   for (const p of shown) el.appendChild(programList(host, p));
   return el;
@@ -44,11 +54,15 @@ export function railsOf(rows: readonly ScheduleCard[]): { readonly from: number;
   return out;
 }
 
+/** A program's rows in its one order: the reader's words, and on a kind's tab only that kind. */
+const rowsOf = (host: RankedHost, p: ScheduleProgram): ScheduleCard[] =>
+  p.order.map((k) => p.cards[k]).filter((c): c is ScheduleCard => c !== undefined && (!host.kind || c.kind === host.kind) && matches(host.words, c.key, c.title));
+
 function programList(host: RankedHost, p: ScheduleProgram): HTMLElement {
   const sec = h('section', 'rk-prog');
-  const rows = p.order.map((k) => p.cards[k]).filter((c): c is ScheduleCard => c !== undefined && matches(host.words, c.key, c.title));
+  const rows = rowsOf(host, p);
   const head = h('div', 'rk-head');
-  head.append(h('b', undefined, p.name), h('span', 'sc-sum', `${p.open} open${p.more ? `, the first ${p.order.length} in order` : ''}`));
+  head.append(h('b', undefined, p.name), h('span', 'sc-sum', host.kind ? `${rows.length} open here, ranked among the program's ${p.open}` : `${p.open} open${p.more ? `, the first ${p.order.length} in order` : ''}`));
   sec.appendChild(head);
   const table = h('div', 'rk-table');
   table.setAttribute('role', 'table');
@@ -99,12 +113,43 @@ function row(host: RankedHost, c: ScheduleCard): HTMLElement {
   item.append(h('span', 'rm-key', c.key), h('b', undefined, c.short ?? c.title));
   const said = [...(c.live ? ['at work now'] : []), ...(c.critical ? ['critical'] : []), ...(c.says ?? [])];
   if (said.length) item.appendChild(h('span', 'rk-said', said.join(' · ')));
-  el.append(h('span'), h('span', 'rk-rank', String(c.rank)), item, h('span', undefined, c.size ?? 'none'), h('span', undefined, timeText(c.time)), h('span', c.waitsOn.length ? 'waits' : undefined, c.waitsOn.length ? c.waitsOn.join(', ') : 'nothing'), h('span', undefined, String(c.frees)), h('span', undefined, c.live ? 'now' : c.start < 1 ? 'next' : `in ${minutesText(c.start)}`));
+  const rank = h('span', 'rk-rank', String(c.rank));
+  if (host.picks) rank.prepend(pickBox(c.key, host.picks));
+  el.append(h('span'), rank, item, h('span', undefined, c.size ?? 'none'), h('span', undefined, timeText(c.time)), h('span', c.waitsOn.length ? 'waits' : undefined, c.waitsOn.length ? c.waitsOn.join(', ') : 'nothing'), h('span', undefined, String(c.frees)), h('span', undefined, c.live ? 'now' : c.start < 1 ? 'next' : `in ${minutesText(c.start)}`));
   el.addEventListener('click', () => host.open(c.key));
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') host.open(c.key);
   });
+  if (host.place) orderable(el, c, host.place);
   return el;
+}
+
+/** The key a row drag carries. */
+const DRAGGED = 'application/x-vantage-key';
+
+/** A row a person drags to its place: dropped on the top half of a row it goes before it, on the bottom half after. */
+function orderable(el: HTMLElement, c: ScheduleCard, place: NonNullable<RankedHost['place']>): void {
+  el.draggable = true;
+  const half = (e: DragEvent): 'before' | 'after' => (e.offsetY < el.offsetHeight / 2 ? 'before' : 'after');
+  const clear = (): void => el.classList.remove('drop-before', 'drop-after');
+  el.addEventListener('dragstart', (e) => {
+    e.dataTransfer?.setData(DRAGGED, c.key);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  });
+  el.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer?.types.includes(DRAGGED)) return;
+    e.preventDefault();
+    clear();
+    el.classList.add(`drop-${half(e)}`);
+  });
+  el.addEventListener('dragleave', clear);
+  el.addEventListener('drop', (e) => {
+    const key = e.dataTransfer?.getData(DRAGGED);
+    clear();
+    if (!key || key === c.key) return;
+    e.preventDefault();
+    place(key, c.horizon, half(e) === 'before' ? { before: c.key } : { after: c.key });
+  });
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

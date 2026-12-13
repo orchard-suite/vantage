@@ -12,6 +12,7 @@
 import type { RoadmapLook } from '@vantage/model';
 import { keepLive } from './live.ts';
 import { hubSource, mapSource, type MapOf } from './source.ts';
+import type { Picks } from './pick.ts';
 import { RoadmapSurface } from './surface.ts';
 
 /** What a mount is of: the kind, what it draws, the filters, and the live stream. */
@@ -24,6 +25,10 @@ export interface RoadmapMountOptions {
   readonly query: Readonly<Record<string, string>>;
   readonly events?: string;
   readonly pick: boolean;
+  /** The page's picks, when the reader may act on many items: every look draws a box on each open item. */
+  readonly picks?: Picks;
+  /** A view of a list's tab (VAN-3168): the tab names the look, and Ranked shows only the mount's kind. */
+  readonly view?: true;
   /** A space's map in place of a kind's roadmap (VAN-3126); an opened place stays in the address as `lane`. */
   readonly map?: MapOf;
   /** With no kind, the space whose programs the Schedule draws. */
@@ -42,11 +47,11 @@ const LOOKS: readonly RoadmapLook[] = ['schedule', 'ranked', 'timeline', 'path',
 /** The looks the reader switches between, kept in the address. */
 const SWITCHED: readonly string[] = ['schedule', 'ranked', 'timeline'];
 
-/** What a mount opens on: the look the address keeps, else the mount's own, else the Schedule. A lineup's lanes stay lanes. */
+/** What a mount opens on: the look the address keeps, else the mount's own, else the Schedule. A lineup's lanes stay lanes, and a list's view is the look its tab names. */
 function lookOf(o: RoadmapMountOptions): RoadmapLook {
   const own = LOOKS.find((l) => l === o.look) ?? 'schedule';
   const kept = new URL(location.href).searchParams.get('roadmap') ?? '';
-  return own !== 'lanes' && own !== 'flow' && SWITCHED.includes(kept) ? (kept as RoadmapLook) : own;
+  return !o.view && own !== 'lanes' && own !== 'flow' && SWITCHED.includes(kept) ? (kept as RoadmapLook) : own;
 }
 
 function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
@@ -66,7 +71,8 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
     ...(o.title ? { title: o.title } : {}),
     look,
     ...(outcome ? { outcome } : {}),
-    pick: o.pick,
+    ...(o.pick && o.picks ? { picks: o.picks } : {}),
+    ...(o.view ? { view: o.kind ? { kind: o.kind } : {} } : {}),
     onOutcome: (key) => keep('outcome', key),
     onLook: (id) => keep('roadmap', id),
     ...(place ? { place } : {}),

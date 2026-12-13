@@ -126,7 +126,7 @@ export function DisplayPopover({ o, pop }: { readonly o: DisplayOptions; readonl
             />
           </Row>
         ) : null}
-        {laid && d.view !== 'backlog' ? (
+        {laid ? (
           <Row label="Ordering">
             <MenuButton label="Ordering" ariaLabel="Ordering" items={o.orders.map((x) => ({ label: x.text, value: x.id, checked: x.id === d.order }))} onPick={(v) => change({ order: v })} />
           </Row>

@@ -4,8 +4,9 @@
  * kind's own), reads the rows that display needs through the tracking
  * verbs, so a person sees what an agent or a module would, and hands the
  * list engine its source. A board by state reads each state as its own
- * column, its done columns only this week's (VAN-3060); a backlog reads
- * what has not started; a tree reads each top row's parts. A board's
+ * column, its done columns only this week's (VAN-3060); a tree reads each
+ * top row's parts; Schedule, Ranked, and Timeline are the roadmap surface,
+ * mounted, and read nothing here (VAN-3168). A board's
  * columns are the lifecycle, and a shared view of it narrows and shapes it
  * for everyone alike (VAN-3101). Focus reads what waits on the reader, what
  * moves, and what is up, a few rows each, and counts the rest (work-focus.ts).
@@ -39,7 +40,7 @@ import { escapeHtml } from './html.ts';
 import { focusOf, type Focus } from './work-focus.ts';
 import { viewHref, viewsOf } from './work-head.ts';
 import type { WorkTabModel } from './work-page.ts';
-import { isView, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
+import { isMounted, isView, MOUNTED, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
 import { itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
@@ -54,7 +55,7 @@ const TREE_PARENTS = 30;
 const TREE_PARTS = 40;
 
 /** A view a link made before named with `look`: the roadmap's lanes are the board now. */
-const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'timeline' };
+const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'timeline', schedule: 'schedule', ranked: 'ranked' };
 
 /** The item query's order for each ordering the Display popover offers. */
 const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast'].includes(order) ? { by: order as Sort, desc: false } : undefined);
@@ -122,7 +123,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const props = itemProps(def);
   const check = levelOf('check', def?.steps, spaceSteps(ws.settings));
   const options = itemOptions(current, views, props, itemGroupings(def, [], { check }));
-  const asked = q['view'] ?? (q['look'] ? LEGACY[q['look']] : undefined);
+  // A link made before Backlog became Ranked (VAN-3168) opens Ranked.
+  const asked = (q['view'] === 'backlog' ? 'ranked' : q['view']) ?? (q['look'] ? LEGACY[q['look']] : undefined);
   const prefs = await readPrefs(ctx.db, p.userId);
   const mine = mineAt(prefs, place);
   const shared = sharedAt(ws.settings, place);
@@ -172,7 +174,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const parts = new Map<string, string>();
   const stateCounts: Record<string, number> = {};
   let focus: Focus | undefined;
-  if (lineupLook || display.view === 'timeline') rows = [];
+  if (lineupLook || isMounted(display.view)) rows = [];
   else if (display.view === 'focus') ({ focus, rows } = await focusOf(ctx, p, ws, current, kinds, read));
   else if (byState && current) {
     const each = await Promise.all(current.definition.states.map(async (s) => {
@@ -182,8 +184,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
       return got.rows;
     }));
     rows = each.flat();
-  } else if (display.view === 'backlog') rows = [...(await read({ classes: ['not-started'] }, PAGE)).rows];
-  else rows = [...(await read({}, PAGE)).rows];
+  } else rows = [...(await read({}, PAGE)).rows];
   if (display.view === 'tree') {
     const cols = await columnsFor(ctx, p, rows.map((r) => r.key), ['parts']);
     const withParts = rows.filter((r) => (cols.get(r.key)?.['parts'] ?? 'none') !== 'none').slice(0, TREE_PARENTS);
@@ -222,7 +223,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : allOf(base, filters.query) };
   const mounted = { address: current?.address ?? '', name: current ? current.name : `${ws.name} work` };
-  const mount = options.views.includes('timeline') ? { timeline: roadmapMountOf(mounted, 'timeline', mountQuery, events, author, { space: ws.slug }) } : {};
+  const mount = Object.fromEntries(MOUNTED.filter((v) => options.views.includes(v)).map((v) => [v, { ...roadmapMountOf(mounted, v, mountQuery, events, author, { space: ws.slug }), view: true as const }]));
   const ranked = Boolean(current) && display.order === 'rank' && !/\bsort:/.test(filters.query ?? '');
   const drawn: ListSource = {
     label: current ? `Views of ${current.address}` : 'Views of the work',
@@ -236,7 +237,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(author && current ? { add: { kind: current.address, start: current.definition.states[0]?.id ?? '' } } : {}),
     ranked,
     mount,
-    empty: { html: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.address)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.address)}</code>.` : 'No work here yet.' },
+    empty: { html: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : 'No item here yet.') : current ? `<b>${escapeHtml(current.address)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(current.address)}</code>.` : 'No work here yet.' },
     ...(byState || focus ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
     ...(focus ? { focus } : {}),
   };

@@ -33,7 +33,7 @@ export class LookBar {
   private readAt = 0;
   private said = '';
 
-  constructor(private readonly host: BarHost, on: BarLook) {
+  constructor(private readonly host: BarHost, on: BarLook, opts: { readonly switch: boolean } = { switch: true }) {
     this.el = h('div', 'rm-bar');
     this.seg = h('div', 'rm-seg');
     this.seg.setAttribute('role', 'group');
@@ -56,6 +56,8 @@ export class LookBar {
     this.words.addEventListener('input', send);
     this.fresh = h('span', 'rm-fresh');
     this.fresh.setAttribute('aria-live', 'polite');
+    // On a list's tab the tabs switch the look, so the bar keeps only the filters and the freshness (VAN-3168).
+    this.seg.hidden = !opts.switch;
     this.el.append(this.seg, this.program, this.words, this.fresh);
     this.show(on);
   }

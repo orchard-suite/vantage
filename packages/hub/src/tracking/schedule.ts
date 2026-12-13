@@ -143,6 +143,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     limitOf(ctx, p.orgId),
   ]);
   const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
+  const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
   const [order, handouts] = await Promise.all([
     placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)),
     ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null; ended_at: Date | null }>('select id, handout, ended_at from runs where org_id = $1 and id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
@@ -183,6 +184,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         title: i.title,
         ...(i.short ? { short: i.short } : {}),
         url: itemUrl(i.workspace, i.key),
+        ...(kindAddress.get(i.kind_id) ? { kind: kindAddress.get(i.kind_id)! } : {}),
         state: i.state,
         stateText: def?.states.find((s) => s.id === i.state)?.text ?? i.state,
         class: i.class,

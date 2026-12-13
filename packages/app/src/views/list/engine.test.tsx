@@ -124,16 +124,6 @@ describe('the other views', () => {
     expect(flat.querySelectorAll('.ls-row')).toHaveLength(4);
   });
 
-  test('a backlog numbers its rows across its groups, and only an author in hand order gets a grip', () => {
-    const { container } = draw(source(), display({ view: 'backlog' }));
-    expect(texts(container, '.ls-num')).toEqual(['1', '2', '3', '4']);
-    expect(container.querySelectorAll('.ls-grip .grip')).toHaveLength(3);
-    expect(texts(container, '.ls-backlog summary .muted')).toContain('Drag to rank.');
-    const { container: read } = draw(source({ author: false }), display({ view: 'backlog' }));
-    expect(read.querySelector('.grip')).toBeNull();
-    expect(read.querySelector('[draggable]')).toBeNull();
-  });
-
   test('a table heads a column per property shown, marks the order, and a box per row when it picks', () => {
     const { container } = draw(source(), display({ view: 'table', order: 'l-size' }));
     expect(texts(container, '[role=columnheader]')).toEqual(['Key', 'Title', 'Size', 'Owner']);

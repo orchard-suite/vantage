@@ -26,7 +26,7 @@ export const ROWS: readonly ListRow[] = [
 ];
 
 export const OPTIONS: DisplayOptions = {
-  views: ['list', 'board', 'backlog', 'timeline', 'table', 'tree'],
+  views: ['list', 'board', 'ranked', 'timeline', 'table', 'tree'],
   groups: [
     { id: 'state', text: 'State' },
     { id: 'l-size', text: 'Size' },

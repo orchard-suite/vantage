@@ -54,6 +54,8 @@ export const SC_CSS = `
 .sc-card:focus-visible,.sc-line-card:focus-visible,.rk-row:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .sc-card.dragging,.sc-line-card.dragging{opacity:.4}
 .sc-top{display:flex;align-items:baseline;gap:6px}
+.sc-top .wb-pick{margin:0 0 0 auto;width:18px;height:18px;align-self:center}.sc-when+.wb-pick{margin-left:6px}
+.rk-rank{display:flex;align-items:center;gap:6px}.rk-rank .wb-pick{margin:0;width:18px;height:18px}
 .sc-rank{font:700 var(--fs-xs) var(--mono)}
 .sc-when{margin-left:auto;color:var(--muted);font-size:var(--fs-xs)}
 .sc-title{font-size:var(--fs-s);font-weight:650;line-height:1.3}
@@ -97,8 +99,9 @@ export const SC_CSS = `
 .rk-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
 .rk-head b{font-size:var(--fs-m)}
 .rk-table{position:relative;--rk-rails:0px}
-.rk-row{display:grid;grid-template-columns:var(--rk-rails) 44px minmax(240px,1fr) 64px 170px 150px 56px 96px;align-items:center;height:44px;gap:0 8px;border-bottom:1px solid var(--line);font-size:var(--fs-s);cursor:pointer}
+.rk-row{display:grid;grid-template-columns:var(--rk-rails) 56px minmax(240px,1fr) 64px 170px 150px 56px 96px;align-items:center;height:44px;gap:0 8px;border-bottom:1px solid var(--line);font-size:var(--fs-s);cursor:pointer}
 .rk-row:hover{background:var(--hover)}
+.rk-row[draggable=true]{cursor:grab}.rk-row.drop-before{box-shadow:inset 0 2px 0 var(--accent)}.rk-row.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
 .rk-row.live{box-shadow:inset 3px 0 0 var(--ok-ink)}.rk-row.crit .rk-rank{color:var(--accent-ink)}
 .rk-cols{position:sticky;top:0;z-index:2;height:32px;background:var(--panel);color:var(--muted);font-size:var(--fs-xs);cursor:default}
 .rk-cols:hover{background:var(--panel)}
@@ -119,7 +122,7 @@ export const SC_CSS = `
   .sc-yours{margin:8px 12px}
   .sc-act{min-height:44px;padding:0 14px}
   .rk{padding:8px 12px 24px}
-  .rk-row{grid-template-columns:var(--rk-rails) 36px minmax(0,1fr) 88px;height:auto;min-height:44px;padding:6px 0}
+  .rk-row{grid-template-columns:var(--rk-rails) 48px minmax(0,1fr) 88px;height:auto;min-height:44px;padding:6px 0}
   .rk-row>:nth-child(4),.rk-row>:nth-child(6),.rk-row>:nth-child(7){display:none}
   .rk-row>:nth-child(5){display:none}
   .rk-item{flex-wrap:wrap;white-space:normal}

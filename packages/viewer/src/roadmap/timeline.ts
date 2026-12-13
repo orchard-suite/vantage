@@ -13,6 +13,7 @@ import { h } from '../dom.ts';
 import { renderLayers } from './layers.ts';
 import { menu } from './menu.ts';
 import { renderNavigator } from './navigator.ts';
+import { pickBox, type Picks } from './pick.ts';
 import { renderTray } from './tray.ts';
 
 export const SCALES = [
@@ -25,6 +26,8 @@ export type Scale = (typeof SCALES)[number]['id'];
 /** A row of bars and a lane's padding, in pixels: the page's own sizes, since text here keeps the reader's size. */
 const ROW = 34;
 const PAD = 10;
+/** How far in from a bar's start and top its pick box sits. */
+const PICK_IN = 5;
 /** Room the Today flag takes on the axis: a day this close gives up its words. */
 const FLAG = 44;
 
@@ -51,6 +54,8 @@ export interface TimelineHost {
   zoom(step: -1 | 1): void;
   /** Sets an item's plan from the tray; none when the reader may not write. */
   date?(key: string, start: string, end: string): void;
+  /** The page's picks, when each open bar carries a box for its acts on many items (VAN-3168). */
+  readonly picks?: Picks;
 }
 
 /** Position and width as CSS on one element. */
@@ -133,6 +138,12 @@ export function renderTimeline(host: TimelineHost, scroller: HTMLElement): HTMLE
       bar.title = `${b.item.key} ${b.item.title}: ${b.item.stateText}, ${when}${marks.map((w) => `, ${w}`).join('')}`;
       bar.addEventListener('click', () => host.item(b.item.key));
       el.appendChild(bar);
+      // The box sits on the bar's start, beside it in the track, since a button holds no box.
+      if (host.picks && s.kind !== 'done') {
+        bar.classList.add('picks');
+        const box = at(el.appendChild(pickBox(b.item.key, host.picks, 'rm-tl-pick')), x(s.start) + PICK_IN);
+        box.style.top = `${PAD + b.track * ROW + PICK_IN}px`;
+      }
     }
     return el;
   }

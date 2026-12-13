@@ -191,7 +191,6 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
       views: {
         // A roadmap's horizons ride across its lifecycle as swimlanes (VAN-3101).
         board: { group: def ? 'state' : 'class', ...(horizon ? { lanes: 'l-horizon' } : {}) },
-        backlog: { group: horizon ? 'l-horizon' : 'none', order: 'rank', props: base(['l-size', 'l-priority', 'waits', 'age']) },
         table: { order: def ? 'rank' : 'updated', props: base(['state', 'owner', 'holder', 'l-size', 'l-priority', 'l-horizon', 'kind', 'due', 'forecast', 'waits', 'updated', 'age']) },
         tree: { props: base(['kind', 'state', 'parts', 'holder', 'forecast']) },
       },
