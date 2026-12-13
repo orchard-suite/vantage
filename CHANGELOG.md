@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.27.5](https://github.com/orchard-suite/vantage/compare/v6.27.4...v6.27.5) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** join a stretch around earlier joins ([32fe5f5](https://github.com/orchard-suite/vantage/commit/32fe5f549ad6e5b7ff0902d7997e269b8cf3dd19))
+
 ## [6.27.4](https://github.com/orchard-suite/vantage/compare/v6.27.3...v6.27.4) (2026-12-13)
 
 ### Bug Fixes
