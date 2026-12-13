@@ -194,6 +194,39 @@ describe("a session's hooks", () => {
     expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/commits')).toHaveLength(1);
   });
 
+  test('a session resumed in a new process says when it opened, from the first line of its transcript that is its own, once', async () => {
+    const m = machine();
+    const transcript = join(scratch, `transcript-${n}.jsonl`);
+    writeFileSync(transcript, [
+      { type: 'summary', summary: 'Cache the prices' },
+      { type: 'user', sessionId: 'session-1', forkedFrom: { sessionId: 'session-0', messageUuid: 'u1' }, timestamp: '2026-03-01T08:00:00.000Z' },
+      { type: 'user', sessionId: 'session-1', timestamp: '2026-03-02T09:30:00.000Z' },
+      { type: 'assistant', sessionId: 'session-1', timestamp: '2026-03-03T10:00:00.000Z' },
+    ].map((l) => JSON.stringify(l)).join('\n') + '\n');
+    await m.hook('start', { session_id: 'session-1', transcript_path: transcript, source: 'resume' });
+    expect(m.file('opened')).toBe('2026-03-02T09:30:00.000Z');
+    await helper(m);
+    const from = calls.length;
+    await m.hook('prompt', { session_id: 'session-1', transcript_path: transcript, prompt: 'File what you did' });
+    expect((await called('opened', 1, from))[0]!.body).toEqual({ at: '2026-03-02T09:30:00.000Z' });
+    await called('turn', 1, from);
+    await m.hook('prompt', { session_id: 'session-1', transcript_path: transcript, prompt: 'And another thing' });
+    await Bun.sleep(300);
+    expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/opened')).toHaveLength(1);
+  });
+
+  test('a session whose transcript is not written yet keeps its opening at its first prompt', async () => {
+    const m = machine();
+    const transcript = join(scratch, `transcript-${n}.jsonl`);
+    await m.hook('start', { session_id: 'session-1', transcript_path: transcript, source: 'startup' });
+    expect(m.file('opened')).toBeUndefined();
+    await helper(m);
+    const from = calls.length;
+    writeFileSync(transcript, JSON.stringify({ type: 'user', sessionId: 'session-1', timestamp: '2026-03-02T09:30:00.000Z' }) + '\n');
+    await m.hook('prompt', { session_id: 'session-1', transcript_path: transcript, prompt: 'Cache the prices' });
+    expect((await called('opened', 1, from))[0]!.body).toEqual({ at: '2026-03-02T09:30:00.000Z' });
+  });
+
   test('a long prompt is cut where its text stays whole', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });

@@ -13,7 +13,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
-import { HttpError } from '../http.ts';
+import { badRequest, HttpError } from '../http.ts';
 import { backgroundOf, runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { inService } from '../in-service.ts';
@@ -212,6 +212,22 @@ export async function nameRun(ctx: AppContext, p: Principal, run: string, title:
   await ctx.db.query('update runs set title = $4 where org_id = $1 and id = $2 and user_id = $3 and title is null', [p.orgId, run, p.userId, cut]);
   const row = await maybe<{ title: string | null }>(ctx.db, 'select title from runs where org_id = $1 and id = $2 and user_id = $3', [p.orgId, run, p.userId]);
   return { title: row?.title ?? null };
+}
+
+/** How far past the hub's own clock a session's clock may say it opened. */
+const OPENED_SKEW_MS = 60_000;
+
+/**
+ * When a session opened, as its transcript tells it (VAN-3169). The hub
+ * starts a run when it first hears of it, and a session may have been
+ * open before that: one resumed in a new process, or one that began while
+ * the hub could not be reached. Its start moves back to when it opened,
+ * never forward. A run the person does not hold is left as it is.
+ */
+export async function openRun(ctx: AppContext, p: Principal, run: string, at: string, now = Date.now()): Promise<{ readonly started: string | null }> {
+  if (Date.parse(at) > now + OPENED_SKEW_MS) throw badRequest('a session opened no later than now');
+  const row = await maybe<{ started_at: Date }>(ctx.db, 'update runs set started_at = least(started_at, $4::timestamptz) where org_id = $1 and id = $2 and user_id = $3 returning started_at', [p.orgId, run, p.userId, at]);
+  return { started: row ? row.started_at.toISOString() : null };
 }
 
 /** Ends a run as its session closes: each claim it holds ends as `exited`, and its person and the owner hear of work left open. */

@@ -4376,9 +4376,11 @@ nothing.
    use it when the work began with the session. Else give the instant
    (`2026-11-29T15:04:00Z`), no earlier than your session's start and no
    later than now; the hub refuses any other, and names your session's
-   start when it does. The lane on Agents draws the hold from then, and
-   the time the item took counts from then. Leave `began` out for work
-   that starts with the claim.
+   start when it does. Your session's start is when it opened, as its
+   own transcript tells the hub: a conversation resumed days later files
+   what it did on the day it did it. The lane on Agents draws the hold
+   from then, and the time the item took counts from then. Leave `began`
+   out for work that starts with the claim.
 3. Tick each line with its evidence: the check you ran and what it said,
    or the commit. Then finish it as any item: its lifecycle skips no
    step, and an item with nothing to ship closes by itself.

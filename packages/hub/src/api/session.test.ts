@@ -27,7 +27,11 @@ async function seeded() {
   /** A hook's call: the run, and its key as the bearer, so a front door lets it through as it does a token. */
   const hook = (path: string, id: string, key: string, body: unknown = {}) => t.json(`/api/v1/session/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': id, authorization: `Bearer vrk_${key}` }, body: JSON.stringify(body) });
   const row = async (id: string) => (await t.ctx.db.query<{ beats: boolean; ended: string | null; turn: string | null; title: string | null; key_hash: string | null; seat: unknown; facts: unknown }>('select beats, ended, turn, title, key_hash, seat, facts from runs where id = $1', [id]))[0];
-  return { t, me, agent, signed, run, connect, hook, row };
+  /** Another person's agent, signed in. */
+  const them = await t.bearer('viewer');
+  const theirs = await createAgent(t.ctx.db, { orgId: them.principal.orgId, userId: them.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-2' });
+  const other = { authorization: `Bearer ${(await createToken(t.ctx.db, { orgId: them.principal.orgId, userId: them.principal.userId, kind: 'personal', name: 'claude-code', agentId: theirs.id })).plaintext}` };
+  return { t, me, agent, signed, run, connect, hook, row, other };
 }
 
 describe('a session reports its own run', () => {
@@ -116,6 +120,31 @@ describe('a session reports its own run', () => {
     expect((await connect('session-1', stolen, { authorization: `Bearer ${plaintext}` })).status).toBe(200);
     expect((await row('session-1'))?.key_hash).toBe(before);
     expect((await hook('end', 'session-1', stolen)).status).toBe(401);
+  });
+
+  test('a session says when it opened: its start moves back, never forward, and work from before the hub heard of it can be filed', async () => {
+    const { t, me, run, connect, hook, other } = await seeded();
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) });
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me', delegate: true }, 'p0');
+    await connect('session-1', KEY);
+    await hook('beat', 'session-1', KEY);
+    const started = async () => (await t.ctx.db.query<{ started_at: Date }>('select started_at from runs where id = $1', ['session-1']))[0]!.started_at.toISOString();
+    const heard = await started();
+    const yesterday = new Date(Date.parse(heard) - 86_400_000).toISOString();
+    const worked = new Date(Date.parse(heard) - 3_600_000).toISOString();
+    // The hub first heard of the session today, so work from before that is no part of it yet.
+    await expect(claim(t.ctx, run('session-1'), 'AUTH-1', undefined, 'c0', undefined, undefined, worked)).rejects.toThrow("no earlier than your session's start");
+    expect((await hook('opened', 'session-1', KEY, { at: yesterday })).body).toEqual({ started: yesterday });
+    // Never forward, and never from a clock ahead of the hub's.
+    expect((await hook('opened', 'session-1', KEY, { at: heard })).body).toEqual({ started: yesterday });
+    expect((await hook('opened', 'session-1', KEY, { at: new Date(Date.now() + 3_600_000).toISOString() })).status).toBe(400);
+    expect((await hook('opened', 'session-1', KEY, { at: 'yesterday' })).status).toBe(400);
+    // Another person's word moves nothing.
+    expect((await t.json('/api/v1/session/opened', { method: 'POST', headers: { ...other, 'content-type': 'application/json', 'x-vantage-run': 'session-1' }, body: JSON.stringify({ at: new Date(Date.parse(yesterday) - 86_400_000).toISOString() }) })).body).toEqual({ started: null });
+    expect(await started()).toBe(yesterday);
+    await claim(t.ctx, run('session-1'), 'AUTH-1', undefined, 'c1', undefined, undefined, worked);
+    expect((await t.ctx.db.query<{ began: string }>("select data ->> 'began' as began from item_events where type = 'claimed'"))[0]?.began).toBe(worked);
   });
 
   test('an agent token with the run header speaks on the same routes, as the bridged edition does', async () => {
