@@ -87,7 +87,7 @@ export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise
   if (!ws.owner_user_id) return members;
   // An owner holds author by owning it, with or without a grant of their own.
   const owner = await db.query<{ name: string | null; email: string | null }>('select coalesce(display_name, subject) as name, email from users where id = $1', [ws.owner_user_id]);
-  return owner[0] ? [{ kind: 'user', role: 'author', subject: ws.owner_user_id, name: owner[0].name ?? 'Owner', detail: owner[0].email ?? 'owner', owner: true }, ...members] : members;
+  return owner[0] ? [{ kind: 'user', role: 'author', subject: ws.owner_user_id, name: owner[0].name ?? 'Owner', detail: owner[0].email ?? 'owner', ...(isEmail(owner[0].email) ? { who: owner[0].email } : {}), owner: true }, ...members] : members;
 }
 
 export async function workspaceSources(ctx: Pick<AppContext, 'db' | 'connectors' | 'config'>, ws: AccessibleWorkspace, now = new Date()): Promise<WorkspaceSource[]> {

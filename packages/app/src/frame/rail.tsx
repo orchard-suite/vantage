@@ -128,7 +128,7 @@ function MeMenu({ frame }: { readonly frame: FrameModel }) {
     <div className="me-menu" ref={at}>
       <button type="button" className="rb" aria-expanded={open} aria-label={`${u.name}: your account, look, and sign out`} title={named(u.name)} onClick={() => setOpen(!open)}>
         <span className="ri">
-          <PersonFace who={u.name} size="lg" />
+          <PersonFace who={u.email ?? u.name} size="lg" />
         </span>
       </button>
       {open ? (

@@ -381,6 +381,12 @@ the groups never gets a token for the hub at all:
    then holds only the assigned groups, by name, so it never overflows, and
    teams in the hub carry readable names. Put the same name in
    `SIGN_IN_GROUPS`.
+4. Keep Microsoft Graph's delegated `User.Read` on the app, admin
+   consented (a new registration has it). An Entra sign-in asks for it
+   and reads the person's photo with it, so every face of theirs on the
+   hub draws it; a photo they change shows at their next sign-in. A
+   person with no photo, or a sign-in Graph refuses, is drawn by their
+   initials, and each read is logged as `photo.read` with its outcome.
 
 A person removed from the group cannot sign in again, but a session they
 already hold lasts its seven days, and personal tokens last until they

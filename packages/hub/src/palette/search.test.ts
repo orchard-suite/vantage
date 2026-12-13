@@ -54,7 +54,7 @@ describe('the palette search', () => {
     expect((await ask('feed')).records.map((r) => r.key)).toEqual(['BEA-3001']);
     const people = await ask('sample');
     expect(people.people.map((p) => p.title)).toEqual(['Sam Sample']);
-    expect(people.people[0]!.mark).toMatchObject({ initials: 'SS' });
+    expect(people.people[0]!.mark).toEqual({ person: 'sam@example.com' });
   });
 
   test('never answers what the reader may not open', async () => {

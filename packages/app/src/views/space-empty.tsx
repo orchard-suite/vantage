@@ -131,7 +131,7 @@ export function SpaceEmptyView({ view: m }: { readonly view: ViewOf<'space-empty
               <div className="st-tr" key={i}>
                 <div className="st-td">
                   {x.kind === 'user' ? (
-                    <PersonLine who={x.name} size="md" />
+                    <PersonLine who={x.who ?? x.name} size="md" />
                   ) : (
                     <span className="who-line">
                       <Icon name={x.kind === 'team' ? 'users' : 'org'} size={14} />

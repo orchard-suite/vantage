@@ -374,7 +374,7 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
       <Filtered q={filter.trim().toLowerCase()}>
         {p.yours ? (
           <nav className="spx-list" aria-label="Your space">
-            <SpaceRow c={c} w={p.yours} cls="sp-you" lead={<PersonFace who={frame.user.name} size="sm" />} label="Your space" {...(p.area ? { area: p.area } : {})} />
+            <SpaceRow c={c} w={p.yours} cls="sp-you" lead={<PersonFace who={frame.user.email ?? frame.user.name} size="sm" />} label="Your space" {...(p.area ? { area: p.area } : {})} />
           </nav>
         ) : null}
         {frame.shell.prefs['panel.starred'] === 'hide' ? null : <StarredSpaces c={c} bySlug={bySlug} />}

@@ -67,7 +67,7 @@ export interface RoomView {
 /** A space that holds nothing yet: what it can hold, and who is in it. */
 export interface EmptySpaceView {
   readonly head: SpaceHead;
-  readonly members: readonly Pick<Member, 'kind' | 'name' | 'role'>[];
+  readonly members: readonly Pick<Member, 'kind' | 'name' | 'role' | 'who'>[];
 }
 
 export type SpacePage = { readonly empty: false; readonly view: RoomView } | { readonly empty: true; readonly view: EmptySpaceView };
@@ -82,7 +82,7 @@ export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWor
   // A space that holds nothing yet, and copies no tracker, opens on what it can hold.
   if (!source.mirror && !source.sister && !source.mirrors.length && spaceEmpty(documents.length, kinds.length, registries.length)) {
     const members = ws.role === 'author' && ws.kind !== 'area' ? await workspaceMembers(ctx.db, ws) : [];
-    return { empty: true, view: { head, members: members.map((m) => ({ kind: m.kind, name: m.name, role: m.role })) } };
+    return { empty: true, view: { head, members: members.map((m) => ({ kind: m.kind, name: m.name, role: m.role, ...(m.who ? { who: m.who } : {}) })) } };
   }
   const docs = documents.filter((d) => d.form !== 'kind');
   // Goals are not work (VAN-3085): the Overview counts only work, and shows the year's goals on their own; a personal one shows its owner's goals from every workspace (VAN-3108).

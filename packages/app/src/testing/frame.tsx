@@ -35,6 +35,7 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
     agents: { mcpUrl: 'https://hub.example/mcp', ways: [] },
     csrf: 'token',
     people: { 'user@example.com': 'A User' },
+    faces: {},
     zone: 'UTC',
     version: '0.0.0',
     sprout: { configured: true },

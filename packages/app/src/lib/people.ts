@@ -12,12 +12,20 @@ export { normalAddress };
 export type NameShow = Prefs['names.show'];
 
 let known: ReadonlyMap<string, string> = new Map();
+let photos: ReadonlyMap<string, string> = new Map();
 let show: NameShow = 'full';
 
-/** The organization's names, and how the reader asked people to read in rows. */
-export function setPeople(names: Readonly<Record<string, string>>, how: NameShow): void {
+/** The organization's names and photos, and how the reader asked people to read in rows. */
+export function setPeople(names: Readonly<Record<string, string>>, how: NameShow, faces: Readonly<Record<string, string>> = {}): void {
   known = new Map(Object.entries(names));
+  photos = new Map(Object.entries(faces));
   show = how;
+}
+
+/** Where a person's photo is, from an address (or `person:<address>`), when they keep one. */
+export function photoOf(raw: string): string | undefined {
+  const a = normalAddress(raw);
+  return a ? photos.get(a) : undefined;
 }
 
 /** How the reader reads people in rows. */

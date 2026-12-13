@@ -22,10 +22,10 @@ export function readerZoneOf(f: FrameModel): string {
   return z === 'device' ? Intl.DateTimeFormat().resolvedOptions().timeZone : z;
 }
 
-/** Takes in a frame: its token for writes, its names, and the reader's time zone, which every time the app draws reads in. */
+/** Takes in a frame: its token for writes, its names and faces, and the reader's time zone, which every time the app draws reads in. */
 export function adopt(f: FrameModel): FrameModel {
   setCsrf(f.csrf);
-  setPeople(f.people, f.shell.prefs['names.show']);
+  setPeople(f.people, f.shell.prefs['names.show'], f.faces);
   setTimeZone(readerZoneOf(f));
   return f;
 }

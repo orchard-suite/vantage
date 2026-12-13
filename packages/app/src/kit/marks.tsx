@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react';
 import { familyFor } from '../../../render/src/kit.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
-import { initials, nameOf, nameShow } from '../lib/people.ts';
+import { initials, nameOf, nameShow, photoOf } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
 
 export type RingClass = Row['class'] | 'proposed';
@@ -40,12 +40,18 @@ export function KeyChip({ k, href, card }: { readonly k: string; readonly href?:
 export type FaceSize = 'sm' | 'md' | 'lg';
 const sized = (size: FaceSize): string => (size === 'md' ? '' : ` ${size}`);
 
-/** A person's round face: their initials on their family's tint, their name on hover. */
+/** What fills a person's face: the photo they keep, else their initials. */
+function FaceFill({ who, name }: { readonly who: string; readonly name: string }) {
+  const photo = photoOf(who);
+  return photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{initials(name)}</span>;
+}
+
+/** A person's round face: their photo, else their initials on their family's tint; their name on hover. */
 export function PersonFace({ who, size = 'md' }: { readonly who: string; readonly size?: FaceSize }) {
   const name = nameOf(who);
   return (
     <span className={`avatar face fam-${familyFor(name)}${sized(size)}`} title={name} role="img" aria-label={name}>
-      <span aria-hidden="true">{initials(name)}</span>
+      <FaceFill who={who} name={name} />
     </span>
   );
 }
@@ -55,7 +61,7 @@ export function Face({ who }: { readonly who: string }) {
   const name = nameOf(who);
   return (
     <span className={`avatar fam-${familyFor(name)}`} title={name} role="img" aria-label={name}>
-      <span aria-hidden="true">{initials(name)}</span>
+      <FaceFill who={who} name={name} />
     </span>
   );
 }
@@ -115,7 +121,7 @@ export function PersonRail({ who }: { readonly who: string }) {
   return (
     <span className="rl-who" title={who}>
       <span className={`avatar fam-${familyFor(name)}`} aria-hidden="true">
-        {initials(name)}
+        <FaceFill who={who} name={name} />
       </span>
       <span>{name}</span>
     </span>

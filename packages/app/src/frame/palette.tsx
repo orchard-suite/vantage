@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PaletteAnswer, PaletteHit, PaletteMark } from '../../../hub/src/palette/search.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
-import { Ring, Seal, type RingClass, type SealStatus } from '../kit/marks.tsx';
+import { PersonFace, Ring, Seal, type RingClass, type SealStatus } from '../kit/marks.tsx';
 import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { RAIL } from './rail.tsx';
@@ -70,7 +70,7 @@ export function HitMark({ m }: { readonly m: PaletteMark }) {
   if ('ring' in m) return <Ring cls={m.ring as RingClass} />;
   if ('seal' in m) return <Seal status={m.seal as SealStatus} />;
   if ('space' in m) return <span className={`spacetile fam-${m.fam}`}>{m.letter}</span>;
-  if ('person' in m) return <span className={`avatar face sm fam-${m.fam}`}>{m.initials}</span>;
+  if ('person' in m) return <PersonFace who={m.person} size="sm" />;
   return <Icon name={m.icon} size={14} />;
 }
 

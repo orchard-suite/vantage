@@ -281,7 +281,7 @@ export function PeopleList({ rows }: { readonly rows: readonly PersonRow[] }) {
           <li key={p.id}>
             <a className="a-row p-cols" href={`/admin/people/${encodeURIComponent(p.id)}`}>
               <span className="l-name l-person">
-                <PersonFace who={p.name} />
+                <PersonFace who={p.email ?? p.name} />
                 <span>
                   <b>{p.name}</b>
                   <span className="l-sub">{p.email}</span>

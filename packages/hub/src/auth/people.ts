@@ -74,18 +74,31 @@ export async function accountNames(db: Db, orgId: string, names: readonly string
   }));
 }
 
+/** The organization's people as a page draws them: the name and the photo each address's person goes by. */
+export interface OrgPeople {
+  readonly names: ReadonlyMap<string, string>;
+  /** The photo each address's person keeps, by its name in the store; a disabled person shows none. */
+  readonly photos: ReadonlyMap<string, string>;
+}
+
 /**
- * The name each address's person goes by, for every address in the
- * organization whose person has a display name: what a page shows where a
- * record, an item, or a sentence names someone by an address.
+ * The name and photo each address's person goes by, for every address in
+ * the organization whose person has either, in one read: what a page shows
+ * where a record, an item, or a sentence names someone by an address.
  */
-export async function displayNames(db: Db, orgId: string): Promise<Map<string, string>> {
-  const rows = await db.query<{ address: string; name: string }>(
-    "select a.address, btrim(u.display_name) as name from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and btrim(coalesce(u.display_name, '')) <> ''",
+export async function orgPeople(db: Db, orgId: string): Promise<OrgPeople> {
+  const rows = await db.query<{ address: string; name: string; photo: string | null }>(
+    "select a.address, btrim(coalesce(u.display_name, '')) as name, case when u.disabled_at is null then u.photo end as photo from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and (btrim(coalesce(u.display_name, '')) <> '' or (u.photo is not null and u.disabled_at is null))",
     [orgId],
   );
-  return new Map(rows.filter((r) => !normalAddress(r.name)).map((r) => [r.address, r.name]));
+  return {
+    names: new Map(rows.filter((r) => r.name && !normalAddress(r.name)).map((r) => [r.address, r.name])),
+    photos: new Map(rows.flatMap((r) => (r.photo ? [[r.address, r.photo] as const] : []))),
+  };
 }
+
+/** The name each address's person goes by, for every address in the organization whose person has a display name. */
+export const displayNames = async (db: Db, orgId: string): Promise<ReadonlyMap<string, string>> => (await orgPeople(db, orgId)).names;
 
 /** Who holds each of these addresses now, disabled or not, and whether they are pending. */
 export async function holdersOf(db: Db, orgId: string, addresses: readonly string[]): Promise<Map<string, { userId: string; pending: boolean; disabled: boolean }>> {

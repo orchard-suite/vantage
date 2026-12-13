@@ -10,17 +10,19 @@ import { open, seal } from '../crypto.ts';
 import type { Config } from '../config.ts';
 import type { Logger } from '../log.ts';
 import { ADDRESS_CLAIMS, accountAddress, claimText, type SignIn } from './identity.ts';
+import { isEntra, PHOTO_SCOPE, readGraphPhoto, type Photo } from './photos.ts';
 
 export interface OidcProvider {
   /** Builds the redirect to the issuer and the sealed flow cookie that must travel with it. */
   begin(returnTo: string): Promise<{ url: string; flowCookie: string }>;
   /**
-   * Completes the flow from the callback's query and the flow cookie; returns the sign-in facts. The
+   * Completes the flow from the callback's query and the flow cookie; returns the sign-in facts, and
+   * the person's photo when the issuer is Entra (null: they keep none; absent: it could not be read). The
    * callback address is the redirect URI built from PUBLIC_URL, never the address the request arrived
    * on: behind a proxy that ends TLS the hub sees http, and the issuer refuses a redirect URI that
    * differs from the one the sign-in began with.
    */
-  complete(callbackQuery: string, flowCookie: string | undefined): Promise<{ signIn: SignIn; returnTo: string }>;
+  complete(callbackQuery: string, flowCookie: string | undefined): Promise<{ signIn: SignIn; returnTo: string; photo?: Photo | null }>;
 }
 
 interface Flow {
@@ -40,14 +42,16 @@ export async function createOidcProvider(config: Config, log: Logger): Promise<O
   return oidcProviderFrom(client, config, log, redirectUri);
 }
 
-export function oidcProviderFrom(client: oidc.Configuration, config: Config, log: Logger, redirectUri: string): OidcProvider {
+export function oidcProviderFrom(client: oidc.Configuration, config: Config, log: Logger, redirectUri: string, fetcher: typeof fetch = fetch): OidcProvider {
+  // Entra's sign-in also reads the person's photo on Graph, with the User.Read every app may ask a person for.
+  const entra = isEntra(client.serverMetadata().issuer);
   return {
     async begin(returnTo) {
       const verifier = oidc.randomPKCECodeVerifier();
       const state = oidc.randomState();
       const url = oidc.buildAuthorizationUrl(client, {
         redirect_uri: redirectUri,
-        scope: 'openid profile email',
+        scope: entra ? `openid profile email ${PHOTO_SCOPE}` : 'openid profile email',
         code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
         code_challenge_method: 'S256',
         state,
@@ -79,7 +83,8 @@ export function oidcProviderFrom(client: oidc.Configuration, config: Config, log
         groups: Array.isArray(groups) ? groups.filter((g): g is string => typeof g === 'string') : undefined,
       };
       log.info('oidc.complete', { subject: signIn.subject, person: signIn.person !== undefined, groups: signIn.groups?.length ?? 0, hasEmail: signIn.email !== undefined, addresses: signIn.addresses?.length ?? 0 });
-      return { signIn, returnTo: flow.returnTo };
+      const photo = entra && tokens.access_token ? await readGraphPhoto(tokens.access_token, log, fetcher) : undefined;
+      return { signIn, returnTo: flow.returnTo, ...(photo !== undefined ? { photo } : {}) };
     },
   };
 }

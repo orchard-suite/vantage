@@ -7,7 +7,7 @@ import type { DeskCount } from './rail-badges.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import { unauthorized } from '../http.ts';
+import { notFound, unauthorized } from '../http.ts';
 import { FRAME_PATH } from './app-paths.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mayCreateTeamWorkspace, memberWorkspaces } from '../authz.ts';
@@ -23,8 +23,9 @@ import { frameWorkspaces } from './home.ts';
 import { shellNav, type ShellNav } from './shell-data.ts';
 import { HUB_VERSION } from '../version.ts';
 import type { Viewing } from './view-as-banner.ts';
-import { displayNames } from '../auth/people.ts';
-import { requestNames } from './people.ts';
+import { orgPeople } from '../auth/people.ts';
+import { photoPath, readPhoto } from '../auth/photos.ts';
+import { requestPeople } from './people.ts';
 import { timeZone } from '../day.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 
@@ -68,6 +69,8 @@ export interface FrameModel {
   readonly csrf?: string;
   /** The name each person goes by, by address: a page names people by address, and draws the name. */
   readonly people: Readonly<Record<string, string>>;
+  /** The photo each person keeps, by address, as the path a face draws in place of their initials. */
+  readonly faces: Readonly<Record<string, string>>;
   /** The estate's time zone, which every day and clock a page shows reads in. */
   readonly zone: string;
   /** The release the hub runs: the app reloads when it moves on. */
@@ -86,7 +89,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     keepsFavorites(p) ? favoriteState(ctx.db, p.orgId, p.userId) : Promise.resolve(undefined),
     shellNav(ctx, p, desk),
     p.viewAs ? viewingOf(ctx, p, p.viewAs.by) : Promise.resolve(undefined),
-    requestNames() ?? displayNames(ctx.dbRead, p.orgId),
+    requestPeople() ?? orgPeople(ctx.dbRead, p.orgId),
   ]);
   const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
   return {
@@ -97,7 +100,8 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     shell,
     agents: agentSetup(ctx.config.PUBLIC_URL, ctx.config.AGENT_SETUP),
     ...(csrf ? { csrf } : {}),
-    people: Object.fromEntries(people),
+    people: Object.fromEntries(people.names),
+    faces: Object.fromEntries([...people.photos].map(([a, name]) => [a, photoPath(name)])),
     zone: timeZone(),
     version: HUB_VERSION,
     sprout: { configured: sproutConfigured(ctx.config) },
@@ -117,6 +121,16 @@ export function frameRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     return c.json(await frameModel(ctx, p, c.get('csrf')), 200, { 'cache-control': 'no-store' });
+  });
+  // A person's photo, for a reader in their organization. Its name is its hash, so the reader keeps it for good.
+  app.get(photoPath(':name'), async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const name = c.req.param('name') ?? '';
+    // A photo kept at a sign-in a moment ago may not have reached the read replica yet.
+    const photo = (await readPhoto(ctx.dbRead, ctx.blob, p.orgId, name)) ?? (await readPhoto(ctx.db, ctx.blob, p.orgId, name));
+    if (!photo) throw notFound('photo');
+    return c.body(new Uint8Array(photo.bytes), 200, { 'content-type': photo.type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
   });
   return app;
 }

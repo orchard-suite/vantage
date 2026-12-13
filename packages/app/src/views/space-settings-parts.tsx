@@ -97,7 +97,7 @@ export function MembersSec({ slug, m }: { readonly slug: string; readonly m: Mem
           <div key={x.key} className="st-tr">
             <div className="st-td">
               {x.face === 'user' ? (
-                <PersonFace who={x.name} size="lg" />
+                <PersonFace who={x.who ?? x.name} size="lg" />
               ) : (
                 <span className="st-ic" aria-hidden="true">
                   <Icon name={x.face === 'team' ? 'users' : 'org'} size={14} />

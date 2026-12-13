@@ -6,6 +6,7 @@ import type { HubEnv } from './env.ts';
 import type { OidcProvider } from '../auth/oidc.ts';
 import { safeReturn } from '../auth/oidc.ts';
 import { ensureUser } from '../auth/identity.ts';
+import { savePhoto } from '../auth/photos.ts';
 import { DEFAULT_ORG, refusedSignIn } from '../auth/authenticate.ts';
 import { cookieHeader, FLOW_COOKIE, sealSession, readCookie, SESSION_COOKIE } from '../auth/session.ts';
 import { clearViewAs } from '../auth/view-as.ts';
@@ -69,6 +70,7 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
     }
     const { user } = await ensureUser(ctx.db, log, DEFAULT_ORG, completed.signIn);
     if (user.disabled_at) return c.html(messageHtml('Account disabled', 'This account is disabled on this hub. An admin can turn it back on.', c.get('nonce')), 403);
+    if (completed.photo !== undefined) await savePhoto(ctx.db, ctx.blob, log, { orgId: user.org_id, userId: user.id }, completed.photo).catch((err: unknown) => log.warn('photo.save.failed', { error: err as Error }));
     await audit(ctx.db, log, { orgId: user.org_id, who: user.id, what: 'auth.signin', surface: 'browser', target: `user:${user.id}`, details: { mode: 'oidc' } });
     const headers = new Headers({ location: safeReturn(completed.returnTo) });
     headers.append('set-cookie', cookieHeader(SESSION_COOKIE, await sealSession(ctx.config.SESSION_SECRET, user.id), { maxAge: 7 * 86_400, secure }));

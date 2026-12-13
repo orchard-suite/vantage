@@ -137,6 +137,7 @@ select.field{appearance:none;padding-right:30px;cursor:pointer;background-image:
 .kbd,kbd{display:inline-block;min-width:20px;text-align:center;font:510 var(--fs-xs)/1 var(--mono);padding:3px 6px;border-radius:var(--r-xs);background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;color:var(--muted)}
 .swatch{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:var(--r-m);border:1.25px solid var(--f-stroke);background:var(--f-fill);color:var(--f-text);font:590 12.5px var(--font)}
 .avatar{width:28px;height:28px;flex:none;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;background:var(--f-fill,var(--hover));color:var(--f-text,var(--muted));font:590 10.5px var(--font);box-shadow:0 0 0 2px var(--panel)}
+.avatar>img{width:100%;height:100%;display:block;border-radius:inherit;object-fit:cover}
 .avatar.here{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--f-stroke,var(--accent))}
 .avatars{display:inline-flex}
 .avatars>.avatar+.avatar{margin-left:-5px}

@@ -36,6 +36,8 @@ const rolesOf = (door: boolean): readonly MemberRole[] => (door ? ['filer', 'vie
 export interface MemberLine {
   readonly key: string;
   readonly name: string;
+  /** A person's address, which their face is drawn from. */
+  readonly who?: string;
   /** A person's face, or a team's or the organization's mark. */
   readonly face: 'user' | 'team' | 'org';
   readonly detail: string;
@@ -75,6 +77,7 @@ export function membersModel(ws: AccessibleWorkspace, members: readonly Member[]
     return {
       key: x.grant ?? `owner:${x.subject ?? x.name}`,
       name: x.name,
+      ...(x.kind === 'user' && x.who ? { who: x.who } : {}),
       face: x.kind,
       detail: x.kind === 'team' ? 'Team' : x.kind === 'org' ? 'Everyone in the organization' : x.detail,
       how,
@@ -83,7 +86,7 @@ export function membersModel(ws: AccessibleWorkspace, members: readonly Member[]
       ...(removable ? { remove: { url: `${spaceApi(ws.slug)}/grants/${encodeURIComponent(x.grant!)}`, label: 'Remove' as const, confirm: `Remove ${x.name} from ${ws.name}?` } } : {}),
     };
   });
-  for (const i of invites) rows.push({ key: `invite:${i.id}`, name: i.email, face: 'user', detail: 'Invited, not signed in yet', how: { text: 'An invite' }, role: i.role, ...picker(i.role, { who: i.email }), remove: { url: `${spaceApi(ws.slug)}/invites/${encodeURIComponent(i.id)}`, label: 'Withdraw' } });
+  for (const i of invites) rows.push({ key: `invite:${i.id}`, name: i.email, who: i.email, face: 'user', detail: 'Invited, not signed in yet', how: { text: 'An invite' }, role: i.role, ...picker(i.role, { who: i.email }), remove: { url: `${spaceApi(ws.slug)}/invites/${encodeURIComponent(i.id)}`, label: 'Withdraw' } });
   return {
     team: ws.kind === 'team',
     roles: rolesOf(door),
