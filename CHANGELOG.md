@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.30.0](https://github.com/orchard-suite/vantage/compare/v6.29.0...v6.30.0) (2026-12-13)
+
+### Features
+
+* **vantage:** show each person's entra photo on faces ([5727e2f](https://github.com/orchard-suite/vantage/commit/5727e2f4b383526d50c4b10a9f25f586648b8a97))
+
 ## [6.29.0](https://github.com/orchard-suite/vantage/compare/v6.28.2...v6.29.0) (2026-12-13)
 
 ### Features
