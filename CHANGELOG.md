@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.36.6](https://github.com/orchard-suite/vantage/compare/v6.36.5...v6.36.6) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** program job leaves held items ([1f4f4e2](https://github.com/orchard-suite/vantage/commit/1f4f4e2cd55acae924c52c0cc11d7e877cd8c642))
+
 ## [6.36.5](https://github.com/orchard-suite/vantage/compare/v6.36.4...v6.36.5) (2026-12-13)
 
 ### Bug Fixes
