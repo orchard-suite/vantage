@@ -132,3 +132,64 @@ describe('the surface on its schedule', () => {
     s.el.remove();
   });
 });
+
+describe('picking for the acts on many (VAN-3168)', () => {
+  const picksOf = (start: readonly string[] = []) => {
+    const on = new Set(start);
+    let told: (() => void) | undefined;
+    return {
+      on,
+      has: (k: string) => on.has(k),
+      set: (k: string, yes: boolean) => void (yes ? on.add(k) : on.delete(k)),
+      watch: (changed: () => void) => ((told = changed), () => (told = undefined)),
+      tell: () => told?.(),
+    };
+  };
+  const source = (): RoadmapSource => ({ read: async () => ROADMAP_FIXTURE, one: async () => ROADMAP_FIXTURE, schedule: async () => SCHEDULE_FIXTURE, place: async () => undefined, date: async () => undefined });
+
+  test('a box on a schedule card picks it and opens no sheet; a change from the page shows on every box', async () => {
+    const { RoadmapSurface } = await import('./surface.ts');
+    const picks = picksOf();
+    const s = new RoadmapSurface(source(), { look: 'schedule', picks });
+    document.body.append(s.el);
+    await s.load();
+    const box = s.el.querySelector<HTMLInputElement>('.sc-card[data-key="SW-13"] input.wb-pick')!;
+    box.click();
+    expect([...picks.on]).toEqual(['SW-13']);
+    expect(s.el.querySelector<HTMLElement>('.rm-sheet')!.hidden).toBe(true);
+    picks.on.clear();
+    picks.tell();
+    expect(box.checked).toBe(false);
+    s.close();
+    s.el.remove();
+  });
+
+  test('Ranked as a kind’s view shows only that kind, picks its rows, and a drop on a row writes the place', async () => {
+    const { renderRanked } = await import('./ranked.ts');
+    const picks = picksOf(['SW-14']);
+    const placed: unknown[] = [];
+    const el = renderRanked({ data: SCHEDULE_FIXTURE, kind: 'shop/work', picks, open: () => undefined, place: (k, horizon, place) => placed.push([k, horizon, place]) });
+    const rows = [...el.querySelectorAll<HTMLElement>('.rk-row:not(.rk-cols)')];
+    expect(rows.map((r) => r.dataset['key'])).toEqual(['SW-12', 'SW-13', 'SW-14', 'SW-51']);
+    expect(el.querySelector('.rk-head')!.textContent).toContain('4 open here');
+    expect(rows[2]!.querySelector<HTMLInputElement>('input.wb-pick')!.checked).toBe(true);
+    const drop = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer: unknown; offsetY: number };
+    Object.assign(drop, { dataTransfer: { getData: () => 'SW-51', types: ['application/x-vantage-key'] }, offsetY: 0 });
+    // The test page lays nothing out, so the row is given its height.
+    Object.defineProperty(rows[1]!, 'offsetHeight', { value: 44 });
+    rows[1]!.dispatchEvent(drop);
+    expect(placed).toEqual([['SW-51', 'now', { before: 'SW-13' }]]);
+  });
+
+  test('as a view of a list the bar keeps no look switch, and the timeline gives each open bar a box', async () => {
+    const { RoadmapSurface } = await import('./surface.ts');
+    const s = new RoadmapSurface(source(), { look: 'timeline', picks: picksOf(), view: { kind: 'shop/work' } });
+    document.body.append(s.el);
+    await s.load();
+    expect(s.el.querySelector<HTMLElement>('.rm-seg')!.hidden).toBe(true);
+    expect(s.el.querySelectorAll('.rm-tl-pick').length).toBeGreaterThan(0);
+    expect(s.el.querySelectorAll('.rm-span.done.picks')).toHaveLength(0);
+    s.close();
+    s.el.remove();
+  });
+});

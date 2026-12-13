@@ -1,6 +1,7 @@
 /**
  * The list engine in the app (VAN-5017): one component draws any source in
- * any view. The timeline and the path are the roadmap surface, mounted;
+ * any view. Schedule, Ranked, and the Timeline are the roadmap surface,
+ * mounted, with the list's picks (VAN-3168);
  * every other view the engine lays out itself, beside the peek. A row opens
  * in the peek, which draws that thing's own page from its model; J and K
  * step, Enter opens the full page, Esc closes. Below 1100px it lays over the
@@ -8,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { VIEW_TEXT, type Display } from '../../../../hub/src/web/list/display.ts';
+import { isMounted, VIEW_TEXT, type Display } from '../../../../hub/src/web/list/display.ts';
 import type { ListSource } from '../../../../hub/src/web/list/model.ts';
 import { fetchPage, pageKey } from '../../lib/api.ts';
 import { navigate } from '../../lib/router.ts';
@@ -16,7 +17,7 @@ import { Icon } from '../../kit/icon.tsx';
 import { Roadmap } from '../../kit/roadmap.tsx';
 import { ItemCase } from '../item.tsx';
 import { ListProvider, type ListActs } from './acts.tsx';
-import { BacklogRows, ListRows, TableRows } from './rows.tsx';
+import { ListRows, TableRows } from './rows.tsx';
 import { BoardRows, TreeRows } from './board.tsx';
 import { FocusRows } from './focus.tsx';
 
@@ -34,7 +35,6 @@ function Rows({ view }: { readonly view: Display['view'] }) {
   if (view === 'board') return <BoardRows />;
   if (view === 'table') return <TableRows />;
   if (view === 'tree') return <TreeRows />;
-  if (view === 'backlog') return <BacklogRows />;
   return <ListRows />;
 }
 
@@ -68,9 +68,9 @@ export function ListEngine({ src, d, ...acts }: { readonly src: ListSource; read
     return () => removeEventListener('keydown', keys);
   }, [peek, step]);
 
-  if (d.view === 'timeline') {
+  if (isMounted(d.view)) {
     const m = src.mount?.[d.view];
-    return m ? <Roadmap m={m} /> : <p className="none-here">This list has no {VIEW_TEXT[d.view].toLowerCase()}.</p>;
+    return m ? <Roadmap m={m} {...(m.pick ? { picked: acts.picked, pick: acts.pick } : {})} /> : <p className="none-here">This list has no {VIEW_TEXT[d.view].toLowerCase()}.</p>;
   }
   if (!src.rows.length && !src.focus) return <p className="none-here" dangerouslySetInnerHTML={{ __html: src.empty.html }} />;
   return (

@@ -1,15 +1,13 @@
 /**
  * The list engine's row views: List (sections by group, a row per thing,
- * its properties at the right), Table (a column per property), and Backlog
- * (the open rows ranked by hand, numbered, each with a grip). Every row
- * opens in the peek, but one the reader may not open; a row a person may order carries a grip and drags to
+ * its properties at the right) and Table (a column per property). Every row
+ * opens in the peek, but one the reader may not open; a row a person may order drags to
  * its place. Each cell sits in a named grid column (look.ts), so a row can
  * never hand its title the width of another cell.
  */
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import type { Group, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
-import { Icon } from '../../kit/icon.tsx';
 import { Ring } from '../../kit/marks.tsx';
 import { useList } from './acts.tsx';
 import { CellView, MarkView, PropCells, RowKey, SubLine } from './cells.tsx';
@@ -43,7 +41,7 @@ export function PickBox({ r }: { readonly r: ListRow }) {
 }
 
 /** One row of a list. */
-export function Row({ r, group, num }: { readonly r: ListRow; readonly group?: Group; readonly num?: number }) {
+export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group }) {
   const l = useList();
   const { className, ...drag } = l.row(r, group);
   return (
@@ -52,18 +50,6 @@ export function Row({ r, group, num }: { readonly r: ListRow; readonly group?: G
         <span className="ls-pick">
           <PickBox r={r} />
         </span>
-      ) : null}
-      {num !== undefined ? (
-        <>
-          <span className="ls-grip">
-            {drag.draggable ? (
-              <span className="grip" aria-hidden="true">
-                <Icon name="grip" size={14} />
-              </span>
-            ) : null}
-          </span>
-          <span className="ls-num">{num}</span>
-        </>
       ) : null}
       <span className="ls-mark">
         <Ring cls={r.cls} />
@@ -122,37 +108,6 @@ export function ListRows() {
             </div>
             <More g={p.group} shown={p.rows.length} />
           </section>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Backlog: the open rows ranked by hand, a numbered section per group, each row with a grip and a box. */
-export function BacklogRows() {
-  const l = useList();
-  const g = l.src.groupings.find((x) => x.id === l.d.group);
-  const parts = grouped(l.src.rows, g).filter((p) => p.rows.length || p.group.drop);
-  let n = 0;
-  return (
-    <div className={`ls ls-backlog ${l.d.density}`}>
-      {parts.map((p, i) => {
-        const { className, ...drop } = l.group(p.group.id, p.group.drop);
-        return (
-          <details key={p.group.id} className={`ls-group bl${className}`} open={i === parts.length - 1 || p.rows.length > 0} {...drop}>
-            <summary>
-              <Icon name="right" size={12} />
-              <GroupHead g={p.group} shown={p.rows.length} inline />
-              {l.src.author && l.src.ranked ? <span className="muted">Drag to rank.</span> : null}
-            </summary>
-            <div className="ls-rows" role="list">
-              {p.rows.map((r) => (
-                <Row key={r.key} r={r} group={p.group} num={++n} />
-              ))}
-            </div>
-            {p.rows.length ? null : <p className="ls-empty">Nothing here. Drag a row in to give it this place.</p>}
-            <More g={p.group} shown={p.rows.length} />
-          </details>
         );
       })}
     </div>

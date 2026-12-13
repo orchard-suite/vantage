@@ -10,9 +10,9 @@
 import type { PlaceDisplay, ViewDisplay } from '../../prefs/display.ts';
 import { isView, type Density, type ViewId } from '../../prefs/views.ts';
 
-export { VIEWS, isView, type ViewId, type Density } from '../../prefs/views.ts';
+export { VIEWS, MOUNTED, isMounted, isView, type MountedView, type ViewId, type Density } from '../../prefs/views.ts';
 
-export const VIEW_TEXT: Record<ViewId, string> = { focus: 'Focus', list: 'List', board: 'Board', backlog: 'Backlog', timeline: 'Roadmap', table: 'Table', tree: 'Tree', picture: 'Picture', heat: 'Heat map' };
+export const VIEW_TEXT: Record<ViewId, string> = { focus: 'Focus', schedule: 'Schedule', ranked: 'Ranked', timeline: 'Timeline', list: 'List', board: 'Board', table: 'Table', tree: 'Tree', picture: 'Picture', heat: 'Heat map' };
 
 export interface Choice {
   readonly id: string;
@@ -72,7 +72,6 @@ export function displayWords(o: DisplayOptions, d: Display): string {
   if (d.view === 'focus') return 'what needs you first';
   if (d.view === 'board') return `board by ${by ?? 'state'}${lanes ? `, lanes by ${lanes}` : ''}`;
   if (d.view === 'list') return by ? `grouped by ${by}` : 'one list';
-  if (d.view === 'backlog') return 'ranked by hand';
   if (d.view === 'table') return `sorted by ${(o.orders.find((x) => x.id === d.order)?.text ?? d.order).toLowerCase()}`;
   return VIEW_TEXT[d.view].toLowerCase();
 }

@@ -3741,8 +3741,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Opening an outcome draws its path: its parts as stops in the order they
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
-  roadmap kind's Work tab is the same surface, its Roadmap view beside
-  List and Table, so a kind reads the same everywhere. A document that defines a kind
+  roadmap kind's Work tab draws the same surface as three of its views,
+  Schedule, Ranked, and Timeline, beside Focus, List, and Table, so a
+  kind reads the same everywhere and no second page shows the same items
+  (VAN-3168). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
@@ -4658,10 +4660,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
 - **One list engine** (VAN-5017). Every view of the Work tab is one
-  engine drawing the same rows: Focus, List, Board, Backlog, Table, and Tree on
-  the server, and a roadmap kind's Roadmap from the roadmap surface. A
-  roadmap kind keeps only its Roadmap, List, and Table beside Focus
-  (VAN-3125). Every Work tab, a kind's and all of a space's work,
+  engine drawing the same rows: Focus, List, Board, Table, and Tree on
+  the server, and Schedule, Ranked, and Timeline from the roadmap
+  surface. A roadmap kind shows Schedule, Ranked, and Timeline beside
+  Focus, List, and Table, and no board (VAN-3125, VAN-3168). A work kind
+  keeps its Board, and its backlog is the same Ranked view, its own
+  items in the program's one order, dragged to rank. Picking several
+  items for a bulk act works in every view, the roadmap's three included. Every Work tab, a kind's and all of a space's work,
   opens on Focus: what waits on the reader (their Desk's rows in that
   space, each with what it asks), what moves now, and what is up and not
   started, a few rows each with its count and a link to all of it, then a

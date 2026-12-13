@@ -34,7 +34,7 @@ export function displayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ displays: parsed.success ? parsed.data : {} });
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/displays/:list', summary: "Set the default for everyone on one of the space's lists, a kind's slug or all: the view it opens on and that view's choices. Only a person who may author the space sets it", tag: 'workspaces', params: ['workspace', 'list'], body: { view: 'list, board, backlog, timeline, path, table, or tree', display: '{ group, order, props, density }' }, auth: 'author', responses: { '200': 'set', '400': 'a list the space does not hold' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/displays/:list', summary: "Set the default for everyone on one of the space's lists, a kind's slug or all: the view it opens on and that view's choices. Only a person who may author the space sets it", tag: 'workspaces', params: ['workspace', 'list'], body: { view: 'focus, schedule, ranked, timeline, list, board, table, tree, picture, or heat', display: '{ group, order, props, density }' }, auth: 'author', responses: { '200': 'set', '400': 'a list the space does not hold' } });
   app.put('/workspaces/:workspace/displays/:list', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');

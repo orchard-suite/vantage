@@ -30,7 +30,10 @@ describe('the work display', () => {
     const table = (await page(ada, '&view=table')).list;
     expect(table?.display.view).toBe('table');
     expect(table?.source.props.filter((p) => table.display.props.includes(p.id)).map((p) => p.text)).toContain('Size');
-    expect(await view(ada, '&view=backlog')).toBe('backlog');
+    // Backlog is Ranked now (VAN-3168), and an old Backlog link opens it.
+    expect(await view(ada, '&view=ranked')).toBe('ranked');
+    expect(await view(ada, '&view=backlog')).toBe('ranked');
+    expect(board.list?.source.mount?.ranked?.view).toBe(true);
     expect(await view(ada, '&view=tree')).toBe('tree');
     // A work kind draws no timeline: its outcomes are in a roadmap kind (VAN-3125). An old Path link opens the default.
     expect(board.list?.source.options.views).not.toContain('timeline');

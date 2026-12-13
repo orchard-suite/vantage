@@ -15,7 +15,7 @@ import type { SavedQuery } from '../tracking/saved-query.ts';
 import { allOf } from '../tracking/query.ts';
 import { isRequest } from '../tracking/risk.ts';
 import type { LinePressure } from '../tracking/align.ts';
-import { displayWords, type Display, type Source, type ViewId } from './list/display.ts';
+import { displayWords, isMounted, type Display, type Source, type ViewId } from './list/display.ts';
 import type { ListSource, RoadmapMount } from './list/model.ts';
 import { viewHref, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import { whoMenus, type Who } from './work-who.ts';
@@ -175,7 +175,7 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   if (m.all?.lineup) return { ...base, lineup: { ...(m.all.steer ? { steer: m.all.steer } : {}), ...(m.all.dept ? { dept: m.all.dept } : {}), ...(m.lineupMount ? { mount: m.lineupMount } : {}) } };
   if (!src || !d) return base;
   const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, cur?.address, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
-  const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'backlog' || d.view === 'table') ? bulkBar(cur, m.starts) : undefined;
+  const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'table' || isMounted(d.view)) ? bulkBar(cur, m.starts) : undefined;
   return {
     ...base,
     pop: { place: m.place, display: d, sharedWords: m.sharedWords, ...(m.sharedApi ? { sharedApi: m.sharedApi } : {}) },

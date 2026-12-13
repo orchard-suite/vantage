@@ -10,7 +10,7 @@
 import type { RoadmapLook } from '@vantage/model';
 import type { ItemState } from '../../tracking/state.ts';
 import type { Prose } from '../desk-stage-model.ts';
-import type { Choice, DisplayOptions, ViewId } from './display.ts';
+import type { Choice, DisplayOptions, MountedView, ViewId } from './display.ts';
 import type { Focus } from '../work-focus.ts';
 import type { Parts } from '../../tracking/goal-parts.ts';
 import type { PaceMark } from '../../tracking/goal-pace.ts';
@@ -128,6 +128,8 @@ export interface RoadmapMount {
   readonly events?: string;
   /** Rows carry a box for the acts on many. */
   readonly pick: boolean;
+  /** A view of a list (VAN-3168): the list's own tabs switch the look, so the surface shows no switch, and the address keeps no look of its own. */
+  readonly view?: true;
   /** A space's map in place of a kind's roadmap (VAN-3126): its space and mode. */
   readonly map?: { readonly space: string; readonly mode: string };
 }
@@ -151,7 +153,7 @@ export interface ListSource {
   /** The display's order is one a drag writes: only a list in its hand order takes one. */
   readonly ranked: boolean;
   /** What draws the timeline and the path: the roadmap surface. */
-  readonly mount?: Readonly<Partial<Record<ViewId, RoadmapMount>>>;
+  readonly mount?: Readonly<Partial<Record<MountedView, RoadmapMount>>>;
   /** What the list says when nothing matches. */
   readonly empty: Prose;
   /** Where the rest is when the list shows a page. */
@@ -168,7 +170,7 @@ export interface ListSource {
 }
 
 /** The cells a list row draws, each in the grid column of its own name (look.ts). */
-export const ROW_CELLS = ['pick', 'grip', 'num', 'mark', 'key', 'title', 'props'] as const;
+export const ROW_CELLS = ['pick', 'mark', 'key', 'title', 'props'] as const;
 
 /** The rows of each group of a grouping, in the grouping's order; a grouping of none is one group of all. */
 export function grouped(rows: readonly ListRow[], g: Grouping | undefined): { group: Group; rows: ListRow[] }[] {

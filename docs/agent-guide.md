@@ -1317,8 +1317,12 @@ the look switch (Schedule, Ranked, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
 an item or a run moves, and reads again each minute. The same surface is
-the Work tab's roadmap, narrowed by the tab's filters, and a space's or a
-person's Map. Above Schedule and Ranked, Your move lists every gate that
+three views of a roadmap kind's Work tab, Schedule, Ranked, and Timeline,
+beside Focus, List, and Table, narrowed by the tab's filters; there the
+tab switches the look, and a person picks items for the tab's acts on
+many from any of the three. A work kind's Work tab has Ranked in place
+of a backlog: its own items in the program's one order, dragged to rank.
+The surface is also a space's or a person's Map. Above Schedule and Ranked, Your move lists every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
 every builder that looks stuck, each with its act; Nudge tells a stuck
 builder to say where it stands. Tapping an item opens a sheet with its
@@ -7144,9 +7148,10 @@ document.
   box an item still `adds`, `changes`, or names warns with each such item;
   the item's links mark the box `(box deleted)`. An `unlink` takes it away
   whether or not the box still exists.
-- People see a kind's items on its document as a roadmap in lanes, a
-  timeline, or a path (see Roadmap view), and on the workspace's Work tab,
-  `/w/<workspace>?tab=work&kind=PLAN`, as the same roadmap or a list.
+- People see a kind's items on its document as a roadmap (see Roadmap
+  view), and on the workspace's Work tab,
+  `/w/<workspace>?tab=work&kind=PLAN`, as the same Schedule, Ranked, and
+  Timeline (`&view=schedule`, `ranked`, `timeline`), or a list.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
   `horizon: now`, and its order inside the horizon with `place`.

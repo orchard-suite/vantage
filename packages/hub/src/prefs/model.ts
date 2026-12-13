@@ -40,7 +40,7 @@ export const PREFS = {
   /** Each view's grouping, ordering, properties, and density, by place: one name per view. */
   'display.list': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.board': { schema: PlacedDisplaysSchema, fallback: {} },
-  'display.backlog': { schema: PlacedDisplaysSchema, fallback: {} },
+  'display.ranked': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.timeline': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.path': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.table': { schema: PlacedDisplaysSchema, fallback: {} },

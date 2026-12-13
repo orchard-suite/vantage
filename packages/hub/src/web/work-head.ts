@@ -30,7 +30,7 @@ export function viewHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | u
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
 
-const VIEW_ICON: Record<ViewId, IconName> = { focus: 'target', list: 'list', board: 'board', backlog: 'rows', timeline: 'timeline', table: 'table', tree: 'tree', picture: 'target', heat: 'grid' };
+const VIEW_ICON: Record<ViewId, IconName> = { focus: 'target', schedule: 'board', ranked: 'rows', timeline: 'timeline', list: 'list', board: 'board', table: 'table', tree: 'tree', picture: 'target', heat: 'grid' };
 
 /** The place a head stands on: a view of the rows, the lineup, analytics, or the lifecycle. */
 export type HeadPlace = ViewId | 'lineup' | 'analytics' | 'lifecycle';
@@ -62,16 +62,17 @@ export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind
   return [{ label: kind ? kind.name : 'Work', href: viewHref(ws, kind?.address) }, { label: here }];
 }
 
-/** The views a roadmap kind draws (VAN-3125): its timeline of outcomes, which the tab names Roadmap, and its items as a list and a table. */
-const ROADMAP_VIEWS: readonly ViewId[] = ['focus', 'timeline', 'list', 'table'];
+/** The views a roadmap kind draws (VAN-3125, VAN-3168): its Schedule, Ranked, and Timeline, and its items as a list and a table. No board, backlog, or tree. */
+const ROADMAP_VIEWS: readonly ViewId[] = ['focus', 'schedule', 'ranked', 'timeline', 'list', 'table'];
 
 /**
- * The views a kind draws: a roadmap kind its timeline, list, and table;
- * any other kind its boards and lists, with no timeline, since its items'
- * outcomes are in another kind; all of a space's work the same, less the
- * backlog, which has no one hand order to rank by.
+ * The views a kind draws: a roadmap kind its three roadmap views, list,
+ * and table; any other kind its board, Ranked in place of a backlog
+ * (VAN-3168), and its lists, with no schedule or timeline, since its
+ * items' outcomes are in another kind; all of a space's work the same,
+ * less Ranked, which has no one kind's order to show.
  */
 export function viewsOf(kind: { readonly definition: Pick<KindDef, 'base' | 'root'> } | undefined): readonly ViewId[] {
   if (kind && rootOf(kind.definition) === 'roadmap-item') return ROADMAP_VIEWS;
-  return VIEWS.filter((v) => v !== 'timeline' && (kind !== undefined || v !== 'backlog'));
+  return VIEWS.filter((v) => v !== 'timeline' && v !== 'schedule' && (kind !== undefined || v !== 'ranked'));
 }

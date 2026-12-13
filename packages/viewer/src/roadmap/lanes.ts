@@ -7,14 +7,15 @@
  */
 import { finishWords, isOpen, proofWords, toneOf, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { pickBox, type Picks } from './pick.ts';
 import type { Place } from './source.ts';
 
 export interface LanesHost {
   readonly data: RoadmapData;
   /** Shelves the reader opened, by lane id. */
   readonly shelves: Set<string>;
-  /** Whether cards carry a checkbox for the page's acts on many items. */
-  readonly pick: boolean;
+  /** The page's picks, when cards carry a box for its acts on many items. */
+  readonly picks?: Picks;
   item(key: string): void;
   place(key: string, lane: string | undefined, place: Place): void;
   redraw(): void;
@@ -99,13 +100,7 @@ export function renderLanes(host: LanesHost): HTMLElement {
     shown.forEach((i) => {
       const c = card(i, data, host);
       if (author && isOpen(i)) c.draggable = true;
-      if (host.pick && isOpen(i)) {
-        const box = h('input', 'wb-pick');
-        box.type = 'checkbox';
-        box.dataset['key'] = i.key;
-        box.setAttribute('aria-label', `Select ${i.key}`);
-        c.appendChild(box);
-      }
+      if (host.picks && isOpen(i)) c.appendChild(pickBox(i.key, host.picks));
       col.appendChild(c);
     });
     if (!shown.length) col.appendChild(h('p', 'rm-none', 'Nothing open here.'));

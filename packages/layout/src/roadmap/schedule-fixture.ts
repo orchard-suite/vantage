@@ -1,7 +1,8 @@
 /**
  * A schedule from the fixture world, for tests and the export's goldens:
  * the shop's program with one order at work, a free slot its limit holds,
- * and a line in its tray; payments folded with no builder.
+ * and a line in its tray, one of its items a bug; payments folded with no
+ * builder.
  */
 import type { ScheduleCard, ScheduleData, ScheduleTime } from './schedule.ts';
 
@@ -13,6 +14,7 @@ const card = (key: string, title: string, rank: number, start: number, time: Sch
   key,
   title,
   url: `/w/shop/work/${key}`,
+  kind: 'shop/work',
   rank,
   size: time === S ? 'S' : 'M',
   time,
@@ -73,7 +75,7 @@ export const SCHEDULE_FIXTURE: ScheduleData = {
         'SW-13': card('SW-13', 'Pay with a saved card', 2, 20, M, { lane: 'order:SW-40', waitsOn: ['SW-12'], frees: 1, critical: true }),
         'SW-14': card('SW-14', 'Receipt by email', 3, 140, S, { lane: 'order:SW-40', waitsOn: ['SW-13'] }),
         'SW-51': card('SW-51', 'Index the catalog', 4, 0, S, { stream: 'SW-50', horizon: 'next', frees: 1 }),
-        'SW-52': card('SW-52', 'Search box on every page', 5, 45, S, { stream: 'SW-50', horizon: 'next', waitsOn: ['SW-51'] }),
+        'SW-52': card('SW-52', 'Search box on every page', 5, 45, S, { stream: 'SW-50', horizon: 'next', waitsOn: ['SW-51'], kind: 'shop/bugs' }),
       },
     },
     { id: 'payments', name: 'Payments', open: 3, steer: true, folded: true, more: 0, order: [], lanes: [], tray: [], shipped: [{ key: 'PAY-7', title: 'Refunds settle nightly' }], cards: {} },

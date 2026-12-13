@@ -47,6 +47,8 @@ export interface ScheduleCard {
   readonly title: string;
   readonly short?: string;
   readonly url?: string;
+  /** Its kind, by address: a Work tab's Ranked shows only its own kind's cards (VAN-3168). */
+  readonly kind?: string;
   /** Its place in the program's one order, from 1. */
   readonly rank: number;
   readonly size?: string;
