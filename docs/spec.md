@@ -1057,12 +1057,23 @@ export interface IndexTarget {
   template and outcome). Ask on a run opens Sprout seeded with the run:
   how it ended, what it made and moved, and what the person undid, so
   they correct it as themselves (VAN-5039).
-- The Inbox (`/inbox`, VAN-5044) holds only what asks the person for
-  something: Approve, Answer, Decide, and Do, each lane under its colored
-  diamond, beside the open row's card. Its tabs are Needs you, Upkeep,
+- The Inbox (`/inbox`, VAN-5044) is two lists from the one fold of who
+  moves next (ORC-4026 point 6). Needs you is the person's move: every
+  open thing whose mover is them (or a team of theirs), by what they must
+  do: Approve, Answer, Do, and Decide, each lane under its colored
+  diamond, beside the open row's card, then Start (what came free, then
+  work nobody holds and nobody was handed, which moves only when they
+  start it or hand it to their agents; folded past its first rows and
+  never on the badge). You wait on is the second: everything they own or
+  asked for whose mover is someone else, the longest wait first, each
+  row saying who holds it (an agent's run, a machine, a person, or a
+  queue: the hub, their agents, a team), what that one does next, and
+  for how long; it opens the item, and asks no act. An order, a request,
+  a follow-up, a question, and an approval are rows of these two lists,
+  never parts of their own. Its tabs are Needs you, You wait on, Upkeep,
   Updates, and Snoozed, each with its count; an admin also has Admin.
   Upkeep (what the hub found to
-  tidy: work free to start, shipped and unclosed, runs that stopped, old
+  tidy: shipped and unclosed, runs that stopped, old
   links, what Vantage noticed, done but unproven, and due soon) shows as
   one batch per kind, each a sentence that counts it and one act that
   clears every row of it in one call (`POST /api/v1/desk/upkeep/:form`:
@@ -1080,7 +1091,7 @@ export interface IndexTarget {
   a row opens as Focus for that visit; with too little room every view is
   Focus, so a phone opens on the card. One quiet line above the list says
   what is ahead: agents at work, what is free to start, what is due, runs
-  that stopped, orders that wait on the person's machine, what the person
+  that stopped, how many things they wait on, what the person
   owns, and their load in weeks at their
   pace, each opening where it lives. An old Desk address (`/?tab=<lane>`,
   `/?tab=check`, `/?tab=mentioned`, `/?open=`) opens the Inbox tab that

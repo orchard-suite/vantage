@@ -44,7 +44,7 @@ const WANT = 'on conflict (user_id) do update set since = clock_timestamp(), tak
 
 export const desks: Model = {
   name: DESK_MODEL,
-  version: 2,
+  version: 3,
   async fold(tx, from, to) {
     // Whose row read an item the stretch touched: a weight, a question, or a row that moved.
     await tx.query(
@@ -131,7 +131,7 @@ async function buildOne(ctx: AppContext, userId: string, started: string): Promi
   const { parts, mine } = await deskParts(primary, p, { elsewhere: false });
   const desk = deskQueue({ ...parts, mine, names: (s) => s });
   const floor = await ctx.db.query<{ n: number }>('select count(distinct claim_run)::int as n from items where org_id = $1 and claim_user = $2 and claim_agent is not null and claim_until > now()', [p.orgId, p.userId]);
-  const lists = [mine.owned, mine.running, mine.stopped, mine.waiting, mine.watched, mine.due].flatMap((l) => l.rows.map((r) => r.key));
+  const lists = [mine.owned, mine.running, mine.stopped, mine.waiting, mine.start, mine.waits, mine.watched, mine.due].flatMap((l) => l.rows.map((r) => r.key));
   const weighed = [...(parts.weights?.values() ?? [])].flatMap((w) => [...w.freed.map((f) => f.key), ...(w.milestone ? [w.milestone.key] : [])]);
   const reads = [...new Set([...lists, ...mine.waiting.insights.map((g) => g.first.key), ...parts.orphan.map((r) => r.key), ...parts.unproven.map((r) => r.key), ...parts.freed.map((r) => r.key), ...weighed])];
   const until = untilOf(parts.mentions.map((m) => m.createdAt.getTime()), Date.now());

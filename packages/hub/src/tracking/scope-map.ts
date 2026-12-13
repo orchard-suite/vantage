@@ -21,7 +21,7 @@ import { reachOf } from './access.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import type { KindRow } from './kinds.ts';
 import { drawRoadmap, ROADMAP_MAX } from './roadmap-view.ts';
-import { waitingOnMe } from './mine.ts';
+import { asksOf, waitingOnMe } from './mine.ts';
 import { treeOf, type Tree } from '../steering/rules.ts';
 import { planGaps } from './map-gaps.ts';
 import type { SchedulePlace } from './schedule.ts';
@@ -104,7 +104,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
   const reach = await reachOf(ctx, p);
   const place = await placeOf(ctx, p, ws, person);
-  const waits = person ? (await waitingOnMe(ctx, p, WAIT_SCAN)).keys : [];
+  const waits = person ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : [];
   const done: FindQuery = { classes: ['done'], dates: [{ field: 'moved', from: since }] };
   // A person's Mine is the work that names them in the spaces they belong to: an admin's reach is never their plan.
   // A space's Ours is the work that serves it, at every level: its members' work elsewhere is theirs, not the space's.
@@ -175,7 +175,7 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   if (ws.kind === 'area') throw badRequest("a restricted area has no map of its own; open its person's space");
   const reach = await reachOf(ctx, p);
   const place = await placeOf(ctx, p, ws, person);
-  const waits = person && mode === 'mine' ? (await waitingOnMe(ctx, p, WAIT_SCAN)).keys : [];
+  const waits = person && mode === 'mine' ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : [];
   const base: FindQuery = person && mode === 'mine' ? { ...place, any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] } : place;
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));

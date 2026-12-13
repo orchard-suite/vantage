@@ -3,6 +3,7 @@
  * holds, and claims it, and its Done when. The card and the Desk both ask
  * here, so the two never disagree on whose turn it is (VANR-398).
  */
+import { oneByOne, type TurnReads } from './turn-reads.ts';
 import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -75,17 +76,18 @@ export interface TurnParts {
 }
 
 /** An item's next turn, with the parts the card shows beside it. */
-export async function itemTurn(ctx: AppContext, item: ItemState, def: KindDef): Promise<{ readonly turn: Turn | undefined; readonly parts: TurnParts }> {
-  const who = await people(ctx, [item.askerId, ...item.holders]);
-  const owner = item.owner ? ((await ownerLabels(ctx.db, [item.owner])).get(ownerKey(item.owner)) ?? 'a person') : null;
+export async function itemTurn(ctx: AppContext, item: ItemState, def: KindDef, r: TurnReads = oneByOne(ctx)): Promise<{ readonly turn: Turn | undefined; readonly parts: TurnParts }> {
+  const who = await r.people([item.askerId, ...item.holders]);
+  const owner = item.owner ? ((await r.labels([item.owner])).get(ownerKey(item.owner)) ?? 'a person') : null;
+  const criteria = !def.owner ? criteriaOf(await r.body(item), item.ticks) : [];
   const parts: TurnParts = {
     owner,
     asker: item.askerId ? (who.get(item.askerId) ?? 'a person') : null,
     holders: item.holders.map((h) => who.get(h) ?? 'a person'),
-    claim: await claimOf(ctx, item),
-    criteria: await criteriaCard(ctx, item, !def.owner),
+    claim: item.claim ? await claimOf(ctx, item) : {},
+    criteria: criteria.length ? { criteria } : {},
   };
-  const turn = await turnOf(ctx, { item, def, owner: parts.owner, asker: parts.asker, holders: parts.holders, claim: parts.claim.claim, criteria: parts.criteria.criteria });
+  const turn = await turnOf(ctx, { item, def, owner: parts.owner, asker: parts.asker, holders: parts.holders, claim: parts.claim.claim, criteria: parts.criteria.criteria }, r);
   return { turn, parts };
 }
 

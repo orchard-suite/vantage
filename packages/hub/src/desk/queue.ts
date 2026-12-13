@@ -1,6 +1,9 @@
 /**
- * The Desk's queue (VAN-5017): everything that waits on the reader, grouped
- * by what they must do, in the order that unblocks the most (VAN-5024).
+ * The Desk's queue (VAN-5017): two lists from one fold (ORC-4026 point 6).
+ * The first is the reader's move: every open thing whose mover is them,
+ * grouped by what they must do, in the order that unblocks the most
+ * (VAN-5024). The second is what they wait on: what they own or asked for
+ * that someone else moves next, each with who holds it and since when.
  * Approve: approvals from other systems and connectors and publications that
  * wait for an admin (VAN-2028) first, then proposals and moves that wait on
  * their yes. Answer: questions agents and people asked them, on
@@ -9,7 +12,9 @@
  * between records they settle. Check (shown as Review): what
  * Vantage noticed (insights), work nobody reported done, work marked done
  * that nothing shows works yet, runs that stopped before they finished, old
- * links in records, and what is due.
+ * links in records, and what is due. Start, before it: what came free, then
+ * what nobody holds or was handed, which moves only when the reader starts
+ * it or hands it to their agents.
  * Inside a lane, work in flight comes before new work (order.ts), then the
  * row that moves the most work: its weight (weight.ts), then the nearest
  * milestone, then the longest wait.
@@ -18,6 +23,7 @@
  * real thing and leaves the queue when the thing stops waiting.
  */
 import type { Mine } from '../tracking/mine.ts';
+import type { Holder } from '../tracking/holder.ts';
 import type { Row } from '../tracking/read.ts';
 import type { MentionItem } from '../mentions.ts';
 import type { WaitingRecord } from '../decisions/rule.ts';
@@ -112,12 +118,29 @@ export interface DeskInput {
   readonly gates?: readonly Gate[];
 }
 
+/** A thing the reader waits on (ORC-4026 point 6): theirs, or asked for by them, and someone else moves it next. */
+export interface WaitRow {
+  /** `wait:<key>`. */
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  /** The space it sits in, by name. */
+  readonly space: string;
+  /** Who moves it next, by name, what they do, and since when. */
+  readonly holder: Holder;
+  /** Its own page. */
+  readonly href: string;
+  readonly class: Row['class'];
+}
+
 export interface Desk {
-  /** The rows to act on, by lane, newest first in each; plain mentions are left out. */
+  /** The reader's move: every row to act on, by lane in the order of what they must do; plain mentions are left out. */
   readonly rows: readonly DeskRow[];
+  /** What the reader waits on, the longest wait first, and how many there are in all. */
+  readonly waits?: { readonly rows: readonly WaitRow[]; readonly total: number };
   /** Mentions that ask nothing, for the mentions filter. */
   readonly mentioned: readonly DeskRow[];
-  /** Each lane's rows; `all` counts the asks alone (approve, answer, do, decide), never upkeep (`check`). */
+  /** Each lane's rows; `all` counts the asks alone (approve, answer, do, decide), never what to start or upkeep (`check`). */
   readonly counts: Readonly<Record<Lane | 'all', number>>;
   /** Rows that wait but were not read, past each list's page. */
   readonly more: number;
@@ -203,7 +226,7 @@ function checkRow(r: Row, form: 'orphan' | 'unproven' | 'freed' | 'stopped' | 'd
     stopped: { what: 'stopped', where: `${where}, ${r.resume ?? 'waiting for its agent to come back'}` },
     due: { what: r.due?.overdue ? 'overdue' : 'due soon', where: `${where}, due ${r.due?.date ?? ''}`.trim() },
   }[form];
-  return { id: `check:${r.key}`, lane: 'check', form, key: r.key, keyHref: itemHref(r), title: r.title, what: words.what, who: itemAsker(r), where: words.where, space: where, at: r.updated, href: itemHref(r) };
+  return { id: `check:${r.key}`, lane: form === 'freed' ? 'start' : 'check', form, key: r.key, keyHref: itemHref(r), title: r.title, what: words.what, who: itemAsker(r), where: words.where, space: where, at: r.updated, href: itemHref(r) };
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
@@ -238,13 +261,28 @@ export function deskQueue(i: DeskInput): Desk {
       ? { id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }
       : { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) },
   );
-  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.freed.map((r) => checkRow(r, 'freed', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  // Upkeep is read first, so a thing due or stopped says so rather than sitting among what to start.
+  // What the reader moves only by starting it: what just came free first, then the rest nobody holds or was handed (ORC-4026).
+  const freedRows = once(i.freed.map((r) => checkRow(r, 'freed', i.names))).sort(byWeight);
+  const start = [...freedRows, ...once((i.mine.start?.rows ?? []).map((r) => ({ ...waitingRow(r, w.why[r.key] ?? [], false, false, i.names), lane: 'start' as const }))).sort(byWeight)];
   const approve = moves.filter((r) => r.lane === 'approve');
   decide.push(...moves.filter((r) => r.lane === 'decide'));
-  const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), do: todo.sort(byWeight), check: check.sort(byWeight) };
+  const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), do: todo.sort(byWeight), start, check: check.sort(byWeight) };
   const rows = LANES.flatMap((l) => lanes[l]);
-  // The asks a person acts on count; upkeep keeps its own count and never reaches the badge (VAN-5044 point 3).
-  const counts = { all: rows.length - check.length, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, check: check.length };
-  const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
-  return { rows, mentioned: mentions.filter((m) => m.plain).map((m) => weigh(m)).sort(byAge), counts, more };
+  // The asks a person acts on count; what they start and upkeep keep their own counts and never reach the badge (VAN-5044 point 3).
+  const counts = { all: rows.length - check.length - start.length, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, start: start.length, check: check.length };
+  const starts = i.mine.start ?? { rows: [], total: 0 };
+  const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, starts.total - starts.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
+  return { rows, mentioned: mentions.filter((m) => m.plain).map((m) => weigh(m)).sort(byAge), counts, more, waits: waitsOf(i.mine, i.names) };
+}
+
+/** What the reader waits on, as the Desk's second list: each with who holds it, the longest wait first, as the fold named them. */
+function waitsOf(m: Mine, names: DeskInput['names']): NonNullable<Desk['waits']> {
+  const held = m.waits ?? { rows: [], total: 0, holders: {} };
+  const rows = held.rows.flatMap((r): WaitRow[] => {
+    const holder = held.holders[r.key];
+    return holder ? [{ id: `wait:${r.key}`, key: r.key, title: r.title, space: names(r.workspace), holder, href: itemHref(r), class: r.class }] : [];
+  });
+  return { rows: rows.sort((a, b) => a.holder.since.localeCompare(b.holder.since)), total: held.total };
 }

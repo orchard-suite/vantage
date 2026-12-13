@@ -23,11 +23,12 @@ async function seeded() {
 }
 
 describe('upkeep', () => {
-  test('sits apart from the asks: its rows never count toward what waits on the reader', async () => {
+  test('what came free sits in Start, apart from the asks: its rows never count toward what waits on the reader', async () => {
     const { desk } = await seeded();
     const d = await desk();
-    expect(d.rows.filter((r) => r.form === 'freed').map((r) => r.key).sort()).toEqual(['ADA-1', 'ADA-2', 'ADA-3']);
-    expect(d.counts.check).toBe(3);
+    expect(d.rows.filter((r) => r.form === 'freed').map((r) => [r.key, r.lane]).sort()).toEqual([['ADA-1', 'start'], ['ADA-2', 'start'], ['ADA-3', 'start']]);
+    expect(d.counts.start).toBe(3);
+    expect(d.counts.check).toBe(0);
     expect(d.counts.all).toBe(0);
   });
 

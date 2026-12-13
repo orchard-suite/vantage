@@ -53,7 +53,8 @@ function keyLine(keys: readonly string[]): string {
 /** The upkeep rows as batches, one per form, in UPKEEP_FORMS order; pure, so the Inbox in the browser draws the same. */
 export function upkeepBatches(rows: readonly DeskRow[]): UpkeepBatch[] {
   return UPKEEP_FORMS.flatMap((form) => {
-    const of = rows.filter((r) => r.lane === 'check' && r.form === form);
+    // What came free sits in Start, and its batch starts them all; every other form is upkeep's own.
+    const of = rows.filter((r) => r.form === form);
     if (!of.length) return [];
     const w = WORDS[form];
     const keys = of.map((r) => r.key);
@@ -99,7 +100,7 @@ async function clear(ctx: AppContext, p: Principal, r: DeskRow, key: string): Pr
 export async function clearUpkeep(ctx: AppContext, p: Principal, form: string, idem: string): Promise<UpkeepAnswer> {
   if (!isUpkeepForm(form)) throw badRequest(`upkeep is one of ${UPKEEP_FORMS.join(', ')}`);
   const { desk } = await readDesk(ctx, p, (slug) => slug, { elsewhere: false });
-  const rows = desk.rows.filter((r) => r.lane === 'check' && r.form === form);
+  const rows = desk.rows.filter((r) => r.form === form);
   const refused: string[] = [];
   let done = 0;
   for (const r of rows) {

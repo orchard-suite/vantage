@@ -102,8 +102,16 @@ describe('an item', () => {
     expect(container.querySelector('.cs-card .item-runs, .cs-side .item-runs')).toBeNull();
   });
 
+  test('a reader with moves open reads Your move only when the one fold names them, never while a run moves it (ORC-4026)', () => {
+    const base = item();
+    const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...base, state: { ...base.state, yours: false } } }} />);
+    expect(container.querySelector('.it-who')?.textContent).toBe('Doing since today. Nobody works on it now.');
+    expect(container.querySelector('.it-band')?.className).toBe('it-band');
+    expect([...container.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).toEqual(['Submit', 'Drop']);
+  });
+
   test('an item standing aside of its track says its state and who holds it in the band, to a reader with no move', () => {
-    const { track: _, ...rest } = item({ cls: 'parked', state: { text: 'Dropped', moves: [], says: 'Dropped on Sun, Nov 29. A User is on it.' }, holders: ['user@example.com'] });
+    const { track: _, ...rest } = item({ cls: 'parked', state: { text: 'Dropped', moves: [], yours: false, says: 'Dropped on Sun, Nov 29. A User is on it.' }, holders: ['user@example.com'] });
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: rest }} />);
     expect(container.querySelector('.it-track')).toBeNull();
     expect(container.querySelector('.it-state')?.textContent).toBe('Dropped on Sun, Nov 29. A User is on it.');
@@ -131,7 +139,7 @@ describe('an item', () => {
 
   test('in Shaping, a plan that lacks what it needs leads with the step\'s Sprout button, which opens the dock on the step (VAN-5043)', async () => {
     const sent = wire(() => ({ status: 201, body: { id: 'cnv_9', title: 'About SW-3', state: 'done', model: 'm', mode: 'default', updatedAt: '2026-01-05T09:00:00.000Z' } }));
-    const m: ItemModel = { ...item(), state: { text: 'Shaping', says: 'Shaping since today.', moves: item().state.moves.filter((o) => o.way !== 'on'), ask: 'The plan needs a size before it can be approved.' }, sprout: { button: 'Shape it with Sprout', lead: true } };
+    const m: ItemModel = { ...item(), state: { text: 'Shaping', yours: true, says: 'Shaping since today.', moves: item().state.moves.filter((o) => o.way !== 'on'), ask: 'The plan needs a size before it can be approved.' }, sprout: { button: 'Shape it with Sprout', lead: true } };
     const { container } = drawWith(m);
     expect(container.querySelector('.it-who')?.textContent).toContain('The plan needs a size before it can be approved.');
     const lead = container.querySelector('.it-moves > .btn.primary')!;

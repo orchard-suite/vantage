@@ -9,6 +9,7 @@
  * person orders and hides the sections (`today.sections`). Pure, so the
  * page in the browser draws it.
  */
+import { isAsk } from '../desk/words.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import { byWeight } from '../desk/order.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
@@ -93,7 +94,7 @@ export interface TodayModel {
 export function rankAsks(rows: readonly DeskRow[]): DeskRow[] {
   return rows
     .map((r, i) => ({ r, i }))
-    .filter(({ r }) => r.lane !== 'check')
+    .filter(({ r }) => isAsk(r.lane))
     .sort((a, b) => byWeight(a.r, b.r) || a.i - b.i)
     .map(({ r }) => r);
 }

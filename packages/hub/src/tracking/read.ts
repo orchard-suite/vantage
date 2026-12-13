@@ -4,6 +4,7 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
+import type { Mover } from './mover.ts';
 import { EDITED, NOTE_EVENT, RESTATED, UNRETRACTED, withNote } from './note-sql.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
@@ -120,8 +121,9 @@ export interface Card {
   readonly claim?: string;
   /** For an open item: whose move it is now (VAN-3129). */
   readonly turn?: string;
-  /** Who moves next, by the one fold, and since when (ORC-4026). */
+  /** Who moves next, by the one fold, and since when (ORC-4026), as a line and as the fold names it. */
   readonly mover?: string;
+  readonly moving?: Mover;
   /** For an item with a suggestion that stands: the values proposed for a move, in one line (VANR-391). */
   readonly suggested?: string;
   /** For an item weighed against its program's lines: the verdict, who wrote it, and whether it still stands (VAN-3151). */
@@ -259,7 +261,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(plan ? { plan } : {}),
     ...(await staleOf(ctx, p, item)),
     ...claim,
-    ...(turn ? { turn: turn.text, mover: await moverLine(ctx, turn.mover) } : {}),
+    ...(turn ? { turn: turn.text, mover: await moverLine(ctx, turn.mover), moving: turn.mover } : {}),
     ...(await suggestedOf(ctx.dbRead, item)),
     ...alignedLine(item.key, known ? known.alignment : await alignmentOn(ctx.dbRead, item)),
     ...(await resumeOf(ctx, item)),

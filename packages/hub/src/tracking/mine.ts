@@ -14,9 +14,12 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { find, type Row } from './read.ts';
 import { awaitsTriage, membersOf, selfApprovalOffIn, type Members } from './gate.ts';
-import { kindById, type KindDef, type KindRow } from './kinds.ts';
+import { kindById, type KindRow } from './kinds.ts';
 import { itemTurn } from './item-turn.ts';
-import { turnIsReaders } from './turn.ts';
+import { allAtOnce } from './turn-reads.ts';
+import { turnIsReaders, type Turn } from './turn.ts';
+import type { Mover } from './mover.ts';
+import { holdersOf, type Held, type Holder } from './holder.ts';
 import type { ItemState } from './state.ts';
 import { maybe } from '../db/db.ts';
 import type { Snoozed } from '../desk/snooze.ts';
@@ -44,6 +47,10 @@ export interface Mine {
   readonly machine: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
   readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number }; readonly insights: readonly InsightGroup[] };
+  /** Items the person moves next only by starting them, or handing them to agents: nobody holds them and none is delegated (ORC-4026). */
+  readonly start: MineList;
+  /** What the person owns or asked for that someone else moves next, the longest wait first, each with who holds it (ORC-4026 point 6). */
+  readonly waits: MineList & { readonly holders: Readonly<Record<string, Holder>> };
   /** Items the person watches. */
   readonly watched: MineList;
   /** Items the person owns, holds, or watches that are overdue, then those due soon. */
@@ -72,21 +79,52 @@ export interface InsightGroup {
 /** The most rows each list answers; its total says how many more there are. */
 export const MINE_PAGE = 20;
 
-/** The most items read to find what waits on a person; past it the oldest go unread. */
+/** The most rows a list of what waits on a person keeps. */
 const WAIT_SCAN = 200;
+/** The most rows the list of what a person waits on keeps. */
+export const WAITS_PAGE = 50;
+/** The most open items that name a person read to fold who moves each; past it the oldest go unread. */
+const OWN_SCAN = 1000;
 /** The most insight cards read to fold into their groups; a group counts at most these. */
 const INSIGHT_SCAN = 1000;
+
+/** What the Desk says of started work nobody holds, that waits on its owner: they carry it on, or hand it to agents (ORC-4026). */
+export const CARRY_IT = 'carry it on, or hand it to your agents';
 
 /** What the Desk says of approved work nobody will start: the reader starts it, or hands it to agents (VANR-398). */
 export const START_IT = 'start it, or hand it to your agents';
 
-/** Approved and not started: a state a plan is approved into. Whether anyone will start it is its turn's to say. */
-function idleApproved(def: KindDef, item: ItemState): boolean {
-  return item.class === 'not-started' && def.moves.some((m) => m.to === item.state && (m.approval || m.step === 'plan'));
+/** Whether the fold's mover is the reader: them by name, or a team of theirs as its queue. */
+function moverIsReader(m: Mover, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
+  if (m.kind === 'person') return m.who === p.userId;
+  return m.kind === 'queue' && m.who.startsWith('team:') && p.teamIds.includes(m.who.slice('team:'.length));
 }
 
-export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; approvals: string[]; insights: string[] }> {
-  // Candidates are the open items that name the person or a team of theirs as owner, asker, a role, or whom a question asks; the rules then say which wait on them.
+/** What the reader does when the fold names them and no move of theirs says it: start it, or the next turn's own words. */
+function askOfTurn(item: ItemState, turn: Turn): string {
+  if (item.class === 'not-started') return START_IT;
+  const to = turn.text.indexOf(', to ');
+  return to >= 0 ? turn.text.slice(to + ', to '.length).split(':')[0]! : CARRY_IT;
+}
+
+/** What the fold says of the open items that name the reader (ORC-4026 point 6): theirs to move, theirs to start, and what they wait on. */
+export interface WaitingOnMe {
+  /** Every item the reader moves next, the asks first and then what they start; at most the limit. */
+  readonly keys: string[];
+  readonly why: Record<string, string[]>;
+  readonly approvals: string[];
+  readonly insights: string[];
+  /** The keys among them the reader starts, or hands to agents: nobody holds them and none is delegated. */
+  readonly start: string[];
+  /** What the reader owns or asked for that someone else moves next, the longest wait first. */
+  readonly held: Held[];
+}
+
+/** The keys that ask the reader for something, without what they only start. */
+export const asksOf = (w: Pick<WaitingOnMe, 'keys' | 'start'>): string[] => w.keys.filter((k) => !w.start.includes(k));
+
+export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<WaitingOnMe> {
+  // Candidates are the open items that name the person or a team of theirs as owner, asker, a role, or whom a question asks; the fold then says who moves each.
   // Insight cards scan apart, so a detector's first run never pushes the other waits out of the scan.
   const scan = (insight: boolean, n: number): Promise<{ id: string }[]> =>
     ctx.dbRead.query<{ id: string }>(
@@ -96,18 +134,22 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
         order by i.updated_at desc limit ${n}`,
       [p.orgId, p.userId, [...p.teamIds], insight],
     );
-  const ids = [...(await scan(false, WAIT_SCAN)), ...(await scan(true, INSIGHT_SCAN))];
+  const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN))];
   const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
   let address: Promise<string | null> | undefined;
   const email = (): Promise<string | null> => (address ??= maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [p.userId]).then((r) => r?.email ?? null));
-  const keys: string[] = [];
+  const asks: string[] = [];
+  const start: string[] = [];
   const insights: string[] = [];
   const why: Record<string, string[]> = {};
   const approvals: string[] = [];
+  const held: (Held & { since: string })[] = [];
   const states = await statesByIds(ctx.dbRead, ids.map((r) => r.id));
   const selfOff = await selfApprovalOffIn(ctx.dbRead, states.map((s) => s.workspaceId));
   const jobs = await jobActsIn(ctx.dbRead, states.map((s) => s.workspaceId));
   const steps = await stepsIn(ctx.dbRead, states.map((s) => s.workspaceId));
+  // The fold reads what every item needs in a few queries for them all, never a few for each.
+  const reads = await allAtOnce(ctx, states);
   for (const item of states) {
     if (!kinds.has(item.kindId)) {
       const kind = await kindById(ctx.dbRead, item.kindId);
@@ -121,22 +163,29 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     const moves = waitsOn(def, item, p, k.members, selfOff.has(item.workspaceId), jobs.get(item.workspaceId), steps.get(item.workspaceId));
     const approves = def.moves.some((m) => m.from === item.state && (m.approval || m.step === 'check') && moves.includes(m.label ?? ''));
     const owns = item.owner ? (item.owner.kind === 'user' ? item.owner.id === p.userId : p.teamIds.includes(item.owner.id)) : false;
-    if (!moves.length && !idleApproved(def, item)) continue;
-    // A move the reader may make is not one they must: the item's next turn says whose it is, as its card does (VANR-398).
-    const { turn } = await itemTurn(ctx, item, def);
-    const theirs = turnIsReaders(turn, { owns, answers: moves.includes('answer its question'), approves, email: await email() });
-    const labels = theirs && moves.length ? moves : theirs && idleApproved(def, item) ? [START_IT] : [];
-    if (!labels.length) continue;
     if (isInsight(def)) {
-      insights.push(item.key);
+      // An insight card waits under its own fold, by detector; only one the reader must act on joins it.
+      if (!moves.length) continue;
+      const { turn } = await itemTurn(ctx, item, def, reads);
+      if (turnIsReaders(turn, { owns, answers: moves.includes('answer its question'), approves, email: await email() })) insights.push(item.key);
       continue;
     }
-    keys.push(item.key);
-    why[item.key] = labels;
-    if (approves) approvals.push(item.key);
-    if (keys.length >= limit) break;
+    // One fold says who moves next (ORC-4026): the reader's own move is on their first list, anyone else's on what they wait on.
+    const { turn, parts } = await itemTurn(ctx, item, def, reads);
+    if (!turn) continue;
+    const mover = turn.mover;
+    if (moverIsReader(mover, p)) {
+      const labels = moves.length ? moves : [askOfTurn(item, turn)];
+      (labels[0] === START_IT && !moves.length ? start : asks).push(item.key);
+      why[item.key] = labels;
+      if (approves) approvals.push(item.key);
+    } else if (mover.kind !== 'nobody' && ((item.owner?.kind === 'user' && item.owner.id === p.userId) || item.askerId === p.userId)) {
+      held.push({ key: item.key, mover, line: turn.text, agent: parts.claim.claim?.split(' for ')[0], since: mover.since });
+    }
   }
-  return { keys, why, approvals, insights };
+  const keys = [...asks, ...start].slice(0, limit);
+  const kept = new Set(keys);
+  return { keys, why, approvals: approvals.filter((a) => kept.has(a)), insights, start: start.filter((s) => kept.has(s)), held: held.sort((a, b) => a.since.localeCompare(b.since)) };
 }
 
 /** Insight cards by workspace and detector, each group's first the one raised first; a card the person may not see is left out. */
@@ -168,12 +217,22 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const stopped = await list(await find(ctx, p, { resuming: 'me', ...page }));
   const machine = await list(await find(ctx, p, { owner: 'me', open: true, bases: ['order'], labels: { move: 'machine' }, ...page }));
   const w = await waitingOnMe(ctx, p, WAIT_SCAN);
-  // A key it waits on that the person may not see is left out by find, as every list leaves it out.
-  const waitRows = w.keys.length ? await find(ctx, p, { keys: w.keys, limit: Math.min(w.keys.length, 100) }) : { rows: [], total: 0 };
-  const order = new Map(w.keys.map((k, i) => [k, i]));
+  const starts = new Set(w.start);
+  const askKeys = w.keys.filter((k) => !starts.has(k));
+  // A key that the person may not see is left out by find, as every list leaves it out.
+  const inOrder = async (keys: readonly string[], n: number): Promise<MineList> => {
+    if (!keys.length) return { rows: [], total: 0 };
+    const at = new Map(keys.map((k, i) => [k, i]));
+    const read = await find(ctx, p, { keys: [...keys], limit: Math.min(keys.length, 100) });
+    return { rows: [...read.rows].sort((a, b) => at.get(a.key)! - at.get(b.key)!).slice(0, n), total: Math.max(read.total, keys.length) };
+  };
+  const waitRows = await inOrder(askKeys, limit);
+  const start = await inOrder(w.start, limit);
+  const heldPage = w.held.slice(0, WAITS_PAGE);
+  const waits = { ...(await inOrder(heldPage.map((h) => h.key), WAITS_PAGE)), total: w.held.length, holders: await holdersOf(ctx, p.userId, heldPage) };
   const records = await recordsWaitingOn(ctx, p, limit);
   const conflicts = await conflictsWaitingOn(ctx, p, limit);
-  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights) };
+  const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights) };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];
@@ -182,7 +241,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const due = { rows: [...overdue.rows, ...soon.rows].slice(0, limit), total: overdue.total + soon.total };
   const load = (await loadsOf(ctx.dbRead, p.orgId, new Date(), { users: [p.userId] }))[0] ?? loadOf({ userId: p.userId, name: 'you', email: null, open: 0, mirrored: 0, finished: 0 }, 1);
   const elsewhere = await asked;
-  return { owned, running, stopped, machine, waiting, watched, due, load, ...(elsewhere ? { elsewhere } : {}) };
+  return { owned, running, stopped, machine, waiting, start, waits, watched, due, load, ...(elsewhere ? { elsewhere } : {}) };
 }
 
 const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.state}  ${r.title}  in ${r.workspace}${r.owner ? `  owner ${r.owner}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.resume ? `  ${r.resume}` : ''}${why?.length ? `  waits for you to ${why.join(' or ')}` : ''}${r.due?.overdue ? `  OVERDUE ${r.due.date}` : r.due?.soon ? `  due soon ${r.due.date}` : ''}`;
@@ -218,6 +277,14 @@ export function mineText(m: Mine, root = ''): string {
     `Insights that wait on you, by workspace and detector; act on each or dismiss it, or hand them to a program agent (vantage_read one for its evidence and act):`,
     ...(m.waiting.insights.length ? m.waiting.insights.map((g) => `  ${g.workspace}  ${g.detector}  ${g.total} card${g.total === 1 ? '' : 's'}  first ${g.first.key} ${g.first.title}  more: vantage_outline "?label: detector=${g.detector} state: open"`) : ['  none']),
     ...elsewhereText(m.elsewhere),
+    ...(m.start?.total ? ['', ...section('Yours to start, or hand to your agents: nobody holds them and none is delegated', m.start, 'vantage_outline @me')] : []),
+    '',
+    `You wait on, each with who moves it next and since when (${m.waits?.total ?? 0}):`,
+    ...(m.waits?.rows.length ? m.waits.rows.map((r) => {
+      const h = m.waits.holders[r.key];
+      return `  ${r.key}  ${r.title}  in ${r.workspace}${h ? `  held by ${h.name} (${h.kind}) since ${clockOf(h.since)}: ${h.line}` : ''}`;
+    }) : ['  none']),
+    ...((m.waits?.total ?? 0) > (m.waits?.rows.length ?? 0) ? [`  ${m.waits.total - m.waits.rows.length} more. more: GET /api/v1/items?list=mine`] : []),
     '',
     ...section('Your agents work now', m.running, 'GET /api/v1/items?working=me'),
     ...(m.stopped.total ? ['', ...section('Your agents stopped before they finished, held for them to resume', m.stopped, 'GET /api/v1/items?resuming=me')] : []),

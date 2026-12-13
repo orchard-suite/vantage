@@ -10,12 +10,12 @@ import type { Desk, DeskRow } from '../desk/queue.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { AdminAsk } from '../desk/admin-asks.ts';
 import type { FloorRun } from '../floor/read.ts';
-import type { Lane } from '../desk/words.ts';
+import { isAsk, type Lane } from '../desk/words.ts';
 import type { StageAt } from './desk-stage-model.ts';
 import { runStand, STAND_WORD } from '../jobs/run-state.ts';
 
-/** The Inbox's tabs (VAN-5044 point 2): the asks, an admin's own (VAN-5048 point 5), upkeep, news, and what is snoozed. */
-export const INBOX_TABS = ['needs', 'admin', 'upkeep', 'updates', 'snoozed'] as const;
+/** The Inbox's tabs (VAN-5044 point 2): the reader's move, what they wait on (ORC-4026 point 6), an admin's own (VAN-5048 point 5), upkeep, news, and what is snoozed. */
+export const INBOX_TABS = ['needs', 'waits', 'admin', 'upkeep', 'updates', 'snoozed'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /** How the Inbox shows, kept for each person (`inbox.view`): the list beside the card, the card alone, or the list alone. */
@@ -40,7 +40,7 @@ export function deskHref(tab: InboxTab, open?: string, o: { readonly lane?: Lane
 export function rowsOf(desk: Desk, tab: InboxTab, lane?: Lane): readonly DeskRow[] {
   if (tab === 'upkeep') return desk.rows.filter((r) => r.lane === 'check');
   if (tab === 'updates') return desk.mentioned;
-  if (tab === 'snoozed' || tab === 'admin') return [];
+  if (tab === 'snoozed' || tab === 'admin' || tab === 'waits') return [];
   return desk.rows.filter((r) => r.lane !== 'check' && (!lane || r.lane === lane));
 }
 
@@ -63,7 +63,7 @@ export function withoutRows(desk: Desk, done: ReadonlySet<string>): Desk {
   const counts = { ...desk.counts };
   for (const r of desk.rows) if (done.has(r.id)) {
     counts[r.lane]--;
-    if (r.lane !== 'check') counts.all--;
+    if (isAsk(r.lane)) counts.all--;
   }
   return { ...desk, rows: left, mentioned: desk.mentioned.filter((r) => !done.has(r.id)), counts };
 }
@@ -73,7 +73,7 @@ export const FOLD_MIN = 3;
 
 /** Where a lane folds: after its last row that frees something or reaches a milestone, and never before FOLD_MIN. */
 export function foldAt(rows: readonly DeskRow[], lane: Lane): number {
-  if (lane !== 'check') return rows.length;
+  if (lane !== 'check' && lane !== 'start') return rows.length;
   let last = 0;
   rows.forEach((r, n) => {
     if (r.weight.frees || r.weight.milestone) last = n + 1;
@@ -82,7 +82,7 @@ export function foldAt(rows: readonly DeskRow[], lane: Lane): number {
 }
 
 /** What each lane's heading says of its order. */
-export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer: 'By what your answer frees', do: 'By what finishing frees', decide: 'By what waits on it', check: 'By what it frees' };
+export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer: 'By what your answer frees', do: 'By what finishing frees', decide: 'By what waits on it', start: 'Nobody is on these yet: start one, or hand it to your agents', check: 'By what it frees' };
 
 export type Glyph = 'approve' | 'waiting' | 'stopped' | 'decide' | 'review' | 'freed' | 'noticed' | 'mention' | 'task';
 export type Tone = 'amber' | 'red' | 'vio' | 'blue' | 'green' | 'slate';
@@ -97,7 +97,7 @@ export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone
     case 'proposal':
       return { glyph: 'approve', tone: 'amber', word: 'Plan change' };
     case 'move':
-      return { glyph: 'approve', tone: 'amber', word: 'Your move' };
+      return r.lane === 'start' ? { glyph: 'freed', tone: 'slate', word: 'Yours to start' } : { glyph: 'approve', tone: 'amber', word: 'Your move' };
     case 'task':
       return { glyph: 'task', tone: 'blue', word: 'To do' };
     case 'question':
