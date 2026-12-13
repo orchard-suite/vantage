@@ -5,6 +5,8 @@
  * between them is the session sitting open, not work.
  */
 import type { AppContext } from '../context.ts';
+import { eventWhat } from '../tracking/event-text.ts';
+import type { EventData } from '../tracking/state.ts';
 import type { Principal } from '../auth/principal.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
@@ -31,4 +33,29 @@ export async function runSpans(ctx: AppContext, p: Principal, runs: readonly str
     [p.orgId, runs, since, ...seen.params],
   );
   return rows.map((r) => ({ run: r.run, key: r.key, from: r.from.toISOString(), to: r.to ? r.to.toISOString() : null }));
+}
+
+/** One act of a run on an item that is not a hold of it (VAN-3167): a note, a link, a move, a tick, a file, a question. */
+export interface RunMark {
+  readonly run: string;
+  readonly key: string;
+  readonly at: string;
+  /** The act in a few words. */
+  readonly what: string;
+}
+
+/** The most acts one read answers. */
+export const MARKS = 3000;
+
+/** The acts of these runs in [`from`, `to`) on items the reader may see, oldest first. A hold is a span, never a mark. */
+export async function runMarks(ctx: AppContext, p: Principal, runs: readonly string[], from: Date, to: Date): Promise<RunMark[]> {
+  if (!runs.length) return [];
+  const seen = visibleWhere(blended(await reachOf(ctx, p)), 5);
+  const rows = await ctx.dbRead.query<{ run: string; key: string; at: Date; data: EventData }>(
+    `select e.run, i.key, e.at, e.data from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
+      where e.run = any($2::text[]) and e.type not in ('claimed', 'released', 'renewed', 'held', 'watched', 'unwatched') and e.at >= $3 and e.at < $4 and ${seen.sql}
+      order by e.at limit ${MARKS}`,
+    [p.orgId, runs, from, to, ...seen.params],
+  );
+  return rows.map((r) => ({ run: r.run, key: r.key, at: r.at.toISOString(), what: eventWhat(r.data) }));
 }

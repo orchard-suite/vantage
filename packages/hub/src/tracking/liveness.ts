@@ -14,7 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
-import { runOf, type Principal } from '../auth/principal.ts';
+import { backgroundOf, runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { inService } from '../in-service.ts';
 import { clockOf } from '../day.ts';
@@ -111,12 +111,12 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   const row = await maybe<{ was: string | null; kept: number }>(
     ctx.db,
     `with old as (select ended from runs where org_id = $1 and id = $2),
-          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts, seat) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb, $6::jsonb)
+          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts, seat, background) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb, $6::jsonb, $7)
                      on conflict (org_id, id) do update set seen_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), seat = coalesce(excluded.seat, runs.seat), agent_id = coalesce(runs.agent_id, excluded.agent_id),
-                       ended = null, ended_at = null
+                       background = coalesce(runs.background, excluded.background), ended = null, ended_at = null
                      where runs.user_id is not distinct from excluded.user_id returning 1)
      select (select ended from old) as was, (select count(*)::int from kept) as kept`,
-    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null],
+    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null, backgroundOf(p)],
   );
   if (!row?.kept) return { back: [], taken: [] };
   const back: string[] = [];

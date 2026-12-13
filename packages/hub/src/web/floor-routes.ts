@@ -21,9 +21,9 @@ import { lineage, listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { chainOf, policyRows, resolve, type Layer } from '../decisions/policy.ts';
 import { type Policy } from '../decisions/policy-schema.ts';
-import { floorDays, floorRuns, startOfToday } from '../floor/read.ts';
+import { FLOOR_MOST, floorDays, floorRuns, startOfToday } from '../floor/read.ts';
 import { dayEnd } from './floor-day.ts';
-import { runSpans } from '../floor/spans.ts';
+import { runMarks, runSpans } from '../floor/spans.ts';
 import { deskRun, recentRuns } from '../desk/acts.ts';
 import { jobRun } from './today.ts';
 import { agentCards, agentWhole, runOnFloor } from '../floor/agents.ts';
@@ -77,9 +77,18 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     if (asked && !/^\d{4}-\d{2}-\d{2}$/.test(asked)) throw new HttpError(400, `day ${asked} is not a YYYY-MM-DD`);
     const dayKey = asked && asked < todayKey ? asked : todayKey;
     const day = dayKey === todayKey ? startOfToday() : instantOf(Date.parse(`${dayKey}T00:00:00Z`));
-    const filter = { person, scope: scope || undefined, workspace: ws?.id };
-    const [runs, active] = await Promise.all([floorRuns(ctx, p, dayKey === todayKey ? filter : { ...filter, since: day, before: dayEnd(day), limit: 200 }), floorDays(ctx, p, filter)]);
-    const [cards, spaces, jobs, spans] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p), recentRuns(ctx, p, JOB_DAYS, DELIVERED_SHOWN * 4), runSpans(ctx, p, runs.map((r) => r.id), day)]);
+    // Every session is a run (VAN-3167): the reader's own are here whatever they touched.
+    const filter = { person, scope: scope || undefined, workspace: ws?.id, sessions: true };
+    const end = dayEnd(day);
+    // The day's runs; today also the runs that stopped on a day before, for the side panel.
+    const [ofDay, before, active] = await Promise.all([
+      floorRuns(ctx, p, { ...filter, since: day, before: end, limit: FLOOR_MOST }),
+      dayKey === todayKey ? floorRuns(ctx, p, { ...filter, before: day, limit: 200 }) : Promise.resolve([]),
+      floorDays(ctx, p, filter),
+    ]);
+    const runs = [...ofDay, ...before.filter((r) => !ofDay.some((o) => o.id === r.id))];
+    const ids = runs.map((r) => r.id);
+    const [cards, spaces, jobs, spans, marks] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p), recentRuns(ctx, p, JOB_DAYS, DELIVERED_SHOWN * 4), runSpans(ctx, p, ids, day), runMarks(ctx, p, ids, day, end)]);
     const scopes = await readerScopes(ctx, p.orgId, spaces);
     const programs = scopes.filter((s) => s.kind === 'program').sort((a, b) => a.name.localeCompare(b.name));
     // A space's program: the one it serves, else the first program its owner scope sits in.
@@ -90,7 +99,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     };
     const under = new Map(spaces.map((w) => [w.slug, programIn(w.program) ?? programIn(w.scope)]));
     const choices: FloorChoice[] = programs.map((s) => ({ label: s.name, value: s.id }));
-    const view = floorView({ runs, spans, programOf: (slug) => under.get(slug) ?? null, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, group, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), day, dayKey, todayKey, active, now: Date.now() });
+    const view = floorView({ runs, spans, marks, ...(ofDay.length >= FLOOR_MOST ? { cut: true } : {}), programOf: (slug) => under.get(slug) ?? null, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, group, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), day, dayKey, todayKey, active, now: Date.now() });
     return sendPage(ctx, c, { title: 'Agents', place, crumbs: [{ label: 'Agents' }], actions: [{ label: 'All agents', icon: 'users', href: '/agents' }], view: { kind: 'floor', ...view } });
   });
 

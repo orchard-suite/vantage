@@ -23,4 +23,5 @@ export const RUN: FloorRun = {
   summary: null,
   resumed: false,
   waits: null,
+  job: null,
 };

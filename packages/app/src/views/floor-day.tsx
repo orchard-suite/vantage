@@ -3,12 +3,15 @@
  * midnight, as one scrolling line, each run's lane on one line. It opens on the working hours with a little of each
  * side showing; the hours outside them are dimmed. Each run is a lane: a
  * thin line while its session was open, a bar for each item it held, in
- * its state's color, and the acts at the end of its bar: Steer, Stop, and
- * Open while it holds an item, Resume once a person stopped it, Restart and
- * its notes once it stopped before it finished. The lanes are one list, or
- * grouped under their programs.
+ * its state's color, a mark for each other act it made on an item, and the
+ * acts at the end of its bar: Steer, Stop, and Open while it holds an item,
+ * Resume once a person stopped it, Restart and its notes once it stopped
+ * before it finished. The lanes are one list, or grouped under their
+ * programs. The runs no person started, the jobs, are a group of their own
+ * under the sessions (VAN-3167): one line of when each ran, which opens to
+ * a lane each.
  */
-import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import type { DayLine, DayRow, LaneState, Restart } from '../../../hub/src/web/floor-day.ts';
 import type { FloorGroup } from '../../../hub/src/web/floor-page.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -177,6 +180,9 @@ function Lane({ r, steering, onSteer }: { readonly r: DayRow; readonly steering:
         {r.spans.map((s, i) => (
           <i key={i} className={`dy-bar ${spanTone(r, s.open, s.to >= end)}`} title={`${s.key}, ${r.status}`} style={{ left: pct(s.from), width: pct(Math.max(0, s.to - s.from)) }} />
         ))}
+        {r.marks.map((m, i) => (
+          <i key={`m${i}`} className="dy-mark" title={m.words} style={{ left: pct(m.at) }} />
+        ))}
         {r.state === 'stopped' ? (
           <span className="dy-flag" style={{ left: `calc(${pct(end)} + 4px)` }} aria-label="Stopped before it finished">
             !
@@ -199,6 +205,42 @@ function groups(rows: readonly DayRow[]): { readonly name: string; readonly rows
     .map(([name, rows]) => ({ name: name || 'No program', rows }));
 }
 
+/** The jobs of the day: one line of when each ran, in its state's color; the line opens to a lane each, and a lane leads to its run. */
+function Jobs({ jobs, lane }: { readonly jobs: readonly DayRow[]; readonly lane: (r: DayRow) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const stopped = jobs.filter((j) => j.state === 'stopped').length;
+  const live = jobs.filter((j) => j.state === 'working' || j.state === 'waits' || j.state === 'idle').length;
+  const said = [live ? `${live} at work` : '', stopped ? `${stopped} stopped` : ''].filter(Boolean).join(', ');
+  return (
+    <section className="dy-grp dy-jobs" aria-label="Jobs">
+      <h2>
+        <button type="button" className="dy-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name="chevron" size={12} />
+          <span>Jobs</span>
+          <span className="dy-gn">{jobs.length}</span>
+        </button>
+      </h2>
+      {open ? (
+        jobs.map(lane)
+      ) : (
+        <div className={`dy-row ${stopped ? 'stopped' : 'finished'}`} data-jobs={jobs.length} onClick={() => setOpen(true)}>
+          <button type="button" className="dy-name" onClick={() => setOpen(true)} title="Show a lane for each job">
+            <span className={`dy-dot ${stopped ? 'stopped' : live ? 'working' : 'finished'}`} aria-hidden="true" />
+            <span className="dy-t">{`${jobs.length} ${jobs.length === 1 ? 'job' : 'jobs'} no person started`}</span>
+            {said ? <span className={`dy-st ${stopped ? 'stopped' : 'working'}`}>{said}</span> : null}
+          </button>
+          <div className="dy-tr">
+            {jobs.map((j) => {
+              const to = Math.max(j.life.to, ...j.spans.map((s) => s.to));
+              return <i key={j.id} className={`dy-bar ${j.state}`} title={j.words} style={{ left: pct(j.life.from), width: pct(Math.max(0, to - j.life.from)) }} />;
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /**
  * Where a day opens, as a share of the day at the left edge. Today keeps
  * the now line in view with room after it for the acts at the end of a bar;
@@ -206,7 +248,7 @@ function groups(rows: readonly DayRow[]): { readonly name: string; readonly rows
  * that is over opens on its working hours, or an hour before its first run
  * when none ran in them.
  */
-export function opening(d: Pick<DayLine, 'work' | 'now'> & { readonly rows: readonly Pick<DayRow, 'life' | 'spans'>[] }, w: number, shown: number, narrow: boolean): number {
+export function opening(d: Pick<DayLine, 'work' | 'now'> & { readonly rows: readonly Pick<DayRow, 'life' | 'spans'>[]; readonly jobs?: readonly Pick<DayRow, 'life' | 'spans'>[] }, w: number, shown: number, narrow: boolean): number {
   const room = (narrow ? ROOM_NARROW : ROOM) / w;
   const width = shown / w;
   const from = narrow ? d.work.from : d.work.from - MARGIN * HOUR;
@@ -215,7 +257,7 @@ export function opening(d: Pick<DayLine, 'work' | 'now'> & { readonly rows: read
     if (narrow) return Math.max(d.now - 2.5 * HOUR, end);
     return d.now < from ? Math.max(0, d.now - MARGIN * HOUR) : Math.max(from, end);
   }
-  const marks = d.rows.flatMap((r) => [r.life, ...r.spans]).filter((m) => m.to > m.from || m.from > 0);
+  const marks = [...d.rows, ...(d.jobs ?? [])].flatMap((r) => [r.life, ...r.spans]).filter((m) => m.to > m.from || m.from > 0);
   if (!marks.length || marks.some((m) => m.to >= d.work.from && m.from <= d.work.to)) return from;
   return Math.max(0, Math.min(...marks.map((m) => m.from)) - HOUR);
 }
@@ -304,6 +346,10 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
                   {STATE_WORDS[s]}
                 </span>
               ))}
+              <span>
+                <i className="dy-mark" />
+                update
+              </span>
             </div>
             <div className="dy-tr" ref={track}>
               {d.hours.slice(0, -1).map((h) => (
@@ -321,7 +367,7 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
             ))}
             {d.now === null ? null : <i className="dy-now" style={{ left: pct(d.now) }} />}
           </div>
-          {d.rows.length ? null : <p className="dy-empty">{empty}</p>}
+          {d.rows.length || d.jobs.length ? null : <p className="dy-empty">{empty}</p>}
           {group === 'program'
             ? groups(d.rows).map((g) => (
                 <section key={g.name} className="dy-grp" aria-label={g.name}>
@@ -333,6 +379,7 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
                 </section>
               ))
             : d.rows.map(lane)}
+          {d.jobs.length ? <Jobs jobs={d.jobs} lane={lane} /> : null}
         </div>
       </div>
     </div>

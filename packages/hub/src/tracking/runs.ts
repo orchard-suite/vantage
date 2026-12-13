@@ -184,13 +184,14 @@ interface RunRow {
 const iso = (d: Date | string): string => new Date(d).toISOString();
 const short = (run: string): string => run.replace(/^(user|agent):/, '').slice(0, 8);
 
-/** A run's name: what its hand-out calls it, else the first words it was handed, else its agent and its id. */
-export function runName(id: string, h: HandOut | null, agent: string | null): string {
+/** A run's name: what its hand-out calls it, else the first words it was handed, else what its person first asked of its session (given only to that person), else its agent and its id. */
+export function runName(id: string, h: HandOut | null, agent: string | null, title?: string | null): string {
   if (h?.name) return h.name;
   if (h?.words) {
     const first = h.words.split('\n')[0]!.trim();
     return first.length > 48 ? `${first.slice(0, 47)}…` : first;
   }
+  if (title) return title;
   return `${agent ?? 'run'} ${short(id)}`;
 }
 
@@ -330,31 +331,33 @@ export async function isRun(ctx: AppContext, p: Principal, id: string): Promise<
 
 /** One run whole, or its events after a position when `after` is given. */
 export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: { after?: number; within?: Where; mine?: boolean } = {}): Promise<RunWhole> {
-  const run = await maybe<RunRow>(ctx.dbRead, 'select id, user_id, agent_id, started_at, last_at, events, handout from runs where org_id = $1 and id = $2', [p.orgId, id]);
+  const run = await maybe<RunRow & { title: string | null; heard: Date }>(ctx.dbRead, 'select id, user_id, agent_id, started_at, last_at, events, handout, title, greatest(seen_at, last_at) as heard from runs where org_id = $1 and id = $2', [p.orgId, id]);
   if (!run) throw new HttpError(404, `no run ${id}; runs/<scope> lists the runs in a scope`);
+  // A session is its person's to read before it touches an item (VAN-3167), by what they first asked of it.
+  const own = run.user_id !== null && run.user_id === p.userId;
   const vis = visibleWhere(await reachOf(ctx, p), 5);
   const limit = opts.after !== undefined ? RUN_EVENTS_PAGE : RUN_EVENTS;
   // The run's own events: those it wrote as its own person, found by its key and read by position.
   const ofRun = `${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id`;
-  const own = `e.actor_id is not distinct from $3 and ${TIME_SEEN('e', 4)}`;
+  const its = `e.actor_id is not distinct from $3 and ${TIME_SEEN('e', 4)}`;
   const seen = await timeSeenBy(ctx.dbRead, readerOf(p));
   // A page stops before the oldest write still open, so the next page never skips an event that commits late (VAN-3120).
   const bound = await feedBound(ctx.db);
   const events = await ctx.dbRead.query<{ position: string; at: Date; key: string; type: EventData['type']; data: EventData; renewals: Renewals | null }>(
     `select e.position, e.at, i.key, e.type, e.data, ${RENEWALS_SQL('e')} as renewals from ${ofRun}
-      where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} and e.position <= ${bound} order by e.position limit ${limit + 1}`,
+      where ${its} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} and e.position <= ${bound} order by e.position limit ${limit + 1}`,
     [p.orgId, id, run.user_id, seen, ...vis.params],
   );
-  const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from ${ofRun} where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, seen, ...vis.params]);
-  if (!Number(counted?.n ?? 0) && !run.handout) throw new HttpError(404, `no run ${id} you can see; runs/<scope> lists the runs in a scope`);
+  const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from ${ofRun} where ${its} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, seen, ...vis.params]);
+  if (!Number(counted?.n ?? 0) && !run.handout && !own) throw new HttpError(404, `no run ${id} you can see; runs/<scope> lists the runs in a scope`);
   const worked = await ctx.dbRead.query<{ id: string; key: string; title: string; state: string; class: string; size: string | null; first: Date; claimed: Date | null; ran: RunRecord | null; only_created: boolean }>(
     `select i.id, i.key, i.title, i.state, i.class, i.labels->>'size' as size, min(e.at) as first, min(e.at) filter (where e.type = 'claimed') as claimed,
             (array_agg(e.data->'run' order by e.position desc) filter (where e.type = 'ran'))[1] as ran, bool_and(e.type = 'created') as only_created
-       from ${ofRun} where ${own} and ${vis.sql}
+       from ${ofRun} where ${its} and ${vis.sql}
       group by i.id, i.key, i.title, i.state, i.class, i.labels->>'size' order by min(e.position)`,
     [p.orgId, id, run.user_id, seen, ...vis.params],
   );
-  const filed = await ctx.dbRead.query<{ key: string; title: string }>(`select i.key, i.title from ${ofRun} where ${own} and e.type = 'created' and ${vis.sql} order by e.position`, [p.orgId, id, run.user_id, seen, ...vis.params]);
+  const filed = await ctx.dbRead.query<{ key: string; title: string }>(`select i.key, i.title from ${ofRun} where ${its} and e.type = 'created' and ${vis.sql} order by e.position`, [p.orgId, id, run.user_id, seen, ...vis.params]);
   const items = worked.filter((w) => !w.only_created);
   // Shipped is the item's first move into a done state after the run first took it, by anyone: the run itself, or the hub on its proof.
   const shipped = items.length
@@ -372,11 +375,12 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   const last = page[page.length - 1];
   return {
     id: run.id,
-    name: runName(run.id, run.handout, a.agent),
+    name: runName(run.id, run.handout, a.agent, own ? run.title : null),
     person: who.person(run.user_id),
     ...a,
     started: iso(run.started_at),
-    last: iso(run.last_at),
+    // A session that wrote nothing was last heard when its beats stopped.
+    last: iso(run.events ? run.last_at : run.heard),
     handout: run.handout ? { ...run.handout, byName: who.person(run.handout.by) } : null,
     items: items.map((w) => {
       const done = shipped.find((s) => s.item_id === w.id);

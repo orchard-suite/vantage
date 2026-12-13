@@ -77,11 +77,11 @@ export async function keepHandout(tx: Db, orgId: string, actor: Actor, h: HandOu
   if (!actor.run) throw badRequest("a hand-out belongs to an agent's run; a person's own claim has none");
   const row = await maybe<{ id: string }>(
     tx,
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, handout) values ($1, $2, $3, $4, $5, $5, 0, $6)
-       on conflict (org_id, id) do update set handout = excluded.handout, agent_id = coalesce(runs.agent_id, excluded.agent_id)
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, handout, background) values ($1, $2, $3, $4, $5, $5, 0, $6, $7)
+       on conflict (org_id, id) do update set handout = excluded.handout, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background)
        where runs.user_id is not distinct from excluded.user_id
      returning id`,
-    [orgId, actor.run, actor.userId, actor.agentId, h.at, JSON.stringify(h)],
+    [orgId, actor.run, actor.userId, actor.agentId, h.at, JSON.stringify(h), actor.background ?? null],
   );
   if (!row) throw new HttpError(409, `run ${actor.run} belongs to another person; a run's hand-out is its own`);
 }

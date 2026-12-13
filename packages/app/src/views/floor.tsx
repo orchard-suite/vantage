@@ -117,6 +117,7 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
           <a href={m.narrowed.every}>Every space</a>
         </p>
       ) : null}
+      {m.cut ? <p className="fl-note fl-narrow">{`This day has more runs than one page draws. Its newest ${m.cut} are here; narrow it by owner or program for the rest.`}</p> : null}
       <div className="fl-body">
         <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
         {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}

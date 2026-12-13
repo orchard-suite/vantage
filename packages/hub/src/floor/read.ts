@@ -4,6 +4,9 @@
  * the item it works, what it did last, how long it has run, and what it
  * cost. A run is seen through its events on items the reader may see
  * (VAN-3074), so the Floor never shows a run the reader could not read.
+ * A session is a run before it touches an item (VAN-3167): a read that
+ * asks for sessions lists the reader's own as well, by what they first
+ * asked of it, and nobody else's.
  * The Floor page, the Desk's Floor column, and an agent's page draw this.
  */
 import type { AppContext } from '../context.ts';
@@ -78,6 +81,8 @@ export interface FloorRun {
   readonly resumed: boolean;
   /** It beats, but its turn ended and it waits for its person to write, since then (VANW-1354). */
   readonly waits: string | null;
+  /** No person started it: a job's or a routine's run, or one under a standing delegation. Null for a session a person opened. */
+  readonly job: 'routine' | 'delegation' | null;
 }
 
 export interface FloorFilter {
@@ -95,6 +100,8 @@ export interface FloorFilter {
   readonly since?: Date | undefined;
   /** Only runs that started before then, for a day that is over. */
   readonly before?: Date | undefined;
+  /** Also the reader's own sessions that touched no item they may see (VAN-3167); a scope, a space, or an item leaves them out. */
+  readonly sessions?: boolean | undefined;
   readonly limit?: number | undefined;
 }
 
@@ -104,6 +111,8 @@ export const startOfToday = (): Date => instantOf(Date.parse(`${dayOf()}T00:00:0
 const DAY = 86_400_000;
 /** How far back the Floor looks for runs that stopped or finished. */
 export const FLOOR_DAYS = 3;
+/** The most runs one read answers. */
+export const FLOOR_MOST = 400;
 const SLUG = '(select w.slug from workspaces w where w.id = i.workspace_id) as workspace';
 const iso = (d: Date | string): string => new Date(d).toISOString();
 
@@ -121,6 +130,8 @@ interface RunRow {
   readonly resumed_at: Date | null;
   readonly turn: 'agent' | 'person' | null;
   readonly turn_at: Date | null;
+  readonly title: string | null;
+  readonly background: string | null;
 }
 
 /** The reach a Floor read sees through: the whole Floor reads as its person's own; estate reach opens a scope, a space, or an item it names (VAN-3132). */
@@ -130,13 +141,15 @@ async function floorReach(ctx: AppContext, p: Principal, f: FloorFilter) {
 }
 
 /** The conditions on a run `r` that the filter names and the reader may see, its values pushed onto `params` after `$1` (the org) and `$2` (since). */
-function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>, params: unknown[]): string {
+function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>, params: unknown[], reader: string): string {
   const at = (v: unknown): string => `$${params.push(v)}`;
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
+  // A person's own session is theirs to see whatever it touched; narrowed to items, only what worked on them is.
+  const own = f.sessions && !(f.scope || f.workspace || f.item) ? ` or r.user_id = ${at(reader)}` : '';
   return `r.org_id = $1 and r.agent_id is not null
-        and exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where})
+        and (exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where})${own})
         ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''} ${f.before ? `and r.started_at < ${at(f.before)}` : ''}`;
 }
 
@@ -147,7 +160,7 @@ const HISTORY_RUNS = 5000;
 /** The estate's days on which a run the reader may see was at work, oldest first: each day from its start to when it was last heard. */
 export async function floorDays(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<string[]> {
   const params: unknown[] = [p.orgId, new Date(Date.now() - FLOOR_HISTORY_DAYS * DAY)];
-  const match = runMatch(f, await floorReach(ctx, p, f), params);
+  const match = runMatch(f, await floorReach(ctx, p, f), params, p.userId);
   const rows = await ctx.dbRead.query<{ started_at: Date; heard: Date }>(
     `select r.started_at, greatest(r.seen_at, r.last_at) as heard from runs r where ${match} and greatest(r.seen_at, r.last_at) >= $2 order by r.started_at desc limit ${HISTORY_RUNS}`,
     params,
@@ -167,12 +180,12 @@ export const nextDay = (day: string): string => new Date(Date.parse(`${day}T00:0
 export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<FloorRun[]> {
   const params: unknown[] = [p.orgId, f.since ?? new Date(Date.now() - FLOOR_DAYS * DAY)];
   const reach = await floorReach(ctx, p, f);
-  const match = runMatch(f, reach, params);
+  const match = runMatch(f, reach, params, p.userId);
   const runs = await ctx.dbRead.query<RunRow>(
-    `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at, r.turn, r.turn_at
+    `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at, r.turn, r.turn_at, r.title, r.background
        from runs r where ${match}
         and (r.last_at >= $2 or greatest(r.seen_at, r.last_at) >= $2 or exists (select 1 from items c where c.org_id = $1 and c.claim_run = r.id and c.claim_until > now()))
-      order by greatest(r.seen_at, r.last_at) desc limit ${Math.min(Math.max(1, f.limit ?? 100), 200)}`,
+      order by greatest(r.seen_at, r.last_at) desc limit ${Math.min(Math.max(1, f.limit ?? 100), FLOOR_MOST)}`,
     params,
   );
   if (!runs.length) return [];
@@ -181,7 +194,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
   // The events of these runs, found by their keys and read by position.
   const ofRuns = `${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id`;
-  const [claims, lasts, spends, counts, ends, people, agents] = await Promise.all([
+  const [claims, lasts, spends, counts, ends, people, agents, installs] = await Promise.all([
     q<FloorItem & { run: string; owner_id: string | null; asked: boolean }>(
       `select i.claim_run as run, i.key, ${SLUG}, i.title, i.state, i.class, i.owner_id,
               coalesce((select (m.data ->> 'question')::boolean and m.data ->> 'to' = i.state from item_events m where m.item_id = i.id and m.type = 'moved' order by m.position desc limit 1), false) as asked
@@ -205,7 +218,9 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     ),
     ctx.dbRead.query<{ id: string; name: string }>("select id, coalesce(display_name, email, subject, 'a person') as name from users where id = any($1::text[])", [[...new Set(runs.flatMap((r) => (r.user_id ? [r.user_id] : [])))]]),
     ctx.dbRead.query<{ id: string; name: string; host: string | null; client: string }>('select id, name, host, client from agents where id = any($1::text[])', [[...new Set(runs.map((r) => r.agent_id))]]),
+    ctx.dbRead.query<{ id: string; template: string }>('select id, template from job_installs where org_id = $1 and id = any($2::text[])', [p.orgId, [...new Set(runs.flatMap((r) => (r.background?.startsWith('routine:') ? [r.background.slice(8)] : [])))]]),
   ]);
+  const routine = new Map(installs.map((x) => [`routine:${x.id}`, x.template]));
   const name = new Map(people.map((x) => [x.id, x.name]));
   const agent = new Map(agents.map((x) => [x.id, x]));
   // A run that reports its spend (VAN-3065) says it in one shape for every runtime; its finishes' costs stand for one that never reported.
@@ -228,7 +243,8 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     const item = claim ?? (stop && end ? end : last);
     return {
       id: r.id,
-      name: runName(r.id, r.handout, a.name),
+      // What a person first asked of a session names it for them alone; a job is named for its routine, else for its agent.
+      name: r.background ? (routine.get(r.background) ?? a.name) : runName(r.id, r.handout, a.name, r.user_id === p.userId ? r.title : null),
       agent: { id: a.id, name: a.name, host: a.host, client: a.client },
       person: { id: r.user_id, name: (r.user_id && name.get(r.user_id)) || 'a person' },
       state,
@@ -247,6 +263,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       resumed,
       // A turn that ended with no act since: the session waits at its prompt for its person.
       waits: state === 'working' && live && r.turn === 'person' && r.turn_at && r.turn_at >= r.last_at ? iso(r.turn_at) : null,
+      job: r.background ? (r.background.startsWith('delegation:') ? 'delegation' : 'routine') : null,
     };
   });
 }

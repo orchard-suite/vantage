@@ -185,5 +185,5 @@ export async function agentWhole(ctx: AppContext, p: Principal, id: string): Pro
 export async function runOnFloor(ctx: AppContext, p: Principal, id: string): Promise<FloorRun | undefined> {
   const agent = await maybe<{ agent_id: string | null }>(ctx.dbRead, 'select agent_id from runs where org_id = $1 and id = $2', [p.orgId, id]);
   if (!agent?.agent_id) return undefined;
-  return (await floorRuns(ctx, p, { agent: agent.agent_id, since: new Date(0), limit: 200 })).find((r) => r.id === id);
+  return (await floorRuns(ctx, p, { agent: agent.agent_id, since: new Date(0), sessions: true, limit: 200 })).find((r) => r.id === id);
 }

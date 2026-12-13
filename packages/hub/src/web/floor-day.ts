@@ -2,15 +2,18 @@
  * The day on the Agents page (VAN-5044 point 5, VANW-1357, VANW-1365): every
  * run of one day on one line of the whole day in the estate's time zone, its
  * working hours lit and the rest dimmed. A lane is one run: a thin line
- * while its session was open, and a bar for each item it held, so work
- * reads apart from a session that only sat open. Each lane says how the run
- * stands (working, waiting on its person, stopped, finished) and the acts
- * it takes there: steer and stop while it works, resume or restart once it
- * stopped.
+ * while its session was open, a bar for each item it held, and a mark for
+ * each other act it made on an item (a note, a link, a move, a tick, a
+ * file), so work reads apart from a session that only sat open. Every run
+ * of the day has its lane (VAN-3167): the sessions people opened, then the
+ * runs no person started, the jobs, in a group of their own. Each lane
+ * says how the run stands (working, waiting on its person, stopped,
+ * finished) and the acts it takes there: steer and stop while it works,
+ * resume or restart once it stopped.
  */
 import { instantOf, wallOf } from '../day.ts';
 import type { FloorRun } from '../floor/read.ts';
-import type { RunSpan } from '../floor/spans.ts';
+import type { RunMark, RunSpan } from '../floor/spans.ts';
 import { agentName, runHref, runStatus, shortWhen } from '../floor/words.ts';
 import { tookText } from '../tracking/took.ts';
 import { itemHref } from './item-href.ts';
@@ -35,6 +38,12 @@ export interface DaySpan {
   readonly open: boolean;
 }
 
+/** One or more acts of a run at one place on its lane, in words. */
+export interface DayMark {
+  readonly at: number;
+  readonly words: string;
+}
+
 export interface DayRow {
   /** The run. */
   readonly id: string;
@@ -57,6 +66,10 @@ export interface DayRow {
   /** Its session opened before that day: the day it did. */
   readonly before?: string;
   readonly spans: readonly DaySpan[];
+  /** Its acts on items that are not holds, each at its share of the day; acts close together are one mark. */
+  readonly marks: readonly DayMark[];
+  /** No person started it: the kind of run it is. */
+  readonly job?: 'routine' | 'delegation';
   /** Steer and Stop are offered while it holds an item. */
   readonly claimed: boolean;
   readonly resume: boolean;
@@ -72,21 +85,19 @@ export interface DayLine {
   readonly work: { readonly from: number; readonly to: number };
   /** Now, as a share of the day; none on a day that is over. */
   readonly now: number | null;
+  /** The sessions people opened. */
   readonly rows: readonly DayRow[];
+  /** The runs no person started, apart from the sessions. */
+  readonly jobs: readonly DayRow[];
 }
 
 const HOUR = 3_600_000;
 /** The working hours the day opens on: 8 AM to 5 PM. */
 export const WORK_HOURS = { from: 8, to: 17 } as const;
-/** The most lanes the day draws; the rest are on the agents' pages. */
-export const DAY_ROWS = 60;
-
-/** The longest a finished run that held no item may last and still be only a touch: a session that wrote a note or a link and closed. */
-export const TOUCH = 5 * 60_000;
-
-/** A run that did no work to draw: it finished, never held an item, and lasted less than a touch. It counts in the day, and takes no lane. */
-export const onlyTouched = (r: FloorRun, spans: readonly RunSpan[]): boolean =>
-  r.state === 'finished' && Date.parse(r.heard) - Date.parse(r.started) < TOUCH && !spans.some((s) => s.run === r.id);
+/** Acts of one run closer together than this draw as one mark. */
+const MARK_GAP = 2 * 60_000;
+/** The most acts one mark names; the rest are a count. */
+const MARK_NAMED = 3;
 const ORDER: Record<LaneState, number> = { waits: 0, working: 1, idle: 2, stopped: 3, finished: 4 };
 const hourWords = (h: number): string => `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`;
 
@@ -132,23 +143,39 @@ function joined(spans: readonly DaySpan[]): DaySpan[] {
   return out;
 }
 
-/** One day's runs on the whole day; the runs that need their person first, then those at work, idle, stopped, and finished, each by when it started. */
-export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], programOf: (workspace: string) => string | null, reader: string, day: Date, now: number): DayLine {
+/** A run's acts as marks, oldest first: acts inside one gap are one mark that names the first few. */
+function marked(own: readonly RunMark[], share: (at: number) => number): DayMark[] {
+  const out: { at: number; last: number; said: string[]; n: number }[] = [];
+  for (const m of own) {
+    const t = Date.parse(m.at);
+    const said = `${m.key}: ${m.what.length > 90 ? `${m.what.slice(0, 89)}…` : m.what}`;
+    const last = out[out.length - 1];
+    if (last && t - last.last < MARK_GAP) {
+      last.last = t;
+      last.n++;
+      if (last.said.length < MARK_NAMED) last.said.push(said);
+    } else out.push({ at: t, last: t, said: [said], n: 1 });
+  }
+  return out.map((o) => ({ at: share(o.at), words: `${shortWhen(new Date(o.at).toISOString())}, ${o.said.join('; ')}${o.n > o.said.length ? `, and ${o.n - o.said.length} more` : ''}` }));
+}
+
+/** One day's runs on the whole day; the runs that need their person first, then those at work, idle, stopped, and finished, each by when it started. Every run of the day has a lane; the jobs have theirs apart. */
+export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], marks: readonly RunMark[], programOf: (workspace: string) => string | null, reader: string, day: Date, now: number): DayLine {
   const wall0 = wallOf(day).getTime();
   const t0 = day.getTime();
   const t1 = dayEnd(day).getTime();
   const share = (at: number): number => Math.round(Math.min(1, Math.max(0, (at - t0) / (t1 - t0))) * 10_000) / 10_000;
   const hours = Array.from({ length: 25 }, (_, h) => ({ at: share(instantOf(wall0 + h * HOUR).getTime()), label: hourWords(h), work: h >= WORK_HOURS.from && h <= WORK_HOURS.to }));
-  const rows = runs
-    .filter((r) => ranOn(r, day, new Date(t1)) && !onlyTouched(r, spans))
+  const lanes = runs
+    .filter((r) => ranOn(r, day, new Date(t1)))
     .map((r) => ({ r, state: laneState(r) }))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.r.started.localeCompare(b.r.started))
-    .slice(0, DAY_ROWS)
     .map(({ r, state }): DayRow => {
       const live = r.state === 'working';
       const end = live ? Math.min(now, t1) : Date.parse(r.heard);
       const own = spans.filter((s) => s.run === r.id);
-      const title = r.item?.title ?? r.name;
+      // A session's line is the item it is about; a job's is the job, whatever it touched.
+      const title = r.job ? r.name : (r.item?.title ?? r.name);
       const status = statusOf(r, state, reader, now);
       const started = Date.parse(r.started);
       return {
@@ -166,11 +193,13 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], pr
         ...(started < t0 ? { before: shortWhen(r.started).replace(/, \d.*$/, '') } : {}),
         // An item it holds runs to now while it works; one a run left without a release ends when it was last heard.
         spans: joined(own.map((s) => ({ key: s.key, from: Date.parse(s.from), to: s.to ? Date.parse(s.to) : end, open: !s.to && live }))).map((s) => ({ ...s, from: share(s.from), to: share(s.to) })),
+        marks: marked(marks.filter((m) => m.run === r.id), share),
+        ...(r.job ? { job: r.job } : {}),
         claimed: r.claimed,
         resume: !!r.stop?.resumable,
         restart: state === 'stopped' ? restartOf(r) : null,
         words: `${agentName(r.agent)} on ${r.item?.key ?? title}, ${shortWhen(r.started)} to ${live ? 'now' : shortWhen(r.heard)}, ${status}`,
       };
     });
-  return { hours, work: { from: hours[WORK_HOURS.from]!.at, to: hours[WORK_HOURS.to]!.at }, now: now >= t0 && now < t1 ? share(now) : null, rows };
+  return { hours, work: { from: hours[WORK_HOURS.from]!.at, to: hours[WORK_HOURS.to]!.at }, now: now >= t0 && now < t1 ? share(now) : null, rows: lanes.filter((l) => !l.job), jobs: lanes.filter((l) => l.job) };
 }

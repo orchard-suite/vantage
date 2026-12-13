@@ -4309,7 +4309,7 @@ runs.
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
   and a person sees them on Agents (`/floor`): today as one timeline, a
   lane per run with a bar for each item it held and its state (working,
-  waits, idle when open with no item, stopped, done; a run that only wrote a note or a link, under five minutes, holding no item, gets none), with Steer, Stop, Resume, and Restart on the
+  waits, idle when open with no item, stopped, done), a mark for each note, link, or move it made, a lane by its first prompt for a session of theirs that touched no item, and the jobs no person started apart, with Steer, Stop, Resume, and Restart on the
   lane; any day that is over at `/floor?day=2026-11-29`; runs that stopped on an earlier day in a side panel; each run's
   page at `/runs/<run>` and each agent's at `/agents/<agent>`.
 

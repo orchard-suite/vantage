@@ -113,3 +113,6 @@ export function isAgent(p: Pick<Principal, 'agent' | 'surface'>): boolean {
 export function realUserId(p: Pick<Principal, 'userId' | 'viewAs'>): string {
   return p.viewAs?.by ?? p.userId;
 }
+
+/** A background run's kind as its row keeps it, the words its caller sent: `routine:<install>`, `delegation:<number>`; null for a session a person opened. */
+export const backgroundOf = (p: Pick<Principal, 'background'>): string | null => (p.background ? `${p.background.kind}:${p.background.ref}` : null);

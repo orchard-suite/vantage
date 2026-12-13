@@ -12,7 +12,7 @@
 import { itemHref } from './item-href.ts';
 import type { AgentCard } from '../floor/agents.ts';
 import type { FloorRun } from '../floor/read.ts';
-import type { RunSpan } from '../floor/spans.ts';
+import type { RunMark, RunSpan } from '../floor/spans.ts';
 import { agentName, runHref, shortWhen } from '../floor/words.ts';
 import type { TodayRun } from './today-model.ts';
 import { dayText } from '../day.ts';
@@ -38,6 +38,10 @@ export interface FloorInput {
   readonly runs: readonly FloorRun[];
   /** When each run held its items. */
   readonly spans: readonly RunSpan[];
+  /** Each run's other acts on items that day. */
+  readonly marks: readonly RunMark[];
+  /** The day's read stopped at its most: the day has more runs than these. */
+  readonly cut?: boolean;
   /** The program a space sits under, by the space's slug. */
   readonly programOf: (workspace: string) => string | null;
   /** The reader's job runs, newest first. */
@@ -121,6 +125,8 @@ export interface FloorView {
   readonly delivered: readonly DeliveredRow[];
   /** Some filter narrows the page, so an empty one says "here". */
   readonly filtered: boolean;
+  /** The day has more runs than its lanes: how many the page draws. */
+  readonly cut?: number;
 }
 
 /** The most earlier stopped runs and delivered lines the side panel lists. */
@@ -137,14 +143,21 @@ export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'gro
 /** Whom a waiting run waits on: its question's owner, else the person it acts for. */
 const waitsOn = (r: FloorRun): string | null => (r.asks ? r.asks.owner : r.person.id);
 
-/** The page's sentence: how many runs work now, wait on the reader or on someone else, sit open with no item, and stopped, and how many ran today, each in its state's color. A day that is over says how many ran on it and how many of those stopped. */
+/**
+ * The page's sentence: how many sessions work now, wait on the reader or on someone else, sit open with no item, and stopped, and how many ran today, each in its state's color; then how many jobs ran, counted apart. Each count is the lanes the day draws.
+ * A day that is over says how many ran on it and how many of those stopped.
+ */
 export function floorHead(runs: readonly FloorRun[], day: Date, reader: string, past?: string): HeadPart[] {
-  const on = runs.filter((r) => ranOn(r, day, dayEnd(day)));
+  const all = runs.filter((r) => ranOn(r, day, dayEnd(day)));
+  const on = all.filter((r) => !r.job);
+  const jobs = all.length - on.length;
+  const apart: HeadPart[] = jobs ? [{ text: ` ${jobs} ${jobs === 1 ? 'job' : 'jobs'} ran.` }] : [];
   const of = (s: LaneState): FloorRun[] => on.filter((r) => laneState(r) === s);
   if (past) {
     const stopped = on.filter((r) => r.stop && Date.parse(r.stop.at) < dayEnd(day).getTime()).length;
-    if (!on.length) return [{ text: `No agent ran ${past}.` }];
-    return [{ text: `${on.length} ran ${past}` }, ...(stopped ? [{ text: ', ' }, { text: `${stopped} stopped`, tone: 'stopped' as const }] : []), { text: '.' }];
+    if (!all.length) return [{ text: `No agent ran ${past}.` }];
+    if (!on.length) return [{ text: `No session ran ${past}.` }, ...apart];
+    return [{ text: `${on.length} ran ${past}` }, ...(stopped ? [{ text: ', ' }, { text: `${stopped} stopped`, tone: 'stopped' as const }] : []), { text: '.' }, ...apart];
   }
   const you = of('waits').filter((r) => waitsOn(r) === reader).length;
   const others = of('waits').length - you;
@@ -155,10 +168,10 @@ export function floorHead(runs: readonly FloorRun[], day: Date, reader: string, 
     ...(of('idle').length ? [{ text: `${of('idle').length} idle`, tone: 'idle' as const }] : []),
     ...(of('stopped').length ? [{ text: `${of('stopped').length} stopped`, tone: 'stopped' as const }] : []),
   ];
-  if (!counts.length) return [{ text: on.length ? `No agent is at work. ${on.length} ran today.` : 'No agent ran today.' }];
+  if (!counts.length) return [{ text: on.length ? `No agent is at work. ${on.length} ran today.` : all.length ? 'No session ran today.' : 'No agent ran today.' }, ...apart];
   const parts: HeadPart[] = [];
   counts.forEach((c, i) => parts.push(...(i ? [{ text: ', ' }] : []), c));
-  parts.push({ text: `, and ${on.length} ran today.` });
+  parts.push({ text: `, and ${on.length} ran today.` }, ...apart);
   return parts;
 }
 
@@ -224,12 +237,13 @@ export function floorView(v: FloorInput): FloorView {
     ],
     group: v.group,
     ...(v.space ? { narrowed: { name: v.spaceName ?? v.space, every: floorHref(v, { space: '' }) } } : {}),
-    day: dayLine(v.runs, v.spans, v.programOf, v.reader, v.day, v.now),
+    day: dayLine(v.runs, v.spans, v.marks, v.programOf, v.reader, v.day, v.now),
     pager: dayPager(v),
     earlier: earlier.slice(0, STOPPED_SHOWN).map(stoppedRow),
     earlierMore: Math.max(0, earlier.length - STOPPED_SHOWN),
     delivered: deliveredRows(v.jobs),
     filtered: !!(v.owner || v.scope || v.space),
+    ...(v.cut ? { cut: v.runs.filter((r) => ranOn(r, v.day, dayEnd(v.day))).length } : {}),
   };
 }
 

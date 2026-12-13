@@ -3847,9 +3847,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   them. Each run of today is a lane: a thin line
   while its session was open, and a bar for each item it held, from its
   claim to its release, so work reads apart from a session that only sat
-  open. A run that finished in under five minutes and never held an item
-  (VANW-1375) only touched one, writing a note or a link, and has no lane;
-  the day still counts it. A lane says how the run stands: working (it holds an item), waits
+  open. Every session has a lane (VAN-3167, VANW-1387). An act that is
+  no hold (a note, a link, a move, a tick, a question) is a mark on the
+  lane at its time; acts within two minutes are one mark, which names the
+  first three. A session that touched no item has a lane too, by the
+  first line its person asked of it, and only its own person sees it; a
+  read narrowed to a program, a space, or an item lists only what worked
+  on its items. A run no person started (a routine's or a delegation's,
+  as its run kind says) is a job: the jobs sit apart, under the sessions,
+  folded into one line of when each ran that opens to a lane each, and
+  the line above counts them apart. A lane says how the run stands: working (it holds an item), waits
   (its turn is its person's, or it asked a question), idle (its session is
   open but holds no item, so it never counts as working), stopped before
   it finished (flagged), or done, the ones that need someone first. Its acts sit at the end of

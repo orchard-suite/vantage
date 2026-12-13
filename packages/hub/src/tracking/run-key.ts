@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { RUN_HEADER, RUN_KEY_BEARER, RUN_KEY_HEADER } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
-import type { Principal } from '../auth/principal.ts';
+import { backgroundOf, type Principal } from '../auth/principal.ts';
 import { agentById, agentLabel } from '../auth/agents.ts';
 import { personPrincipal } from '../models/desk.ts';
 
@@ -45,10 +45,10 @@ const hashOf = (key: string): string => createHash('sha256').update(key).digest(
 export async function registerRunKey(ctx: AppContext, p: Principal, key: string): Promise<void> {
   if (!p.agent || !p.run) return;
   const kept = await ctx.db.query<{ id: string }>(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash) values ($1, $2, $3, $4, now(), now(), 0, $5)
-       on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id)
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background) values ($1, $2, $3, $4, now(), now(), 0, $5, $6)
+       on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background)
        where runs.user_id is not distinct from excluded.user_id and runs.key_hash is distinct from excluded.key_hash returning id`,
-    [p.orgId, p.run, p.userId, p.agent.id, hashOf(key)],
+    [p.orgId, p.run, p.userId, p.agent.id, hashOf(key), backgroundOf(p)],
   );
   if (kept.length) ctx.log.info('run.key', { run: p.run, agentId: p.agent.id });
 }

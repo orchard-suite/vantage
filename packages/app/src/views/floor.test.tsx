@@ -14,7 +14,7 @@ withWire();
 
 const hours = Array.from({ length: 25 }, (_, h) => ({ at: h / 24, label: `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`, work: h >= 8 && h <= 17 }));
 const RESTART = { method: 'PUT' as const, url: '/api/v1/items', body: { item: 'SW-3', delegate: true }, title: 'The next agent run takes it up where this one stopped' };
-const lane = { href: '', program: 'Shop', agent: 'beacon · studio-mac', person: 'Ada Example', claimed: false, resume: false, restart: null, words: '' };
+const lane = { href: '', program: 'Shop', agent: 'beacon · studio-mac', person: 'Ada Example', claimed: false, resume: false, restart: null, words: '', marks: [] };
 
 const FLOOR: ViewOf<'floor'> = {
   kind: 'floor',
@@ -39,6 +39,7 @@ const FLOOR: ViewOf<'floor'> = {
       { ...lane, id: 'run-c', href: '/runs/run-c', key: 'SW-3', title: 'Warm the cache', state: 'stopped', program: null, status: 'stopped 9:20 AM', tag: 'stopped', life: { from: 0.1, to: 0.4 }, before: 'Dec 1', spans: [{ key: 'SW-3', from: 0.2, to: 0.4, open: false }], restart: RESTART },
       { ...lane, id: 'run-b', href: '/runs/run-b', key: 'SW-2', title: 'Read through the cache', state: 'finished', status: 'finished 9:00 AM', tag: 'done', life: { from: 0.32, to: 0.38 }, spans: [] },
     ],
+    jobs: [],
   },
   pager: { day: '2026-12-12', today: '2026-12-12', label: 'Today', prev: { href: '/floor?day=2026-12-10', label: 'Thu, Dec 10' }, base: '/floor', active: ['2026-11-30', '2026-12-10', '2026-12-12'] },
   earlier: [{ id: 'run-d', agent: 'beacon · studio-mac', key: 'SW-4', itemHref: '/w/shop/work/SW-4', title: 'Trim the cache', heard: 'Dec 1, 9:00 AM', last: 'added a note: the cache warms on deploy', restart: RESTART, notes: '/runs/run-d' }],
@@ -136,6 +137,26 @@ describe('Agents', () => {
     expect([...c.querySelectorAll('.fl-st-a .btn')].map((b) => b.textContent)).toEqual(['Restart', 'Read its notes']);
     fireEvent.click(c.querySelector('.fl-past [aria-label=Close]')!);
     expect(c.querySelector('.fl-past')).toBeNull();
+  });
+
+  test('an act is a mark on its lane, a session with no item has a lane by its title, and jobs fold into one line apart', () => {
+    const asked = { ...lane, id: 'sess-1', href: '/runs/sess-1', title: 'Why is the checkout test flaky?', state: 'idle' as const, status: 'idle 20 m', tag: 'idle', life: { from: 0.4, to: 0.5 }, spans: [], marks: [{ at: 0.45, words: '10:48 AM · SW-2: added a note' }] };
+    const job = (id: string, from: number) => ({ ...lane, id, href: `/runs/${id}`, title: 'close-shipped', state: 'finished' as const, status: 'finished 6:00 AM', tag: 'done', life: { from, to: from + 0.01 }, spans: [], job: 'routine' as const, words: `close-shipped, ${id}` });
+    const c = drawIn(<FloorView view={{ ...FLOOR, day: { ...FLOOR.day, rows: [...FLOOR.day.rows, asked], jobs: [job('job-1', 0.25), job('job-2', 0.6)] } }} />).container;
+    const mark = c.querySelector('[data-run=sess-1] .dy-tr .dy-mark') as HTMLElement;
+    expect([mark.title, mark.style.left]).toEqual(['10:48 AM · SW-2: added a note', '45.000%']);
+    expect(c.querySelector('[data-run=sess-1] .dy-t')?.textContent).toBe('Why is the checkout test flaky?');
+    expect(c.querySelector('[data-run=sess-1] .dy-bar')).toBeNull();
+    // Folded, the jobs are one line of when each ran; opened, each has a lane that leads to its run.
+    const jobs = c.querySelector('section.dy-jobs') as HTMLElement;
+    expect([jobs.querySelector('.dy-fold')?.getAttribute('aria-expanded'), jobs.querySelector('.dy-gn')?.textContent, jobs.querySelector('[data-jobs]')?.getAttribute('data-jobs')]).toEqual(['false', '2', '2']);
+    expect([...jobs.querySelectorAll('.dy-tr .dy-bar')].map((a) => a.getAttribute('title'))).toEqual(['close-shipped, job-1', 'close-shipped, job-2']);
+    expect(jobs.querySelector('[data-run]')).toBeNull();
+    fireEvent.click(jobs.querySelector('.dy-fold')!);
+    expect([...jobs.querySelectorAll('[data-run]')].map((r) => r.getAttribute('data-run'))).toEqual(['job-1', 'job-2']);
+    expect(jobs.querySelector('[data-run=job-1] a[href="/runs/job-1"]')).not.toBeNull();
+    // A job is never one of the sessions above.
+    expect([...c.querySelectorAll('.dy-row[data-run]')].filter((r) => !jobs.contains(r)).map((r) => r.getAttribute('data-run'))).toEqual(['run-a', 'run-c', 'run-b', 'sess-1']);
   });
 
   test('says when no agent ran here today', () => {

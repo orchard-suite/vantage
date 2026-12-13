@@ -31,6 +31,7 @@ import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
 import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.ts';
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
 import { seedGoalLines } from './preview-seed-goals.ts';
+import { seedSessions } from './preview-seed-sessions.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -193,7 +194,7 @@ async function seed(t: TestApp): Promise<void> {
   const vantageId = (await t.ctx.db.query<{ id: string }>("select id from agents where name = 'beacon'"))[0]!.id;
   await call(t, ada.headers, 'POST', '/delegations', { agent: vantageId, scope: 'beacon', policy: ['file', 'link', 'order', 'status'], never: ['close'], ends: `${new Date().getUTCFullYear() + 1}-01-15` });
   // The runs that still work beat while the preview runs, as a bridge would.
-  setInterval(() => void Promise.all(['run-live', 'run-paused'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
+  setInterval(() => void Promise.all(['run-live', 'run-paused', 'sess-ask'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
   // One of Ada's agents stopped before it finished: the Desk's Check and its Floor show it held for a resume.
   await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/hold`, { claim: 60 });
   await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/move`, { to: 'doing' });
@@ -321,6 +322,7 @@ async function seed(t: TestApp): Promise<void> {
   await t.ctx.db.query("update item_rows set state_since = now() - make_interval(days => (abs(hashtext(id)) % 21)) where class in ('in-progress', 'not-started')");
   // Runs started through the morning, so the day's timeline on Agents spreads them out.
   await t.ctx.db.query('update runs set started_at = least(started_at, now() - make_interval(mins => 20 + (abs(hashtext(id)) % 300)))');
+  await seedSessions(t, (h, m, path, b) => call(t, h, m, path, b), { beacon: vantage, closer: await agentFor(t, ada.id, 'close-shipped', 'runtime') }, keys, 'ins_close');
   await createWorker(t.ctx).drain();
   // After the worker gave Ada's space its task list: her review round asks her, with a pack drafted from the record.
   await seedPack(t, ada.principal, goalKeys);

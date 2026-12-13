@@ -15,7 +15,7 @@ import { applyMarks, requireMarks } from './shaken.ts';
 import { bodyOf } from './read.ts';
 import { orphanHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
-import { isAgent, runOf, type Principal } from '../auth/principal.ts';
+import { backgroundOf, isAgent, runOf, type Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
@@ -74,7 +74,7 @@ export function actorOf(p: Principal): Actor {
   const run = agent ? (p.run ?? p.session ?? (p.agent ? runOf(p) : null)) : null;
   const key = !agent && (p.via === 'token' || (p.via === 'issuer' && !p.client));
   const kind: ActorKind = p.importing ? 'import' : agent ? 'agent' : key ? 'token' : 'person';
-  return { userId: p.userId, kind, agentId: p.agent?.id ?? null, ...(run ? { run } : {}), ...(p.token ? { tokenId: p.token.id } : {}), surface: p.client ? `${p.surface}:${p.client}` : p.surface };
+  return { userId: p.userId, kind, agentId: p.agent?.id ?? null, ...(run ? { run } : {}), ...(run && p.background ? { background: backgroundOf(p) } : {}), ...(p.token ? { tokenId: p.token.id } : {}), surface: p.client ? `${p.surface}:${p.client}` : p.surface };
 }
 
 /** Whether this call comes from the run that holds the claim: the same person, and the same run (VAN-2009). */

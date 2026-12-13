@@ -45,6 +45,8 @@ export interface Actor {
   readonly agentId: string | null;
   /** The run an agent's act belongs to (VAN-3074): one working session of one agent. Absent for a person's own act, an app's, and the hub's. */
   readonly run?: string | null;
+  /** A run no person started, as its caller named its kind (`routine:<install>`, `delegation:<number>`, VAN-2018); absent for a session a person opened. */
+  readonly background?: string | null;
   /** The key the change came through; absent for a sign-in with no key of the hub's. */
   readonly tokenId?: string | null;
   /** Where the change came from: a surface, with the client a person acted through when it was another app's, or a module's own app. */
@@ -371,10 +373,11 @@ export async function makeMonths(db: Db, times: readonly string[]): Promise<numb
  */
 async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date, position: string | number): Promise<void> {
   await tx.query(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, position) values ($1, $2, $3, $4, $5, $5, 1, $6)
-       on conflict (org_id, id) do update set last_at = greatest(runs.last_at, excluded.last_at), events = runs.events + 1, agent_id = coalesce(runs.agent_id, excluded.agent_id), position = greatest(runs.position, excluded.position)
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, position, background) values ($1, $2, $3, $4, $5, $5, 1, $6, $7)
+       on conflict (org_id, id) do update set last_at = greatest(runs.last_at, excluded.last_at), events = runs.events + 1, agent_id = coalesce(runs.agent_id, excluded.agent_id), position = greatest(runs.position, excluded.position),
+         background = coalesce(runs.background, excluded.background)
        where runs.user_id is not distinct from excluded.user_id`,
-    [orgId, actor.run, actor.userId, actor.agentId, at, position],
+    [orgId, actor.run, actor.userId, actor.agentId, at, position, actor.background ?? null],
   );
 }
 
