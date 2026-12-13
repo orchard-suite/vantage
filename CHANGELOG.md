@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.31.0](https://github.com/orchard-suite/vantage/compare/v6.30.1...v6.31.0) (2026-12-13)
+
+### Features
+
+* **vantage:** the desk is two lists from the fold ([05e0b73](https://github.com/orchard-suite/vantage/commit/05e0b731d69f3f5c0b07c4733982c473404a8da8))
+
 ## [6.30.1](https://github.com/orchard-suite/vantage/compare/v6.30.0...v6.30.1) (2026-12-13)
 
 ### Bug Fixes
