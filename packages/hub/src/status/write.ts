@@ -148,7 +148,7 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
     const want = read.facts.map(factLine);
     if (lines.length !== want.length || lines.some((l, i) => l !== want[i])) {
       const bad = lines.find((l, i) => l !== want[i]) ?? want.find((l) => !lines.includes(l));
-      throw badRequest(`the facts are the hub's, filled from proof, and the words may not change them; ${bad ? `this line differs from what the hub filled: ${clip(bad, 160)}` : 'send them back as you read them'}. Read ${STATUS}/${scope.id} again and change only ## Words`);
+      throw badRequest(`the facts are the hub's, filled from proof, and the words may not change them; ${bad ? `this line differs from what the hub filled: ${clip(bad, 160)}` : 'send them back as you read them'}. Send only ## Words and its words, with no ## Facts, and the hub keeps its own`);
     }
   }
   const publish = head['state'] === 'published';

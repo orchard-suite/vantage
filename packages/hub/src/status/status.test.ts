@@ -80,6 +80,13 @@ describe('status editions', () => {
     expect(draft.text).toContain('state: draft');
     expect(draft.text).toContain('written_by: vantage on laptop-1 for ada@example.com');
     expect(draft.text).toContain('The pay page shipped [shipped:ADA-1]');
+    // A write of the words alone keeps the hub's facts: a large edition is never sent back whole.
+    const short = (await write(t.ctx, bot, [{ address: 'status/payments', text: '## Words\n\nThe pay page shipped [shipped:ADA-1].\n' }], undefined, OPTS))[0]!;
+    expect(short.status).toBe('saved');
+    const after = (await read(t.ctx, a, ['status/payments'])).text;
+    expect(after).toContain('The pay page shipped [shipped:ADA-1].');
+    expect(after).not.toContain('receipts wait on a question');
+    expect(after).toContain('[risk:ADA-3]');
     // An agent never publishes.
     expect((await patch(t.ctx, bot, [{ address: 'status/payments', old: 'state: draft', new: 'state: published' }], OPTS))[0]!.message).toContain('publishing status/payments stays with its owner');
   });

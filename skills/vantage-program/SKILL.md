@@ -146,7 +146,7 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
   linked `became`). Accepting a risk is the owner's move.
 - **Draft the status edition** (act `status`; `guide#status-editions`).
   Read `status/<scope>`, write only the words, citing facts by id, and
-  send the facts back as you read them. Say only what the facts show:
+  send only `## Words` and its words, with no `## Facts`. Say only what the facts show:
   what they leave out stays out, even when you know it from elsewhere. Then tell the owner it waits for
   them to publish.
 - **Feed the queue** (act `delegate`). Hand ready items to agents: open,
