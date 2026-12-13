@@ -68,7 +68,7 @@ export function Binding({ word }: { readonly word: string }) {
 export const ApproverMark = ({ a }: { readonly a: Approver }) => (
   <span className="rc-who" title={a.title}>
     {a.faces.map((f) => (
-      <PersonFace key={f} who={f} size="sm" />
+      <PersonFace key={typeof f === 'string' ? f : f.name} who={f} size="sm" />
     ))}
     <span>{a.text}</span>
   </span>

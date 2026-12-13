@@ -4,6 +4,7 @@
  * agent's page: what it holds, its runs newest first (each folded to one
  * line), its spend this week, and the standing delegations people gave it.
  */
+import { userWho, type Who } from '../auth/address.ts';
 import type { AgentCard, AgentDelegation, AgentWhole } from '../floor/agents.ts';
 import type { FloorRun } from '../floor/read.ts';
 import { ACT_WORDS, actStands, type PolicyAct } from '../tracking/standing.ts';
@@ -34,7 +35,7 @@ export interface AgentRow {
   readonly id: string;
   readonly name: string;
   readonly client: string;
-  readonly person: string;
+  readonly person: Who;
   readonly host: string;
   readonly status: AgentStatus;
   readonly statusText: string;
@@ -73,7 +74,7 @@ export function agentsView(v: AgentsInput): AgentsView {
     sentence: agentsSentence(v.cards),
     owners: [{ label: 'Anyone', href: agentsHref(v, { owner: '' }), pressed: !v.owner }, ...v.owners.map((o) => ({ label: o.label, href: agentsHref(v, { owner: o.value }), pressed: v.owner === o.value }))],
     statuses: (['', 'working', 'stopped', 'idle'] as const).map((s) => ({ label: s ? s.charAt(0).toUpperCase() + s.slice(1) : 'All', href: agentsHref(v, { status: s }), pressed: v.status === s })),
-    rows: shown.map((a) => ({ id: a.id, name: agentName(a), client: a.client, person: a.person.name, host: a.host ?? 'Vantage', status: statusOf(a), statusText: statusText(a), holds: [...a.holds, ...a.handed.map((h) => h.key)].slice(0, 4), month: a.month ? money(a.month.amount, a.month.currency) : null })),
+    rows: shown.map((a) => ({ id: a.id, name: agentName(a), client: a.client, person: userWho(a.person.id, a.person.name), host: a.host ?? 'Vantage', status: statusOf(a), statusText: statusText(a), holds: [...a.holds, ...a.handed.map((h) => h.key)].slice(0, 4), month: a.month ? money(a.month.amount, a.month.currency) : null })),
     empty: shown.length ? null : v.cards.length ? 'No agent matches these filters.' : 'No agents yet. Connect one from Account.',
   };
 }
@@ -128,7 +129,7 @@ export interface AgentView {
   readonly active: number;
   /** Its editor for a new delegation, for its person or an admin. */
   readonly give?: string;
-  readonly identity: { readonly client: string; readonly person: string; readonly host: string; readonly since: string; readonly lastCalled: string };
+  readonly identity: { readonly client: string; readonly person: Who; readonly host: string; readonly since: string; readonly lastCalled: string };
 }
 
 /** Spend by day this week, as bars with their amounts. */
@@ -161,6 +162,6 @@ export function agentView(w: AgentWhole, reader: string, own: boolean): AgentVie
     delegations: w.delegations.map((d) => delegationCard(d, a.id, own)),
     active: w.delegations.filter((d) => d.state === 'in force').length,
     ...(own ? { give: `/agents/${encodeURIComponent(a.id)}/delegations/new` } : {}),
-    identity: { client: a.client, person: a.person.name, host: a.host ?? 'Vantage', since: whenText(a.since), lastCalled: a.lastCalled ? whenText(a.lastCalled) : 'never' },
+    identity: { client: a.client, person: userWho(a.person.id, a.person.name), host: a.host ?? 'Vantage', since: whenText(a.since), lastCalled: a.lastCalled ? whenText(a.lastCalled) : 'never' },
   };
 }

@@ -6,6 +6,7 @@ import type { RecordRow, RecordsList } from '../../../hub/src/web/records-page.t
 import { drawIn } from '../testing/frame.tsx';
 import { settle, wire, withWire } from '../testing/wire.ts';
 import { RecordsView } from './records.tsx';
+import { normalAddress } from '../../../hub/src/auth/address.ts';
 
 withDom();
 withWire();
@@ -39,7 +40,7 @@ const LIST: RecordsList = {
   ],
   categories: [],
   find: { action: '/w/harbor/records', keep: [['status', 'accepted']], q: '' },
-  waiting: [row('HBR-3001', 'Queues stay in the region', { status: 'proposed', statusLabel: 'Proposed', rule: true, who: { title: 'Waits on Avery Example', faces: ['user@example.com'], text: 'Avery' } })],
+  waiting: [row('HBR-3001', 'Queues stay in the region', { status: 'proposed', statusLabel: 'Proposed', rule: true, who: { title: 'Waits on Avery Example', faces: [normalAddress('user@example.com')!], text: 'Avery' } })],
   groups: [{ digit: 2, name: 'Data', rows: Array.from({ length: 8 }, (_, i) => row(`HBR-20${i}1`, i === 7 ? 'Read replicas stay private' : `Data rule ${i}`)) }],
 };
 

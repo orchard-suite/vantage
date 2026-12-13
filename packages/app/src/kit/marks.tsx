@@ -7,7 +7,8 @@
 import type { ReactNode } from 'react';
 import { familyFor } from '../../../render/src/kit.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
-import { initials, nameOf, nameShow, photoOf } from '../lib/people.ts';
+import type { Who } from '../../../hub/src/auth/address.ts';
+import { initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
 
 export type RingClass = Row['class'] | 'proposed';
@@ -41,14 +42,14 @@ export type FaceSize = 'sm' | 'md' | 'lg';
 const sized = (size: FaceSize): string => (size === 'md' ? '' : ` ${size}`);
 
 /** What fills a person's face: the photo they keep, else their initials. */
-function FaceFill({ who, name }: { readonly who: string; readonly name: string }) {
+function FaceFill({ who, name }: { readonly who: Who; readonly name: string }) {
   const photo = photoOf(who);
   return photo ? <img src={photo} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{initials(name)}</span>;
 }
 
 /** A person's round face: their photo, else their initials on their family's tint; their name on hover. */
-export function PersonFace({ who, size = 'md' }: { readonly who: string; readonly size?: FaceSize }) {
-  const name = nameOf(who);
+export function PersonFace({ who, size = 'md' }: { readonly who: Who; readonly size?: FaceSize }) {
+  const name = whoName(who);
   return (
     <span className={`avatar face fam-${familyFor(name)}${sized(size)}`} title={name} role="img" aria-label={name}>
       <FaceFill who={who} name={name} />
@@ -57,8 +58,8 @@ export function PersonFace({ who, size = 'md' }: { readonly who: string; readonl
 }
 
 /** A person's face alone, in a row, their name on hover. */
-export function Face({ who }: { readonly who: string }) {
-  const name = nameOf(who);
+export function Face({ who }: { readonly who: Who }) {
+  const name = whoName(who);
   return (
     <span className={`avatar fam-${familyFor(name)}`} title={name} role="img" aria-label={name}>
       <FaceFill who={who} name={name} />
@@ -104,8 +105,8 @@ export function Nobody({ size = 'sm' }: { readonly size?: FaceSize }) {
 }
 
 /** A person with their face and name, as the reader asked people to read: full name, first name, or the face alone. */
-export function PersonLine({ who, size = 'sm', me }: { readonly who: string; readonly size?: FaceSize; /** The reader's address: the reader reads You. */ readonly me?: string | undefined }) {
-  const name = me && who === me ? 'You' : nameOf(who);
+export function PersonLine({ who, size = 'sm', me }: { readonly who: Who; readonly size?: FaceSize; /** The reader's address: the reader reads You. */ readonly me?: string | undefined }) {
+  const name = me && who === me ? 'You' : whoName(who);
   const show = nameShow();
   return (
     <span className="who-line">
@@ -116,10 +117,10 @@ export function PersonLine({ who, size = 'sm', me }: { readonly who: string; rea
 }
 
 /** A person in a rail: their face and the name they go by, the address on hover. */
-export function PersonRail({ who }: { readonly who: string }) {
-  const name = nameOf(who);
+export function PersonRail({ who }: { readonly who: Who }) {
+  const name = whoName(who);
   return (
-    <span className="rl-who" title={who}>
+    <span className="rl-who" title={typeof who === 'string' ? who : name}>
       <span className={`avatar fam-${familyFor(name)}`} aria-hidden="true">
         <FaceFill who={who} name={name} />
       </span>
@@ -143,7 +144,7 @@ export type Tile =
   | { readonly form: 'space'; readonly name: string; readonly slug: string; readonly letter?: string }
   | { readonly form: 'item'; readonly ring: RingClass }
   | { readonly form: 'record'; readonly seal: SealStatus }
-  | { readonly form: 'person'; readonly who: string }
+  | { readonly form: 'person'; readonly who: Who }
   | { readonly form: 'agent'; readonly label: string; readonly live?: boolean }
   | { readonly form: 'icon'; readonly icon: IconName };
 

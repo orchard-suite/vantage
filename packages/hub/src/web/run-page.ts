@@ -4,6 +4,7 @@
  * the run's Floor card for the acts that are open on it. It reads the same
  * answer `runs/<run>` gives an agent (tracking/runs.ts).
  */
+import { toWho, type Who } from '../auth/address.ts';
 import type { RunWhole } from '../tracking/runs.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { Links } from '../text/links.ts';
@@ -63,7 +64,7 @@ export interface RunView {
   readonly filed: readonly RunKey[];
   readonly summaries: readonly { readonly key: RunKey; readonly text: string }[];
   readonly proofs: readonly { readonly key: RunKey; readonly proof: string }[];
-  readonly facts: { readonly id: string; readonly person: string; readonly client: string | null; readonly window: string; readonly where: string | null };
+  readonly facts: { readonly id: string; readonly person: Who | null; readonly client: string | null; readonly window: string; readonly where: string | null };
   readonly before: string | null;
   readonly after: string | null;
   /** Its Floor card, while it has not finished. */
@@ -137,7 +138,7 @@ export function jobOnlyView(j: DeskRun, reader: string): RunView {
     filed: [],
     summaries: [],
     proofs: [],
-    facts: { id: j.run.slice(-12), person: '', client: null, window: `${shortWhen(from)} to ${end ? shortWhen(end) : 'now'}`, where: null },
+    facts: { id: j.run.slice(-12), person: null, client: null, window: `${shortWhen(from)} to ${end ? shortWhen(end) : 'now'}`, where: null },
     before: null,
     after: null,
     floor: null,
@@ -177,7 +178,7 @@ export function runView(v: RunInput): RunView {
     proofs: r.items.flatMap((i) => i.proof.map((proof) => ({ key: key(i.key), proof }))),
     facts: {
       id: r.id.slice(0, 12),
-      person: r.person,
+      person: toWho(r.person),
       client: r.client,
       window: `${shortWhen(r.started)} to ${shortWhen(r.last)}`,
       where: p && (p.repository || p.branch) ? [p.repository, p.branch ? `branch ${p.branch}` : '', p.commit ? `at ${p.commit.slice(0, 9)}` : '', p.uncommitted ? `${p.uncommitted} files not committed` : ''].filter(Boolean).join(', ') : null,

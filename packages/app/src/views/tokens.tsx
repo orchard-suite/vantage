@@ -14,6 +14,7 @@ import { AgentBox } from '../frame/agent-box.tsx';
 import { cols } from '../kit/admin.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useWrite } from '../lib/write.ts';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Tokens = ViewOf<'tokens'>;
 
@@ -88,7 +89,7 @@ function Delegations({ m }: { readonly m: Tokens }) {
                 {d.live ? null : <span className="pill warn">{d.state}</span>}
               </span>
               <span className="tk-when">
-                {d.line} · From {d.from} for <PersonLine who={d.forPerson} />
+                {d.line} · From {d.from} for <PersonLine who={toWho(d.forPerson)} />
               </span>
               {d.live ? (
                 <span className="dg-row-acts">

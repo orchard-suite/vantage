@@ -24,6 +24,7 @@ import { Inbox, MineLens, Start, TodayOrder } from './prefs-home.tsx';
 import { wearTheme } from '../frame/rail.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useWrite, type Write } from '../lib/write.ts';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Prefs = ViewOf<'prefs'>;
 
@@ -111,7 +112,7 @@ function Sample({ m }: { readonly m: Prefs }) {
                 <span>{r.agent.label}</span>
               </span>
             ) : r.owner ? (
-              <PersonLine who={r.owner} />
+              <PersonLine who={toWho(r.owner)} />
             ) : null}
           </span>
         </div>
@@ -197,7 +198,7 @@ function Dates({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
         </b>
         <span>by</span>
         <span>
-          <PersonLine who={me.email ?? me.name} />
+          <PersonLine who={me.who} />
         </span>
       </div>
       <Row label="Clock" small="For times of day." mark={<Mark m={m} s={s} name="dates.clock" />}>
@@ -350,7 +351,7 @@ function Away({ m }: { readonly m: Prefs }) {
           {m.deputies.map((d) => (
             <div key={d.deputy} className="st-tr">
               <div className="st-td">
-                <PersonLine who={d.deputy} />
+                <PersonLine who={toWho(d.deputy)} />
               </div>
               <div className="st-td" data-l="Until">
                 Until {d.until}

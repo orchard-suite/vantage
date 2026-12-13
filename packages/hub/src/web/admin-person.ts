@@ -6,6 +6,7 @@
  * disabled). Whoever acts in the People room changes them here through the
  * admin API, as far as the roles table lets them (VAN-2034).
  */
+import { whoOf, type Who } from '../auth/address.ts';
 import type { AdminMembership, AdminPerson, AdminWorkspace } from './admin-data.ts';
 import type { AdminCall } from './admin-flows.ts';
 import { plural } from './library.ts';
@@ -16,8 +17,8 @@ import { changesPerson, grants, ROLE_WORDS, type SystemRole } from '../roles.ts'
 export interface AdminPersonModel {
   readonly id: string;
   readonly name: string;
-  /** Their email, or the name their face is drawn from. */
-  readonly who: string;
+  /** Who their face draws. */
+  readonly who: Who;
   readonly email?: string;
   readonly since: string;
   readonly pills: readonly Pill[];
@@ -72,7 +73,7 @@ export function adminPersonModel(o: { readonly me: string; readonly caller: Syst
   return {
     id: p.id,
     name: p.name,
-    who: p.email ?? p.name,
+    who: whoOf(p.email, p.name),
     ...(p.email ? { email: p.email } : {}),
     since: `First signed in ${dayOf(p.createdAt)}`,
     pills: personPills(p, o.granted),

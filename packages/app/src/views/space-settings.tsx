@@ -16,6 +16,7 @@ import { Time } from '../kit/time.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall, type Again } from '../kit/settings.tsx';
 import { SpaceSproutSec } from './space-sprout.tsx';
 import { ACTIVITY_COLS, AuthoritySec, ConnectorsSec, KindsSec, MembersSec, PublicationsSec } from './space-settings-parts.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Space = ViewOf<'space-settings'>;
 type Place = Space['general']['place'];
@@ -414,7 +415,7 @@ function ActivitySec({ list }: { readonly list: Space['activity'] }) {
               <div className="st-td">
                 <span>
                   <b>
-                    <PersonLine who={a.who} />
+                    <PersonLine who={toWho(a.who)} />
                   </b>{' '}
                   {a.verb}
                   {a.subject ? (

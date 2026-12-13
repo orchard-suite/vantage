@@ -13,6 +13,7 @@ import type { Prose } from '../../../hub/src/web/desk-stage-model.ts';
 import { named } from '../lib/people.ts';
 import { AgentFace, PersonFace, SystemFace } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 const PATHS: Record<Glyph, ReactNode> = {
   approve: (
@@ -94,7 +95,7 @@ export function AskerLine({ a }: { readonly a: Asker }) {
     case 'person':
       return (
         <>
-          <PersonFace who={a.name} size="sm" />
+          <PersonFace who={toWho(a.name)} size="sm" />
           <b>{named(a.name)}</b>
         </>
       );

@@ -11,6 +11,7 @@ import { get } from '../lib/api.ts';
 import { hubFetch } from '../lib/door.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { KeyChip, PersonFace } from '../kit/marks.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 export type Kind = Activity['kind'];
 
@@ -171,7 +172,7 @@ export function People({ a }: { readonly a: Activity }) {
     <div className="dd-ppl">
       <span className="dd-faces">
         {a.who.slice(0, 5).map((w) => (
-          <PersonFace key={w} who={w} />
+          <PersonFace key={w} who={toWho(w)} />
         ))}
       </span>
       <span>

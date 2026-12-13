@@ -13,6 +13,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { CallForm, useCall } from '../kit/settings.tsx';
 import { nameOf } from '../lib/people.ts';
 import { cols, Named, Pills } from '../kit/admin.tsx';
+import { userWho } from '../../../hub/src/auth/address.ts';
 
 type Spend = AdminSpendModel;
 
@@ -108,7 +109,7 @@ function Limits({ m }: { readonly m: Spend }) {
           {L.people.map((p) => (
             <div key={p.id} className="st-tr">
               <div className="st-td">
-                <PersonFace who={p.name} size="lg" />
+                <PersonFace who={userWho(p.id, nameOf(p.name))} size="lg" />
                 <span className="st-who">
                   <b>{nameOf(p.name)}</b>
                   <small className={p.over ? 'st-over' : undefined}>{p.used}</small>
@@ -167,7 +168,7 @@ export function SpendPart({ m }: { readonly m: Spend }) {
         <SpendTable title="By agent" head="Agent" rows={m.byAgent} none={m.none} face={(l) => <AgentFace label={l.name} size="lg" />} />
         <SpendTable title="By space" head="Space" rows={m.bySpace} none={m.none} face={(l) => <SpaceTile slug={l.id} name={l.name} />} />
       </div>
-      <SpendTable title="By person" head="Person" rows={m.byPerson} none={m.none} face={(l) => <PersonFace who={l.name} size="lg" />} named />
+      <SpendTable title="By person" head="Person" rows={m.byPerson} none={m.none} face={(l) => <PersonFace who={userWho(l.id, l.name)} size="lg" />} named />
       <Limits m={m} />
     </section>
   );
@@ -190,7 +191,7 @@ function UseLine({ r }: { readonly r: UseRow }) {
   const { busy, call } = useCall();
   return (
     <div className="mem-row admin-pub">
-      <PersonFace who={r.name} />
+      <PersonFace who={userWho(r.id, nameOf(r.name))} />
       <div className="pub-what">
         <b>
           <Named who={r.name} />

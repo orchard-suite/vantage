@@ -20,6 +20,7 @@ import { recordUrl } from '../decisions/read.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { spaceName } from '../web/library.ts';
 import { familyFor } from '@vantage/render';
+import { whoOf, type Who } from '../auth/address.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
@@ -33,7 +34,7 @@ export type PaletteMark =
   | { readonly seal: string }
   | { readonly icon: 'diagram' | 'page' | 'deck' | 'road' | 'gear' | 'layers' }
   | { readonly space: string; readonly letter: string; readonly fam: string }
-  | { readonly person: string };
+  | { readonly person: Who };
 
 export interface PaletteHit {
   /** The thing's key, shown as a key chip: an item's or a record's. */
@@ -121,7 +122,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     // A person's own page is the admin's; anyone else searches for what names them.
     people: people.map((u) => {
       const name = u.name || u.email || 'Someone';
-      return { title: name, href: can(p, 'people', 'read') ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: u.email ?? name } };
+      return { title: name, href: can(p, 'people', 'read') ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: whoOf(u.email, name) } };
     }),
   };
 }

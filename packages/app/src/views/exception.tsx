@@ -14,6 +14,7 @@ import { LineRow } from '../kit/standard.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { ProseBlock } from './desk-marks.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Exception = ViewOf<'exception'>;
 type Acts = NonNullable<Exception['acts']>;
@@ -85,7 +86,7 @@ function ExceptionActs({ a }: { readonly a: Acts }) {
 
 function Prop({ p }: { readonly p: ExceptionProp }) {
   let value;
-  if ('person' in p) value = p.person ? <PersonLine who={p.person} /> : <Nobody />;
+  if ('person' in p) value = p.person ? <PersonLine who={toWho(p.person)} /> : <Nobody />;
   else if ('key' in p)
     value = (
       <>
@@ -190,7 +191,7 @@ export function ExceptionView({ view: m }: { readonly view: Exception }) {
             <ol className="ex-feed">
               {m.activity.map((a, i) => (
                 <li key={i}>
-                  {a.who === undefined ? null : a.who ? <PersonLine who={a.who} /> : <Nobody />}
+                  {a.who === undefined ? null : a.who ? <PersonLine who={toWho(a.who)} /> : <Nobody />}
                   <span>{a.text}</span>
                 </li>
               ))}

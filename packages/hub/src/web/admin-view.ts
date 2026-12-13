@@ -4,6 +4,7 @@
  * key, a treemap tile, and the ranked lists of workspaces and people.
  * Every number a page shows is worked out here, so the app only draws.
  */
+import { whoOf, type Who } from '../auth/address.ts';
 import { ROLE_WORDS } from '../roles.ts';
 import type { AdminPerson, AdminWorkspace, Disk, DiskPart } from './admin-data.ts';
 import { DISK_PARTS } from './admin-data.ts';
@@ -131,6 +132,8 @@ export interface PersonRow {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  /** Who their face draws. */
+  readonly who: Who;
   readonly pills: readonly Pill[];
   readonly disk: DiskBar;
   readonly bytes: string;
@@ -155,5 +158,5 @@ export function personRows(list: readonly AdminPerson[], granted: boolean): Pers
   const top = Math.max(...list.map((p) => p.bytes), 1);
   return [...list]
     .sort((a, b) => Number(a.disabled) - Number(b.disabled) || b.bytes - a.bytes || a.name.localeCompare(b.name))
-    .map((p) => ({ id: p.id, name: p.name, email: p.email ?? '', pills: personPills(p, granted), disk: diskBar(p.disk, top), bytes: bytes(p.bytes), owns: p.owns, diagrams: p.diagrams, made: p.made, alsoOpens: p.memberOf }));
+    .map((p) => ({ id: p.id, name: p.name, email: p.email ?? '', who: whoOf(p.email, p.name), pills: personPills(p, granted), disk: diskBar(p.disk, top), bytes: bytes(p.bytes), owns: p.owns, diagrams: p.diagrams, made: p.made, alsoOpens: p.memberOf }));
 }

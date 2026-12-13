@@ -15,7 +15,7 @@
  * too (VAN-3098), so a commit by it counts for them.
  */
 import { byIds } from '../load/loader.ts';
-import { normalAddress } from './address.ts';
+import { normalAddress, type PersonAddress } from './address.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
@@ -24,8 +24,8 @@ export type AddressSource = 'sign-in' | 'scope-tree' | 'admin' | 'tracker' | 'ca
 
 
 /** The distinct addresses among these names, each normal. */
-export function addressesIn(raws: readonly (string | null | undefined)[]): string[] {
-  return [...new Set(raws.map(normalAddress).filter((a): a is string => a !== undefined))];
+export function addressesIn(raws: readonly (string | null | undefined)[]): PersonAddress[] {
+  return [...new Set(raws.map(normalAddress).filter((a): a is PersonAddress => a !== undefined))];
 }
 
 /** The person each address names, by normal address; a disabled person names nobody. */
@@ -77,13 +77,10 @@ export async function accountNames(db: Db, orgId: string, names: readonly string
 /** The organization's people as a page draws them: the name and the photo each address's person goes by. */
 export interface OrgPeople {
   readonly names: ReadonlyMap<string, string>;
-  /**
-   * The photo each person keeps, by the name in the store, keyed by each
-   * address they hold, and by the name they go by when no one else in the
-   * organization goes by it: a page that names a person by that name draws
-   * the face its label names. A disabled person shows none.
-   */
+  /** The photo each address's person keeps, by its name in the store; a disabled person shows none. */
   readonly photos: ReadonlyMap<string, string>;
+  /** The address each person's account goes by, by their id: how a page that names someone by id finds their name and face. */
+  readonly accounts: ReadonlyMap<string, string>;
 }
 
 /**
@@ -92,16 +89,15 @@ export interface OrgPeople {
  * where a record, an item, or a sentence names someone by an address.
  */
 export async function orgPeople(db: Db, orgId: string): Promise<OrgPeople> {
-  const rows = await db.query<{ address: string; user_id: string; name: string; photo: string | null }>(
-    "select a.address, a.user_id, btrim(coalesce(u.display_name, '')) as name, case when u.disabled_at is null then u.photo end as photo from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and (btrim(coalesce(u.display_name, '')) <> '' or (u.photo is not null and u.disabled_at is null))",
+  const rows = await db.query<{ address: string; user_id: string; account: string | null; name: string; photo: string | null }>(
+    "select a.address, a.user_id, lower(u.email) as account, btrim(coalesce(u.display_name, '')) as name, case when u.disabled_at is null then u.photo end as photo from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and (btrim(coalesce(u.display_name, '')) <> '' or (u.photo is not null and u.disabled_at is null))",
     [orgId],
   );
-  const holders = new Map<string, Set<string>>();
-  for (const r of rows) if (r.name) holders.set(r.name, (holders.get(r.name) ?? new Set()).add(r.user_id));
-  const byName = rows.flatMap((r) => (r.photo && r.name && !normalAddress(r.name) && holders.get(r.name)!.size === 1 ? [[r.name, r.photo] as const] : []));
   return {
     names: new Map(rows.filter((r) => r.name && !normalAddress(r.name)).map((r) => [r.address, r.name])),
-    photos: new Map([...rows.flatMap((r) => (r.photo ? [[r.address, r.photo] as const] : [])), ...byName]),
+    photos: new Map(rows.flatMap((r) => (r.photo ? [[r.address, r.photo] as const] : []))),
+    // The account's own address when it holds it, else any it holds: a later entry wins.
+    accounts: new Map([...rows, ...rows.filter((r) => r.address === r.account)].map((r) => [r.user_id, r.address])),
   };
 }
 

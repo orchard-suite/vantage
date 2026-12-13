@@ -15,6 +15,7 @@ import { Segmented, WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, PersonFace } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Vantage', tracker: 'Tracker' };
 
@@ -33,7 +34,7 @@ function Change({ c }: { readonly c: TlChange }) {
 
 function Face({ r }: { readonly r: Extract<TlRow, { kind: 'one' }> }) {
   if (r.by === 'agent') return <AgentFace label={r.who} />;
-  if (r.by === 'person') return <PersonFace who={r.who} />;
+  if (r.by === 'person') return <PersonFace who={toWho(r.who)} />;
   if (r.by === 'tracker')
     return (
       <span className="src-mark" title={r.tracker} role="img" aria-label={r.tracker}>

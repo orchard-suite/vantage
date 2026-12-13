@@ -14,7 +14,7 @@ withWire();
 
 const hours = Array.from({ length: 25 }, (_, h) => ({ at: h / 24, label: `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`, work: h >= 8 && h <= 17 }));
 const RESTART = { method: 'PUT' as const, url: '/api/v1/items', body: { item: 'SW-3', delegate: true }, title: 'The next agent run takes it up where this one stopped' };
-const lane = { href: '', program: 'Shop', agent: 'beacon · studio-mac', person: 'Ada Example', claimed: false, resume: false, restart: null, words: '', marks: [] };
+const lane = { href: '', program: 'Shop', agent: 'beacon · studio-mac', person: { id: 'u-ada', name: 'Ada Example' }, claimed: false, resume: false, restart: null, words: '', marks: [] };
 
 const FLOOR: ViewOf<'floor'> = {
   kind: 'floor',
@@ -193,7 +193,7 @@ describe('Agents', () => {
 
 describe('the agents', () => {
   test('the list draws each agent, how it stands, and what it holds; an empty one says why', () => {
-    const view: ViewOf<'agents'> = { kind: 'agents', sentence: '1 agent', owners: [], statuses: [{ label: 'All', href: '/agents', pressed: true }], rows: [{ id: 'agt_1', name: 'beacon', client: 'claude-code', person: 'Ada Example', host: 'studio-mac', status: 'working', statusText: 'working, 1 run', holds: ['BCN-1'], month: '$1.12' }], empty: null };
+    const view: ViewOf<'agents'> = { kind: 'agents', sentence: '1 agent', owners: [], statuses: [{ label: 'All', href: '/agents', pressed: true }], rows: [{ id: 'agt_1', name: 'beacon', client: 'claude-code', person: { id: 'u-ada', name: 'Ada Example' }, host: 'studio-mac', status: 'working', statusText: 'working, 1 run', holds: ['BCN-1'], month: '$1.12' }], empty: null };
     const c = drawIn(<AgentsView view={view} />).container;
     expect(c.querySelector('.ag-st')?.textContent).toBe('working, 1 run');
     expect(c.querySelector('[data-label=Holds] .key')?.textContent).toBe('BCN-1');
@@ -216,7 +216,7 @@ describe('the agents', () => {
       delegations: [{ number: 1, over: { kind: 'scope', id: 'shop', name: 'Shop' }, grantedBy: 'Ada Example', grantedOn: 'Dec 1', ends: '2027-06-30', state: 'in force', alone: ['file an item'], ask: [], never: ['close an item'], edit: '/agents/agt_1/delegations/1' }],
       active: 1,
       give: '/agents/agt_1/delegations/new',
-      identity: { client: 'claude-code', person: 'Ada Example', host: 'studio-mac', since: 'Dec 1', lastCalled: 'never' },
+      identity: { client: 'claude-code', person: { id: 'u-ada', name: 'Ada Example' }, host: 'studio-mac', since: 'Dec 1', lastCalled: 'never' },
     };
     let refreshed = 0;
     const sent = wire(() => ({}));

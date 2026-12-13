@@ -5,6 +5,7 @@
  * it. Status is a segmented control, category a menu, and the words a
  * filter that narrows as the reader types; every choice is in the address.
  */
+import { toWho, type Who } from '../auth/address.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { leadOf } from '../decisions/lead.ts';
@@ -81,7 +82,7 @@ export interface KeyLink {
 /** Who signed a record into being, as faces and first names, with every name in its title. */
 export interface Approver {
   readonly title: string;
-  readonly faces: readonly string[];
+  readonly faces: readonly Who[];
   readonly text: string;
 }
 
@@ -98,7 +99,7 @@ export function approver(d: Decision): Approver | undefined {
         : [d.owner ? [d.owner] : [], 'Owned by'];
   if (!names.length) return undefined;
   const first = names.slice(0, 2).map((n) => nameOf(n).split(' ')[0]!).join(', ');
-  return { title: `${says} ${names.map(nameOf).join(', ')}`, faces: names.slice(0, 3), text: `${first}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` };
+  return { title: `${says} ${names.map(nameOf).join(', ')}`, faces: names.slice(0, 3).map(toWho), text: `${first}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` };
 }
 
 /** A mark under a row's title. */
