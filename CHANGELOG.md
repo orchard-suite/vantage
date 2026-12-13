@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.28.1](https://github.com/orchard-suite/vantage/compare/v6.28.0...v6.28.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** fit ranked and timeline on a phone ([15ef49f](https://github.com/orchard-suite/vantage/commit/15ef49f4cf899b9973e6fecaae37a3de70b45f1f))
+
 ## [6.28.0](https://github.com/orchard-suite/vantage/compare/v6.27.5...v6.28.0) (2026-12-13)
 
 ### Features
