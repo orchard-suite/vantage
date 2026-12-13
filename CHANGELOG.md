@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.33.0](https://github.com/orchard-suite/vantage/compare/v6.32.5...v6.33.0) (2026-12-13)
+
+### Features
+
+* **vantage:** gate the roadmap's now ([dbba7ff](https://github.com/orchard-suite/vantage/commit/dbba7ff9e899cb08b040ff470caeb23d3d5e03e1))
+
 ## [6.32.5](https://github.com/orchard-suite/vantage/compare/v6.32.4...v6.32.5) (2026-12-13)
 
 ### Bug Fixes
