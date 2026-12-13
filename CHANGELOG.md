@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.23.1](https://github.com/orchard-suite/vantage/compare/v6.23.0...v6.23.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** every page counts a run's spend ([97b0b76](https://github.com/orchard-suite/vantage/commit/97b0b766ae49298d612cacb653cfc59c0955b76b))
+
 ## [6.23.0](https://github.com/orchard-suite/vantage/compare/v6.22.0...v6.23.0) (2026-12-13)
 
 ### Features
