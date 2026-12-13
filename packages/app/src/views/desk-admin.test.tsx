@@ -11,7 +11,7 @@ const ask = (id: string, o: Partial<AdminAsk> = {}): AdminAsk => ({ id, tone: 'w
 
 const desk = (o: Partial<ViewOf<'desk'>> = {}): ViewOf<'desk'> => ({
   kind: 'desk',
-  desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, check: 0 }, more: 0 },
+  desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, start: 0, check: 0 }, more: 0 },
   tab: 'needs',
   view: 'list',
   upkeep: [],

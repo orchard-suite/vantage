@@ -28,7 +28,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
   const rows = [row('item:PROP-1', { lane: 'approve', form: 'proposal' }), row('item:SW-1', { asks: 'Should the cache live a week?', weight: { ...NO_WEIGHT, frees: 2, urgency: 'high' } }), row('record:SHOP-3001', { lane: 'decide', form: 'record' })];
   return {
     kind: 'desk',
-    desk: { rows, mentioned: [], counts: { all: 3, approve: 1, answer: 1, do: 0, decide: 1, check: 0 }, more: 0 },
+    desk: { rows, mentioned: [], counts: { all: 3, approve: 1, answer: 1, do: 0, decide: 1, start: 0, check: 0 }, more: 0 },
     tab: 'needs',
     view: 'inbox',
     upkeep: [],
@@ -84,7 +84,7 @@ describe('the Inbox', () => {
     expect([...container.querySelectorAll('.dq-grp')].map((g) => g.getAttribute('aria-label'))).toEqual(['Approve', 'Answer', 'Decide']);
     expect(container.querySelector('.dq-row[aria-current="true"]')?.getAttribute('data-row')).toBe('item:PROP-1');
     expect(container.querySelector('.ib-head h1')?.textContent).toBe('Inbox');
-    expect([...container.querySelectorAll('.ib-tabs a')].map((a) => a.textContent)).toEqual(['Needs you3', 'Upkeep0', 'Updates0', 'Snoozed0']);
+    expect([...container.querySelectorAll('.ib-tabs a')].map((a) => a.textContent)).toEqual(['Needs you3', 'You wait on0', 'Upkeep0', 'Updates0', 'Snoozed0']);
     const sw = container.querySelector('[data-row="item:SW-1"]')!;
     expect(sw.querySelector('.dq-q')?.textContent).toBe('Should the cache live a week?');
     expect(sw.querySelector('.dq-why')?.textContent).toBe('Frees 2High');
@@ -92,7 +92,7 @@ describe('the Inbox', () => {
   });
 
   test('names an agent that asked and let go as stopped, in red', () => {
-    const v = desk({ desk: { rows: [row('item:SW-2', { agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1', live: false } })], mentioned: [], counts: { all: 1, approve: 0, answer: 1, do: 0, decide: 0, check: 0 }, more: 0 } });
+    const v = desk({ desk: { rows: [row('item:SW-2', { agent: 'stopped', who: { kind: 'agent', name: 'vantage on laptop-1', live: false } })], mentioned: [], counts: { all: 1, approve: 0, answer: 1, do: 0, decide: 0, start: 0, check: 0 }, more: 0 } });
     const { container } = drawIn(<DeskView view={v} />);
     expect(container.querySelector('.dq-st')?.className).toBe('dq-st t-red');
     expect(container.querySelector('.dq-st')?.textContent).toBe('Stopped');
@@ -138,7 +138,7 @@ describe('the Inbox', () => {
   });
 
   test('says nothing asks, and keeps what is ahead in sight on one line', () => {
-    const v = desk({ desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, check: 0 }, more: 0 }, ahead: [{ n: '3', text: 'with agents now', href: '/floor' }, { n: '12 wk', text: 'of open work at your pace', href: '/mine', over: true }] });
+    const v = desk({ desk: { rows: [], mentioned: [], counts: { all: 0, approve: 0, answer: 0, do: 0, decide: 0, start: 0, check: 0 }, more: 0 }, ahead: [{ n: '3', text: 'with agents now', href: '/floor' }, { n: '12 wk', text: 'of open work at your pace', href: '/mine', over: true }] });
     const { container, getAllByText } = drawIn(<DeskView view={v} />);
     expect(getAllByText('Nothing asks you for anything.').length).toBe(1);
     expect(container.querySelector('.sg-empty .sg-ask')?.textContent).toBe('All clear.');

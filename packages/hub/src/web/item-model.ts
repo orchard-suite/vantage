@@ -120,7 +120,7 @@ export interface ItemModel {
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
   readonly partOf?: { readonly above: readonly KeyRef[]; readonly parent: KeyRef };
   /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
-  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
+  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
   readonly sprout?: { readonly button: string; readonly lead: boolean };
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
@@ -386,7 +386,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(ws && r.partsTotal ? { plan: planHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map((x) => ({ key: x.key, url: x.url, title: x.title })), parent: { key: parent.key, url: parent.url, title: parent.title } } } : {}),
-    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), says: standsOf(c, m.me) },
+    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), yours: c.moving?.kind === 'person' && c.moving.who === m.reader, says: standsOf(c, m.me) },
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),

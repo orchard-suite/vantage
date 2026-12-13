@@ -31,6 +31,7 @@ import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
 import { typing } from '../lib/keys.ts';
 import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
+import { Waits } from './desk-waits.tsx';
 import { dock } from '../frame/dock-store.ts';
 
 /** Where a row, a tab, or a lane opens: the visit's own view rides along when it is not the reader's kept one. */
@@ -112,7 +113,7 @@ function LaneGroup({ lane, rows, here, open, name }: { readonly lane: Lane; read
         <details className="dq-fold" open={rest.some((r) => r.id === open) || undefined}>
           <summary>
             <Icon name="right" size={12} />
-            <span>{rest.length} more that nothing waits on</span>
+            <span>{lane === 'start' ? `${rest.length} more yours to start` : `${rest.length} more that nothing waits on`}</span>
           </summary>
           <ol className="dq-list">
             {rest.map((r) => (
@@ -244,10 +245,10 @@ function SnoozedList({ m }: { readonly m: DeskModel }) {
 
 /** How many each tab holds. */
 function tabCounts(m: DeskModel): Readonly<Record<InboxTab, number>> {
-  return { needs: m.desk.counts.all, admin: m.admin?.length ?? 0, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length };
+  return { needs: m.desk.counts.all, waits: m.desk.waits?.total ?? 0, admin: m.admin?.length ?? 0, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length };
 }
 
-const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', admin: 'Admin', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed' };
+const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', waits: 'You wait on', admin: 'Admin', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed' };
 
 /** The tabs, each with its count. */
 function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
@@ -286,6 +287,8 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
           {list.length ? null : <p className="dq-none">Nothing asks you for anything.</p>}
           {m.lane ? null : <Upkeep batches={m.upkeep} here={here} />}
         </>
+      ) : m.tab === 'waits' ? (
+        <Waits waits={d.waits} />
       ) : m.tab === 'admin' ? (
         <>
           <AdminAsks asks={m.admin ?? []} here={here} head={false} />
@@ -319,7 +322,7 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
       ) : (
         <SnoozedList m={m} />
       )}
-      {d.more ? (
+      {d.more && m.tab !== 'waits' ? (
         <p className="dq-more">
           <Icon name="chevron" size={12} />
           {`${d.more} more not shown`}
@@ -452,6 +455,8 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
         <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
           {m.tab === 'updates' && !m.open ? (
             <DeskSide m={m} part={part} onPart={setPart} />
+          ) : m.tab === 'waits' ? (
+            <p className="dq-none">Each opens its item. When one comes back to you, it moves to Needs you.</p>
           ) : m.tab === 'snoozed' ? (
             <p className="dq-none">Each comes back to your Inbox on its day.</p>
           ) : m.tab === 'admin' ? (

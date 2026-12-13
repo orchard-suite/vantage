@@ -47,8 +47,9 @@ describe('the work display', () => {
     expect((await call(ada, '/items/SHOP-2/move', { ask: 'Which size is it?', header: 'A question', why: 'The work waits on it.', words: true })).status).toBeLessThan(300);
     const f = (await page(ada)).list?.source.focus;
     expect(f?.sections.map((s) => [s.id, s.title, s.keys, s.total])).toEqual([
-      ['yours', 'Waiting on you', ['SHOP-2'], 1],
-      ['moving', 'Moving now', ['SHOP-1'], 1],
+      // Started work nobody holds moves only when its owner carries it on, so the fold names them (ORC-4026).
+      ['yours', 'Waiting on you', ['SHOP-2', 'SHOP-1'], 2],
+      ['moving', 'Moving now', [], 0],
       // SHOP-2 waits on the reader, so it shows there alone (VAN-5044).
       ['up', 'Not started', [], 0],
     ]);

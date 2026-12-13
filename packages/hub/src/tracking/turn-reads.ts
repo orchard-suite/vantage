@@ -1,0 +1,118 @@
+/**
+ * What the fold of an item's next turn reads beyond the item (VAN-3129,
+ * ORC-4026): the items, runs, and records it waits on, its space's steps,
+ * whether a standing delegation covers it, whether it is an orphan, the
+ * names it says, when it was claimed or its order moved, and its body.
+ * The card reads one item at a time; a list (the Desk, the catalog) reads
+ * many at once, in the same few queries however many items it holds, so a
+ * person who owns a thousand items reads their Desk as fast as one who
+ * owns ten. Both answer through the same seam, so they never disagree.
+ */
+import type { AppContext } from '../context.ts';
+import { maybe } from '../db/db.ts';
+import { runsWaitedOn, type KeptRun } from '../catalog/runs.ts';
+import { recordsWaitedOn, type WaitedRecord } from './record-waits.ts';
+import { stepsIn, type SomeLevels } from './steps.ts';
+import { anyCovering } from './standing.ts';
+import { factWhere } from './facts.ts';
+import { ownerLabels } from './owner.ts';
+import { bodyOf, people } from './item-turn.ts';
+import type { ItemState, Owner } from './state.ts';
+
+type RunWait = { target: string; run: KeptRun | undefined };
+
+export interface TurnReads {
+  /** The open items it waits on, by key. */
+  waitingOn(item: ItemState): Promise<string[]>;
+  runsWaitedOn(item: ItemState): Promise<RunWait[]>;
+  recordsWaitedOn(item: ItemState): Promise<WaitedRecord[]>;
+  steps(workspaceId: string): Promise<SomeLevels | undefined>;
+  /** Whether a standing delegation in force covers it. */
+  covered(item: ItemState): Promise<boolean>;
+  orphan(item: ItemState): Promise<boolean>;
+  /** Owners' labels, by `kind:id`. */
+  labels(owners: readonly (Owner | null)[]): Promise<Map<string, string>>;
+  people(ids: readonly (string | null)[]): Promise<Map<string, string>>;
+  /** When the newest claim on it was made, or an order's newest move. */
+  newest(item: ItemState, which: 'claim' | 'move'): Promise<string | undefined>;
+  body(item: ItemState): Promise<string>;
+}
+
+const NEWEST = { claim: "type = 'claimed'", move: "type = 'changed' and data -> 'labels' ? 'move'" } as const;
+
+const itemWaits = (item: ItemState): string[] => item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
+
+/** One item's reads, each its own query. */
+export function oneByOne(ctx: AppContext): TurnReads {
+  return {
+    async waitingOn(item) {
+      const ids = itemWaits(item);
+      if (!ids.length) return [];
+      return (await ctx.dbRead.query<{ key: string }>("select key from items where id = any($1::text[]) and class not in ('done', 'parked') order by key", [ids])).map((r) => r.key);
+    },
+    runsWaitedOn: (item) => runsWaitedOn(ctx.dbRead, item.orgId, item.links),
+    recordsWaitedOn: (item) => recordsWaitedOn(ctx.dbRead, item.orgId, item.links),
+    steps: async (id) => (await stepsIn(ctx.dbRead, [id])).get(id),
+    covered: (item) => anyCovering(ctx.dbRead, item),
+    orphan: async (item) => (await ctx.dbRead.query(`select 1 as n from items i join item_kinds k on k.id = i.kind_id where i.id = $1 and ${factWhere('orphan')}`, [item.id])).length > 0,
+    // Names and the body read the primary, as the card always has: a read straight after a write sees it.
+    labels: (owners) => ownerLabels(ctx.db, owners),
+    people: (ids) => people(ctx, ids),
+    async newest(item, which) {
+      const r = await maybe<{ at: Date }>(ctx.dbRead, `select at from item_events where item_id = $1 and ${NEWEST[which]} order by position desc limit 1`, [item.id]);
+      return r ? new Date(r.at).toISOString() : undefined;
+    },
+    body: (item) => bodyOf(ctx, item),
+  };
+}
+
+/** Many items' reads at once: each kind of read is one query for them all, read before the fold asks. */
+export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): Promise<TurnReads> {
+  const db = ctx.dbRead;
+  const one = oneByOne(ctx);
+  if (!items.length) return one;
+  const orgId = items[0]!.orgId;
+  const ids = items.map((i) => i.id);
+  const links = items.flatMap((i) => i.links);
+  const waited = [...new Set(items.flatMap(itemWaits))];
+  const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
+  const newest = (which: 'claim' | 'move') => db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [ids]);
+  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts] = await Promise.all([
+    waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
+    runsWaitedOn(db, orgId, links),
+    recordsWaitedOn(db, orgId, links),
+    stepsIn(db, items.map((i) => i.workspaceId)),
+    db.query<{ id: string }>(`select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and ${factWhere('orphan')}`, [ids]),
+    ownerLabels(db, items.flatMap((i) => [i.owner, ...i.questions.flatMap((q) => q.to)])),
+    people(ctx, items.flatMap((i) => [i.askerId, ...i.holders, i.claim?.userId ?? null])),
+    newest('claim'),
+    newest('move'),
+    bodies.length ? db.query<{ id: string; text: string }>('select id, text from item_bodies where id = any($1::text[])', [bodies]) : Promise.resolve([]),
+  ]);
+  const openKey = new Map(open.map((r) => [r.id, r.key]));
+  const runBy = new Map(runs.map((r) => [r.target, r]));
+  const recordBy = new Map(records.map((r) => [r.target, r]));
+  const orphan = new Set(orphans.map((r) => r.id));
+  const at = (rows: readonly { item_id: string; at: Date }[]) => new Map(rows.map((r) => [r.item_id, new Date(r.at).toISOString()]));
+  const newestBy = { claim: at(claims), move: at(moves) };
+  const text = new Map(texts.map((r) => [r.id, r.text]));
+  // A standing delegation is read once for each kind in each space, never for each item.
+  const covers = new Map<string, Promise<boolean>>();
+  const known = (have: Map<string, string>, want: readonly (string | null)[]) => want.every((w) => !w || have.has(w));
+  return {
+    waitingOn: async (item) => itemWaits(item).flatMap((id) => (openKey.has(id) ? [openKey.get(id)!] : [])).sort(),
+    runsWaitedOn: async (item) => item.links.filter((l) => l.rel === 'waits-on').flatMap((l) => (runBy.has(l.target) ? [runBy.get(l.target)!] : [])),
+    recordsWaitedOn: async (item) => item.links.filter((l) => l.rel === 'waits-on').flatMap((l) => (recordBy.has(l.target) ? [recordBy.get(l.target)!] : [])),
+    steps: async (id) => steps.get(id),
+    covered: (item) => {
+      const key = `${item.workspaceId} ${item.kindId}`;
+      if (!covers.has(key)) covers.set(key, anyCovering(db, item));
+      return covers.get(key)!;
+    },
+    orphan: async (item) => orphan.has(item.id),
+    labels: async (owners) => (owners.every((o) => !o || labels.has(`${o.kind}:${o.id}`)) ? labels : one.labels(owners)),
+    people: async (want) => (known(names, want) ? names : one.people(want)),
+    newest: async (item, which) => newestBy[which].get(item.id),
+    body: async (item) => (item.bodyId ? (text.get(item.bodyId) ?? '') : ''),
+  };
+}

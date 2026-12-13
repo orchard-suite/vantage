@@ -1,4 +1,4 @@
-/** The Desk holds an item only when its next turn is the reader's, read from the code its card reads (VANR-398). */
+/** The Desk is two lists from the one fold its card reads (ORC-4026 point 6, VANR-398): the reader's move, and what they wait on with who holds it. */
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
@@ -29,11 +29,19 @@ async function seeded() {
 }
 
 describe("the Desk and an item's next turn", () => {
-  test('an item at Ready that waits on another item, or is handed to agents, is not on the Desk', async () => {
+  test('an item at Ready that waits on another item, or is handed to agents, is what the reader waits on, each with who holds it', async () => {
     const { t, ada } = await seeded();
     const { desk } = await readDesk(t.ctx, ada.principal, (s) => s);
-    expect(desk.rows.filter((r) => r.key.startsWith('ADA-')).map((r) => r.key)).toEqual(['ADA-1']);
-    expect(desk.counts.all).toBe(1);
+    // Approved work nobody holds is the reader's to start: their move, though no ask, so the badge leaves it out.
+    expect(desk.rows.filter((r) => r.key.startsWith('ADA-')).map((r) => [r.key, r.lane])).toEqual([['ADA-1', 'start']]);
+    expect(desk.counts).toMatchObject({ all: 0, start: 1 });
+    const waits = desk.waits?.rows.map((r) => [r.key, r.holder.kind, r.holder.name, r.holder.line]).sort();
+    expect(waits).toEqual([
+      ['ADA-2', 'queue', 'the hub', 'the items it waits on: ADA-1'],
+      ['ADA-3', 'queue', 'your agents', 'the agents it is delegated to, to start it'],
+    ]);
+    expect(desk.waits?.total).toBe(2);
+    expect(desk.waits?.rows.every((r) => !Number.isNaN(Date.parse(r.holder.since)))).toBe(true);
   });
 
   test('approved work nobody will start shows once, as that fact, and offers its start, never a reshape', async () => {
@@ -47,7 +55,7 @@ describe("the Desk and an item's next turn", () => {
     expect(labels).toEqual(['Start']);
   });
 
-  test("the Desk holds an item exactly when its card's next turn is the reader's", async () => {
+  test("the Desk holds an item on the reader's move exactly when the fold names them, and on what they wait on otherwise", async () => {
     const { t, ada } = await seeded();
     const { mine } = await readDesk(t.ctx, ada.principal, (s) => s);
     const turns: Record<string, string | undefined> = {};
@@ -57,7 +65,9 @@ describe("the Desk and an item's next turn", () => {
       const { turn } = await itemTurn(t.ctx, f.item, f.kind.definition);
       expect(card.turn).toBe(turn?.text);
       turns[key] = card.turn;
-      expect(mine.waiting.rows.some((r) => r.key === key)).toBe(turn?.person?.as === 'owner');
+      const theirs = turn?.mover.kind === 'person' && turn.mover.who === ada.principal.userId;
+      expect([...mine.waiting.rows, ...mine.start.rows].some((r) => r.key === key)).toBe(theirs);
+      expect(mine.waits.rows.some((r) => r.key === key)).toBe(!theirs);
     }
     expect(turns['ADA-2']).toBe('the items it waits on: ADA-1');
     expect(turns['ADA-3']).toBe('the agents it is delegated to, to start it');

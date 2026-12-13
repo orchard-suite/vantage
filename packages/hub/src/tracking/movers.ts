@@ -5,7 +5,9 @@
  * read the way its card reads it, so the three never disagree.
  */
 import type { AppContext } from '../context.ts';
-import { criteriaCard, claimOf } from './item-turn.ts';
+import { claimOf } from './item-turn.ts';
+import { criteriaOf } from './criteria.ts';
+import { allAtOnce } from './turn-reads.ts';
 import { kindById, type KindRow } from './kinds.ts';
 import { FAULTS, type Fault, type Mover } from './mover.ts';
 import { statesByIds } from './store.ts';
@@ -29,14 +31,17 @@ export async function moversOf(ctx: AppContext, orgId: string, only?: readonly s
   const kinds = new Map<string, KindRow | undefined>();
   const out: ItemMover[] = [];
   for (let i = 0; i < ids.length; i += BATCH) {
-    for (const item of await statesByIds(ctx.dbRead, ids.slice(i, i + BATCH))) {
+    const states = await statesByIds(ctx.dbRead, ids.slice(i, i + BATCH));
+    const reads = await allAtOnce(ctx, states);
+    for (const item of states) {
       if (!kinds.has(item.kindId)) kinds.set(item.kindId, await kindById(ctx.dbRead, item.kindId));
       const kind = kinds.get(item.kindId);
       if (!kind) continue;
       const def = kind.definition;
       // The turn's words are not read here, so its people stand as their roles; who they are is on the item.
-      const claim = await claimOf(ctx, item);
-      const turn = await turnOf(ctx, { item, def, owner: item.owner ? 'its owner' : null, asker: null, holders: item.holders, claim: claim.claim, criteria: (await criteriaCard(ctx, item, !def.owner)).criteria });
+      const claim = item.claim ? await claimOf(ctx, item) : {};
+      const criteria = !def.owner ? criteriaOf(await reads.body(item), item.ticks) : [];
+      const turn = await turnOf(ctx, { item, def, owner: item.owner ? 'its owner' : null, asker: null, holders: item.holders, claim: claim.claim, criteria }, reads);
       if (turn) out.push({ item, kind, mover: turn.mover });
     }
   }

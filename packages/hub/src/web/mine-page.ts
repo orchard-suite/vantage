@@ -5,6 +5,7 @@
  * its newest lack, and their goals for the year; mine-model.ts lays it
  * out by the lens they keep. `/work`, the old address, opens it.
  */
+import { isAsk } from '../desk/words.ts';
 import { ordersView } from './orders-model.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -66,7 +67,7 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
   const by = new Map<string, number>();
   for (const r of later.rows) by.set(programOf(r.workspace), (by.get(programOf(r.workspace)) ?? 0) + 1);
   const input: MineInput = {
-    asks: desk.rows.filter((r) => r.lane !== 'check'),
+    asks: desk.rows.filter((r) => isAsk(r.lane)),
     freed: desk.rows.filter((r) => r.form === 'freed'),
     running: mine.running.rows,
     stopped: mine.stopped.rows,

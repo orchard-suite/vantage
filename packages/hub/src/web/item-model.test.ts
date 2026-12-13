@@ -149,6 +149,15 @@ describe('an item page in plain words', () => {
     expect(itemModel(WS, base(card(), { lifecycle: { states, at: 'dropped' } })).track).toBeUndefined();
   });
 
+  test('it is the reader\'s move only when the one fold names them as who moves next (ORC-4026)', () => {
+    const at = '2026-12-13T15:00:00.000Z';
+    const of = (moving: Card['moving']) => itemModel(WS, base(card(moving ? { moving } : {}), { reader: 'u-ada' })).state.yours;
+    expect(of({ kind: 'person', who: 'u-ada', since: at })).toBe(true);
+    expect(of({ kind: 'person', who: 'u-bob', since: at })).toBe(false);
+    expect(of({ kind: 'run', who: 'run-a', since: at })).toBe(false);
+    expect(of(undefined)).toBe(false);
+  });
+
   test('a body draws its Done when list once: in its own section, not again in the prose', () => {
     const body = 'Every app calls the kit.\n\n## Done when\n\n- The kit answers\n\n## Notes\n\nLater.';
     const m = itemModel(WS, base(card({ criteria: [{ n: 1, text: 'The kit answers', tick: null }] }), { body }));

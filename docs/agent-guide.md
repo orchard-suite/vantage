@@ -4061,9 +4061,8 @@ note you may change has Edit or retract under it.
   not work it, VAN-3152); for approved work not started that is
   delegated, the agents it is delegated to; else its owner. Shipped work
   with none of these is an orphan (`SW#orphan`), and its card says so.
-  A person's Desk holds an item only when its next turn is theirs, read
-  from the same code; a move that only takes work back (reshape, reopen,
-  send back) never puts an item there (VANR-398).
+  A move that only takes work back (reshape, reopen, send back) never
+  makes it a person's turn (VANR-398).
 - The card's `mover` says who moves next, folded from the next turn and
   what the item holds, with the time it took the item (ORC-4026). It is
   one of four. `run`: an agent's run holds it by its claim, or a runtime
@@ -4081,6 +4080,17 @@ note you may change has Edit or retract under it.
   is the same fold. The catalog row of each open item carries `mover`,
   `mover_id`, and `mover_since_at`, and each team workspace counts its
   faults (`no_mover`, `faults`). You never set a mover: act on the item.
+- A person's Desk is two lists from that fold. **Needs you** holds every
+  open thing whose mover is them, by what they must do: approve, answer,
+  do, decide, then **Start** (what came free, then work nobody holds and
+  nobody was handed: they start it or hand it to their agents), then
+  upkeep. **You wait on** holds everything they own or asked for whose
+  mover is someone else, each row naming who holds it and since when. An
+  order, a request, a follow-up, a question, and an approval are rows of
+  these lists. `vantage_outline @me` reads both. So to take a thing off
+  your person's first list, move it to someone else (claim it, delegate
+  it, ask its question of the one who knows): it then shows under what
+  they wait on, held by you.
 - `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
   plugin beats for your session every 15 seconds, and the claim lasts
   while the beats arrive: you never renew it, and never send a heartbeat

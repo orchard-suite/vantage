@@ -122,13 +122,13 @@ function Band({ m }: { readonly m: ItemModel }) {
     void w.run('POST', `${m.api}/move`, { to: o.to });
   };
   return (
-    <section className={moves.length ? 'it-band yours' : 'it-band'} aria-label="Your move">
+    <section className={m.state.yours ? 'it-band yours' : 'it-band'} aria-label="Your move">
       <p className="it-who">
         <span className="it-state">
           {m.track ? null : <Ring cls={m.cls} />}
           {m.state.says}
         </span>
-        {(moves.length || m.sprout) && !asking ? <b>Your move.</b> : null}
+        {m.state.yours && !asking ? <b>Your move.</b> : null}
         {m.state.ask && !asking ? <span>{m.state.ask}</span> : null}
       </p>
       <div className="it-moves">
