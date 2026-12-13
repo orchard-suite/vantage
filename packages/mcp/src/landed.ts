@@ -25,6 +25,39 @@ export function commitsIn(transcript: string): string[] {
   return out;
 }
 
+/** Every string in a value, depth first. */
+function stringsOf(v: unknown, out: string[]): void {
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) for (const x of v) stringsOf(x, out);
+  else if (v && typeof v === 'object') for (const x of Object.values(v)) stringsOf(x, out);
+}
+
+/**
+ * What the session itself wrote: the inputs of its own tool calls, a
+ * command or a file it wrote. A commit it made carries its subject there;
+ * a commit it only read about (a log, a show) carries it only in what a
+ * tool printed, which this leaves out.
+ */
+export function writtenIn(transcript: string): string {
+  const out: string[] = [];
+  for (const line of transcript.split('\n')) {
+    if (!line.includes('"tool_use"')) continue;
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!entry || typeof entry !== 'object' || !('message' in entry)) continue;
+    const message: unknown = entry.message;
+    if (!message || typeof message !== 'object' || !('content' in message) || !Array.isArray(message.content)) continue;
+    for (const block of message.content as unknown[]) {
+      if (block && typeof block === 'object' && 'type' in block && block.type === 'tool_use' && 'input' in block) stringsOf(block.input, out);
+    }
+  }
+  return out.join('\n');
+}
+
 /** A commit a session landed: its full SHA and its message. */
 export interface LandedCommit {
   readonly sha: string;

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { answeredIn, commitsIn, landedCheck, landedIn, remember, restOf, unasked, type Asked, type HubLink, type LandedCommit } from '@vantage/mcp';
+import { answeredIn, commitsIn, landedCheck, landedIn, remember, restOf, unasked, writtenIn, type Asked, type HubLink, type LandedCommit } from '@vantage/mcp';
 
 const git = (root: string, args: readonly string[]): { ok: boolean; out: string } => {
   const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout: 2_000 });
@@ -32,18 +32,20 @@ export function sessionStart(transcript: string): string | undefined {
 /**
  * The messages of the commits this session landed: each one the
  * transcript shows git printing, and each one on the landing branch since
- * the session began whose subject the transcript holds, which finds a
- * commit made quietly or rewritten before it landed.
+ * the session began whose subject is in what the session wrote, which
+ * finds a commit made quietly or rewritten before it landed. A subject
+ * only a tool printed, as a log does, is another session's commit.
  */
 export function landedCommits(root: string, transcript: string): LandedCommit[] {
   const onto = landingRef(root);
   const shas = new Set(commitsIn(transcript).flatMap((sha) => (git(root, ['merge-base', '--is-ancestor', sha, onto]).ok ? [git(root, ['rev-parse', sha]).out.trim()] : [])));
   const since = sessionStart(transcript);
   if (since) {
+    const written = writtenIn(transcript);
     const log = git(root, ['log', onto, `--since=${since}`, '--no-merges', '--format=%H%x1f%s%x1e']);
     for (const row of log.out.split('\x1e')) {
       const [sha, subject] = row.trim().split('\x1f');
-      if (sha && subject && subject.length >= 12 && (transcript.includes(subject) || transcript.includes(JSON.stringify(subject).slice(1, -1)))) shas.add(sha);
+      if (sha && subject && subject.length >= 12 && written.includes(subject)) shas.add(sha);
     }
   }
   return [...shas].flatMap((sha) => {
