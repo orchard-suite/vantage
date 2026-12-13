@@ -74,6 +74,8 @@ export const ConfigSchema = z
     OIDC_OBJECT_ID_CLAIM: z.string().min(1).default('oid'),
     /** Groups (comma separated) a person must be in to sign in, from the OIDC groups claim or the front door's groups header; empty lets everyone the issuer signs in. */
     SIGN_IN_GROUPS: list,
+    /** Where the front door serves a person's photo by the name it sends in X-Forwarded-Photo (AUTH_MODE=proxy); unset, a sign-in through the door keeps no photo. */
+    PROXY_PHOTO_URL: z.url().optional(),
     /** Who may make team workspaces: everyone, or only admins and the people an admin lets. */
     TEAM_WORKSPACES: z.enum(['everyone', 'granted']).default('everyone'),
     /** Publications run only once an admin approves them, and again after their destination changes. */

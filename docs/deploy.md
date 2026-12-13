@@ -24,6 +24,7 @@ malformed value stops the process with the variable named.
 | `OIDC_OBJECT_ID_CLAIM` | The claim that carries a person's object id in the identity provider. Default `oid`, Entra's. The hub keeps it from each sign-in, and a search index names people by it (VAN-3084) |
 | `OIDC_PERSON_CLAIM` | The claim that names a person the same in every app's tokens. Default `sub`; set `oid` on Entra, whose `sub` differs per app. A browser sign-in, a front door, and every app's token then reach one user (VAN-2006) |
 | `SIGN_IN_GROUPS` | Optional, comma separated; only people in one of these groups (the OIDC groups claim, or the front door's groups header) may sign in |
+| `PROXY_PHOTO_URL` | Optional, with `AUTH_MODE=proxy`: where the front door serves a person's photo by the name it sends in `X-Forwarded-Photo`. See "Behind a front door" |
 | `TEAM_WORKSPACES` | `everyone` (default) or `granted`: only admins and the people an admin lets make team workspaces |
 | `PUBLICATION_APPROVAL` | `true` runs a publication only once an admin approves it, and again after someone who is not an org admin changes where it sends; default `false`. An admin may set it in Hub settings, which then wins; this is the default |
 | `CONNECTOR_APPROVAL` | `true` takes a connector's pushes only once an admin approves it, and again after someone who is not an org admin changes its kind, app, or settings; default `false`. An admin may set it in Hub settings, which then wins; this is the default |
@@ -1029,8 +1030,18 @@ pinned to the workspace it is offered in.
 With `AUTH_MODE=proxy` every page and the browser API take the person from
 the front door's headers, so only the door may reach them. Agents never
 pass the door: route these paths around it, and strip any
-`X-Forwarded-User`, `X-Forwarded-Email`, and `X-Forwarded-Groups` a caller
-sent on them.
+`X-Forwarded-User`, `X-Forwarded-Email`, `X-Forwarded-Groups`, and
+`X-Forwarded-Photo` a caller sent on them.
+
+A door that knows each person's photo names it in `X-Forwarded-Photo`:
+the first 32 hex digits of the bytes' SHA-256, a dot, and the picture's
+extension (`jpg`, `png`, `gif`, `webp`), or empty for a person who keeps
+none. With `PROXY_PHOTO_URL` set, a name the hub does not keep for the
+person is fetched from `PROXY_PHOTO_URL/<name>`, off the request's path,
+and kept only when the bytes hash to the name; an empty name takes the
+person's photo away. Every face of theirs then draws it. Each fetch is
+logged as `photo.read` with `source: door` and its outcome; one that fails
+is asked again after ten minutes.
 
 | Path | Why it skips the door |
 |---|---|

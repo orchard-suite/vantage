@@ -39,6 +39,8 @@ export interface Authenticated {
   readonly principal?: Principal;
   /** The session's CSRF token, when the principal came from a cookie. */
   readonly csrf?: string;
+  /** The name of the photo the front door gave for the person, when it is not the one the hub keeps; empty when they keep none. */
+  readonly doorPhoto?: string;
 }
 
 export async function authenticate(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
@@ -94,7 +96,8 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
     const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, { subject, email: email ?? undefined, addresses, groups });
     if (user.disabled_at) return {};
     log.debug('auth.proxy', { userId: user.id, groups: groups.length });
-    return { principal: { userId: user.id, orgId: user.org_id, subject, ...systemOf(user), teamIds, surface: 'browser', via: 'proxy', ...pick(user) } };
+    const photo = config.PROXY_PHOTO_URL ? req.headers.get('x-forwarded-photo') : null;
+    return { principal: { userId: user.id, orgId: user.org_id, subject, ...systemOf(user), teamIds, surface: 'browser', via: 'proxy', ...pick(user) }, ...(photo !== null && photo !== (user.photo ?? '') ? { doorPhoto: photo } : {}) };
   }
 
   if (config.AUTH_MODE === 'none') {

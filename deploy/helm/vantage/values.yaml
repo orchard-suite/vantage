@@ -39,6 +39,10 @@ auth:
   # Groups a person must be in to sign in (OIDC groups claim, or the front
   # door's groups header). Empty lets in everyone the issuer signs in.
   signInGroups: []
+  # Behind a front door (mode proxy) that names each person's photo in
+  # X-Forwarded-Photo: where the door serves a photo by that name. Empty,
+  # a sign-in through the door keeps no photo.
+  proxyPhotoUrl: ""
 
 # Who may share and grow the hub. The defaults suit a small team; a hub for
 # one organization's people sets all three. docs/deploy.md, "Keeping a hub

@@ -10,6 +10,7 @@ import { routePath } from 'hono/route';
 import { context, propagation, SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import type { AppContext } from '../context.ts';
 import { authenticate } from '../auth/authenticate.ts';
+import { followDoorPhoto } from '../auth/photos.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { HubEnv } from './env.ts';
@@ -111,8 +112,10 @@ export function csp(nonce: string, opts: { embedIn?: readonly string[] } = {}): 
 export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
   return async (c, next) => {
     const surface: Surface = c.req.path.startsWith('/mcp') ? 'mcp' : c.req.path.startsWith('/api/v1') ? 'api' : 'browser';
-    const { principal, csrf } = await authenticate(ctx.db, ctx.config, ctx.log.child({ requestId: c.get('requestId') }), c.req.raw, surface, ctx.issuerTokens, ctx.connectorTokens);
+    const log = ctx.log.child({ requestId: c.get('requestId') });
+    const { principal, csrf, doorPhoto } = await authenticate(ctx.db, ctx.config, log, c.req.raw, surface, ctx.issuerTokens, ctx.connectorTokens);
     if (principal) c.set('principal', principal);
+    if (principal && doorPhoto !== undefined && ctx.config.PROXY_PHOTO_URL) void followDoorPhoto(ctx.db, ctx.blob, log, ctx.config.PROXY_PHOTO_URL, { orgId: principal.orgId, userId: principal.userId }, doorPhoto);
     if (csrf) c.set('csrf', csrf);
     // Who asked is known now: the ledger counts the request under them, and a token past its budget on calls is refused here (VAN-3107).
     const work = currentWork();
