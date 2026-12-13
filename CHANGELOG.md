@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.26.0](https://github.com/orchard-suite/vantage/compare/v6.25.0...v6.26.0) (2026-12-13)
+
+### Features
+
+* **vantage:** show every session on Agents ([5f01d5e](https://github.com/orchard-suite/vantage/commit/5f01d5ee563e705112c67831a30985f45e6c44ca))
+
+### Bug Fixes
+
+* **vantage:** send a session's key as its bearer ([ceeb55d](https://github.com/orchard-suite/vantage/commit/ceeb55de65c02d013e47ec32dfd73418c0819fb3))
+
 ## [6.25.0](https://github.com/orchard-suite/vantage/compare/v6.24.5...v6.25.0) (2026-12-13)
 
 ### Features
