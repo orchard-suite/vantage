@@ -84,6 +84,7 @@ jobs:
             scripts/landed-check.sh scripts/landed-check.sh
             scripts/left-check.sh scripts/left-check.sh
             scripts/turn.sh scripts/turn.sh
+            scripts/spend.sh scripts/spend.sh
             scripts/eval-reply.sh scripts/eval-reply.sh
             scripts/eval-reply.ts scripts/eval-reply.ts
             hooks hooks

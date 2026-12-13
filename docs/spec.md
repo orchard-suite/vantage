@@ -4065,7 +4065,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   page draws the run working it with its newest step, a runs panel with
   earlier rounds folded, the question in the chat's question card, retry,
   refine, and withdraw, and what its agent's delegation lets it do alone
-  and never.
+  and never. Every runtime reports what a run spent in
+  one shape (ORC-4007), a laptop session too: `POST /runs/<run>/spend`
+  sends its tokens so far by kind for each model and its peak, the most
+  context one of its turns read since the report before; totals, never
+  words. The plugin's Stop hook (`scripts/spend.sh`) sends it from the
+  session's transcripts at every stop. The hub prices it at API prices
+  and keeps each report that adds to the one before (`run_spend`); the
+  difference between two reports counts against the items the run worked
+  in that time, shared evenly, so an agent's folded run in an item's
+  activity says how it ended, how long it took, its steps, what it spent,
+  and its peak (VAN-5017).
 - **Agent templates** (ORC-0060). An estate's agent templates are entries
   of the catalog's `agent_template` blueprint, which the runtime writes,
   and each is a named agent here. With `CATALOG_ASK`, an item offers its

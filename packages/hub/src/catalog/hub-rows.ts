@@ -36,8 +36,12 @@ export async function hubRowsOf(db: Db, orgId: string, hub: string, opts: HubRow
 
   // A run names what it was handed only when it worked a team workspace's items: a personal one's words never leave.
   // The items a run worked are read from the events filed under its key, and the events no worker filed yet.
-  const runs = await db.query<{ id: string; user_id: string | null; agent: string | null; handout: HandOut | null; seat: Seat | null; ended: string | null; ended_at: Date | null; started_at: Date; events: number }>(
-    'select r.id, r.user_id, a.name as agent, r.handout, r.seat, r.ended, r.ended_at, r.started_at, r.events from runs r left join agents a on a.id = r.agent_id where r.org_id = $1 order by r.id',
+  // What a run spent is its newest report (VAN-3065): money at API prices, tokens, and the most context a turn read.
+  const runs = await db.query<{ id: string; user_id: string | null; agent: string | null; handout: HandOut | null; seat: Seat | null; ended: string | null; ended_at: Date | null; started_at: Date; events: number; usd: string | null; tokens: string | null; peak: number | null }>(
+    `select r.id, r.user_id, a.name as agent, r.handout, r.seat, r.ended, r.ended_at, r.started_at, r.events, s.usd, s.tokens, s.peak
+       from runs r left join agents a on a.id = r.agent_id
+       left join lateral (select x.usd, x.tokens, (select max(y.peak) from run_spend y where y.org_id = r.org_id and y.run = r.id) as peak from run_spend x where x.org_id = r.org_id and x.run = r.id order by x.at desc limit 1) s on true
+      where r.org_id = $1 order by r.id`,
     [orgId],
   );
   const worked = new Map(
@@ -59,7 +63,7 @@ export async function hubRowsOf(db: Db, orgId: string, hub: string, opts: HubRow
       blueprint: `${PREFIX}run`,
       key: k('run', r.id),
       title: runName(r.id, items.length ? r.handout : null, r.agent),
-      fields: kept({ person: who(r.user_id), agent: r.agent, handed: items.length && r.handout ? runName(r.id, r.handout, r.agent) : null, machine: r.seat?.machine, app: r.seat?.app, state: r.ended ? 'ended' : 'live', ended: r.ended, events: r.events, started_at: iso(r.started_at), ended_at: iso(r.ended_at), url: at(`/runs/${encodeURIComponent(r.id)}`) }),
+      fields: kept({ person: who(r.user_id), agent: r.agent, handed: items.length && r.handout ? runName(r.id, r.handout, r.agent) : null, machine: r.seat?.machine, app: r.seat?.app, state: r.ended ? 'ended' : 'live', ended: r.ended, events: r.events, cost_usd: r.usd === null ? null : Number(r.usd), tokens: r.tokens === null ? null : Number(r.tokens), peak: r.peak, started_at: iso(r.started_at), ended_at: iso(r.ended_at), url: at(`/runs/${encodeURIComponent(r.id)}`) }),
       relations: { items: items.map((key) => k(key)) },
     });
   }

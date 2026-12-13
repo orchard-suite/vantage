@@ -31,6 +31,9 @@
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/left-check.sh\"", "timeout": 15 }]
       },
       {
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/spend.sh\"", "timeout": 10 }]
+      },
+      {
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/eval-reply.sh\"", "timeout": 5 }]
       }
     ]

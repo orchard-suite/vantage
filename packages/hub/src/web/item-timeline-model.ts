@@ -3,7 +3,7 @@
  * newest first, each entry with who wrote it, its words, and the fields it
  * changed, old to new. An agent's run of lines with no words of its own
  * (its claim, its start, its moves, its stop) folds into one row that says
- * how it ended and how long it took, with its steps behind it. The
+ * how it ended, how long it took, and what it spent, with its steps behind it. The
  * reader's own name reads You. Keys in its words come as links.
  */
 import type { KeyLinks } from '@vantage/model';
@@ -13,6 +13,8 @@ import { nameOf } from './people.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import type { Prose } from './desk-stage-model.ts';
 import type { TimelineBy, TimelineEntry } from './item-timeline.ts';
+import type { Spent } from '../tracking/spend.ts';
+import { usd } from '../revise/prices.ts';
 
 /** One field's change: old to new, or only that it changed when its values are too long to keep. */
 export type TlChange = { readonly field: string; readonly changed: true } | { readonly field: string; readonly from?: string; readonly to?: Prose };
@@ -72,13 +74,22 @@ const changeOf = (c: TimelineEntry['changes'][number], keys: KeyLinks, me: strin
 /** The words a stop line says after "stopped working on it", or that it stopped. */
 const STOPPED = 'stopped working on it';
 
-/** How an agent's folded run went: how it ended, if its newest line stopped it, how long it took, and its steps. */
+/** Tokens as a person reads them: 950, 12k, 1.4M. */
+const tokens = (n: number): string => (n < 1000 ? String(Math.round(n)) : n < 1_000_000 ? `${Math.round(n / 1000)}k` : `${(n / 1_000_000).toFixed(1)}M`);
+
+/** What a run spent, in a few words: its cost at API prices, and its peak context when it reported one. */
+export function spentSays(s: Spent): string {
+  return [`${usd(s.usd)} at API prices`, ...(s.peak ? [`peak ${tokens(s.peak)} tokens`] : [])].join(', ');
+}
+
+/** How an agent's folded run went: how it ended, if its newest line stopped it, how long it took, its steps, and what it spent. */
 function foldSays(steps: readonly TimelineEntry[]): string {
   const newest = steps[steps.length - 1]!;
   const ended = newest.what.startsWith(STOPPED) ? (newest.what.slice(STOPPED.length).replace(/^:\s*/, '') || 'it stopped') : undefined;
   const minutes = Math.round((Date.parse(newest.at) - Date.parse(steps[0]!.at)) / 60_000);
   const took = minutes < 1 ? 'under a minute' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-  return [ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : undefined, took, `${steps.length} steps`].filter(Boolean).join(', ');
+  const spent = steps.reduce<Spent | undefined>((a, e) => (e.spent ? { usd: (a?.usd ?? 0) + e.spent.usd, tokens: (a?.tokens ?? 0) + e.spent.tokens, peak: Math.max(a?.peak ?? 0, e.spent.peak) } : a), undefined);
+  return [ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : undefined, took, `${steps.length} steps`, ...(spent ? [spentSays(spent)] : [])].filter(Boolean).join(', ');
 }
 
 /** An agent's line with no words and no proof of its own: bookkeeping that folds with its neighbors. */
