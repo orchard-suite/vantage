@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.27.3](https://github.com/orchard-suite/vantage/compare/v6.27.2...v6.27.3) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** match a past call by a former key ([f20a800](https://github.com/orchard-suite/vantage/commit/f20a8003665091a8c71f54cafd28639f8c2ff2e4))
+
 ## [6.27.2](https://github.com/orchard-suite/vantage/compare/v6.27.1...v6.27.2) (2026-12-13)
 
 ### Bug Fixes
