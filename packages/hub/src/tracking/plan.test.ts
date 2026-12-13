@@ -12,6 +12,9 @@ import { rankBetween } from './rank.ts';
 import { relayKinds } from './register.ts';
 import { itemOutline, kindOutline } from '../text/items.ts';
 
+/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
+
 const ROADMAP = `title: Shop roadmap
 kind: { prefix: RM, name: Shop roadmap, base: roadmap-item, parts: [RM, SW] }
 views: []
@@ -69,7 +72,7 @@ describe('items keep an order inside a horizon', () => {
   test('a place rewrites one row, and every list of the kind shows horizon, then place, then newest', async () => {
     const s = await seeded();
     const { t, p } = s;
-    for (const [i, h] of (['now', 'now', 'now', 'next'] as const).entries()) await put(t.ctx, p, { kind: 'RM', title: `Outcome ${i + 1}`, labels: { horizon: h } }, `r${i}`);
+    for (const [i, h] of (['now', 'now', 'now', 'next'] as const).entries()) await put(t.ctx, p, { kind: 'RM', title: `Outcome ${i + 1}`, owner: 'me', body: SEEN, labels: { horizon: h } }, `r${i}`);
     expect(await keys(s, 'RM')).toEqual(['AUTH-3', 'AUTH-2', 'AUTH-1', 'AUTH-4']);
     expect((await put(t.ctx, p, { item: 'AUTH-1', place: 'first' }, 'p1')).line).toBe('saved AUTH-1 (placed first in now)');
     expect(await keys(s, 'RM')).toEqual(['AUTH-1', 'AUTH-3', 'AUTH-2', 'AUTH-4']);
@@ -89,8 +92,8 @@ describe('items keep an order inside a horizon', () => {
   test('a place beside an item in another horizon is refused, and with the horizon in the same put it moves there', async () => {
     const s = await seeded();
     const { t, p } = s;
-    await put(t.ctx, p, { kind: 'RM', title: 'Now', labels: { horizon: 'now' } }, 'r1');
-    await put(t.ctx, p, { kind: 'RM', title: 'Next', labels: { horizon: 'next' } }, 'r2');
+    await put(t.ctx, p, { kind: 'RM', title: 'Now', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r1');
+    await put(t.ctx, p, { kind: 'RM', title: 'Next', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r2');
     expect((await refused(put(t.ctx, p, { item: 'AUTH-2', place: { before: 'AUTH-1' } }, 'p1'))).message).toContain('set horizon in the same put');
     expect((await refused(put(t.ctx, p, { item: 'AUTH-2', place: { before: 'AUTH-2' } }, 'p2'))).message).toContain('beside itself');
     expect((await put(t.ctx, p, { item: 'AUTH-2', labels: { horizon: 'now' }, place: { before: 'AUTH-1' } }, 'p3')).line).toBe('saved AUTH-2 (labels, placed before AUTH-1)');
@@ -103,8 +106,8 @@ describe('items keep an order inside a horizon', () => {
   test('vantage_item places an item as an event, over HTTP a put takes a place, and a reader who may not edit is refused', async () => {
     const s = await seeded();
     const { t, p, me, ws } = s;
-    await put(t.ctx, p, { kind: 'RM', title: 'One', labels: { horizon: 'now' } }, 'r1');
-    await put(t.ctx, p, { kind: 'RM', title: 'Two', labels: { horizon: 'now' } }, 'r2');
+    await put(t.ctx, p, { kind: 'RM', title: 'One', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r1');
+    await put(t.ctx, p, { kind: 'RM', title: 'Two', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r2');
     const hub = await agent(t, me.headers);
     expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', place: 'first' }] } })).toBe('saved [AUTH-1 (One)](http://hub.test/w/author/work/AUTH-1) (placed first in now)');
     expect(await hub.call('vantage_read', { addresses: ['AUTH-1#history'] })).toContain(': moved it in the list');
@@ -130,7 +133,7 @@ describe('items keep an order inside a horizon', () => {
 
   test('a roadmap opens on Focus, its Schedule, Ranked, and Timeline a tab away, a link made before opens the timeline, and the filter keeps the view', async () => {
     const { t, p, ws, me } = await seeded();
-    await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', labels: { horizon: 'now' } }, 'l1');
+    await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'l1');
     const page = (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=RM${q}`, me.headers);
     const opened = (await page('')).list;
     expect(opened?.display.view).toBe('focus');
@@ -168,7 +171,8 @@ describe('an item has a start and an end', () => {
     await put(t.ctx, p, { kind: 'RM', title: 'Promised alone', labels: { promised: '2026-02-10' } }, 'r5');
     const c = await card(s, 'AUTH-1');
     expect(c.span).toEqual({ start: '2026-01-05', end: '2026-03-01', parts: 3 });
-    expect(c.labels).toEqual({});
+    // Filed with no cost seen in use, it lands in later (VAN-3164).
+    expect(c.labels).toEqual({ horizon: 'later' });
     expect(await itemOutline(t.ctx, p, 'AUTH-1')).toContain('span: 2026-01-05 to 2026-03-01, from 3 parts');
     expect(await kindOutline(t.ctx, p, 'RM', undefined)).toContain('span 2026-01-05..2026-03-01');
     const hub = await agent(t, me.headers);

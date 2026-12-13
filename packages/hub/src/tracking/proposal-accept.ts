@@ -20,6 +20,7 @@ import { attests, checkMove, membersOf, namedBy, passes, type Members } from './
 import { gradeOfMove } from './grade.ts';
 import { checkDates } from './dates.ts';
 import { placement } from './rank.ts';
+import { landsIn } from './now-gate.ts';
 import { defaultsFor } from './owner.ts';
 import { bodyOf } from './read.ts';
 import { groundOf } from './ground.ts';
@@ -107,6 +108,7 @@ async function created(tx: Db, p: Principal, r: Resolved, members: Members, prop
   const { series, number: n, key } = await mint(tx, kind);
   const id = randomId();
   const labels = { ...(c.labels ?? {}) };
+  landsIn(def, labels, c.body, !!c.parent);
   checkDates(def, labels);
   const start = startState(def);
   const bodyId = c.body !== undefined && !def.owner ? await saveBody(tx, id, c.body) : null;

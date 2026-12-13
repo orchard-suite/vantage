@@ -13,6 +13,9 @@ import { itemPart } from '../text/items.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { createWorker } from '../worker/loop.ts';
 
+/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
+
 const KINDS = [
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
   'title: Shop milestones\nkind: { prefix: PLANM, name: Shop milestones, base: milestone }\nviews: []\n',
@@ -39,9 +42,9 @@ async function seeded() {
   await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file', 'status'], ends: nextYear });
   const a = ada.principal;
   await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: '2026-12-15' } }, 'm1');
-  await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', labels: { horizon: 'now', start: '2026-11-01', end: '2026-12-10' } }, 'r1');
-  await put(t.ctx, a, { kind: 'PLAN', title: 'Read through the cache', labels: { horizon: 'later' } }, 'r2');
-  await put(t.ctx, a, { kind: 'PLAN', title: 'Retire the old reports', labels: { horizon: 'next' } }, 'r3');
+  await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', owner: 'me', body: SEEN, labels: { horizon: 'now', start: '2026-11-01', end: '2026-12-10' } }, 'r1');
+  await put(t.ctx, a, { kind: 'PLAN', title: 'Read through the cache', owner: 'me', body: SEEN, labels: { horizon: 'later' } }, 'r2');
+  await put(t.ctx, a, { kind: 'PLAN', title: 'Retire the old reports', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r3');
   await link(t.ctx, a, 'ADA-2', { rel: 'toward', target: 'ADA-1' }, 'l1');
   return { t, ada, bot };
 }

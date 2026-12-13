@@ -17,7 +17,7 @@ const KINDS = [
   'title: Install steps\nkind: { prefix: STEP, name: Install steps, base: task }\nviews: []\n',
 ];
 
-const BODY = 'A store takes orders on the new tills.\n\n## Done when\n\n- The tills take a card.\n- The staff can close the day.\n';
+const BODY = 'A store takes orders on the new tills.\n\n## Seen in use\n\nA queue formed at the old tills.\n\n## Done when\n\n- The tills take a card.\n- The staff can close the day.\n';
 
 /** A store install that ran: an outcome with dated steps, one wait between them and one on work outside it, one step done with a note and a tick. */
 async function world() {

@@ -56,6 +56,7 @@ import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import type { MoveInput } from './move-shape.ts';
+import { judgeNow, landsIn, throughNow } from './now-gate.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -95,6 +96,7 @@ export interface Commit {
   readonly key: string | undefined;
   /** An import brings history that already happened across, so nobody is told about it again. */
   readonly quiet?: true;
+  /** It brings an item from elsewhere as it stands there (an import, a door): its horizon passes the gate into now as it is. */ readonly brought?: true;
 }
 
 /** One event a write makes: the item it lands on, and for an accepted proposal's change, the proposal it names and who that item names. */
@@ -188,6 +190,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
       await refuseLocked(tx, c.p, prior?.workspaceId ?? (e.data.type === 'created' ? e.data.workspaceId : undefined), prior, locks);
       const under = await underway?.judge(e.id, prior, e.data, out.events);
+      await judgeNow(tx, c.p, prior, e, out.events, c.quiet || c.brought);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
       const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal }, pending);
       states.set(e.id, after);
@@ -241,7 +244,7 @@ const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined
 
 /** Makes an item or changes the fields it names, and says what in its words reads hard for a person (VAN-3150). Fields it does not name stay as they are. */
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
-  const a = await putItem(ctx, p, input, key);
+  const a = await throughNow(ctx, p, input, key, (i) => putItem(ctx, p, i, key));
   return a.status === 'done' && !p.mirror && !p.module && !input.copied ? { ...a, line: `${a.line}${await readsHard(ctx, p, a.key, input)}` } : a;
 }
 
@@ -296,6 +299,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
   goalLabels(def, `a new ${kind.address} item`, labels);
   orderLabels(def, p, labels);
+  const lands = p.mirror || input.copied ? '' : landsIn(def, labels, input.body, !!input.parent);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
@@ -306,7 +310,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const id = randomId();
-  const made = await commit({ ctx, p, key }, undefined, async (tx) => {
+  const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
     const bodyId = input.body !== undefined ? await saveBody(tx, id, input.body) : null;
     const start = startState(def);
@@ -318,7 +322,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
       ...(placed ? placedEvents(id, placed) : []),
       ...(plan ? [{ id, data: await against(tx, plan) }] : []),
     ];
-    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}`, key: itemKey, named: (s) => namedBy(def, s, members) };
+    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
   return measured(ctx, p.orgId, made, input);
 }
@@ -348,7 +352,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const now = f.item.bodyId ? ((await maybe<{ text: string }>(ctx.db, 'select text from item_bodies where id = $1', [f.item.bodyId]))?.text ?? '') : '';
     plan = await planOfProposal(ctx, p, input.edits ? editBody(f.item.key, now, input.edits) : input.body!);
   }
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  return commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, f.item.id, async (tx, before) => {
     const s = before!;
     const set: { title?: string; labels?: Record<string, LabelValue | null>; revision?: string; bodyId?: string } = {};
     if (input.title !== undefined && input.title.trim() !== s.title) set.title = input.title.trim();
@@ -589,10 +593,8 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   });
 }
 
-export type { Members };
 export { link } from './link-write.ts';
 export { attach, FILE_MAX } from './attach-write.ts';
-
 
 /** A kind's name as an owner's key carries it: an address as it stands, a code in upper case. */
 const ownerKind = (kind: string): string => (kind.includes('/') ? kind.toLowerCase() : kind.toUpperCase());
