@@ -16,9 +16,9 @@ import { h } from '../dom.ts';
 import { fillCardSheet } from './card-sheet.ts';
 import { installDrag, type Drop } from './drag.ts';
 import { LookBar, type BarLook } from './look-bar.ts';
-import { nudgeText, renderMoves } from './moves.ts';
+import { nudgeText } from './moves.ts';
 import { renderRanked } from './ranked.ts';
-import { renderSchedule } from './schedule.ts';
+import { renderSchedule, scheduleLegend } from './schedule.ts';
 import { SC_CSS } from './schedule-styles.ts';
 import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
@@ -49,6 +49,8 @@ export interface SurfaceOptions {
   readonly place?: string;
   /** Told when the reader opens a place or goes back to every place. */
   readonly onPlace?: (id: string | undefined) => void;
+  /** A page's own bar: the look bar joins it, so the page spends one row on controls. */
+  readonly barAt?: HTMLElement;
 }
 
 function css(): void {
@@ -102,10 +104,12 @@ export class RoadmapSurface {
     this.sheet.hidden = true;
     this.sheet.setAttribute('aria-label', 'Item');
     this.look = opts.look;
-    this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => ((this.program = program), (this.words = words), this.draw()) }, this.barLook(), { switch: !opts.view }) : undefined;
+    const nudge = async (run: string, key: string): Promise<string | undefined> => (source.steer ? source.steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.');
+    this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => ((this.program = program), (this.words = words), this.draw()), nudge }, this.barLook(), { switch: !opts.view }) : undefined;
     const picks = opts.picks;
     this.unwatch = picks?.watch(() => syncPicks(this.el, picks));
-    this.el.append(...(this.bar ? [this.bar.el] : []), this.error, this.body, this.sheet);
+    if (this.bar && opts.barAt) this.bar.joinInto(opts.barAt);
+    this.el.append(...(this.bar && !opts.barAt ? [this.bar.el] : []), this.error, this.body, this.sheet);
     this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
     if (typeof matchMedia === 'function') {
       const phone = matchMedia(PHONE);
@@ -132,6 +136,8 @@ export class RoadmapSurface {
   close(): void {
     this.reading++;
     this.unwatch?.();
+    this.bar?.close();
+    if (this.opts.barAt) this.bar?.el.remove();
   }
 
   private readonly unwatch: (() => void) | undefined;
@@ -202,6 +208,7 @@ export class RoadmapSurface {
     const as = `${this.outcome}\n${this.opened}\n${this.scale}`;
     const keep = as === this.drawnAs || !timeline ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
     this.drawnAs = as;
+    this.bar?.explain(undefined);
     const item = (k: string): void => this.item(k);
     const content =
       this.look === 'flow' && this.outcome === undefined
@@ -229,9 +236,8 @@ export class RoadmapSurface {
     const kind = this.opts.view?.kind;
     const order = this.source.steer ? { place: (k: string, horizon: string | undefined, place: Place) => void this.place(k, horizon, place) } : {};
     const host = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
-    const steer = this.source.steer;
-    const moves = renderMoves(d.moves, { nudge: async (run, key) => (steer ? steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.') });
-    this.body.replaceChildren(moves, this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
+    this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
+    this.body.replaceChildren(this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
     if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.card(this.openKey);
   }

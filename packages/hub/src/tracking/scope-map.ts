@@ -180,7 +180,19 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
   const lanes = await laneWork(ctx, p, reach, base, tree, names);
-  return { person, places: [...lanes.values()].map((l) => ({ id: l.id, name: l.text, workspaces: [...new Set(l.places)], open: l.work })).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name)) };
+  const ids = [...new Set([...lanes.values()].flatMap((l) => l.places))];
+  const homes = new Map((await ctx.dbRead.query<Omit<Place, 'scope'> & { id: string }>('select id, program, slug, name from workspaces where id = any($1::text[])', [ids])).map((w) => [w.id, w]));
+  // A space can serve several programs: each place holds only the items whose scope falls in its lane.
+  const laneIn = (workspace: string, scope: string | null): string | undefined => {
+    const home = homes.get(workspace);
+    return home ? laneOf({ ...home, scope }, tree, names).id : undefined;
+  };
+  return {
+    person,
+    places: [...lanes.values()]
+      .map((l) => ({ id: l.id, name: l.text, workspaces: [...new Set(l.places)], open: l.work, holds: (workspace: string, scope: string | null) => laneIn(workspace, scope) === l.id }))
+      .sort((a, b) => b.open - a.open || a.name.localeCompare(b.name)),
+  };
 }
 
 /** The place a kind's schedule draws: the program or space its own space falls in, its items alone. */

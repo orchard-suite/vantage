@@ -206,9 +206,10 @@ export function scheduleSpan(programs: readonly ScheduleProgram[]): number {
   return Math.max(SCHEDULE_HOURS * HOUR, Math.ceil((late + SPAN_ROOM) / HOUR) * HOUR);
 }
 
-/** Every builder at work, and how many look stuck. */
-export function builderCount(d: ScheduleData): { readonly working: number; readonly stuck: number } {
-  const lanes = d.programs.flatMap((p) => p.lanes.filter((l) => l.builder?.live));
-  const stuck = d.programs.flatMap((p) => Object.values(p.cards).filter((c) => c.live?.stuck)).length;
-  return { working: lanes.length, stuck };
+/** The builders at work in the programs shown (one program, or every one), each counted once, and how many look stuck. */
+export function builderCount(d: ScheduleData, program?: string): { readonly working: number; readonly stuck: number } {
+  const shown = d.programs.filter((p) => !program || p.id === program);
+  const runs = new Set(shown.flatMap((p) => p.lanes.flatMap((l) => (l.builder?.live ? [l.builder.run] : []))));
+  const stuck = new Set(shown.flatMap((p) => Object.values(p.cards).filter((c) => c.live?.stuck).map((c) => c.key)));
+  return { working: runs.size, stuck: stuck.size };
 }

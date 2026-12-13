@@ -6,7 +6,7 @@
  * works from Schedule, Ranked, and the Timeline (VAN-3168): the surface
  * reads and writes them through one store that keeps no copy of its own.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { RoadmapMount } from '../../../hub/src/web/list/model.ts';
 import type { RoadmapBundle } from '../../../viewer/src/roadmap/entry.ts';
 import type { Picks } from '../../../viewer/src/roadmap/pick.ts';
@@ -38,7 +38,12 @@ function usePicks({ picked, pick }: PickProps): Picks | undefined {
   return pick ? store.current : undefined;
 }
 
-export function Roadmap({ m, ...pickProps }: { readonly m: RoadmapMount } & PickProps) {
+/** A page's own bar the roadmap's controls join, so they take one row. */
+interface BarProps {
+  readonly barAt?: RefObject<HTMLElement | null>;
+}
+
+export function Roadmap({ m, barAt, ...pickProps }: { readonly m: RoadmapMount } & PickProps & BarProps) {
   const at = useRef<HTMLDivElement>(null);
   const version = useFrame().version;
   const picks = usePicks(pickProps);
@@ -52,7 +57,8 @@ export function Roadmap({ m, ...pickProps }: { readonly m: RoadmapMount } & Pick
       .then((b) => {
         if (gone || !el) return;
         const token = csrfToken();
-        stop = b.mount(el, { ...m, ...(token ? { csrf: token } : {}), ...(picks ? { picks } : {}) });
+        const bar = barAt?.current;
+        stop = b.mount(el, { ...m, ...(token ? { csrf: token } : {}), ...(picks ? { picks } : {}), ...(bar ? { barAt: bar } : {}) });
       })
       .catch((e: unknown) => {
         if (!gone && el) el.textContent = e instanceof Error ? e.message : 'The roadmap did not load.';

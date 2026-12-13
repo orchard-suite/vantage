@@ -3722,15 +3722,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   of its date. The roadmap and the list read the same items. A `roadmap` view
   shows a kind's items, live and never stored, as a page of its own, not
   a picture on the diagram canvas, with native scrolling under a bar
-  pinned on top: the look switch, the filters, and how fresh it is. It
+  pinned on top: the look switch, the filters, what waits on the reader,
+  how fresh it is, and a help button with how to read the look; on a
+  page with a bar of its own (the Map), they join that bar as one row. It
   opens on the Schedule (VAN-3166): each program's builder slots as
   lanes, from its stream limit and the freeze (steering's `cap` and its
   `why`), each card in the program's one order from now as wide as its
   likely agent time, each lane's likely and late end, a strip of what it
   shipped today with its release, a tray of the lines no builder carries,
-  a program with no builder folded to one row, and above it Your move:
-  every gate that waits on the reader and every builder that looks stuck
-  (quiet over 30 minutes and past its size), each with its act. A drag
+  a program with no builder folded to one row. Each program holds only
+  the items whose scope falls in it, though its spaces serve others too.
+  The bar shows two status dots, Waiting on you and Stuck: every gate
+  that waits on the reader and every builder that looks stuck (quiet
+  over 30 minutes and past its size), each count opening its list with
+  its acts; a quiet dot is green. It counts the builders at work in the
+  programs the filter shows, each once. A drag
   steers the work and says first what it changes: along a lane it writes
   place and horizon, onto another order's lane it moves the goal there,
   and a tray line on a free slot is handed out as a new order, unless the

@@ -94,14 +94,47 @@ describe('the schedule drawn', () => {
     expect(el.querySelector('.sc-line-card')).not.toBeNull();
   });
 
-  test('your move lists each gate with its act, and a stuck builder with a nudge', async () => {
-    const { renderMoves } = await import('./moves.ts');
+  test('what waits on the reader is two dots: a count opens its list, each with its act, and a stuck builder with a nudge', async () => {
+    const { MovesStatus } = await import('./moves.ts');
     const sent: string[] = [];
-    const el = renderMoves(SCHEDULE_FIXTURE.moves, { nudge: async (run, key) => (sent.push(`${run} ${key}`), undefined) });
-    expect(el.querySelector('a.sc-act')!.textContent).toBe('Answer');
-    el.querySelector<HTMLButtonElement>('button.sc-act')!.click();
+    const st = new MovesStatus({ nudge: async (run, key) => (sent.push(`${run} ${key}`), undefined) });
+    st.show(SCHEDULE_FIXTURE.moves);
+    const [yours, stuck] = [...st.el.querySelectorAll<HTMLButtonElement>('.sc-dot')];
+    expect(yours!.className).toBe('sc-dot warn');
+    expect(stuck!.className).toBe('sc-dot bad');
+    yours!.click();
+    expect(st.el.querySelector('a.sc-act')!.textContent).toBe('Answer');
+    stuck!.click();
+    st.el.querySelector<HTMLButtonElement>('button.sc-act')!.click();
     await frame();
     expect(sent).toEqual(['run-1 SW-12']);
+    // Nothing waiting is a quiet green dot, never a warning.
+    st.show([]);
+    expect([...st.el.querySelectorAll<HTMLButtonElement>('.sc-dot')].map((b) => [b.className, b.textContent, b.disabled])).toEqual([
+      ['sc-dot ok', 'Waiting on you0', true],
+      ['sc-dot ok', 'Stuck0', true],
+    ]);
+    expect(st.el.querySelector<HTMLElement>('.sc-status-list')!.hidden).toBe(true);
+    st.close();
+  });
+
+  // An ad blocker hid one header cell, and every row after it slid one column over.
+  test('each cell of the grid names its column, so a hidden cell never slides the rest', async () => {
+    const el = await draw(false);
+    const cells = [...el.querySelector('.sc-grid')!.children].map((c) => [...c.classList].find((k) => k !== 'sc-c'));
+    const placed = (k: string): boolean => SC_CSS.split('}').some((rule) => rule.includes('grid-column') && rule.split('{')[0]!.split(',').some((sel) => sel.trim() === `.${k}`));
+    expect(cells.filter((k) => k !== 'sc-tray' && !placed(k!))).toEqual([]);
+  });
+});
+
+describe('the builders the bar counts', () => {
+  test('each builder once, in the programs the filter shows', async () => {
+    const { builderCount } = await import('@vantage/layout/core');
+    const shop = SCHEDULE_FIXTURE.programs[0]!;
+    const twice: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [shop, { ...shop, id: 'copy', name: 'Copy' }] };
+    expect(builderCount(twice).working).toBe(1);
+    expect(builderCount(twice, 'shop').working).toBe(1);
+    expect(builderCount(SCHEDULE_FIXTURE, 'nowhere').working).toBe(0);
   });
 });
 
@@ -128,8 +161,13 @@ describe('the surface on its schedule', () => {
     expect(s.el.firstElementChild!.classList.contains('rm-bar')).toBe(true);
     expect(s.el.querySelector('.rm-seg [aria-pressed="true"]')!.textContent).toBe('Schedule');
     expect(s.el.querySelector('.rm-error')!.textContent).toBe('');
-    expect(s.el.querySelector('.rm-fresh')!.textContent).toContain('1 builder at work · 1 looks stuck');
-    expect(s.el.querySelector('.sc-yours')).not.toBeNull();
+    expect(s.el.querySelector('.rm-fresh')!.textContent).toContain('1 at work');
+    expect(s.el.querySelector('.rm-bar .sc-status')).not.toBeNull();
+    // How to read it sits behind the help button, not under the work.
+    expect(s.el.querySelector('.rm-body .sc-legend')).toBeNull();
+    s.el.querySelector<HTMLButtonElement>('.rm-help')!.click();
+    expect(s.el.querySelector<HTMLElement>('.rm-legend')!.hidden).toBe(false);
+    expect(s.el.querySelector('.rm-legend')!.textContent).toContain('A lane is a builder slot');
     s.el.querySelector<HTMLElement>('.sc-card[data-key="SW-13"]')!.click();
     expect(s.el.querySelector('.rm-sheet')!.textContent).toContain('#2 in its program');
     await frame();
@@ -139,6 +177,17 @@ describe('the surface on its schedule', () => {
     expect(looks).toEqual(['ranked']);
     expect(s.el.querySelectorAll('.rk-row:not(.rk-cols)')).toHaveLength(5);
     s.el.remove();
+  });
+
+  test("on a page with a bar of its own, the controls join that bar and leave with the surface", async () => {
+    const { RoadmapSurface } = await import('./surface.ts');
+    const bar = document.createElement('header');
+    const s = new RoadmapSurface(source(), { look: 'schedule', barAt: bar });
+    await s.load();
+    expect(s.el.querySelector('.rm-bar')).toBeNull();
+    expect(bar.querySelector('.rm-bar.joined .rm-seg')).not.toBeNull();
+    s.close();
+    expect(bar.querySelector('.rm-bar')).toBeNull();
   });
 });
 
