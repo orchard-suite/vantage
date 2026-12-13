@@ -140,7 +140,7 @@ describe('Agents', () => {
 
   test('says when no agent ran here today', () => {
     const c = drawIn(<FloorView view={{ ...FLOOR, head: [{ text: 'No agent ran today.' }], day: { ...FLOOR.day, rows: [] }, earlier: [], delivered: [], filtered: true }} />).container;
-    expect(c.querySelector('.dy-empty')?.textContent).toBe('No agent ran here today.');
+    expect(c.querySelector('.dy-empty')?.textContent).toBe('No agent worked here today.');
   });
 
   test('the pager steps to the day before with agents, and its calendar marks each day agents ran', () => {

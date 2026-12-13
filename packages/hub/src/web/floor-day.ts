@@ -80,6 +80,13 @@ const HOUR = 3_600_000;
 export const WORK_HOURS = { from: 8, to: 17 } as const;
 /** The most lanes the day draws; the rest are on the agents' pages. */
 export const DAY_ROWS = 60;
+
+/** The longest a finished run that held no item may last and still be only a touch: a session that wrote a note or a link and closed. */
+export const TOUCH = 5 * 60_000;
+
+/** A run that did no work to draw: it finished, never held an item, and lasted less than a touch. It counts in the day, and takes no lane. */
+export const onlyTouched = (r: FloorRun, spans: readonly RunSpan[]): boolean =>
+  r.state === 'finished' && Date.parse(r.heard) - Date.parse(r.started) < TOUCH && !spans.some((s) => s.run === r.id);
 const ORDER: Record<LaneState, number> = { waits: 0, working: 1, idle: 2, stopped: 3, finished: 4 };
 const hourWords = (h: number): string => `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`;
 
@@ -133,7 +140,7 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], pr
   const share = (at: number): number => Math.round(Math.min(1, Math.max(0, (at - t0) / (t1 - t0))) * 10_000) / 10_000;
   const hours = Array.from({ length: 25 }, (_, h) => ({ at: share(instantOf(wall0 + h * HOUR).getTime()), label: hourWords(h), work: h >= WORK_HOURS.from && h <= WORK_HOURS.to }));
   const rows = runs
-    .filter((r) => ranOn(r, day, new Date(t1)))
+    .filter((r) => ranOn(r, day, new Date(t1)) && !onlyTouched(r, spans))
     .map((r) => ({ r, state: laneState(r) }))
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.r.started.localeCompare(b.r.started))
     .slice(0, DAY_ROWS)

@@ -56,4 +56,14 @@ describe('the day', () => {
     const head = floorHead([run, { ...run, id: 'run-b', claimed: false }], today, 'u1');
     expect(head.map((p) => p.text).join('')).toBe('1 working, 1 idle, and 2 ran today.');
   });
+
+  test('a run that only touched an item takes no lane, and still counts in the day', () => {
+    const touch: FloorRun = { ...run, id: 'run-t', state: 'finished', live: false, claimed: false, started: at(30), heard: at(29) };
+    const ids = (spans: Parameters<typeof dayLine>[1], r: FloorRun = touch) => dayLine([r], spans, () => null, 'u1', today, Date.now()).rows.map((l) => l.id);
+    expect(ids([])).toEqual([]);
+    expect(ids([{ run: 'run-t', key: 'BCN-1', from: at(30), to: at(29) }])).toEqual(['run-t']);
+    expect(ids([], { ...touch, heard: at(10) })).toEqual(['run-t']);
+    expect(ids([], { ...touch, state: 'stopped' })).toEqual(['run-t']);
+    expect(floorHead([touch], today, 'u1').map((p) => p.text).join('')).toContain('1 ran today');
+  });
 });

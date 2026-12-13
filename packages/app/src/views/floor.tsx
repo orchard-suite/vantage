@@ -118,7 +118,7 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
         </p>
       ) : null}
       <div className="fl-body">
-        <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent ran${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
+        <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
         {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
       </div>
     </div>
