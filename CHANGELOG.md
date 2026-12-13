@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.24.2](https://github.com/orchard-suite/vantage/compare/v6.24.1...v6.24.2) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** your day draws only connected lanes ([b731d63](https://github.com/orchard-suite/vantage/commit/b731d63667fe47aac232cd810f5256aeec3e5011))
+
 ## [6.24.1](https://github.com/orchard-suite/vantage/compare/v6.24.0...v6.24.1) (2026-12-13)
 
 ### Bug Fixes
