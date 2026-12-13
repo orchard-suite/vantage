@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.27.2](https://github.com/orchard-suite/vantage/compare/v6.27.1...v6.27.2) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** load the program skill first ([6cc9135](https://github.com/orchard-suite/vantage/commit/6cc913568811712db2211d8e16628164bb0da144))
+* **vantage:** let a script's call speak MCP ([5c42490](https://github.com/orchard-suite/vantage/commit/5c424909258a366950a586a3c880027ed6406ef1))
+
 ## [6.27.1](https://github.com/orchard-suite/vantage/compare/v6.27.0...v6.27.1) (2026-12-13)
 
 ### Bug Fixes
