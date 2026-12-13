@@ -3,7 +3,8 @@
 # the person alone: the run (the session id the process started with), the
 # key its hooks speak with, the hub its connection reaches, and what the
 # hooks last sent. The hook is told its session; the headers helper is not,
-# so it reads the run from here.
+# so it reads the run from here when the hook came first, and sends the key
+# alone when it did not: the hub ties the two by the key.
 
 # The Claude process this script runs under: the one the host names, else
 # the first parent that is not a shell.
@@ -44,7 +45,7 @@ vantage_born() {
 
 # Makes the folder this process's own: what a dead process with the same
 # id left there is removed. The headers helper and the session's first
-# hook start at the same moment, so one waits for the other.
+# hook may start at the same moment, so one waits for the other here.
 vantage_claim() {
   v_dir="$(vantage_dir "$1")"
   (umask 077 && mkdir -p "$v_dir") || return 1
@@ -61,6 +62,16 @@ vantage_claim() {
   fi
   rmdir "$v_dir/.lock" 2>/dev/null
   printf '%s' "$v_dir"
+}
+
+# Makes the session's key in its folder, once: the headers helper and the
+# session's first hook may both come first, and the first to make it wins.
+vantage_key() {
+  [ -s "$1/key" ] && return 0
+  (umask 077 && od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$1/key.$$") || return 1
+  ln "$1/key.$$" "$1/key" 2>/dev/null
+  rm -f "$1/key.$$"
+  [ -s "$1/key" ]
 }
 
 # A value as the inside of a JSON string.

@@ -7,12 +7,20 @@
  * person, on the session routes alone: it beats, says its turn, names the
  * run, reports its spend, asks what is left of its hand-out, and ends it.
  * The key opens nothing else.
+ *
+ * The key also ties a connection to its session. A connection may start
+ * before its session's first hook has said which run it is, so it sends
+ * the key alone and the hub keeps the hash under the connection's own
+ * name. The session's first report names its run and speaks with the same
+ * key, and the key moves to that run. A call that sends the key and names
+ * no run is then that run's.
  */
 import { createHash } from 'node:crypto';
 import { RUN_HEADER, RUN_KEY_BEARER, RUN_KEY_HEADER } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
-import { backgroundOf, type Principal } from '../auth/principal.ts';
+import type { Db } from '../db/db.ts';
+import { backgroundOf, CONNECTION_RUN, type Principal } from '../auth/principal.ts';
 import { agentById, agentLabel } from '../auth/agents.ts';
 import { personPrincipal } from '../models/desk.ts';
 
@@ -54,6 +62,59 @@ export async function registerRunKey(ctx: AppContext, p: Principal, key: string)
 }
 
 /**
+ * The run a signed-in call is part of when it names none and sends a
+ * session's key: the run that key was moved to, for the same person. None
+ * while the key still sits under a connection's own name.
+ */
+export async function keyedRun(db: Db, req: Request, orgId: string, userId: string): Promise<string | undefined> {
+  if (req.headers.get(RUN_HEADER)?.trim()) return undefined;
+  const key = runKeyOf(req);
+  if (!key) return undefined;
+  const row = await maybe<{ id: string }>(db, `select id from runs where key_hash = $1 and org_id = $2 and user_id = $3 and id not like '${CONNECTION_RUN}%' limit 1`, [hashOf(key), orgId, userId]);
+  return row?.id;
+}
+
+/**
+ * Moves a key from the connection that sent it with no run to the run its
+ * session names, for the connection's own person and agent. The
+ * connection's row goes when it wrote nothing. A run another person holds
+ * is left as it is, and so is the key. True when the key moved.
+ */
+async function adoptRunKey(db: Db, key: string, run: string, as?: { readonly orgId: string; readonly userId: string }): Promise<boolean> {
+  const hash = hashOf(key);
+  return db.transaction(async (tx) => {
+    const held = await maybe<{ org_id: string; id: string; user_id: string; agent_id: string; background: string | null; events: number }>(
+      tx,
+      `select org_id, id, user_id, agent_id, background, events from runs where key_hash = $1 and id like '${CONNECTION_RUN}%' and user_id is not null and agent_id is not null${as ? ' and org_id = $2 and user_id = $3' : ''} limit 1 for update`,
+      as ? [hash, as.orgId, as.userId] : [hash],
+    );
+    if (!held) return false;
+    const moved = await tx.query<{ id: string }>(
+      `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background) values ($1, $2, $3, $4, now(), now(), 0, $5, $6)
+         on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background)
+         where runs.user_id is not distinct from excluded.user_id returning id`,
+      [held.org_id, run, held.user_id, held.agent_id, hash, held.background],
+    );
+    if (!moved.length) return false;
+    await tx.query('delete from runs where org_id = $1 and id = $2 and events = 0', [held.org_id, held.id]);
+    await tx.query('update runs set key_hash = null where org_id = $1 and id = $2', [held.org_id, held.id]);
+    return true;
+  });
+}
+
+/**
+ * A signed-in session's report carries its key: the hub keeps it on the
+ * run the report names, moving it there from the session's connection when
+ * that connection started first.
+ */
+export async function tieRunKey(ctx: AppContext, p: Principal, key: string): Promise<void> {
+  if (!p.agent || !p.run) return;
+  if (await maybe(ctx.db, 'select 1 from runs where org_id = $1 and id = $2 and key_hash = $3', [p.orgId, p.run, hashOf(key)])) return;
+  if (await adoptRunKey(ctx.db, key, p.run, { orgId: p.orgId, userId: p.userId })) ctx.log.info('run.key.moved', { run: p.run, agentId: p.agent.id });
+  else await registerRunKey(ctx, p, key);
+}
+
+/**
  * Who a run key speaks as: the run's agent, for the run's person, on that
  * run. Undefined when the request carries no run and key the hub keeps, or
  * the person or the agent is gone.
@@ -62,7 +123,9 @@ export async function runKeyPrincipal(ctx: AppContext, req: Request): Promise<Pr
   const key = spokenKey(req);
   const run = req.headers.get(RUN_HEADER)?.trim();
   if (!key || !run || !RUN.test(run)) return undefined;
-  const row = await maybe<{ org_id: string; user_id: string | null; agent_id: string | null }>(ctx.db, 'select org_id, user_id, agent_id from runs where key_hash = $1 and id = $2', [hashOf(key), run]);
+  const kept = (): Promise<{ org_id: string; user_id: string | null; agent_id: string | null } | undefined> => maybe(ctx.db, 'select org_id, user_id, agent_id from runs where key_hash = $1 and id = $2', [hashOf(key), run]);
+  // A key its connection sent before the session named its run moves to the run this first report names.
+  const row = (await kept()) ?? ((await adoptRunKey(ctx.db, key, run)) ? await kept() : undefined);
   if (!row?.user_id || !row.agent_id) return undefined;
   const agent = await agentById(ctx.db, row.agent_id);
   if (!agent || agent.revoked_at) return undefined;

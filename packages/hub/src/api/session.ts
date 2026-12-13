@@ -16,7 +16,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body } from './common.ts';
 import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
-import { runKeyPrincipal } from '../tracking/run-key.ts';
+import { runKeyOf, runKeyPrincipal, tieRunKey } from '../tracking/run-key.ts';
 import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, setTurn } from '../tracking/liveness.ts';
 import { leftOf } from '../tracking/left.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
@@ -36,6 +36,9 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const signed = c.get('principal');
     if (signed && (!signed.agent || !signed.run)) throw new HttpError(403, 'a session route takes an agent that names its run in the run header');
     const p = signed ?? (await runKeyPrincipal(ctx, c.req.raw));
+    // A token's report carries the session's key too, so the hub ties the session's connection to this run.
+    const key = signed ? runKeyOf(c.req.raw) : undefined;
+    if (signed && key) await tieRunKey(ctx, signed, key);
     if (!p?.run) throw new HttpError(401, 'a session route takes the run header, with a token or the run key its session registered as its bearer (Bearer vrk_<key>)');
     return { ...p, run: p.run };
   };

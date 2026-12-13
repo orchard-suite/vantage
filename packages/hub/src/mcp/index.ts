@@ -136,10 +136,11 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
       const body: unknown = await c.req.raw.clone().json().catch(() => undefined);
       const res = await transport.handleRequest(c.req.raw, body === undefined ? undefined : { parsedBody: body });
       if (!isInitializeRequest(body) || !res.ok) return res;
-      // A session that names its run sends the key its hooks will speak with (VAN-3167); the hub keeps it as the connection starts.
+      // A session sends the key its hooks will speak with (VAN-3167); the hub keeps it as the connection starts, under the connection's own name when its session has not said its run yet.
+      const named = p.run ?? p.session ?? `${CONNECTION_RUN}${randomUUID()}`;
       const key = runKeyOf(c.req.raw);
-      if (key) await registerRunKey(ctx, p, key);
-      return sessionNamed(res, p.run ?? p.session ?? `${CONNECTION_RUN}${randomUUID()}`);
+      if (key) await registerRunKey(ctx, { ...p, run: named }, key);
+      return sessionNamed(res, named);
     } finally {
       await door.server.close().catch(() => undefined);
       await door.close();

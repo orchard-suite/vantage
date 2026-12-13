@@ -21,6 +21,7 @@ import type { Principal, SystemRole } from './principal.ts';
 import { IMPORT_HEADER, INSTALL_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
 import { appOf } from '../tracking/apps.ts';
+import { keyedRun } from '../tracking/run-key.ts';
 import { installById, installedWorkspaces } from '../jobs/install.ts';
 import { overrides } from '../roles.ts';
 
@@ -226,7 +227,7 @@ async function knownUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Pr
 async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, bearer: string, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
   if (isJwt(bearer)) {
     if (connectors && appToken(bearer)) return connectorBearer(log, connectors, bearer);
-    if (issuer) return withCallerHeaders(await issuerBearer(db, config, log, issuer, bearer, surface), req);
+    if (issuer) return withCallerHeaders(db, await issuerBearer(db, config, log, issuer, bearer, surface), req);
     log.debug('auth.bearer.rejected', { reason: 'a JWT, and no issuer is configured for it' });
     return {};
   }
@@ -262,7 +263,8 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     }
     scope = { ...scope, workspaceIds: [install.workspaceId] };
   }
-  const run = runHeader(req);
+  // A call that names no run and sends its session's key is that session's run (VAN-3167).
+  const run = runHeader(req) ?? (await keyedRun(db, req, token.org_id, user.id));
   const session = sessionHeader(req);
   const background = runKind(req);
   log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });
@@ -317,9 +319,9 @@ function headerId(req: Request, name: string): string | undefined {
 }
 
 /** A person signed in through the issuer, with the run and the background run their bearer says it is, and whether the call is an import's. */
-function withCallerHeaders(a: Authenticated, req: Request): Authenticated {
+async function withCallerHeaders(db: Db, a: Authenticated, req: Request): Promise<Authenticated> {
   const background = runKind(req);
-  const run = runHeader(req);
+  const run = runHeader(req) ?? (a.principal ? await keyedRun(db, req, a.principal.orgId, a.principal.userId) : undefined);
   const session = sessionHeader(req);
   if (!a.principal || (!background && !run && !session && !importing(req))) return a;
   return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(session ? { session } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}) } };
