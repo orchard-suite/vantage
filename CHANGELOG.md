@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.32.1](https://github.com/orchard-suite/vantage/compare/v6.32.0...v6.32.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** find a face's photo by the name it shows ([29d261f](https://github.com/orchard-suite/vantage/commit/29d261fe3b9c1ffc3f9b9ae29610b250b1f6f5c5))
+
 ## [6.32.0](https://github.com/orchard-suite/vantage/compare/v6.31.0...v6.32.0) (2026-12-13)
 
 ### Features
