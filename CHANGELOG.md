@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.28.2](https://github.com/orchard-suite/vantage/compare/v6.28.1...v6.28.2) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** show a day lane only once it reaches ([852bc40](https://github.com/orchard-suite/vantage/commit/852bc4006361166c84371dd028f29fef527223c9))
+
 ## [6.28.1](https://github.com/orchard-suite/vantage/compare/v6.28.0...v6.28.1) (2026-12-13)
 
 ### Bug Fixes
