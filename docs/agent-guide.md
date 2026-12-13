@@ -6953,6 +6953,115 @@ the run has:
 An HTTP write sends an `Idempotency-Key` header.
 
 
+### The program job
+
+The program job runs a program for its owner (VAN-3067): a workspace
+job (guide#jobs) that sorts each new roadmap item and works each new
+insight, so nobody sorts the roadmap by hand. Its trigger is
+`{"on": "item", "events": ["created"], "kinds": [<the roadmap kind>,
+<the insight kind>]}`, so it starts within minutes of a new one. An
+estate's runtime runs it from a short template that points here, so this
+topic is the job's whole instruction. It acts as its template's own
+agent, in its install's workspace alone.
+
+It works under a standing delegation its owner grants its agent over the
+program (guide#delegations-and-proposals): what the policy lists it does
+alone, and every other change it proposes for the owner to accept in one
+act. With no delegation over the program, it changes nothing: it ends
+with a summary that says the owner must grant one. A sensible policy is
+`[file, split, link, order, ask]`; no policy sets a size, so a size is always
+proposed.
+
+**What it does:**
+
+1. Read its install (`installs/<id>`): `guidance` weighs over this topic.
+   Find its program: the scope its workspace serves (`vantage_outline`
+   the workspace), and its delegation over it (`vantage_outline
+   delegations`, then `delegations/<n>` for the policy).
+2. Read what changed: `program/<scope>#since`, once. It names each new
+   item and insight since the job last looked, and moves only its own
+   bookmark. Work only what is new and still open; what you leave waits
+   for the next run.
+3. **Sort each new roadmap item.** Read it (`PAY-10`), then the
+   program's card (`program/<scope>`) for its outcomes and its order.
+   - Place it under the outcome it serves: a `part-of` link (`split`).
+     An item with no outcome that fits is a question for the owner on
+     the item, never a guess.
+   - Link what it waits on (`waits-on`) and the record that decided it
+     (`decision`; `vantage_find` in the program's registry).
+   - Set its place among its horizon's items (`place`, act `order`).
+   - Leave its horizon alone. A new item lands in `later` unless it
+     names a cost seen in use, and only its owner moves one into `now`
+     (VAN-3164).
+4. **Work each new insight** to an act, as the `vantage-program` skill
+   says for each kind (guide#insights): file what it calls for linked
+   `came-from` it, or link it `became` the record that settles it. Only
+   its owner dismisses one.
+5. **Propose the rest.** Gather every change your policy does not list
+   (a size, a horizon, a change to a title or body) into one proposal
+   for the owner, in the kind whose base is `proposal`: one per run, its
+   reason naming the items and the evidence for each value. Never try a
+   change first to see; a refusal that says you may propose it means
+   propose it, never retry it another way.
+6. End with a summary: what it sorted, what it acted on, and each
+   proposal and question that waits on the owner, by link.
+
+**Its rules.**
+
+- **It never approves, accepts, publishes, or moves an item into now.**
+- **Why for every value.** A size or a place with no reason is not
+  proposed.
+- **One proposal per run.** An open proposal of its own that already
+  names a change is left as it stands.
+
+### The program week job
+
+The program week job writes a program's week (VAN-3067, VAN-3072): a
+workspace job (guide#jobs) on a schedule, such as `{"on": "schedule",
+"cron": "0 8 * * 1"}` for Monday morning. It drafts the program's status
+edition from proof and sweeps the program's decision records for clashes.
+An estate's runtime runs it from a short template that points here. It
+acts as its template's own agent, in its install's workspace alone,
+under a standing delegation over the program whose policy lists
+`status`; with none, it drafts nothing and its summary says so.
+
+**What it does:**
+
+1. Read its install (`installs/<id>`) and find its program and its
+   delegation, as the program job does.
+2. **Draft the status edition** (guide#status-editions). Read
+   `status/<scope>`, write only the words under `## Words`, citing facts
+   by id, and send the facts back as you read them. Say only what the
+   facts show. Never publish: the owner does.
+3. **Sweep the registry** (guide#conflicts-between-records). Read every
+   page of `<PREFIX>#sweep` for the registry the workspace keeps, fold it
+   one page at a time, oldest first, through each lens, check each clash
+   against the code it names, and file each one at `conflicts` with your
+   pick, how sure you are, and the case against. Never file a pair ruled
+   not a conflict, or one already open.
+4. End with a summary: the edition that waits for the owner to publish,
+   and each conflict filed, by link.
+
+**Their calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
+| Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
+| What changed | `vantage_read program/<scope>#since` | `GET /text/read?address=program%2F<scope>%23since` |
+| Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
+| Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
+| Place it | `vantage_item` with `place` | `PUT /items` `{"item": "PAY-10", "place": {"after": "PAY-9"}}` |
+| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [...]}` |
+| File a proposal | `vantage_write` to the proposal kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
+| Read the status draft | `vantage_read status/<scope>` | `GET /text/read?address=status%2F<scope>` |
+| Write its words | `vantage_write` to `status/<scope>` | `POST /text/write` `{"writes": [{"address": "status/<scope>", "text": "..."}]}` |
+| Read the sweep | `vantage_read <PREFIX>#sweep` | `GET /text/read?address=<PREFIX>%23sweep` |
+| File a conflict | `vantage_write` to `conflicts` | `POST /text/write` `{"writes": [{"address": "conflicts", "text": "..."}]}` |
+
+An HTTP write sends an `Idempotency-Key` header.
+
 ### Roadmaps
 
 A roadmap is items of a kind built on the shipped roadmap item. Its

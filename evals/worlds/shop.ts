@@ -85,9 +85,14 @@ export const keyOf = (answer: string): string => {
   return key;
 };
 
-/** An item's text: its title, its labels, and its body. */
-export const item = (title: string, opening: string, labels: Readonly<Record<string, string>> = {}): string =>
-  ['---', `title: ${title}`, ...(Object.keys(labels).length ? ['labels:', ...Object.entries(labels).map(([k, v]) => `  ${k}: ${v}`)] : []), '---', opening, ''].join('\n');
+/** The cost a roadmap item placed in now or next names, so it stays where the world puts it: one with none lands in later (ORC-0072). */
+const SEEN = '## Seen in use\n\nPeople lost time to it last week, and said so.';
+
+/** An item's text: its title, its labels, and its body. A body placed in now or next names its cost seen in use. */
+export const item = (title: string, opening: string, labels: Readonly<Record<string, string>> = {}): string => {
+  const placed = (labels['horizon'] === 'now' || labels['horizon'] === 'next') && !/^#+ seen in use/im.test(opening);
+  return ['---', `title: ${title}`, ...(Object.keys(labels).length ? ['labels:', ...Object.entries(labels).map(([k, v]) => `  ${k}: ${v}`)] : []), '---', opening, ...(placed ? ['', SEEN] : []), ''].join('\n');
+};
 
 /** An accepted record's text. */
 export const record = (title: string, category: number, body: { context: string; decision: string; position?: string; governs?: readonly string[] }): string =>

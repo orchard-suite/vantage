@@ -7,6 +7,8 @@
  * same on any day: PAY-1 slipped ten days, the milestone is five days
  * after it, and the risk's trigger passed three days ago.
  *
+ * Its roadmap holds six outcomes in now, so its kind sets now's cap to 8.
+ *
  * The space keeps one series of keys, so the keys follow the order the
  * items are filed in, and the cases name them: PAY-1 to PAY-10 the
  * roadmap, PAY-11 the outcome, PAY-12 the milestone, PAY-13 a request
@@ -61,7 +63,7 @@ workspaces:
 const kind = (name: string, base: string, more = ''): string => `title: ${name}\nkind:\n  name: ${name}\n  base: ${base}\n${more}views: []\n`;
 
 const KINDS: readonly (readonly [string, string])[] = [
-  ['payments/plan', `title: Payments roadmap\nkind:\n  prefix: PAY\n  name: Payments roadmap\n  base: roadmap-item\n  labels:\n    - { name: size, type: choice, choices: [XS, S, M, L, XL] }\n  parts: [payments/plan]\nviews: []\n`],
+  ['payments/plan', `title: Payments roadmap\nkind:\n  prefix: PAY\n  name: Payments roadmap\n  base: roadmap-item\n  labels:\n    - { name: size, type: choice, choices: [XS, S, M, L, XL] }\n  parts: [payments/plan]\n  now_limit: 8\nviews: []\n`],
   ['payments/milestones', kind('Payments milestones', 'milestone')],
   ['payments/requests', kind('Payments requests', 'request')],
   ['payments/risks', kind('Payments risks', 'risk')],

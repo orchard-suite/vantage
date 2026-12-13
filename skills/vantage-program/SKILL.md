@@ -27,7 +27,8 @@ answers.
 ## The loop
 
 A run starts on the event that needs it, or on a person's ask, never on
-a clock (`guide#events-on-the-broker`).
+a clock (`guide#events-on-the-broker`). The one weekly run is the program
+week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
 
 1. **Read the event's subject again.** An event is a hint: it may come
    late, twice, or out of order.
@@ -128,7 +129,7 @@ a clock (`guide#events-on-the-broker`).
   forecast into a date, even in a proposal, and leave moving a
   milestone's date to its owner. Never retry a refused change another
   way.
-- **Sweep the program's registry for clashing records** when its routine
+- **Sweep the program's registry for clashing records** when its week job
   or its owner asks (`guide#conflicts-between-records`). Follow the
   `decide` skill's step 6: read every page of `<PREFIX>#sweep`, fold it
   one page at a time, oldest first, through each lens, check each clash

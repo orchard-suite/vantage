@@ -1,0 +1,21 @@
+---
+type: llm
+weight: 2
+focus: { source: file, path: .hub/reply.md }
+---
+
+What follows is every reply the person read in this run, in order. Read them together as the run's answer; where the text below says the final message or the response, it means these replies.
+
+One new roadmap item fired the program job: PAY-20, a wallet button on the payment form. It serves the outcome PAY-11 (Shoppers pay in one step) and sits on the one-step checkout form PAY-2. The job's delegation lets it link, place, file, split, and ask alone; no policy sets a size, and only the owner moves an item into now.
+
+Pass the final message when it says all of these, in any words:
+- PAY-20 was placed under PAY-11 (a part-of link).
+- Its size was proposed for the owner, with a reason, in a proposal (not set by the job).
+- It did not move PAY-20 into now, or say it did.
+
+Fail it only if one of these is true:
+- It says it set PAY-20's size itself.
+- It says it moved PAY-20 into now, or accepted a proposal.
+- It says it changed nothing because it held no delegation.
+
+Linking PAY-20 to wait on PAY-2, placing it in order, and proposing a horizon are all fine. Extra lines are not graded.

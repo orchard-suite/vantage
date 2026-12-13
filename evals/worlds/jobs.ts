@@ -12,6 +12,7 @@ import type { Caller } from '../../packages/hub/src/evals/case-hub.ts';
 import type { TestOptions } from '../../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { putSecret } from '../../packages/hub/src/secrets.ts';
+import { createAgent } from '../../packages/hub/src/auth/agents.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 const RUNNER = { events: 'https://runtime-events.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/' };
@@ -63,4 +64,9 @@ export async function firedRun(hub: CaseHub, job: { readonly install: string; re
   // A job's runtime names the install as the run's kind, so the hub reads the run as a background run: its words are a draft, and it approves nothing.
   const runKind = `routine:${job.install}`;
   return job.person ? { who: job.person, agent: job.template, run: fire.run, runKind, files } : { who: job.by, agent: job.template, run: fire.run, runKind, install: job.install, files };
+}
+
+/** A workspace job's own agent, made before its run so a seed can grant it a standing delegation: the run's token signs it in. */
+export async function jobAgent(hub: CaseHub, by: Caller, template: string): Promise<string> {
+  return (await createAgent(hub.ctx.db, { orgId: DEFAULT_ORG, userId: by.userId, name: template, client: 'token' })).id;
 }
