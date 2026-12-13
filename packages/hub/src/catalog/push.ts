@@ -17,6 +17,7 @@ import type { Config } from '../config.ts';
 import { secretResolver } from '../secrets.ts';
 import { approvalsBlueprint, offered } from './kinds.ts';
 import { inventoryOf, type Entity } from './inventory.ts';
+import { moversOf } from '../tracking/movers.ts';
 import { approvalsOf } from './approvals.ts';
 import { peopleOf } from './people.ts';
 import { laborOf } from './labor.ts';
@@ -76,7 +77,11 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
   }
   const hub = ctx.config.PUBLIC_URL.replace(/\/$/, '');
   const members = { members: setting.people?.members === true };
-  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub, members)), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await hubRowsOf(ctx.dbRead, orgId, hub, members)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId, pricesOf(ctx.config)))];
+  // Who moves each open item next rides on its row (ORC-4026 point 4), folded the way its card reads it.
+  const started = Date.now();
+  const movers = await moversOf(ctx, orgId);
+  log.info('catalog.movers', { items: movers.length, nobody: movers.filter((m) => m.mover.kind === 'nobody').length, ms: Date.now() - started });
+  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub, { ...members, movers })), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await hubRowsOf(ctx.dbRead, orgId, hub, members)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId)), ...(await sproutUseOf(ctx.dbRead, orgId, pricesOf(ctx.config)))];
   const approvals = setting.approvals ? await approvalsOf(ctx.dbRead, orgId, hub, setting.approvals) : [];
   const all = [...inventory, ...approvals];
   const hash = hashOf(all);

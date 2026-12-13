@@ -1,0 +1,98 @@
+/** One fold says who moves next on every open thing (ORC-4026): the card, the next turn, and the catalog row read it, and nobody is a fault the check mends or raises. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { inventoryOf } from '../catalog/inventory.ts';
+import { findItem } from './access.ts';
+import { cardOf } from './read.ts';
+import { itemTurn } from './item-turn.ts';
+import { SHAPED } from './footing-kit.ts';
+import { ask } from './questions.ts';
+import { claim } from './work.ts';
+import { link, move, put } from './write.ts';
+import { faultsBySpace, moversOf } from './movers.ts';
+import { mendMovers } from './mover-mend.ts';
+import { orderPass } from './order-check.ts';
+
+const AGENTIC = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
+
+/** A team space with three approved plans: one nobody started, one that waits on it, and one handed to agents. */
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const p = ada.principal;
+  const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) });
+  expect(made.status).toBe(201);
+  const slug = (made.body['slug'] ?? (made.body['workspace'] as { slug: string } | undefined)?.slug) as string;
+  expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: AGENTIC }) })).status).toBe(201);
+  const keys: string[] = [];
+  for (const [i, title] of ['Cache the prices', 'Show the cached prices', 'Warm the cache'].entries()) {
+    const { key } = await put(t.ctx, p, { kind: 'SB', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${i}`);
+    await move(t.ctx, p, key, { to: 'shaping' }, `s${i}`);
+    await move(t.ctx, p, key, { to: 'ready' }, `r${i}`);
+    keys.push(key);
+  }
+  await link(t.ctx, p, keys[1]!, { rel: 'waits-on', target: keys[0]! }, 'l2');
+  await put(t.ctx, p, { item: keys[2]!, delegate: true }, 'd3');
+  const mover = async (key: string) => {
+    const f = await findItem(t.ctx, p, key);
+    return { card: (await cardOf(t.ctx, p, f)).mover, fold: (await itemTurn(t.ctx, f.item, f.kind.definition)).turn?.mover };
+  };
+  return { t, p, keys, mover, slug };
+}
+
+describe('who moves next', () => {
+  test('is a person, a queue, or a run, and the card says the one the next turn folds', async () => {
+    const { t, p, keys, mover } = await seeded();
+    const [one, two, three] = keys as [string, string, string];
+    expect((await mover(one)).fold).toMatchObject({ kind: 'person', who: p.userId });
+    expect((await mover(one)).card).toMatch(/^person ada@example\.com, since \d{4}-\d{2}-\d{2} \d{2}:\d{2} [A-Z]+$/);
+    // A wait on another item is the hub's: it frees it when that one closes.
+    expect((await mover(two)).fold).toMatchObject({ kind: 'queue', who: 'hub' });
+    expect((await mover(three)).fold).toMatchObject({ kind: 'queue', who: `agents:${p.userId}` });
+
+    // An agent's claim makes the run its mover, since the claim.
+    const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    const run: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
+    await claim(t.ctx, run, three, undefined, 'c3');
+    const claimed = await mover(three);
+    expect(claimed.fold).toMatchObject({ kind: 'run', who: 'run-a' });
+    expect(claimed.card).toStartWith('run run-a, since ');
+
+    // A question waits on the person it asks, since it was asked, even while the run holds it.
+    await ask(t.ctx, run, three, 'Which region holds the cache?', 'q3', { header: 'Region', why: 'The deploy waits on it.', words: true });
+    const asked = (await mover(three)).fold!;
+    const q = (await findItem(t.ctx, p, three)).item.questions[0]!;
+    expect(asked).toEqual({ kind: 'person', who: p.userId, since: q.at });
+  });
+
+  test("an open item's catalog row carries its mover, and its space counts the ones nobody moves", async () => {
+    const { t, p, keys } = await seeded();
+    const unowned = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache' }, 'u1')).key;
+    const movers = await moversOf(t.ctx, p.orgId);
+    expect(movers.find((m) => m.item.key === unowned)?.mover).toMatchObject({ kind: 'nobody', fault: 'unowned' });
+    const rows = await inventoryOf(t.ctx.db, p.orgId, 'https://hub.example', { members: false, movers });
+    const row = (key: string) => rows.find((e) => e.blueprint.endsWith('item') && e.title.startsWith(`${key} `))?.fields;
+    expect(row(keys[0]!)).toMatchObject({ mover: 'person', mover_id: 'ada@example.com' });
+    expect(row(keys[2]!)).toMatchObject({ mover: 'queue', mover_id: 'agents:ada@example.com' });
+    expect(row(unowned)).toMatchObject({ mover: 'nobody', mover_id: 'unowned' });
+    expect(row(keys[0]!)?.['mover_since_at']).toEqual(expect.any(String));
+    const counted = rows.filter((e) => e.blueprint.endsWith('workspace') && e.fields['no_mover'] === 1);
+    expect(counted.map((e) => e.fields['faults'])).toEqual([['unowned=1']]);
+    expect(faultsBySpace(movers).get(movers.find((m) => m.item.key === unowned)!.item.workspaceId)).toEqual({ orphan: 0, unowned: 1 });
+  });
+
+  test('the check that carries orders raises an item nobody moves to its space owner, in the same pass, once', async () => {
+    const { t, p } = await seeded();
+    const unowned = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache' }, 'u1')).key;
+    await orderPass(t.ctx, p.orgId);
+    const item = (await findItem(t.ctx, p, unowned)).item;
+    expect(item.questions).toHaveLength(1);
+    expect(item.questions[0]!.to).toEqual([{ kind: 'user', id: p.userId }]);
+    expect(item.questions[0]!.text).toContain(`Who answers for ${unowned}?`);
+    // The question makes its person the mover, so the next pass raises nothing more.
+    expect((await moversOf(t.ctx, p.orgId, [item.id]))[0]!.mover).toMatchObject({ kind: 'person', who: p.userId });
+    expect((await mendMovers(t.ctx, p.orgId, [item.id])).size).toBe(0);
+  });
+});

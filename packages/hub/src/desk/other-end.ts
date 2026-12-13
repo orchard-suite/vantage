@@ -15,7 +15,7 @@ import type { Found } from '../tracking/access.ts';
 import { classOf, stateOf, type KindDef } from '../tracking/kinds.ts';
 import { checkMove, mayMake, shapedMoves, type Caller, type Members } from '../tracking/gate.ts';
 import type { Ground } from '../tracking/ground.ts';
-import { working, type ItemState, type ReleaseHow } from '../tracking/state.ts';
+import type { ItemState, ReleaseHow } from '../tracking/state.ts';
 import { liveRoutines, type Routine } from '../tracking/routine.ts';
 import { covering, inForce, standingById } from '../tracking/standing.ts';
 import { asAgentPerson, matching } from '../tracking/routine-fire.ts';
@@ -24,6 +24,7 @@ import type { Asker } from './queue.ts';
 import { aheadLine, aheadOf, becomes } from './ahead.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { freesOnClose } from '../tracking/facts.ts';
+import { workerOf } from '../tracking/mover.ts';
 
 /** Where the work on the other end is now. */
 export type Where = 'running' | 'waiting' | 'stopped' | 'ended' | 'person' | 'nobody';
@@ -81,13 +82,15 @@ async function holderName(db: Db, s: ItemState, people: (ids: readonly string[])
 export async function otherEndOf(ctx: AppContext, f: Found, asker: Asker | null, people: (ids: readonly string[]) => Promise<Map<string, string>>, now = Date.now()): Promise<OtherEnd> {
   const s = f.item;
   const waits = s.questions.length > 0;
-  if (live(s, now)) {
+  // Who works it now is the fold's (ORC-4026), so the card and the item's mover never disagree.
+  const worker = workerOf(s, live(s, now) ? s.updatedAt : undefined);
+  if (worker && s.claim && live(s, now)) {
     const who = await holderName(ctx.dbRead, s, people);
-    const run = s.claim!.run.startsWith('user:') ? undefined : s.claim!.run;
-    if (!s.claim!.agentId) return { where: 'person', line: `${who} is on ${s.key}.` };
-    return waits ? { where: 'waiting', line: `${who} is on ${s.key}, and waits for your answer.`, ...(run ? { run: runHref(run) } : {}) } : { where: 'running', line: `${who} is working on ${s.key} now.`, ...(run ? { run: runHref(run) } : {}) };
+    if (worker.kind === 'person') return { where: 'person', line: `${who} is on ${s.key}.` };
+    const run = worker.who.startsWith('user:') ? {} : { run: runHref(worker.who) };
+    return waits ? { where: 'waiting', line: `${who} is on ${s.key}, and waits for your answer.`, ...run } : { where: 'running', line: `${who} is working on ${s.key} now.`, ...run };
   }
-  if (working(s.live)) return { where: 'running', line: `An agent on ${s.live.runtime} is working on ${s.key} now.`, run: runHref(s.live.run) };
+  if (worker?.kind === 'run' && s.live) return { where: 'running', line: `An agent on ${s.live.runtime} is working on ${s.key} now.`, run: runHref(worker.who) };
   if (asker?.kind === 'agent') {
     const how = await lastRelease(ctx.dbRead, s.id);
     const ended = how === 'exited' || how === 'lost' || how === 'lapsed';
@@ -173,11 +176,12 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   const s = f.item;
   const word = what === 'answer' ? 'Your answer' : what === 'note' ? 'Your note' : 'This';
   if (e.type === 'released') return { reach: 'nobody', before: `The agent stops and lets go of ${s.key}.`, after: `The agent let go of ${s.key}.` };
-  if (live(s, now) && s.claim!.agentId) {
-    const run = s.claim!.run.startsWith('user:') ? undefined : runHref(s.claim!.run);
+  const worker = workerOf(s, live(s, now) ? s.updatedAt : undefined);
+  if (worker?.kind === 'run' && live(s, now)) {
+    const run = worker.who.startsWith('user:') ? undefined : runHref(worker.who);
     return { reach: 'run', before: `${word} goes to the agent working on ${s.key}.`, after: `Sent to the agent working on ${s.key}.`, ...(run ? { href: run } : {}) };
   }
-  if (working(s.live)) return { reach: 'run', before: `${word} goes to the agent on ${s.live.runtime} working on ${s.key}.`, after: `Sent to the agent working on ${s.key}.`, href: runHref(s.live.run) };
+  if (worker?.kind === 'run' && s.live) return { reach: 'run', before: `${word} goes to the agent on ${s.live.runtime} working on ${s.key}.`, after: `Sent to the agent working on ${s.key}.`, href: runHref(worker.who) };
   const fires = await routineFor(ctx, f, e);
   if (fires) return { reach: 'routine', before: `${word} starts ${fires.agent} on ${s.key} now, by ${fires.r.name}.`, after: `${fires.agent} starts on ${s.key}. Watch it under Agents.`, href: '/floor' };
   if (e.type === 'answered') {

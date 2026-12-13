@@ -4063,6 +4063,23 @@ note you may change has Edit or retract under it.
   A person's Desk holds an item only when its next turn is theirs, read
   from the same code; a move that only takes work back (reshape, reopen,
   send back) never puts an item there (VANR-398).
+- The card's `mover` says who moves next, folded from the next turn and
+  what the item holds, with the time it took the item (ORC-4026). It is
+  one of four. `run`: an agent's run holds it by its claim, or a runtime
+  reports one working it. `machine`: a person's machine runs an order's
+  goals. `person`: someone answers its question, approves or checks it,
+  or starts or does it as its owner. `queue`: the hub (proof, a job, or a
+  wait on an item, a run, a record, or a day frees it), the agents acting
+  for its owner (`agents:`), or a team (`team:`). `nobody` is never a
+  mover: it is a fault with a name, `orphan` (its work shipped and
+  nothing says what is left) or `unowned` (it waits on an owner it has
+  none of). The check that carries orders reads the mover of each item a
+  write touched and mends a fault in the same pass: an unowned item takes
+  its scope's steward as owner, and else the hub asks its owner (or its
+  space's owner) a question, which makes them its mover. An order's move
+  is the same fold. The catalog row of each open item carries `mover`,
+  `mover_id`, and `mover_since_at`, and each team workspace counts its
+  faults (`no_mover`, `faults`). You never set a mover: act on the item.
 - `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
   plugin beats for your session every 15 seconds, and the claim lasts
   while the beats arrive: you never renew it, and never send a heartbeat
@@ -5705,7 +5722,8 @@ it.
   time is the default.
 - The hub stamps `from` (the conversation or run that wrote it) and
   keeps `move` (whose move it is: `run`, `machine`, or `person`) and
-  `tries`. Do not set them.
+  `tries`. Do not set them. Its card's `mover` reads `move`, so the
+  order, its next turn, and its catalog row say the same (ORC-4026).
 - When a goal closes, the hub starts the next, in its turn, whether it
   is not started or at rest. A goal at rest that nobody holds is not
   under way, until the order starts it (VAN-3164). When the next goal's

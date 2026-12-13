@@ -14,6 +14,7 @@ import { claimHolds } from './liveness.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
 import type { ItemState } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
+import { HUB_QUEUE, type Mover } from './mover.ts';
 
 /** Who each actor is: a person by their address or name, or a connector that wrote as its own app by its name. */
 export async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -86,4 +87,17 @@ export async function itemTurn(ctx: AppContext, item: ItemState, def: KindDef): 
   };
   const turn = await turnOf(ctx, { item, def, owner: parts.owner, asker: parts.asker, holders: parts.holders, claim: parts.claim.claim, criteria: parts.criteria.criteria });
   return { turn, parts };
+}
+
+/** Who moves next, as the card says it: what kind, who by name, and since when (ORC-4026). */
+export async function moverLine(ctx: AppContext, m: Mover): Promise<string> {
+  const since = `since ${clockOf(m.since)}`;
+  if (m.kind === 'nobody') return `nobody, ${since}: a fault (${m.fault === 'orphan' ? 'orphan: its work shipped and nothing says what is left' : 'unowned: it waits on its owner and has none'})`;
+  if (m.kind === 'run') return `run ${m.who.replace(/^(user|agent):/, '').slice(0, 8)}, ${since}`;
+  if (m.kind === 'queue' && m.who === HUB_QUEUE) return `queue: the hub, ${since}`;
+  const [kind, id] = m.kind === 'queue' ? (m.who.split(':') as [string, string]) : ['user', m.who];
+  const owner = kind === 'team' ? ({ kind: 'team', id } as const) : ({ kind: 'user', id } as const);
+  const name = (await ownerLabels(ctx.db, [owner])).get(ownerKey(owner)) ?? (kind === 'team' ? 'a team' : 'a person');
+  if (m.kind === 'queue') return kind === 'team' ? `queue: team ${name}, ${since}` : `queue: the agents acting for ${name}, ${since}`;
+  return `${m.kind === 'machine' ? `machine of ${name}` : `person ${name}`}, ${since}`;
 }

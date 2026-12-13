@@ -9,7 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { find, type Row } from '../tracking/read.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import { itemHref } from './item-href.ts';
-import { MOVES, type OrderMove } from '../tracking/order.ts';
+import { orderMoveOf, type OrderMove } from '../tracking/order.ts';
 
 /** How many orders a space or a person lists: every open one, and the newest that closed. */
 export const ORDERS_SHOWN = 20;
@@ -68,10 +68,9 @@ export async function ordersView(ctx: AppContext, p: Principal, of: OrdersOf): P
       )
     : [];
   const by = new Map(facts.map((f) => [f.key, f]));
-  const moveOf = (r: Row): OrderMove | null => (r.class === 'in-progress' ? (MOVES.find((m) => m === r.labels['move']) ?? null) : null);
   const view = rows.map((r): OrderRow => {
     const f = by.get(r.key);
-    return { key: r.key, title: r.title, href: itemHref(r.workspace, r.key), move: moveOf(r), class: r.class, goals: { done: f?.done ?? 0, total: f?.total ?? 0 }, line: f?.line && f.at ? { text: f.line, at: f.at.toISOString() } : null };
+    return { key: r.key, title: r.title, href: itemHref(r.workspace, r.key), move: orderMoveOf(r) ?? null, class: r.class, goals: { done: f?.done ?? 0, total: f?.total ?? 0 }, line: f?.line && f.at ? { text: f.line, at: f.at.toISOString() } : null };
   });
   const at = (o: OrderRow): number => (o.line ? Date.parse(o.line.at) : 0);
   const sorted = [...view.filter((o) => o.class === 'in-progress').sort((a, b) => at(b) - at(a)), ...view.filter((o) => o.class !== 'in-progress')];
