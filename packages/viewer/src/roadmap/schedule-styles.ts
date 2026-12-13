@@ -127,5 +127,6 @@ export const SC_CSS = `
   .rk-row>:nth-child(5){display:none}
   .rk-item{flex-wrap:wrap;white-space:normal}
   .rk-rails{display:none}
+  .rk-table{--rk-rails:0px!important}
 }
 `;

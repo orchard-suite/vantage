@@ -49,7 +49,7 @@ export const RM_CSS = `
 .rm-shelf{height:auto;min-height:32px;padding:6px 12px;border-style:dashed;border-radius:var(--r-m);background:none;text-align:left}
 .rm-card:has(>.wb-pick){padding-right:34px}
 .rm-card .wb-pick{position:absolute;right:6px;top:6px;width:24px;height:24px;margin:0}
-.rm-tl-pick{position:absolute;z-index:2;width:16px;height:16px;margin:0}.rm-span.picks{padding-left:26px}
+.rm-tl-pick{position:absolute;z-index:1;width:16px;height:16px;margin:0}.rm-span.picks{padding-left:26px}
 
 .rm-tl{display:grid;min-width:min-content;position:relative}
 .rm-tl-corner,.rm-tl-axis{position:sticky;top:0;z-index:3;height:32px;background:var(--panel);border-bottom:1px solid var(--line)}
