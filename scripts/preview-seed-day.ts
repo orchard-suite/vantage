@@ -9,7 +9,8 @@
  * the brief's extremes too: 300 mails, 40 of them in one hour, a six-hour
  * meeting of 65 people over two others, and short meetings back to back.
  * The organization switches the mail template on; the items Ada closed
- * come from the hub itself.
+ * come from the hub itself. Started with PREVIEW_DAY=none, it stays off,
+ * as on a hub with no Microsoft 365 tools.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 
@@ -140,5 +141,6 @@ export function dayEndpoint(next: typeof fetch): typeof fetch {
 
 /** The organization turns Microsoft 365 on for every person; Ada's day reads through it. */
 export async function seedDay(_t: TestApp, call: Call, ada: { readonly headers: Record<string, string> }): Promise<void> {
+  if (process.env['PREVIEW_DAY'] === 'none') return;
   await call(ada.headers, 'PUT', '/switches/mail', { on: true, version: MAIL_TEMPLATE.fields.version });
 }

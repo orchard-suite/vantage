@@ -8,6 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf, dayText, timeZone } from '../day.ts';
+import type { ActivityKind } from './activity.ts';
 import { foldDay, type DayFold } from './fold.ts';
 import { readDay, SOURCES, windowOf, type DayGap } from './read.ts';
 
@@ -27,7 +28,22 @@ export interface DayModel {
   readonly own: boolean;
   readonly fold: DayFold;
   readonly gaps: readonly DayGap[];
+  /** The kinds the day can see: Today draws a lane only for these. */
+  readonly sees: readonly ActivityKind[];
 }
+
+/**
+ * The kinds of every source connected for the person. One that is off,
+ * reaches no product, or waits on a sign-in sees nothing. One whose read
+ * only failed still sees, as it reads again; so does a live source the
+ * first read (`own`) has not asked yet, so the page does not grow when
+ * it answers.
+ */
+export const seenBy = (gaps: readonly DayGap[]): readonly ActivityKind[] =>
+  SOURCES.filter((s) => {
+    const g = gaps.find((x) => x.source === s.name);
+    return !g || g.gap === 'failed';
+  }).flatMap((s) => s.kinds);
 
 const shift = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -48,5 +64,6 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
     own,
     fold: foldDay(read.activity, Date.now()),
     gaps: read.gaps,
+    sees: seenBy(read.gaps),
   };
 }

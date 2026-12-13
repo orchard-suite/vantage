@@ -16,7 +16,7 @@ import { readTranscript, transcriptFile, transcriptName } from '../day/transcrip
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/day', summary: "The caller's day folded into chapters (VAN-5052): mail in and out, meetings and calls with their transcripts, and items closed, read live as them (VAN-3157). day is YYYY-MM-DD, today by default; sources=own answers the hub's own rows at once, before the tools are read", tag: 'day', query: ['day', 'sources'], auth: 'user', responses: { '200': '{ day, label, today, prev, next?, zone, at, own, fold: { chapters, counts, justEnded? }, gaps: [{ source, gap, signIn? }] }', '400': 'a day that does not read' } });
+  reg.add({ method: 'get', path: '/day', summary: "The caller's day folded into chapters (VAN-5052): mail in and out, meetings and calls with their transcripts, and items closed, read live as them (VAN-3157). day is YYYY-MM-DD, today by default; sources=own answers the hub's own rows at once, before the tools are read", tag: 'day', query: ['day', 'sources'], auth: 'user', responses: { '200': '{ day, label, today, prev, next?, zone, at, own, fold: { chapters, counts, justEnded? }, gaps: [{ source, gap, signIn? }], sees: the activity kinds a connected source fills }', '400': 'a day that does not read' } });
   app.get('/day', async (c) => {
     const sources = c.req.query('sources');
     if (sources && sources !== 'own' && sources !== 'all') throw badRequest('sources is own or all');

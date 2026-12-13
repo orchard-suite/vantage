@@ -1094,7 +1094,9 @@ export interface IndexTarget {
   outside work hatched, with a Talk lane of a bar for each meeting or
   Teams call at its true length, a Mail lane of what came in and what was
   sent each quarter hour, and a Work lane of the items closed each half
-  hour, each kind in its own color; a mark names itself on hover and
+  hour, each kind in its own color, and a lane only while a connected
+  source fills it (a hub with no Microsoft 365 tools draws Work alone);
+  a mark names itself on hover and
   opens a card under the strip (a meeting's people, its transcript to
   read or download as a file, and Teams); the meeting that just ended
   sits above the strip with its transcript; and the full day opens in a

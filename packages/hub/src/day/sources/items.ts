@@ -13,6 +13,7 @@ const CLOSES = 200;
 export const itemsSource: DaySource = {
   name: 'items',
   live: false,
+  kinds: ['closed'],
   async read(ctx, p, w) {
     // Read by item (VAN-3122): the items that reached a done state in the day, then each one's last move, by whom.
     const rows = await ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; at: Date; actor_kind: string }>(
