@@ -1,0 +1,92 @@
+/**
+ * Where each open goal of an order stands: who moves it next, or, for a
+ * goal that waits on items, who moves each item that holds it. It follows
+ * a goal's waits down to the items whose next turn is not a wait on other
+ * items, and reads each one's mover from the one fold (ORC-4026), never a
+ * rule of its own, so the order's wake and every card say the same mover.
+ */
+import type { AppContext } from '../context.ts';
+import { itemLink, titledLink, workspaceSlug } from '../text/links.ts';
+import { people } from './item-turn.ts';
+import { HUB_QUEUE } from './mover.ts';
+import { moversOf, type ItemMover } from './movers.ts';
+
+/** How far down a chain of waits the walk goes; past it, the item it reached stands for the rest. */
+const DEPTH = 6;
+
+/** Who moves one item that holds a goal, in the words its wake says. */
+export interface Stand {
+  /** It is the goal itself, not an item it waits on. */
+  readonly self: boolean;
+  /** The item as a link with its title. */
+  readonly link: string;
+  /** Its next mover is the order's person. */
+  readonly mine: boolean;
+  /** An agent run, a machine, or the agents acting for the order's person work it. */
+  readonly working: boolean;
+  /** What follows the goal's name when it is the goal itself (`waits on you`), and what follows an item it waits on (`which is yours to move`). */
+  readonly said: { readonly self: string; readonly item: string };
+}
+
+/** The open items an item waits on, by id. */
+const waitIds = (m: ItemMover): string[] => m.item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
+
+/** Each open goal's stands, by goal id: the goal itself when nothing holds it, else each item at the end of its waits. */
+export async function standsOf(ctx: AppContext, orgId: string, person: string | null, goals: readonly string[]): Promise<Map<string, Stand[]>> {
+  const read = new Map<string, ItemMover>();
+  const load = async (ids: readonly string[]): Promise<void> => {
+    const want = [...new Set(ids)].filter((id) => !read.has(id));
+    for (const m of await moversOf(ctx, orgId, want)) read.set(m.item.id, m);
+  };
+  await load(goals);
+  // Each goal walks its waits a level at a time; every level reads all goals' next items at once.
+  const ends = new Map<string, ItemMover[]>();
+  let level = goals.flatMap((g) => (read.has(g) ? [{ goal: g, id: g, seen: new Set([g]) }] : []));
+  for (let depth = 0; level.length; depth++) {
+    await load(level.flatMap((n) => (read.get(n.id)!.turn.whose === 'waits' ? waitIds(read.get(n.id)!) : [])));
+    const next: typeof level = [];
+    for (const n of level) {
+      const m = read.get(n.id)!;
+      const under = m.turn.whose === 'waits' && depth < DEPTH ? waitIds(m).filter((id) => read.has(id) && !n.seen.has(id)) : [];
+      if (!under.length) ends.set(n.goal, [...(ends.get(n.goal) ?? []), m]);
+      for (const id of under) next.push({ goal: n.goal, id, seen: new Set([...n.seen, id]) });
+    }
+    level = next;
+  }
+  const all = [...ends.values()].flat();
+  const names = await people(ctx, all.flatMap((m) => [m.mover.kind === 'person' ? m.mover.who : null, m.mover.kind === 'queue' && m.mover.who.startsWith('agents:') ? m.mover.who.slice('agents:'.length) : null]));
+  const slugs = new Map<string, string>();
+  for (const m of all) if (!slugs.has(m.item.workspaceId)) slugs.set(m.item.workspaceId, await workspaceSlug(ctx, m.item.workspaceId));
+  const out = new Map<string, Stand[]>();
+  for (const [goal, items] of ends) {
+    const seen = new Set<string>();
+    const stands: Stand[] = [];
+    for (const m of items) {
+      if (seen.has(m.item.id)) continue;
+      seen.add(m.item.id);
+      stands.push({ self: m.item.id === goal, link: titledLink(m.item.key, m.item.title, itemLink(ctx, slugs.get(m.item.workspaceId) ?? '', m.item.key)), ...whoOf(m, person, names) });
+    }
+    out.set(goal, stands);
+  }
+  return out;
+}
+
+type Said = Pick<Stand, 'mine' | 'working' | 'said'>;
+
+const words = (mine: boolean, working: boolean, self: string, item: string): Said => ({ mine, working, said: { self, item } });
+
+/** Who moves an item, said to the order's person. */
+function whoOf(m: ItemMover, person: string | null, names: ReadonlyMap<string, string>): Said {
+  const v = m.mover;
+  const name = (id: string): string => names.get(id) ?? id;
+  if (v.kind === 'person') return v.who === person ? words(true, false, 'waits on you', 'which is yours to move') : words(false, false, `waits on ${name(v.who)}`, `which ${name(v.who)} moves next`);
+  if (v.kind === 'run') return words(false, true, 'is under way', 'which a run works now');
+  if (v.kind === 'machine') return words(false, true, 'is under way', `which ${v.who === person ? 'your machine' : `the machine of ${name(v.who)}`} works now`);
+  if (v.kind === 'nobody') return words(false, false, `waits on nobody: ${v.fault === 'orphan' ? 'its work shipped and nothing says what is left' : 'it has no owner'}`, `which nobody moves: ${v.fault === 'orphan' ? 'its work shipped and nothing says what is left' : 'it has no owner'}`);
+  if (v.who === HUB_QUEUE) return words(false, false, `waits on ${m.turn.text}`, `which waits on ${m.turn.text}`);
+  if (v.who.startsWith('agents:')) {
+    const id = v.who.slice('agents:'.length);
+    return id === person ? words(false, true, 'is under way', 'which your agents work next') : words(false, false, `waits on the agents acting for ${name(id)}`, `which the agents acting for ${name(id)} move next`);
+  }
+  return words(false, false, 'waits on its team', 'which its team moves next');
+}

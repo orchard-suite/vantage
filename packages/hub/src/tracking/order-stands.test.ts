@@ -1,0 +1,139 @@
+/** An order's wake says where each open goal stands: who moves it, or who moves each item it waits on, and it never disagrees with the order's card on whose move it is (ORC-4026, VAN-5049). */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from './access.ts';
+import { listsFor } from './projects.ts';
+import { cardOf } from './read.ts';
+import { beat } from './liveness.ts';
+import { SHAPED } from './footing-kit.ts';
+import { link, move, put } from './write.ts';
+import { listenerBeat } from './wake.ts';
+import { orderPass } from './order-check.ts';
+import { wakeWords, type OrderNews } from './order.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
+const AGENTIC = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
+
+/** Ada with a session on her laptop, her task list, and a Shop space whose builds Bob may own. */
+async function world() {
+  const t = await testApp();
+  opened.push(t);
+  const ada = await t.bearer('ada');
+  const bob = await t.bearer('bob');
+  const p = ada.principal;
+  const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
+  await listsFor(t.ctx, own.id);
+  const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) });
+  const shop = (made.body['slug'] ?? (made.body['workspace'] as { slug: string } | undefined)?.slug) as string;
+  expect((await t.json(`/api/v1/workspaces/${shop}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: AGENTIC }) })).status).toBe(201);
+  const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+  const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
+  await beat(t.ctx, session, undefined, SEAT);
+  let n = 0;
+  /** A task of Ada's. */
+  const task = async (title: string) => (await put(t.ctx, p, { kind: `${own.slug}/tasks`, title, owner: 'me' }, `t${n++}`)).key;
+  /** A build with an approved plan, handed to `owner` once approved. */
+  const build = async (title: string, owner?: string) => {
+    const { key } = await put(t.ctx, p, { kind: 'SB', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `b${n++}`);
+    await move(t.ctx, p, key, { to: 'shaping' }, `s${n++}`);
+    await move(t.ctx, p, key, { to: 'ready' }, `r${n++}`);
+    if (owner) await put(t.ctx, p, { item: key, owner }, `o${n++}`);
+    return key;
+  };
+  const waitsOn = (key: string, target: string) => link(t.ctx, p, key, { rel: 'waits-on', target }, `w-${key}-${target}`);
+  const order = async (goals: readonly string[]) => {
+    const { key } = await put(t.ctx, session, { kind: `${own.slug}/orders`, title: 'Ship the price cache' }, `o-${goals.join('-')}`);
+    for (const g of goals) await link(t.ctx, session, key, { rel: 'waits-on', target: g }, `l-${key}-${g}`);
+    return key;
+  };
+  const pass = () => orderPass(t.ctx, p.orgId);
+  /** The words the newest pass would wake the order's conversation with, part by part. */
+  const wake = async (key: string) => {
+    const r = (await t.ctx.db.query<{ parts: OrderNews }>("select e.data -> 'parts' as parts from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position desc limit 1", [key]))[0]!;
+    const [, shipped, next, waits] = wakeWords({ key, title: 'Ship the price cache' }, r.parts).split('\n');
+    return { shipped, next, waits };
+  };
+  /** Who the order's card says moves next. */
+  const card = async (key: string) => (await cardOf(t.ctx, p, await findItem(t.ctx, p, key))).moving;
+  /** The wake and the card agree: the order is its person's exactly when something waits on them. */
+  const agree = async (key: string) => {
+    const mover = await card(key);
+    const yours = (await wake(key)).waits !== 'Waits on you: nothing.';
+    expect(mover?.kind === 'person' && mover.who === p.userId).toBe(yours);
+  };
+  return { t, p, bob: bob.principal, task, build, waitsOn, order, pass, wake, card, agree };
+}
+
+describe("an order's wake says where each open goal stands", () => {
+  test('a goal that waits on items names each one you move under Waits on you, and who moves the rest under Next', async () => {
+    const w = await world();
+    const price = await w.task('Pick the price source');
+    const theirs = await w.build('Open the price feed', 'bob@example.com');
+    const cache = await w.build('Cache the prices');
+    const show = await w.build('Show the prices');
+    await w.waitsOn(cache, price);
+    await w.waitsOn(show, theirs);
+    const key = await w.order([cache, show]);
+    await w.pass();
+    const wake = await w.wake(key);
+    expect(wake.waits).toMatch(new RegExp(`^Waits on you: ${cache} \\(Cache the prices\\) waits on \\[${price} \\(Pick the price source\\)\\]\\([^)]*/work/${price}\\), which is yours to move\\.$`));
+    expect(wake.next).toMatch(new RegExp(`^Next: ${show} \\(Show the prices\\) waits on \\[${theirs} \\(Open the price feed\\)\\]\\([^)]*/work/${theirs}\\), which \\S*bob\\S* moves next\\.$`, 'i'));
+    await w.agree(key);
+    // It is news to the session that wrote the order: the order just became its person's.
+    const [heard] = await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] });
+    expect(heard?.message).toContain(`which is yours to move`);
+  });
+
+  test('a goal that waits only on work others move says who moves it, as the order its person holds', async () => {
+    const w = await world();
+    const theirs = await w.build('Open the price feed', 'bob@example.com');
+    const show = await w.build('Show the prices');
+    await w.waitsOn(show, theirs);
+    const key = await w.order([show]);
+    await w.pass();
+    const wake = await w.wake(key);
+    expect(wake.waits).toMatch(new RegExp(`^Waits on you: ${show} \\(Show the prices\\) waits on \\[${theirs} .*, which \\S*bob\\S* moves next\\.$`, 'i'));
+    expect(wake.next).toBe(`Next: No new goal starts until ${show} (Show the prices) ships.`);
+    await w.agree(key);
+  });
+
+  test('an order whose last goal is built and waits on you reads it under Waits on you, and Next says no new goal starts until it ships', async () => {
+    const w = await world();
+    const first = await w.task('Pick the price source');
+    const last = await w.build('Cache the prices');
+    const key = await w.order([first, last]);
+    await w.pass();
+    // The first goal is under way on the machine; nothing waits on its person.
+    expect((await w.wake(key)).waits).toBe('Waits on you: nothing.');
+    expect((await w.wake(key)).next).toBe(`Next: ${first} (Pick the price source) is next. Open a worker on it on this machine. ${last} (Cache the prices) waits its turn.`);
+    await w.agree(key);
+    await move(w.t.ctx, w.p, first, { to: 'done' }, 'd1');
+    // Its person built the last goal themselves and holds it.
+    await move(w.t.ctx, w.p, last, { to: 'building' }, 'b-last');
+    await w.pass();
+    const wake = await w.wake(key);
+    expect(wake.shipped).toBe(`Shipped: ${first} (Pick the price source) is done.`);
+    expect(wake.next).toBe(`Next: No new goal starts until ${last} (Cache the prices) ships.`);
+    expect(wake.waits).toBe(`Waits on you: ${last} (Cache the prices) waits on you.`);
+    await w.agree(key);
+  });
+
+  test('a goal that waits behind another in the order says it waits its turn, so Next is never empty while one is open', async () => {
+    const w = await world();
+    const one = await w.task('Pick the price source');
+    const two = await w.task('Show the prices');
+    const key = await w.order([one, two]);
+    await w.pass();
+    const wake = await w.wake(key);
+    expect(wake.next).toBe(`Next: ${one} (Pick the price source) is next. Open a worker on it on this machine. ${two} (Show the prices) waits its turn.`);
+    expect(wake.waits).toBe('Waits on you: nothing.');
+    await w.agree(key);
+  });
+});
