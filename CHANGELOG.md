@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.23.0](https://github.com/orchard-suite/vantage/compare/v6.22.0...v6.23.0) (2026-12-13)
+
+### Features
+
+* **vantage:** a laptop run reports its spend ([463a26d](https://github.com/orchard-suite/vantage/commit/463a26da751e13b0d8aae5dbe7fce226875b2973))
+
 ## [6.22.0](https://github.com/orchard-suite/vantage/compare/v6.21.0...v6.22.0) (2026-12-13)
 
 ### Features
