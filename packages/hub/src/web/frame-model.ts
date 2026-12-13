@@ -69,7 +69,7 @@ export interface FrameModel {
   readonly csrf?: string;
   /** The name each person goes by, by address: a page names people by address, and draws the name. */
   readonly people: Readonly<Record<string, string>>;
-  /** The photo each person keeps, by address, as the path a face draws in place of their initials. */
+  /** The photo each person keeps, by address and by a name only they go by, as the path a face draws in place of their initials. */
   readonly faces: Readonly<Record<string, string>>;
   /** The estate's time zone, which every day and clock a page shows reads in. */
   readonly zone: string;
