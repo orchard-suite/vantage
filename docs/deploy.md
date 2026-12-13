@@ -1005,7 +1005,7 @@ sent on them.
 | `/mcp` | Bearer tokens only (Vantage tokens, or the issuer's with `OIDC_API_SCOPE`) |
 | `/auth/device`, `/auth/device/token` | Start and poll of `vantage login`; the approve page stays behind the door |
 | `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/token` | Agents that sign in through the hub call these from their own servers; `/oauth/authorize` stays behind the door, where the person approves |
-| `/api/v1/` and below, with `Authorization: Bearer` | Modules, the laptop's working copy, and scripts; bearer tokens only, and a request without one stays behind the door |
+| `/api/v1/` and below, with `Authorization: Bearer` | Modules, the laptop's working copy, scripts, and a session's own report of its run (its run key, `Bearer vrk_<key>`, on `/api/v1/session/`); bearers only, and a request without one stays behind the door |
 | `/api/v1/connector/` and below | Connector runners; only connectors' app tokens from the issuer |
 | `/api/v1/connector-pool/` and below | The shared pool; only the pool app's token from the issuer |
 | `/healthz`, `/readyz` | Health checks |

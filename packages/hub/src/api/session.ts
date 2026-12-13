@@ -2,9 +2,10 @@
  * A session's own report on its run (VAN-3167): its beat, whose turn it is
  * on, its name, what it spent, what is left of its hand-out as its turn
  * ends, and its end. The plugin's hooks call these, the same in both
- * editions. A caller is an agent's token with the run header, or the run
- * with the key its session registered over its signed-in connection; a
- * key speaks on these routes and nowhere else.
+ * editions. A caller names its run in the run header, and its bearer is
+ * an agent's token or the key its session registered over its signed-in
+ * connection (`Bearer vrk_<key>`); a key speaks on these routes and
+ * nowhere else.
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -33,10 +34,10 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const signed = c.get('principal');
     if (signed && (!signed.agent || !signed.run)) throw new HttpError(403, 'a session route takes an agent that names its run in the run header');
     const p = signed ?? (await runKeyPrincipal(ctx, c.req.raw));
-    if (!p?.run) throw new HttpError(401, 'a session route takes a token with the run header, or the run header with the run key its session registered');
+    if (!p?.run) throw new HttpError(401, 'a session route takes the run header, with a token or the run key its session registered as its bearer (Bearer vrk_<key>)');
     return { ...p, run: p.run };
   };
-  const who = 'Called with an agent token and the run header, or with the run header and the run key the session registered (VAN-3167)';
+  const who = 'Called with the run header and a bearer: an agent token, or the run key the session registered, as Bearer vrk_<key> (VAN-3167)';
   reg.add({ method: 'post', path: '/session/beat', summary: `A session's beat: its run is alive, with where it sits and where it stands in git. The first beat makes the run. It answers what a bridged run's beat answers, and said, the same news in the words a bridge says to its session. ${who}`, tag: 'floor', auth: 'none', body: { facts: '{ repository, branch, commit, uncommitted }', seat: '{ machine, app, session, thread, dir }' }, responses: { '200': '{ back, taken, heard?, done?, stopped?, resumed?, said? }', '401': 'no token and no run key the hub keeps' } });
   app.post('/session/beat', async (c) => {
     const p = await session(c);

@@ -24,8 +24,8 @@ async function seeded() {
   const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: id });
   /** The session's connection starts: signed in, with its run and its key. */
   const connect = (id: string, key: string, headers: Record<string, string> = signed) => t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...headers, 'x-vantage-run': id, 'x-vantage-run-key': key }, body: INIT });
-  /** A hook's call: the run and its key, and no token. */
-  const hook = (path: string, id: string, key: string, body: unknown = {}) => t.json(`/api/v1/session/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': id, 'x-vantage-run-key': key }, body: JSON.stringify(body) });
+  /** A hook's call: the run, and its key as the bearer, so a front door lets it through as it does a token. */
+  const hook = (path: string, id: string, key: string, body: unknown = {}) => t.json(`/api/v1/session/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': id, authorization: `Bearer vrk_${key}` }, body: JSON.stringify(body) });
   const row = async (id: string) => (await t.ctx.db.query<{ beats: boolean; ended: string | null; turn: string | null; title: string | null; key_hash: string | null; seat: unknown; facts: unknown }>('select beats, ended, turn, title, key_hash, seat, facts from runs where id = $1', [id]))[0];
   return { t, me, agent, signed, run, connect, hook, row };
 }
@@ -80,11 +80,17 @@ describe('a session reports its own run', () => {
     expect((await hook('beat', 'session-1', 'x'.repeat(43))).status).toBe(401);
     expect((await hook('beat', 'session-1', 'j'.repeat(43))).status).toBe(401);
     expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': 'session-1' }, body: '{}' })).status).toBe(401);
-    const key = { 'x-vantage-run': 'session-1', 'x-vantage-run-key': KEY };
-    expect((await t.json('/api/v1/workspaces', { headers: key })).status).toBe(401);
-    expect((await t.json('/api/v1/runs/session-1', { headers: key })).status).toBe(401);
-    expect((await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...key, 'content-type': 'application/json' }, body: '{}' })).status).toBe(401);
-    expect((await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...key }, body: INIT })).status).toBe(401);
+    // The key opens nothing else, as a bearer or in its own header.
+    for (const key of [{ 'x-vantage-run': 'session-1', authorization: `Bearer vrk_${KEY}` }, { 'x-vantage-run': 'session-1', 'x-vantage-run-key': KEY }]) {
+      expect((await t.json('/api/v1/workspaces', { headers: key })).status).toBe(401);
+      expect((await t.json('/api/v1/runs/session-1', { headers: key })).status).toBe(401);
+      expect((await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...key, 'content-type': 'application/json' }, body: '{}' })).status).toBe(401);
+      expect((await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...key }, body: INIT })).status).toBe(401);
+    }
+    // A session whose plugin sends the key in its own header is heard too.
+    expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': 'session-1', 'x-vantage-run-key': KEY }, body: '{}' })).status).toBe(200);
+    // A bearer that only looks like a key is no key and no token.
+    expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': 'session-1', authorization: 'Bearer vrk_short' }, body: '{}' })).status).toBe(401);
   });
 
   test('another person cannot take a run: their key for its id is not kept', async () => {

@@ -3971,7 +3971,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   key's hash on the run as the signed-in connection starts, and the key
   then opens the session routes for that one run (`POST
   /session/beat`, `turn`, `name`, `spend`, `stop`, `end`) with its
-  person's reach and nothing else of the hub. A run somebody else's
+  person's reach and nothing else of the hub. On those routes the key is
+  the call's bearer (`Authorization: Bearer vrk_<key>`), so it passes an
+  estate's front door as a token does; it signs in no one anywhere else. A run somebody else's
   person made is never taken by a key or a header. A beat's answer says
   what people said and did to the run since, and the session's hooks
   hand it to the agent after its next tool call or prompt. The run takes

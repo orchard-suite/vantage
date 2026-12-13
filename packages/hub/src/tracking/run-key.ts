@@ -2,14 +2,14 @@
  * A session's run key (VAN-3167). A plugin that reaches the hub over HTTP
  * signs its person in through the hub, and its hooks hold no token. So the
  * session makes a random key, sends it once over its signed-in connection,
- * and the hub keeps the key's hash on the run. A call that carries the run
- * and its key speaks as that run's agent for its person, on the session
- * routes alone: it beats, says its turn, names the run, reports its spend,
- * asks what is left of its hand-out, and ends it. The key opens nothing
- * else.
+ * and the hub keeps the key's hash on the run. A call that names the run
+ * and carries its key as its bearer speaks as that run's agent for its
+ * person, on the session routes alone: it beats, says its turn, names the
+ * run, reports its spend, asks what is left of its hand-out, and ends it.
+ * The key opens nothing else.
  */
 import { createHash } from 'node:crypto';
-import { RUN_HEADER, RUN_KEY_HEADER } from '@vantage/mcp';
+import { RUN_HEADER, RUN_KEY_BEARER, RUN_KEY_HEADER } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -20,10 +20,18 @@ import { personPrincipal } from '../models/desk.ts';
 const KEY = /^[A-Za-z0-9_-]{32,128}$/;
 const RUN = /^[\w.:-]{1,100}$/;
 
-/** The run key a request carries, or none when it carries none or one no session would make. */
+/** The run key a signed-in connection sends to be kept, or none when it sends none or one no session would make. */
 export function runKeyOf(req: Request): string | undefined {
   const raw = req.headers.get(RUN_KEY_HEADER)?.trim();
   return raw && KEY.test(raw) ? raw : undefined;
+}
+
+/** The run key a call speaks with: its bearer, which every front door lets through to the hub, else the key's own header. */
+function spokenKey(req: Request): string | undefined {
+  const auth = req.headers.get('authorization')?.trim();
+  const bearer = auth?.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : undefined;
+  const raw = bearer?.startsWith(RUN_KEY_BEARER) ? bearer.slice(RUN_KEY_BEARER.length) : undefined;
+  return raw && KEY.test(raw) ? raw : runKeyOf(req);
 }
 
 const hashOf = (key: string): string => createHash('sha256').update(key).digest('hex');
@@ -51,7 +59,7 @@ export async function registerRunKey(ctx: AppContext, p: Principal, key: string)
  * the person or the agent is gone.
  */
 export async function runKeyPrincipal(ctx: AppContext, req: Request): Promise<Principal | undefined> {
-  const key = runKeyOf(req);
+  const key = spokenKey(req);
   const run = req.headers.get(RUN_HEADER)?.trim();
   if (!key || !run || !RUN.test(run)) return undefined;
   const row = await maybe<{ org_id: string; user_id: string | null; agent_id: string | null }>(ctx.db, 'select org_id, user_id, agent_id from runs where key_hash = $1 and id = $2', [hashOf(key), run]);

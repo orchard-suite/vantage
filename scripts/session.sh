@@ -13,9 +13,10 @@
 #           goes on (VAN-3131); otherwise the turn is its person's.
 #   spend   Stop: what the session spent so far, totals only (VAN-3065).
 #   end     SessionEnd: the run ends as its process closes.
-# A call carries the token `vantage login` saved when it names this hub,
-# else the run's key, which the session registered over its signed-in
-# connection. Silent wherever it cannot find its process, a hub, or curl.
+# A call's bearer is the token `vantage login` saved when it names this
+# hub, else the run's key (vrk_), which the session registered over its
+# signed-in connection; a front door lets either through as it does any
+# bearer. Silent wherever it cannot find its process, a hub, or curl.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/session-lib.sh"
@@ -43,7 +44,7 @@ post() {
     p_key="$(cat "$dir/key" 2>/dev/null)"
     # A key the connection never sent opens nothing: the helper writes the hub as it sends the key.
     [ -n "$p_key" ] && [ -s "$dir/hub" ] || return 1
-    p_secret="x-vantage-run-key: $p_key"
+    p_secret="authorization: Bearer vrk_$p_key"
   fi
   printf 'header = "%s"\n' "$p_secret" | curl -sS -f -m "${3:-5}" -K - -X POST -H 'content-type: application/json' -H "x-vantage-run: $p_run" --data "$2" "${p_hub%/}/api/v1/session/$1" 2>/dev/null
 }

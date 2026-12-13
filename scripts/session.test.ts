@@ -149,8 +149,9 @@ describe("a session's hooks", () => {
     await m.hook('prompt', { session_id: 'session-1', hook_event_name: 'UserPromptSubmit', prompt: 'Cache the "prices"\nthen the rest \\ of it' });
     const [name] = await called('name', 1, from);
     expect(name!.body).toEqual({ title: 'Cache the "prices"\nthen the rest \\ of it' });
-    expect(name!.headers).toMatchObject({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
-    expect(name!.headers['authorization']).toBeUndefined();
+    // The key is the call's bearer, so a front door lets it through as it does a token.
+    expect(name!.headers).toMatchObject({ 'x-vantage-run': 'session-1', authorization: `Bearer vrk_${m.file('key')!}` });
+    expect(name!.headers['x-vantage-run-key']).toBeUndefined();
     expect((await called('turn', 1, from))[0]!.body).toEqual({ turn: 'agent' });
     // The turn has not changed, and the run is named: nothing more is sent.
     await m.hook('turn');
@@ -265,7 +266,7 @@ describe("a session's beat", () => {
     answer = (c) => (c.path.endsWith('/beat') && !calls.slice(from, -1).some((x) => x.path.endsWith('/beat')) ? { back: [], taken: [], said: 'Ada Example steers you on SW-1: use the "west" cache' } : {});
     try {
       const [first] = await called('beat', 1, from);
-      expect(first!.headers).toMatchObject({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
+      expect(first!.headers).toMatchObject({ 'x-vantage-run': 'session-1', authorization: `Bearer vrk_${m.file('key')!}` });
       expect(first!.body).toMatchObject({ seat: { app: 'claude', session: 'session-1' } });
       for (let i = 0; i < 40 && !m.file('news'); i++) await Bun.sleep(50);
       expect(JSON.parse(await m.hook('heard'))).toEqual({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'Ada Example steers you on SW-1: use the "west" cache\n' } });
