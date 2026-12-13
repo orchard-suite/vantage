@@ -21,8 +21,10 @@
  *
  * Each pass that finds news wakes the conversation that wrote the order:
  * a Sprout conversation takes a message from the hub, and a session on a
- * person's machine is named by a `woke` event its listener answers. A
- * machine's session is only ever resumed, never started (ORC-1021).
+ * person's machine is named by a `woke` event its listener answers. An
+ * order written in a browser for the person's machine wakes the standing
+ * conversation they named for its program (ORC-1025). A machine's session
+ * is only ever resumed, never started (ORC-1021).
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -47,6 +49,7 @@ import { put } from './write.ts';
 import { fromOf, MACHINE, TOGETHER, wakeWords, type OrderMove, type OrderNews } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
+import { standingFor } from './standing-run.ts';
 import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 
@@ -147,6 +150,8 @@ interface Goal {
   readonly place?: Place;
 }
 
+/** Where an order runs its goals: its seat, or a person's machine. */
+const seatOf = (o: Pick<ItemState, 'labels'>): string => (typeof o.labels['seat'] === 'string' && o.labels['seat'].trim() ? o.labels['seat'].trim() : MACHINE);
 const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.class === 'parked';
 /** Under way: someone holds it, or it is delegated or in progress; a goal at rest only once the order started it. */
 const started = (g: Goal): boolean => g.held || (g.resting ? g.ordered : g.delegated || g.class === 'in-progress');
@@ -265,7 +270,7 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
     say('shipped', 'Every goal of the order is done.');
     return { log: news, parts, speaks: true, start: [], restart: [], nudge: [], askTwice: undefined, move: 'person', tries: 0, done: true };
   }
-  const seat = typeof order.labels['seat'] === 'string' && order.labels['seat'].trim() ? order.labels['seat'].trim() : MACHINE;
+  const seat = seatOf(order);
   const restart: Goal[] = [];
   // A run on a person's machine starts again only through the conversation that wrote the order, which must hear of it (ORC-1021).
   const waking: Goal[] = [];
@@ -320,7 +325,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   if (c.none) return;
   const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT } : undefined;
-  const seat = typeof order.labels['seat'] === 'string' && order.labels['seat'].trim() ? order.labels['seat'].trim() : MACHINE;
+  const seat = seatOf(order);
   // A start delegates the goal as the order's person: to the template it runs on, or to their own agents for a worker on their machine.
   for (const g of [...c.start, ...c.restart]) {
     if (!as) break;
@@ -393,15 +398,23 @@ async function wakeSprout(ctx: AppContext, s: ItemState, news: OrderNews): Promi
   ctx.log.info('order.woke', { order: s.key, conversation: to.id });
 }
 
-/** Wakes a session on a person's machine that wrote the order: a `woke` event names its run and seat, and that machine's listener resumes it with the news the order was just told. Answers the order's state after. */
+/**
+ * Wakes a session on a person's machine: the one that wrote the order, or,
+ * for an order written in a browser for their machine, the standing
+ * conversation they named for its program (ORC-1025). A `woke` event names
+ * its run and seat, and that machine's listener resumes it with the news
+ * the order was just told. Answers the order's state after.
+ */
 async function wakeSession(ctx: AppContext, tx: Db, s: ItemState, name: (x: ItemState) => ReturnType<typeof namedBy>): Promise<ItemState> {
   const from = fromOf(s.labels['from']);
-  if (!from || !('run' in from)) return s;
-  const run = await maybe<{ agent_id: string | null; user_id: string | null; seat: Seat | null }>(tx, 'select agent_id, user_id, seat from runs where org_id = $1 and id = $2', [s.orgId, from.run]);
+  const standing = !from && seatOf(s) === MACHINE && s.owner?.kind === 'user' ? await standingFor(tx, s.orgId, s.owner.id, s.scope) : undefined;
+  const runId = from && 'run' in from ? from.run : standing?.run;
+  if (!runId) return s;
+  const run = await maybe<{ agent_id: string | null; user_id: string | null; seat: Seat | null }>(tx, 'select agent_id, user_id, seat from runs where org_id = $1 and id = $2', [s.orgId, runId]);
   if (!run?.agent_id || !run.user_id) return s;
   const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
-  const session = run.seat?.session ?? from.run;
-  ctx.log.info('order.woke', { order: s.key, run: from.run, machine: run.seat?.machine, app: run.seat?.app });
-  return append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', run: from.run, agentId: run.agent_id, userId: run.user_id, session, ...(run.seat ? { seat: run.seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its news woke the session that wrote it`, named: name });
+  const session = run.seat?.session ?? runId;
+  ctx.log.info('order.woke', { order: s.key, run: runId, standing: !!standing, machine: run.seat?.machine, app: run.seat?.app });
+  return append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', run: runId, agentId: run.agent_id, userId: run.user_id, session, ...(run.seat ? { seat: run.seat } : {}), until }, actor: HUB, key: undefined, answer: standing ? `${s.key}: its news woke the conversation that stands for its program` : `${s.key}: its news woke the session that wrote it`, named: name });
 }
 

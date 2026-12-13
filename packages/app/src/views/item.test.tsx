@@ -137,6 +137,24 @@ describe('an item', () => {
     expect(container.querySelector('form.it-note')).toBeNull();
   });
 
+  test('Start orders it on the reader\'s machine in one press; with no conversation named there, it says what to do and offers the templates (ORC-1025)', async () => {
+    const sent = wire();
+    const on = drawWith({ ...item(), start: { machine: 't3 on laptop-1', templates: [] } });
+    const button = [...on.container.querySelectorAll('.it-moves button')].find((b) => b.textContent === 'Start')!;
+    expect(button.getAttribute('title')).toBe('Order it: your conversation (t3 on laptop-1) opens a worker on it');
+    fireEvent.click(button);
+    await settle();
+    expect(sent).toMatchObject([{ url: `${api}/start`, method: 'POST', body: {} }]);
+    expect(sent[0]!.key).toBeTruthy();
+    on.unmount();
+    const off = drawWith({ ...item(), start: { says: 'No conversation on your machine stands for program:shop yet. In the one you want, say it stands for program:shop.', templates: [{ name: 'shop-builder', title: 'Shop builder' }] } });
+    const menu = off.container.querySelector('.item-start')!;
+    expect(menu.querySelector('.item-quiet')?.textContent).toContain('say it stands for program:shop');
+    fireEvent.click([...menu.querySelectorAll('button')].find((b) => b.textContent === 'Run on Shop builder')!);
+    await settle();
+    expect(sent[1]).toMatchObject({ url: `${api}/start`, body: { seat: 'shop-builder' } });
+  });
+
   test('in Shaping, a plan that lacks what it needs leads with the step\'s Sprout button, which opens the dock on the step (VAN-5043)', async () => {
     const sent = wire(() => ({ status: 201, body: { id: 'cnv_9', title: 'About SW-3', state: 'done', model: 'm', mode: 'default', updatedAt: '2026-01-05T09:00:00.000Z' } }));
     const m: ItemModel = { ...item(), state: { text: 'Shaping', yours: true, says: 'Shaping since today.', moves: item().state.moves.filter((o) => o.way !== 'on'), ask: 'The plan needs a size before it can be approved.' }, sprout: { button: 'Shape it with Sprout', lead: true } };

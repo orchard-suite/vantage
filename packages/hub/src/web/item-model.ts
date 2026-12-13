@@ -7,6 +7,7 @@
  * Words a helper the browser cannot run would say come laid out here; keys
  * in prose come as links the hub rendered.
  */
+import { standingAsk } from '../tracking/order-start.ts';
 import { listed } from '../tracking/plan-ready.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
@@ -140,6 +141,8 @@ export interface ItemModel {
   readonly stops?: string;
   /** The agent templates the reader may hand it to. */
   readonly hand: readonly { readonly name: string; readonly title: string; readonly hint: string }[];
+  /** Start (ORC-1025): order it on the reader's machine, which wakes the conversation they named for its program; with none named, what to do and the templates it may run on. */
+  readonly start?: { readonly machine?: string; readonly says?: string; readonly templates: readonly { readonly name: string; readonly title: string }[] };
   readonly author: boolean;
   /** Whether an agent will read a note sent now (VAN-5039). */
   readonly noteReach?: string;
@@ -399,6 +402,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],
+    ...(m.start ? { start: { ...(m.start.machine ? { machine: m.start.machine } : { says: standingAsk(m.start.scope) }), templates: m.start.templates } } : {}),
     author: m.author,
     held: m.held,
     watching: m.watching,

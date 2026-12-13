@@ -3,6 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
+import type { StartOffer } from '../tracking/order-start.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import type { Snoozed } from '../desk/snooze.ts';
 import type { Card } from '../tracking/read.ts';
@@ -81,6 +82,8 @@ export interface ItemPageModel {
   readonly alignment?: Alignment | undefined;
   /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
   readonly agents?: ItemAgents | undefined;
+  /** Start, for a reader who may order it (ORC-1025). */
+  readonly start?: StartOffer | undefined;
   /** The reader's user id, to say a run's question waits on them. */
   readonly reader?: string | undefined;
   /** A move open to the reader, needing no note, that takes it to a done state: Mark done on the reader's move. */

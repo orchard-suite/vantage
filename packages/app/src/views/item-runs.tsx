@@ -244,6 +244,45 @@ export function Runs({ p }: { readonly p: RunsShown }) {
   );
 }
 
+/**
+ * Start (ORC-1025): order the item. On the reader's machine it is one
+ * press, which wakes the conversation they named there for its program.
+ * With none named, the menu says what to do, and offers the agent
+ * templates it may run on instead.
+ */
+export function StartMenu({ api, start }: { readonly api: string; readonly start: ItemModel['start'] }) {
+  const w = useWrite();
+  if (!start) return null;
+  if (start.machine) {
+    return (
+      <>
+        <button type="button" className="btn sm" disabled={w.busy} title={`Order it: your conversation (${start.machine}) opens a worker on it`} onClick={() => void w.run('POST', `${api}/start`, {})}>
+          <Icon name="play" size={14} />
+          Start
+        </button>
+        <WriteError text={w.error} />
+      </>
+    );
+  }
+  return (
+    <details className="item-more item-start">
+      <summary className="btn sm">
+        <Icon name="play" size={14} />
+        Start
+      </summary>
+      <div className="menu" role="menu">
+        <p className="item-quiet">{start.says}</p>
+        {start.templates.map((t) => (
+          <button key={t.name} role="menuitem" type="button" disabled={w.busy} onClick={() => void w.run('POST', `${api}/start`, { seat: t.name })}>
+            {`Run on ${t.title}`}
+          </button>
+        ))}
+      </div>
+      <WriteError text={w.error} />
+    </details>
+  );
+}
+
 /** The agent templates the reader may hand the item to, as a menu; nothing when it offers none. */
 export function HandMenu({ api, hand }: { readonly api: string; readonly hand: ItemModel['hand'] }) {
   const w = useWrite();
