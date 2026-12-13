@@ -3,7 +3,7 @@
  * these. Text in, diagnostics and pictures out.
  */
 import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView, type ResolvedGoalsView, type ResolvedRoadmapView, type RoadmapLook } from '@vantage/model';
-import { exploreLayouts, layoutGoals, layoutRoadmap, layoutView, type GoalTreeData, type Layout, type QualityMetrics, type RoadmapData } from '@vantage/layout';
+import { exploreLayouts, layoutGoals, layoutRoadmap, layoutView, type GoalTreeData, type Layout, type QualityMetrics, type RoadmapData, type ScheduleData } from '@vantage/layout';
 import { contactSheet, deckSheet, drawDeck, drawGoals, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type AwaySource, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
 import { drawHtmlSync, findChrome } from '@vantage/renderer';
 import { existsSync, readdirSync } from 'node:fs';
@@ -154,7 +154,7 @@ export interface RenderRequest extends Source {
   /** A deck's slide by id; a deck rendered without one is a contact sheet of every slide. */
   readonly slide?: string | undefined;
   /** A roadmap view's items as a hub answers them, and the look to draw; a roadmap holds no item of its own (VAN-3036). */
-  readonly roadmap?: { readonly data: RoadmapData; readonly look?: RoadmapLook | undefined } | undefined;
+  readonly roadmap?: { readonly data: RoadmapData; readonly look?: RoadmapLook | undefined; readonly schedule?: ScheduleData | undefined } | undefined;
   /** A goals view's goals as a hub answers them; a goals view holds no goal of its own (VAN-5054). */
   readonly goals?: GoalTreeData | undefined;
 }
@@ -407,7 +407,7 @@ function renderGoalsView(model: Model, view: ResolvedGoalsView, theme: Theme, re
 /** A roadmap drawn from the items it is given, in the look asked for or the view's own. */
 function renderRoadmapView(model: Model, view: ResolvedRoadmapView, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
   if (!req.roadmap) return { diagnostics: [...diagnostics, { severity: 'error', code: 'roadmap-items', message: `roadmap ${view.id} draws ${view.of}'s items from a hub; pass them as a file with --items`, hint: 'A hub draws a roadmap live in the viewer and in its exports' }] };
-  const placed = layoutRoadmap(req.roadmap.data, { look: req.roadmap.look ?? view.look });
+  const placed = layoutRoadmap(req.roadmap.data, { look: req.roadmap.look ?? view.look, schedule: req.roadmap.schedule });
   const svg = drawRoadmap(placed, theme, { background: !req.transparent });
   const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 2 }).bytes : undefined;
   const layout = { ...layoutView(model, view), width: placed.width, height: placed.height };

@@ -1,0 +1,140 @@
+/** A roadmap's schedule (VAN-3166): builders as lanes in the program's one order, the tray, free slots, and what waits on the reader. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { replaceScopes } from '../scopes/repo.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { listsFor } from './projects.ts';
+import { beat } from './liveness.ts';
+import { link, put } from './write.ts';
+import { claim } from './work.ts';
+import { planProgram, type PlanItem, type PlanRun } from './schedule-plan.ts';
+import type { ScheduleData } from '@vantage/layout';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const NOW = Date.parse('2026-12-01T12:00:00.000Z');
+const ago = (m: number): string => new Date(NOW - m * 60_000).toISOString();
+
+const item = (key: string, at: number, over: Partial<PlanItem> = {}): PlanItem => ({
+  id: key.toLowerCase(),
+  key,
+  title: `Item ${key}`,
+  url: `/w/shop/work/${key}`,
+  state: 'todo',
+  stateText: 'To do',
+  class: 'not-started',
+  at,
+  waits: [],
+  frees: 0,
+  asked: false,
+  resting: false,
+  held: false,
+  time: { likely: 60, late: 120, from: 'agent' },
+  ...over,
+});
+const run = (id: string, over: Partial<PlanRun> = {}): PlanRun => ({ id, name: `builder ${id}`, live: true, heard: ago(1), waits: false, handout: [], ...over });
+const program = { id: 'shop', name: 'Shop', open: 6, steer: true };
+
+describe('the plan of one program', () => {
+  test("a builder's lane runs its hand-out in the program's order, from the card it works now", () => {
+    const items = [
+      item('SW-1', 0, { title: 'Outcome' }),
+      item('SW-2', 1, { parentId: 'sw-1', claimRun: 'r1', claimedAt: ago(20), class: 'in-progress' }),
+      item('SW-3', 2, { parentId: 'sw-1', waits: ['SW-2'] }),
+      item('SW-4', 3, { title: 'Another', time: { likely: 30, late: 45, from: 'clock' } }),
+    ];
+    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The outcome' })], orders: [], done: [], now: NOW });
+    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['handout', 'The outcome', ['SW-2', 'SW-3']]]);
+    // Its card at work took 20 of its likely 60 minutes; the next starts when it likely ends.
+    expect([p.cards['SW-2']!.start, p.cards['SW-2']!.end, p.cards['SW-3']!.start]).toEqual([0, 40, 40]);
+    expect(p.lanes[0]!.likely).toBe(100);
+    expect(p.cards['SW-2']!.live).toMatchObject({ quiet: 1, stuck: false });
+    // SW-3 waits on SW-2, so the chain is critical; SW-4 stands alone.
+    expect([p.cards['SW-2']!.critical, p.cards['SW-3']!.critical, p.cards['SW-4']!.critical]).toEqual([true, true, false]);
+    // No builder carries SW-4: it waits in the tray, and starts when the one builder frees up.
+    expect(p.tray).toEqual([{ title: 'Work under no outcome', open: 1, likely: 30, atRest: 0, first: { key: 'SW-4', title: 'Another', rank: 4, url: '/w/shop/work/SW-4' }, frees: 0 }]);
+    expect(p.cards['SW-4']!.start).toBe(100);
+    expect(p.folded).toBe(false);
+  });
+
+  test('a builder quiet over half an hour and past its size looks stuck', () => {
+    const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(90), class: 'in-progress' })];
+    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-1', heard: ago(45) })], orders: [], done: [], now: NOW });
+    expect(p.cards['SW-1']!.live).toMatchObject({ quiet: 45, stuck: true });
+  });
+
+  test('an order lane runs the goals in the order, and a finished builder leaves a slot the limit holds', () => {
+    const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1), item('SW-3', 2)];
+    const orders = [{ id: 'o1', key: 'SO-1', title: 'Ship the shop', url: '/w/shop/work/SO-1', goals: ['SW-3', 'SW-1'] }];
+    const runs = [run('r1', { claimed: 'SW-1' }), run('r0', { live: false, ended: ago(60), handout: ['SW-9'], handoutName: 'The cart' })];
+    const done = [{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0', run: 'r0' }, { key: 'SW-8', title: 'Other', release: 'v1.1.0' }];
+    const p = planProgram({ program: { ...program, cap: 1, why: 'One chain until SHOP-0011 lifts.' }, items, runs, orders, done, now: NOW });
+    // The claimed goal first, then the rest of the order's goals by rank.
+    expect(p.lanes.map((l) => [l.kind, l.key, l.cards, l.held])).toEqual([
+      ['order', 'SO-1', ['SW-1', 'SW-3'], undefined],
+      ['free', 'SW-9', [], 'One chain until SHOP-0011 lifts.'],
+    ]);
+    expect(p.lanes[1]!.done).toEqual([{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0' }]);
+    expect(p.shipped).toEqual([{ key: 'SW-8', title: 'Other', release: 'v1.1.0' }]);
+  });
+
+  test('a program with no builder folds, and its slots up to its cap stand free', () => {
+    const p = planProgram({ program: { ...program, cap: 2 }, items: [item('SW-1', 0), item('SW-2', 1, { waits: ['SW-1'] })], runs: [], orders: [], done: [], now: NOW });
+    expect(p.folded).toBe(true);
+    expect(p.lanes.map((l) => [l.kind, l.held])).toEqual([['free', undefined], ['free', undefined]]);
+    // With none at work, the order runs one after another.
+    expect([p.cards['SW-1']!.start, p.cards['SW-2']!.start]).toEqual([0, 60]);
+  });
+});
+
+const PLAN = `title: Shop roadmap
+kind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item, parts: [PLAN] }
+views: []
+`;
+
+describe('the schedule a reader opens', () => {
+  test("a space's schedule names its builder, its order's goals, the tray, and what waits on the reader", async () => {
+    const t = await testApp();
+    opened.push(t);
+    const ada = await t.bearer('ada');
+    const p = ada.principal;
+    const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[];
+    const ws = spaces.find((w) => w.kind !== 'personal') ?? spaces[0]!;
+    const own = spaces.find((w) => w.kind === 'personal')!;
+    await listsFor(t.ctx, own.id);
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
+    await replaceScopes(t.ctx.db, p.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
+    const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
+    await beat(t.ctx, session, undefined);
+    let n = 0;
+    const plan = async (title: string, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', ...(parent ? { parent } : {}) }, `p${++n}`)).key;
+    const cart = await plan('The cart');
+    const a1 = await plan('Cart holds items', cart);
+    const a2 = await plan('Cart totals', cart);
+    const search = await plan('Search');
+    const b1 = await plan('Search by name', search);
+    const { key: order } = await put(t.ctx, session, { kind: `${own.slug}/orders`, title: 'Ship the cart' }, 'o1');
+    for (const g of [a1, a2]) await link(t.ctx, session, order, { rel: 'waits-on', target: g }, `l-${g}`);
+    await claim(t.ctx, session, a1, undefined, 'c1');
+
+    const res = await t.json(`/api/v1/schedule?space=${ws.slug}&mode=everything`, { headers: ada.headers });
+    expect(res.status).toBe(200);
+    const s = res.body as unknown as ScheduleData;
+    const shop = s.programs.find((x) => x.id === 'shop')!;
+    expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['order', order, [a1, a2]]]);
+    expect(shop.tray.map((l) => [l.key, l.first?.key])).toEqual([[search, b1]]);
+    expect(shop.order).toEqual([a1, a2, b1]);
+    expect(shop.cards[a1]!.live?.stuck).toBe(false);
+    // Nothing measured yet: every size is drawn at 45 minutes.
+    expect(shop.cards[a2]!.time).toEqual({ likely: 45, late: 90, from: 'none' });
+    expect(s.times).toContain('drawn at 45 m');
+    // The same answer for the kind alone.
+    const kind = await t.json(`/api/v1/schedule?kind=PLAN`, { headers: ada.headers });
+    expect((kind.body as unknown as ScheduleData).programs[0]!.lanes[0]!.cards).toEqual([a1, a2]);
+  });
+});

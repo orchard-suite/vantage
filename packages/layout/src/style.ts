@@ -381,6 +381,14 @@ export const RULES = {
     path: { step: 168, dot: 8, here: 12, rail: 4, top: 92, label: 152, terminus: 14 },
     /** The flow of waits: the lane head's width, a column's step, a card's width, its padding, and the lines its title takes, the room above a card for its mark, a lane's padding and gap, and its least height. */
     flow: { head: 220, col: 252, card: 220, cardPad: 10, titleLines: 2, mark: 18, lanePad: 6, laneGap: 6, laneMin: 64 },
+    /**
+     * The exported Schedule and Ranked (VAN-3166): the lane head's width, the
+     * pixels to a minute of agent time, a card's least
+     * width, its height, padding, and gap, a lane's padding and gap, the axis,
+     * a program's head, a tray or folded line, a Ranked row and its gap, and
+     * the room each rail takes.
+     */
+    schedule: { head: 260, perMinute: 3, cardMin: 220, card: 76, cardPad: 10, cardGap: 8, lanePad: 8, laneGap: 6, axis: 30, program: 40, line: 20, row: 34, rowGap: 4, rail: 8, railsMax: 12 },
     quietDays: 7,
   },
   /**

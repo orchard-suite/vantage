@@ -21,6 +21,17 @@
   },
   {
     "method": "get",
+    "path": "/schedule",
+    "params": [],
+    "query": [
+      "space",
+      "mode",
+      "kind"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
     "path": "/queries",
     "params": [],
     "query": [

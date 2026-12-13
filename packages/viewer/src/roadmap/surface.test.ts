@@ -6,7 +6,7 @@ import type { RoadmapSource } from './source.ts';
 
 withDom();
 
-const source: RoadmapSource = { read: async () => ROADMAP_FIXTURE, place: async () => undefined, date: async () => undefined };
+const source: RoadmapSource = { read: async () => ROADMAP_FIXTURE, one: async () => ROADMAP_FIXTURE, place: async () => undefined, date: async () => undefined };
 
 async function surface() {
   const { RoadmapSurface } = await import('./surface.ts');

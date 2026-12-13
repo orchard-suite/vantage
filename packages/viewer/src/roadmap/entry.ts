@@ -2,13 +2,15 @@
  * The roadmap bundle (VAN-3036): it mounts the roadmap surface on an
  * element, reads the kind's items through the page's own session, narrowed
  * by the tab's filters, and keeps them live from the kind's document
- * stream. Opening an outcome's path keeps it in the page's address as
- * `outcome`, so a link opens on it (VAN-3125). The app mounts it with
+ * stream and the reader's own. Opening an outcome's path keeps it in the
+ * page's address as `outcome`, and the look the reader switched to as
+ * `roadmap`, so a link opens on them (VAN-3125, VAN-3166). The app mounts it with
  * `vantageRoadmap.mount`, which hands back the teardown; a page the hub
  * draws marks its mount with `data-kind`, and the bundle mounts those on
  * load.
  */
 import type { RoadmapLook } from '@vantage/model';
+import { keepLive } from './live.ts';
 import { hubSource, mapSource, type MapOf } from './source.ts';
 import { RoadmapSurface } from './surface.ts';
 
@@ -24,6 +26,8 @@ export interface RoadmapMountOptions {
   readonly pick: boolean;
   /** A space's map in place of a kind's roadmap (VAN-3126); an opened place stays in the address as `lane`. */
   readonly map?: MapOf;
+  /** With no kind, the space whose programs the Schedule draws. */
+  readonly space?: string;
   /** The session's CSRF token, for a write the surface makes; else the page's meta tag. */
   readonly csrf?: string;
 }
@@ -34,8 +38,16 @@ export interface RoadmapBundle {
   readonly mount: (el: HTMLElement, o: RoadmapMountOptions) => () => void;
 }
 
-/** What a mount draws: a lineup's lanes, one outcome's path, the flow of waits, or the timeline. */
-const lookOf = (o: RoadmapMountOptions): RoadmapLook => (o.look === 'lanes' || o.look === 'path' || o.look === 'flow' ? o.look : 'timeline');
+const LOOKS: readonly RoadmapLook[] = ['schedule', 'ranked', 'timeline', 'path', 'flow', 'lanes'];
+/** The looks the reader switches between, kept in the address. */
+const SWITCHED: readonly string[] = ['schedule', 'ranked', 'timeline'];
+
+/** What a mount opens on: the look the address keeps, else the mount's own, else the Schedule. A lineup's lanes stay lanes. */
+function lookOf(o: RoadmapMountOptions): RoadmapLook {
+  const own = LOOKS.find((l) => l === o.look) ?? 'schedule';
+  const kept = new URL(location.href).searchParams.get('roadmap') ?? '';
+  return own !== 'lanes' && own !== 'flow' && SWITCHED.includes(kept) ? (kept as RoadmapLook) : own;
+}
 
 function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
   const csrf = o.csrf ?? document.querySelector<HTMLMetaElement>('meta[name=csrf]')?.content;
@@ -49,22 +61,22 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
     else u.searchParams.delete(name);
     history.replaceState(history.state, '', u);
   };
-  const source = o.map ? mapSource('/api/v1', o.map, csrf) : hubSource('/api/v1', o.kind, { ...o.query }, csrf);
+  const source = o.map ? mapSource('/api/v1', o.map, csrf) : hubSource('/api/v1', o.kind, { ...o.query }, csrf, o.space);
   const surface = new RoadmapSurface(source, {
     ...(o.title ? { title: o.title } : {}),
     look,
     ...(outcome ? { outcome } : {}),
     pick: o.pick,
     onOutcome: (key) => keep('outcome', key),
+    onLook: (id) => keep('roadmap', id),
     ...(place ? { place } : {}),
     ...(o.map ? { onPlace: (id: string | undefined) => keep('lane', id) } : {}),
   });
   el.replaceChildren(surface.el);
   void surface.load();
-  const es = o.events ? new EventSource(o.events) : undefined;
-  es?.addEventListener('items', () => void surface.load());
+  const stop = keepLive(surface, { ...(o.events ? { events: o.events } : {}), person: source.schedule !== undefined });
   return () => {
-    es?.close();
+    stop();
     surface.close();
     el.replaceChildren();
   };

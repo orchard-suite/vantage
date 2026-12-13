@@ -65,7 +65,7 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
   const liveSvg = (view: (typeof views)[number]): string | undefined => {
     if (view.kind === 'roadmap') {
       const data = input.live?.roadmaps?.[view.id];
-      return data ? drawRoadmap(layoutRoadmap(data, { look: view.look }), theme) : undefined;
+      return data ? drawRoadmap(layoutRoadmap(data, { look: view.look, schedule: input.live?.schedules?.[view.id] }), theme) : undefined;
     }
     const goals = view.kind === 'goals' ? input.live?.goals?.[view.id] : undefined;
     return goals ? drawGoals(layoutGoals(goals), theme) : undefined;

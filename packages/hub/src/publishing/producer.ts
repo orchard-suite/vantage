@@ -17,9 +17,12 @@ import { storedArtifact } from '../documents/derived.ts';
 import { dayOf } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
 import { LIVE_VIEW_KINDS, isLiveView, loadModelFromText, type ResolvedGoalsView, type ResolvedRoadmapView } from '@vantage/model';
-import type { GoalTreeData, RoadmapData } from '@vantage/layout';
+import type { GoalTreeData, RoadmapData, ScheduleData } from '@vantage/layout';
 import type { LiveItems } from '@vantage/mcp';
 import { queryRoadmap, roadmapOf } from '../tracking/roadmap-view.ts';
+import { scheduleOf } from '../tracking/schedule.ts';
+import { kindPlace } from '../tracking/scope-map.ts';
+import { kindNamed } from '../tracking/kinds.ts';
 import { goalTreeFor } from '../tracking/goals-tree.ts';
 import { keysIn, termKeysIn, type KeyLink } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
@@ -45,12 +48,19 @@ export async function liveFor(ctx: AppContext, yaml: string, reader: Principal |
     return {};
   }
   const roadmaps: Record<string, RoadmapData> = {};
+  const schedules: Record<string, ScheduleData> = {};
   const goals: Record<string, GoalTreeData> = {};
   for (const v of views) {
-    if (v.kind === 'goals') goals[v.id] = (await goalTreeFor(ctx, reader, { cut: v.cut, year: v.year })).data;
-    else roadmaps[v.id] = v.of ? await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) }) : await queryRoadmap(ctx, reader, v.query ?? '', { toward: v.toward, title: v.title });
+    if (v.kind === 'goals') {
+      goals[v.id] = (await goalTreeFor(ctx, reader, { cut: v.cut, year: v.year })).data;
+      continue;
+    }
+    roadmaps[v.id] = v.of ? await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) }) : await queryRoadmap(ctx, reader, v.query ?? '', { toward: v.toward, title: v.title });
+    // The Schedule and Ranked draw the builders of the kind's program (VAN-3166); a view of a query across kinds draws its timeline.
+    const kind = v.of && (v.look === 'schedule' || v.look === 'ranked') ? await kindNamed(ctx.dbRead, reader.orgId, v.of) : undefined;
+    if (kind) schedules[v.id] = await scheduleOf(ctx, reader, [await kindPlace(ctx, reader, kind)], { person: false });
   }
-  return { roadmaps, goals };
+  return { roadmaps, schedules, goals };
 }
 
 /**

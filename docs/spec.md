@@ -3708,8 +3708,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   when they all have, and its card rolls them up with the items at risk
   of its date. The roadmap and the list read the same items. A `roadmap` view
   shows a kind's items, live and never stored, as a page of its own, not
-  a picture on the diagram canvas: no bar of its own (the scale sits in
-  the timeline's corner), native scrolling, and
+  a picture on the diagram canvas, with native scrolling under a bar
+  pinned on top: the look switch, the filters, and how fresh it is. It
+  opens on the Schedule (VAN-3166): each program's builder slots as
+  lanes, from its stream limit and the freeze (steering's `cap` and its
+  `why`), each card in the program's one order from now as wide as its
+  likely agent time, each lane's likely and late end, a strip of what it
+  shipped today with its release, a tray of the lines no builder carries,
+  a program with no builder folded to one row, and above it Your move:
+  every gate that waits on the reader and every builder that looks stuck
+  (quiet over 30 minutes and past its size), each with its act. A drag
+  steers the work and says first what it changes: along a lane it writes
+  place and horizon, onto another order's lane it moves the goal there,
+  and a tray line on a free slot is handed out as a new order, unless the
+  limit holds the slot (VAN-5055). Ranked is each program's open work as
+  one list in its order, with rails for its waits, red where an item is
+  ranked ahead of what it waits on. On a phone each lane stacks as its
+  card at work and the next two, then the tray. `GET /schedule` answers
+  it for a kind or a space; the page redraws when an item or a run moves,
+  and an export draws the Schedule and Ranked as pictures too. Its third
+  look is
   one timeline of the outcomes (VAN-3125), each top item a lane with its
   parts as bars on one calendar, done behind today and forecast ahead.
   It shows the whole plan (VAN-3053): an outcome's plan and forecast band

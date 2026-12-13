@@ -222,7 +222,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const events = current ? await eventsOf(ctx, current) : undefined;
   const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : allOf(base, filters.query) };
   const mounted = { address: current?.address ?? '', name: current ? current.name : `${ws.name} work` };
-  const mount = options.views.includes('timeline') ? { timeline: roadmapMountOf(mounted, 'timeline', mountQuery, events, author) } : {};
+  const mount = options.views.includes('timeline') ? { timeline: roadmapMountOf(mounted, 'timeline', mountQuery, events, author, { space: ws.slug }) } : {};
   const ranked = Boolean(current) && display.order === 'rank' && !/\bsort:/.test(filters.query ?? '');
   const drawn: ListSource = {
     label: current ? `Views of ${current.address}` : 'Views of the work',

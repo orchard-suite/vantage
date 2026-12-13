@@ -1,0 +1,329 @@
+/**
+ * The Schedule's plan of one program (VAN-3166), worked out with no read:
+ * each builder a lane, carrying an order's goals or a hand-out's items in
+ * the program's one order (VAN-5055), each card as long as its size's
+ * likely time from now; a finished builder's slot left free, held when the
+ * program's limit says so; the lines no builder carries in a tray; and a
+ * start for every open item, as the program's builders would take them in
+ * order. schedule.ts reads the facts and calls it.
+ */
+import { STUCK_QUIET, type ScheduleCard, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped, type ScheduleTime } from '@vantage/layout';
+import type { StateClass } from '@vantage/model';
+
+/** The fewest minutes a card at work still takes, so a card past its size keeps a face. */
+const LEAST = 5;
+/** The most open items one program's answer holds. */
+export const PROGRAM_ITEMS = 300;
+
+/** An open item as the plan reads it. */
+export interface PlanItem {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly short?: string;
+  readonly url: string;
+  readonly state: string;
+  readonly stateText: string;
+  readonly class: StateClass;
+  readonly size?: string;
+  readonly horizon?: string;
+  readonly parentId?: string;
+  /** Its place in the program's one order; none for an item in no stream. */
+  readonly at?: number;
+  /** The open items it waits on, by key. */
+  readonly waits: readonly string[];
+  readonly frees: number;
+  readonly asked: boolean;
+  /** Started once and nobody on it (VAN-3164). */
+  readonly resting: boolean;
+  /** The run that claims it now, and since when. */
+  readonly claimRun?: string;
+  readonly claimedAt?: string;
+  /** Someone holds it by hand. */
+  readonly held: boolean;
+  readonly time: ScheduleTime;
+}
+
+/** A run of the program: at work now, or finished today. */
+export interface PlanRun {
+  readonly id: string;
+  readonly name: string;
+  readonly live: boolean;
+  readonly heard: string;
+  readonly ended?: string;
+  /** Its turn ended and it waits for its person. */
+  readonly waits: boolean;
+  /** The item it claims now, by key. */
+  readonly claimed?: string;
+  /** What it was handed, by key. */
+  readonly handout: readonly string[];
+  readonly handoutName?: string;
+}
+
+/** An open order and its goals, by key, in the order they were linked. */
+export interface PlanOrder {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly url: string;
+  readonly goals: readonly string[];
+}
+
+/** An item finished today, and the run that last claimed it. */
+export interface PlanDone extends ScheduleShipped {
+  readonly run?: string;
+}
+
+export interface PlanInput {
+  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'steer' | 'orders'>;
+  readonly items: readonly PlanItem[];
+  readonly runs: readonly PlanRun[];
+  readonly orders: readonly PlanOrder[];
+  readonly done: readonly PlanDone[];
+  readonly now: number;
+}
+
+const minutes = (ms: number): number => Math.max(0, Math.round(ms / 60_000));
+
+/** The program's open items in its one order: each stream's place first, then the rest by key. */
+function ordered(items: readonly PlanItem[]): PlanItem[] {
+  const num = (k: string): number => Number(k.slice(k.lastIndexOf('-') + 1)) || 0;
+  return [...items].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || num(a.key) - num(b.key));
+}
+
+/** The outermost open ancestor of each item: its stream (VAN-3165). An item with no parent and no parts is work under no outcome. */
+function streamsOf(items: readonly PlanItem[]): Map<string, string | undefined> {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const parents = new Set(items.flatMap((i) => (i.parentId && byId.has(i.parentId) ? [i.parentId] : [])));
+  const out = new Map<string, string | undefined>();
+  for (const i of items) {
+    let top = i;
+    const seen = new Set<string>();
+    while (top.parentId && byId.has(top.parentId) && !seen.has(top.id)) {
+      seen.add(top.id);
+      top = byId.get(top.parentId)!;
+    }
+    out.set(i.key, top === i && !parents.has(i.id) ? undefined : top.key);
+  }
+  return out;
+}
+
+/** Why an open item cannot start now, or none. */
+function blockOf(i: PlanItem): string | undefined {
+  if (i.waits.length) return `waits on ${i.waits.join(', ')}`;
+  if (i.asked) return 'waits on the answer to its question';
+  if (i.held || i.claimRun) return 'held';
+  return undefined;
+}
+
+export function planProgram(input: PlanInput): ScheduleProgram {
+  const { program, now } = input;
+  const all = ordered(input.items);
+  const byKey = new Map(all.map((i) => [i.key, i]));
+  const stream = streamsOf(all);
+  const hasParts = new Set(all.flatMap((i) => (i.parentId ? [i.parentId] : [])));
+  const leaves = all.filter((i) => !hasParts.has(i.id));
+  const rank = new Map(all.map((i, n) => [i.key, n + 1]));
+  const leavesUnder = (key: string): PlanItem[] => leaves.filter((l) => l.key === key || stream.get(l.key) === key || ancestorOf(byKey, l, key));
+
+  // Each builder at work is a lane: an order's goals, a hand-out's items, or the one item it claims.
+  const lanes: { lane: Omit<ScheduleLane, 'likely' | 'late'>; run?: PlanRun }[] = [];
+  const carried = new Set<string>();
+  for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k))))) {
+    const claimed = r.claimed ? byKey.get(r.claimed) : undefined;
+    const order = claimed ? input.orders.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byKey, claimed, g))) : undefined;
+    const take = (keys: readonly string[]): string[] => {
+      const picked = [...new Set(keys)].filter((k) => byKey.has(k) && !carried.has(k)).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
+      const first = claimed && picked.includes(claimed.key) ? [claimed.key] : claimed && !carried.has(claimed.key) ? [claimed.key] : [];
+      const cards = [...first, ...picked.filter((k) => !first.includes(k))];
+      for (const k of cards) carried.add(k);
+      return cards;
+    };
+    const builder = { run: r.id, name: r.name, heard: r.heard, live: r.live };
+    if (order) {
+      const goals = order.goals.filter((g) => byKey.has(g));
+      // The goal under way stands for the item its builder claims.
+      const cards = take(goals.map((g) => (claimed && ancestorOf(byKey, claimed, g) ? claimed.key : g)));
+      lanes.push({ lane: { id: `run:${r.id}`, kind: 'order', key: order.key, title: order.title, url: order.url, builder, cards, done: [], order: order.id }, run: r });
+    } else if (r.handout.some((k) => byKey.has(k))) {
+      const cards = take(r.handout.flatMap((k) => (hasParts.has(byKey.get(k)?.id ?? '') ? leavesUnder(k).map((l) => l.key) : [k])));
+      const first = byKey.get(r.handout.find((k) => byKey.has(k)) ?? '');
+      lanes.push({ lane: { id: `run:${r.id}`, kind: 'handout', ...(first ? { key: first.key, url: first.url } : {}), title: r.handoutName ?? first?.title ?? r.name, builder, cards, done: [] }, run: r });
+    } else if (claimed) {
+      lanes.push({ lane: { id: `run:${r.id}`, kind: 'run', key: claimed.key, title: claimed.title, url: claimed.url, builder, cards: take([claimed.key]), done: [] }, run: r });
+    }
+  }
+  const working = lanes.length;
+  // A builder that finished today leaves its slot free, with what it shipped.
+  const shippedBy = new Map<string, PlanDone[]>();
+  for (const d of input.done) if (d.run) shippedBy.set(d.run, [...(shippedBy.get(d.run) ?? []), d]);
+  const held = program.cap !== undefined && working >= program.cap ? (program.why ?? `The program runs ${program.cap} builder${program.cap === 1 ? '' : 's'} at once.`) : undefined;
+  for (const r of input.runs.filter((x) => !x.live && shippedBy.has(x.id) && (x.handout.length || x.claimed))) {
+    if (program.cap !== undefined && lanes.length >= Math.max(program.cap, working + 1)) break;
+    const first = r.handout[0];
+    lanes.push({ lane: { id: `run:${r.id}`, kind: 'free', ...(first ? { key: first } : {}), title: r.handoutName ?? shippedBy.get(r.id)![0]!.title, ...(r.ended ? { finished: r.ended } : { finished: r.heard }), cards: [], done: [], ...(held ? { held } : {}) } });
+  }
+  for (let n = lanes.length; program.cap !== undefined && n < program.cap; n++) lanes.push({ lane: { id: `slot:${n}`, kind: 'free', title: 'Free slot', cards: [], done: [], ...(held ? { held } : {}) } });
+
+  // Cards in each lane run one after another from now; a card at work counts from when it was taken.
+  const start = new Map<string, number>();
+  const end = new Map<string, number>();
+  const late = new Map<string, number>();
+  const live = new Map<string, NonNullable<ScheduleCard['live']>>();
+  const placed: ScheduleLane[] = lanes.map(({ lane, run }) => {
+    let at = 0;
+    let atLate = 0;
+    for (const k of lane.cards) {
+      const i = byKey.get(k)!;
+      let likely = i.time.likely;
+      let worst = i.time.late;
+      if (run && i.claimRun === run.id) {
+        const since = i.claimedAt ?? run.heard;
+        const took = minutes(now - Date.parse(since));
+        const quiet = minutes(now - Date.parse(run.heard));
+        likely = Math.max(LEAST, likely - took);
+        worst = Math.max(likely, worst - took);
+        live.set(k, { since, heard: run.heard, quiet, stuck: quiet > STUCK_QUIET && took > i.time.likely, ...(run.waits ? { waits: true } : {}) });
+      }
+      start.set(k, at);
+      at += likely;
+      atLate += worst;
+      end.set(k, at);
+      late.set(k, atLate);
+    }
+    const done = run ? (shippedBy.get(run.id) ?? []) : lane.kind === 'free' && lane.id.startsWith('run:') ? (shippedBy.get(lane.id.slice(4)) ?? []) : [];
+    return { ...lane, done: done.map(shipped), likely: at, late: atLate };
+  });
+  const inLane = new Map(placed.flatMap((l) => l.cards.map((k) => [k, l.id] as const)));
+  const laneRuns = new Set(placed.flatMap((l) => (l.id.startsWith('run:') ? [l.id.slice(4)] : [])));
+
+  // Every other open item starts as the program's builders free up, in order, after what it waits on.
+  const slots = placed.filter((l) => l.builder?.live).map((l) => l.likely);
+  if (!slots.length) slots.push(0);
+  const slotsLate = placed.filter((l) => l.builder?.live).map((l) => l.late);
+  if (!slotsLate.length) slotsLate.push(0);
+  for (const i of leaves) {
+    if (inLane.has(i.key)) continue;
+    const after = Math.max(0, ...i.waits.map((w) => end.get(w) ?? 0));
+    const afterLate = Math.max(0, ...i.waits.map((w) => late.get(w) ?? 0));
+    const s = slots.indexOf(Math.min(...slots));
+    const from = Math.max(slots[s]!, after);
+    start.set(i.key, from);
+    end.set(i.key, from + i.time.likely);
+    slots[s] = from + i.time.likely;
+    const sl = slotsLate.indexOf(Math.min(...slotsLate));
+    slotsLate[sl] = Math.max(slotsLate[sl]!, afterLate) + i.time.late;
+    late.set(i.key, slotsLate[sl]!);
+  }
+
+  const critical = criticalOf(leaves);
+  const cardOf = (i: PlanItem): ScheduleCard => {
+    const says = [...(i.resting ? ['at rest'] : []), ...(i.asked ? ['asks a question'] : [])];
+    const s = stream.get(i.key);
+    const l = live.get(i.key);
+    return {
+      key: i.key,
+      title: i.title,
+      ...(i.short ? { short: i.short } : {}),
+      url: i.url,
+      rank: rank.get(i.key) ?? 0,
+      ...(i.size ? { size: i.size } : {}),
+      time: i.time,
+      state: i.state,
+      stateText: i.stateText,
+      class: i.class,
+      ...(i.horizon ? { horizon: i.horizon } : {}),
+      ...(s ? { stream: s } : {}),
+      waitsOn: i.waits,
+      frees: i.frees,
+      critical: critical.has(i.key),
+      start: start.get(i.key) ?? 0,
+      end: end.get(i.key) ?? i.time.likely,
+      lateEnd: late.get(i.key) ?? i.time.late,
+      ...(says.length ? { says } : {}),
+      ...(inLane.has(i.key) ? { lane: inLane.get(i.key)! } : {}),
+      ...(l ? { live: l } : {}),
+    };
+  };
+  const shown = [...new Set([...leaves.slice(0, PROGRAM_ITEMS).map((i) => i.key), ...inLane.keys()])];
+  const cards = Object.fromEntries(shown.map((k) => [k, cardOf(byKey.get(k)!)]));
+  return {
+    ...program,
+    lanes: placed,
+    tray: trayOf(leaves, stream, byKey, inLane, rank),
+    shipped: input.done.filter((d) => !d.run || !laneRuns.has(d.run)).map(shipped),
+    folded: !placed.some((l) => l.builder?.live),
+    order: leaves.slice(0, PROGRAM_ITEMS).map((i) => i.key),
+    cards,
+    more: Math.max(0, leaves.length - PROGRAM_ITEMS),
+  };
+}
+
+/** The program's longest chain of waits, by likely time: the items that set when its last waiting item can finish. None where no item waits on another. */
+export function criticalOf(items: readonly PlanItem[]): Set<string> {
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  const memo = new Map<string, number>();
+  const chain = (k: string, seen: Set<string>): number => {
+    const known = memo.get(k);
+    if (known !== undefined) return known;
+    const i = byKey.get(k);
+    if (!i || seen.has(k)) return 0;
+    seen.add(k);
+    const v = i.time.likely + Math.max(0, ...i.waits.map((w) => chain(w, seen)));
+    seen.delete(k);
+    memo.set(k, v);
+    return v;
+  };
+  let top: PlanItem | undefined;
+  for (const i of items) if (i.waits.some((w) => byKey.has(w)) && (!top || chain(i.key, new Set()) > chain(top.key, new Set()))) top = i;
+  const out = new Set<string>();
+  for (let at = top; at && !out.has(at.key); ) {
+    out.add(at.key);
+    const next: string | undefined = at.waits.filter((w) => byKey.has(w)).sort((a, b) => chain(b, new Set()) - chain(a, new Set()))[0];
+    at = next ? byKey.get(next) : undefined;
+  }
+  return out;
+}
+
+const shipped = (d: PlanDone): ScheduleShipped => ({ key: d.key, title: d.title, ...(d.url ? { url: d.url } : {}), ...(d.release ? { release: d.release } : {}) });
+
+/** Whether `key` is an ancestor of the item, among the program's open items. */
+function ancestorOf(byKey: ReadonlyMap<string, PlanItem>, i: PlanItem, key: string): boolean {
+  const ids = new Map([...byKey.values()].map((x) => [x.id, x]));
+  const seen = new Set<string>();
+  for (let at = i.parentId ? ids.get(i.parentId) : undefined; at && !seen.has(at.id); at = at.parentId ? ids.get(at.parentId) : undefined) {
+    seen.add(at.id);
+    if (at.key === key) return true;
+  }
+  return false;
+}
+
+/** Each stream no builder carries, in the order its first item stands, with what it holds and what keeps it waiting. */
+function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string | undefined>, byKey: ReadonlyMap<string, PlanItem>, inLane: ReadonlyMap<string, string>, rank: ReadonlyMap<string, number>): ScheduleLine[] {
+  const lines = new Map<string, PlanItem[]>();
+  const carried = new Set<string>();
+  for (const l of leaves) {
+    const s = stream.get(l.key) ?? '';
+    if (inLane.has(l.key)) carried.add(s);
+    lines.set(s, [...(lines.get(s) ?? []), l]);
+  }
+  const out: ScheduleLine[] = [];
+  for (const [s, items] of lines) {
+    if (carried.has(s) && s !== '') continue;
+    const open = items.filter((i) => !inLane.has(i.key));
+    if (!open.length) continue;
+    const top = s ? byKey.get(s) : undefined;
+    const first = open.find((i) => !blockOf(i));
+    const why = first ? undefined : blockOf(open[0]!);
+    out.push({
+      ...(top ? { key: top.key, title: top.title, url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}) } : { title: 'Work under no outcome' }),
+      open: open.length,
+      likely: open.reduce((n, i) => n + i.time.likely, 0),
+      atRest: open.filter((i) => i.resting).length,
+      ...(first ? { first: { key: first.key, title: first.short ?? first.title, rank: rank.get(first.key) ?? 0, url: first.url } } : {}),
+      ...(why ? { blocks: open.length > 1 ? `Every item ${why === 'held' ? 'is held' : why}` : why } : {}),
+      frees: Math.max(0, ...open.map((i) => i.frees)),
+    });
+  }
+  return out.sort((a, b) => (a.first?.rank ?? Infinity) - (b.first?.rank ?? Infinity));
+}

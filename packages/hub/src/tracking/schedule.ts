@@ -1,0 +1,256 @@
+/**
+ * The Schedule's answer (VAN-3166): for each program a reader opens, its
+ * open work in the one order (VAN-3164, VAN-3165), its builders and what
+ * each carries, what shipped today with its release, its limit and why,
+ * and every gate that waits on the reader. It reads the facts here and
+ * leaves the plan to schedule-plan.ts. It reads only what the reader may
+ * see.
+ */
+import type { ScheduleData, ScheduleMove, ScheduleProgram, ScheduleTime } from '@vantage/layout';
+import { minutesText, STUCK_QUIET } from '@vantage/layout';
+import type { StateClass } from '@vantage/model';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { reachOf, visibleWhere } from './access.ts';
+import { rootOf, type KindDef, type KindRow } from './kinds.ts';
+import { OPEN_WAIT, WAIT_NAME } from './sql-rules.ts';
+import { placesIn, streamKinds } from './next.ts';
+import { sizesOf, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
+import { restOf } from './worked.ts';
+import { floorRuns, startOfToday } from '../floor/read.ts';
+import { NEWEST_RELEASE, releaseUnder } from './showcase-rules.ts';
+import { itemUrl } from '../web/work-views.ts';
+import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
+import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun } from './schedule-plan.ts';
+import { START_IT, waitingOnMe } from './mine.ts';
+import { recordsWaitingOn } from '../decisions/rule.ts';
+import { waitingElsewhere } from '../catalog/waits.ts';
+
+/** A program or a space the schedule draws, and the spaces whose items fall in it. */
+export interface SchedulePlace {
+  readonly id: string;
+  readonly name: string;
+  readonly workspaces: readonly string[];
+  readonly open: number;
+}
+
+/** The kinds whose items are work a builder takes: not an order, a person's task, a goal, a date, or a card the hub raised. */
+const WORK_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '') not in ('order', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
+
+/** The time a size's likely and late finish take when nothing of it was measured. */
+const DRAWN_AT = { likely: 45, late: 90 } as const;
+
+/** The most items a reader's gates name. */
+const MOVES_MAX = 30;
+
+/** How long one size takes: agent time measured on enough runs, else clock time, else a default, in minutes. */
+export function timeOf(rows: readonly SizeRow[], size: string | undefined): ScheduleTime {
+  const r = size ? rows.find((x) => x.size === size) : undefined;
+  if (r?.time && r.time.timed >= SIZE_SAMPLE) return { likely: r.time.median / 60, late: Math.max(r.time.median, r.time.p85) / 60, from: 'agent' };
+  const bound = r?.clock ?? r?.time;
+  if (bound) return { likely: bound.median / 60, late: Math.max(bound.median, bound.p85) / 60, from: 'clock' };
+  return { ...DRAWN_AT, from: 'none' };
+}
+
+/** One line on how each size's time was measured. */
+function timesLine(kinds: ReadonlyMap<string, readonly SizeRow[]>): string {
+  const measured = new Map<string, string>();
+  const clocked = new Set<string>();
+  for (const rows of kinds.values())
+    for (const r of rows) {
+      const t = timeOf(rows, r.size);
+      if (t.from === 'agent' && !measured.has(r.size)) measured.set(r.size, `${r.size} ${minutesText(t.likely)} to ${minutesText(t.late)}`);
+      if (t.from === 'clock') clocked.add(r.size);
+    }
+  const parts = [measured.size ? `Times come from measured sizes: ${[...measured.values()].join(', ')}, on ${SIZE_SAMPLE} runs or more each.` : 'No size has its agent time measured yet.'];
+  const only = [...clocked].filter((s) => !measured.has(s));
+  if (only.length) parts.push(`* marks ${only.join(', ')}, where only clock time bounds them.`);
+  parts.push(`An item with no size, or a size never measured, is drawn at ${DRAWN_AT.likely} m.`);
+  return parts.join(' ');
+}
+
+/** A program's limit and why, from the steering above it (VAN-3086): the lowest cap any scope sets. */
+async function limitOf(ctx: AppContext, orgId: string): Promise<(program: string) => { cap?: number; why?: string }> {
+  const [steering, tree] = await Promise.all([steeringOf(ctx.dbRead, orgId), treeOf(ctx.dbRead, orgId)]);
+  return (program) => {
+    let out: { cap?: number; why?: string } = {};
+    for (const seat of seatsOf(program, tree, steering)) {
+      const rules = steering.get(seat.dept)!.rules;
+      const l = seat.dept === program ? { cap: rules.cap, why: rules.why } : seat.program === program ? limitsOf(rules, program) : undefined;
+      if (l?.cap !== undefined && (out.cap === undefined || l.cap < out.cap)) out = { cap: l.cap, ...(l.why ? { why: l.why } : {}) };
+    }
+    return out;
+  };
+}
+
+interface ItemRead {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly short: string | null;
+  readonly state: string;
+  readonly class: StateClass;
+  readonly size: string | null;
+  readonly horizon: string | null;
+  readonly parent_id: string | null;
+  readonly workspace: string;
+  readonly workspace_id: string;
+  readonly kind_id: string;
+  readonly claim_run: string | null;
+  readonly claimed_at: Date | null;
+  readonly held: boolean;
+  readonly asked: boolean;
+  readonly waits: string[] | null;
+  readonly frees: number;
+}
+
+/** The schedule of these places for one reader. */
+export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], opts: { readonly person: boolean }): Promise<ScheduleData> {
+  const now = Date.now();
+  const reach = await reachOf(ctx, p);
+  const spaces = [...new Set(places.flatMap((x) => x.workspaces))];
+  const vis = visibleWhere(reach, 3);
+  const visOrders = visibleWhere(reach, 2);
+  const today = startOfToday();
+  const [items, done, orders, kindRows, runs, limit] = await Promise.all([
+    ctx.dbRead.query<ItemRead>(
+      `select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, i.labels ->> 'horizon' as horizon, i.parent_id,
+              w.slug as workspace, i.workspace_id, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
+              (select max(c.at) from item_events c where c.item_id = i.id and c.type = 'claimed') as claimed_at,
+              i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked,
+              (select array_agg(${WAIT_NAME}) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits,
+              (select count(*)::int from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
+                where l.target = i.id and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.definition ->> 'root', xk.definition ->> 'base', '') <> 'order') as frees
+         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${vis.sql}`,
+      [p.orgId, spaces, ...vis.params],
+    ),
+    ctx.dbRead.query<{ key: string; title: string; workspace: string; workspace_id: string; run: string | null; release: string | null }>(
+      `select i.key, i.title, w.slug as workspace, i.workspace_id, (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run, ${NEWEST_RELEASE} as release
+         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class = 'done' and i.state_since >= $${vis.params.length + 3} and ${WORK_ROOT} and ${vis.sql}
+        order by i.state_since desc limit 100`,
+      [p.orgId, spaces, ...vis.params, today],
+    ),
+    ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; goals: string[] }>(
+      `select i.id, i.key, i.title, w.slug as workspace, array(select t.key from item_links l join items t on t.id = l.target where l.item_id = i.id and l.rel = 'waits-on' order by l.ord) as goals
+         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.class = 'in-progress' and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order' and ${visOrders.sql}`,
+      [p.orgId, ...visOrders.params],
+    ),
+    ctx.dbRead.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[])', [p.orgId, spaces]),
+    floorRuns(ctx, p, { since: today }),
+    limitOf(ctx, p.orgId),
+  ]);
+  const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
+  const [order, handouts] = await Promise.all([
+    placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)),
+    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null; ended_at: Date | null }>('select id, handout, ended_at from runs where org_id = $1 and id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
+  ]);
+  const sized = new Map<string, SizeRow[]>();
+  for (const id of new Set(items.map((i) => i.kind_id))) {
+    const k = kindRows.find((x) => x.id === id);
+    if (k) sized.set(id, await sizesOf(ctx, p, k));
+  }
+  const handoutOf = new Map(handouts.map((h) => [h.id, h]));
+  const planRun = (r: (typeof runs)[number]): PlanRun => {
+    const h = handoutOf.get(r.id);
+    const ended = h?.ended_at ?? (r.ended ? new Date(r.ended) : null);
+    return {
+      id: r.id,
+      name: r.name,
+      live: r.state === 'working' && r.live,
+      heard: r.heard,
+      ...(ended ? { ended: new Date(ended).toISOString() } : {}),
+      waits: r.waits !== null,
+      ...(r.claimed && r.item ? { claimed: r.item.key } : {}),
+      handout: (h?.handout?.items ?? []).map((k) => k.toUpperCase()),
+      ...(h?.handout?.name ? { handoutName: h.handout.name } : {}),
+    };
+  };
+  const allRuns = runs.filter((r) => (r.state === 'working' && r.live) || Date.parse(r.heard) >= today.getTime()).map(planRun);
+  const steerable = new Set([...reach.roles.entries()].filter(([, role]) => role === 'author').map(([id]) => id));
+  const programs: ScheduleProgram[] = places.map((place) => {
+    const mine = new Set(place.workspaces);
+    const its = items.filter((i) => mine.has(i.workspace_id));
+    const keys = new Set(its.map((i) => i.key));
+    const planItems: PlanItem[] = its.map((i) => {
+      const def = defs.get(i.kind_id);
+      const at = order.get(i.id);
+      return {
+        id: i.id,
+        key: i.key,
+        title: i.title,
+        ...(i.short ? { short: i.short } : {}),
+        url: itemUrl(i.workspace, i.key),
+        state: i.state,
+        stateText: def?.states.find((s) => s.id === i.state)?.text ?? i.state,
+        class: i.class,
+        ...(i.size ? { size: i.size } : {}),
+        ...(i.horizon ? { horizon: i.horizon } : {}),
+        ...(i.parent_id ? { parentId: i.parent_id } : {}),
+        ...(at ? { at: at.at } : {}),
+        waits: i.waits ?? [],
+        frees: i.frees,
+        asked: i.asked,
+        resting: def !== undefined && restOf(def) === i.state && !i.claim_run && !i.held,
+        ...(i.claim_run ? { claimRun: i.claim_run } : {}),
+        ...(i.claimed_at ? { claimedAt: new Date(i.claimed_at).toISOString() } : {}),
+        held: i.held,
+        time: timeOf(sized.get(i.kind_id) ?? [], i.size ?? undefined),
+      };
+    });
+    const planOrders: PlanOrder[] = orders.filter((o) => o.goals.some((g) => keys.has(g))).map((o) => ({ id: o.id, key: o.key, title: o.title, url: itemUrl(o.workspace, o.key), goals: o.goals }));
+    const planDone: PlanDone[] = done.filter((d) => mine.has(d.workspace_id)).map((d) => {
+      const rel = releaseUnder(d.release);
+      return { key: d.key, title: d.title, url: itemUrl(d.workspace, d.key), ...(rel ? { release: rel.tag } : {}), ...(d.run ? { run: d.run } : {}) };
+    });
+    const ordersKind = kindRows.find((k) => mine.has(k.workspace_id) && rootOf(k.definition as KindDef) === 'order');
+    const l = limit(place.id);
+    return planProgram({
+      program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
+      items: planItems,
+      runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || planDone.some((d) => d.run === r.id)),
+      orders: planOrders,
+      done: planDone,
+      now,
+    });
+  });
+  return { now: new Date(now).toISOString(), programs, moves: await movesOf(ctx, p, programs, spaces, opts.person), times: timesLine(sized) };
+}
+
+/** What the reader does on a wait the hub found, from the moves it names. */
+function actOf(labels: readonly string[], approves: boolean): ScheduleMove['act'] {
+  if (labels.includes('answer its question')) return 'answer';
+  if (approves) return 'approve';
+  if (labels.includes(START_IT)) return 'start';
+  return 'review';
+}
+
+/** Every gate that waits on the reader in these places, and every builder that looks stuck, each with its act. */
+async function movesOf(ctx: AppContext, p: Principal, programs: readonly ScheduleProgram[], spaces: readonly string[], person: boolean): Promise<ScheduleMove[]> {
+  const w = await waitingOnMe(ctx, p, 200);
+  const rows = w.keys.length
+    ? await ctx.dbRead.query<{ key: string; title: string; workspace: string }>('select i.key, i.title, s.slug as workspace from items i join workspaces s on s.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[]) and i.workspace_id = any($3::text[])', [p.orgId, w.keys, [...spaces]])
+    : [];
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const out: ScheduleMove[] = w.keys.flatMap((k) => {
+    const r = byKey.get(k);
+    if (!r) return [];
+    const labels = w.why[k] ?? [];
+    return [{ act: actOf(labels, w.approvals.includes(k)), key: k, title: r.title, url: itemUrl(r.workspace, k), says: labels.join(', ') }];
+  });
+  if (person) {
+    const records = await recordsWaitingOn(ctx, p, MOVES_MAX);
+    for (const r of records.rows) out.push({ act: 'rule', key: r.ref, title: r.title, url: r.url, says: r.promotion ? 'its promotion waits on your ruling' : 'it waits on your ruling' });
+    const elsewhere = await waitingElsewhere(ctx, p);
+    for (const a of elsewhere?.rows ?? []) out.push({ act: 'apply', key: a.key, title: a.title, ...(a.url ? { url: a.url } : {}), says: a.reason ?? `waits on your approval in ${a.source}` });
+  }
+  for (const prog of programs)
+    for (const c of Object.values(prog.cards)) {
+      const lane = prog.lanes.find((l) => l.id === c.lane);
+      if (!c.live?.stuck || !lane?.builder) continue;
+      out.push({ act: 'nudge', key: c.key, title: c.title, ...(c.url ? { url: c.url } : {}), says: `${lane.builder.name} has been quiet ${minutesText(c.live.quiet)}, past its size; quiet over ${STUCK_QUIET} m looks stuck`, run: lane.builder.run });
+    }
+  return out.slice(0, MOVES_MAX);
+}

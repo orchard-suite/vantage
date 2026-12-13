@@ -3,11 +3,13 @@
  * (VAN-5054), stands in a pane of its own over the area the canvas takes:
  * the canvas, its zoom bar, and the view card step aside while it shows.
  * Each view keeps its surface, so going back to one keeps its look, its
- * scroll, and its open shelves.
+ * scroll, and its open shelves. A roadmap on show also hears its reader's
+ * own stream and reads again each minute, for its builders (VAN-3166).
  */
 import type { BundleHub, BundleView } from './bundle.ts';
 import { h } from './dom.ts';
 import { GoalsSurface } from './goals-surface.ts';
+import { keepLive } from './roadmap/live.ts';
 import { hubSource } from './roadmap/source.ts';
 import { RoadmapSurface } from './roadmap/surface.ts';
 
@@ -17,6 +19,8 @@ export class LiveViewPane {
   readonly el: HTMLElement;
   private readonly surfaces = new Map<string, Surface>();
   private current: Surface | undefined;
+  /** Stops the live reads of the roadmap on show. */
+  private still: (() => void) | undefined;
 
   constructor(
     private readonly root: HTMLElement,
@@ -38,6 +42,8 @@ export class LiveViewPane {
     this.el.hidden = false;
     if (!this.hub) {
       this.current = undefined;
+      this.still?.();
+      this.still = undefined;
       this.el.replaceChildren(h('p', 'v-rm-guest', view.roadmap ? 'A roadmap draws its items for a reader signed in to the hub.' : 'A goal tree draws its goals for a reader signed in to the hub.'));
       return;
     }
@@ -45,6 +51,10 @@ export class LiveViewPane {
     if (!s) {
       s = this.surface(view, this.hub);
       this.surfaces.set(view.id, s);
+    }
+    if (this.current !== s) {
+      this.still?.();
+      this.still = s instanceof RoadmapSurface ? keepLive(s, { person: true }) : undefined;
     }
     this.current = s;
     // The surface on show stays put: taken out and put back, it would lose the reader's scroll.
@@ -55,13 +65,15 @@ export class LiveViewPane {
   private surface(view: BundleView, hub: BundleHub): Surface {
     const r = view.roadmap;
     if (!r) return new GoalsSurface(hub.apiBase, view.title, view.goals ?? {});
-    return new RoadmapSurface(hubSource(hub.apiBase, r.of, { ...(r.toward ? { toward: r.toward } : {}), ...(r.query ? { query: r.query } : {}) }, hub.csrf), { title: view.title, look: r.look === 'path' ? 'path' : 'timeline', ...(r.look === 'path' && r.toward ? { outcome: r.toward } : {}) });
+    return new RoadmapSurface(hubSource(hub.apiBase, r.of, { ...(r.toward ? { toward: r.toward } : {}), ...(r.query ? { query: r.query } : {}) }, hub.csrf), { title: view.title, look: r.look === 'lanes' ? 'schedule' : r.look, ...(r.look === 'path' && r.toward ? { outcome: r.toward } : {}) });
   }
 
   leave(): void {
     this.root.classList.remove('v-roadmap');
     this.el.hidden = true;
     this.current = undefined;
+    this.still?.();
+    this.still = undefined;
   }
 
   /** The live stream says items moved: the view on show reads them again. */

@@ -118,8 +118,10 @@ export interface Prop extends Choice {
 export interface RoadmapMount {
   readonly kind: string;
   readonly title: string;
-  /** The timeline of outcomes, one outcome's path, the flow of waits, or a lineup's lanes. */
+  /** What it opens on: the Schedule, Ranked, the timeline of outcomes, one outcome's path, the flow of waits, or a lineup's lanes. */
   readonly look: RoadmapLook;
+  /** With no kind, the space whose programs the Schedule draws (VAN-3166). */
+  readonly space?: string;
   /** The outcome a path follows. */
   readonly toward?: string;
   readonly query: Readonly<Record<string, string>>;
