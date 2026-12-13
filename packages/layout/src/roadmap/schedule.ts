@@ -1,0 +1,212 @@
+/**
+ * What a roadmap's Schedule and Ranked looks draw (VAN-3166): each
+ * program's builder slots and the cards each runs next, in the program's
+ * one order (VAN-3164, VAN-5055), laid out in agent time from now; what
+ * each lane shipped today; the lines no builder carries; and every gate
+ * that waits on the reader. The hub fills it; the looks only place it.
+ * Times are minutes of agent time from the size forecasts (VAN-3058).
+ */
+import type { StateClass } from '@vantage/model';
+
+/** A builder looks stuck when it has been quiet this many minutes and is past its size (VAN-3166). */
+export const STUCK_QUIET = 30;
+/** A card says how long its builder was quiet only past this many minutes. */
+export const QUIET_SHOWN = 10;
+/** Minutes in an hour. */
+export const HOUR = 60;
+/** The least hours a schedule's scale shows. */
+export const SCHEDULE_HOURS = 3;
+/** The minutes a scale runs past the latest late end, so its band never meets the edge. */
+const SPAN_ROOM = 30;
+
+/** How long a card's size takes, in minutes: likely is the median, late the 85th percentile. */
+export interface ScheduleTime {
+  readonly likely: number;
+  readonly late: number;
+  /** Where it comes from: agent time measured on enough runs, clock time only, or nothing measured. */
+  readonly from: 'agent' | 'clock' | 'none';
+}
+
+/** A builder at work on a card now. */
+export interface ScheduleLive {
+  /** When it took the card. */
+  readonly since: string;
+  /** When the hub last heard from it. */
+  readonly heard: string;
+  /** Minutes since it was heard from. */
+  readonly quiet: number;
+  /** Quiet over half an hour and past its size's likely time. */
+  readonly stuck: boolean;
+  /** Its turn ended and it waits for its person to write. */
+  readonly waits?: boolean;
+}
+
+/** One open item as a card on the schedule and a row in Ranked. */
+export interface ScheduleCard {
+  readonly key: string;
+  readonly title: string;
+  readonly short?: string;
+  readonly url?: string;
+  /** Its place in the program's one order, from 1. */
+  readonly rank: number;
+  readonly size?: string;
+  readonly time: ScheduleTime;
+  readonly state: string;
+  readonly stateText: string;
+  readonly class: StateClass;
+  readonly horizon?: string;
+  /** The stream it runs in: its top outcome, none for work under no outcome. */
+  readonly stream?: string;
+  /** The open items it waits on, by key. */
+  readonly waitsOn: readonly string[];
+  /** How many open items wait on it. */
+  readonly frees: number;
+  /** It sets the finish of a milestone the program works toward. */
+  readonly critical: boolean;
+  /** Minutes from now it likely starts, likely ends, and ends at the latest. */
+  readonly start: number;
+  readonly end: number;
+  readonly lateEnd: number;
+  /** What a label would only say in a pill, as plain words: at rest, asks a question. */
+  readonly says?: readonly string[];
+  /** The lane that carries it. */
+  readonly lane?: string;
+  readonly live?: ScheduleLive;
+}
+
+/** One item a lane or a program finished today, and the release that carries it. */
+export interface ScheduleShipped {
+  readonly key: string;
+  readonly title: string;
+  readonly url?: string;
+  readonly release?: string;
+}
+
+/** The builder that holds a lane. */
+export interface ScheduleBuilder {
+  readonly run: string;
+  readonly name: string;
+  readonly heard: string;
+  readonly live: boolean;
+}
+
+/** One builder slot: an order, a hand-out, a run on one item, or a free slot. */
+export interface ScheduleLane {
+  readonly id: string;
+  readonly kind: 'order' | 'handout' | 'run' | 'free';
+  /** The order or the hand-out's first item, when it has one. */
+  readonly key?: string;
+  readonly title: string;
+  readonly url?: string;
+  readonly builder?: ScheduleBuilder;
+  /** When a free slot's last builder finished. */
+  readonly finished?: string;
+  /** Its cards, by key, in the order they run. */
+  readonly cards: readonly string[];
+  /** What it shipped today. */
+  readonly done: readonly ScheduleShipped[];
+  /** Minutes from now its cards likely end, and end at the latest. */
+  readonly likely: number;
+  readonly late: number;
+  /** A free slot the program's limit holds, in words. */
+  readonly held?: string;
+  /** The order's id, for a drag that moves a goal to it. */
+  readonly order?: string;
+}
+
+/** A line no builder carries: a stream of the program waiting in its tray. */
+export interface ScheduleLine {
+  /** Its top outcome; none for work under no outcome. */
+  readonly key?: string;
+  readonly title: string;
+  readonly url?: string;
+  readonly horizon?: string;
+  readonly open: number;
+  /** Minutes its open items likely take, one after another. */
+  readonly likely: number;
+  readonly atRest: number;
+  readonly first?: { readonly key: string; readonly title: string; readonly rank: number; readonly url?: string };
+  /** What keeps it from starting, when its first item cannot. */
+  readonly blocks?: string;
+  /** The most open items one of its items frees at once. */
+  readonly frees: number;
+}
+
+/** One program, or a space that serves none. */
+export interface ScheduleProgram {
+  readonly id: string;
+  readonly name: string;
+  readonly url?: string;
+  readonly open: number;
+  /** How many builders may run at once, when its limit says. */
+  readonly cap?: number;
+  /** Why the limit holds, in words. */
+  readonly why?: string;
+  readonly lanes: readonly ScheduleLane[];
+  readonly tray: readonly ScheduleLine[];
+  /** What it finished today that no lane carried. */
+  readonly shipped: readonly ScheduleShipped[];
+  /** No builder works it: it folds to one row. */
+  readonly folded: boolean;
+  /** Its open items in its one order, by key. */
+  readonly order: readonly string[];
+  readonly cards: Readonly<Record<string, ScheduleCard>>;
+  /** Open items past what the answer holds. */
+  readonly more: number;
+  /** Whether the reader may steer it: place, move a goal, and hand a line out. */
+  readonly steer: boolean;
+  /** The kind an order is filed in, to hand a line out; none where the program keeps no orders. */
+  readonly orders?: string;
+}
+
+/** What the reader does on one gate. */
+export type ScheduleAct = 'answer' | 'review' | 'approve' | 'rule' | 'apply' | 'start' | 'nudge';
+
+/** One thing that waits on the reader, or a builder that looks stuck. */
+export interface ScheduleMove {
+  readonly act: ScheduleAct;
+  readonly key: string;
+  readonly title: string;
+  readonly url?: string;
+  /** What it waits on, in words. */
+  readonly says: string;
+  /** For a nudge, the run it steers. */
+  readonly run?: string;
+}
+
+export interface ScheduleData {
+  /** When the hub answered. */
+  readonly now: string;
+  readonly programs: readonly ScheduleProgram[];
+  readonly moves: readonly ScheduleMove[];
+  /** How each size's time was measured, in one line. */
+  readonly times: string;
+}
+
+/** Minutes as a person reads them: 45 m, 2 h 05 m. */
+export function minutesText(m: number): string {
+  const n = Math.max(0, Math.round(m));
+  if (n < HOUR) return `${n} m`;
+  const h = Math.floor(n / HOUR);
+  const r = n % HOUR;
+  return r ? `${h} h ${String(r).padStart(2, '0')} m` : `${h} h`;
+}
+
+/** A card's time as its face says it: "45 m to 1 h 12 m", with a star where only clock time bounds it. */
+export function timeText(t: ScheduleTime): string {
+  if (t.from === 'none') return `no time measured, drawn at ${minutesText(t.likely)}`;
+  return `${minutesText(t.likely)} to ${minutesText(t.late)}${t.from === 'clock' ? '*' : ''}`;
+}
+
+/** A schedule's scale in minutes from now: past the latest any lane may end, in whole hours, and never under the least. */
+export function scheduleSpan(programs: readonly ScheduleProgram[]): number {
+  const late = Math.max(0, ...programs.flatMap((p) => p.lanes.map((l) => l.late)));
+  return Math.max(SCHEDULE_HOURS * HOUR, Math.ceil((late + SPAN_ROOM) / HOUR) * HOUR);
+}
+
+/** Every builder at work, and how many look stuck. */
+export function builderCount(d: ScheduleData): { readonly working: number; readonly stuck: number } {
+  const lanes = d.programs.flatMap((p) => p.lanes.filter((l) => l.builder?.live));
+  const stuck = d.programs.flatMap((p) => Object.values(p.cards).filter((c) => c.live?.stuck)).length;
+  return { working: lanes.length, stuck };
+}

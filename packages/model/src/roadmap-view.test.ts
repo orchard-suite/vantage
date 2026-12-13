@@ -9,15 +9,21 @@ kind:
 `;
 
 describe('roadmap view (VAN-3036)', () => {
-  test('a document that defines a kind and draws nothing gets a roadmap of its items, opening on its timeline', () => {
+  test('a document that defines a kind and draws nothing gets a roadmap of its items, opening on its schedule', () => {
     const { model, diagnostics } = loadModelFromText(kind);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-    expect(model?.views).toEqual([{ id: 'roadmap', title: 'Comet slices', kind: 'roadmap', of: '.', look: 'timeline', tags: [] }]);
+    expect(model?.views).toEqual([{ id: 'roadmap', title: 'Comet slices', kind: 'roadmap', of: '.', look: 'schedule', tags: [] }]);
   });
 
   test('a roadmap view names its kind, its look, and a milestone; the kind defaults to the document own', () => {
     const { model } = loadModelFromText(`${kind}views:\n  - { id: plan, title: Plan, kind: roadmap, look: path, toward: CMT-30 }\n`);
     expect(model?.views[0]).toMatchObject({ kind: 'roadmap', of: '.', look: 'path', toward: 'CMT-30' });
+  });
+
+  test('a view that still names lanes opens on the schedule, and says so (VAN-3166)', () => {
+    const { model, diagnostics } = loadModelFromText(`${kind}views:\n  - { id: plan, title: Plan, kind: roadmap, look: lanes }\n`);
+    expect(model?.views[0]).toMatchObject({ look: 'schedule' });
+    expect(diagnostics.some((d) => d.code === 'roadmap-lanes')).toBe(true);
   });
 
   test('a roadmap with no kind to draw is refused', () => {

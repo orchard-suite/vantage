@@ -5,6 +5,7 @@
  * read from a document, because a roadmap holds no item.
  */
 import type { RoadmapLook, StateClass } from '@vantage/model';
+import type { ScheduleData } from './schedule.ts';
 import type { Rect } from '../geometry.ts';
 
 /** One part of an item, as the item's card lists it when opened. */
@@ -144,10 +145,11 @@ export interface FlightStream {
   readonly items: readonly { readonly key: string; readonly title: string; readonly stateText: string; readonly url?: string; readonly holder?: string }[];
 }
 
-/** The reader's choices: the look, and for a path the outcome it follows. */
+/** The reader's choices: the look, for a path the outcome it follows, and for the Schedule and Ranked the builders' schedule (VAN-3166). */
 export interface RoadmapOptions {
   readonly look: RoadmapLook;
-  readonly toward?: string;
+  readonly toward?: string | undefined;
+  readonly schedule?: ScheduleData | undefined;
 }
 
 /** A line of text placed at its baseline, cut to fit. */

@@ -1309,14 +1309,48 @@ every month beyond.
 
 ### Roadmap view
 
-A kind's items, live, for people (VAN-3036). The view holds no item: each
-time it is read, the hub answers the items the reader may see. On screen a
-roadmap is a page of its own, not a picture on the diagram canvas: it
-scrolls, its text keeps its size, and it gives its whole room to the items:
-no bar of its own, and the scale's switch sits in the timeline's corner,
-above the lane names. The same surface is a roadmap kind's Roadmap view in the Work
-tab, narrowed by the tab's filters; beside it the kind keeps List and Table,
-drawn from the same items (VAN-3125). It has three looks:
+A kind's items, live, for people (VAN-3036, VAN-3166). The view holds no
+item: each time it is read, the hub answers the items the reader may see.
+On screen a roadmap is a page of its own, not a picture on the diagram
+canvas: it scrolls, its text keeps its size, and a bar pinned on top holds
+the look switch (Schedule, Ranked, Timeline), the filters (a program, and
+words to find an item), and how fresh it is (live, how many builders are
+at work and how many look stuck, and when it was read). It redraws when
+an item or a run moves, and reads again each minute. The same surface is
+the Work tab's roadmap, narrowed by the tab's filters, and a space's or a
+person's Map. Above Schedule and Ranked, Your move lists every gate that
+waits on the reader (answer, review, approve, rule, apply, start) and
+every builder that looks stuck, each with its act; Nudge tells a stuck
+builder to say where it stands. Tapping an item opens a sheet with its
+rank, time, waits, when it likely ends, its parts, its proof, its
+forecast, and a link to its page. Its looks:
+
+- `schedule` (the default): each program's builder slots as lanes, from
+  its stream limit and the freeze (`cap` and `why` in steering); a free
+  slot the limit holds says why. Each lane carries an order, a hand-out,
+  or one run's item, and its cards run in the program's one order from
+  now, each as wide as its likely time, with the lane's likely and late
+  end after them. Left of now a strip shows what the lane shipped today,
+  with its release. Under each program, a tray holds the lines no builder
+  carries: their count, likely time, first ready item, and what blocks
+  them. A program with no builder folds to one row. A card shows its
+  rank, size, likely and late time, what it waits on, and how many it
+  frees; a critical card and a stuck one stand out by their edge. A
+  builder looks stuck when it has been quiet over 30 minutes and is past
+  its size; a quiet line shows after 10 minutes. Times are agent time
+  where five or more runs of the size were timed, else clock time marked
+  `*`, else 45 minutes likely and 90 late. A person who may steer the
+  program drags: along a lane it writes the card's place, and its horizon
+  when it lands among another horizon's cards; onto another order's lane
+  it moves the goal to that order; a line from the tray onto a free slot
+  hands it out as a new order that waits on it, unless the limit holds
+  the slot. Before the drop, a note says what it changes: when the card
+  starts, and which cards move later. On a phone each lane stacks as its
+  card at work and the next two, then the tray.
+- `ranked`: each program's open work as one list in its order, grouped by
+  horizon, for sorting a long backlog: its rank, size, time, what it waits
+  on, how many it frees, and when it likely starts. Rails at the left join
+  an item to what it waits on, red where it is ranked ahead of it.
 
 - `timeline`: one calendar of the outcomes. Each top item is a lane, with
   its parts as bars inside it, a lane under it for each part that has
@@ -1368,14 +1402,14 @@ cache"). Fill it when you write the item.
     kind: roadmap
     title: Platform plan
     of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
-    look: timeline    # where it opens: timeline (default), path, or flow
+    look: schedule    # where it opens: schedule (default), ranked, timeline, path, or flow
     toward: PLAN-30   # with look: path, the outcome to follow; else the first one with parts
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
 
-`look: lanes`, from before, draws the timeline and warns
+`look: lanes`, from before, opens on the schedule and warns
 (`roadmap-lanes`). A document that defines a kind and has no views gets
-one roadmap view, `look: timeline`, so it never opens empty. An agent
+one roadmap view, `look: schedule`, so it never opens empty. An agent
 never reads the roadmap: read the kind as rows. An export draws a roadmap
 view as an SVG or a PNG of the items its reader may see, and so does
 `vantage_render` of a saved document; a PDF, draw.io,
@@ -1383,7 +1417,10 @@ or Visio file leaves it out, and so does a scheduled publication, which
 has no reader. The CLI draws one from a file of items as the hub answers
 them (`GET /api/v1/kinds/<space>:<kind>/roadmap`, which takes the list's
 filters): `vantage render plan.yaml --view plan --items items.json --look
-path`.
+path`. The Schedule and Ranked draw the builders' schedule as the hub
+answers it (`GET /api/v1/schedule?kind=<space>:<kind>`, or `?space=<space>`
+for every program the space serves): `--schedule schedule.json`; with
+none they draw the timeline.
 
 ### Goals view
 
@@ -7893,10 +7930,11 @@ the lineup are text at `steering`:
 scopes:
   delivery:            # the steering scope, by its id
     cap: 2             # every program under it: at most 2 items in progress at once
+    why: one chain until the audit lifts   # optional: why the cap holds, which the Schedule says on a slot it holds
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
     programs:          # a program under it, at any depth, by its scope id, over the defaults
-      billing: { cap: 3, share: 30 }   # share: its target, in percent of this month's claims
+      billing: { cap: 3, share: 30, why: two builders on the ledger move }   # share: its target, in percent of this month's claims
       ledger: { share: 10 }
     lineup: [PLAN-4, LED-2, PLAN-7]    # open items under it, any kind, in the order work is taken
 ```

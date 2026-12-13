@@ -24,6 +24,7 @@ import { drawRoadmap, ROADMAP_MAX } from './roadmap-view.ts';
 import { waitingOnMe } from './mine.ts';
 import { treeOf, type Tree } from '../steering/rules.ts';
 import { planGaps } from './map-gaps.ts';
+import type { SchedulePlace } from './schedule.ts';
 
 /** Mine draws people's work; Everything draws places' plans. */
 export type MapMode = 'mine' | 'everything';
@@ -160,6 +161,40 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
     waiting: waits.filter((k) => keys.has(k)),
     ...(gaps.length ? { gaps } : {}),
   };
+}
+
+/**
+ * The places a schedule of a space draws (VAN-3166): the lanes its map
+ * draws in that mode, each a program or a space, with the spaces whose
+ * open work falls in it.
+ */
+export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mode: MapMode): Promise<{ readonly person: boolean; readonly places: readonly SchedulePlace[] }> {
+  const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
+  const person = ws.kind === 'personal';
+  if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's map is their own");
+  if (ws.kind === 'area') throw badRequest("a restricted area has no map of its own; open its person's space");
+  const reach = await reachOf(ctx, p);
+  const place = await placeOf(ctx, p, ws, person);
+  const waits = person && mode === 'mine' ? (await waitingOnMe(ctx, p, WAIT_SCAN)).keys : [];
+  const base: FindQuery = person && mode === 'mine' ? { ...place, any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] } : place;
+  const tree = await treeOf(ctx.dbRead, p.orgId);
+  const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
+  const lanes = await laneWork(ctx, p, reach, base, tree, names);
+  return { person, places: [...lanes.values()].map((l) => ({ id: l.id, name: l.text, workspaces: [...new Set(l.places)], open: l.work })).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name)) };
+}
+
+/** The place a kind's schedule draws: the program or space its own space falls in, its items alone. */
+export async function kindPlace(ctx: AppContext, p: Principal, kind: Pick<KindRow, 'workspace_id'>): Promise<SchedulePlace> {
+  const tree = await treeOf(ctx.dbRead, p.orgId);
+  const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
+  const w = await ctx.dbRead.query<Place & { n: string }>(
+    "select w.scope, w.program, w.slug, w.name, (select count(*) from items i where i.workspace_id = w.id and i.class in ('not-started', 'in-progress')) as n from workspaces w where w.id = $1",
+    [kind.workspace_id],
+  );
+  const at = w[0];
+  if (!at) throw badRequest('the kind has no space');
+  const lane = laneOf(at, tree, names);
+  return { id: lane.id, name: lane.text, workspaces: [kind.workspace_id], open: Number(at.n) };
 }
 
 interface LaneWork extends Pick<MapLane, 'id' | 'text' | 'kind' | 'work'> {

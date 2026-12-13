@@ -1,16 +1,25 @@
 /**
- * A roadmap as a page of its own (VAN-3036, VAN-3125): all of its room
- * goes to the items, in a body that scrolls natively and never shrinks to
- * fit; the timeline's scale sits in its corner. It opens on one timeline of the
- * outcomes; a lane opens its outcome as a path, and Back returns. The
- * same surface stands on a document, in place of the diagram canvas, and
- * on the Work tab; a lineup mounts it as lanes to put items in order. It
- * reads its items from a source, draws again when told they moved, and
- * opens an item in a sheet.
+ * A roadmap as a page of its own (VAN-3036, VAN-3125, VAN-3166): all of
+ * its room goes to the items, in a body that scrolls natively and never
+ * shrinks to fit, under a bar pinned on top with the look switch, the
+ * filters, and how fresh it is. It opens on the Schedule of the builders,
+ * with Ranked and Timeline beside it; on the timeline a lane opens its
+ * outcome as a path, and Back returns. The same surface stands on a
+ * document, in place of the diagram canvas, and on the Work tab; a lineup
+ * mounts it as lanes to put items in order. It reads from a source, draws
+ * again when told something moved, opens an item in a sheet, and on the
+ * Schedule a drag steers the work.
  */
 import type { RoadmapLook } from '@vantage/model';
-import { isOpen, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
+import { isOpen, type RoadmapData, type RoadmapItem, type ScheduleData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { fillCardSheet } from './card-sheet.ts';
+import { installDrag, type Drop } from './drag.ts';
+import { LookBar, type BarLook } from './look-bar.ts';
+import { nudgeText, renderMoves } from './moves.ts';
+import { renderRanked } from './ranked.ts';
+import { renderSchedule } from './schedule.ts';
+import { SC_CSS } from './schedule-styles.ts';
 import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
 import { renderFlight } from './flight.ts';
@@ -23,8 +32,10 @@ import { renderTimeline, scaleFor, SCALES, type Scale } from './timeline.ts';
 export interface SurfaceOptions {
   /** The title in the bar: the view's, or the kind's name. */
   readonly title?: string;
-  /** What it draws: the timeline, one outcome's path, the flow of waits, or a lineup's lanes. */
+  /** What it opens on: the schedule, the ranked list, the timeline, one outcome's path, the flow of waits, or a lineup's lanes. */
   readonly look: RoadmapLook;
+  /** Told when the reader switches the look, so a page can keep it in its address. */
+  readonly onLook?: (look: BarLook) => void;
   /** The outcome a path follows, or the one the timeline opens on. */
   readonly outcome?: string;
   /** Cards carry a checkbox for the page's acts on many items. */
@@ -39,10 +50,14 @@ export interface SurfaceOptions {
 
 function css(): void {
   if (document.getElementById('rm-css')) return;
-  const style = h('style', undefined, RM_CSS);
+  const style = h('style', undefined, RM_CSS + SC_CSS);
   style.id = 'rm-css';
   document.head.appendChild(style);
 }
+
+/** The width a phone reads under, where the Schedule stacks its lanes. */
+const PHONE = '(max-width: 760px)';
+const NO_SCHEDULE: ScheduleData = { now: new Date(0).toISOString(), programs: [], moves: [], times: '' };
 
 export class RoadmapSurface {
   readonly el: HTMLElement;
@@ -50,6 +65,13 @@ export class RoadmapSurface {
   private readonly sheet: HTMLElement;
   private readonly error: HTMLElement;
   private data: RoadmapData | undefined;
+  /** What it draws now; the switch changes it. */
+  private look: RoadmapLook;
+  private sched: ScheduleData | undefined;
+  private program: string | undefined;
+  private words: string | undefined;
+  private phone = false;
+  private readonly bar: LookBar | undefined;
   private scale: Scale | undefined;
   /** The outcome whose path is open, over the timeline. */
   private outcome: string | undefined;
@@ -76,8 +98,25 @@ export class RoadmapSurface {
     this.sheet = h('aside', 'rm-sheet');
     this.sheet.hidden = true;
     this.sheet.setAttribute('aria-label', 'Item');
-    this.el.append(this.error, this.body, this.sheet);
+    this.look = opts.look;
+    this.bar = source.schedule && this.look !== 'lanes' && this.look !== 'flow' ? new LookBar({ look: (id) => this.switchTo(id), filter: (program, words) => ((this.program = program), (this.words = words), this.draw()) }, this.barLook()) : undefined;
+    this.el.append(...(this.bar ? [this.bar.el] : []), this.error, this.body, this.sheet);
     this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
+    if (typeof matchMedia === 'function') {
+      const phone = matchMedia(PHONE);
+      this.phone = phone.matches;
+      phone.addEventListener('change', () => ((this.phone = phone.matches), this.draw()));
+    }
+    const steer = source.steer;
+    if (steer) {
+      const self = this;
+      installDrag(this.body, {
+        get data() {
+          return self.sched ?? NO_SCHEDULE;
+        },
+        drop: (d) => this.drop(d),
+      });
+    }
     this.opened = opts.place;
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
@@ -89,13 +128,45 @@ export class RoadmapSurface {
     this.reading++;
   }
 
-  /** Reads the items and draws them; a read that a newer one overtook is dropped. */
+  /** Whether it draws the builders' schedule, or a look of it. */
+  private scheduled(): boolean {
+    return (this.look === 'schedule' || this.look === 'ranked') && this.source.schedule !== undefined;
+  }
+
+  /** The look the switch marks: a path is the timeline opened on one outcome. */
+  private barLook(): BarLook {
+    return this.look === 'schedule' || this.look === 'ranked' ? this.look : 'timeline';
+  }
+
+  /** Switches the look, from the bar. */
+  private switchTo(id: BarLook): void {
+    if (id === this.barLook() && this.look !== 'path') return;
+    this.look = id;
+    this.outcome = undefined;
+    this.drawnAs = undefined;
+    this.closeSheet();
+    this.bar?.show(id);
+    this.opts.onLook?.(id);
+    this.opts.onOutcome?.(undefined);
+    this.body.scrollTo(0, 0);
+    void this.load();
+  }
+
+  /** Reads what the look draws and draws it; a read that a newer one overtook is dropped. */
   async load(): Promise<void> {
     const n = ++this.reading;
     try {
-      const data = await this.source.read(this.opened);
-      if (n !== this.reading) return;
-      this.data = data;
+      if (this.scheduled()) {
+        const d = await this.source.schedule!();
+        if (n !== this.reading) return;
+        this.sched = d;
+        this.bar?.read(d, this.barLook());
+      } else {
+        const data = await this.source.read(this.opened);
+        if (n !== this.reading) return;
+        this.data = data;
+        this.bar?.readNow();
+      }
       this.error.hidden = true;
       this.draw();
     } catch (err) {
@@ -110,28 +181,87 @@ export class RoadmapSurface {
   }
 
   private draw(): void {
+    if (this.scheduled()) return this.drawSchedule();
     const data = this.data;
     if (!data) return;
-    const timeline = this.opts.look === 'timeline' && this.outcome === undefined;
+    const timeline = (this.look === 'timeline' || this.look === 'schedule' || this.look === 'ranked') && this.outcome === undefined;
     if (timeline) this.scale ??= scaleFor(data);
     const as = `${this.outcome}\n${this.opened}\n${this.scale}`;
     const keep = as === this.drawnAs || !timeline ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
     this.drawnAs = as;
     const item = (k: string): void => this.item(k);
     const content =
-      this.opts.look === 'flow' && this.outcome === undefined
+      this.look === 'flow' && this.outcome === undefined
         ? renderFlow({ data, item })
-        : this.opts.look === 'lanes'
+        : this.look === 'lanes'
         ? renderLanes({ data, item, shelves: this.shelves, pick: this.opts.pick === true, place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
         : timeline
           ? renderTimeline({ data, item, scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
-          : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.opts.look === 'timeline' ? { back: () => this.follow(undefined) } : {}) });
+          : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.look !== 'path' ? { back: () => this.follow(undefined) } : {}) });
     // An opened place keeps its way back to every place above its outcomes.
     const lane = this.opened !== undefined && timeline ? data.lanes.find((l) => l.id === this.opened) : undefined;
     // What is in flight comes first, in every look (VAN-3164).
     this.body.replaceChildren(...(this.opened !== undefined && timeline ? [this.placeBar(lane?.text ?? this.opened)] : []), ...(data.inFlight ? [renderFlight(data.inFlight, data.next ?? [], item)] : []), content);
     if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.item(this.openKey);
+  }
+
+  /** The Schedule or Ranked, under the reader's move, keeping where the reader scrolled. */
+  private drawSchedule(): void {
+    const d = this.sched;
+    if (!d) return;
+    const as = `${this.look}\n${this.phone}`;
+    const keep = as === this.drawnAs ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
+    this.drawnAs = as;
+    const host = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
+    const steer = this.source.steer;
+    const moves = renderMoves(d.moves, { nudge: async (run, key) => (steer ? steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.') });
+    this.body.replaceChildren(moves, this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
+    if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
+    if (this.openKey) this.card(this.openKey);
+  }
+
+  /** Opens a schedule card's sheet at once, then again with what the roadmap knows of the item. */
+  private card(key: string): void {
+    const d = this.sched;
+    const found = d?.programs.flatMap((p) => (p.cards[key] ? [{ c: p.cards[key]!, p }] : []))[0];
+    if (!d || !found) return this.closeSheet();
+    const { c, p } = found;
+    const lane = p.lanes.find((l) => l.cards.includes(key))?.title;
+    const now = Date.parse(d.now);
+    const again = this.openKey === key && !this.sheet.hidden;
+    const top = again ? this.sheet.scrollTop : 0;
+    this.openKey = key;
+    const fill = (data: RoadmapData | undefined, reading: boolean): void => {
+      if (this.openKey !== key) return;
+      fillCardSheet(this.sheet, c, lane, now, () => this.closeSheet(), data, reading);
+      this.sheet.scrollTop = top;
+    };
+    if (again && this.cardData) return fill(this.cardData, false);
+    this.cardData = undefined;
+    fill(undefined, true);
+    this.source.one(key).then(
+      (data) => ((this.cardData = data), fill(data, false)),
+      () => fill(undefined, false),
+    );
+  }
+
+  /** What the roadmap knows of the item whose card sheet is open. */
+  private cardData: RoadmapData | undefined;
+
+  /** Makes a drop on the schedule, then reads again; says why when the hub refuses. */
+  private async drop(d: Exclude<Drop, { kind: 'refused' }>): Promise<void> {
+    const steer = this.source.steer;
+    const why =
+      d.kind === 'place'
+        ? await this.source.place(d.key, d.horizon, d.place)
+        : !steer
+          ? 'This page cannot steer the work.'
+          : d.kind === 'goal'
+            ? ((await steer.moveGoal(d.key, d.from, d.to)) ?? (d.place ? await this.source.place(d.key, undefined, d.place) : undefined))
+            : await steer.handOut(d.orders, d.title, d.goal);
+    await this.load();
+    if (why) this.say(why);
   }
 
   /** Opens an outcome's path over the timeline, or goes back to the timeline. */

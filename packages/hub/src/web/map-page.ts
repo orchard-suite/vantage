@@ -32,12 +32,12 @@ export const mapHref = (ws: AccessibleWorkspace | undefined, mode: MapPageMode):
 
 const ABOUT: Record<'person' | 'space', Record<MapPageMode, string>> = {
   person: {
-    mine: 'What you own, hold, or asked for, what your agents work, and what waits on you, a lane per program. A lane opens to its outcomes; an outcome opens its path.',
-    everything: 'Every program you belong to, its top outcomes on one timeline. A lane opens to its outcomes at every level; an outcome opens its path.',
+    mine: 'Who builds what for you now and next, a lane per builder under each program you own, hold, or asked for, and what waits on you. Ranked and Timeline sit beside it.',
+    everything: 'Every program you belong to: who builds what now and next, and what waits on you. Ranked lists its work in order; Timeline puts its outcomes on one calendar.',
   },
   space: {
-    mine: "What this space's people own, hold, or asked for, a lane per program. A lane opens to its outcomes; an outcome opens its path.",
-    everything: "Everything in this space's area, its top outcomes on one timeline. A lane opens to its outcomes at every level; an outcome opens its path.",
+    mine: "Who builds what for this space's people now and next, a lane per builder under each program. Ranked and Timeline sit beside it.",
+    everything: "Everything in this space's area: who builds what now and next. Ranked lists its work in order; Timeline puts its outcomes on one calendar.",
   },
 };
 
@@ -53,7 +53,7 @@ export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPage
       { id: 'everything', text: 'Everything', href: mapHref(at, 'everything'), on: mode === 'everything' },
     ],
     about: ABOUT[whose][mode],
-    mount: { kind: '', title, look: 'timeline', query: {}, pick: false, map: { space: ws.slug, mode } },
+    mount: { kind: '', title, look: 'schedule', query: {}, pick: false, map: { space: ws.slug, mode } },
   };
 }
 

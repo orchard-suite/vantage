@@ -5,7 +5,7 @@
  * document draws in every format, theme, and title block a file does.
  */
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { GoalTreeData, RoadmapData } from '@vantage/layout/core';
+import type { GoalTreeData, RoadmapData, ScheduleData } from '@vantage/layout/core';
 import { pictureViews, type Diagnostic, type Model } from '@vantage/model';
 import { exploreModel, exportModel, renderModel, type DeckResources, type Orientation, type PageSize, type Resources, type Theme, type TitleBlock } from '@vantage/server';
 
@@ -58,6 +58,8 @@ const enc = new TextEncoder();
 /** What a hub read for a document's live views, for one reader, by view id: a roadmap view's items (VAN-3036) and a goals view's goals (VAN-5054). */
 export interface LiveItems {
   readonly roadmaps?: Readonly<Record<string, RoadmapData>> | undefined;
+  /** The builders' schedule a Schedule or Ranked view draws (VAN-3166). */
+  readonly schedules?: Readonly<Record<string, ScheduleData>> | undefined;
   readonly goals?: Readonly<Record<string, GoalTreeData>> | undefined;
 }
 
@@ -72,7 +74,7 @@ export async function drawView(model: Model, res: DeckResources, a: ViewArgs, di
   const target = view ? model.views.find((v) => v.id === view) : (pictureViews(model.views).find((v) => !v.hidden) ?? model.views[0]);
   const items = target?.kind === 'roadmap' ? live.roadmaps?.[target.id] : undefined;
   const goals = target?.kind === 'goals' ? live.goals?.[target.id] : undefined;
-  const r = renderModel(model, res, { view: view || undefined, ...(items ? { roadmap: { data: items } } : {}), ...(goals ? { goals } : {}), format: a.format, theme: a.theme, scale: a.scale ?? 1.5, titleBlock: a.titleBlock, transparent: a.transparent, embedFonts: a.format === 'svg', slide }, diagnostics);
+  const r = renderModel(model, res, { view: view || undefined, ...(items ? { roadmap: { data: items, schedule: target ? live.schedules?.[target.id] : undefined } } : {}), ...(goals ? { goals } : {}), format: a.format, theme: a.theme, scale: a.scale ?? 1.5, titleBlock: a.titleBlock, transparent: a.transparent, embedFonts: a.format === 'svg', slide }, diagnostics);
   if (!r.result) return { diagnostics: r.diagnostics };
   const { viewId, layout, svg, png } = r.result;
   const m = layout.metrics;

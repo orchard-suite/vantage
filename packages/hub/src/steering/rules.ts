@@ -16,11 +16,14 @@ export const LINEUP_MAX = 500;
 const cap = z.number().int().min(1).max(1000).describe('The most items in progress at once');
 const floor = z.number().int().min(0).max(1000).describe('At least this many moving while it has ready work');
 
+const why = z.string().trim().min(1).max(200).describe('Why the cap holds, in words a person reads on the roadmap: the record that set it, and when it lifts');
+
 export const ProgramLimitsSchema = z
   .object({
     cap: cap.optional(),
     floor: floor.optional(),
     share: z.number().min(0).max(100).optional().describe("Its target share of the department's work this month, in percent"),
+    why: why.optional(),
   })
   .strict();
 export type ProgramLimits = z.output<typeof ProgramLimitsSchema>;
@@ -29,6 +32,7 @@ export const RulesSchema = z
   .object({
     cap: cap.optional().describe('The cap of every program under the scope that names none of its own'),
     floor: floor.optional().describe('The floor of every program under the scope that names none of its own'),
+    why: why.optional(),
     quiet_days: z.number().int().min(1).max(365).optional().describe('A program untouched this many days is flagged quiet'),
     programs: z.record(z.string().min(1), ProgramLimitsSchema).optional().describe('A program by its scope id, over the defaults'),
   })
@@ -53,7 +57,8 @@ export function limitsOf(rules: Rules, program: string): ProgramLimits {
   const own = rules.programs?.[program] ?? {};
   const cap = own.cap ?? rules.cap;
   const floor = own.floor ?? rules.floor;
-  return { ...(cap !== undefined ? { cap } : {}), ...(floor !== undefined ? { floor } : {}), ...(own.share !== undefined ? { share: own.share } : {}) };
+  const why = own.cap !== undefined ? own.why : (own.why ?? rules.why);
+  return { ...(cap !== undefined ? { cap } : {}), ...(floor !== undefined ? { floor } : {}), ...(own.share !== undefined ? { share: own.share } : {}), ...(why ? { why } : {}) };
 }
 
 /** The scope tree: each scope's parent, for walking up, and its kind. */
