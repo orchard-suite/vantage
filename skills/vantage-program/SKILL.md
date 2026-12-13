@@ -1,6 +1,6 @@
 ---
 name: vantage-program
-description: "Run a Vantage program for its owner under a standing delegation: triage, insights, replans by proposal, risks, status drafts. Use when an event or a person hands you a program."
+description: "Run a Vantage program for its owner: what changed, triage, insights, replans, risks, status drafts. Use first, before any read, when an event wakes you for a program or its owner asks."
 ---
 
 # Run a program
