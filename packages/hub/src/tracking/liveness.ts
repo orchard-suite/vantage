@@ -24,6 +24,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { actorOf } from './write.ts';
 import { noticeUnfinished } from './notify-items.ts';
+import { moversOf } from './movers.ts';
 import { newsOf, type RunNews } from '../floor/news.ts';
 import { itemTransaction } from './feed.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
@@ -243,7 +244,8 @@ async function endClaims(ctx: AppContext, orgId: string, where: string, params: 
     });
     if (!done) continue;
     out.push(done.s.key);
-    if (done.s.class !== 'done' && done.s.class !== 'parked') await noticeUnfinished(ctx, done.s, done.c, how, new Date().toISOString());
+    // A run that let go of its item at a turn the hub or a person carries on finished its part (VANW-1410). Read from the primary, which holds the release just written.
+    if (done.s.class !== 'done' && done.s.class !== 'parked' && !(await moversOf({ ...ctx, dbRead: ctx.db }, orgId, [done.s.id])).some((m) => m.handed)) await noticeUnfinished(ctx, done.s, done.c, how, new Date().toISOString());
   }
   await tellReworked(ctx, told);
   return out;
