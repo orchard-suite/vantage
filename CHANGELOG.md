@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.27.1](https://github.com/orchard-suite/vantage/compare/v6.27.0...v6.27.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** place past events on real evidence ([6dfdfa2](https://github.com/orchard-suite/vantage/commit/6dfdfa26d35e54576974adfb1d05b2f7bef00216))
+
 ## [6.27.0](https://github.com/orchard-suite/vantage/compare/v6.26.0...v6.27.0) (2026-12-13)
 
 ### Features
