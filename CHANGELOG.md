@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.27.0](https://github.com/orchard-suite/vantage/compare/v6.26.0...v6.27.0) (2026-12-13)
+
+### Features
+
+* **vantage:** join past sessions from pieces ([72bc328](https://github.com/orchard-suite/vantage/commit/72bc32874b44665257b56f3e188be705baa7651e))
+
 ## [6.26.0](https://github.com/orchard-suite/vantage/compare/v6.25.0...v6.26.0) (2026-12-13)
 
 ### Features
