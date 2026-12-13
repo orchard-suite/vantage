@@ -175,6 +175,23 @@ export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: 
   return { turn: row?.turn ?? null };
 }
 
+/** The longest title a run keeps. */
+export const TITLE_MAX = 120;
+
+/**
+ * Names one of the person's own runs (VAN-3167): the first line of the
+ * first prompt they typed, cut short. The first name holds; a run the
+ * person does not hold is left as it is. Only its person is shown it.
+ */
+export async function nameRun(ctx: AppContext, p: Principal, run: string, title: string): Promise<{ readonly title: string | null }> {
+  const line = (title.split('\n').find((l) => l.trim()) ?? '').replace(/\s+/g, ' ').trim();
+  if (!line) return { title: null };
+  const cut = line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1).trimEnd()}…` : line;
+  await ctx.db.query('update runs set title = $4 where org_id = $1 and id = $2 and user_id = $3 and title is null', [p.orgId, run, p.userId, cut]);
+  const row = await maybe<{ title: string | null }>(ctx.db, 'select title from runs where org_id = $1 and id = $2 and user_id = $3', [p.orgId, run, p.userId]);
+  return { title: row?.title ?? null };
+}
+
 /** Ends a run as its session closes: each claim it holds ends as `exited`, and its person and the owner hear of work left open. */
 export async function endRun(ctx: AppContext, p: Principal): Promise<{ released: readonly string[] }> {
   if (!p.agent) throw new HttpError(403, 'only an agent ends its run');

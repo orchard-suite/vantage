@@ -4060,7 +4060,7 @@ note you may change has Edit or retract under it.
   from the same code; a move that only takes work back (reshape, reopen,
   send back) never puts an item there (VANR-398).
 - `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
-  bridge beats for your session every 15 seconds, and the claim lasts
+  plugin beats for your session every 15 seconds, and the claim lasts
   while the beats arrive: you never renew it, and never send a heartbeat
   yourself. A session that closes ends its claims at once; one that goes
   quiet for 45 seconds (a crash, a closed lid) loses them within a minute.
@@ -4117,10 +4117,10 @@ note you may change has Edit or retract under it.
   your person only: say what changed and what it means for the item.
 - You act as yourself, for your person. Your history reads `vantage on
   laptop-1 for ada@example.com`, and you can do what your person can.
-  A claim belongs to your run: on a laptop, the bridge's session, named
-  by your runtime's own session id when it has one; over HTTP, the
-  `X-Vantage-Run` header you send with each call, else the MCP session
-  the hub names your connection with; with neither, your agent. Another run is refused the item while your claim lives,
+  A claim belongs to your run: on a laptop, your session, which the
+  plugin names by your runtime's own session id on every call; over
+  plain HTTP, the `X-Vantage-Run` header you send with each call, else
+  the MCP session the hub names your connection with; with neither, your agent. Another run is refused the item while your claim lives,
   even a run for the same person, and only your run renews or finishes
   it. A move that says `people: true` is refused to you: ask your person
   to make it.
@@ -4243,9 +4243,11 @@ note you may change has Edit or retract under it.
 
 ### Runs
 
-A run is one working session of one agent: on a laptop the bridge's
-session, over HTTP the `X-Vantage-Run` header, else the MCP session the
-hub's door names each connection with as it starts. Every item event an agent
+A run is one working session of one agent: on a laptop your session,
+however it reaches the hub and however often its connection drops, over
+plain HTTP the `X-Vantage-Run` header, else the MCP session the hub's
+door names each connection with as it starts. A session is a run from
+its first moment, before it touches an item. Every item event an agent
 makes names its run; a person's own act names none. So a session's work
 reads as that session, never as the person, and two sessions read as two
 runs.

@@ -5,14 +5,13 @@ import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
 import type { GoalTreeData, RoadmapData, ScheduleData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
-import { bindingOf, claimsLines, leftCheck, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
+import { bindingOf, claimsLines, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
 import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { landedCommand } from './landed.ts';
-import { spendCommand } from './spend.ts';
 import { install, listen, uninstall } from './listen.ts';
 
 interface Args {
@@ -272,35 +271,6 @@ async function main(argv: string[]): Promise<number> {
       if (flags['install']) console.log(install());
       else if (flags['uninstall']) console.log(await uninstall());
       else return listen(process.env, flags['once'] === true);
-      return 0;
-    }
-    case 'left': {
-      const link = readHubLink();
-      const session = str('session');
-      if (!link || !session) return 0;
-      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8_000) }));
-      const reason = await leftCheck(rest, session).catch(() => undefined);
-      if (reason) console.log(JSON.stringify({ decision: 'block', reason }));
-      // Nothing left is the agent's: the turn is its person's now (VANW-1354).
-      else await rest('POST', `/runs/${encodeURIComponent(session)}/turn`, { turn: 'person' }).catch(() => undefined);
-      return 0;
-    }
-    case 'spend': {
-      // What the session spent so far, as its run's spend (VAN-3065): totals only.
-      const link = readHubLink();
-      const [session, transcript] = [str('session'), str('transcript')];
-      if (!link || !session || !transcript) return 0;
-      await spendCommand(link, session, transcript).catch(() => undefined);
-      return 0;
-    }
-    case 'turn': {
-      // Whose turn a session is on (VANW-1354): the plugin's hooks send it as a turn starts.
-      const link = readHubLink();
-      const session = str('session');
-      const turn = positional[0];
-      if (!link || !session || (turn !== 'agent' && turn !== 'person')) return 0;
-      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8_000) }));
-      await rest('POST', `/runs/${encodeURIComponent(session)}/turn`, { turn }).catch(() => undefined);
       return 0;
     }
     case 'connector': {

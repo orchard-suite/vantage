@@ -22,7 +22,7 @@ const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
 
 /** Where the bridge's session stood in git when it beat (VAN-3080). */
-const BeatBody = z.object({
+export const BeatBody = z.object({
   facts: z
     .object({ repository: z.string().max(300).optional(), branch: z.string().max(200).optional(), commit: z.string().max(64).optional(), uncommitted: z.number().int().min(0).max(1_000_000).optional() })
     .strict()

@@ -1,0 +1,76 @@
+/**
+ * A session's own report on its run (VAN-3167): its beat, whose turn it is
+ * on, its name, what it spent, what is left of its hand-out as its turn
+ * ends, and its end. The plugin's hooks call these, the same in both
+ * editions. A caller is an agent's token with the run header, or the run
+ * with the key its session registered over its signed-in connection; a
+ * key speaks on these routes and nowhere else.
+ */
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import { beatNews, leftReason } from '@vantage/mcp';
+import type { AppContext } from '../context.ts';
+import type { HubEnv } from '../web/env.ts';
+import type { OpenApiRegistry } from './openapi.ts';
+import { body } from './common.ts';
+import { HttpError } from '../http.ts';
+import type { Principal } from '../auth/principal.ts';
+import { runKeyPrincipal } from '../tracking/run-key.ts';
+import { beat, endRun, nameRun, setTurn } from '../tracking/liveness.ts';
+import { leftOf } from '../tracking/left.ts';
+import { reportSpend, SpendSchema } from '../tracking/spend.ts';
+import { BeatBody } from './runs.ts';
+
+const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
+const NameBody = z.object({ title: z.string().min(1).max(4000) }).strict();
+
+type Session = Principal & { readonly run: string };
+
+export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+  /** The session that calls: an agent's own sign-in that names its run, else the run and its key. */
+  const session = async (c: Context<HubEnv>): Promise<Session> => {
+    const signed = c.get('principal');
+    if (signed && (!signed.agent || !signed.run)) throw new HttpError(403, 'a session route takes an agent that names its run in the run header');
+    const p = signed ?? (await runKeyPrincipal(ctx, c.req.raw));
+    if (!p?.run) throw new HttpError(401, 'a session route takes a token with the run header, or the run header with the run key its session registered');
+    return { ...p, run: p.run };
+  };
+  const who = 'Called with an agent token and the run header, or with the run header and the run key the session registered (VAN-3167)';
+  reg.add({ method: 'post', path: '/session/beat', summary: `A session's beat: its run is alive, with where it sits and where it stands in git. The first beat makes the run. It answers what a bridged run's beat answers, and said, the same news in the words a bridge says to its session. ${who}`, tag: 'floor', auth: 'none', body: { facts: '{ repository, branch, commit, uncommitted }', seat: '{ machine, app, session, thread, dir }' }, responses: { '200': '{ back, taken, heard?, done?, stopped?, resumed?, said? }', '401': 'no token and no run key the hub keeps' } });
+  app.post('/session/beat', async (c) => {
+    const p = await session(c);
+    const b = await body(c, BeatBody);
+    const answer = await beat(ctx, p, b.facts, b.seat);
+    // A session with no bridge hears its news through its hooks: the words a bridge would say, said last so a shell reads them.
+    const { resumed, ...rest } = answer;
+    const said = beatNews({ ...rest, ...(resumed ? { resumed } : {}) });
+    return c.json({ ...answer, ...(said ? { said } : {}) });
+  });
+  reg.add({ method: 'post', path: '/session/turn', summary: `Whose turn the session is on: agent while it works, person once it waits for them. ${who}`, tag: 'floor', auth: 'none', body: { turn: 'agent | person' }, responses: { '200': '{ turn }' } });
+  app.post('/session/turn', async (c) => {
+    const p = await session(c);
+    return c.json(await setTurn(ctx, p, p.run, (await body(c, TurnBody)).turn));
+  });
+  reg.add({ method: 'post', path: '/session/name', summary: `Names the session's run by the first prompt its person typed: the first line, cut short. The first name holds, and only the run's person is shown it. ${who}`, tag: 'floor', auth: 'none', body: { title: 'the prompt' }, responses: { '200': '{ title }' } });
+  app.post('/session/name', async (c) => {
+    const p = await session(c);
+    return c.json(await nameRun(ctx, p, p.run, (await body(c, NameBody)).title));
+  });
+  reg.add({ method: 'post', path: '/session/spend', summary: `What the session spent so far, as its run's spend: tokens by kind for each model, and the most context a turn read. Totals only. ${who}`, tag: 'floor', auth: 'none', body: { usage: '[{ model, input, cacheWrite, cacheWrite1h?, cacheRead, output }]', peak: 'tokens' }, responses: { '200': '{ kept, usd? }' } });
+  app.post('/session/spend', async (c) => {
+    const p = await session(c);
+    return c.json(await reportSpend(ctx, p, p.run, await body(c, SpendSchema)));
+  });
+  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its hand-out is the run's own, it answers the stop hook's own words, a block with the next pieces; otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', responses: { '200': '{ decision: block, reason } | {}' } });
+  app.post('/session/stop', async (c) => {
+    const p = await session(c);
+    const reason = leftReason(await leftOf(ctx, p, p.run));
+    if (reason) return c.json({ decision: 'block', reason });
+    await setTurn(ctx, p, p.run, 'person');
+    return c.json({});
+  });
+  reg.add({ method: 'post', path: '/session/end', summary: `Ends the session's run as it closes: each claim it holds ends as exited. ${who}`, tag: 'floor', auth: 'none', responses: { '200': '{ released }' } });
+  app.post('/session/end', async (c) => c.json(await endRun(ctx, await session(c))));
+  return app;
+}

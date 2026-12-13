@@ -82,9 +82,10 @@ jobs:
             scripts/deck-route.sh scripts/deck-route.sh
             scripts/key-titles.sh scripts/key-titles.sh
             scripts/landed-check.sh scripts/landed-check.sh
-            scripts/left-check.sh scripts/left-check.sh
-            scripts/turn.sh scripts/turn.sh
-            scripts/spend.sh scripts/spend.sh
+            scripts/session.sh scripts/session.sh
+            scripts/session-lib.sh scripts/session-lib.sh
+            scripts/paused.sh scripts/paused.sh
+            scripts/spend.mjs scripts/spend.mjs
             scripts/eval-reply.sh scripts/eval-reply.sh
             scripts/eval-reply.ts scripts/eval-reply.ts
             hooks hooks

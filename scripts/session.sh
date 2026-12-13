@@ -1,0 +1,238 @@
+#!/bin/sh
+# A session reports its own run to the hub (VAN-3167), the same in both
+# editions of the plugin, with a shell and curl alone:
+#   start   SessionStart: keeps the session's run and key for its Claude
+#           process, and starts its beat where no bridge beats for it.
+#   loop    the beat: every 15 seconds while the process lives, with where
+#           the session sits and stands in git; then it ends the run.
+#   prompt  UserPromptSubmit: the turn is the agent's, the first prompt's
+#           first line names the run, and the session hears its news.
+#   turn    PreToolUse: the turn is the agent's.
+#   heard   PostToolUse: what people said and did to the run since.
+#   stop    Stop: while a piece of its hand-out is the run's own, the turn
+#           goes on (VAN-3131); otherwise the turn is its person's.
+#   spend   Stop: what the session spent so far, totals only (VAN-3065).
+#   end     SessionEnd: the run ends as its process closes.
+# A call carries the token `vantage login` saved when it names this hub,
+# else the run's key, which the session registered over its signed-in
+# connection. Silent wherever it cannot find its process, a hub, or curl.
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/session-lib.sh"
+cmd="${1:-}"
+
+# Posts a JSON body to a session route and prints the answer. The token or
+# key reaches curl on its input, never in its arguments.
+post() {
+  command -v curl >/dev/null 2>&1 || return 1
+  p_run="$(cat "$dir/run" 2>/dev/null)"
+  [ -n "$p_run" ] || return 1
+  p_hub="$(cat "$dir/hub" 2>/dev/null)"
+  p_link="${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json"
+  p_linked=""
+  p_token=""
+  if [ -f "$p_link" ]; then
+    p_linked="$(vantage_field url < "$p_link")"
+    p_token="$(vantage_field token < "$p_link")"
+  fi
+  [ -n "$p_hub" ] || p_hub="$p_linked"
+  [ -n "$p_hub" ] || return 1
+  if [ -n "$p_token" ] && [ "${p_linked%/}" = "${p_hub%/}" ]; then
+    p_secret="authorization: Bearer $p_token"
+  else
+    p_key="$(cat "$dir/key" 2>/dev/null)"
+    # A key the connection never sent opens nothing: the helper writes the hub as it sends the key.
+    [ -n "$p_key" ] && [ -s "$dir/hub" ] || return 1
+    p_secret="x-vantage-run-key: $p_key"
+  fi
+  printf 'header = "%s"\n' "$p_secret" | curl -sS -f -m "${3:-5}" -K - -X POST -H 'content-type: application/json' -H "x-vantage-run: $p_run" --data "$2" "${p_hub%/}/api/v1/session/$1" 2>/dev/null
+}
+
+# Sends whose turn it is, once per change; a send that fails is sent again.
+turn() {
+  printf '%s' "$1" > "$dir/turn"
+  [ "$(cat "$dir/sent-turn" 2>/dev/null)" = "$1" ] && return 0
+  post turn "{\"turn\":\"$1\"}" >/dev/null && printf '%s' "$1" > "$dir/sent-turn"
+}
+
+# Names the run by its first prompt, once the hub knows the run.
+name() {
+  [ -s "$dir/title" ] && [ ! -e "$dir/named" ] || return 0
+  post name "{\"title\":\"$(cat "$dir/title")\"}" >/dev/null && : > "$dir/named"
+}
+
+# Says what the run heard since, in the host's own shape for a hook that adds context.
+heard() {
+  [ -s "$dir/news" ] || return 0
+  mv "$dir/news" "$dir/news.$$" 2>/dev/null || return 0
+  h_said="$(cat "$dir/news.$$")"
+  rm -f "$dir/news.$$"
+  printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$1" "$h_said"
+}
+
+# Where the session stands in git, kept for the next beat.
+facts() {
+  f_dir="$(cat "$dir/dir" 2>/dev/null)"
+  [ -d "$f_dir" ] || return 0
+  f_status="$(git -C "$f_dir" status --porcelain=v2 --branch 2>/dev/null)" || { rm -f "$dir/facts"; return 0; }
+  f_commit="$(printf '%s\n' "$f_status" | sed -n 's/^# branch\.oid //p' | head -1)"
+  f_branch="$(printf '%s\n' "$f_status" | sed -n 's/^# branch\.head //p' | head -1)"
+  f_changed="$(printf '%s\n' "$f_status" | grep -c '^[^#]')"
+  f_origin="$(git -C "$f_dir" remote get-url origin 2>/dev/null)"
+  f_repo="$(printf '%s' "$f_origin" | sed -E 's#^[A-Za-z0-9._-]+@([^:]+):(.+)$#\1/\2#; s#^[A-Za-z+]+://([^@/]+@)?##; s#\.git$##; s#/+$##')"
+  f_out="{"
+  [ -n "$f_repo" ] && f_out="$f_out\"repository\":\"$(vantage_json "$f_repo")\","
+  [ -n "$f_branch" ] && [ "$f_branch" != "(detached)" ] && f_out="$f_out\"branch\":\"$(vantage_json "$f_branch")\","
+  [ -n "$f_commit" ] && [ "$f_commit" != "(initial)" ] && f_out="$f_out\"commit\":\"$(vantage_json "$f_commit")\","
+  printf '%s"uncommitted":%s}' "$f_out" "${f_changed:-0}" > "$dir/facts.$$" && mv "$dir/facts.$$" "$dir/facts"
+}
+
+# Where the session sits (ORC-1021): its machine, its app, its own id, a desktop app's thread, and its folder.
+seat() {
+  s_machine="$(hostname 2>/dev/null | tr 'A-Z' 'a-z' | sed -E 's/\.(local|lan|home)$//')"
+  s_thread="${T3CODE_THREAD_ID:-}"
+  # A session an agent started from its own shell inherits the outer session's thread; it is not its own.
+  if [ -n "$s_thread" ]; then
+    s_pid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')"
+    s_i=0
+    while [ "$s_i" -lt 32 ] && [ "${s_pid:-0}" -gt 1 ]; do
+      # shellcheck disable=SC2046
+      set -- $(ps -o ppid=,comm= -p "$s_pid" 2>/dev/null)
+      [ $# -ge 2 ] || break
+      [ "${2##*/}" = claude ] && { s_thread=""; break; }
+      s_pid=$1
+      s_i=$((s_i + 1))
+    done
+  fi
+  s_out="{\"machine\":\"$(vantage_json "$s_machine")\",\"app\":\"$([ -n "$s_thread" ] && printf t3 || printf claude)\",\"session\":\"$(vantage_json "$(cat "$dir/run")")\""
+  [ -n "$s_thread" ] && s_out="$s_out,\"thread\":\"$(vantage_json "$s_thread")\""
+  printf '%s,"dir":"%s"}' "$s_out" "$(vantage_json "$(cat "$dir/dir" 2>/dev/null)")" > "$dir/seat"
+}
+
+if [ "$cmd" = loop ]; then
+  pid="${2:-}"
+  case "$pid" in '' | *[!0-9]*) exit 0 ;; esac
+  dir="$(vantage_dir "$pid")"
+  # A process this shell cannot see gets no loop, and its run keeps the timer.
+  kill -0 "$pid" 2>/dev/null && [ -s "$dir/run" ] || exit 0
+  other="$(cat "$dir/loop" 2>/dev/null)"
+  [ -n "$other" ] && [ "$other" != "$$" ] && kill -0 "$other" 2>/dev/null && exit 0
+  printf '%s' "$$" > "$dir/loop"
+  facts
+  # The connection names its hub a moment after the session starts: the first beat tries again each second.
+  early=10
+  while kill -0 "$pid" 2>/dev/null && [ "$(cat "$dir/loop" 2>/dev/null)" = "$$" ]; do
+    # The session said it is ending: no beat brings its run back while the process closes.
+    if [ -e "$dir/ended" ]; then
+      gone=0
+      while [ "$gone" -lt 30 ] && kill -0 "$pid" 2>/dev/null; do
+        gone=$((gone + 1))
+        sleep 1
+      done
+      rm -f "$dir/ended"
+      continue
+    fi
+    body="{"
+    [ -s "$dir/facts" ] && body="$body\"facts\":$(cat "$dir/facts"),"
+    [ -s "$dir/seat" ] && body="$body\"seat\":$(cat "$dir/seat"),"
+    wait="${VANTAGE_BEAT_SECONDS:-15}"
+    if out="$(post beat "${body%,}}" 8)"; then
+      early=0
+      said="$(printf '%s' "$out" | tr -d '\n\r' | sed -nE 's/.*"said"[[:space:]]*:[[:space:]]*"((\\.|[^"\\])*)".*/\1/p')"
+      [ -n "$said" ] && printf '%s\\n' "$said" >> "$dir/news"
+      name
+      want="$(cat "$dir/turn" 2>/dev/null)"
+      [ -n "$want" ] && turn "$want"
+    elif [ "$early" -gt 0 ]; then
+      early=$((early - 1))
+      wait=1
+    fi
+    facts
+    sleep "$wait"
+  done
+  if ! kill -0 "$pid" 2>/dev/null; then
+    post end '{}' 5 >/dev/null
+    rm -rf "${dir:?}"
+  fi
+  exit 0
+fi
+
+pid="$(vantage_pid)" || exit 0
+dir="$(vantage_dir "$pid")"
+
+case "$cmd" in
+  start)
+    session="$(tr -d '\n\r' | vantage_field session_id)"
+    case "$session" in '' | *[!A-Za-z0-9._:-]*) exit 0 ;; esac
+    dir="$(vantage_claim "$pid")" || exit 0
+    umask 077
+    # The run is written last and whole: the headers helper waits for it, then reads the key.
+    [ -s "$dir/key" ] || { od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$dir/key.$$" && mv "$dir/key.$$" "$dir/key"; }
+    [ -s "$dir/dir" ] || printf '%s' "${CLAUDE_PROJECT_DIR:-$PWD}" > "$dir/dir"
+    [ -s "$dir/run" ] || { printf '%s' "$session" > "$dir/run.$$" && mv "$dir/run.$$" "$dir/run"; }
+    [ -s "$dir/seat" ] || seat
+    # What a process that is gone left behind.
+    for old in "$(dirname "$dir")"/*; do
+      case "${old##*/}" in *[!0-9]*) continue ;; esac
+      kill -0 "${old##*/}" 2>/dev/null || rm -rf "${old:?}"
+    done
+    # In a checkout the bridge beats for the session; everywhere else this loop does.
+    if [ ! -f "$here/../packages/cli/src/main.ts" ]; then
+      nohup sh "$0" loop "$pid" </dev/null >/dev/null 2>&1 &
+    fi
+    ;;
+  prompt)
+    [ -s "$dir/run" ] || exit 0
+    input="$(tr -d '\n\r')"
+    if [ ! -s "$dir/title" ]; then
+      printf '%s' "$input" | sed -nE 's/.*"prompt"[[:space:]]*:[[:space:]]*"((\\.|[^"\\])*)".*/\1/p' |
+        awk '{ s = substr($0, 1, 400); sub(/\\u[0-9a-fA-F]?[0-9a-fA-F]?[0-9a-fA-F]?$/, "", s); n = 0; while (n < length(s) && substr(s, length(s) - n, 1) == "\\") n++; if (n % 2) s = substr(s, 1, length(s) - 1); printf "%s", s }' > "$dir/title"
+    fi
+    heard UserPromptSubmit
+    (name; turn agent) </dev/null >/dev/null 2>&1 &
+    ;;
+  turn)
+    [ -s "$dir/run" ] || exit 0
+    [ "$(cat "$dir/sent-turn" 2>/dev/null)" = agent ] && exit 0
+    (turn agent) </dev/null >/dev/null 2>&1 &
+    ;;
+  heard)
+    heard PostToolUse
+    ;;
+  stop)
+    input="$(tr -d '\n\r')"
+    # A session paused on its own background work or wake-up is not ending.
+    printf '%s' "$input" | sh "$here/paused.sh" && exit 0
+    [ -s "$dir/run" ] || exit 0
+    out="$(post stop '{}' 10)" || exit 0
+    case "$out" in
+      *'"decision"'*) printf '%s\n' "$out" ;;
+      *) printf person > "$dir/turn" && printf person > "$dir/sent-turn" ;;
+    esac
+    ;;
+  spend)
+    input="$(tr -d '\n\r')"
+    [ -s "$dir/run" ] || exit 0
+    session="$(printf '%s' "$input" | vantage_field session_id)"
+    transcript="$(printf '%s' "$input" | vantage_field transcript_path)"
+    [ -n "$session" ] && [ -f "$transcript" ] || exit 0
+    js="$(command -v bun 2>/dev/null || command -v node 2>/dev/null)" || exit 0
+    since="${XDG_CACHE_HOME:-$HOME/.cache}/vantage/spend/$(printf '%s' "$session" | tr -c 'A-Za-z0-9._-' _)"
+    out="$("$js" "$here/spend.mjs" "$transcript" "$(cat "$since" 2>/dev/null)" 2>/dev/null)" || exit 0
+    body="$(printf '%s\n' "$out" | sed -n 1p)"
+    through="$(printf '%s\n' "$out" | sed -n 2p)"
+    [ -n "$body" ] || exit 0
+    post spend "$body" 5 >/dev/null || exit 0
+    [ -n "$through" ] || exit 0
+    mkdir -p "$(dirname "$since")" && printf '%s' "$through" > "$since"
+    find "$(dirname "$since")" -type f -mtime +14 -exec rm -f {} + 2>/dev/null
+    ;;
+  end)
+    # A session cleared or switched in the same process goes on.
+    tr -d '\n\r' | grep -Eq '"reason"[[:space:]]*:[[:space:]]*"(clear|resume)"' && exit 0
+    [ -s "$dir/run" ] || exit 0
+    : > "$dir/ended"
+    (post end '{}' 5) </dev/null >/dev/null 2>&1 &
+    ;;
+esac
+exit 0

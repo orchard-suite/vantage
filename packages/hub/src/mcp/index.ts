@@ -19,6 +19,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { randomUUID } from 'node:crypto';
 import { MCP_SESSION_HEADER } from '../auth/authenticate.ts';
+import { registerRunKey, runKeyOf } from '../tracking/run-key.ts';
 import { agentInstructions, CORE, createFront, inProcess, registerLocalTools, type CallMeasure, type FrontOptions, type LocalEngine } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
@@ -134,7 +135,11 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
     try {
       const body: unknown = await c.req.raw.clone().json().catch(() => undefined);
       const res = await transport.handleRequest(c.req.raw, body === undefined ? undefined : { parsedBody: body });
-      return isInitializeRequest(body) && res.ok ? sessionNamed(res, p.run ?? p.session ?? `mcp:${randomUUID()}`) : res;
+      if (!isInitializeRequest(body) || !res.ok) return res;
+      // A session that names its run sends the key its hooks will speak with (VAN-3167); the hub keeps it as the connection starts.
+      const key = runKeyOf(c.req.raw);
+      if (key) await registerRunKey(ctx, p, key);
+      return sessionNamed(res, p.run ?? p.session ?? `mcp:${randomUUID()}`);
     } finally {
       await door.server.close().catch(() => undefined);
       await door.close();

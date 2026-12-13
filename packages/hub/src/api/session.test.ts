@@ -1,0 +1,112 @@
+/** A session reports its own run, with a token or with the key it registered (VAN-3167). */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import { createToken } from '../auth/tokens.ts';
+import { put } from '../tracking/write.ts';
+import { claim } from '../tracking/work.ts';
+import type { Principal } from '../auth/principal.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+const KEY = 'k'.repeat(43);
+const INIT = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'claude-code', version: '2.1.0' } } });
+const MCP = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('author');
+  const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+  const { plaintext } = await createToken(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, kind: 'personal', name: 'claude-code', agentId: agent.id });
+  const signed = { authorization: `Bearer ${plaintext}` };
+  const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: id });
+  /** The session's connection starts: signed in, with its run and its key. */
+  const connect = (id: string, key: string, headers: Record<string, string> = signed) => t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...headers, 'x-vantage-run': id, 'x-vantage-run-key': key }, body: INIT });
+  /** A hook's call: the run and its key, and no token. */
+  const hook = (path: string, id: string, key: string, body: unknown = {}) => t.json(`/api/v1/session/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': id, 'x-vantage-run-key': key }, body: JSON.stringify(body) });
+  const row = async (id: string) => (await t.ctx.db.query<{ beats: boolean; ended: string | null; turn: string | null; title: string | null; key_hash: string | null; seat: unknown; facts: unknown }>('select beats, ended, turn, title, key_hash, seat, facts from runs where id = $1', [id]))[0];
+  return { t, me, agent, signed, run, connect, hook, row };
+}
+
+describe('a session reports its own run', () => {
+  test('a connection that sends its run and a key registers the key, kept as a hash, and names the connection by the run', async () => {
+    const { connect, row } = await seeded();
+    const res = await connect('session-1', KEY);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('mcp-session-id')).toBe('session-1');
+    const kept = await row('session-1');
+    expect(kept?.key_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(kept?.key_hash).not.toContain(KEY);
+    // The row a key makes does not beat: a session whose loop never starts keeps the timer.
+    expect(kept?.beats).toBe(false);
+  });
+
+  test('the key beats, sets the turn, names, and ends its run, with no token', async () => {
+    const { connect, hook, row } = await seeded();
+    await connect('session-1', KEY);
+    const beat = await hook('beat', 'session-1', KEY, { seat: { machine: 'laptop-1', app: 'claude', session: 'session-1', dir: '/home/ada/shop' }, facts: { repository: 'github.com/example/shop', branch: 'main', commit: 'abc1234', uncommitted: 2 } });
+    expect(beat.status).toBe(200);
+    expect(beat.body).toEqual({ back: [], taken: [] });
+    expect((await hook('turn', 'session-1', KEY, { turn: 'agent' })).body).toEqual({ turn: 'agent' });
+    expect((await hook('name', 'session-1', KEY, { title: '\n  Cache the prices   for the shop\nand then the rest' })).body).toEqual({ title: 'Cache the prices for the shop' });
+    // The first name holds.
+    expect((await hook('name', 'session-1', KEY, { title: 'Something else' })).body).toEqual({ title: 'Cache the prices for the shop' });
+    expect(await row('session-1')).toMatchObject({ beats: true, ended: null, turn: 'agent', title: 'Cache the prices for the shop', seat: { machine: 'laptop-1', dir: '/home/ada/shop' }, facts: { branch: 'main' } });
+    expect((await hook('stop', 'session-1', KEY)).body).toEqual({});
+    expect((await row('session-1'))?.turn).toBe('person');
+    expect((await hook('end', 'session-1', KEY)).body).toEqual({ released: [] });
+    expect((await row('session-1'))?.ended).toBe('exited');
+  });
+
+  test('a stop while a piece of the hand-out is the run\'s own answers the hook\'s block', async () => {
+    const { t, me, run, connect, hook } = await seeded();
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) });
+    for (const [i, title] of ['Cache the prices', 'Read through the cache'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'me', delegate: true }, `p${i}`);
+    await connect('session-1', KEY);
+    await hook('beat', 'session-1', KEY);
+    await claim(t.ctx, run('session-1'), 'AUTH-1', undefined, 'c1', { words: 'Do both', items: ['AUTH-1', 'AUTH-2'] });
+    const stop = await hook('stop', 'session-1', KEY);
+    expect(stop.body['decision']).toBe('block');
+    expect(String(stop.body['reason'])).toContain('AUTH-2');
+  });
+
+  test('a wrong key, a key for another run, and no key are refused, and a key opens no other route', async () => {
+    const { t, connect, hook } = await seeded();
+    await connect('session-1', KEY);
+    await connect('session-2', 'j'.repeat(43));
+    expect((await hook('beat', 'session-1', 'x'.repeat(43))).status).toBe(401);
+    expect((await hook('beat', 'session-1', 'j'.repeat(43))).status).toBe(401);
+    expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': 'session-1' }, body: '{}' })).status).toBe(401);
+    const key = { 'x-vantage-run': 'session-1', 'x-vantage-run-key': KEY };
+    expect((await t.json('/api/v1/workspaces', { headers: key })).status).toBe(401);
+    expect((await t.json('/api/v1/runs/session-1', { headers: key })).status).toBe(401);
+    expect((await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...key, 'content-type': 'application/json' }, body: '{}' })).status).toBe(401);
+    expect((await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...key }, body: INIT })).status).toBe(401);
+  });
+
+  test('another person cannot take a run: their key for its id is not kept', async () => {
+    const { t, connect, hook, row } = await seeded();
+    await connect('session-1', KEY);
+    const before = (await row('session-1'))?.key_hash;
+    const other = await t.bearer('viewer');
+    const theirs = await createAgent(t.ctx.db, { orgId: other.principal.orgId, userId: other.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-2' });
+    const { plaintext } = await createToken(t.ctx.db, { orgId: other.principal.orgId, userId: other.principal.userId, kind: 'personal', name: 'claude-code', agentId: theirs.id });
+    const stolen = 's'.repeat(43);
+    expect((await connect('session-1', stolen, { authorization: `Bearer ${plaintext}` })).status).toBe(200);
+    expect((await row('session-1'))?.key_hash).toBe(before);
+    expect((await hook('end', 'session-1', stolen)).status).toBe(401);
+  });
+
+  test('an agent token with the run header speaks on the same routes, as the bridged edition does', async () => {
+    const { t, signed, row } = await seeded();
+    const headers = { ...signed, 'content-type': 'application/json', 'x-vantage-run': 'session-9' };
+    expect((await t.json('/api/v1/session/beat', { method: 'POST', headers, body: '{}' })).status).toBe(200);
+    expect((await t.json('/api/v1/session/turn', { method: 'POST', headers, body: JSON.stringify({ turn: 'agent' }) })).body).toEqual({ turn: 'agent' });
+    expect(await row('session-9')).toMatchObject({ beats: true, turn: 'agent' });
+    // A token that names no run speaks for no session.
+    expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { ...signed, 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
+  });
+});

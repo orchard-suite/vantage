@@ -124,7 +124,7 @@ piece, and never to ask whether to go on.
    brings its open parts and the open work it waits on, unless another
    owner answers for them. `runs/<run>` shows what you were handed.
 2. **The turn does not end while a piece is yours.** At each stop the
-   plugin's hook reads what is left (`GET /runs/<run>/left`) and sends
+   plugin's hook asks the hub what is left (`runs/<run>#left`) and sends
    you back with the next pieces, titled and linked. Take the next one.
    The hook runs after your reply is on screen, so everything it sends
    you back for lands under that reply. Read what is left yourself

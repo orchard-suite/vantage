@@ -18,4 +18,10 @@ fi
 if [ ! -f packages/viewer/dist/viewer.js ] || [ ! -f packages/viewer/dist/engine.js ]; then
   bun run build >&2
 fi
+# A session is one run for the life of its Claude process (VAN-3167): a bridge that starts again later keeps the run the session's first hook kept.
+. "$root/scripts/session-lib.sh"
+if pid="$(vantage_pid)" && dir="$(vantage_claim "$pid")" && [ -s "$dir/run" ]; then
+  VANTAGE_SESSION_RUN="$(cat "$dir/run")"
+  export VANTAGE_SESSION_RUN
+fi
 exec bun packages/cli/src/main.ts mcp

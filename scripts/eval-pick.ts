@@ -24,7 +24,9 @@ const SPROUT_SHARED = ['packages/hub/src/sprout/evals/', 'scripts/sprout-eval.ts
 /** The plugin's manifest: its version belongs to the release, so a version alone is no change. */
 export const MANIFEST = '.claude-plugin/plugin.json';
 /** The scripts the plugin's hooks run in an agent's session, as `hooks/hooks.json` names them. */
-export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/landed-check.sh', 'scripts/left-check.sh', 'scripts/onboard-check.sh', 'scripts/spend.sh', 'scripts/standard-check.sh', 'scripts/turn.sh'] as const;
+export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/landed-check.sh', 'scripts/onboard-check.sh', 'scripts/session.sh', 'scripts/standard-check.sh'] as const;
+/** What a hook script reads beside it: the session script's shared part and its spend reader. */
+export const HOOK_PARTS = ['scripts/session-lib.sh', 'scripts/spend.mjs'] as const;
 /**
  * What the evals judge: the plugin an agent loads (its skills, hooks, the
  * scripts its hooks run, its manifest and server config), the cases and
@@ -32,7 +34,7 @@ export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', '
  * is no eval input: the hub's own code is held by its tests, and is judged
  * here with the next input that changes.
  */
-export const INPUTS = ['skills', 'hooks', ...HOOK_SCRIPTS, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
+export const INPUTS = ['skills', 'hooks', ...HOOK_SCRIPTS, ...HOOK_PARTS, 'evals', 'scripts/eval-hub.ts', 'scripts/eval-reply.ts', 'packages/hub/src/evals', '.claude-plugin', '.mcp.json', 'packages/hub/src/sprout/evals', 'scripts/sprout-eval.ts'] as const;
 /** Paths under the inputs that no case reads: each case's seed scores, and what a run writes. */
 const NOT_INPUTS = [/^evals\/baseline\.json$/, /^evals\/results\//, /^evals\/\.port$/];
 

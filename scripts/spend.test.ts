@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spendOf, transcriptsOf } from './spend.ts';
+import { spendOf, transcriptsOf } from './spend.mjs';
 
 const said = (id: string, at: string, model: string, u: Record<string, unknown>, sidechain = false): string =>
   JSON.stringify({ type: 'assistant', timestamp: at, isSidechain: sidechain, message: { id, model, role: 'assistant', content: [{ type: 'text', text: 'words that never leave' }], usage: u } });
@@ -46,5 +46,17 @@ describe('what a session spent', () => {
     mkdirSync(join(dir, 'abc', 'subagents'), { recursive: true });
     writeFileSync(join(dir, 'abc', 'subagents', 'agent-1.jsonl'), helper);
     expect(transcriptsOf(file)).toEqual([main, helper]);
+  });
+
+  test('run as a program, it prints the report and the newest message, with bun and with node', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'spend-'));
+    const file = join(dir, 'abc.jsonl');
+    writeFileSync(file, main);
+    for (const js of ['bun', 'node']) {
+      if (!Bun.which(js)) continue;
+      const out = Bun.spawnSync([js, join(import.meta.dir, 'spend.mjs'), file, '']).stdout.toString().split('\n');
+      expect(JSON.parse(out[0]!)).toEqual({ usage: [{ model: 'claude-opus-5-5', input: 15, cacheWrite: 600, cacheWrite1h: 500, cacheRead: 5000, output: 70 }], peak: 4105 });
+      expect(out[1]).toBe('2026-12-01T10:05:00.000Z');
+    }
   });
 });

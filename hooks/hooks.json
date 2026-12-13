@@ -1,6 +1,7 @@
 {
   "hooks": {
     "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" start", "timeout": 5 }] },
       {
         "matcher": "startup",
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/onboard-check.sh\"", "timeout": 5 }]
@@ -15,10 +16,13 @@
         "matcher": "Artifact|Skill",
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/deck-route.sh\"", "timeout": 5 }]
       },
-      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/turn.sh\"", "timeout": 5 }] }
+      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" turn", "timeout": 5 }] }
+    ],
+    "PostToolUse": [
+      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" heard", "timeout": 5 }] }
     ],
     "UserPromptSubmit": [
-      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/turn.sh\"", "timeout": 5 }] }
+      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" prompt", "timeout": 5 }] }
     ],
     "Stop": [
       {
@@ -28,14 +32,17 @@
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/landed-check.sh\"", "timeout": 10 }]
       },
       {
-        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/left-check.sh\"", "timeout": 15 }]
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" stop", "timeout": 15 }]
       },
       {
-        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/spend.sh\"", "timeout": 10 }]
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" spend", "timeout": 10 }]
       },
       {
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/eval-reply.sh\"", "timeout": 5 }]
       }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" end", "timeout": 5 }] }
     ]
   }
 }

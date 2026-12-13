@@ -3782,9 +3782,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the item, with proof and reported cost; a handoff note; a question that
   makes the item wait for a person (VAN-3010). Every event records the
   agent beside the person, and history reads "the agent for the person".
-  A claim belongs to one run, named by the run header the bridge sends
-  (one per session), else by the MCP session the hub's door names each
-  HTTP connection with, which the client sends back on every call; with
+  A claim belongs to one run, and a run is one agent session on every
+  path (VAN-3167): the session id its Claude process started with, kept
+  through a clear, a compact, and a resume in that process. From a
+  checkout the bridge sends it as the run header; on a hosted hub's
+  connection the plugin's headers helper (`scripts/mcp-headers.sh`) does,
+  read from a folder the session's first hook keeps for its Claude
+  process, so a connection that drops and comes back is the same run. A
+  client with no such hook takes the MCP session the hub's door names
+  its connection with, which it sends back on every call; with
   neither, the agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
   (VAN-2009). The audit log does the same for every write: each row
@@ -3954,9 +3960,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Any record, page, document, view, or item can be leased by a run for
   20 minutes, renewed by any call it makes on the thing; an item's lease
   is its claim.
-- **Live runs.** A bridged run beats every 15 seconds for its whole
-  session, with where it stands in git; a beat is a row on the run, never
-  an item event. Its claims last while the beats arrive. A worker pass
+- **Live runs.** A run beats every 15 seconds for its whole session,
+  with where it sits and where it stands in git; a beat is a row on the
+  run, never an item event, and the first one makes the run, so a session
+  that touches no item is a run too. From a checkout the bridge beats.
+  Everywhere else the plugin's session script (`scripts/session.sh`)
+  does, with a shell and `curl` alone, and ends the run when its Claude
+  process is gone. That session holds no token its hooks can read, so
+  its helper sends a run key beside the run header: the door keeps the
+  key's hash on the run as the signed-in connection starts, and the key
+  then opens the session routes for that one run (`POST
+  /session/beat`, `turn`, `name`, `spend`, `stop`, `end`) with its
+  person's reach and nothing else of the hub. A run somebody else's
+  person made is never taken by a key or a header. A beat's answer says
+  what people said and did to the run since, and the session's hooks
+  hand it to the agent after its next tool call or prompt. The run takes
+  its title from the first line of the session's first prompt. Its
+  claims last while the beats arrive. A worker pass
   every 15 seconds ends the claims of a run unheard for 45 seconds as
   `lost`, and claims past their end as `lapsed`, with the notice; a
   session that closes ends its claims as `exited` at once; a person stops
@@ -3964,7 +3984,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   to the item is refused. A lost or exited run that beats again (a
   session resumed in a new process) is live again and takes back each
   claim nobody took. The plugin's hooks say whose turn a session is on
-  (`POST /runs/:id/turn`, VANW-1354): the agent's from a prompt or a tool
+  (`POST /session/turn`, VANW-1354): the agent's from a prompt or a tool
   call, its person's once a turn ends with nothing left for the agent; a
   live run whose turn is its person's, with no act since, reads on the
   Agents page as waiting on them, not working. A commit the git connector reads that a live run's
@@ -4095,8 +4115,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   one shape (ORC-4007), a laptop session too: `POST /runs/<run>/spend`
   sends its tokens so far by kind for each model and its peak, the most
   context one of its turns read since the report before; totals, never
-  words. The plugin's Stop hook (`scripts/spend.sh`) sends it from the
-  session's transcripts at every stop. The hub prices it at API prices
+  words. The plugin's Stop hook (`scripts/session.sh spend`) sends it
+  from the session's transcripts at every stop, counted by
+  `scripts/spend.mjs` on bun or node, whichever the machine has; with
+  neither, the session reports no spend. The hub prices it at API prices
   and keeps each report that adds to the one before (`run_spend`); the
   difference between two reports counts against the items the run worked
   in that time, shared evenly, so an agent's folded run in an item's

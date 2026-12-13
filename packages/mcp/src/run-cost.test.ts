@@ -18,6 +18,9 @@ describe('the run cost meter (VAN-3010)', () => {
     expect(sessionRun({ CLAUDE_CODE_SESSION_ID: RUN })).toBe(RUN);
     expect(sessionRun({ CLAUDE_CODE_SESSION_ID: 'a b' })).toBeUndefined();
     expect(sessionRun({})).toBeUndefined();
+    // The run its first hook kept wins over the id the runtime names after a clear.
+    expect(sessionRun({ VANTAGE_SESSION_RUN: 'first-session', CLAUDE_CODE_SESSION_ID: RUN })).toBe('first-session');
+    expect(sessionRun({ VANTAGE_SESSION_RUN: ' ', CLAUDE_CODE_SESSION_ID: RUN })).toBe(RUN);
   });
 
   test('a cost is an amount, a currency, and its tokens, with the seconds worked when given, from the last line', () => {

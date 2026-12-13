@@ -1,0 +1,74 @@
+# Sourced by the session script and the headers helper (VAN-3167). A
+# session's state sits in a folder kept for its Claude process, readable by
+# the person alone: the run (the session id the process started with), the
+# key its hooks speak with, the hub its connection reaches, and what the
+# hooks last sent. The hook is told its session; the headers helper is not,
+# so it reads the run from here.
+
+# The Claude process this script runs under: the one the host names, else
+# the first parent that is not a shell.
+vantage_pid() {
+  case "${CLAUDE_CODE_MESSAGING_SOCKET:-}" in
+    */[0-9]*.sock)
+      v_name="${CLAUDE_CODE_MESSAGING_SOCKET##*/}"
+      v_name="${v_name%.sock}"
+      case "$v_name" in *[!0-9]*) ;; *) printf '%s' "$v_name"; return 0 ;; esac
+      ;;
+  esac
+  case "${CLAUDE_PID:-}" in '' | *[!0-9]*) ;; *) printf '%s' "$CLAUDE_PID"; return 0 ;; esac
+  v_pid=$PPID
+  v_i=0
+  while [ "$v_i" -lt 4 ] && [ "${v_pid:-0}" -gt 1 ]; do
+    v_row="$(ps -o ppid=,comm= -p "$v_pid" 2>/dev/null)" || return 1
+    # shellcheck disable=SC2086
+    set -- $v_row
+    [ $# -ge 2 ] || return 1
+    case "${2##*/}" in
+      sh | bash | zsh | dash | -sh | -bash | -zsh) v_pid=$1 ;;
+      *) printf '%s' "$v_pid"; return 0 ;;
+    esac
+    v_i=$((v_i + 1))
+  done
+  return 1
+}
+
+# Where a Claude process keeps its session's state.
+vantage_dir() {
+  printf '%s/vantage/sessions/%s' "${XDG_STATE_HOME:-$HOME/.local/state}" "$1"
+}
+
+# When a process started, as its process table says; empty where it does not.
+vantage_born() {
+  ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'
+}
+
+# Makes the folder this process's own: what a dead process with the same
+# id left there is removed. The headers helper and the session's first
+# hook start at the same moment, so one waits for the other.
+vantage_claim() {
+  v_dir="$(vantage_dir "$1")"
+  (umask 077 && mkdir -p "$v_dir") || return 1
+  v_i=0
+  until mkdir "$v_dir/.lock" 2>/dev/null; do
+    v_i=$((v_i + 1))
+    [ "$v_i" -lt 20 ] || break
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  v_born="$(vantage_born "$1")"
+  if [ ! -e "$v_dir/born" ] || [ "$(cat "$v_dir/born" 2>/dev/null)" != "$v_born" ]; then
+    rm -f "${v_dir:?}"/* 2>/dev/null
+    (umask 077 && printf '%s' "$v_born" > "$v_dir/born")
+  fi
+  rmdir "$v_dir/.lock" 2>/dev/null
+  printf '%s' "$v_dir"
+}
+
+# A value as the inside of a JSON string.
+vantage_json() {
+  printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+# One string field of a flat JSON text on stdin.
+vantage_field() {
+  sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
+}

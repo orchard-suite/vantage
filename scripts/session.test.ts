@@ -1,0 +1,300 @@
+/**
+ * A session reports its own run (VAN-3167): the session script and the
+ * headers helper, run the way the host runs them, against a stand-in hub.
+ * What the hub does with each call is covered beside
+ * packages/hub/src/api/session.ts.
+ */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const HERE = import.meta.dir;
+const scratch = mkdtempSync(join(tmpdir(), 'vantage-session-'));
+/** The scripts as the released zip carries them: no CLI beside them. */
+const RELEASED = join(scratch, 'released', 'scripts');
+mkdirSync(RELEASED, { recursive: true });
+for (const f of ['session.sh', 'session-lib.sh', 'mcp-headers.sh', 'paused.sh', 'spend.mjs']) cpSync(join(HERE, f), join(RELEASED, f));
+
+interface Call {
+  readonly path: string;
+  readonly headers: Record<string, string>;
+  readonly body: unknown;
+}
+const calls: Call[] = [];
+let answer: (c: Call) => unknown = () => ({});
+const hub = Bun.serve({
+  port: 0,
+  async fetch(req) {
+    const call = { path: new URL(req.url).pathname, headers: Object.fromEntries(req.headers), body: await req.json().catch(() => undefined) };
+    calls.push(call);
+    return Response.json(answer(call));
+  },
+});
+const HUB = `http://localhost:${hub.port}`;
+const sleepers: Bun.Subprocess[] = [];
+afterAll(() => {
+  void hub.stop(true);
+  for (const s of sleepers) s.kill();
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+let n = 0;
+/** One Claude process: a live process to stand for it, and a home of its own. */
+function machine(opts: { readonly link?: string } = {}) {
+  const home = join(scratch, `home-${n++}`);
+  mkdirSync(join(home, 'config', 'vantage'), { recursive: true });
+  if (opts.link) writeFileSync(join(home, 'config', 'vantage', 'hub.json'), JSON.stringify({ url: opts.link, token: 'vt_saved' }, null, 2));
+  const claude = Bun.spawn(['sleep', '120']);
+  sleepers.push(claude);
+  const env = { PATH: process.env['PATH'] ?? '', HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'), CLAUDE_PID: String(claude.pid), CLAUDE_PROJECT_DIR: home, VANTAGE_BEAT_SECONDS: '1' };
+  const dir = join(home, 'state', 'vantage', 'sessions', String(claude.pid));
+  const run = async (script: string, args: readonly string[], input?: unknown, from = HERE): Promise<string> => {
+    const p = Bun.spawn(['sh', join(from, script), ...args], { env, stdin: input === undefined ? 'ignore' : Buffer.from(JSON.stringify(input)), stdout: 'pipe', stderr: 'ignore' });
+    const out = await new Response(p.stdout).text();
+    await p.exited;
+    return out;
+  };
+  return {
+    claude,
+    dir,
+    hook: (cmd: string, input?: unknown, from?: string) => run('session.sh', [cmd], input, from),
+    loop: (from?: string) => Bun.spawn(['sh', join(from ?? HERE, 'session.sh'), 'loop', String(claude.pid)], { env, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }),
+    headers: async (from?: string) => JSON.parse(await run('mcp-headers.sh', [], undefined, from)) as Record<string, string>,
+    helperEnv: { ...env, CLAUDE_CODE_MCP_SERVER_URL: `${HUB}/mcp` },
+    file: (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : undefined),
+  };
+}
+/** The helper, as Claude Code runs it for the hub's server. */
+async function helper(m: ReturnType<typeof machine>, from = HERE): Promise<Record<string, string>> {
+  const p = Bun.spawn(['sh', join(from, 'mcp-headers.sh')], { env: m.helperEnv, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' });
+  const out = await new Response(p.stdout).text();
+  await p.exited;
+  return JSON.parse(out) as Record<string, string>;
+}
+/** Waits for the calls to a route, since a hook sends in the background. */
+async function called(path: string, count = 1, from = 0): Promise<Call[]> {
+  for (let i = 0; i < 100; i++) {
+    const found = calls.slice(from).filter((c) => c.path === `/api/v1/session/${path}`);
+    if (found.length >= count) return found;
+    await Bun.sleep(50);
+  }
+  throw new Error(`no ${count} call(s) to ${path}: ${JSON.stringify(calls.slice(from).map((c) => c.path))}`);
+}
+
+describe("a session's run and key", () => {
+  test('the first hook keeps the session as the run, with a key only its person reads; a later session in the same process keeps the run', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    expect(m.file('run')).toBe('session-1');
+    expect(m.file('key')).toMatch(/^[0-9a-f]{64}$/);
+    expect(statSync(m.dir).mode & 0o077).toBe(0);
+    expect(statSync(join(m.dir, 'key')).mode & 0o077).toBe(0);
+    expect(JSON.parse(m.file('seat')!)).toMatchObject({ app: 'claude', session: 'session-1' });
+    const key = m.file('key');
+    await m.hook('start', { session_id: 'session-2', source: 'clear' });
+    expect(m.file('run')).toBe('session-1');
+    expect(m.file('key')).toBe(key);
+  });
+
+  test('the helper sends the run and its key, and keeps the hub its connection reaches', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    expect(await helper(m)).toEqual({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
+    expect(m.file('hub')).toBe(HUB);
+  });
+
+  test('on a new session the helper runs first, and waits for the hook', async () => {
+    const m = machine();
+    const asked = helper(m);
+    await Bun.sleep(400);
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    expect(await asked).toEqual({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
+  });
+
+  test('with no hook, the helper waits once, then sends no run and never waits again', async () => {
+    const m = machine();
+    const t0 = Date.now();
+    expect(await helper(m)).toEqual({});
+    expect(Date.now() - t0).toBeGreaterThan(2000);
+    const t1 = Date.now();
+    expect(await helper(m)).toEqual({});
+    expect(Date.now() - t1).toBeLessThan(1500);
+  });
+
+  test('what a dead process with the same id left is not this session', async () => {
+    const m = machine();
+    mkdirSync(m.dir, { recursive: true });
+    writeFileSync(join(m.dir, 'born'), 'Mon Jan  1 00:00:00 2024');
+    writeFileSync(join(m.dir, 'run'), 'someone-elses-session');
+    writeFileSync(join(m.dir, 'key'), 'k'.repeat(64));
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    expect(m.file('run')).toBe('session-1');
+    expect(m.file('key')).not.toBe('k'.repeat(64));
+  });
+
+  test('the saved token still rides to its own hub, beside the run', async () => {
+    const m = machine({ link: HUB });
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    expect(await helper(m)).toEqual({ Authorization: 'Bearer vt_saved', 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
+  });
+});
+
+describe("a session's hooks", () => {
+  test('a prompt names the run by its first prompt and makes the turn the agent\'s, once; a stop hands it to the person', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    await m.hook('prompt', { session_id: 'session-1', hook_event_name: 'UserPromptSubmit', prompt: 'Cache the "prices"\nthen the rest \\ of it' });
+    const [name] = await called('name', 1, from);
+    expect(name!.body).toEqual({ title: 'Cache the "prices"\nthen the rest \\ of it' });
+    expect(name!.headers).toMatchObject({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
+    expect(name!.headers['authorization']).toBeUndefined();
+    expect((await called('turn', 1, from))[0]!.body).toEqual({ turn: 'agent' });
+    // The turn has not changed, and the run is named: nothing more is sent.
+    await m.hook('turn');
+    await m.hook('prompt', { session_id: 'session-1', prompt: 'And another thing' });
+    await Bun.sleep(300);
+    expect(calls.slice(from).map((c) => c.path)).toEqual(expect.arrayContaining(['/api/v1/session/name', '/api/v1/session/turn']));
+    expect(calls.slice(from)).toHaveLength(2);
+    expect(await m.hook('stop', { session_id: 'session-1', hook_event_name: 'Stop' })).toBe('');
+    expect(m.file('turn')).toBe('person');
+    await m.hook('turn');
+    expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'agent' });
+  });
+
+  test('a long prompt is cut where its text stays whole', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    // The cut falls inside the quote's escape: the half of it goes too.
+    await m.hook('prompt', { prompt: `${'a'.repeat(399)}"quoted" and far more` });
+    expect(((await called('name', 1, from))[0]!.body as { title: string }).title).toBe('a'.repeat(399));
+  });
+
+  test("while a piece of the hand-out is the run's own, the stop says the hub's block and the turn stays the agent's", async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    await m.hook('turn');
+    await called('turn', 1);
+    answer = (c) => (c.path.endsWith('/stop') ? { decision: 'block', reason: 'These pieces are yours now:\n- SW-2' } : {});
+    try {
+      expect(JSON.parse(await m.hook('stop', { session_id: 'session-1' }))).toEqual({ decision: 'block', reason: 'These pieces are yours now:\n- SW-2' });
+      expect(m.file('turn')).toBe('agent');
+    } finally {
+      answer = () => ({});
+    }
+  });
+
+  test('a session paused on its own background work is not ending', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    await m.hook('stop', { session_id: 'session-1', background_tasks: [{ id: 'b1' }] });
+    expect(calls.slice(from)).toEqual([]);
+  });
+
+  test('the token vantage login saved speaks for the session on its own hub, and no key is sent', async () => {
+    const m = machine({ link: HUB });
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    const from = calls.length;
+    await m.hook('turn');
+    const [turn] = await called('turn', 1, from);
+    expect(turn!.headers).toMatchObject({ authorization: 'Bearer vt_saved', 'x-vantage-run': 'session-1' });
+    expect(turn!.headers['x-vantage-run-key']).toBeUndefined();
+  });
+
+  test('a key the connection never sent is sent nowhere', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    const from = calls.length;
+    await m.hook('turn');
+    await m.hook('stop', { session_id: 'session-1' });
+    await Bun.sleep(300);
+    expect(calls.slice(from)).toEqual([]);
+  });
+
+  test('the end ends the run, and a clear in the same process does not', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const from = calls.length;
+    await m.hook('end', { session_id: 'session-1', reason: 'clear' });
+    await Bun.sleep(300);
+    expect(calls.slice(from)).toEqual([]);
+    await m.hook('end', { session_id: 'session-1', reason: 'prompt_input_exit' });
+    expect(await called('end', 1, from)).toHaveLength(1);
+  });
+
+  test('a stop reports what the session spent, totals only', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    await helper(m);
+    const transcript = join(scratch, 'transcript.jsonl');
+    writeFileSync(transcript, JSON.stringify({ type: 'assistant', timestamp: '2026-12-01T10:01:00.000Z', message: { id: 'm1', model: 'claude-opus-5-5', content: [{ type: 'text', text: 'words that never leave' }], usage: { input_tokens: 10, cache_read_input_tokens: 1000, cache_creation_input_tokens: 500, output_tokens: 50 } } }));
+    const from = calls.length;
+    await m.hook('spend', { session_id: 'session-1', transcript_path: transcript });
+    const [spend] = await called('spend', 1, from);
+    expect(spend!.body).toEqual({ usage: [{ model: 'claude-opus-5-5', input: 10, cacheWrite: 500, cacheWrite1h: 0, cacheRead: 1000, output: 50 }], peak: 1510 });
+    expect(JSON.stringify(spend!.body)).not.toContain('words');
+  });
+});
+
+describe("a session's beat", () => {
+  test('in a checkout the bridge beats, so the first hook starts no loop; from the released zip it does', async () => {
+    const checkout = machine();
+    await checkout.hook('start', { session_id: 'session-1', source: 'startup' });
+    await Bun.sleep(300);
+    expect(checkout.file('loop')).toBeUndefined();
+    const released = machine();
+    await released.hook('start', { session_id: 'session-2', source: 'startup' }, RELEASED);
+    for (let i = 0; i < 40 && !released.file('loop'); i++) await Bun.sleep(50);
+    expect(released.file('loop')).toMatch(/^\d+$/);
+    released.claude.kill();
+  });
+
+  test('the loop beats with the seat and the git facts, passes on what the run heard, and ends the run when its process is gone', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' }, RELEASED);
+    await helper(m, RELEASED);
+    const from = calls.length;
+    answer = (c) => (c.path.endsWith('/beat') && !calls.slice(from, -1).some((x) => x.path.endsWith('/beat')) ? { back: [], taken: [], said: 'Ada Example steers you on SW-1: use the "west" cache' } : {});
+    try {
+      const [first] = await called('beat', 1, from);
+      expect(first!.headers).toMatchObject({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
+      expect(first!.body).toMatchObject({ seat: { app: 'claude', session: 'session-1' } });
+      for (let i = 0; i < 40 && !m.file('news'); i++) await Bun.sleep(50);
+      expect(JSON.parse(await m.hook('heard'))).toEqual({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'Ada Example steers you on SW-1: use the "west" cache\n' } });
+      // Heard once.
+      expect(await m.hook('heard')).toBe('');
+      await called('beat', 2, from);
+      m.claude.kill();
+      expect(await called('end', 1, from)).toHaveLength(1);
+      for (let i = 0; i < 40 && existsSync(m.dir); i++) await Bun.sleep(50);
+      expect(existsSync(m.dir)).toBe(false);
+    } finally {
+      answer = () => ({});
+    }
+  });
+
+  test('once the session says it is ending, no beat brings its run back, and its state goes with its process', async () => {
+    const m = machine();
+    await m.hook('start', { session_id: 'session-1', source: 'startup' }, RELEASED);
+    await helper(m, RELEASED);
+    const from = calls.length;
+    await called('beat', 1, from);
+    await m.hook('end', { session_id: 'session-1', reason: 'prompt_input_exit' }, RELEASED);
+    await called('end', 1, from);
+    await Bun.sleep(300);
+    const at = calls.length;
+    await Bun.sleep(2200);
+    expect(calls.slice(at).filter((c) => c.path.endsWith('/beat'))).toEqual([]);
+    m.claude.kill();
+    for (let i = 0; i < 60 && existsSync(m.dir); i++) await Bun.sleep(50);
+    expect(existsSync(m.dir)).toBe(false);
+  });
+});
