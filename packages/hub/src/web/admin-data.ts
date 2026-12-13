@@ -9,6 +9,7 @@
  * imports and pins), connector data (what its connectors observed), voice
  * walkthroughs, and the workspace's own icons.
  */
+import { whoOf, type Who } from '../auth/address.ts';
 import { type SystemRole } from '../auth/principal.ts';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/db.ts';
@@ -35,6 +36,8 @@ export interface AdminWorkspace {
   readonly kind: WorkspaceKind;
   readonly ownerId: string | null;
   readonly owner: string | null;
+  /** Who the owner's face draws. */
+  readonly ownerWho: Who | null;
   readonly settings: Record<string, unknown>;
   readonly disabledAt: Date | null;
   readonly purgeAfter: Date | null;
@@ -90,6 +93,8 @@ export interface AdminGrant {
   readonly kind: 'user' | 'team' | 'org';
   readonly subjectId: string;
   readonly name: string;
+  /** Who its face draws: the person a grant to one names, else the team's or the organization's name. */
+  readonly who: Who;
   readonly people: number;
 }
 
@@ -212,6 +217,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
   ]);
   const active = users.filter((u) => !u.disabled_at);
   const nameOf = new Map(users.map((u) => [u.id, u.display_name ?? u.email ?? u.subject]));
+  const whoById = new Map(users.map((u) => [u.id, whoOf(u.email, u.display_name ?? u.subject)]));
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
   const teamPeople = new Map<string, string[]>();
   for (const m of members) teamPeople.set(m.team_id, [...(teamPeople.get(m.team_id) ?? []), m.user_id]);
@@ -223,7 +229,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
   for (const g of grantRows) {
     const who = reached(g);
     const name = g.subject_kind === 'org' ? 'Everyone in the organization' : g.subject_kind === 'team' ? (teamName.get(g.subject_id) ?? 'A team no longer here') : (nameOf.get(g.subject_id) ?? 'Someone no longer here');
-    grants.set(g.workspace_id, [...(grants.get(g.workspace_id) ?? []), { id: g.id, role: g.role, kind: g.subject_kind, subjectId: g.subject_id, name, people: who.length }]);
+    grants.set(g.workspace_id, [...(grants.get(g.workspace_id) ?? []), { id: g.id, role: g.role, kind: g.subject_kind, subjectId: g.subject_id, name, who: (g.subject_kind === 'user' && whoById.get(g.subject_id)) || { name }, people: who.length }]);
     for (const u of who) {
       const mine = access.get(u) ?? new Map<string, { role: Role; via: string }>();
       const had = mine.get(g.workspace_id);
@@ -237,7 +243,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
     const people = new Set<string>(w.owner_user_id ? [w.owner_user_id] : []);
     for (const g of grantRows) if (g.workspace_id === w.id) for (const u of reached(g)) people.add(u);
     return {
-      id: w.id, slug: w.slug, name: w.name, kind: w.kind, ownerId: w.owner_user_id, owner: w.owner_user_id ? (nameOf.get(w.owner_user_id) ?? null) : null, settings: w.settings,
+      id: w.id, slug: w.slug, name: w.name, kind: w.kind, ownerId: w.owner_user_id, owner: w.owner_user_id ? (nameOf.get(w.owner_user_id) ?? null) : null, ownerWho: w.owner_user_id ? (whoById.get(w.owner_user_id) ?? null) : null, settings: w.settings,
       disabledAt: w.disabled_at, purgeAfter: w.purge_after, createdAt: w.created_at, changedAt: w.changed_at,
       diagrams: Number(w.diagrams), views: Number(w.views), versions: Number(w.versions), items: Number(w.items), grants: (grants.get(w.id) ?? []).length, reach: people.size,
       connectors: Number(w.connectors), publications: Number(w.publications), waiting: Number(w.waiting), disk: d, bytes: total(d),

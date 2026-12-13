@@ -3,6 +3,7 @@
  * personal space and one team space they write in, every preference at its
  * default, and a page drawn inside the app's providers with it seeded.
  */
+import { normalAddress } from '../../../hub/src/auth/address.ts';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
@@ -15,7 +16,7 @@ const space = (slug: string, o: Partial<ShellSpace> = {}): ShellSpace => ({ slug
 /** The frame a test starts from; `o` changes any part. */
 export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
   return {
-    user: { id: 'u-1', name: 'user@example.com', email: 'user@example.com', signOut: true, admin: false, hub: false, makesWorkspaces: true, theme: 'system' },
+    user: { id: 'u-1', name: 'user@example.com', email: 'user@example.com', who: normalAddress('user@example.com')!, signOut: true, admin: false, hub: false, makesWorkspaces: true, theme: 'system' },
     workspaces: [
       { slug: 'me', name: 'A User', count: 2 },
       { slug: 'harbor', name: 'Harbor', count: 3 },
@@ -36,6 +37,7 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
     csrf: 'token',
     people: { 'user@example.com': 'A User' },
     faces: {},
+    accounts: {},
     zone: 'UTC',
     version: '0.0.0',
     sprout: { configured: true },

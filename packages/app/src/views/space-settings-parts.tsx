@@ -14,6 +14,7 @@ import { MenuButton } from '../kit/controls.tsx';
 import { CallButton, CallForm, Note, Row, Sec, useCall } from '../kit/settings.tsx';
 import { PolicyForm, PolicyLines } from '../kit/policy.tsx';
 import { cols } from '../kit/admin.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Space = ViewOf<'space-settings'>;
 type Members = NonNullable<Space['members']>;
@@ -97,7 +98,7 @@ export function MembersSec({ slug, m }: { readonly slug: string; readonly m: Mem
           <div key={x.key} className="st-tr">
             <div className="st-td">
               {x.face === 'user' ? (
-                <PersonFace who={x.who ?? x.name} size="lg" />
+                <PersonFace who={toWho(x.who ?? x.name)} size="lg" />
               ) : (
                 <span className="st-ic" aria-hidden="true">
                   <Icon name={x.face === 'team' ? 'users' : 'org'} size={14} />
@@ -294,7 +295,7 @@ export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']
           <ul className="pol-aud">
             {a.audience.map((x) => (
               <li key={`${x.role}:${x.who}`}>
-                <span className={`pill${x.role === 'owner' ? ' info' : ''}`}>{AUDIENCE_ROLE[x.role]}</span> <PersonLine who={x.who} />
+                <span className={`pill${x.role === 'owner' ? ' info' : ''}`}>{AUDIENCE_ROLE[x.role]}</span> <PersonLine who={toWho(x.who)} />
               </li>
             ))}
           </ul>

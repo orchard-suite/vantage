@@ -9,13 +9,14 @@ import { Icon } from '../../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, NobodyFace, PersonFace, Ring } from '../../kit/marks.tsx';
 import { nameOf } from '../../lib/people.ts';
 import { ProgressBar } from '../item-goal.tsx';
+import { toWho } from '../../../../hub/src/auth/address.ts';
 
 export function MarkView({ m }: { readonly m: Mark }) {
   switch (m.kind) {
     case 'ring':
       return <Ring cls={m.cls} />;
     case 'person':
-      return <PersonFace who={m.who} size="sm" />;
+      return <PersonFace who={toWho(m.who)} size="sm" />;
     case 'agent':
       return <AgentFace label={m.who} live={m.live} size="sm" />;
     case 'nobody':
@@ -28,7 +29,7 @@ function FirstName({ who }: { readonly who: string }) {
   const name = nameOf(who);
   return (
     <span className="who-line">
-      <PersonFace who={who} size="sm" />
+      <PersonFace who={toWho(who)} size="sm" />
       <span>{name.split(/\s+/)[0] ?? name}</span>
     </span>
   );

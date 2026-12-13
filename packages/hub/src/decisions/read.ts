@@ -177,7 +177,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       refinedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'refines')).map((o) => o.id)),
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),
       governs,
-      accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
+      accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, userId: row.accepted_by && accepters.has(row.accepted_by) ? row.accepted_by : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
       waitsOn: waiting.get(row.id) ?? null,
       ...(reaches.has(row.id) ? { reach: reaches.get(row.id)! } : {}),
     };

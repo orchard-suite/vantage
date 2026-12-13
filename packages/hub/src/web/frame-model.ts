@@ -24,6 +24,7 @@ import { shellNav, type ShellNav } from './shell-data.ts';
 import { HUB_VERSION } from '../version.ts';
 import type { Viewing } from './view-as-banner.ts';
 import { orgPeople } from '../auth/people.ts';
+import type { Who } from '../auth/address.ts';
 import { photoPath, readPhoto } from '../auth/photos.ts';
 import { requestPeople } from './people.ts';
 import { timeZone } from '../day.ts';
@@ -44,6 +45,8 @@ export interface FrameUser {
   readonly id: string;
   readonly name: string;
   readonly email?: string;
+  /** Who the reader's own face draws. */
+  readonly who: Who;
   readonly signOut: boolean;
   readonly admin: boolean;
   /** Whether the rail shows Hub, the Control room: an admin's, or an org reader's to read. */
@@ -69,8 +72,10 @@ export interface FrameModel {
   readonly csrf?: string;
   /** The name each person goes by, by address: a page names people by address, and draws the name. */
   readonly people: Readonly<Record<string, string>>;
-  /** The photo each person keeps, by address and by a name only they go by, as the path a face draws in place of their initials. */
+  /** The photo each person keeps, by address, as the path a face draws in place of their initials. */
   readonly faces: Readonly<Record<string, string>>;
+  /** The address each person's account goes by, by their id: a page that names someone by id draws them from it. */
+  readonly accounts: Readonly<Record<string, string>>;
   /** The estate's time zone, which every day and clock a page shows reads in. */
   readonly zone: string;
   /** The release the hub runs: the app reloads when it moves on. */
@@ -102,6 +107,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     ...(csrf ? { csrf } : {}),
     people: Object.fromEntries(people.names),
     faces: Object.fromEntries([...people.photos].map(([a, name]) => [a, photoPath(name)])),
+    accounts: Object.fromEntries(people.accounts),
     zone: timeZone(),
     version: HUB_VERSION,
     sprout: { configured: sproutConfigured(ctx.config) },

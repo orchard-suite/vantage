@@ -27,6 +27,7 @@ import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { CHAIN, Chain, Forecast, PartOf } from './item-lead.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 /** A move that asks for a note opens its form under the band; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
@@ -237,7 +238,7 @@ function PropValue({ p }: { readonly p: Prop }) {
       return (
         <>
           {v.who.map((w) => (
-            <PersonLine key={w} who={w} />
+            <PersonLine key={w} who={toWho(w)} />
           ))}
           {v.also?.map((a) => (
             <span key={a} className="role">
@@ -259,7 +260,7 @@ function PropValue({ p }: { readonly p: Prop }) {
       return (
         <span className="cs-faces">
           {v.who.map((w) => (
-            <PersonFace key={w} who={w} size="sm" />
+            <PersonFace key={w} who={toWho(w)} size="sm" />
           ))}
         </span>
       );

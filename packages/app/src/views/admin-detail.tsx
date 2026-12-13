@@ -37,7 +37,7 @@ function AccessGrid({ m }: { readonly m: Ws }) {
               <tr key={i}>
                 <th scope="row">
                   <span className="a-who">
-                    <PersonFace who={r.name} />
+                    <PersonFace who={r.who} />
                     <span>
                       {r.href ? (
                         <a className="link" href={r.href}>

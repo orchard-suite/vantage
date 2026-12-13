@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import type { PaletteAnswer } from './search.ts';
+import { normalAddress } from '../auth/address.ts';
 
 describe('the palette search', () => {
   let t: TestApp;
@@ -54,7 +55,7 @@ describe('the palette search', () => {
     expect((await ask('feed')).records.map((r) => r.key)).toEqual(['BEA-3001']);
     const people = await ask('sample');
     expect(people.people.map((p) => p.title)).toEqual(['Sam Sample']);
-    expect(people.people[0]!.mark).toEqual({ person: 'sam@example.com' });
+    expect(people.people[0]!.mark).toEqual({ person: normalAddress('sam@example.com')! });
   });
 
   test('never answers what the reader may not open', async () => {

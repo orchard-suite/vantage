@@ -360,6 +360,8 @@ export interface PendingRevision {
 export interface Acceptance {
   /** The person's name as the hub shows it; null when they are gone from the hub. */
   readonly by: string | null;
+  /** The person's id in the hub, what a page draws their face by; null when they are gone from the hub. */
+  readonly userId: string | null;
   /** The agent that wrote it for them; null when the person did. */
   readonly via: string | null;
   /** ISO time. */

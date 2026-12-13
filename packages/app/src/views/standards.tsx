@@ -8,6 +8,7 @@ import type { CSSProperties } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Area, SideCard } from '../kit/standard.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 export function StandardsView({ view: m }: { readonly view: ViewOf<'standards'> }) {
   return (
@@ -58,7 +59,7 @@ function Names({ title, items, none, people }: { readonly title: string; readonl
         <ul className="sd-list">
           {items.map((x) => (
             <li key={x}>
-              <div>{people ? <PersonLine who={x} /> : x}</div>
+              <div>{people ? <PersonLine who={toWho(x)} /> : x}</div>
             </li>
           ))}
         </ul>
@@ -74,7 +75,7 @@ export function ScopeFrontView({ view: f }: { readonly view: ViewOf<'scope-front
     f.scopeKind,
     f.steward ? (
       <>
-        Steward <PersonLine who={f.steward} />
+        Steward <PersonLine who={toWho(f.steward)} />
       </>
     ) : null,
     <a className="link" href={f.library}>

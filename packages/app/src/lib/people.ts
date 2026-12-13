@@ -5,7 +5,7 @@
  * frame carries. An address with no name behind it shows its name part.
  */
 import type { Prefs } from '../../../hub/src/prefs/model.ts';
-import { namesIn, normalAddress } from '../../../hub/src/auth/address.ts';
+import { namesIn, normalAddress, type Who } from '../../../hub/src/auth/address.ts';
 
 export { normalAddress };
 
@@ -13,18 +13,30 @@ export type NameShow = Prefs['names.show'];
 
 let known: ReadonlyMap<string, string> = new Map();
 let photos: ReadonlyMap<string, string> = new Map();
+let accounts: ReadonlyMap<string, string> = new Map();
 let show: NameShow = 'full';
 
 /** The organization's names and photos, and how the reader asked people to read in rows. */
-export function setPeople(names: Readonly<Record<string, string>>, how: NameShow, faces: Readonly<Record<string, string>> = {}): void {
+export function setPeople(names: Readonly<Record<string, string>>, how: NameShow, faces: Readonly<Record<string, string>> = {}, ids: Readonly<Record<string, string>> = {}): void {
   known = new Map(Object.entries(names));
   photos = new Map(Object.entries(faces));
+  accounts = new Map(Object.entries(ids));
   show = how;
 }
 
-/** Where a person's photo is, from an address (or `person:<address>`), or the name they go by when it is theirs alone; undefined when they keep none. */
-export function photoOf(raw: string): string | undefined {
-  return photos.get(normalAddress(raw) ?? raw.trim());
+/** The address a person goes by: theirs, or their account's by their id; undefined for words that name no one the hub knows. */
+const addressOf = (who: Who): string | undefined => (typeof who === 'string' ? who : who.id ? accounts.get(who.id) : undefined);
+
+/** Where a person's photo is, when they keep one. */
+export function photoOf(who: Who): string | undefined {
+  const a = addressOf(who);
+  return a ? photos.get(a) : undefined;
+}
+
+/** The name a person goes by: their address's, from the organization's names, else the one the page gave. */
+export function whoName(who: Who): string {
+  const a = addressOf(who);
+  return (a && known.get(a)) || (typeof who === 'string' ? nameOf(who) : who.name);
 }
 
 /** How the reader reads people in rows. */

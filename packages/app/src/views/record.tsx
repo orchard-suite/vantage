@@ -19,6 +19,7 @@ import { navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
 import { RecordMap } from './record-map.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Rec = ViewOf<'record'>;
 
@@ -92,7 +93,7 @@ function Prop({ v }: { readonly v: PropValue }) {
     return (
       <>
         {v.people.map((p) => (
-          <PersonLine key={p} who={p} />
+          <PersonLine key={p} who={toWho(p)} />
         ))}
       </>
     );

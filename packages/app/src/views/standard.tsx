@@ -11,6 +11,7 @@ import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Binding } from '../kit/record.tsx';
 import { Area, Band, SideCard } from '../kit/standard.tsx';
 import { useActs } from '../lib/acts.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Standard = ViewOf<'standard'>;
 
@@ -147,7 +148,7 @@ export function StandardView({ view: m }: { readonly view: Standard }) {
     ...m.sub,
     m.steward ? (
       <>
-        Lead <PersonLine who={m.steward} />
+        Lead <PersonLine who={toWho(m.steward)} />
       </>
     ) : null,
     <a className="link" href="/standards">

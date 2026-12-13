@@ -16,6 +16,7 @@ import { PersonLine } from '../kit/marks.tsx';
 import { useWrite } from '../lib/write.ts';
 import { ProseBlock } from './desk-marks.tsx';
 import { FixCards, FixHeadline } from './conflict-fix.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Conflict = ViewOf<'conflict'>;
 type Acts = Exclude<ConflictDock, { readonly waits: string }>;
@@ -84,7 +85,7 @@ function Dock({ d }: { readonly d: ConflictDock }) {
       <div className="cf-dock">
         <p className="cf-waits">
           <span>{d.waits}</span>
-          {d.people.length ? d.people.map((p) => <PersonLine key={p} who={p} />) : <span>nobody yet.</span>}
+          {d.people.length ? d.people.map((p) => <PersonLine key={p} who={toWho(p)} />) : <span>nobody yet.</span>}
         </p>
       </div>
     );
@@ -97,7 +98,7 @@ function Outcome({ o }: { readonly o: NonNullable<Conflict['outcome']> }) {
       <Icon name={o.declined ? 'warn' : 'check'} size={16} />
       <p>
         <span>{o.text}</span>
-        {o.by ? <PersonLine who={o.by} /> : null}
+        {o.by ? <PersonLine who={toWho(o.by)} /> : null}
         {o.note ? <q>{o.note}</q> : null}
         {o.tail ? <span>{o.tail}</span> : null}
       </p>
@@ -119,7 +120,7 @@ export function ConflictView({ view: m }: { readonly view: Conflict }) {
             Filed {m.filed.day}
             {m.filed.by ? ' by' : ''}
           </span>
-          {m.filed.by ? <PersonLine who={m.filed.by} /> : null}
+          {m.filed.by ? <PersonLine who={toWho(m.filed.by)} /> : null}
         </div>
         {m.outcome ? <Outcome o={m.outcome} /> : null}
       </header>

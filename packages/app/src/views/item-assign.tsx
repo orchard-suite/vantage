@@ -11,6 +11,7 @@ import { useWrite } from '../lib/write.ts';
 import { everyone } from '../lib/people.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Nobody, PersonLine } from '../kit/marks.tsx';
+import { toWho } from '../../../hub/src/auth/address.ts';
 
 /** An address field that offers the organization's people by name. */
 export function PersonField({ label }: { readonly label: string }) {
@@ -33,7 +34,7 @@ const personIn = (e: FormEvent<HTMLFormElement>): string => String(new FormData(
 export function OwnerFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
-  const who = m.owner ? <PersonLine who={m.owner} me={m.me} /> : <Nobody />;
+  const who = m.owner ? <PersonLine who={toWho(m.owner)} me={m.me} /> : <Nobody />;
   if (!m.assign?.owner) return <span>Owner {who}</span>;
   const set = (owner: string | null): void => void w.run('PUT', '/api/v1/items', { item: m.key, owner }).then((ok) => ok && setOpen(false));
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -74,7 +75,7 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
   if (!m.holders.length && !m.assign?.hold) return null;
-  const who = m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={h} me={m.me} />) : <Nobody />;
+  const who = m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={toWho(h)} me={m.me} />) : <Nobody />;
   if (!m.assign?.hold) return <span>Working on it {who}</span>;
   const hold = (person: string): void => void w.run('POST', `${m.api}/hold`, { person }).then((ok) => ok && setOpen(false));
   const release = (person: string): void => void w.run('POST', `${m.api}/release`, { person });
@@ -91,7 +92,7 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
         <form className="work-move it-note it-assign" onSubmit={submit} aria-label="Working on it">
           {m.holders.map((h) => (
             <span key={h} className="it-holder">
-              <PersonLine who={h} me={m.me} />
+              <PersonLine who={toWho(h)} me={m.me} />
               <button type="button" className="btn sm ghost" disabled={w.busy} onClick={() => release(h)}>
                 Take off
               </button>

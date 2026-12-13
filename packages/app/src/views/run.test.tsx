@@ -27,7 +27,7 @@ const VIEW: ViewOf<'run'> = {
   filed: [],
   summaries: [],
   proofs: [{ key: { k: 'SW-1' }, proof: 'commit 4242abc' }],
-  facts: { id: 'run-a', person: 'Ada Example', client: 'claude-code', window: '9:00 AM to 9:41 AM', where: 'github.com/example/shop, branch cache' },
+  facts: { id: 'run-a', person: { id: 'u-ada', name: 'Ada Example' }, client: 'claude-code', window: '9:00 AM to 9:41 AM', where: 'github.com/example/shop, branch cache' },
   before: '/runs/run-0',
   after: null,
   floor: RUN,

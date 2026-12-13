@@ -25,7 +25,7 @@ export function readerZoneOf(f: FrameModel): string {
 /** Takes in a frame: its token for writes, its names and faces, and the reader's time zone, which every time the app draws reads in. */
 export function adopt(f: FrameModel): FrameModel {
   setCsrf(f.csrf);
-  setPeople(f.people, f.shell.prefs['names.show'], f.faces);
+  setPeople(f.people, f.shell.prefs['names.show'], f.faces, f.accounts);
   setTimeZone(readerZoneOf(f));
   return f;
 }

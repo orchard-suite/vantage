@@ -5,6 +5,7 @@
  * it. Status is a segmented control, category a menu, and the words a
  * filter that narrows as the reader types; every choice is in the address.
  */
+import { toWho, userWho, type Who } from '../auth/address.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { leadOf } from '../decisions/lead.ts';
@@ -81,7 +82,7 @@ export interface KeyLink {
 /** Who signed a record into being, as faces and first names, with every name in its title. */
 export interface Approver {
   readonly title: string;
-  readonly faces: readonly string[];
+  readonly faces: readonly Who[];
   readonly text: string;
 }
 
@@ -90,15 +91,17 @@ export interface Approver {
  * it accepted (an import, a record written ruled); who it waits on while it is proposed. Never who wrote it.
  */
 export function approver(d: Decision): Approver | undefined {
+  const by = d.status !== 'proposed' ? d.accepted?.by : undefined;
   const [names, says] =
     d.status === 'proposed'
       ? [d.waitsOn?.rulers.length ? d.waitsOn.rulers : d.owner ? [d.owner] : [], 'Waits on']
-      : d.accepted?.by
-        ? [[d.accepted.by], 'Approved by']
+      : by
+        ? [[by], 'Approved by']
         : [d.owner ? [d.owner] : [], 'Owned by'];
   if (!names.length) return undefined;
   const first = names.slice(0, 2).map((n) => nameOf(n).split(' ')[0]!).join(', ');
-  return { title: `${says} ${names.map(nameOf).join(', ')}`, faces: names.slice(0, 3), text: `${first}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` };
+  const faces = by ? [userWho(d.accepted?.userId, by)] : names.slice(0, 3).map(toWho);
+  return { title: `${says} ${names.map(nameOf).join(', ')}`, faces, text: `${first}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` };
 }
 
 /** A mark under a row's title. */

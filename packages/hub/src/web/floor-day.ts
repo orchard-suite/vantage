@@ -11,6 +11,7 @@
  * finished) and the acts it takes there: steer and stop while it works,
  * resume or restart once it stopped.
  */
+import { userWho, type Who } from '../auth/address.ts';
 import { instantOf, wallOf } from '../day.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { RunMark, RunSpan } from '../floor/spans.ts';
@@ -56,7 +57,7 @@ export interface DayRow {
   readonly program: string | null;
   readonly agent: string;
   /** The person it acts for, by name: the face on its line. */
-  readonly person: string;
+  readonly person: Who;
   /** How it stands, in a few words: "waits on you since 1:12 PM". */
   readonly status: string;
   /** How it stands in a word or two, for its one line: "working", "waits on you", "done". */
@@ -193,7 +194,7 @@ export function dayLine(runs: readonly FloorRun[], spans: readonly RunSpan[], ma
         state,
         program: r.item ? programOf(r.item.workspace) : null,
         agent: agentName(r.agent),
-        person: r.person.name,
+        person: userWho(r.person.id, r.person.name),
         status,
         tag: tagOf(r, state, reader),
         life: { from: share(started), to: share(end) },

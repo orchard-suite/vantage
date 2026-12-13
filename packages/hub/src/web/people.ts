@@ -19,7 +19,7 @@ import type { Prefs } from '../prefs/model.ts';
 /** How the reader asked people to read in rows: full name, first name, or face alone. */
 export type NameShow = Prefs['names.show'];
 
-const names = new AsyncLocalStorage<{ readonly known: ReadonlyMap<string, string>; readonly photos: ReadonlyMap<string, string>; readonly show: NameShow }>();
+const names = new AsyncLocalStorage<{ readonly people: OrgPeople; readonly show: NameShow }>();
 
 /** What a browser fetches that never names a person: a script, a style, a picture, a font. */
 const NO_PEOPLE = new Set(['script', 'style', 'image', 'font', 'audio', 'video']);
@@ -32,21 +32,18 @@ export function peopleNames(ctx: AppContext): MiddlewareHandler<HubEnv> {
     const page = (c.req.method === 'GET' || c.req.method === 'HEAD') && !path.startsWith('/mcp') && !path.includes('/api/') && !NO_PEOPLE.has(c.req.header('sec-fetch-dest') ?? '');
     if (!p || !page) return next();
     const [people, prefs] = await Promise.all([orgPeople(ctx.dbRead, p.orgId), readPrefs(ctx.dbRead, p.userId)]);
-    await names.run({ known: people.names, photos: people.photos, show: prefs['names.show'] }, next);
+    await names.run({ people, show: prefs['names.show'] }, next);
   };
 }
 
 /** Runs `fn` with these names, as a page request would; for tests. */
-export const withNames = <T>(known: ReadonlyMap<string, string>, fn: () => T, show: NameShow = 'full'): T => names.run({ known, photos: new Map(), show }, fn);
+export const withNames = <T>(known: ReadonlyMap<string, string>, fn: () => T, show: NameShow = 'full'): T => names.run({ people: { names: known, photos: new Map(), accounts: new Map() }, show }, fn);
 
 /** The names this page request loaded already, so a model that lists them asks nothing again; undefined outside one. */
-export const requestNames = (): ReadonlyMap<string, string> | undefined => names.getStore()?.known;
+export const requestNames = (): ReadonlyMap<string, string> | undefined => names.getStore()?.people.names;
 
 /** The names and photos this page request loaded already; undefined outside one. */
-export function requestPeople(): OrgPeople | undefined {
-  const s = names.getStore();
-  return s ? { names: s.known, photos: s.photos } : undefined;
-}
+export const requestPeople = (): OrgPeople | undefined => names.getStore()?.people;
 
 /** How this request's reader reads people in rows; full outside a page request. */
 export const nameShow = (): NameShow => names.getStore()?.show ?? 'full';
@@ -55,7 +52,7 @@ export const nameShow = (): NameShow => names.getStore()?.show ?? 'full';
 export function nameOf(raw: string): string {
   const a = normalAddress(raw);
   if (!a) return raw;
-  return names.getStore()?.known.get(a) ?? raw.replace(/^person:/i, '').split('@')[0]!;
+  return names.getStore()?.people.names.get(a) ?? raw.replace(/^person:/i, '').split('@')[0]!;
 }
 
 /** A person named inline: their name, the address on hover when it was one. */

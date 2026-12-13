@@ -46,7 +46,7 @@ export async function standardReader(db: Db, p: Principal): Promise<StandardRead
         and (w.owner_user_id = $2 or (g.subject_kind = 'user' and g.subject_id = $2) or (g.subject_kind = 'team' and g.subject_id = any($3::text[])))`,
     [p.orgId, p.userId, [...p.teamIds]],
   );
-  const stewards = [...new Set(tree.flatMap((s) => (s.steward ? [normalAddress(s.steward)] : [])).filter((a): a is string => a !== undefined))];
+  const stewards = [...new Set(tree.flatMap((s) => (s.steward ? [normalAddress(s.steward)] : [])).filter((a) => a !== undefined))];
   const people = stewards.length ? await peopleByAddress(db, p.orgId, stewards) : new Map<string, string>();
   const stewardOf = (s: Scope): boolean => s.steward !== undefined && people.get(normalAddress(s.steward) ?? '') === p.userId;
 

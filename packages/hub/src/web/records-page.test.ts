@@ -28,7 +28,7 @@ describe('the person on a record row', () => {
   const row = (d: Partial<Decision>) => withNames(names, () => approver({ deciders: ['avery@example.com'], authors: ['avery@example.com'], owner: 'blake@example.com', accepted: null, waitsOn: null, ...d } as unknown as Decision));
 
   test('an accepted record shows who approved it, never who wrote or decided it', () => {
-    expect(row({ status: 'accepted', accepted: { by: 'Blake Owner', via: null, at: '2026-12-01T00:00:00Z' } })).toEqual({ title: 'Approved by Blake Owner', faces: ['Blake Owner'], text: 'Blake' });
+    expect(row({ status: 'accepted', accepted: { by: 'Blake Owner', userId: 'u-blake', via: null, at: '2026-12-01T00:00:00Z' } })).toEqual({ title: 'Approved by Blake Owner', faces: [{ id: 'u-blake', name: 'Blake Owner' }], text: 'Blake' });
   });
 
   test('one the hub never saw accepted shows its owner, and a proposed one who it waits on', () => {
