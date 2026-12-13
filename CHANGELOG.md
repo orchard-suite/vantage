@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.35.1](https://github.com/orchard-suite/vantage/compare/v6.35.0...v6.35.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** judge filed work by what it says ([0e48437](https://github.com/orchard-suite/vantage/commit/0e4843730aae361146779740340216b7723508a4))
+
 ## [6.35.0](https://github.com/orchard-suite/vantage/compare/v6.34.0...v6.35.0) (2026-12-13)
 
 ### Features
