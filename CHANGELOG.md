@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.25.0](https://github.com/orchard-suite/vantage/compare/v6.24.5...v6.25.0) (2026-12-13)
+
+### Features
+
+* **vantage:** a session is one run on every path ([e228a8d](https://github.com/orchard-suite/vantage/commit/e228a8dc419bd1898bb444f3aab2ef1d625cfec5))
+
 ## [6.24.5](https://github.com/orchard-suite/vantage/compare/v6.24.4...v6.24.5) (2026-12-13)
 
 ### Bug Fixes
