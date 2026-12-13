@@ -3409,6 +3409,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hub holds, notes what would show each line it leaves open, and
   proposes a report or a Done when for an orphan; its ticks are one act
   on the owner's Desk.
+- **The program jobs.** A program runs itself under its owner (VAN-3067)
+  through two workspace jobs, each with one trigger and its own agent.
+  The program job fires on `{"on": "item", "events": ["created"]}` for
+  the roadmap and insight kinds: it reads `program/<scope>#since`, sorts
+  each new roadmap item (its outcome, its waits, its record, its place)
+  and works each insight to an act. The program week job fires on a
+  weekly schedule: it drafts the status edition from proof and sweeps the
+  registry for clashing records, filing each with its pick. Each acts
+  alone only where its standing delegation over the program lists the
+  act; every other change is one proposal for the owner. The owner grants
+  each delegation and installs each job; an agent does neither. Their
+  instructions are the guide's topics; the runtime's templates point
+  there.
 - **Showcases.** A done item is owed one page for people who were not
   there (VAN-3143), and nobody decides when. An item's pieces are its
   parts that are not steps and the items it names as proof. A done item

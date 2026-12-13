@@ -34,6 +34,7 @@ import { testApp, type TestApp, type TestOptions } from '../packages/hub/src/tes
 import { createAgent } from '../packages/hub/src/auth/agents.ts';
 import { createToken } from '../packages/hub/src/auth/tokens.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import { maybe } from '../packages/hub/src/db/db.ts';
 import { caseHub, type Caller, type CaseHub } from '../packages/hub/src/evals/case-hub.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
 
@@ -144,7 +145,8 @@ async function tokenOf(t: TestApp, signIn: SignIn, who: Caller, laptop: (who: Ca
   const db = t.ctx.db;
   if (signIn.install) {
     if (!signIn.agent) throw new Error("a workspace job's run names its template as agent");
-    const made = await createAgent(db, { orgId: DEFAULT_ORG, userId: who.userId, name: signIn.agent, client: 'token' });
+    // A seed that granted the template's agent a delegation made that agent first (jobAgent): the token signs it in.
+    const made = (await maybe<{ id: string }>(db, "select id from agents where org_id = $1 and user_id = $2 and name = $3 and client = 'token' and revoked_at is null order by created_at limit 1", [DEFAULT_ORG, who.userId, signIn.agent])) ?? (await createAgent(db, { orgId: DEFAULT_ORG, userId: who.userId, name: signIn.agent, client: 'token' }));
     return (await createToken(db, { orgId: DEFAULT_ORG, userId: who.userId, kind: 'automation', scope: { reach: 'installs', role: 'author' }, name: signIn.agent, agentId: made.id })).plaintext;
   }
   const agentId = signIn.agent ? (await createAgent(db, { orgId: DEFAULT_ORG, userId: who.userId, name: signIn.agent, client: 'claude-code', host: 'node-1' })).id : await laptop(who);
