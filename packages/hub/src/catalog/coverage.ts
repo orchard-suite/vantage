@@ -215,6 +215,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   job_holds: none('machinery'),
   job_schedule_keys: none('machinery'),
   order_cursors: none('machinery'),
+  standing_runs: none('setting'),
   event_broker: none('machinery'),
   event_keys: none('machinery'),
   event_outbox: none('machinery'),

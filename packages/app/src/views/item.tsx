@@ -20,7 +20,7 @@ import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace, KeyChip, Nobody, PageHeader, PersonFace, PersonLine, Ring } from '../kit/marks.tsx';
-import { ActButton, Delegation, HandMenu, LiveStrip, Runs, YourMove } from './item-runs.tsx';
+import { ActButton, Delegation, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
 import { Alignment, Body, Criteria, Files, Frontier, Links, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
 import { GoalSection } from './item-goal.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
@@ -149,6 +149,7 @@ function Band({ m }: { readonly m: ItemModel }) {
             <Icon name="close" size={14} />
           </ActButton>
         ) : null}
+        <StartMenu api={m.api} start={m.start} />
         <HandMenu api={m.api} hand={m.hand} />
         {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
         <MoreMenu m={m} />

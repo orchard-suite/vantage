@@ -3519,8 +3519,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the hub (the person's conversation of the day once that one rolled into
   history), and a session on a machine gets a `woke` event its listener
   resumes, with the news. While an order's move is the machine's, the
-  Desk's line ahead counts it as an order that waits on the person's
-  machine. Every pass that acts appends one `told` event, the order's
+  Desk lists it under You wait on, held by the person's machine. Every pass that acts appends one `told` event, the order's
   log line: what it did and why. A pass that does not speak marks its
   line `quiet`, and only a spoken line reaches the conversation. The log
   reads at three heights from those events alone: the order's page shows
@@ -3530,6 +3529,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   line. An order is not work to a forecast. The hub's
   telemetry counts open orders by whose move, their tries, and the
   longest wait on a machine.
+  A person starts an item from its page (ORC-1025): `POST
+  /items/:item/start` makes it the last goal of their open order for its
+  program (the item's scope) at that seat, or opens one in the item's
+  space, else their own, with no `from`. A `machine` order with no `from`
+  wakes the standing conversation its person named for the program
+  (`standing_runs`, one for each person and scope; a run on their machine
+  names itself with `stand` on the item tool or `POST /runs/stand`, and
+  naming another replaces it). With none named, Start is refused with
+  what to do and the agent templates the item offers.
 - **Start one like this.** Any item with parts copies as a new plan
   (VAN-0007): the item and its parts, with titles, bodies and criteria,
   labels, owners, and the waits among them, and none of their history,

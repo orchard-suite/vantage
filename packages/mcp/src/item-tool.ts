@@ -16,7 +16,7 @@ const link = z.object({
 });
 
 const action = {
-  item: z.string().optional().describe('The item: its key (VAN-12), or its kind and your own key (VAN:forms/1842). Every action names one, except a command'),
+  item: z.string().optional().describe('The item: its key (VAN-12), or its kind and your own key (VAN:forms/1842). Every action names one, except a command, an undo, or a stand'),
   command: z
     .string()
     .max(2000)
@@ -115,6 +115,11 @@ const action = {
     .strict()
     .optional()
     .describe("In place of item: take back what a run changed, each change a new event that reverses it (guide#routines). A person's act, never an agent's. Preview first"),
+  stand: z
+    .object({ scope: z.string().min(1).max(200).describe('The program, by its scope id (vantage_outline scopes)') })
+    .strict()
+    .optional()
+    .describe("In place of item, on your person's word only: this conversation stands for a program (ORC-1025). An order they start for it in a browser wakes this conversation, which opens the worker. One for each person and program; naming another replaces it. Only a conversation on their own machine"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
   snooze: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Take it off your person's own Desk and lists until a choice of its workspace (Later today, Tomorrow, Next week) or a day YYYY-MM-DD; a question, a task, a mention, a stopped run, or going overdue brings it back sooner. false brings it back now (VAN-3141)"),
   discard: z
@@ -258,7 +263,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), name this conversation the one an order for a program wakes (stand), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())

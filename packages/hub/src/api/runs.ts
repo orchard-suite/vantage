@@ -19,8 +19,10 @@ import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 import { JoinBody, joinSessions, piecesOf } from '../tracking/run-parts.ts';
 import { badRequest } from '../http.ts';
+import { nameStanding } from '../tracking/standing-run.ts';
 
 const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
+const StandBody = z.object({ scope: z.string().trim().min(1).max(200) }).strict();
 const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
 
 /** Where the bridge's session stood in git when it beat (VAN-3080). */
@@ -79,6 +81,8 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   });
   reg.add({ method: 'post', path: '/past-sessions', summary: "Joins the caller's past sessions from their pieces (VAN-3167): each session as its machine's transcript tells it (its id as the run, the first line its person asked, when it started and ended, where it sat), and the runs that were pieces of it, whole or as stretches of position. The hub makes a run for a session it lacks, and every read of a piece's events then finds them under the session. A person joins only their own runs, and a machine only the unnamed calls of its own agents; a piece's own address opens its session. Sending a join again changes nothing, and a stretch is joined around the events another session already holds", tag: 'floor', body: { sessions: '[{ run, title?, started, ended, seat?: { machine, app, dir }, pieces: [{ part, first?, last? }] }], up to two hundred' }, auth: 'user', responses: { '200': '{ sessions: [{ run, made, pieces, events, refused }] }' } });
   app.post('/past-sessions', async (c) => c.json(await joinSessions(ctx, principal(c), (await body(c, JoinBody)).sessions)));
+  reg.add({ method: 'post', path: '/runs/stand', summary: "The conversation the run header names stands for a program now (ORC-1025): the one standing conversation on its person's own machine that an order they write in a browser wakes. It names itself on its person's word; naming another replaces it. Only a run that sits on the person's machine may", tag: 'floor', body: { scope: 'the program, by its scope id' }, auth: 'user', responses: { '200': '{ line }' } });
+  app.post('/runs/stand', async (c) => c.json({ line: await nameStanding(ctx.db, principal(c), (await body(c, StandBody)).scope) }));
   reg.add({ method: 'post', path: '/runs/end', summary: "Ends the run the run header names, as its session closes (VAN-3080): each claim it holds ends as exited, and the people its items name hear of work left open", tag: 'items', auth: 'user', responses: { '200': '{ released }' } });
   app.post('/runs/end', async (c) => c.json(await endRun(ctx, principal(c))));
   // A person's acts on a run from the Floor (VAN-5017): each is the hub's own write on the run's items, and the run hears it on its next beat.

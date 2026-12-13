@@ -21,6 +21,7 @@ import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, withdrawQuestion } from '../tracking/questions.ts';
 import { fileStep, type StepInput } from '../tracking/step-task.ts';
 import { undoRun } from '../tracking/undo.ts';
+import { nameStanding } from '../tracking/standing-run.ts';
 import { measure } from '../tracking/measure.ts';
 import { keepCheckpoint } from '../tracking/checkpoint.ts';
 import { discard, restore } from '../tracking/discard.ts';
@@ -81,6 +82,7 @@ interface Action {
   readonly watch?: boolean | undefined;
   readonly snooze?: string | false | undefined;
   readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
+  readonly stand?: { scope: string } | undefined;
   readonly accept?: true | string[] | undefined;
   readonly discard?: { note: string; to?: string | undefined; dryRun?: boolean | undefined } | undefined;
   readonly restore?: { note?: string | undefined } | undefined;
@@ -150,7 +152,11 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     if (Object.entries(a).some(([k, v]) => v !== undefined && k !== 'undo' && k !== 'key')) throw badRequest('an undo stands alone: it names its run, and the changes it takes back by position');
     return undoRun(ctx, p, a.undo.run, { positions: a.undo.positions, preview: a.undo.preview }, key);
   }
-  if (!a.item) throw badRequest('an action names its item, or is a command');
+  if (a.stand !== undefined) {
+    if (Object.entries(a).some(([k, v]) => v !== undefined && k !== 'stand' && k !== 'key')) throw badRequest('a stand stands alone: it names the program this conversation stands for');
+    return { status: 'done', line: await nameStanding(ctx.db, p, a.stand.scope), key: '' };
+  }
+  if (!a.item) throw badRequest('an action names its item, or is a command, an undo, or a stand');
   const item = a.item;
   const verbs = (['move', 'kind', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);

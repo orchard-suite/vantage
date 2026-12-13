@@ -9,12 +9,13 @@ import { SAMPLE_YAML, settleModels, testApp } from '../testing.ts';
  * The frame reads which agent starts on each kind the reader writes, so New
  * offers a hand-over only where one will, one statement (VAN-5043).
  * The item page reads how the item weighs against its program's lines, one
- * statement (VAN-3151).
+ * statement (VAN-3151), and what Start offers its owner, one statement
+ * (ORC-1025).
  */
 const BUDGETS: Record<string, number> = {
   '/': 29,
   '/w/beacon': 41,
-  '/w/beacon/work/BCN-1': 61,
+  '/w/beacon/work/BCN-1': 62,
   '/w/beacon/beacon-map': 27,
 };
 

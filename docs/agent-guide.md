@@ -5755,6 +5755,15 @@ it.
   on what is yours (on a machine seat, open the worker for the goal that
   is next), and tell the person in a few lines, in that order, what
   shipped, what is next, and what waits on them.
+- A person starts an item from its page in a browser (ORC-1025): Start
+  makes it the last goal of their open order for its program at that
+  seat, or opens one, with no `from`. On their machine it wakes the
+  conversation they named there for the program: when they say a
+  conversation stands for a program, it names itself with
+  `{"stand": {"scope": "<scope id>"}}` on `vantage_item`, and naming
+  another replaces it. That conversation's woken turn opens the worker,
+  as for an order it wrote. With none named, Start says so and offers
+  the agent templates the item may run on.
 - A person changes an order in words: you edit its goals or links. They
   stop it with the `stop` move and a note.
 - Their open orders across spaces: `vantage_outline {"address": "?base: order owner: me state: open"}`.
