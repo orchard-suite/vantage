@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.32.5](https://github.com/orchard-suite/vantage/compare/v6.32.4...v6.32.5) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** draw every face from a person's stable id ([670ba2e](https://github.com/orchard-suite/vantage/commit/670ba2ee78b070bd81a4178123713dcf0be3b279))
+* **vantage:** draw who accepted a record by their id ([163dfcc](https://github.com/orchard-suite/vantage/commit/163dfcc1c4f238e35ff5e00400369fe63dc06699))
+
 ## [6.32.4](https://github.com/orchard-suite/vantage/compare/v6.32.3...v6.32.4) (2026-12-13)
 
 ### Bug Fixes
