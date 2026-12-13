@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.35.0](https://github.com/orchard-suite/vantage/compare/v6.34.0...v6.35.0) (2026-12-13)
+
+### Features
+
+* **vantage:** list only claimed runs on agents ([fb08e58](https://github.com/orchard-suite/vantage/commit/fb08e58914facfdd2e00104a0ecf00fdafd117f4))
+
 ## [6.34.0](https://github.com/orchard-suite/vantage/compare/v6.33.0...v6.34.0) (2026-12-13)
 
 ### Features
