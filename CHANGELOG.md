@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.32.2](https://github.com/orchard-suite/vantage/compare/v6.32.1...v6.32.2) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** name the order button start with agents ([ca54e21](https://github.com/orchard-suite/vantage/commit/ca54e213830c5d0f9aa22dce0d3d4d66c2331674))
+
 ## [6.32.1](https://github.com/orchard-suite/vantage/compare/v6.32.0...v6.32.1) (2026-12-13)
 
 ### Bug Fixes
