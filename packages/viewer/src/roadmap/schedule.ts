@@ -55,7 +55,7 @@ function desk(host: ScheduleHost, open: readonly ScheduleProgram[], folded: read
     t.style.left = `${m * PER_MINUTE}px`;
     axis.appendChild(t);
   }
-  grid.append(h('div', 'sc-c sc-ah', 'Builders · scroll for later'), h('div', 'sc-c sc-ad', 'Shipped today'), axis);
+  grid.append(h('div', 'sc-c sc-ah', 'Builders · scroll for later'), h('div', 'sc-c sc-shiphead', 'Shipped today'), axis);
   for (const p of open) {
     grid.append(programHead(p), h('div', 'sc-c sc-pd', shippedWords(p)), h('div', 'sc-c sc-pt'));
     for (const l of p.lanes) {
@@ -69,7 +69,6 @@ function desk(host: ScheduleHost, open: readonly ScheduleProgram[], folded: read
   const wrap = h('div', 'sc-wrap');
   wrap.appendChild(grid);
   if (folded.length) wrap.appendChild(foldedRows(folded));
-  wrap.appendChild(h('p', 'sc-legend', legend(host.data)));
   return wrap;
 }
 
@@ -188,8 +187,12 @@ function foldedRows(folded: readonly ScheduleProgram[]): HTMLElement {
   return el;
 }
 
-function legend(d: ScheduleData): string {
-  return `A lane is a builder slot, carrying an order or a hand-out in the program's one order. Right of now, a card is as wide as its likely time; the hatched end runs to its late time. #n is an item's rank in its program. ${d.times}`;
+/** How to read the Schedule, or Ranked, behind the bar's help button. */
+export function scheduleLegend(d: ScheduleData, ranked: boolean): string {
+  const look = ranked
+    ? "Ranked lists open work in each program's one order. #n is an item's rank in its program."
+    : "A lane is a builder slot, carrying an order or a hand-out in the program's one order. Right of now, a card is as wide as its likely time; the hatched end runs to its late time. #n is an item's rank in its program.";
+  return `${look} ${d.times}`;
 }
 
 /** The phone: each lane as its card at work and the next two, then the tray; other programs as rows. */
@@ -215,6 +218,5 @@ function phone(host: ScheduleHost, open: readonly ScheduleProgram[], folded: rea
     el.appendChild(sec);
   }
   if (folded.length) el.appendChild(foldedRows(folded));
-  el.appendChild(h('p', 'sc-legend', legend(host.data)));
   return el;
 }

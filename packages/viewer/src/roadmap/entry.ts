@@ -35,6 +35,8 @@ export interface RoadmapMountOptions {
   readonly space?: string;
   /** The session's CSRF token, for a write the surface makes; else the page's meta tag. */
   readonly csrf?: string;
+  /** A page's own bar, which the look bar joins so the controls take one row. */
+  readonly barAt?: HTMLElement;
 }
 
 /** The bundle's one entry, on `window.vantageRoadmap`. */
@@ -77,6 +79,7 @@ function mount(el: HTMLElement, o: RoadmapMountOptions): () => void {
     onLook: (id) => keep('roadmap', id),
     ...(place ? { place } : {}),
     ...(o.map ? { onPlace: (id: string | undefined) => keep('lane', id) } : {}),
+    ...(o.barAt ? { barAt: o.barAt } : {}),
   });
   el.replaceChildren(surface.el);
   void surface.load();

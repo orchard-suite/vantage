@@ -1322,10 +1322,11 @@ beside Focus, List, and Table, narrowed by the tab's filters; there the
 tab switches the look, and a person picks items for the tab's acts on
 many from any of the three. A work kind's Work tab has Ranked in place
 of a backlog: its own items in the program's one order, dragged to rank.
-The surface is also a space's or a person's Map. Above Schedule and Ranked, Your move lists every gate that
+The surface is also a space's or a person's Map. On Schedule and Ranked, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
-every builder that looks stuck, each with its act; Nudge tells a stuck
-builder to say where it stands. Tapping an item opens a sheet with its
+every builder that looks stuck; a count opens its list, each with its
+act, and Nudge tells a stuck builder to say where it stands. Each
+program holds only the items whose scope falls in it. Tapping an item opens a sheet with its
 rank, time, waits, when it likely ends, its parts, its proof, its
 forecast, and a link to its page. Its looks:
 
