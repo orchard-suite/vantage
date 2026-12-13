@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.24.4](https://github.com/orchard-suite/vantage/compare/v6.24.3...v6.24.4) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** finish check counts only own commits ([03d1aae](https://github.com/orchard-suite/vantage/commit/03d1aae5cc010d2995beba66050cd7e624322a93))
+
 ## [6.24.3](https://github.com/orchard-suite/vantage/compare/v6.24.2...v6.24.3) (2026-12-13)
 
 ### Bug Fixes
