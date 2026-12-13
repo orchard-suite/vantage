@@ -142,6 +142,14 @@ marketplace at this repository pulls the zip with `oras pull`, hosts it where
 its own people fetch from, and lists it as an `archive` source pinned by
 `sha256`; the zip's sha256 is the artifact's single layer digest.
 
+Such a marketplace serves the tested release, never simply the newest. The
+public branch `evaluated` names it: the `version` in
+`.claude-plugin/plugin.json` there is the newest release whose plugin evals
+passed, and the branch only moves forward. Follow that branch with a job, so
+each tested release reaches the estate's people by itself and nobody moves
+the copy by hand. Where the estate also runs its own hub, the plugin it
+serves is never newer than the release that hub runs.
+
 Any other MCP client points at the server directly:
 
 ```json
