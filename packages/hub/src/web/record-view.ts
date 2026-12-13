@@ -16,6 +16,7 @@ import { STATUS_LABEL, type Decision, type DecisionStatus, type DecisionStub, ty
 import { calendarDay, shortDay } from '../day.ts';
 import { plainText, splitDecision } from '../decisions/lead.ts';
 import { named } from './marks.ts';
+import { userWho, type Who } from '../auth/address.ts';
 import { bodyHtml, keyedHtml, waitingWords, type RulingAs } from './decisions-page.ts';
 import type { Prose } from './desk-stage-model.ts';
 import { acceptedText, commentsView, historyLines, type CommentsView, type HistoryLine, type RecordAround } from './record-page.ts';
@@ -49,7 +50,7 @@ export type PropValue =
   | { readonly at: string; readonly day: string }
   | { readonly people: readonly string[] }
   | { readonly none: string }
-  | { readonly accepted: { readonly by?: string; readonly via?: string; readonly title: string } }
+  | { readonly accepted: { readonly by?: Who; readonly via?: string; readonly title: string } }
   | { readonly id: { readonly ref: string; readonly machine: string; readonly was?: string } };
 
 /** A pending revision's diff, line by line, each added, removed, or kept. */
@@ -130,7 +131,7 @@ function props(d: Decision): [string, PropValue][] {
     ...(d.deciders.length && !proposed ? [['Decided by', { people: d.deciders }] as [string, PropValue]] : []),
     ...(d.waitsOn ? [] : proposed && d.owner ? [['Decides it', { people: [d.owner] }] as [string, PropValue]] : proposed && d.deciders.length ? [['Decides it', { people: d.deciders }] as [string, PropValue]] : []),
     ...(d.authors.length ? [[proposed ? 'Proposed by' : 'Written by', { people: d.authors }] as [string, PropValue]] : []),
-    ...(d.accepted ? [['Accepted by', { accepted: { ...(d.accepted.by ? { by: d.accepted.by } : {}), ...(d.accepted.via ? { via: d.accepted.via } : {}), title: acceptedText(d.accepted) } }] as [string, PropValue]] : []),
+    ...(d.accepted ? [['Accepted by', { accepted: { ...(d.accepted.by ? { by: userWho(d.accepted.userId, d.accepted.by) } : {}), ...(d.accepted.via ? { via: d.accepted.via } : {}), title: acceptedText(d.accepted) } }] as [string, PropValue]] : []),
     ...(d.waitsOn ? [['Waiting for', d.waitsOn.rulers.length ? { people: d.waitsOn.rulers } : { none: 'Nobody yet' }] as [string, PropValue]] : []),
     ...(d.waitsOn && d.waitsOn.needs > 1 ? [['Approvals', { text: `${d.waitsOn.approvals.length} of ${d.waitsOn.needs}${d.waitsOn.approvals.length ? `: ${d.waitsOn.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by)).join(', ')}` : ''}` }] as [string, PropValue]] : []),
     ['ID', { id: { ref: d.ref, machine: d.machineRef, ...(d.aliases.length ? { was: `was ${d.aliases.join(', ')}` } : {}) } }],

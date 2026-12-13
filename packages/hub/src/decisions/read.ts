@@ -118,7 +118,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   const links = await linksOf(ctx.db, rows.map((x) => x.id));
   const aliases = await aliasesOf(ctx.db, rows.map((x) => x.id));
   const accepters = new Map(
-    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[])', [[...new Set(rows.flatMap((x) => [x.accepted_by, x.promotion?.by, x.revision?.by]).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
+    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...new Set(rows.flatMap((x) => [x.accepted_by, x.promotion?.by, x.revision?.by]).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
   );
   const promoted = [...new Set(rows.map((x) => x.promotion?.registry).filter((x): x is string => !!x))];
   const targets = new Map(promoted.length ? (await ctx.db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where id = any($1::text[])', [promoted])).map((g) => [g.id, g.prefix]) : []);
@@ -177,7 +177,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       refinedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'refines')).map((o) => o.id)),
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),
       governs,
-      accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
+      accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, userId: row.accepted_by && accepters.has(row.accepted_by) ? row.accepted_by : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
       waitsOn: waiting.get(row.id) ?? null,
       ...(reaches.has(row.id) ? { reach: reaches.get(row.id)! } : {}),
     };

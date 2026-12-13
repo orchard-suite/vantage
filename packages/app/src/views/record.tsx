@@ -102,7 +102,7 @@ function Prop({ v }: { readonly v: PropValue }) {
   if ('accepted' in v)
     return (
       <>
-        <span title={v.accepted.title}>{v.accepted.by ? <PersonLine who={toWho(v.accepted.by)} /> : <span className="none">A person no longer here</span>}</span>
+        <span title={v.accepted.title}>{v.accepted.by ? <PersonLine who={v.accepted.by} /> : <span className="none">A person no longer here</span>}</span>
         {v.accepted.via ? <span className="since">through {v.accepted.via}</span> : null}
       </>
     );

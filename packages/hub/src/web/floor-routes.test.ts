@@ -121,7 +121,7 @@ describe("the Floor's pages", () => {
     expect(today.pager.prev?.href).toBe(`/floor?day=${then}`);
     expect(today.pager.next).toBeUndefined();
     const v = (await page(`/floor?day=${then}&group=program`, 'floor')).view;
-    expect(v.day.rows.map((r) => [r.id, r.tag, r.person])).toEqual([['run-b', 'done', 'ada']]);
+    expect(v.day.rows.map((r) => [r.id, r.tag, r.person])).toEqual([['run-b', 'done', { id: expect.any(String), name: 'ada' }]]);
     expect(v.day.now).toBeNull();
     expect(words(v)).toBe(`1 ran ${((x) => (x === 'yesterday' ? x : `on ${x}`))(dayText(then))}.`);
     expect(v.pager.next?.href).toBe('/floor?group=program');
