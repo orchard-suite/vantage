@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.36.4](https://github.com/orchard-suite/vantage/compare/v6.36.3...v6.36.4) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** tie a session's tools to its own run ([33d6236](https://github.com/orchard-suite/vantage/commit/33d6236740f4c19d8bd644f11a2d0694b5c3c56c))
+
 ## [6.36.3](https://github.com/orchard-suite/vantage/compare/v6.36.2...v6.36.3) (2026-12-13)
 
 ### Bug Fixes
