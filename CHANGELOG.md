@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.32.0](https://github.com/orchard-suite/vantage/compare/v6.31.0...v6.32.0) (2026-12-13)
+
+### Features
+
+* **vantage:** start an item from its page ([6598abf](https://github.com/orchard-suite/vantage/commit/6598abf70d09ee6b6a8aaddc68d77385063b12cc))
+
 ## [6.31.0](https://github.com/orchard-suite/vantage/compare/v6.30.1...v6.31.0) (2026-12-13)
 
 ### Features
