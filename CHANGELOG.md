@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.37.0](https://github.com/orchard-suite/vantage/compare/v6.36.6...v6.37.0) (2026-12-13)
+
+### Features
+
+* **vantage:** meter runs from the remote plugin ([26e0d23](https://github.com/orchard-suite/vantage/commit/26e0d23070c69052ddb5ada167c0bbcfc5b35418))
+
 ## [6.36.6](https://github.com/orchard-suite/vantage/compare/v6.36.5...v6.36.6) (2026-12-13)
 
 ### Bug Fixes
