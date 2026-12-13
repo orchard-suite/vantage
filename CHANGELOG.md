@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.32.3](https://github.com/orchard-suite/vantage/compare/v6.32.2...v6.32.3) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** a run that handed its item on is done ([588db0b](https://github.com/orchard-suite/vantage/commit/588db0b1fc81f2f14fba34ae8d3797a601f324e7))
+
 ## [6.32.2](https://github.com/orchard-suite/vantage/compare/v6.32.1...v6.32.2) (2026-12-13)
 
 ### Bug Fixes
