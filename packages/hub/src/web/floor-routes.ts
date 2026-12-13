@@ -78,7 +78,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     if (asked && !/^\d{4}-\d{2}-\d{2}$/.test(asked)) throw new HttpError(400, `day ${asked} is not a YYYY-MM-DD`);
     const dayKey = asked && asked < todayKey ? asked : todayKey;
     const day = dayKey === todayKey ? startOfToday() : instantOf(Date.parse(`${dayKey}T00:00:00Z`));
-    // Every session is a run (VAN-3167): the reader's own are here whatever they touched.
+    // A session is listed where it claimed an item (VAN-3169); a job, where it acted.
     const filter = { person, scope: scope || undefined, workspace: ws?.id };
     const end = dayEnd(day);
     // The day's runs; today also the runs that stopped on a day before, for the side panel.
