@@ -369,11 +369,13 @@ export async function makeMonths(db: Db, times: readonly string[]): Promise<numb
  * The run's row, kept with each event it makes (VAN-3074): it starts with
  * its first event and its last act moves with each one. A run belongs to
  * the person it first acted for; a call from another person that names it
- * leaves the row as it is.
+ * leaves the row as it is. An event written under a run that was joined to
+ * a session as a piece (VAN-3167) counts for the session.
  */
 async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date, position: string | number): Promise<void> {
   await tx.query(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, position, background) values ($1, $2, $3, $4, $5, $5, 1, $6, $7)
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, position, background) 
+       values ($1, coalesce((select rp.run from run_parts rp where rp.org_id = $1 and rp.part = $2 and $6::bigint between rp.first and rp.last), $2), $3, $4, $5, $5, 1, $6, $7)
        on conflict (org_id, id) do update set last_at = greatest(runs.last_at, excluded.last_at), events = runs.events + 1, agent_id = coalesce(runs.agent_id, excluded.agent_id), position = greatest(runs.position, excluded.position),
          background = coalesce(runs.background, excluded.background)
        where runs.user_id is not distinct from excluded.user_id`,

@@ -23,7 +23,7 @@ import { registerRunKey, runKeyOf } from '../tracking/run-key.ts';
 import { agentInstructions, CORE, createFront, inProcess, registerLocalTools, type CallMeasure, type FrontOptions, type LocalEngine } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
-import type { Principal } from '../auth/principal.ts';
+import { CONNECTION_RUN, type Principal } from '../auth/principal.ts';
 import { registerHubTools } from './tools.ts';
 import { registerLiveTools } from './live-tools.ts';
 import { registerReviewTools } from './review-tools.ts';
@@ -139,7 +139,7 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
       // A session that names its run sends the key its hooks will speak with (VAN-3167); the hub keeps it as the connection starts.
       const key = runKeyOf(c.req.raw);
       if (key) await registerRunKey(ctx, p, key);
-      return sessionNamed(res, p.run ?? p.session ?? `mcp:${randomUUID()}`);
+      return sessionNamed(res, p.run ?? p.session ?? `${CONNECTION_RUN}${randomUUID()}`);
     } finally {
       await door.server.close().catch(() => undefined);
       await door.close();

@@ -36,7 +36,7 @@ import { NOT_WORK } from '../forecast/not-work.ts';
 import { countTime, holdDays, TIMED_DAYS } from '../time/count.ts';
 import { feedBound } from '../tracking/feed.ts';
 import { firstAt } from '../models/event-tallies.ts';
-import { eventOf, hourKeys, keyed } from '../models/event-keys.ts';
+import { eventOf, hourKeys, keyed, RUN_OF } from '../models/event-keys.ts';
 
 /** The facts a row may hold. */
 export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend', 'time', 'commit'] as const;
@@ -67,10 +67,10 @@ const MS = (to: string, from: string): string => `greatest(0, extract(epoch from
 /** One insert per fact, each over the events of the days it recounts. */
 const COUNTS: Readonly<Record<Exclude<Fact, 'time'>, string>> = {
   run: `${COLS} select distinct $1, ${DAY}, 'run', i.workspace_id, ${SCOPE}, null::text, r.user_id, r.agent_id, null::text, r.id, null::double precision, null::text, null::text
-    ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
+    ${ITEM} join runs r on r.org_id = e.org_id and r.id = ${RUN_OF('e')}
     where ${IN_DAYS} and e.run is not null and e.actor_id is not distinct from r.user_id and ${WORK}`,
   worked: `${COLS} select distinct $1, ${DAY}, 'worked', i.workspace_id, ${SCOPE}, i.id, r.user_id, r.agent_id, i.labels ->> 'size', i.id, null::double precision, null::text, i.kind_id
-    ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
+    ${ITEM} join runs r on r.org_id = e.org_id and r.id = ${RUN_OF('e')}
     where ${IN_DAYS} and e.run is not null and e.type <> 'created' and e.actor_id is not distinct from r.user_id and ${WORK}`,
   shipped: `${COLS} select $1, ${DAY}, 'shipped', i.workspace_id, ${SCOPE}, i.id, coalesce(c.actor_id, case when e.actor_kind in ('person', 'token') then e.actor_id end), c.agent_id, i.labels ->> 'size', e.id,
       case when c.at is null then null else ${MS("coalesce(least((e.data ->> 'proven')::timestamptz, e.at), e.at)", 'c.at')} end, 'ms', i.kind_id

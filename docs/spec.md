@@ -4004,6 +4004,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   commits for an item under way with Done when lines still open. It
   names each item once per session, and again only after a new commit
   for it lands; what it asked lives in the plugin's cache, per session.
+  A run from before a session named its own (VAN-3167, VANW-1388) is a
+  piece of one. The hub named a run for each connection (`mcp:`), which
+  was one session's, and filed an agent's calls that named none under
+  the agent (`agent:`), many sessions' in one run. `run_parts` keeps
+  which session a piece was: the run whole, or a stretch of it by
+  position. An event's run is its session's from then on: the event keys
+  file it there, a rebuild of them gives the same answer, and every read
+  of a run follows them. A piece with no event left has no row, and its
+  address opens its session. The machine that ran the sessions says
+  which piece was whose, from its transcripts:
+  `scripts/sessions-join.mjs`, which ships with the plugin, reads what
+  waits (`GET /api/v1/past-sessions`), matches each event to the hub
+  call a transcript shows at that moment on that item, and joins (`POST
+  /api/v1/past-sessions`). A connection goes whole to the session that
+  made more of its events than any other; an agent's run goes by
+  stretches, each ending at an event no one session could have made. It
+  adds a session the hub never heard of, by its first prompt, and says
+  what it could not place. Only times, item keys, that first line, and
+  the folder leave the machine. A person joins only their own runs, and
+  a join sent again changes nothing.
   An item is under way only while someone is on it (VAN-3136): a person
   holds it, a run's claim is live, or its met lines wait on a release.
   Whoever starts or reopens an item holds it, or its run claims it. The

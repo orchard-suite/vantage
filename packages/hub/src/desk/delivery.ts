@@ -16,7 +16,7 @@ import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { realUserId } from '../auth/principal.ts';
 import { forbidden } from '../http.ts';
-import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
+import { eventOf, keyed, runKeys, runOfEvent } from '../models/event-keys.ts';
 import type { EventData } from '../tracking/state.ts';
 import { planLines, undoPlan, undoRun } from '../tracking/undo.ts';
 import { deskRun, undoAct, type Act, type DeskRun } from './acts.ts';
@@ -64,7 +64,7 @@ async function itemThings(db: Db, orgId: string, runs: readonly string[]): Promi
   const out = new Map<string, Thing[]>();
   if (!runs.length) return out;
   const rows = await db.query<Row>(
-    `select e.run, e.data, i.key, i.title, w.slug from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')}
+    `select er.run, e.data, i.key, i.title, w.slug from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er')}
        join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
       where e.type = any($3::text[]) and not exists (select 1 from undone_events u where u.event_id = e.id) order by e.position`,
     [orgId, runs, [...Object.keys(SHOWN), 'showcased']],

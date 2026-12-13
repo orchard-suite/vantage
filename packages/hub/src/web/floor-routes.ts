@@ -17,6 +17,7 @@ import { readerScopes } from './shell-data.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { linksFor } from '../text/links.ts';
 import { isRun, runWhole } from '../tracking/runs.ts';
+import { sessionOf } from '../tracking/run-parts.ts';
 import { lineage, listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { chainOf, policyRows, resolve, type Layer } from '../decisions/policy.ts';
@@ -151,6 +152,9 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = who(c);
     const id = c.req.param('id');
     const run = c.req.query('run');
+    // A piece's own address opens its session (VAN-3167).
+    const session = await sessionOf(ctx.dbRead, p.orgId, id);
+    if (session) return c.redirect(`/runs/${encodeURIComponent(session)}`, 301);
     // A job's run is the fire's own: it has its page from the moment it fires, whether or not its agent reached the hub.
     const job = await deskRun(ctx, p, id).catch((e: unknown) => {
       if (e instanceof HttpError && e.status === 404) return undefined;

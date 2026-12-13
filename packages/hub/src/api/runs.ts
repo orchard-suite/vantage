@@ -17,6 +17,8 @@ import { beat, endRun, setTurn } from '../tracking/liveness.ts';
 import { listenerBeat, listenerEnd } from '../tracking/wake.ts';
 import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
+import { JoinBody, joinSessions, piecesOf } from '../tracking/run-parts.ts';
+import { badRequest } from '../http.ts';
 
 const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
 const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
@@ -68,6 +70,15 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const p = principal(c);
     return c.json({ ended: await listenerEnd(ctx.db, { orgId: p.orgId, userId: p.userId, machine: c.req.param('machine') }) });
   });
+  reg.add({ method: 'get', path: '/past-sessions', summary: "The caller's own runs that no session reported (VAN-3167), with their events in a window, oldest first: a run the hub named for a connection (whole: one session's), and the runs that hold the calls that named no run. The machine that ran the sessions places each event against its transcripts, then joins them with the POST. A page of five thousand events; next names the position to read on from", tag: 'floor', query: ['from', 'to', 'after'], auth: 'user', responses: { '200': '{ parts: [{ id, whole }], events: [{ part, position, at, key, type }], next? }' } });
+  app.get('/past-sessions', async (c) => {
+    const [from, to] = [new Date(c.req.query('from') ?? ''), new Date(c.req.query('to') ?? '')];
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from) throw badRequest('from and to are instants, from before to: ?from=2026-01-05T00:00:00Z&to=2026-01-06T00:00:00Z');
+    const after = c.req.query('after');
+    return c.json(await piecesOf(ctx, principal(c), from, to, after && /^\d+$/.test(after) ? Number(after) : 0));
+  });
+  reg.add({ method: 'post', path: '/past-sessions', summary: "Joins the caller's past sessions from their pieces (VAN-3167): each session as its machine's transcript tells it (its id as the run, the first line its person asked, when it started and ended, where it sat), and the runs that were pieces of it, whole or as stretches of position. The hub makes a run for a session it lacks, and every read of a piece's events then finds them under the session. A person joins only their own runs; a piece's own address opens its session. Sending a join again changes nothing", tag: 'floor', body: { sessions: '[{ run, title?, started, ended, seat?: { machine, app, dir }, pieces: [{ part, first?, last? }] }], up to two hundred' }, auth: 'user', responses: { '200': '{ sessions: [{ run, made, pieces, events, refused }] }' } });
+  app.post('/past-sessions', async (c) => c.json(await joinSessions(ctx, principal(c), (await body(c, JoinBody)).sessions)));
   reg.add({ method: 'post', path: '/runs/end', summary: "Ends the run the run header names, as its session closes (VAN-3080): each claim it holds ends as exited, and the people its items name hear of work left open", tag: 'items', auth: 'user', responses: { '200': '{ released }' } });
   app.post('/runs/end', async (c) => c.json(await endRun(ctx, principal(c))));
   // A person's acts on a run from the Floor (VAN-5017): each is the hub's own write on the run's items, and the run hears it on its next beat.

@@ -17,6 +17,7 @@ import { clockOf, dayText } from '../day.ts';
 import { eventWhat } from './event-text.ts';
 import { leftOf, type Left, type LeftItem } from './left.ts';
 import { tookText } from './took.ts';
+import { sessionOf } from './run-parts.ts';
 
 export { tookText } from './took.ts';
 import { besideOf, isRun, runsIn, runWhole, whereAddress, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
@@ -140,7 +141,9 @@ export function leftText(id: string, left: Left): string {
 /** `runs/<run>` or `runs/<scope>`, with its part: a window for a scope; `events@<position>` or `left` for a run. `runs/this` is the reader's own run. */
 export async function runsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
   if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a workspace slug, ~ for every workspace you may open, estate, a run, or this for your own run');
-  const run = id === THIS_RUN ? runOf(p) : id;
+  const named = id === THIS_RUN ? runOf(p) : id;
+  // A piece's own address opens its session (VAN-3167).
+  const run = (await sessionOf(ctx.dbRead, p.orgId, named)) ?? named;
   const known = await isRun(ctx, p, run);
   if (part === 'left' && (known || id === THIS_RUN)) return leftText(id, await leftOf(ctx, p, run));
   if (known) {

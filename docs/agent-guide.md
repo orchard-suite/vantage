@@ -4305,6 +4305,10 @@ runs.
   before and after it. A long run's events go on at
   `runs/<run>#events@<position>`, and `runs/<run>#left` says what is
   left of its hand-out. `runs/this` is the reader's own run.
+  A run the hub named for a connection or an agent, from before a
+  session named its own, may have been joined to its session
+  (VAN-3167): its address then answers the session, and its events read
+  there.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
   and a person sees them on Agents (`/floor`): today as one timeline, a

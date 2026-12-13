@@ -5,7 +5,7 @@
  * do" reads its keys and then the log by position, one month's piece each.
  *
  * The keys, by what an event is:
- * - `run:<run>`: written by a run.
+ * - `run:<run>`: written by a run: its session's, where the run it was written under was a piece of one (VAN-3167).
  * - `delegation:<id>`: written under a standing delegation.
  * - `claim-run:<run>`: a claim made for a run.
  * - `holder:<user>`: a hold, claim, or release for a person.
@@ -16,9 +16,21 @@
 import type { Model } from './model.ts';
 import { keptSql, reachSql } from './model.ts';
 
+/** The first and last position a piece that is a whole run covers. */
+export const WHOLE = { first: 0, last: '9223372036854775807' } as const;
+
+/**
+ * The run an event `e` belongs to, as SQL (VAN-3167): the session its run
+ * was a piece of at that position, else the run it was written under.
+ * `run` is the run to follow, the event's own by default; a claim names
+ * the run it was made for in its data.
+ */
+export const RUN_OF = (e: string, run = `${e}.run`): string =>
+  `coalesce((select rp.run from run_parts rp where rp.org_id = ${e}.org_id and rp.part = ${run} and ${e}.position between rp.first and rp.last), ${run})`;
+
 /** The keys of an event `e`, as a SQL array; a key whose value is missing is left out. */
 export const KEYS_SQL = (e: string): string => `array_remove(array[
-  'run:' || ${e}.run,
+  'run:' || ${RUN_OF(e)},
   'delegation:' || ${e}.under_delegation,
   case when ${e}.type = 'claimed' then 'claim-run:' || (${e}.data ->> 'run') end,
   case when ${e}.type in ('held', 'claimed', 'released') then 'holder:' || (${e}.data ->> 'userId') end,
@@ -63,6 +75,9 @@ export function keyed(org: string, key: string, many = false): string {
  * turning the lookup into a scan of the log.
  */
 export const eventOf = (k: string, e: string): string => `cross join lateral (select * from item_events where position = ${k}.position and at = ${k}.at offset 0) ${e}`;
+
+/** The run an event `e` belongs to, as `<as>.run`: a join to put after the event's own. */
+export const runOfEvent = (e: string, as: string, run?: string): string => `cross join lateral (select ${RUN_OF(e, run)} as run) ${as}`;
 
 /** The keys of the runs in a SQL array of run ids, as an array to pass `keyed` with `many`. */
 export const runKeys = (ids: string): string => `array(select 'run:' || x from unnest(${ids}::text[]) x)`;

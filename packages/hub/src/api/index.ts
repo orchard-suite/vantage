@@ -65,7 +65,7 @@ import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
 import { thingRoutes } from './things.ts';
 
-export const API_VERSION = '2.13.0';
+export const API_VERSION = '2.14.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;

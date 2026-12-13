@@ -480,6 +480,27 @@ apps they connected under Settings, Tokens and connections, and can disconnect a
 To offer it in the sidebar, add `{ client: claude-desktop }` to `agents`: it
 shows the hub's address to paste, with the steps.
 
+## Past sessions
+
+Before a session named its own run on every call (VAN-3167), the hub kept
+its work as pieces: a run for each connection, and one run for all of an
+agent's calls that named none. Each machine that ran sessions joins its
+own from the transcripts it keeps, with the script the plugin ships:
+
+```sh
+bun "<plugin folder>/scripts/sessions-join.mjs" --dry   # says what it would join, and sends nothing
+bun "<plugin folder>/scripts/sessions-join.mjs"
+```
+
+It runs with bun or node. It signs in with the machine's login file
+(`~/.config/vantage/hub.json`) and reads the transcripts under
+`~/.claude/projects`; `--projects <folder>` names another folder, and
+`--days <n>` keeps it to transcripts changed in the last days. It sends
+each session's times, the first line its person asked, its folder, and
+the pieces that were its, and no other word of a session. It says what
+it could not place: events no one session's hub call covers stay where
+they are. Run again, it joins only what is left.
+
 ## Connectors
 
 A connector belongs to one workspace and runs outside the hub, as its own

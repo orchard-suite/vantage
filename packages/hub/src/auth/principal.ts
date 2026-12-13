@@ -95,13 +95,23 @@ export function describe(p: Principal): string {
   return p.token ? `user:${p.userId} token:${p.token.id}` : `user:${p.userId}`;
 }
 
+/** What the run the hub names for a connection starts with: the run of a call that named none of its own. */
+export const CONNECTION_RUN = 'mcp:';
+/** What the run of an agent's call that named no run and came over no connection starts with. */
+export const AGENT_RUN = 'agent:';
+
+/** Whether the hub named the run `r` itself, as SQL: for a connection or an agent, because the call named none. No session ever reports under such a run. */
+export const hubNamedSql = (r: string): string => `(${r}.id like '${CONNECTION_RUN}%' or ${r}.id like '${AGENT_RUN}%')`;
+/** Whether the hub named a run itself. */
+export const hubNamed = (id: string): boolean => id.startsWith(CONNECTION_RUN) || id.startsWith(AGENT_RUN);
+
 /**
  * The run a call belongs to (VAN-2009): the run the caller named; with
  * none, its agent; with no agent either, the person. A claim belongs to one
  * run, so two runs for one person never both hold an item.
  */
 export function runOf(p: Pick<Principal, 'run' | 'session' | 'agent' | 'userId'>): string {
-  return p.run ?? p.session ?? (p.agent ? `agent:${p.agent.id}` : `user:${p.userId}`);
+  return p.run ?? p.session ?? (p.agent ? `${AGENT_RUN}${p.agent.id}` : `user:${p.userId}`);
 }
 
 /** Whether an agent makes the call: its token names one, or it came through the agent door with a token an issuer signed. */

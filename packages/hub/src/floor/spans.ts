@@ -9,7 +9,7 @@ import { eventWhat } from '../tracking/event-text.ts';
 import type { EventData } from '../tracking/state.ts';
 import type { Principal } from '../auth/principal.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
-import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
+import { eventOf, keyed, runKeys, runOfEvent } from '../models/event-keys.ts';
 
 /** One claim a run held: the item, when it started, and when it ended (null while it holds it). */
 export interface RunSpan {
@@ -25,10 +25,10 @@ export async function runSpans(ctx: AppContext, p: Principal, runs: readonly str
   const seen = visibleWhere(blended(await reachOf(ctx, p)), 4);
   const rows = await ctx.dbRead.query<{ run: string; key: string; from: Date; to: Date | null }>(
     `select x.* from (
-       select e.data ->> 'run' as run, i.key, e.at as from,
+       select er.run, i.key, e.at as from,
               (select r.at from item_events r where r.item_id = e.item_id and r.type = 'released' and r.position > e.position order by r.position limit 1) as to
-         from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
-        where e.type = 'claimed' and e.data ->> 'run' = any($2::text[]) and ${seen.sql}) x
+         from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er', "e.data ->> 'run'")} join items i on i.id = e.item_id
+        where e.type = 'claimed' and er.run = any($2::text[]) and ${seen.sql}) x
       where x.to is null or x.to >= $3 order by x.from`,
     [p.orgId, runs, since, ...seen.params],
   );
@@ -52,8 +52,8 @@ export async function runMarks(ctx: AppContext, p: Principal, runs: readonly str
   if (!runs.length) return [];
   const seen = visibleWhere(blended(await reachOf(ctx, p)), 5);
   const rows = await ctx.dbRead.query<{ run: string; key: string; at: Date; data: EventData }>(
-    `select e.run, i.key, e.at, e.data from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id
-      where e.run = any($2::text[]) and e.type not in ('claimed', 'released', 'renewed', 'held', 'watched', 'unwatched') and e.at >= $3 and e.at < $4 and ${seen.sql}
+    `select er.run, i.key, e.at, e.data from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er')} join items i on i.id = e.item_id
+      where er.run = any($2::text[]) and e.type not in ('claimed', 'released', 'renewed', 'held', 'watched', 'unwatched') and e.at >= $3 and e.at < $4 and ${seen.sql}
       order by e.at limit ${MARKS}`,
     [p.orgId, runs, from, to, ...seen.params],
   );

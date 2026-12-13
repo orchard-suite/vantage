@@ -19,7 +19,7 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { RUN_GONE_SQL } from '../tracking/liveness.ts';
 import { runName } from '../tracking/runs.ts';
 import type { HandOut } from '../tracking/handout.ts';
-import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
+import { eventOf, keyed, runKeys, runOfEvent, RUN_OF } from '../models/event-keys.ts';
 import type { StateClass } from '@vantage/model';
 import type { EventData, ReleaseHow } from '../tracking/state.ts';
 
@@ -193,21 +193,21 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const seen = visibleWhere(reach, 3);
   const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
   // The events of these runs, found by their keys and read by position.
-  const ofRuns = `${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id`;
+  const ofRuns = `${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er')} join items i on i.id = e.item_id`;
   const [claims, lasts, spends, counts, ends, people, agents, installs] = await Promise.all([
     q<FloorItem & { run: string; owner_id: string | null; asked: boolean }>(
       `select i.claim_run as run, i.key, ${SLUG}, i.title, i.state, i.class, i.owner_id,
               coalesce((select (m.data ->> 'question')::boolean and m.data ->> 'to' = i.state from item_events m where m.item_id = i.id and m.type = 'moved' order by m.position desc limit 1), false) as asked
          from items i where i.org_id = $1 and i.claim_run = any($2::text[]) and i.claim_until > now() and ${seen.sql} order by i.updated_at desc`,
     ),
-    q<FloorItem & { run: string; data: EventData; at: Date }>(`select distinct on (e.run) e.run, i.key, ${SLUG}, i.title, i.state, i.class, e.data, e.at from ${ofRuns} where e.type <> 'renewed' and ${seen.sql} order by e.run, e.position desc`),
+    q<FloorItem & { run: string; data: EventData; at: Date }>(`select distinct on (er.run) er.run, i.key, ${SLUG}, i.title, i.state, i.class, e.data, e.at from ${ofRuns} where e.type <> 'renewed' and ${seen.sql} order by er.run, e.position desc`),
     q<{ run: string; amount: number; currency: string; summary: string | null }>(
-      `select e.run, coalesce(sum((e.data -> 'run' -> 'cost' ->> 'amount')::double precision), 0) as amount, coalesce(min(e.data -> 'run' -> 'cost' ->> 'currency'), '') as currency, (array_agg(e.data -> 'run' ->> 'summary' order by e.position desc))[1] as summary
-         from ${ofRuns} where e.type = 'ran' and ${seen.sql} group by e.run`,
+      `select er.run, coalesce(sum((e.data -> 'run' -> 'cost' ->> 'amount')::double precision), 0) as amount, coalesce(min(e.data -> 'run' -> 'cost' ->> 'currency'), '') as currency, (array_agg(e.data -> 'run' ->> 'summary' order by e.position desc))[1] as summary
+         from ${ofRuns} where e.type = 'ran' and ${seen.sql} group by er.run`,
     ),
-    q<{ run: string; n: number }>(`select e.run, count(distinct e.item_id)::int as n from ${ofRuns} where ${seen.sql} group by e.run`),
+    q<{ run: string; n: number }>(`select er.run, count(distinct e.item_id)::int as n from ${ofRuns} where ${seen.sql} group by er.run`),
     q<FloorItem & { run: string; how: FloorStop['how']; at: Date; by: string | null; taken: boolean; resume_agent: string | null; resume_until: Date | null }>(
-      `select x.* from (select (select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) as run,
+      `select x.* from (select (select ${RUN_OF('c', "c.data ->> 'run'")} from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) as run,
               e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.key, ${SLUG}, i.title, i.state, i.class,
               exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position) as taken, i.resume_agent, i.resume_until
          from (select distinct k.item_id from ${keyed('$1', runKeys('$2'), true)} k) t
