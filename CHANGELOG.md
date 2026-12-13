@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.37.1](https://github.com/orchard-suite/vantage/compare/v6.37.0...v6.37.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** say where each open order goal stands ([e5c011a](https://github.com/orchard-suite/vantage/commit/e5c011a46f982583c38961fa47904df281909de2))
+
 ## [6.37.0](https://github.com/orchard-suite/vantage/compare/v6.36.6...v6.37.0) (2026-12-13)
 
 ### Features
