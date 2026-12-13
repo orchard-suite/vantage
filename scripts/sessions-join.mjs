@@ -16,21 +16,29 @@ import { fileURLToPath } from 'node:url';
 import { transcriptsOf } from './spend.mjs';
 
 const ITEM = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
-/** How far past each end of a call an event may sit, since the two machines' clocks differ. */
-const SLACK_MS = 3000;
+/** How far past each end of a call an event may sit, since the two machines' clocks differ a little: measured on two hubs, 99 in 100 events sit inside the call that made them with none. */
+const SLACK_MS = 500;
 /** How long a call with no answer in the transcript is taken to have run. */
 const OPEN_MS = 60_000;
 const SESSIONS = 100;
 const PIECES = 500;
 
+const MINUTE = 60_000;
+
 const keysIn = (text) => new Set(text.match(ITEM) ?? []);
+/** Whether a shell command speaks to the hub: it names the hub's host, its saved login, or one of its tools, or runs the hub's own command. A folder named for the hub says nothing. */
+const speaks = (command, host) => command.includes(host) || command.includes('vantage/hub.json') || /\bvantage_[a-z]/.test(command) || /(^|[\s;&|(`'"])vantage\s+[a-z]/.test(command);
 const textOf = (content) => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((b) => (typeof b === 'string' ? b : (b?.text ?? (b?.content ? textOf(b.content) : '')))).join('\n') : '');
 
 /**
  * One session as its transcripts tell it, the session's own first: when it
  * started and ended, the first line its person asked, its folder, each call
- * it made to a hub with the items the call and its answer name, and whether
- * an answer came from this hub.
+ * it made to a hub (when it went out, when its answer came back, the items
+ * the call and its answer name, and whether a shell made it), and whether
+ * an answer came from this hub. A shell call that names an item is kept
+ * too, though nothing in it speaks to a hub: it may run a script that
+ * does. A line copied in from another session is that session's, and
+ * tells nothing here.
  * @param {string} run
  * @param {readonly string[]} transcripts
  * @param {string} hub
@@ -59,7 +67,9 @@ export function readSession(run, transcripts, hub) {
       }
       const at = l?.timestamp ?? stamp;
       if (typeof at !== 'string') continue;
-      if (i === 0 && (!l || !l.sessionId || l.sessionId === run)) {
+      const of = l ? l.sessionId : /"sessionId":"([^"]+)"/.exec(raw)?.[1];
+      if (of && of !== run) continue;
+      if (i === 0) {
         if (!started || at < started) started = at;
         if (!ended || at > ended) ended = at;
       }
@@ -76,11 +86,15 @@ export function readSession(run, transcripts, hub) {
         if (b?.type === 'tool_use' && typeof b.id === 'string') {
           const input = JSON.stringify(b.input ?? {});
           const name = String(b.name ?? '');
-          if (/vantage/i.test(name) || (name === 'Bash' && (input.includes(host) || /\bvantage\b/.test(input)))) calls.set(b.id, { from: t, to: t + OPEN_MS, keys: keysIn(input) });
+          const shell = name === 'Bash';
+          const hub = shell ? speaks(String(b.input?.command ?? ''), host) : /vantage/i.test(name);
+          const keys = hub || shell ? keysIn(input) : undefined;
+          if (hub || keys?.size) calls.set(b.id, { from: t, to: t + OPEN_MS, keys, shell, speaks: hub });
         } else if (b?.type === 'tool_result' && calls.has(b.tool_use_id)) {
           const call = calls.get(b.tool_use_id);
           const answer = textOf(b.content);
           call.to = t;
+          if (!call.speaks) continue;
           for (const k of keysIn(answer)) call.keys.add(k);
           if (answer.includes(origin)) spoke = true;
         }
@@ -91,24 +105,43 @@ export function readSession(run, transcripts, hub) {
 }
 
 /**
- * Which session made each event, and so which pieces are whose. A run the
- * hub named for a connection was one session's: it goes whole to the
- * session that made more of its events than any other. A run that held
- * many sessions' calls goes by stretches: each event to the one session
- * whose call covers it, and a stretch ends at an event nobody, or more
- * than one session, could have made.
+ * Which session made each event, and so which pieces are whose. An event
+ * is a session's when that session's call was in flight as the hub wrote
+ * it: the one such call that names the event's item, or, for a run of
+ * unnamed calls, the only call to the hub in flight, since a bulk call
+ * names no item. The hub says how each event reached it, and a call of
+ * the other kind is no evidence alone: a tool call made what came through
+ * MCP, a shell call what came any other way. A shell call never made an
+ * event the hub got through MCP, whatever it names. A run
+ * the hub named for a connection was one session's: it goes whole to the
+ * session whose calls name more of its events than any other's. A run
+ * that held many sessions' calls goes by stretches, and a stretch ends at
+ * an event nobody, or more than one session, could have made.
  * @param {readonly ReturnType<typeof readSession>[]} sessions
  * @param {readonly { id: string, whole: boolean }[]} parts
- * @param {readonly { part: string, position: number, at: string, key: string }[]} events
+ * @param {readonly { part: string, position: number, at: string, key: string, surface?: string }[]} events
  */
 export function place(sessions, parts, events) {
-  const byKey = new Map();
-  for (const s of sessions) for (const c of s.calls) for (const k of c.keys) (byKey.get(k) ?? byKey.set(k, []).get(k)).push({ run: s.run, from: c.from - SLACK_MS, to: c.to + SLACK_MS });
-  const whose = (e) => {
+  const flying = new Map();
+  for (const s of sessions)
+    for (const c of s.calls) {
+      const call = { run: s.run, from: c.from - SLACK_MS, to: c.to + SLACK_MS, keys: c.keys, shell: c.shell === true, speaks: c.speaks !== false };
+      for (let m = Math.floor(call.from / MINUTE); m <= Math.floor(call.to / MINUTE); m += 1) (flying.get(m) ?? flying.set(m, []).get(m)).push(call);
+    }
+  let named = 0;
+  let alone = 0;
+  const whose = (e, unnamed) => {
     const t = Date.parse(e.at);
-    const runs = new Set();
-    for (const c of byKey.get(e.key) ?? []) if (t >= c.from && t <= c.to) runs.add(c.run);
-    return runs.size === 1 ? [...runs][0] : undefined;
+    const tool = e.surface === 'mcp';
+    const by = new Set();
+    const any = new Set();
+    for (const c of flying.get(Math.floor(t / MINUTE)) ?? []) {
+      if (t < c.from || t > c.to || (c.shell && tool)) continue;
+      if (c.speaks && (e.surface === undefined || c.shell !== tool)) any.add(c.run);
+      if (c.keys.has(e.key)) by.add(c.run);
+    }
+    if (by.size === 1) return { run: [...by][0], named: true };
+    return unnamed && !by.size && any.size === 1 ? { run: [...any][0], named: false } : undefined;
   };
   const pieces = new Map();
   const give = (run, piece) => (pieces.get(run) ?? pieces.set(run, []).get(run)).push(piece);
@@ -117,15 +150,16 @@ export function place(sessions, parts, events) {
   for (const part of parts) {
     const mine = events.filter((e) => e.part === part.id).sort((a, b) => a.position - b.position);
     if (!mine.length) continue;
-    const owners = mine.map(whose);
+    const owners = mine.map((e) => whose(e, !part.whole));
     if (part.whole) {
       const tally = new Map();
-      for (const o of owners) if (o) tally.set(o, (tally.get(o) ?? 0) + 1);
+      for (const o of owners) if (o) tally.set(o.run, (tally.get(o.run) ?? 0) + 1);
       const ranked = [...tally].sort((a, b) => b[1] - a[1]);
       const top = ranked[0] && ranked[0][1] > (ranked[1]?.[1] ?? 0) ? ranked[0][0] : undefined;
       if (top) {
         give(top, { part: part.id });
         placed += mine.length;
+        named += mine.length;
       } else left.push({ part: part.id, events: mine.length, from: mine[0].at, to: mine[mine.length - 1].at });
       continue;
     }
@@ -142,14 +176,16 @@ export function place(sessions, parts, events) {
         lost += 1;
         return;
       }
-      if (open && open.run !== o) close();
-      open = open ? { ...open, last: e.position } : { run: o, first: e.position, last: e.position };
+      if (open && open.run !== o.run) close();
+      open = open ? { ...open, last: e.position } : { run: o.run, first: e.position, last: e.position };
       placed += 1;
+      if (o.named) named += 1;
+      else alone += 1;
     });
     close();
     if (lost) left.push({ part: part.id, events: lost, from: mine[0].at, to: mine[mine.length - 1].at });
   }
-  return { pieces, placed, left };
+  return { pieces, placed, named, alone, left };
 }
 
 /** The sessions this machine keeps transcripts of, changed in the last `days` when given: each session's file, by its id. */
@@ -208,8 +244,11 @@ export async function joinPast(o) {
     after = page.next;
   }
   const placed = place(ours, parts, events);
-  log(`${events.length} events wait in ${parts.length} runs the hub named; ${placed.placed} are placed.`);
-  for (const l of placed.left) log(`  not placed: ${l.events} events of ${l.part}, ${l.from} to ${l.to}: no one session's hub call covers them.`);
+  const wholes = new Set(parts.filter((p) => p.whole).map((p) => p.id));
+  log(`${events.length} events wait in ${parts.length} runs the hub named; ${placed.placed} are placed: ${placed.named} by a call that names their item, ${placed.alone} by the only call in flight.`);
+  const [whole, lumps] = [placed.left.filter((l) => wholes.has(l.part)), placed.left.filter((l) => !wholes.has(l.part))];
+  if (whole.length) log(`  not placed: ${whole.reduce((n, l) => n + l.events, 0)} events of ${whole.length} connections: no one session's calls name more of their items than another's.`);
+  for (const l of lumps) log(`  not placed: ${l.events} events of ${l.part}, ${l.from} to ${l.to}: no one session's hub call was in flight.`);
   const seat = (s) => ({ machine: o.machine ?? hostname(), app: 'Claude Code', ...(s.dir ? { dir: s.dir.slice(0, 1000) } : {}) });
   // A session with more pieces than one call takes is sent again with the rest: a join sent twice changes nothing.
   const sends = ours.flatMap((s) => {

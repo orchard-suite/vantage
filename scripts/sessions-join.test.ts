@@ -30,6 +30,14 @@ describe('what a transcript tells', () => {
     answered(at(31), 't3', 'SW-99 is only a file name here'),
     used(at(40), 't4', 'Bash', { command: 'curl -s https://hub.example.com/api/v1/items/SW-14/notes -d @note.json' }),
     used(at(50), 't5', 'Read', { file_path: '/work/shop/notes.md' }),
+    // A folder named for the hub is no call to it, yet a shell call that names an item is kept: it may run a script that calls. The hub's own command is a call.
+    used(at(52), 't6', 'Bash', { command: 'cd /work/vantage && python3 close.py SW-98' }),
+    answered(at(53), 't6', `closed SW-96 ${HUB}/w/shop/work/SW-96`),
+    used(at(53), 't8', 'Bash', { command: 'cd /work/vantage && make check' }),
+    used(at(54), 't7', 'Bash', { command: 'cd /work/shop && vantage item SW-16 --note done' }),
+    answered(at(55), 't7', 'noted'),
+    // A call copied in from the session this one was resumed from is that session's.
+    JSON.stringify({ type: 'assistant', timestamp: at(-300), sessionId: 'sess-0', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't0', name: TOOL, input: { edits: [{ address: 'SW-97' }] } }] } }),
     'not json',
     JSON.stringify({ type: 'assistant', timestamp: at(90), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }),
   ].join('\n');
@@ -38,12 +46,14 @@ describe('what a transcript tells', () => {
   test('its times, its first prompt, its folder, and each hub call with the items it and its answer name', () => {
     const s = readSession('sess-1', [main, helper], HUB);
     expect([s.run, s.title, s.started, s.ended, s.dir, s.spoke]).toEqual(['sess-1', 'Why is the checkout test flaky?', at(0), at(90), '/work/shop', true]);
-    // A write's new item is named only by its answer; a shell call counts when it names the hub; a call with no answer is taken to run a minute.
-    expect(s.calls.map((c) => [(c.from - Date.parse(at(0))) / 1000, (c.to - Date.parse(at(0))) / 1000, [...c.keys].sort()])).toEqual([
-      [10, 11, ['SW-12']],
-      [20, 22, ['SW-13']],
-      [40, 100, ['SW-14']],
-      [60, 61, ['SW-15']],
+    // A write's new item is named only by its answer; a shell call counts when it speaks to the hub; a call with no answer is taken to run a minute.
+    expect(s.calls.map((c) => [(c.from - Date.parse(at(0))) / 1000, (c.to - Date.parse(at(0))) / 1000, [...c.keys].sort(), c.shell, c.speaks])).toEqual([
+      [10, 11, ['SW-12'], false, true],
+      [20, 22, ['SW-13'], false, true],
+      [40, 100, ['SW-14'], true, true],
+      [52, 53, ['SW-98'], true, false],
+      [54, 55, ['SW-16'], true, true],
+      [60, 61, ['SW-15'], false, true],
     ]);
   });
 
@@ -64,7 +74,7 @@ describe('which session made each event', () => {
     const out = place(sessions, parts, [
       // Two of three events are sess-a's calls: the third, which no call names, goes with them.
       event('mcp:c1', 1, 11, 'SW-1'),
-      event('mcp:c1', 2, 14.5, 'SW-1'),
+      event('mcp:c1', 2, 12.3, 'SW-1'),
       event('mcp:c1', 3, 50, 'SW-9'),
       event('mcp:c1', 4, 20.5, 'SW-2'),
       event('mcp:c2', 5, 100.5, 'SW-1'),
@@ -94,7 +104,32 @@ describe('which session made each event', () => {
       ['sess-a', [{ part: 'agent:agt_1', first: 1, last: 2 }, { part: 'agent:agt_1', first: 4, last: 4 }, { part: 'agent:agt_1', first: 6, last: 6 }]],
       ['sess-b', [{ part: 'agent:agt_1', first: 3, last: 3 }]],
     ]);
-    expect([out.placed, out.left.map((l) => l.events)]).toEqual([5, [2]]);
+    expect([out.placed, out.named, out.alone, out.left.map((l) => l.events)]).toEqual([5, 5, 0, [2]]);
+  });
+
+  test('a bulk call names no item: its events go to the only session with a call of their kind in flight (a shell call for what came by the API, a tool call for what came through MCP), and never for a connection', () => {
+    const shell = (run: string, from: number, to: number, key: string, speaks: boolean) => ({ run, spoke: true, started: at(0), ended: at(900), calls: [{ from: Date.parse(at(from)), to: Date.parse(at(to)), keys: new Set(key ? [key] : []), shell: true, speaks }] });
+    // sess-e ran a script of its own that names an item and nothing of the hub: it makes that item's event, and no other.
+    const sessions = [shell('sess-a', 10, 40, '', true), session('sess-b', [[100, 101, 'SW-2']]), session('sess-c', [[200, 201, 'SW-3']]), session('sess-d', [[200, 201, 'SW-4']]), shell('sess-e', 300, 301, 'SW-5', false)];
+    const out = place(sessions, [{ id: 'agent:agt_1', whole: false }, { id: 'mcp:c9', whole: true }], [
+      { ...event('agent:agt_1', 1, 15, 'SW-7'), surface: 'api' },
+      { ...event('agent:agt_1', 2, 16, 'SW-8'), surface: 'api' },
+      { ...event('agent:agt_1', 3, 17, 'SW-9'), surface: 'mcp' },
+      { ...event('agent:agt_1', 4, 100.5, 'SW-9'), surface: 'mcp' },
+      // Two sessions had a call in flight and neither names the item.
+      { ...event('agent:agt_1', 5, 200.5, 'SW-9'), surface: 'mcp' },
+      { ...event('agent:agt_1', 6, 300.5, 'SW-5'), surface: 'api' },
+      { ...event('agent:agt_1', 7, 300.6, 'SW-9'), surface: 'api' },
+      // Only a tool call was in flight, and the hub got this one by the API: some script nobody saw made it.
+      { ...event('agent:agt_1', 8, 100.6, 'SW-9'), surface: 'api' },
+      { ...event('mcp:c9', 9, 100.5, 'SW-9'), surface: 'mcp' },
+    ]);
+    expect([...out.pieces]).toEqual([
+      ['sess-a', [{ part: 'agent:agt_1', first: 1, last: 2 }]],
+      ['sess-b', [{ part: 'agent:agt_1', first: 4, last: 4 }]],
+      ['sess-e', [{ part: 'agent:agt_1', first: 6, last: 6 }]],
+    ]);
+    expect([out.placed, out.named, out.alone, out.left.map((l) => [l.part, l.events])]).toEqual([4, 1, 3, [['agent:agt_1', 4], ['mcp:c9', 1]]]);
   });
 });
 

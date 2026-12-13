@@ -497,9 +497,14 @@ It runs with bun or node. It signs in with the machine's login file
 `~/.claude/projects`; `--projects <folder>` names another folder, and
 `--days <n>` keeps it to transcripts changed in the last days. It sends
 each session's times, the first line its person asked, its folder, and
-the pieces that were its, and no other word of a session. It says what
-it could not place: events no one session's hub call covers stay where
-they are. Run again, it joins only what is left.
+the pieces that were its, and no other word of a session.
+
+Run it on the machine the sessions ran on, signed in as that machine's
+agent (`vantage login`). An agent's unnamed calls are its machine's to
+place: the hub offers them to no other machine and to no token that
+names no agent. It says what it could not place, and those events stay
+where they are: a script nobody ran in a session, a bulk act, a call two
+sessions could each have made. Run again, it joins only what is left.
 
 ## Connectors
 

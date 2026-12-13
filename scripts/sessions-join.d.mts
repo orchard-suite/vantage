@@ -1,8 +1,10 @@
-/** One call a session made to a hub: when it ran, in milliseconds, and the items it and its answer name. */
+/** One call a session made: when it was in flight, in milliseconds, the items it and its answer name, whether a shell made it, and whether it speaks to a hub (a shell call that only names an item may not). */
 export interface HubCall {
   from: number;
   to: number;
   readonly keys: Set<string>;
+  readonly shell?: boolean;
+  readonly speaks?: boolean;
 }
 
 /** One session as its transcripts tell it. */
@@ -23,7 +25,7 @@ export interface Piece {
   readonly last?: number;
 }
 
-/** Events of a run that no one session's hub call covers. */
+/** Events of a run that no one session's hub call explains. */
 export interface Left {
   readonly part: string;
   readonly events: number;
@@ -34,6 +36,9 @@ export interface Left {
 export interface Placed {
   readonly pieces: Map<string, Piece[]>;
   readonly placed: number;
+  /** Placed by a call that names the event's item, and by the only call in flight. */
+  readonly named: number;
+  readonly alone: number;
   readonly left: Left[];
 }
 
@@ -59,5 +64,5 @@ export interface JoinTotal {
 }
 
 export function readSession(run: string, transcripts: readonly string[], hub: string): ReadSession;
-export function place(sessions: readonly ReadSession[], parts: readonly { id: string; whole: boolean }[], events: readonly { part: string; position: number; at: string; key: string }[]): Placed;
+export function place(sessions: readonly ReadSession[], parts: readonly { id: string; whole: boolean }[], events: readonly { part: string; position: number; at: string; key: string; surface?: string }[]): Placed;
 export function joinPast(o: JoinOptions): Promise<JoinTotal>;

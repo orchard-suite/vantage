@@ -6,7 +6,10 @@
  * stretches of position. The machine that ran the sessions holds their
  * transcripts, so it says which piece was whose; the hub keeps that in
  * `run_parts`, and an event's run is its session's from then on
- * (`RUN_OF`). A person joins only their own runs.
+ * (`RUN_OF`). A person joins only their own runs, and a machine places
+ * only the unnamed calls of an agent that signed in from it: another
+ * program's agent, or another machine's, made calls its transcripts
+ * never saw.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -52,6 +55,8 @@ export interface PieceEvent {
   readonly at: string;
   readonly key: string;
   readonly type: string;
+  /** How the call reached the hub: one made through MCP was no shell call. */
+  readonly surface: string;
 }
 
 export interface Pieces {
@@ -64,6 +69,13 @@ export interface Pieces {
 
 /** A run that can be a piece: the hub named it, so no session reported under it, and no routine or delegation started it. */
 const PIECE = `${hubNamedSql('r')} and r.background is null`;
+/**
+ * A piece the caller's machine can place: a connection's run, or the
+ * unnamed calls of an agent that signed in from the machine the caller's
+ * own agent did. `me` is the parameter that holds the caller's agent.
+ */
+const placeable = (me: string): string =>
+  `(r.id like '${CONNECTION_RUN}%' or exists (select 1 from agents a join agents mine on mine.org_id = a.org_id and mine.host = a.host where a.org_id = r.org_id and a.id = r.agent_id and mine.id = ${me}))`;
 
 /** The session a run was joined to whole, or none: a piece's own address opens its session. */
 export async function sessionOf(db: Db, orgId: string, id: string): Promise<string | undefined> {
@@ -71,17 +83,20 @@ export async function sessionOf(db: Db, orgId: string, id: string): Promise<stri
 }
 
 /**
- * The caller's own runs that the hub named and that acted in
- * [`from`, `to`), with their events there, oldest first: what a machine
- * places against its transcripts.
+ * The caller's own runs that the hub named, that its machine can place,
+ * and that acted in [`from`, `to`), with their events there, oldest
+ * first: what a machine places against its transcripts.
  */
 export async function piecesOf(ctx: AppContext, p: Principal, from: Date, to: Date, after = 0): Promise<Pieces> {
-  const parts = await ctx.dbRead.query<{ id: string }>(`select r.id from runs r where r.org_id = $1 and r.user_id = $2 and ${PIECE} and r.last_at >= $3 and r.started_at < $4 order by r.started_at limit 2000`, [p.orgId, p.userId, from, to]);
+  const parts = await ctx.dbRead.query<{ id: string }>(
+    `select r.id from runs r where r.org_id = $1 and r.user_id = $2 and ${PIECE} and ${placeable('$5')} and r.last_at >= $3 and r.started_at < $4 order by r.started_at limit 2000`,
+    [p.orgId, p.userId, from, to, p.agent?.id ?? null],
+  );
   if (!parts.length) return { parts: [], events: [] };
   const ids = parts.map((r) => r.id);
-  const rows = await ctx.dbRead.query<{ part: string; position: string; at: Date; key: string; type: string }>(
+  const rows = await ctx.dbRead.query<{ part: string; position: string; at: Date; key: string; type: string; surface: string }>(
     // Every event of each run, so a stretch a machine names never covers one it did not see.
-    `select e.run as part, e.position, e.at, i.key, e.type from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join item_rows i on i.id = e.item_id
+    `select e.run as part, e.position, e.at, i.key, e.type, e.surface from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join item_rows i on i.id = e.item_id
       where e.run = any($2::text[]) and k.at >= $3 and k.at < $4 and e.position > $5
       order by e.position limit ${PIECE_EVENTS + 1}`,
     [p.orgId, ids, from, to, after],
@@ -90,7 +105,7 @@ export async function piecesOf(ctx: AppContext, p: Principal, from: Date, to: Da
   const last = page[page.length - 1];
   return {
     parts: parts.map((r) => ({ id: r.id, whole: r.id.startsWith(CONNECTION_RUN) })),
-    events: page.map((e) => ({ part: e.part, position: Number(e.position), at: e.at.toISOString(), key: e.key, type: e.type })),
+    events: page.map((e) => ({ part: e.part, position: Number(e.position), at: e.at.toISOString(), key: e.key, type: e.type, surface: e.surface })),
     ...(rows.length > PIECE_EVENTS && last ? { next: Number(last.position) } : {}),
   };
 }
@@ -99,11 +114,12 @@ interface RunFacts {
   readonly user_id: string | null;
   readonly agent_id: string | null;
   readonly piece: boolean;
+  readonly placeable: boolean;
   readonly handout: unknown;
 }
 
-const factsOf = (tx: Db, orgId: string, id: string): Promise<RunFacts | undefined> =>
-  maybe<RunFacts>(tx, `select r.user_id, r.agent_id, (${PIECE}) as piece, r.handout from runs r where r.org_id = $1 and r.id = $2 for update`, [orgId, id]);
+const factsOf = (tx: Db, p: Principal, id: string): Promise<RunFacts | undefined> =>
+  maybe<RunFacts>(tx, `select r.user_id, r.agent_id, (${PIECE}) as piece, ${placeable('$3')} as placeable, r.handout from runs r where r.org_id = $1 and r.id = $2 for update`, [p.orgId, id, p.agent?.id ?? null]);
 
 /** Joins one piece to its session inside the join's transaction; answers the events it brought, or why it was left. */
 async function joinPiece(tx: Db, p: Principal, s: PastSession, piece: z.output<typeof Piece>): Promise<{ events: number; agent: string | null; handout: unknown } | string> {
@@ -117,9 +133,10 @@ async function joinPiece(tx: Db, p: Principal, s: PastSession, piece: z.output<t
   if (over.some((o) => o.by_user !== p.userId)) return `${piece.part} is no run of yours`;
   if (over.some((o) => o.run !== s.run)) return `${piece.part} is already joined to ${over.find((o) => o.run !== s.run)!.run} there`;
   if (over.length) return { events: 0, agent: null, handout: null };
-  const part = await factsOf(tx, p.orgId, piece.part);
+  const part = await factsOf(tx, p, piece.part);
   if (!part || part.user_id !== p.userId) return `${piece.part} is no run of yours`;
   if (!part.piece) return `${piece.part} is a session or a job of its own, never a piece of another`;
+  if (!part.placeable) return `${piece.part} holds the calls of an agent that never signed in from this machine, so this machine's sessions made none of them`;
   await tx.query('insert into run_parts (org_id, part, run, first, last, by_user) values ($1, $2, $3, $4, $5, $6)', [p.orgId, piece.part, s.run, first, last, p.userId]);
   // The kept keys move with the piece; the events no worker filed yet are found under the session by the same rule.
   await tx.query(`update event_keys set key = 'run:' || $3 where org_id = $1 and key = 'run:' || $2 and position between $4 and $5`, [p.orgId, piece.part, s.run, first, last]);
@@ -143,7 +160,7 @@ async function joinSession(ctx: AppContext, p: Principal, s: PastSession): Promi
     const refused: string[] = [];
     const none: Joined = { run: s.run, made: false, pieces: 0, events: 0, refused };
     if (hubNamed(s.run)) return { ...none, refused: [`${s.run} is a run the hub named, so it is no session`] };
-    const had = await factsOf(tx, p.orgId, s.run);
+    const had = await factsOf(tx, p, s.run);
     if (had && had.user_id !== p.userId) return { ...none, refused: [`${s.run} is no run of yours`] };
     if (await sessionOf(tx, p.orgId, s.run)) return { ...none, refused: [`${s.run} is a piece of another session`] };
     if (await maybe(tx, 'select 1 as x from run_parts where org_id = $1 and part = $2 limit 1', [p.orgId, s.run])) return { ...none, refused: [`${s.run} is joined to sessions by stretches, so it is no session`] };

@@ -48,7 +48,7 @@ describe('past sessions', () => {
     await follow(t.ctx.db, eventKeys);
     const open = await piecesOf(t.ctx, me.principal, FROM, TO);
     expect(open.parts).toEqual([{ id: 'mcp:c1', whole: true }]);
-    expect(open.events.map((e) => [e.part, e.key, e.type])).toEqual([['mcp:c1', 'AUTH-1', 'noted'], ['mcp:c1', 'AUTH-2', 'noted']]);
+    expect(open.events.map((e) => [e.part, e.key, e.type, e.surface])).toEqual([['mcp:c1', 'AUTH-1', 'noted', 'mcp'], ['mcp:c1', 'AUTH-2', 'noted', 'mcp']]);
 
     const joined = await joinSessions(t.ctx, as, [past('sess-9', [{ part: 'mcp:c1' }])]);
     expect(joined.sessions).toEqual([{ run: 'sess-9', made: true, pieces: 1, events: 2, refused: [] }]);
@@ -77,7 +77,7 @@ describe('past sessions', () => {
   test('a run that held the calls of many sessions joins by stretches, and what nobody placed stays its own', async () => {
     const { t, me, as, rows, lump } = await seeded();
     for (const [i, text] of ['First of one session.', 'One of another session.', 'Second of the first.', 'Nobody knows whose.'].entries()) await note(t.ctx, as, 'AUTH-1', text, `n${i}`);
-    const open = await piecesOf(t.ctx, me.principal, FROM, TO);
+    const open = await piecesOf(t.ctx, as, FROM, TO);
     expect(open.parts).toEqual([{ id: lump, whole: false }]);
     const [a, b, c, d] = open.events.map((e) => e.position) as [number, number, number, number];
     const joined = await joinSessions(t.ctx, as, [past('sess-a', [{ part: lump, first: a, last: a }, { part: lump, first: c, last: c }]), past('sess-b', [{ part: lump, first: b, last: b }], 'Check the cache numbers')]);
@@ -85,7 +85,7 @@ describe('past sessions', () => {
     expect(await rows()).toEqual([{ id: lump, events: 1 }, { id: 'sess-a', events: 2 }, { id: 'sess-b', events: 1 }]);
     expect((await runWhole(t.ctx, me.principal, 'sess-a')).events.map((e) => e.position)).toEqual([a, c]);
     expect((await runWhole(t.ctx, me.principal, lump)).events.map((e) => e.position)).toEqual([d]);
-    expect((await piecesOf(t.ctx, me.principal, FROM, TO)).events.map((e) => e.position)).toEqual([d]);
+    expect((await piecesOf(t.ctx, as, FROM, TO)).events.map((e) => e.position)).toEqual([d]);
     // A stretch one session holds is never another's, and the run that still holds events is no piece whole of a third.
     const again = await joinSessions(t.ctx, as, [past('sess-c', [{ part: lump, first: a, last: d }])]);
     expect(again.sessions[0]!.refused).toEqual([`${lump} is already joined to sess-a there`]);
@@ -104,9 +104,20 @@ describe('past sessions', () => {
     expect(await floorRuns(t.ctx, other.principal, { sessions: true })).toEqual([]);
   });
 
-  test('a person joins only their own runs, and a session or a job is never a piece', async () => {
-    const { t, me, other, as, run } = await seeded();
+  test('a person joins only their own runs, a machine only its own agent\'s unnamed calls, and a session or a job is never a piece', async () => {
+    const { t, me, other, as, run, lump } = await seeded();
     await note(t.ctx, run('mcp:c1'), 'AUTH-1', 'Mine.', 'n1');
+    // The calls that named no run are their machine's to place: a token that names no agent, and my agent on another machine, are offered none and join none.
+    await note(t.ctx, as, 'AUTH-1', 'Named no run.', 'n0');
+    const elsewhere = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'claude-code', host: 'laptop-2' });
+    const far: Principal = { ...me.principal, agent: { id: elsewhere.id, label: 'shop on laptop-2' }, surface: 'mcp' };
+    const here = await piecesOf(t.ctx, as, FROM, TO);
+    expect(here.parts.map((x) => x.id).sort()).toEqual([lump, 'mcp:c1']);
+    for (const who of [me.principal, far]) expect((await piecesOf(t.ctx, who, FROM, TO)).parts.map((x) => x.id)).toEqual(['mcp:c1']);
+    const unnamed = here.events.find((e) => e.part === lump)!.position;
+    expect((await joinSessions(t.ctx, far, [past('sess-f', [{ part: lump, first: unnamed, last: unnamed }])])).sessions[0]!.refused).toEqual([
+      `${lump} holds the calls of an agent that never signed in from this machine, so this machine's sessions made none of them`,
+    ]);
     await beat(t.ctx, run('sess-live'), undefined);
     await note(t.ctx, { ...run('job-ins_1-01'), background: { kind: 'routine', ref: 'ins_1' } }, 'AUTH-1', 'Nothing shipped.', 'n2');
     const agent = await createAgent(t.ctx.db, { orgId: other.principal.orgId, userId: other.principal.userId, name: 'theirs', client: 'claude-code', host: 'laptop-2' });

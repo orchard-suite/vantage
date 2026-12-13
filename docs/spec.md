@@ -4015,15 +4015,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   address opens its session. The machine that ran the sessions says
   which piece was whose, from its transcripts:
   `scripts/sessions-join.mjs`, which ships with the plugin, reads what
-  waits (`GET /api/v1/past-sessions`), matches each event to the hub
-  call a transcript shows at that moment on that item, and joins (`POST
-  /api/v1/past-sessions`). A connection goes whole to the session that
-  made more of its events than any other; an agent's run goes by
-  stretches, each ending at an event no one session could have made. It
-  adds a session the hub never heard of, by its first prompt, and says
-  what it could not place. Only times, item keys, that first line, and
-  the folder leave the machine. A person joins only their own runs, and
-  a join sent again changes nothing.
+  waits (`GET /api/v1/past-sessions`), places each event, and joins
+  (`POST /api/v1/past-sessions`). An event is a session's when that
+  session's call was in flight as the hub wrote it: the one such call
+  that names the event's item, or, in an agent's run, the only call to
+  the hub in flight, since a bulk call names no item. The hub says how
+  each event reached it, and only a call of that kind is evidence alone:
+  a tool call for what came through MCP, a shell call that speaks to
+  the hub for the rest. A connection goes whole to the session whose
+  calls name more of its events than any other's; an agent's run goes by
+  stretches, each ending at an event no one session could have made. An
+  agent's run is its machine's to place: the hub offers it only to an
+  agent that signed in from the same machine, and refuses a stretch of
+  it from any other, since a program's agent or another machine's made
+  calls these transcripts never saw. The script adds a session the hub
+  never heard of, by its first prompt, and says what it could not place:
+  a script nobody ran in a session, a bulk act, a call two sessions
+  could each have made. Those events stay where they are. Only times,
+  item keys, that first line, and the folder leave the machine. A person
+  joins only their own runs, and a join sent again changes nothing.
   An item is under way only while someone is on it (VAN-3136): a person
   holds it, a run's claim is live, or its met lines wait on a release.
   Whoever starts or reopens an item holds it, or its run claims it. The
