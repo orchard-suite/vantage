@@ -21,23 +21,34 @@ describe('GET /api/v1/day', () => {
     const own = (await t.json('/api/v1/day?sources=own', { headers: ada.headers })).body as unknown as DayModel;
     expect([own.own, own.today, own.label, own.next, own.gaps]).toEqual([true, true, 'today', undefined, []]);
     expect(own.fold.counts.closed).toBe(1);
-    // Before the tools answer, the day sees every kind, so the page does not grow when they do.
-    expect(own.sees).toEqual(['closed', 'mail-in', 'mail-out', 'meeting', 'call']);
+    // A source never read for the person draws no lane, so the page never takes one away.
+    expect(own.sees).toEqual(['closed']);
     const all = (await t.json('/api/v1/day', { headers: ada.headers })).body as unknown as DayModel;
     expect(all.own).toBe(false);
     expect(all.gaps).toEqual([{ source: 'microsoft', gap: 'off' }]);
     expect(all.sees).toEqual(['closed']);
     const before = (await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel;
-    expect([before.day, before.label, before.next, before.fold.chapters]).toEqual([own.prev, 'yesterday', dayOf(), []]);
+    expect([before.day, before.label, before.next, before.fold.chapters, before.gaps, before.sees]).toEqual([own.prev, 'yesterday', dayOf(), [], [], ['closed']]);
+    // Once a whole read found Microsoft 365 reaches the person, the first read of any day draws its lanes.
+    await t.ctx.db.query("update users set day_reached = '{microsoft}' where id = $1", [ada.principal.userId]);
+    const reached = (await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel;
+    expect(reached.sees).toEqual(['closed', 'mail-in', 'mail-out', 'meeting', 'call']);
+    // A whole read that says it does not reach any more takes that back.
+    await t.json(`/api/v1/day?day=${own.prev}`, { headers: ada.headers });
+    expect(((await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel).sees).toEqual(['closed']);
     expect((await t.json('/api/v1/day?day=soon', { headers: ada.headers })).status).toBe(400);
     expect((await t.json('/api/v1/day/transcript', { headers: ada.headers })).status).toBe(400);
     await t.ctx.db.close();
   });
 
-  test('sees the kinds of each source connected, and a source whose read only failed', () => {
+  test('sees a live source when it answered, and when it was not asked or only failed, once it reached before', () => {
     const talkAndMail = ['mail-in', 'mail-out', 'meeting', 'call'] as const;
-    expect(seenBy([])).toEqual(['closed', ...talkAndMail]);
-    expect(seenBy([{ source: 'microsoft', gap: 'failed' }])).toEqual(['closed', ...talkAndMail]);
-    for (const gap of ['off', 'unreached', 'sign-in'] as const) expect(seenBy([{ source: 'microsoft', gap }])).toEqual(['closed']);
+    const all = ['items', 'microsoft'];
+    expect(seenBy([], all, [])).toEqual(['closed', ...talkAndMail]);
+    expect(seenBy([], ['items'], [])).toEqual(['closed']);
+    expect(seenBy([], ['items'], ['microsoft'])).toEqual(['closed', ...talkAndMail]);
+    expect(seenBy([{ source: 'microsoft', gap: 'failed' }], all, [])).toEqual(['closed']);
+    expect(seenBy([{ source: 'microsoft', gap: 'failed' }], all, ['microsoft'])).toEqual(['closed', ...talkAndMail]);
+    for (const gap of ['off', 'unreached', 'sign-in'] as const) expect(seenBy([{ source: 'microsoft', gap }], all, ['microsoft'])).toEqual(['closed']);
   });
 });

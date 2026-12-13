@@ -32,8 +32,11 @@ const GAP_SAYS: Readonly<Record<DayGap['gap'], string>> = {
   failed: 'Your mail, meetings, and calls could not be read just now. Today tries again each minute.',
 };
 
-function Gaps({ gaps, own }: { readonly gaps: readonly DayGap[]; readonly own: boolean }) {
-  if (own) return <p className="td-note">Reading your mail, meetings, and calls…</p>;
+/** The kinds a live source fills: while the tools are read, the page says so only when the day draws one of them. */
+const LIVE: readonly Activity['kind'][] = ['mail-in', 'mail-out', 'meeting', 'call'];
+
+function Gaps({ gaps, own, sees }: { readonly gaps: readonly DayGap[]; readonly own: boolean; readonly sees: DayModel['sees'] }) {
+  if (own) return sees.some((k) => LIVE.includes(k)) ? <p className="td-note">Reading your mail, meetings, and calls…</p> : null;
   return (
     <>
       {gaps.map((g) => (
@@ -103,7 +106,7 @@ export function YourDay() {
           {just ? <JustEnded a={just} m={m} read={setReading} /> : null}
           <Ribbon m={m} now={now} read={setReading} />
           {m.fold.chapters.length ? null : <p className="td-note">{m.today ? 'Nothing yet today.' : 'Nothing that day.'}</p>}
-          <Gaps gaps={m.gaps} own={!all.data && !all.isError} />
+          <Gaps gaps={m.gaps} own={!all.data && !all.isError} sees={m.sees} />
           <FullDay m={m} now={now} open={full} close={() => setFull(false)} read={setReading} step={setDay} />
         </>
       ) : own.isError ? (

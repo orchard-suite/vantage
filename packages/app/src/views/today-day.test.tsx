@@ -40,7 +40,7 @@ beforeEach(() => {
     const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
     if (url.includes('/api/v1/day/transcript/download')) return Promise.resolve(new Response('Beacon roadmap walk\n', { status: 200, headers: { 'content-type': 'text/plain', 'content-disposition': `attachment; filename="Beacon roadmap walk transcript.txt"; filename*=UTF-8''Beacon%20roadmap%20walk%20transcript.txt` } }));
     if (url.includes('/api/v1/day/transcript')) return Promise.resolve(json({ lines: [{ at: '00:00:01', who: 'Sam Sample', text: 'Let us start with Beacon.' }], cut: false }));
-    if (url.includes('sources=own')) return Promise.resolve(json(model(OWN, true)));
+    if (url.includes('sources=own')) return Promise.resolve(json(model(OWN, true, [], unhooked ? ['closed'] : ALL)));
     // The whole day waits on the person's tools until the test lets it answer.
     return new Promise<Response>((answer) => (whole = () => answer(json(unhooked ? model(OWN, false, [{ source: 'microsoft', gap: 'off' }], ['closed']) : model([...OWN, ...DAY], false)))));
   }) as typeof fetch;
@@ -90,8 +90,9 @@ describe('Your day', () => {
     unhooked = true;
     const c = draw();
     await settle();
-    // While the tools are still read, every lane stands, so a hub that has them does not grow when they answer.
-    expect([...c.querySelectorAll('.dd-name b')].map((b) => b.textContent)).toEqual(['Talk', 'Mail', 'Work']);
+    // A source the hub has never seen reach the person draws no lane and no note while the tools are read, so nothing shows and then goes.
+    expect([...c.querySelectorAll('.dd-name b')].map((b) => b.textContent)).toEqual(['Work']);
+    expect(c.querySelector('.td-note')).toBeNull();
     await act(async () => whole?.());
     await settle();
     expect([...c.querySelectorAll('.dd-name b')].map((b) => b.textContent)).toEqual(['Work']);

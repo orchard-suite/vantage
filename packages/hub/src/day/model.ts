@@ -2,10 +2,13 @@
  * What Today's "Your day" section draws (VAN-5052): the folded day, the
  * gaps it cannot see, and the days on either side. The page asks twice:
  * the hub's own rows first (`own`), which answer at once, then the whole
- * day, which waits on the person's tools. Times stay instants; the page
- * says them in the estate's zone, which the model names.
+ * day, which waits on the person's tools. A lane of a live source shows
+ * only once a whole read found the source reaches the person, which the
+ * hub keeps for each person, so the page never takes a lane away. Times stay
+ * instants; the page says them in the estate's zone, which the model names.
  */
 import type { AppContext } from '../context.ts';
+import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf, dayText, timeZone } from '../day.ts';
 import type { ActivityKind } from './activity.ts';
@@ -33,17 +36,40 @@ export interface DayModel {
 }
 
 /**
- * The kinds of every source connected for the person. One that is off,
- * reaches no product, or waits on a sign-in sees nothing. One whose read
- * only failed still sees, as it reads again; so does a live source the
- * first read (`own`) has not asked yet, so the page does not grow when
- * it answers.
+ * The kinds of every source that reaches the person. The hub's own always
+ * does. A live source does when its read answered; when it was not asked,
+ * or its read only failed, when it reached at the last whole read
+ * (`reached`). One that is off, reaches no product, or waits on a sign-in
+ * does not, and neither does one never read: a lane shows only once its
+ * source is known to reach, so the page never takes one away.
  */
-export const seenBy = (gaps: readonly DayGap[]): readonly ActivityKind[] =>
+export const seenBy = (gaps: readonly DayGap[], asked: readonly string[], reached: readonly string[]): readonly ActivityKind[] =>
   SOURCES.filter((s) => {
     const g = gaps.find((x) => x.source === s.name);
-    return !g || g.gap === 'failed';
+    if (!s.live) return !g || g.gap === 'failed';
+    if (!asked.includes(s.name) || g?.gap === 'failed') return reached.includes(s.name);
+    return !g;
   }).flatMap((s) => s.kinds);
+
+/** The live sources that reached the person's tools at their last whole read. */
+async function lastReached(ctx: AppContext, p: Principal): Promise<readonly string[]> {
+  return (await maybe<{ day_reached: string[] }>(ctx.db, 'select day_reached from users where id = $1', [p.userId]))?.day_reached ?? [];
+}
+
+/**
+ * Keeps which live sources reached. A read that only failed says nothing
+ * of what its source reaches, so it keeps what was kept; a viewer seeing
+ * as someone else read nothing of theirs, and keeps nothing.
+ */
+async function keepReached(ctx: AppContext, p: Principal, gaps: readonly DayGap[], was: readonly string[]): Promise<readonly string[]> {
+  if (p.viewAs) return was;
+  const now = SOURCES.filter((s) => {
+    const g = gaps.find((x) => x.source === s.name);
+    return s.live && (!g || (g.gap === 'failed' && was.includes(s.name)));
+  }).map((s) => s.name);
+  if (now.join() !== was.join()) await ctx.db.query('update users set day_reached = $2 where id = $1', [p.userId, now]);
+  return now;
+}
 
 const shift = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -51,8 +77,11 @@ const shift = (day: string, n: number): string => new Date(Date.parse(`${day}T00
 export async function dayModel(ctx: AppContext, p: Principal, day: string = dayOf(), own = false): Promise<DayModel> {
   const w = windowOf(day);
   const today = dayOf();
-  const read = await readDay(ctx, p, w.day, own ? SOURCES.filter((s) => !s.live) : SOURCES);
+  const asked = own ? SOURCES.filter((s) => !s.live) : SOURCES;
+  const read = await readDay(ctx, p, w.day, asked);
   const next = shift(w.day, 1);
+  const was = await lastReached(ctx, p);
+  const reached = own ? was : await keepReached(ctx, p, read.gaps, was);
   return {
     day: w.day,
     label: dayText(w.day, today),
@@ -64,6 +93,6 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
     own,
     fold: foldDay(read.activity, Date.now()),
     gaps: read.gaps,
-    sees: seenBy(read.gaps),
+    sees: seenBy(read.gaps, asked.map((s) => s.name), reached),
   };
 }

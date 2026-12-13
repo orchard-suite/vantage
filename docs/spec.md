@@ -1096,6 +1096,10 @@ export interface IndexTarget {
   sent each quarter hour, and a Work lane of the items closed each half
   hour, each kind in its own color, and a lane only while a connected
   source fills it (a hub with no Microsoft 365 tools draws Work alone);
+  a lane of a source read through the person's tools shows only once a
+  read found that source reaches them, which the hub keeps for each
+  person, so the first draw of any day never shows a lane and then takes
+  it away;
   a mark names itself on hover and
   opens a card under the strip (a meeting's people, its transcript to
   read or download as a file, and Teams); the meeting that just ended
