@@ -6,6 +6,8 @@ import type { Principal } from '../auth/principal.ts';
 import { put, release } from './write.ts';
 import { claim } from './work.ts';
 import { beat } from './liveness.ts';
+import { floorRuns } from '../floor/read.ts';
+import { agentCards } from '../floor/agents.ts';
 import { reportSpend, runSpent, sharesOn, type SpendRow } from './spend.ts';
 
 const WORK = `title: Shop work
@@ -50,11 +52,15 @@ describe('what a run spent', () => {
     // A run the hub never saw is not kept.
     expect(await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(10, 10)] })).toEqual({ kept: false });
     await beat(t.ctx, run, undefined);
+    await claim(t.ctx, run, 'AUTH-1', undefined, 'c1');
     const res = await t.app.request('/api/v1/runs/run-a/spend', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/json' }, body: JSON.stringify({ usage: [opus(1_000_000, 100_000, 0, 0)], peak: 120_000 }) });
     // $4 a million fresh input and $20 a million output.
     expect(await res.json()).toEqual({ kept: true, usd: 6 });
     expect(await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(1_000_000, 100_000)] })).toEqual({ kept: false });
     expect(await runSpent(t.ctx.db, me.principal.orgId, 'run-a')).toEqual({ usd: 6, tokens: 1_100_000, peak: 120_000 });
+    // The Agents page counts it: the run's spend, and its agent's month.
+    expect((await floorRuns(t.ctx, me.principal)).find((r) => r.id === 'run-a')?.spend).toEqual({ amount: 6, currency: 'USD' });
+    expect((await agentCards(t.ctx, me.principal)).find((a) => a.id === run.agent!.id)?.month).toEqual({ amount: 6, currency: 'USD' });
     // Another person's report on the run is not kept.
     const other = await t.bearer('reader');
     expect(await reportSpend(t.ctx, other.principal, 'run-a', { usage: [opus(2_000_000, 0)] })).toEqual({ kept: false });
@@ -74,5 +80,14 @@ describe('what a run spent', () => {
     const folds = item.timeline.rows.flatMap((r) => (r.kind === 'fold' ? [r.says] : []));
     // $0.4 fresh, $0.2 output, and $0.2 from the cache, twice over.
     expect(folds.join(' | ')).toContain('$1.60 at API prices, peak 140k tokens');
+  });
+
+  test("an agent's line that stands alone says what its run spent by then", async () => {
+    const { t, me, ws, run } = await seeded();
+    await beat(t.ctx, run, undefined);
+    await claim(t.ctx, run, 'AUTH-1', undefined, 'c1');
+    await reportSpend(t.ctx, me.principal, 'run-a', { usage: [opus(100_000, 10_000)], peak: 50_000 });
+    const item = await itemPage(t, `/w/${ws}/work/AUTH-1`, me.headers);
+    expect(item.timeline.rows.flatMap((r) => (r.kind === 'one' && r.spent ? [r.spent] : []))).toEqual(['$0.60 at API prices, peak 50k tokens']);
   });
 });

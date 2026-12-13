@@ -7,6 +7,7 @@
  * The Floor page, the Desk's Floor column, and an agent's page draw this.
  */
 import type { AppContext } from '../context.ts';
+import { spentByRun } from '../tracking/spend.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
@@ -207,6 +208,8 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   ]);
   const name = new Map(people.map((x) => [x.id, x.name]));
   const agent = new Map(agents.map((x) => [x.id, x]));
+  // A run that reports its spend (VAN-3065) says it in one shape for every runtime; its finishes' costs stand for one that never reported.
+  const reported = await spentByRun(ctx.dbRead, p.orgId, ids);
   return runs.map((r): FloorRun => {
     const a = agent.get(r.agent_id) ?? { id: r.agent_id, name: 'an agent', host: null, client: 'unknown' };
     const claim = claims.find((c) => c.run === r.id);
@@ -238,7 +241,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       heard: iso(r.heard),
       ended: r.ended_at ? iso(r.ended_at) : null,
       stop,
-      spend: spend && spend.currency ? { amount: Number(spend.amount), currency: spend.currency } : null,
+      spend: reported.has(r.id) ? { amount: reported.get(r.id)!, currency: 'USD' } : spend && spend.currency ? { amount: Number(spend.amount), currency: spend.currency } : null,
       asks: claim?.asked ? { owner: claim.owner_id } : null,
       summary: spend?.summary ?? null,
       resumed,

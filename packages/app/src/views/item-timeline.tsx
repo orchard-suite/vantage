@@ -159,6 +159,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
           {r.forWhom ? <span className="tl-for">for {r.forWhom}</span> : null}
           {r.by === 'agent' || r.by === 'tracker' ? <span className={`tl-tag tl-by-${r.by}`}>{r.by}</span> : null}
           <Keyed className="tl-what" html={r.what.html} />
+          {r.spent ? <span className="tl-spent">{r.spent}</span> : null}
           {r.edited ? <span className="tl-ed">edited</span> : null}
           <Time at={r.at}>{whenText(r.at)}</Time>
         </p>

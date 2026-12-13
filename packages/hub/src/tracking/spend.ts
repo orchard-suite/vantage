@@ -116,3 +116,23 @@ export async function runSpent(db: Db, orgId: string, run: string): Promise<Spen
   const r = await maybe<{ tokens: string; usd: string; peak: number | null }>(db, 'select tokens, usd, (select max(peak) from run_spend where org_id = $1 and run = $2) as peak from run_spend where org_id = $1 and run = $2 order by at desc limit 1', [orgId, run]);
   return r ? { usd: Number(r.usd), tokens: Number(r.tokens), peak: r.peak ?? 0 } : undefined;
 }
+
+/** What each of these runs spent so far, in US dollars at API prices: its newest report. */
+export async function spentByRun(db: Db, orgId: string, runs: readonly string[]): Promise<ReadonlyMap<string, number>> {
+  if (!runs.length) return new Map();
+  const rows = await db.query<{ run: string; usd: string }>('select distinct on (run) run, usd from run_spend where org_id = $1 and run = any($2::text[]) order by run, at desc', [orgId, runs]);
+  return new Map(rows.map((r) => [r.run, Number(r.usd)]));
+}
+
+/** What each of these agents' runs spent since then, in US dollars at API prices, by agent and by day in `zone`: each report's difference from the one before. */
+export async function spentByAgent(db: Db, orgId: string, agents: readonly string[], since: Date, zone: string): Promise<readonly { readonly agent: string; readonly day: string; readonly usd: number }[]> {
+  if (!agents.length) return [];
+  const rows = await db.query<{ agent: string; day: string; usd: string }>(
+    `select r.agent_id as agent, to_char(s.at at time zone $4, 'YYYY-MM-DD') as day, sum(s.usd - coalesce(s.before, 0)) as usd
+       from (select run, at, usd, lag(usd) over (partition by run order by at) as before from run_spend where org_id = $1) s
+       join runs r on r.org_id = $1 and r.id = s.run
+      where r.agent_id = any($2::text[]) and s.at >= $3 group by 1, 2`,
+    [orgId, agents, since, zone],
+  );
+  return rows.map((r) => ({ agent: r.agent, day: r.day, usd: Number(r.usd) }));
+}

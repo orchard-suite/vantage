@@ -4068,7 +4068,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   difference between two reports counts against the items the run worked
   in that time, shared evenly, so an agent's folded run in an item's
   activity says how it ended, how long it took, its steps, what it spent,
-  and its peak (VAN-5017).
+  and its peak (VAN-5017); an agent's line that stands alone says what its
+  run spent by then. The Agents page counts the same reports in a run's
+  spend and an agent's month.
 - **Agent templates** (ORC-0060). An estate's agent templates are entries
   of the catalog's `agent_template` blueprint, which the runtime writes,
   and each is a named agent here. With `CATALOG_ASK`, an item offers its

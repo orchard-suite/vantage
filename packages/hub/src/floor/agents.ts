@@ -13,6 +13,7 @@ import { dayOf, instantOf, timeZone } from '../day.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { standingState, type PolicyAct, type Standing } from '../tracking/standing.ts';
 import { floorRuns, type FloorRun } from './read.ts';
+import { spentByAgent } from '../tracking/spend.ts';
 import { acts } from '../models/agent-acts.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { overrides } from '../roles.ts';
@@ -38,6 +39,15 @@ export interface AgentCard {
   readonly holds: readonly string[];
   readonly handed: readonly { readonly key: string; readonly title: string }[];
   readonly month: { readonly amount: number; readonly currency: string } | null;
+}
+
+/** What finishes priced, with what runs reported in US dollars added when the finishes priced in dollars too or priced nothing. */
+function withReported(priced: { readonly amount: number; readonly currency: string } | undefined, reported: readonly { readonly usd: number }[]): { readonly amount: number; readonly currency: string } | null {
+  const usd = reported.reduce((s, x) => s + x.usd, 0);
+  const own = priced && priced.currency ? { amount: Number(priced.amount), currency: priced.currency } : null;
+  if (!reported.length) return own;
+  if (!own) return { amount: usd, currency: 'USD' };
+  return own.currency === 'USD' ? { amount: own.amount + usd, currency: 'USD' } : own;
 }
 
 /** The first day of this month in the estate's time zone. */
@@ -82,9 +92,11 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
       [p.orgId, ids, ...vis.params, monthStart()],
     ),
   ]);
+  // What runs reported they spent (VAN-3065) adds to what their finishes priced, in US dollars.
+  const reported = await spentByAgent(ctx.dbRead, p.orgId, ids, monthStart(), timeZone());
   return rows.map((a): AgentCard => {
     const mine = runs.filter((r) => r.agent.id === a.id);
-    const m = month.find((x) => x.agent === a.id);
+    const m = withReported(month.find((x) => x.agent === a.id), reported.filter((x) => x.agent === a.id));
     return {
       id: a.id,
       name: a.name,
@@ -98,7 +110,7 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
       lastRun: mine[0]?.heard ?? null,
       holds: holds.filter((h) => h.agent === a.id).map((h) => h.key),
       handed: handed.filter((h) => h.agent === a.id).map((h) => ({ key: h.key, title: h.title })),
-      month: m && m.currency ? { amount: Number(m.amount), currency: m.currency } : null,
+      month: m,
     };
   });
 }
@@ -159,10 +171,14 @@ export async function agentWhole(ctx: AppContext, p: Principal, id: string): Pro
        from ${acts('$1')} a where a.agent_id = $2 and a.type = 'ran' and a.at >= now() - interval '7 days' and a.priced group by 1`,
     [p.orgId, id, timeZone()],
   );
-  const days = Array.from({ length: 7 }, (_, i) => dayOf(Date.now() - (6 - i) * DAY)).map((day) => ({ day, amount: Number(week.find((w) => w.day === day)?.amount ?? 0) }));
+  const reported = await spentByAgent(ctx.dbRead, p.orgId, [id], new Date(Date.now() - 7 * DAY), timeZone());
+  const days = Array.from({ length: 7 }, (_, i) => dayOf(Date.now() - (6 - i) * DAY)).map((day) => {
+    const d = withReported(week.find((w) => w.day === day), reported.filter((x) => x.day === day));
+    return { day, amount: d?.amount ?? 0 };
+  });
   const own = card.person.id === p.userId || overrides(p);
   const delegations = own || runs.length ? await delegationsOf(ctx, p.orgId, id) : [];
-  return { card, runs, days, currency: week.find((w) => w.currency)?.currency ?? card.month?.currency ?? null, delegations };
+  return { card, runs, days, currency: week.find((w) => w.currency)?.currency ?? card.month?.currency ?? (reported.length ? 'USD' : null), delegations };
 }
 
 /** Whether a run is one the reader may see on the Floor. */
