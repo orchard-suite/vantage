@@ -6,6 +6,8 @@ import { SCHEDULE_FIXTURE } from '../../../layout/src/roadmap/schedule-fixture.t
 import { frame, withDom } from '../test-dom.ts';
 import { dropCard, dropLine } from './drag.ts';
 import { railsOf } from './ranked.ts';
+import { SC_CSS } from './schedule-styles.ts';
+import { RM_CSS } from './styles.ts';
 import type { RoadmapSource } from './source.ts';
 
 withDom();
@@ -53,6 +55,13 @@ describe('the rails of Ranked', () => {
       { from: 2, to: 1, ahead: false },
     ]);
     expect(railsOf([c['SW-13']!, c['SW-12']!])).toEqual([{ from: 0, to: 1, ahead: true }]);
+  });
+
+  // A phone hides the rails, and once still kept their width, so each row began a third of the way in.
+  test('a phone hides them and gives their track back to the rows', () => {
+    const phone = SC_CSS.slice(SC_CSS.indexOf('@media (max-width:760px)'));
+    expect(phone).toContain('.rk-rails{display:none}');
+    expect(phone).toContain('.rk-table{--rk-rails:0px!important}');
   });
 });
 
@@ -191,5 +200,12 @@ describe('picking for the acts on many (VAN-3168)', () => {
     expect(s.el.querySelectorAll('.rm-span.done.picks')).toHaveLength(0);
     s.close();
     s.el.remove();
+  });
+
+  // A box once sat above the lane names, so a bar scrolled under them left its box on top of the name.
+  test("a bar's box scrolls under the lane names, as its bar does", () => {
+    const z = (rule: string) => Number(new RegExp(`\\.${rule}\\{[^}]*z-index:(\\d+)`).exec(RM_CSS)?.[1]);
+    expect(z('rm-tl-pick')).toBe(z('rm-span'));
+    expect(z('rm-tl-pick')).toBeLessThan(z('rm-tl-head'));
   });
 });
