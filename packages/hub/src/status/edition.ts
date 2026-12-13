@@ -108,7 +108,7 @@ export interface Head {
   readonly writer: string | null;
 }
 
-const FACTS_NOTE = 'The hub filled these from proof since the last edition. The words cite them by id, like [shipped:SW-12]; a write that changes, adds, or drops one is refused.';
+const FACTS_NOTE = 'The hub filled these from proof since the last edition. The words cite them by id, like [shipped:SW-12]; a write sends only ## Words, or sends these back as they are: one that changes, adds, or drops one is refused.';
 
 /** An edition as text: its header, its facts, and its words. A draft not yet saved reads the same, with `state: new`. */
 export function editionText(e: StatusEdition, h: Head, saved: boolean): string {

@@ -6975,18 +6975,21 @@ proposed.
 **What it does:**
 
 1. Read its install (`installs/<id>`): `guidance` weighs over this topic.
-   Find its program: the scope its workspace serves (`vantage_outline`
-   the workspace), and its delegation over it (`vantage_outline
-   delegations`, then `delegations/<n>` for the policy).
-2. Read what changed: `program/<scope>#since`, once. It names each new
-   item and insight since the job last looked, and moves only its own
-   bookmark. Work only what is new and still open; what you leave waits
-   for the next run.
-3. **Sort each new roadmap item.** Read it (`PAY-10`), then the
-   program's card (`program/<scope>`) for its outcomes and its order.
+   Find its delegation (`vantage_outline delegations`, then
+   `delegations/<n>`): it names the program's scope by its id, such as
+   `program:shop`, and its policy. Use that id wherever this topic says
+   `<scope>`; the workspace's slug is no scope.
+2. Read what changed: `program/<scope>#since`. It names each new item
+   and insight since the job last looked, and moves only its own
+   bookmark. A first read looks back 7 days and comes in pages: work
+   only items still open that were created in that time. What you leave
+   waits for the next run.
+3. **Sort each new roadmap item.** Read it (`PAY-10`), then its
+   program's outcomes: every open item of the roadmap kind with no
+   parent is one, `?kind: <roadmap kind> parent: none state: open`.
    - Place it under the outcome it serves: a `part-of` link (`split`).
      An item with no outcome that fits is a question for the owner on
-     the item, never a guess.
+     the item (`ask`), never a guess.
    - Link what it waits on (`waits-on`) and the record that decided it
      (`decision`; `vantage_find` in the program's registry).
    - Set its place among its horizon's items (`place`, act `order`).
@@ -7027,16 +7030,17 @@ under a standing delegation over the program whose policy lists
 
 **What it does:**
 
-1. Read its install (`installs/<id>`) and find its program and its
-   delegation, as the program job does.
+1. Read its install (`installs/<id>`) and find its delegation and its
+   program's scope id, as the program job does.
 2. **Draft the status edition** (guide#status-editions). Read
-   `status/<scope>`, write only the words under `## Words`, citing facts
-   by id, and send the facts back as you read them. Say only what the
-   facts show. Never publish: the owner does.
+   `status/<scope>`, then write only the words: send `## Words` and the
+   words under it, citing facts by id, with no `## Facts`. Say only what
+   the facts show. Never publish: the owner does.
 3. **Sweep the registry** (guide#conflicts-between-records). Read every
    page of `<PREFIX>#sweep` for the registry the workspace keeps, fold it
    one page at a time, oldest first, through each lens, check each clash
-   against the code it names, and file each one at `conflicts` with your
+   against the code it names where the run can read it (else say so in
+   its evidence), and file each one at `conflicts` with your
    pick, how sure you are, and the case against. Never file a pair ruled
    not a conflict, or one already open.
 4. End with a summary: the edition that waits for the owner to publish,
@@ -7049,6 +7053,7 @@ the run has:
 |---|---|---|
 | Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
 | Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
+| List the outcomes | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
 | What changed | `vantage_read program/<scope>#since` | `GET /text/read?address=program%2F<scope>%23since` |
 | Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
 | Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
@@ -7056,7 +7061,7 @@ the run has:
 | Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [...]}` |
 | File a proposal | `vantage_write` to the proposal kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
 | Read the status draft | `vantage_read status/<scope>` | `GET /text/read?address=status%2F<scope>` |
-| Write its words | `vantage_write` to `status/<scope>` | `POST /text/write` `{"writes": [{"address": "status/<scope>", "text": "..."}]}` |
+| Write its words | `vantage_write` to `status/<scope>`, text `## Words` and the words | `POST /text/write` `{"writes": [{"address": "status/<scope>", "text": "## Words\n\n..."}]}` |
 | Read the sweep | `vantage_read <PREFIX>#sweep` | `GET /text/read?address=<PREFIX>%23sweep` |
 | File a conflict | `vantage_write` to `conflicts` | `POST /text/write` `{"writes": [{"address": "conflicts", "text": "..."}]}` |
 
@@ -7777,7 +7782,8 @@ the proof shows.
   and the address of its proof:
   `` - [shipped:SW-12] SW-12 Faster checkout shipped 2026-11-20; proof: 2 commits landed (`SW-12`) ``.
 - **The words** go under `## Words` and cite facts by id,
-  `[shipped:SW-12]`. Send the facts back as you read them: a write that
+  `[shipped:SW-12]`. A write sends only `## Words` and the words under
+  it, or the whole edition with the facts as you read them: a write that
   changes, adds, or drops one is refused, and so is a citation of a fact
   the edition does not have. Each write of the words fills the facts
   again, so read the draft again after a refusal.
