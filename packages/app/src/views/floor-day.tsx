@@ -200,52 +200,89 @@ function groups(rows: readonly DayRow[]): { readonly name: string; readonly rows
 }
 
 /**
+ * Where a day opens, as a share of the day at the left edge. Today keeps
+ * the now line in view with room after it for the acts at the end of a bar;
+ * on a wide screen it shows the working hours when now is among them. A day
+ * that is over opens on its working hours, or an hour before its first run
+ * when none ran in them.
+ */
+export function opening(d: Pick<DayLine, 'work' | 'now'> & { readonly rows: readonly Pick<DayRow, 'life' | 'spans'>[] }, w: number, shown: number, narrow: boolean): number {
+  const room = (narrow ? ROOM_NARROW : ROOM) / w;
+  const width = shown / w;
+  const from = narrow ? d.work.from : d.work.from - MARGIN * HOUR;
+  if (d.now !== null) {
+    const end = d.now - width + room;
+    if (narrow) return Math.max(d.now - 2.5 * HOUR, end);
+    return d.now < from ? Math.max(0, d.now - MARGIN * HOUR) : Math.max(from, end);
+  }
+  const marks = d.rows.flatMap((r) => [r.life, ...r.spans]).filter((m) => m.to > m.from || m.from > 0);
+  if (!marks.length || marks.some((m) => m.to >= d.work.from && m.from <= d.work.to)) return from;
+  return Math.max(0, Math.min(...marks.map((m) => m.from)) - HOUR);
+}
+
+/**
  * One day's lanes. `home` counts the reader's asks to go back to now: each
  * new count scrolls the day to where it opened.
  */
 export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readonly group: FloorGroup; readonly empty: string; readonly home?: number }) {
   const scroller = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const goHome = useRef<() => void>(() => undefined);
+  const goHome = useRef<(follow?: boolean) => void>(() => undefined);
+  const dayRef = useRef(d);
   const [steer, setSteer] = useState<string | null>(null);
   const vis = (d.work.to - d.work.from) / HOUR + 2 * MARGIN;
   useLayoutEffect(() => {
     const el = scroller.current;
     const bar = track.current;
     if (!el || !bar) return;
-    // The day opens on the working hours, or on the last few hours on a phone; after that, a change of width keeps the reader's place in the day.
+    // The day opens on now: today with the now line in view, a day that is over on its working hours, or on its first run when none ran in them.
+    // It follows now as the page reads again until the reader scrolls it; after that it keeps their place, even through a change of width.
     const narrow = el.clientWidth < NARROW;
     let at: number | null = null;
+    let set = -1;
+    let moved = false;
     const place = (): void => {
       const w = bar.offsetWidth;
       if (!w) return;
-      if (at === null) {
-        const from = narrow ? d.work.from : d.work.from - MARGIN * HOUR;
-        // Today, leave room after now for the acts at the end of a bar at work; a day that is over opens on its working hours.
-        const shown = el.clientWidth - (el.querySelector<HTMLElement>('.dy-corner')?.offsetWidth ?? 0);
-        const room = narrow ? ROOM_NARROW : ROOM;
-        at = d.now === null ? from : Math.max(narrow ? d.now - 2.5 * HOUR : from, (d.now * w + room - shown) / w);
-      }
+      if (at === null) at = opening(dayRef.current, w, el.clientWidth - (el.querySelector<HTMLElement>('.dy-corner')?.offsetWidth ?? 0), narrow);
       el.scrollLeft = w * at;
+      set = el.scrollLeft;
     };
     const keep = (): void => {
-      if (bar.offsetWidth && at !== null) at = el.scrollLeft / bar.offsetWidth;
+      if (!bar.offsetWidth || Math.abs(el.scrollLeft - set) < 2) return;
+      at = el.scrollLeft / bar.offsetWidth;
+      moved = true;
     };
-    goHome.current = () => {
+    goHome.current = (follow = false) => {
+      if (follow && moved) return;
+      moved = false;
       at = null;
       place();
+    };
+    // Back on the page with now out of view, the day goes back to now.
+    const back = (): void => {
+      const now = dayRef.current.now;
+      if (document.visibilityState !== 'visible' || now === null || !bar.offsetWidth) return;
+      const x = now * bar.offsetWidth;
+      if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth) goHome.current();
     };
     place();
     const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     seen?.observe(bar);
     el.addEventListener('scroll', keep, { passive: true });
+    document.addEventListener('visibilitychange', back);
     return () => {
       seen?.disconnect();
       el.removeEventListener('scroll', keep);
+      document.removeEventListener('visibilitychange', back);
     };
-    // Only where the day opens; a read again keeps the reader's place.
+    // Only where the day opens; a read again is followed below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useLayoutEffect(() => {
+    dayRef.current = d;
+    goHome.current(true);
+  }, [d]);
   useLayoutEffect(() => {
     if (home) goHome.current();
   }, [home]);

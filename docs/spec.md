@@ -3832,9 +3832,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-5044, VANW-1357), one screen: one line of how many runs work now,
   wait on the reader, wait on someone else, and stopped, and how many ran
   today, each count in its state's color; then the day, midnight to
-  midnight in the estate's time zone, opening on the working hours (8 AM
-  to 5 PM) with a little of each side, the hours outside them dimmed, and
-  scrolling to either midnight. Each run of today is a lane: a thin line
+  midnight in the estate's time zone, the working hours (8 AM to 5 PM)
+  bright and the hours outside them dimmed, scrolling to either midnight.
+  Today opens with now in view, on the working hours when now is among
+  them, and follows now as the page reads again until the reader scrolls
+  it; back on the page with now out of view, it returns to now. A day that
+  is over opens on its working hours, or on its first run when none ran in
+  them. Each run of today is a lane: a thin line
   while its session was open, and a bar for each item it held, from its
   claim to its release, so work reads apart from a session that only sat
   open. A run that finished in under five minutes and never held an item
