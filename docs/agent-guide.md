@@ -7385,9 +7385,10 @@ anyone for an estimate.
   size, in agent clock time. With no measure for a size, say so and
   give agent clock time. Never quote human days or weeks: agents work
   many times faster than the people those numbers came from.
-  When you told a person an estimate, send it with your claim, in
-  minutes (`"claim": true, "estimate": 45`). The hub keeps it on the
-  claim and scores it against the time the sitting took: `#sizes` reads,
+  When you told a person an estimate, send its agent work, without
+  the waits, with your claim, in minutes (`"claim": true, "estimate":
+  45`). The hub keeps it on the claim and scores it against the
+  minutes the agent worked, or the clock where no record gave them: `#sizes` reads,
   per size, how many items were scored and the median of estimate over
   real time, and the insight `estimate-high` flags a kind whose
   estimates ran more than twice the real time over 5 items or more.

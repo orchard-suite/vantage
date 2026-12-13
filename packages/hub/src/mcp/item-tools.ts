@@ -160,7 +160,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.to !== undefined && (verbs.length || a.note === undefined)) throw badRequest('to goes with a note alone: run, for the run that works the item now, or a run by its id');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
-  if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes you told your person this sitting would take');
+  if (a.estimate !== undefined && !a.claim) throw badRequest('estimate goes with a claim: the minutes of agent work you told your person this sitting would take, without its waits');
   const ruled = await onRecord(ctx, p, item, verbs[0], a);
   if (ruled) return ruled;
   switch (verbs[0]) {

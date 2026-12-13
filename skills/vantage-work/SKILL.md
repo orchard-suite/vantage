@@ -62,9 +62,10 @@ lifecycle moves it through, and the people and runs that hold it. Read
    A claim after a run that did not finish answers a resume card: how it
    ended, its git branch and commit, its notes, and its handoff. Start
    from where it stood.
-   When you told your person how long the work would take, send that
-   number with the claim, in minutes: `"claim": true, "estimate": 45`.
-   The hub scores it against the time the sitting takes (VAN-3124).
+   When you told your person how long the work would take, send its
+   agent work, without the waits, with the claim, in minutes:
+   `"claim": true, "estimate": 45`. The hub scores it against the
+   minutes the agent worked (VAN-3124).
    Send the number you said, never one made up later. Before you
    estimate, read `<KIND>#sizes`: the agent time each size took, its
    clock time apart, and how far estimates there ran off. A plan of
