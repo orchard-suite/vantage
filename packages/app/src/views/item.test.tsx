@@ -299,7 +299,7 @@ describe("an item's activity", () => {
     kinds: ['person', 'agent'],
     rows: [
       { kind: 'one', by: 'person', who: 'user@example.com', name: 'You', what: { html: 'noted' }, at: '2026-12-01T10:00:00Z', edited: true, changes: [], text: { html: '<p>Looks right.</p>' }, proof: [], note: { id: 7, text: 'Looks right.' } },
-      { kind: 'fold', who: 'vantage on laptop-1', first: '2026-12-01T08:00:00Z', last: '2026-12-01T09:00:00Z', steps: [{ what: { html: 'claimed it' }, changes: [] }, { what: { html: 'moved it' }, changes: [{ field: 'State', from: 'Open', to: { html: 'Doing' } }] }] },
+      { kind: 'fold', who: 'vantage on laptop-1', first: '2026-12-01T08:00:00Z', last: '2026-12-01T09:00:00Z', says: 'The agent finished, 1 h 0 min, 2 steps', steps: [{ what: { html: 'claimed it' }, changes: [] }, { what: { html: 'moved it' }, changes: [{ field: 'State', from: 'Open', to: { html: 'Doing' } }] }] },
     ],
   };
 
@@ -307,7 +307,7 @@ describe("an item's activity", () => {
     const { container } = drawWith(item({ timeline }));
     expect(container.querySelector('#activity > summary')?.textContent).toBe('Activity4');
     expect(container.querySelectorAll('.tl-list > li')).toHaveLength(2);
-    expect(container.querySelector('.tl-fold .tl-what')?.textContent).toBe('2 steps');
+    expect(container.querySelector('.tl-fold .tl-what')?.textContent).toBe('The agent finished, 1 h 0 min, 2 steps');
     expect(container.querySelector('.tl-steps small')?.textContent).toBe('State: OpenDoing');
     fireEvent.click([...container.querySelectorAll('.tl-head .seg button')].find((b) => b.textContent === 'Agents')!);
     expect([...container.querySelectorAll('.tl-list > li')].map((li) => li.getAttribute('data-by'))).toEqual(['agent']);

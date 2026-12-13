@@ -2,8 +2,9 @@
  * An item's activity as the app draws it (item-timeline.ts folds it):
  * newest first, each entry with who wrote it, its words, and the fields it
  * changed, old to new. An agent's run of lines with no words of its own
- * (its claim, its start, its moves, its stop) folds into one row with its
- * steps behind it. Keys in its words come as links.
+ * (its claim, its start, its moves, its stop) folds into one row that says
+ * how it ended and how long it took, with its steps behind it. The
+ * reader's own name reads You. Keys in its words come as links.
  */
 import type { KeyLinks } from '@vantage/model';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
@@ -36,7 +37,15 @@ export type TlRow =
       /** A note the reader may edit or retract: its id and words. */
       readonly note?: { readonly id: number; readonly text: string };
     }
-  | { readonly kind: 'fold'; readonly who: string; readonly first: string; readonly last: string; readonly steps: readonly { readonly what: Prose; readonly changes: readonly TlChange[] }[] };
+  | {
+      readonly kind: 'fold';
+      readonly who: string;
+      readonly first: string;
+      readonly last: string;
+      /** How its run went, in a few words: how it ended when it stopped, how long it took, and its steps. */
+      readonly says: string;
+      readonly steps: readonly { readonly what: Prose; readonly changes: readonly TlChange[] }[];
+    };
 
 export interface TimelineModel {
   readonly rows: readonly TlRow[];
@@ -50,8 +59,27 @@ export interface TimelineModel {
 /** A day with no time of day, as a tracker writes a date field: the day alone. */
 const dayOnly = (v: string): string => v.replace(/^(\d{4}-\d{2}-\d{2})[ T]00:00:00(?:\.0+)?$/, '$1');
 
-const changeOf = (c: TimelineEntry['changes'][number], keys: KeyLinks): TlChange =>
-  c.from === undefined && c.to === undefined ? { field: c.field, changed: true } : { field: c.field, ...(c.from !== undefined ? { from: named(dayOnly(c.from)) } : {}), ...(c.to !== undefined ? { to: { html: keyedHtml(named(dayOnly(c.to)), keys) } } : {}) };
+/** A field's value as the reader reads it: the reader's own name, alone or in a list of people, reads You. */
+const asRead = (v: string, me: string | undefined): string => {
+  const said = named(dayOnly(v));
+  const mine = me ? nameOf(me) : undefined;
+  return mine ? said.split(', ').map((x) => (x === mine ? 'You' : x)).join(', ') : said;
+};
+
+const changeOf = (c: TimelineEntry['changes'][number], keys: KeyLinks, me: string | undefined): TlChange =>
+  c.from === undefined && c.to === undefined ? { field: c.field, changed: true } : { field: c.field, ...(c.from !== undefined ? { from: asRead(c.from, me) } : {}), ...(c.to !== undefined ? { to: { html: keyedHtml(asRead(c.to, me), keys) } } : {}) };
+
+/** The words a stop line says after "stopped working on it", or that it stopped. */
+const STOPPED = 'stopped working on it';
+
+/** How an agent's folded run went: how it ended, if its newest line stopped it, how long it took, and its steps. */
+function foldSays(steps: readonly TimelineEntry[]): string {
+  const newest = steps[steps.length - 1]!;
+  const ended = newest.what.startsWith(STOPPED) ? (newest.what.slice(STOPPED.length).replace(/^:\s*/, '') || 'it stopped') : undefined;
+  const minutes = Math.round((Date.parse(newest.at) - Date.parse(steps[0]!.at)) / 60_000);
+  const took = minutes < 1 ? 'under a minute' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return [ended ? ended.charAt(0).toUpperCase() + ended.slice(1) : undefined, took, `${steps.length} steps`].filter(Boolean).join(', ');
+}
 
 /** An agent's line with no words and no proof of its own: bookkeeping that folds with its neighbors. */
 const quiet = (e: TimelineEntry): boolean => e.by === 'agent' && !e.text && !e.proof?.length && !e.note;
@@ -68,7 +96,7 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     what: { html: keyedHtml(e.what, keys) },
     at: e.at,
     edited: !!e.note?.edited,
-    changes: e.changes.map((c) => changeOf(c, keys)),
+    changes: e.changes.map((c) => changeOf(c, keys, me)),
     ...(e.text ? { text: { html: bodyHtml(`tl-${i}`, e.text, keys) } } : {}),
     proof: e.proof ?? [],
     ...(e.note?.may ? { note: { id: e.note.id, text: e.note.text } } : {}),
@@ -80,7 +108,10 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     while (k + run.length < newest.length && quiet(newest[k + run.length]!.e) && quiet(run[0]!.e) && newest[k + run.length]!.e.who === run[0]!.e.who) run.push(newest[k + run.length]!);
     k += run.length;
     if (run.length < 2) rows.push(one(run[0]!.e, run[0]!.i));
-    else rows.push({ kind: 'fold', who: run[0]!.e.who, first: run[run.length - 1]!.e.at, last: run[0]!.e.at, steps: [...run].reverse().map(({ e }) => ({ what: { html: keyedHtml(e.what, keys) }, changes: e.changes.map((c) => changeOf(c, keys)) })) });
+    else {
+      const oldest = [...run].reverse().map(({ e }) => e);
+      rows.push({ kind: 'fold', who: run[0]!.e.who, first: run[run.length - 1]!.e.at, last: run[0]!.e.at, says: foldSays(oldest), steps: oldest.map((e) => ({ what: { html: keyedHtml(e.what, keys) }, changes: e.changes.map((c) => changeOf(c, keys, me)) })) });
+    }
   }
   const kinds = (['person', 'agent', 'proof', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));
   return { rows, total: entries.length, older, kinds };

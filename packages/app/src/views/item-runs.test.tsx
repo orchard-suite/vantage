@@ -7,6 +7,7 @@ import { runResult, type ShownRound } from '../../../hub/src/web/run-result.ts';
 import { drawIn } from '../testing/frame.tsx';
 import { Delegation, HandMenu, Runs, YourMove } from './item-runs.tsx';
 import { item } from './item-fixture.ts';
+import { ItemCase } from './item.tsx';
 
 withDom();
 
@@ -61,7 +62,14 @@ describe('the runs panel', () => {
     expect(texts(c, '.iq [role="group"] button .font-medium')).toEqual(['Accept', 'Withdraw']);
   });
 
-  test("a failed run is the reader's move: try again, change and try again, or cancel, with what is left", () => {
+  test('a run that ended needing the reader leads the page, above its title, as a question does', () => {
+    const c = drawIn(<ItemCase m={item({ agents: { runs: panel() }, move: { open: ['A brief exists'] } })} />).container;
+    const card = c.querySelector('.ym');
+    expect(card?.compareDocumentPosition(c.querySelector('h1')!)! & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(c.querySelectorAll('.ym')).toHaveLength(1);
+  });
+
+  test("a failed run is the reader's move: try again, change and try again, or withdraw, with what is left", () => {
     const c = move(panel(), { open: ['A brief exists'] });
     expect(c.querySelector('.ym-top')?.textContent).toBe('Your move');
     expect(c.querySelector('h2')?.textContent).toBe('Try 2 failed.');
@@ -70,7 +78,7 @@ describe('the runs panel', () => {
     expect(c.querySelector('.ym-lh')?.textContent).toBe('Still to do');
     expect(c.querySelector('.ym-left .ym-o')).toBeTruthy();
     expect(c.querySelector('.ym-left svg')).toBeNull();
-    expect(texts(c, '.ym-acts > .btn')).toEqual(['Try again', 'Cancel']);
+    expect(texts(c, '.ym-acts > .btn')).toEqual(['Try again', 'Withdraw']);
     expect(c.querySelector('.ym-say summary')?.textContent).toBe('Change and try again');
     // Mark done only where a done move is open to the reader.
     expect(c.textContent).not.toContain('Mark done');
@@ -84,7 +92,7 @@ describe('the runs panel', () => {
       expect(none.innerHTML).toBe('');
       none.remove();
     }
-    expect(texts(move(panel({ live: live({ retry: false }) })), '.ym-acts > .btn')).toEqual(['Cancel']);
+    expect(texts(move(panel({ live: live({ retry: false }) })), '.ym-acts > .btn')).toEqual(['Withdraw']);
   });
 
   test("a question is the reader's move in the chat's question card; the run that asked no longer shows as working", () => {

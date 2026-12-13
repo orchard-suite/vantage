@@ -98,8 +98,8 @@ export function Nobody({ size = 'sm' }: { readonly size?: FaceSize }) {
 }
 
 /** A person with their face and name, as the reader asked people to read: full name, first name, or the face alone. */
-export function PersonLine({ who, size = 'sm' }: { readonly who: string; readonly size?: FaceSize }) {
-  const name = nameOf(who);
+export function PersonLine({ who, size = 'sm', me }: { readonly who: string; readonly size?: FaceSize; /** The reader's address: the reader reads You. */ readonly me?: string | undefined }) {
+  const name = me && who === me ? 'You' : nameOf(who);
   const show = nameShow();
   return (
     <span className="who-line">

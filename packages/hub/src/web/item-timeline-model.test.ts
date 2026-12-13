@@ -27,13 +27,16 @@ describe('the timeline on an item page', () => {
       { at: at(34), by: 'person', who: me, what: 'created it', changes: [] },
       { at: at(35), by: 'agent', who: 'test', for: me, what: 'started working on it', changes: [] },
       { at: at(36), by: 'agent', who: 'test', for: me, what: 'started try 1', changes: [] },
-      { at: at(50), by: 'agent', who: 'test', for: me, what: 'stopped working on it', changes: [] },
+      { at: at(50), by: 'agent', who: 'test', for: me, what: 'stopped working on it: the agent finished', changes: [{ field: 'Working on it', from: me, to: 'Nobody' }] },
       { at: at(57), by: 'agent', who: 'helper', for: 'someone@example.com', what: 'added a note', changes: [], text: 'The run proved the new fields.' },
     ];
     const rows = timelineModel(entries, 0, keys, me).rows;
     expect(rows.map((r) => r.kind)).toEqual(['one', 'fold', 'one']);
     const fold = rows[1]!;
-    expect(fold.kind === 'fold' ? fold.steps.map((s) => s.what.html) : []).toEqual(['started working on it', 'started try 1', 'stopped working on it']);
+    expect(fold.kind === 'fold' ? fold.steps.map((s) => s.what.html) : []).toEqual(['started working on it', 'started try 1', 'stopped working on it: the agent finished']);
+    // The run's row says how it ended and how long it took; the reader's own name in a field reads You.
+    expect(fold.kind === 'fold' ? fold.says : '').toBe('The agent finished, 15 min, 3 steps');
+    expect(fold.kind === 'fold' ? fold.steps[2]!.changes : []).toEqual([{ field: 'Working on it', from: 'You', to: { html: 'Nobody' } }]);
     const [helper, mine] = ones(rows);
     expect(helper?.text?.html).toContain('The run proved the new fields.');
     expect(helper?.forWhom).toBe('someone');

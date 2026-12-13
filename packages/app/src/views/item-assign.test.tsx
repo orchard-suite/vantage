@@ -83,6 +83,11 @@ describe('who owns an item and who works on it (VANW-913)', () => {
     ]);
   });
 
+  test('the reader reads as You, as owner and as who works on it', () => {
+    const c = draw(item({ owner: 'sam@example.com', holders: ['sam@example.com', 'blake@example.com'], me: 'sam@example.com', assign: { owner: false, hold: false } }));
+    expect([...c.querySelectorAll('.it-facts .who-line')].map((x) => x.textContent)).toEqual(['SAYou', 'SAYou', 'BLblake']);
+  });
+
   test('a reader who may set neither reads both as facts, with no control', () => {
     const c = draw(item({ holders: ['sam@example.com'], assign: { owner: false, hold: false } }));
     expect(c.querySelector('.it-facts')?.textContent).toContain('Working on it');
