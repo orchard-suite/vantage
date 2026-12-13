@@ -7016,6 +7016,9 @@ proposed.
   proposed.
 - **One proposal per run.** An open proposal of its own that already
   names a change is left as it stands.
+- **A held item is its holder's.** A write refused because another run
+  holds the item is not the job's undone work: name the outcome it would
+  link in its summary, for that run, and go on.
 
 **Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
 the run has:
