@@ -36,6 +36,12 @@ function NowLine({ r, href }: { readonly r: FloorRun; readonly href: string | un
         It can pick it up again until <At at={s.heldUntil} />.
       </>
     ) : null;
+    const back = s.handedBack ? (
+      <>
+        {' '}
+        Handed back at <At at={s.handedBack} />; its agent starts on it again next time.
+      </>
+    ) : null;
     if (s.how === 'stopped')
       return (
         <>
@@ -46,23 +52,28 @@ function NowLine({ r, href }: { readonly r: FloorRun; readonly href: string | un
       return (
         <>
           Stopped responding at <At at={s.at} />. It picks up again when it comes back.{held}
+          {back}
         </>
       );
     if (s.how === 'exited')
       return (
         <>
           Closed at <At at={s.at} /> before it finished.{held}
+          {back}
         </>
       );
     return (
       <>
         Timed out at <At at={s.at} /> before it finished.{held}
+        {back}
       </>
     );
   }
   if (r.asks) return <>Paused on {href ? <a href={href}>a question</a> : 'a question'}.</>;
   if (r.resumed) return 'Resumed.';
-  if (r.state === 'finished' && r.summary) return r.summary.split('\n')[0]!.slice(0, 200);
+  // A finished run whose item is still open says who moves it next, so a run that handed its item on never reads as one that quit (VANW-1410).
+  const next = r.state === 'finished' && r.next ? ` ${r.next.key} now waits on ${r.next.who}.` : '';
+  if (r.state === 'finished' && r.summary) return r.summary.split('\n')[0]!.slice(0, 200) + next;
   if (!r.last) return 'Nothing yet.';
   // The last act may be on another item than the one the card names; then it says which.
   const elsewhere = r.last.key !== r.item?.key;
@@ -74,6 +85,7 @@ function NowLine({ r, href }: { readonly r: FloorRun; readonly href: string | un
         </>
       ) : null}
       <b>{elsewhere ? r.last.what.slice(0, 160) : first(r.last.what.slice(0, 160))}</b> at <At at={r.last.at} />
+      {next ? `.${next}` : null}
     </>
   );
 }

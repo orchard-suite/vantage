@@ -78,9 +78,21 @@ export interface Turn {
   readonly person?: TurnPerson;
   /** The turn is a checker's, never the worker's: a second agent's check (VAN-3152). */
   readonly checker?: true;
+  /** The turn is its plan's approval, never the worker's (VAN-3135). */
+  readonly plan?: true;
   /** Who moves next and since when, by the one fold (ORC-4026). */
   readonly mover: Mover;
 }
+
+/**
+ * Whether the turn is carried on, by design, by something other than the
+ * run that worked the item: proof or a wait the hub watches, a person who
+ * answers, approves, or checks it, a second agent's check, or its plan's
+ * approval. A run that let go of an item at such a turn finished its part;
+ * at any other it left work behind (VANW-1410).
+ */
+export const handedOn = (t: Pick<Turn, 'whose' | 'person' | 'checker' | 'plan'>): boolean =>
+  t.whose === 'proof' || t.whose === 'waits' || !!t.checker || !!t.plan || (t.whose === 'person' && t.person?.as !== 'owner');
 
 /** A turn before the fold names its mover. */
 type Whose_ = Omit<Turn, 'mover'>;
@@ -127,9 +139,9 @@ function approverWords(t: TurnInput, roles: readonly string[]): string {
 async function planTurn(r: TurnReads, t: TurnInput, owner: string): Promise<Whose_ | undefined> {
   const { item } = t;
   if (!t.def.moves.some((m) => m.from === item.state && m.step === 'plan')) return undefined;
-  if (levelOf('plan', t.def.steps, await r.steps(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its plan: this space has a person approve plans`, person: { as: 'owner', who: item.owner } };
-  if (await r.covered(item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its plan under a standing delegation` };
-  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner } };
+  if (levelOf('plan', t.def.steps, await r.steps(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its plan: this space has a person approve plans`, person: { as: 'owner', who: item.owner }, plan: true };
+  if (await r.covered(item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its plan under a standing delegation`, plan: true };
+  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner }, plan: true };
 }
 
 /**

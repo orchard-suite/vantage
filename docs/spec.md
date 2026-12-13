@@ -3695,7 +3695,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `<@email>`, a person who may read the workspace), due soon and overdue
   (the owner, the holders, and the watchers), and a run that stopped
   before it finished, lost, lapsed, or exited (the claim's person, the
-  owner, and the watchers), and a move the hub made on the item's proof, when it landed
+  owner, and the watchers; never when it let go of its item at a turn the
+  hub or a person carries on, such as proof, a wait, a question, or an
+  approval, since it finished its part there), and a move the hub made on the item's proof, when it landed
   or reopened (the owner, the holders, and the watchers, beside anyone a
   move out of the new state waits for, by the same rule the Desk shows
   it: never on a done item or for a move that only takes work back,
@@ -3897,11 +3899,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the line above counts them apart. A lane says how the run stands: working (it holds an item), waits
   (its turn is its person's, or it asked a question), idle (its session is
   open but holds no item, so it never counts as working), stopped before
-  it finished (flagged), or done, the ones that need someone first. Its acts sit at the end of
+  it finished (flagged; a run that let go of its item at a turn the hub or
+  a person carries on is done, and says who moves the item next), or done,
+  the ones that need someone first. Its acts sit at the end of
   its bar: Steer, Stop, and its page while it holds an item; Resume once a
   person stopped it; Restart (resume a run a person stopped, else hand its
-  item back to its person's agents, so the next run takes it up where it
-  stopped) and its notes once it stopped. A lane is one line: the face of
+  item back to the run's own agent, which the hub records even when the
+  item was handed to agents already, so that agent's next run takes it up
+  where it stopped; the lane then says handed back and offers Restart no
+  more) and its notes once it stopped. A lane is one line: the face of
   the person its agent acts for, its key, its title, and its state in a word, the full title and status on hover; its
   bars wear the run colors (green working, amber striped waits, red
   stopped, slate done). The lanes are one list, or grouped under the

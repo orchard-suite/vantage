@@ -22,6 +22,8 @@ import type { HandOut } from '../tracking/handout.ts';
 import { eventOf, keyed, runKeys, runOfEvent, RUN_OF } from '../models/event-keys.ts';
 import type { StateClass } from '@vantage/model';
 import type { EventData, ReleaseHow } from '../tracking/state.ts';
+import { moversOf } from '../tracking/movers.ts';
+import { moverText } from '../tracking/mover.ts';
 
 export { spendOf } from './words.ts';
 
@@ -48,6 +50,8 @@ export interface FloorStop {
   readonly resumable: boolean;
   /** Its item is held for its agent until then (VAN-3080). */
   readonly heldUntil?: string;
+  /** Its item was handed back to agents since, then. */
+  readonly handedBack?: string;
 }
 
 export interface FloorRun {
@@ -58,7 +62,7 @@ export interface FloorRun {
   readonly state: FloorState;
   /** It beats now: a bridged session that is alive. */
   readonly live: boolean;
-  /** The item it claims now; else, stopped, the item it left unfinished; else the last item it acted on. */
+  /** The item it claims now; else, stopped, the item it left unfinished; else an open item it handed on; else the last item it acted on. */
   readonly item: FloorItem | null;
   /** It claims that item now. */
   readonly claimed: boolean;
@@ -83,6 +87,8 @@ export interface FloorRun {
   readonly waits: string | null;
   /** No person started it: a job's or a routine's run, or one under a standing delegation. Null for a session a person opened. */
   readonly job: 'routine' | 'delegation' | null;
+  /** It finished, and the item it let go is still open: who moves that item next, in a few words ("the hub"). */
+  readonly next?: { readonly key: string; readonly who: string };
 }
 
 export interface FloorFilter {
@@ -194,7 +200,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
   // The events of these runs, found by their keys and read by position.
   const ofRuns = `${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er')} join items i on i.id = e.item_id`;
-  const [claims, lasts, spends, counts, ends, people, agents, installs] = await Promise.all([
+  const [claims, lasts, spends, counts, rawEnds, people, agents, installs] = await Promise.all([
     q<FloorItem & { run: string; owner_id: string | null; asked: boolean }>(
       `select i.claim_run as run, i.key, ${SLUG}, i.title, i.state, i.class, i.owner_id,
               coalesce((select (m.data ->> 'question')::boolean and m.data ->> 'to' = i.state from item_events m where m.item_id = i.id and m.type = 'moved' order by m.position desc limit 1), false) as asked
@@ -206,10 +212,11 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
          from ${ofRuns} where e.type = 'ran' and ${seen.sql} group by er.run`,
     ),
     q<{ run: string; n: number }>(`select er.run, count(distinct e.item_id)::int as n from ${ofRuns} where ${seen.sql} group by er.run`),
-    q<FloorItem & { run: string; how: FloorStop['how']; at: Date; by: string | null; taken: boolean; resume_agent: string | null; resume_until: Date | null }>(
+    q<FloorItem & { run: string; item_id: string; how: FloorStop['how']; at: Date; by: string | null; taken: boolean; handed: Date | null; resume_agent: string | null; resume_until: Date | null }>(
       `select x.* from (select (select ${RUN_OF('c', "c.data ->> 'run'")} from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) as run,
-              e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.key, ${SLUG}, i.title, i.state, i.class,
-              exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position) as taken, i.resume_agent, i.resume_until
+              e.item_id, e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.key, ${SLUG}, i.title, i.state, i.class,
+              exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position) as taken,
+              (select max(d.at) from item_events d where d.item_id = e.item_id and d.type = 'delegated' and d.position > e.position and d.data -> 'to' is not null and d.data -> 'to' <> 'null'::jsonb) as handed, i.resume_agent, i.resume_until
          from (select distinct k.item_id from ${keyed('$1', runKeys('$2'), true)} k) t
               cross join lateral (select * from item_events r where r.item_id = t.item_id and r.type = 'released' and r.data ->> 'how' in ('stopped', 'exited', 'lost', 'lapsed')) e
               join items i on i.id = e.item_id
@@ -220,6 +227,12 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     ctx.dbRead.query<{ id: string; name: string; host: string | null; client: string }>('select id, name, host, client from agents where id = any($1::text[])', [[...new Set(runs.map((r) => r.agent_id))]]),
     ctx.dbRead.query<{ id: string; template: string }>('select id, template from job_installs where org_id = $1 and id = any($2::text[])', [p.orgId, [...new Set(runs.flatMap((r) => (r.background?.startsWith('routine:') ? [r.background.slice(8)] : [])))]]),
   ]);
+  // An end leaves work behind while its item is open, nobody took it since, and its turn is not one the hub or a person carries on (VANW-1410): a run that let go there finished its part. A person's stop always stands.
+  const open = rawEnds.filter((e) => !e.taken && e.class !== 'done' && e.class !== 'parked');
+  const movers = new Map((await moversOf(ctx, p.orgId, [...new Set(open.filter((e) => e.how !== 'stopped').map((e) => e.item_id))])).map((m) => [m.item.id, m]));
+  const leftWork = (e: (typeof open)[number]): boolean => e.how === 'stopped' || !movers.get(e.item_id)?.handed;
+  const ends = open.filter(leftWork);
+  const handedOn = open.filter((e) => !leftWork(e));
   const routine = new Map(installs.map((x) => [`routine:${x.id}`, x.template]));
   const name = new Map(people.map((x) => [x.id, x.name]));
   const agent = new Map(agents.map((x) => [x.id, x]));
@@ -230,17 +243,18 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     const claim = claims.find((c) => c.run === r.id);
     const last = lasts.find((l) => l.run === r.id);
     const spend = spends.find((s) => s.run === r.id);
-    // The newest end that left work unfinished, on an item nobody took since and that is not done.
-    const end = ends.find((e) => e.run === r.id && !e.taken && e.class !== 'done' && e.class !== 'parked');
+    // The newest end that left work unfinished for an agent.
+    const end = ends.find((e) => e.run === r.id);
     const resumed = !!(end && end.how === 'stopped' && r.resumed_at && r.resumed_at > end.at);
     const stop: FloorStop | null =
       !claim && end && !resumed
-        ? { how: end.how, at: iso(end.at), ...(end.by ? { by: end.by } : {}), resumable: end.how === 'stopped' && !r.gone, ...(end.resume_agent === r.agent_id && end.resume_until && end.resume_until > new Date() ? { heldUntil: iso(end.resume_until) } : {}) }
+        ? { how: end.how, at: iso(end.at), ...(end.by ? { by: end.by } : {}), resumable: end.how === 'stopped' && !r.gone, ...(end.resume_agent === r.agent_id && end.resume_until && end.resume_until > new Date() ? { heldUntil: iso(end.resume_until) } : {}), ...(end.handed ? { handedBack: iso(end.handed) } : {}) }
         : null;
     const live = r.beats && !r.gone;
+    const handed = handedOn.find((e) => e.run === r.id);
     const state: FloorState = claim || (live && !stop) ? 'working' : stop ? 'stopped' : 'finished';
     // A card's title is the item its line is about: the claim, the stop, or the last act.
-    const item = claim ?? (stop && end ? end : last);
+    const item = claim ?? (stop && end ? end : (handed ?? last));
     return {
       id: r.id,
       // What a person first asked of a session names it for them alone; a job is named for its routine, else for its agent.
@@ -264,6 +278,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       // A turn that ended with no act since: the session waits at its prompt for its person.
       waits: state === 'working' && live && r.turn === 'person' && r.turn_at && r.turn_at >= r.last_at ? iso(r.turn_at) : null,
       job: r.background ? (r.background.startsWith('delegation:') ? 'delegation' : 'routine') : null,
+      ...(state === 'finished' && handed ? { next: { key: handed.key, who: moverText(movers.get(handed.item_id)!.mover) } } : {}),
     };
   });
 }

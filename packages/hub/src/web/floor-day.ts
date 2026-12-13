@@ -101,11 +101,18 @@ const MARK_NAMED = 3;
 const ORDER: Record<LaneState, number> = { waits: 0, working: 1, idle: 2, stopped: 3, finished: 4 };
 const hourWords = (h: number): string => `${h % 12 || 12} ${h < 12 || h === 24 ? 'AM' : 'PM'}`;
 
-/** How a stopped run starts again: a run a person stopped resumes while it beats; else its item goes back to its person's agents, and the next run takes it up where this one stopped. */
+/**
+ * How a stopped run starts again: a run a person stopped resumes while it
+ * beats; else its item goes back to the run's own agent, which the hub
+ * records as a hand-back even when the item was handed to agents already,
+ * and that agent's next run takes it up where this one stopped. None once
+ * it was handed back (VANW-1410).
+ */
 export function restartOf(r: FloorRun): Restart | null {
+  if (r.stop?.handedBack) return null;
   if (r.stop?.resumable) return { method: 'POST', url: `/api/v1/runs/${encodeURIComponent(r.id)}/resume`, body: {}, title: 'It picks the item up again' };
   if (!r.item) return null;
-  return { method: 'PUT', url: '/api/v1/items', body: { item: r.item.key, delegate: true }, title: 'The next agent run takes it up where this one stopped' };
+  return { method: 'PUT', url: '/api/v1/items', body: { item: r.item.key, delegate: r.agent.id }, title: `Hands ${r.item.key} back to ${agentName(r.agent)}; it starts on it again next time, where this one stopped` };
 }
 
 /** How a lane stands. A session open that holds no item is idle: it is at work on nothing, so it never counts as working. */
@@ -118,14 +125,14 @@ export const ranOn = (r: FloorRun, from: Date, to: Date): boolean => Date.parse(
 export const dayEnd = (day: Date): Date => instantOf(wallOf(day).getTime() + 24 * HOUR);
 
 const TAGS: Record<Exclude<LaneState, 'waits'>, string> = { working: 'working', idle: 'idle', stopped: 'stopped', finished: 'done' };
-const tagOf = (r: FloorRun, state: LaneState, reader: string): string => (state === 'waits' ? ((r.asks ? r.asks.owner : r.person.id) === reader ? 'waits on you' : 'waits') : TAGS[state]);
+const tagOf = (r: FloorRun, state: LaneState, reader: string): string => (state === 'waits' ? ((r.asks ? r.asks.owner : r.person.id) === reader ? 'waits on you' : 'waits') : state === 'stopped' && r.stop?.handedBack ? 'handed back' : TAGS[state]);
 
 function statusOf(r: FloorRun, state: LaneState, reader: string, now: number): string {
   if (state === 'waits') return `${runStatus(r, reader).text} since ${shortWhen(r.waits ?? r.heard)}`;
   if (state === 'working') return `working ${tookText(Math.max(0, now - Date.parse(r.started)))}`;
   if (state === 'idle') return `open ${tookText(Math.max(0, now - Date.parse(r.started)))}, holds no item`;
-  if (state === 'stopped') return `${runStatus(r, reader).text} ${shortWhen(r.stop?.at ?? r.heard)}`;
-  return `finished ${shortWhen(r.heard)}`;
+  if (state === 'stopped') return `${runStatus(r, reader).text} ${shortWhen(r.stop?.at ?? r.heard)}${r.stop?.handedBack ? `, handed back ${shortWhen(r.stop.handedBack)}` : ''}`;
+  return `finished ${shortWhen(r.heard)}${r.next ? `; ${r.next.key} waits on ${r.next.who}` : ''}`;
 }
 
 /** The least gap between two holds of one item that draws as two bars; a release and a claim again inside it are one stretch of work. */

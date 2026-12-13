@@ -4,16 +4,35 @@ import { testApp } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { note, put } from '../tracking/write.ts';
+import { move, note, put } from '../tracking/write.ts';
 import { claim, finish } from '../tracking/work.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
 import { resumeRun, steerRun, stopRun } from './control.ts';
 import { floorGroups, floorRuns, spendOf } from './read.ts';
+import { restartOf } from '../web/floor-day.ts';
 import { agentCards, agentWhole } from './agents.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
+`;
+
+/** A kind whose shipping state only proof moves on. */
+const SHIPPED = `title: Shipped work
+kind: { prefix: SP, name: Shipped work, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How shipped work ships
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: building, text: Building, class: in-progress }
+      - { id: shipping, text: Shipping, class: in-progress }
+      - { id: done, text: Done, class: done, evidence: [{ deployment: production }] }
+    moves:
+      - { from: open, to: building, who: [author] }
+      - { from: building, to: shipping, who: [author] }
+      - { from: shipping, to: done, who: [proof] }
 `;
 
 async function seeded() {
@@ -71,6 +90,40 @@ describe('the Floor reads runs by where they stand', () => {
     expect(r!.stop?.heldUntil).toBeDefined();
     expect((await refusal(resumeRun(t.ctx, me.principal, 'run-a'))).message).toContain('no longer beats');
   });
+  test('a run that let go of its item where only proof moves it on finished its part: no stop, no notice, and it says who moves next', async () => {
+    const { t, me, run } = await seeded();
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: SHIPPED }) })).status).toBe(201);
+    await put(t.ctx, me.principal, { kind: 'SP', title: 'Ship the price list', owner: 'me' }, 'p9');
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'AUTH-4', undefined, 'c1');
+    await move(t.ctx, a, 'AUTH-4', { to: 'building' }, 'm1');
+    await move(t.ctx, a, 'AUTH-4', { to: 'shipping' }, 'm2');
+    await endRun(t.ctx, a);
+    const [r] = await floorRuns(t.ctx, me.principal);
+    expect(r).toMatchObject({ state: 'finished', stop: null, item: { key: 'AUTH-4' }, next: { key: 'AUTH-4', who: 'the hub' } });
+    expect(await t.ctx.db.query("select 1 from notifications where user_id = $1 and kind = 'lapsed'", [me.principal.userId])).toEqual([]);
+  });
+
+  test('Restart hands the item back to the run that stopped, even when it was handed to agents already, and is offered no more', async () => {
+    const { t, me, agent, run } = await seeded();
+    await put(t.ctx, me.principal, { item: 'AUTH-1', delegate: true }, 'd0');
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
+    await endRun(t.ctx, a);
+    expect(await t.ctx.db.query("select 1 from notifications where user_id = $1 and kind = 'lapsed'", [me.principal.userId])).toHaveLength(1);
+    const [stopped] = await floorRuns(t.ctx, me.principal);
+    const restart = restartOf(stopped!)!;
+    expect(restart).toMatchObject({ method: 'PUT', url: '/api/v1/items', body: { item: 'AUTH-1', delegate: agent.id } });
+    await put(t.ctx, me.principal, restart.body as { item: string; delegate: string }, 'd1');
+    const [back] = await floorRuns(t.ctx, me.principal);
+    expect(back).toMatchObject({ state: 'stopped', stop: { how: 'exited' } });
+    expect(back!.stop?.handedBack).toBeDefined();
+    expect(restartOf(back!)).toBeNull();
+  });
+
   test('a run that left one item unfinished and acted on another after shows the unfinished one', async () => {
     const { t, me, run } = await seeded();
     const a = run('run-a');
