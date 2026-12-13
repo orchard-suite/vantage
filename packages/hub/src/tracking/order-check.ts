@@ -15,6 +15,10 @@
  *   the last goal closed asks the person on the order.
  * - Ask: a goal's open question makes the order the person's move.
  *
+ * The same pass reads who moves next on every open item its events touch
+ * (ORC-4026), and mends or raises each one nobody moves (mover-mend.ts),
+ * so it runs for every organization, with an order open or not.
+ *
  * Each pass that finds news wakes the conversation that wrote the order:
  * a Sprout conversation takes a message from the hub, and a session on a
  * person's machine is named by a `woke` event its listener answers. A
@@ -42,6 +46,7 @@ import { WAITS } from './facts.ts';
 import { put } from './write.ts';
 import { fromOf, MACHINE, TOGETHER, wakeWords, type OrderMove, type OrderNews } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
+import { mendMovers } from './mover-mend.ts';
 import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 
@@ -58,11 +63,11 @@ export const ORDER_AGENT = { id: 'orders', label: 'Orders' } as const;
 /** The key that keeps one order pass queued at a time for an organization. */
 const passKey = (orgId: string): string => `order-pass:${orgId}`;
 
-/** Queues an order pass once this transaction commits, when the organization has an open order. Call inside the transaction that appends the events. */
+/** Queues an order pass once this transaction commits. Call inside the transaction that appends the events. */
 export async function queueOrderPass(tx: Db, orgId: string): Promise<void> {
   const rows = await tx.query<{ id: string }>(
     `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
-     select $1, $2, 'order-pass', '{}'::jsonb, now(), 3, $3 where exists (select 1 from items o join item_kinds k on k.id = o.kind_id where o.org_id = $2 and ${OPEN_ORDER})
+     values ($1, $2, 'order-pass', '{}'::jsonb, now(), 3, $3)
      on conflict do nothing returning id`,
     [randomId(), orgId, passKey(orgId)],
   );
@@ -79,7 +84,8 @@ interface PassEvent {
 /** One pass over the item events since the bookmark: each open order they touch is worked out again. Answers how many events it read and orders it carried. */
 export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read: number; orders: number }> {
   const mark = await maybe<{ position: string }>(ctx.db, 'select position from order_cursors where org_id = $1', [orgId]);
-  // The first pass starts just before the oldest open order's first event, so the order that queued it is carried.
+  const bound = await feedBound(ctx.db);
+  // The first pass starts just before the oldest open order's first event, so the order that queued it is carried; with none open, at the newest event.
   const from =
     mark?.position ??
     (await maybe<{ p: string }>(
@@ -88,8 +94,7 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
         where e.item_id = (select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER} order by o.created_at limit 1)`,
       [orgId],
     ))?.p ??
-    '0';
-  const bound = await feedBound(ctx.db);
+    bound;
   const events = await ctx.db.query<PassEvent>(`select e.position, e.item_id, e.type, e.data from item_events e where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`, [orgId, from, bound]);
   const ids = [...new Set(events.map((e) => e.item_id))];
   const touched = ids.length
@@ -106,6 +111,11 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
     } catch (err) {
       ctx.log.warn('order.carry.failed', { order: o.id, error: err as Error });
     }
+  }
+  try {
+    await mendMovers(ctx, orgId, ids);
+  } catch (err) {
+    ctx.log.warn('mover.mend.failed', { error: err as Error });
   }
   const last = events.at(-1)?.position;
   if (last) await ctx.db.query('insert into order_cursors (org_id, position) values ($1, $2) on conflict (org_id) do update set position = greatest(order_cursors.position, excluded.position)', [orgId, last]);

@@ -79,6 +79,7 @@ const FIXED: Readonly<Record<string, string>> = {
   suggested: 'a suggestion is proposed with vantage_item {"actions":[{"item":"<key>","suggest":{"move":"triage","values":{"label:size":"small"},"why":{"label:size":"..."}}}]}; it changes nothing, and the move takes its values',
   alignment: 'an alignment is written with vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} (guide#alignment); it changes nothing, and stands until the title or body changes',
   'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
+  mover: "who moves next is the hub's, folded from its next turn and what it holds (ORC-4026): a run, a person's machine, a person, or a queue, since when; nobody is a fault the check that carries orders mends or raises. Act on the item to change it",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   showcase: 'a showcase is a verdict on a done item (VAN-3143): vantage_item {"actions":[{"item":"<key>","showcase":{"file":"showcase.html","sentence":"..."}}]} names its page, {"none":"why"} says it gets none, and false takes a page away',
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>, or its release pipeline as pipeline:<host/owner/name>@<sha>, done proof once it passed release-damnit verify; a day you attest rides on the report-done move as on',
@@ -102,6 +103,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.watchers.length ? { watchers: [...c.watchers] } : {}),
     ...(c.claim ? { claim: c.claim } : {}),
     ...(c.turn ? { 'next turn': c.turn } : {}),
+    ...(c.mover ? { mover: c.mover } : {}),
     ...(c.suggested ? { suggested: c.suggested } : {}),
     ...(c.aligned ? { alignment: c.aligned } : {}),
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
@@ -182,7 +184,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'suggested', 'alignment']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'mover', 'suggested', 'alignment']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

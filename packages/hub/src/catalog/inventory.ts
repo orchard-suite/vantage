@@ -10,6 +10,8 @@
 import type { LifecycleMove, LifecycleState } from '@vantage/model';
 import { evidenceText, kindFlow } from './flow.ts';
 import type { Db } from '../db/db.ts';
+import type { Mover } from '../tracking/mover.ts';
+import { faultsBySpace, type ItemMover } from '../tracking/movers.ts';
 import { scopeName, type EditionBody, type Manifest } from '../standards/model.ts';
 import { BLUEPRINTS, PREFIX } from './kinds.ts';
 import type { TermRow } from '../glossary/store.ts';
@@ -36,6 +38,8 @@ export const iso = (d: Date | string | null): string | null => (d === null ? nul
 /** What a push may send beyond the inventory itself: who belongs to each workspace, once the catalog keeps workspaces to their members. */
 export interface InventoryOptions {
   readonly members: boolean;
+  /** Who moves each open item next (ORC-4026), as the push folds it; an item with none sends no mover. */
+  readonly movers?: readonly ItemMover[];
 }
 
 /** Every entity one organization offers, in a stable order, so the same holdings hash the same. */
@@ -54,10 +58,13 @@ export async function inventoryOf(db: Db, orgId: string, hub: string, opts: Inve
   const wsKey = new Map(workspaces.filter((w) => w.kind === 'team').map((w) => [w.id, k(w.slug)]));
   const members = opts.members ? await membersOf(db, orgId) : new Map<string, string[]>();
   const held = await holdingsOf(db, orgId);
+  const faults = faultsBySpace(opts.movers ?? []);
   for (const w of workspaces) {
     const h = w.kind === 'team' ? held.get(w.id) : undefined;
+    const f = w.kind === 'team' && opts.movers ? Object.entries(faults.get(w.id) ?? {}) : undefined;
+    const counted = f ? { no_mover: f.reduce((n, [, c]) => n + c, 0), faults: f.filter(([, c]) => c > 0).map(([n, c]) => `${n}=${c}`) } : {};
     const holds = h ? { documents: h.documents, diagrams: h.diagrams, pages: h.pages, records: h.records, items: h.items, files: h.files, storage_bytes: h.storage_bytes, conversations: h.conversations, changed_at: iso(h.changed_at) } : {};
-    out.push({ blueprint: `${PREFIX}workspace`, key: k(w.slug), title: w.name, fields: kept({ slug: w.slug, kind: w.kind, scope: w.scope, owner: w.owner, level: levelOf(w.level), members: members.get(w.id), ...holds, url: at(`/w/${encodeURIComponent(w.slug)}`) }), relations: {} });
+    out.push({ blueprint: `${PREFIX}workspace`, key: k(w.slug), title: w.name, fields: kept({ slug: w.slug, kind: w.kind, scope: w.scope, owner: w.owner, level: levelOf(w.level), members: members.get(w.id), ...holds, ...counted, url: at(`/w/${encodeURIComponent(w.slug)}`) }), relations: {} });
   }
 
   const docs = await db.query<{ id: string; ws: string; wslug: string; slug: string; name: string; updated_at: Date }>(
@@ -167,12 +174,15 @@ export async function inventoryOf(db: Db, orgId: string, hub: string, opts: Inve
       where i.org_id = $1 and ${TEAM} order by i.key`,
     [orgId],
   );
+  const moves = new Map((opts.movers ?? []).map((m) => [m.item.id, m.mover]));
+  const sayer = await moverWords(db, orgId);
   for (const i of items) {
+    const m = moves.get(i.id);
     out.push({
       blueprint: `${PREFIX}item`,
       key: k(i.key),
       title: `${i.key} ${i.title}`,
-      fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), since_at: new Date(i.since).toISOString(), evidence: i.evidence.flatMap((t) => evidenceText(t) ?? []), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
+      fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), since_at: new Date(i.since).toISOString(), evidence: i.evidence.flatMap((t) => evidenceText(t) ?? []), ...(m ? { mover: m.kind, mover_id: sayer(m), mover_since_at: m.since } : {}), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
       relations: { kind: kindKey.get(i.kind_id) ?? null, parent: i.parent ? k(i.parent) : null, boxes: i.boxes.flatMap((d) => (docKey.has(d) ? [docKey.get(d)!] : [])), decisions: i.records.flatMap((r) => (recKey.has(r) ? [recKey.get(r)!] : [])) },
     });
   }
@@ -269,4 +279,17 @@ export function withIds(e: Entity): Entity {
     }),
   );
   return { ...e, relations };
+}
+
+/** Who a mover is, as the catalog names people and teams: an email, `team:<slug>`, or `agents:<email>`; a run by its id; a fault for nobody. */
+async function moverWords(db: Db, orgId: string): Promise<(m: Mover) => string> {
+  const email = new Map((await db.query<{ id: string; email: string | null }>('select id, email from users where org_id = $1', [orgId])).map((u) => [u.id, u.email?.toLowerCase() ?? u.id]));
+  const slug = new Map((await db.query<{ id: string; slug: string }>('select id, slug from teams where org_id = $1', [orgId])).map((t) => [t.id, t.slug]));
+  return (m) => {
+    if (m.kind === 'nobody') return m.fault;
+    if (m.kind === 'person' || m.kind === 'machine') return email.get(m.who) ?? m.who;
+    if (m.kind === 'run') return m.who;
+    const [kind, id = ''] = m.who.split(':');
+    return kind === 'team' ? `team:${slug.get(id) ?? id}` : kind === 'agents' ? `agents:${email.get(id) ?? id}` : m.who;
+  };
 }

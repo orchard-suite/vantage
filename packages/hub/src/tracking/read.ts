@@ -50,7 +50,7 @@ import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
-import { actingText, bodyOf, itemTurn, people, type Working } from './item-turn.ts';
+import { actingText, bodyOf, itemTurn, moverLine, people, type Working } from './item-turn.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
 import { alignedLine, alignmentOn, type Alignment } from './align.ts';
@@ -120,6 +120,8 @@ export interface Card {
   readonly claim?: string;
   /** For an open item: whose move it is now (VAN-3129). */
   readonly turn?: string;
+  /** Who moves next, by the one fold, and since when (ORC-4026). */
+  readonly mover?: string;
   /** For an item with a suggestion that stands: the values proposed for a move, in one line (VANR-391). */
   readonly suggested?: string;
   /** For an item weighed against its program's lines: the verdict, who wrote it, and whether it still stands (VAN-3151). */
@@ -257,7 +259,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(plan ? { plan } : {}),
     ...(await staleOf(ctx, p, item)),
     ...claim,
-    ...(turn ? { turn: turn.text } : {}),
+    ...(turn ? { turn: turn.text, mover: await moverLine(ctx, turn.mover) } : {}),
     ...(await suggestedOf(ctx.dbRead, item)),
     ...alignedLine(item.key, known ? known.alignment : await alignmentOn(ctx.dbRead, item)),
     ...(await resumeOf(ctx, item)),

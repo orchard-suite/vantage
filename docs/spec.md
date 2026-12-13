@@ -3284,7 +3284,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   word of whoever asked for it. A kind may still draw its own gate, a
   move only a person makes with no step: both outlines name it, a save of
   such a kind in a space at proof warns, and an item there names the
-  people the move names as its next turn and is never an orphan. An
+  people the move names as its next turn and is never an orphan. One
+  fold turns the next turn into who moves next (ORC-4026): a run, a
+  person's machine, a person, or a queue (the hub, the owner's agents, a
+  team), with the time it took the item. The card, an order's move, the
+  Desk's other end, and the catalog row read it; nobody is a fault
+  (orphan, unowned), counted by space on the catalog's workspace row,
+  and the check that carries orders gives it an owner by rule or asks a
+  person in the same pass. An
   approval is never filed as a task, and the Stop hook lets go of an
   item at a person's gate. The worker, as it
   starts, rewrites every saved kind built on a shipped kind from the

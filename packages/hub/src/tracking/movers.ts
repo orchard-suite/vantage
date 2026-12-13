@@ -1,0 +1,56 @@
+/**
+ * The fold of who moves next (ORC-4026), over many open items at once:
+ * what the catalog row carries, what the check that carries orders mends,
+ * and the faults counted by space. Each item's mover is its next turn's,
+ * read the way its card reads it, so the three never disagree.
+ */
+import type { AppContext } from '../context.ts';
+import { criteriaCard, claimOf } from './item-turn.ts';
+import { kindById, type KindRow } from './kinds.ts';
+import { FAULTS, type Fault, type Mover } from './mover.ts';
+import { statesByIds } from './store.ts';
+import { turnOf } from './turn.ts';
+import type { ItemState } from './state.ts';
+
+/** How many items one read of states holds. */
+const BATCH = 200;
+
+/** One open item and who moves it next. */
+export interface ItemMover {
+  readonly item: ItemState;
+  readonly kind: KindRow;
+  readonly mover: Mover;
+}
+
+/** Who moves each open item next: every open item of the organization, or only those named. */
+export async function moversOf(ctx: AppContext, orgId: string, only?: readonly string[]): Promise<ItemMover[]> {
+  if (only && !only.length) return [];
+  const ids = (await ctx.dbRead.query<{ id: string }>(`select id from items where org_id = $1 and class not in ('done', 'parked')${only ? ' and id = any($2::text[])' : ''} order by key`, only ? [orgId, only] : [orgId])).map((r) => r.id);
+  const kinds = new Map<string, KindRow | undefined>();
+  const out: ItemMover[] = [];
+  for (let i = 0; i < ids.length; i += BATCH) {
+    for (const item of await statesByIds(ctx.dbRead, ids.slice(i, i + BATCH))) {
+      if (!kinds.has(item.kindId)) kinds.set(item.kindId, await kindById(ctx.dbRead, item.kindId));
+      const kind = kinds.get(item.kindId);
+      if (!kind) continue;
+      const def = kind.definition;
+      // The turn's words are not read here, so its people stand as their roles; who they are is on the item.
+      const claim = await claimOf(ctx, item);
+      const turn = await turnOf(ctx, { item, def, owner: item.owner ? 'its owner' : null, asker: null, holders: item.holders, claim: claim.claim, criteria: (await criteriaCard(ctx, item, !def.owner)).criteria });
+      if (turn) out.push({ item, kind, mover: turn.mover });
+    }
+  }
+  return out;
+}
+
+/** Open things whose mover is nobody, by space and by fault: what the catalog and the log count (ORC-4026 point 2). */
+export function faultsBySpace(movers: readonly ItemMover[]): Map<string, Record<Fault, number>> {
+  const out = new Map<string, Record<Fault, number>>();
+  for (const { item, mover } of movers) {
+    if (mover.kind !== 'nobody') continue;
+    const n = out.get(item.workspaceId) ?? (Object.fromEntries(FAULTS.map((f) => [f, 0])) as Record<Fault, number>);
+    n[mover.fault]++;
+    out.set(item.workspaceId, n);
+  }
+  return out;
+}

@@ -17,6 +17,11 @@ export function isOrder(def: Pick<KindDef, 'base' | 'root'>): boolean {
 export const MOVES = ['run', 'machine', 'person'] as const;
 export type OrderMove = (typeof MOVES)[number];
 
+/** An open order's move as its check keeps it; none for one closed or not carried yet. The fold of who moves next reads it here (ORC-4026). */
+export function orderMoveOf(item: { readonly class: string; readonly labels: Readonly<Record<string, LabelValue>> }): OrderMove | undefined {
+  return item.class === 'in-progress' ? MOVES.find((m) => m === item.labels['move']) : undefined;
+}
+
 /** Where an order runs its goals when it names no agent template. */
 export const MACHINE = 'machine';
 /** The value of `together` that runs every ready goal at once. */

@@ -19,6 +19,7 @@ import { wakeWords } from './order.ts';
 import { orderMeasures } from './order-measures.ts';
 import { mine } from './mine.ts';
 import { inventoryOf } from '../catalog/inventory.ts';
+import { moversOf } from './movers.ts';
 import { ordersView } from '../web/orders-model.ts';
 import type { EventData } from './state.ts';
 
@@ -156,10 +157,12 @@ describe('the check carries an order', () => {
     const { key } = await put(w.t.ctx, w.session, { kind: 'shop/orders', title: 'Ship the shop cache' }, 'o-shop');
     await link(w.t.ctx, w.session, key, { rel: 'waits-on', target: w.one }, 'l-shop');
     await w.pass();
-    const rows = await inventoryOf(w.t.ctx.db, w.p.orgId, 'https://hub.example');
+    const rows = await inventoryOf(w.t.ctx.db, w.p.orgId, 'https://hub.example', { members: false, movers: await moversOf(w.t.ctx, w.p.orgId) });
     const row = rows.find((e) => e.blueprint.endsWith('item') && e.title.startsWith(`${key} `));
     expect(row?.fields).toMatchObject({ state: 'open', class: 'in-progress' });
     expect(row?.fields['labels']).toContain('move=machine');
+    // Its mover is the same fold as its move (ORC-4026): its person's machine.
+    expect(row?.fields).toMatchObject({ mover: 'machine', mover_id: 'ada@example.com' });
   });
 
   test('one log at three heights: the order keeps it whole, and its person and the space of its goals read its newest line', async () => {

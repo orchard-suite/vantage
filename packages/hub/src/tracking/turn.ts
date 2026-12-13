@@ -28,6 +28,9 @@ import { JOB_WORDS } from '../jobs/triage.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import { anyCovering } from './standing.ts';
 import { ownerKey, ownerLabels } from './owner.ts';
+import type { Owner } from './state.ts';
+import { isOrder, orderMoveOf } from './order.ts';
+import { moverOf, type Mover } from './mover.ts';
 
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
 export interface TurnInput {
@@ -73,8 +76,8 @@ function proofOnly(t: TurnInput): readonly string[] {
   return out.length && out.every((m) => (m.who ?? []).includes('proof')) ? out.map((m) => m.label ?? `move it to ${m.to}`) : [];
 }
 
-/** Which person a person's turn is: its owner, whoever answers its question, or whoever approves it. A line of its Done when is never a person's (VAN-3138). */
-export type TurnPerson = { readonly as: 'owner' | 'answerer' | 'approver' };
+/** Which person a person's turn is: its owner, whoever answers its question, or whoever approves it, and who that is; none when nobody is. A line of its Done when is never a person's (VAN-3138). */
+export type TurnPerson = { readonly as: 'owner' | 'answerer' | 'approver'; readonly who: Owner | null };
 
 /** An item's next turn: whose it is, in one line, the open items it waits on when those hold it, and which person when it is a person's. */
 export interface Turn {
@@ -84,7 +87,12 @@ export interface Turn {
   readonly person?: TurnPerson;
   /** The turn is a checker's, never the worker's: a second agent's check (VAN-3152). */
   readonly checker?: true;
+  /** Who moves next and since when, by the one fold (ORC-4026). */
+  readonly mover: Mover;
 }
+
+/** A turn before the fold names its mover. */
+type Whose_ = Omit<Turn, 'mover'>;
 
 /** What the reader is to an item: whether they own it, answer its question, or make an approval out of its state, and their address. */
 export interface TurnReader {
@@ -106,6 +114,12 @@ function approvalsOut(t: TurnInput): { readonly label: string; readonly who: rea
   return t.def.moves.filter((m) => m.from === t.item.state && m.approval && !m.step && (m.who ?? []).some((r) => r !== 'holder' && r !== 'proof' && r !== 'job')).map((m) => ({ label: m.label ?? `move it to ${m.to}`, who: m.who ?? [] }));
 }
 
+/** Who approves, as one person or team: its owner where a role names it, else its asker, else its owner. */
+function approverOf(t: TurnInput, roles: readonly string[]): Owner | null {
+  if (!roles.includes('owner') && roles.includes('asker') && t.item.askerId) return { kind: 'user', id: t.item.askerId };
+  return t.item.owner;
+}
+
 /** Who approves, in the card's words: its owner and asker by name, any other role by its name. */
 function approverWords(t: TurnInput, roles: readonly string[]): string {
   const words = roles.map((r) => (r === 'owner' ? (t.owner ?? 'its owner') : r === 'asker' ? (t.asker ?? 'its asker') : r === 'author' ? 'anyone who writes its space' : `its ${r}`));
@@ -119,12 +133,12 @@ function approverWords(t: TurnInput, roles: readonly string[]): string {
  * a session they start, saying that no delegation lets an agent approve it
  * alone, so it never waits in silence.
  */
-async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<Turn | undefined> {
+async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<Whose_ | undefined> {
   const { item } = t;
   if (!t.def.moves.some((m) => m.from === item.state && m.step === 'plan')) return undefined;
-  if (levelOf('plan', t.def.steps, (await stepsIn(ctx.dbRead, [item.workspaceId])).get(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its plan: this space has a person approve plans`, person: { as: 'owner' } };
+  if (levelOf('plan', t.def.steps, (await stepsIn(ctx.dbRead, [item.workspaceId])).get(item.workspaceId)) === 'person') return { whose: 'owner', text: `${owner}, to approve its plan: this space has a person approve plans`, person: { as: 'owner', who: item.owner } };
   if (await anyCovering(ctx.dbRead, item)) return { whose: 'agents', text: `the agents acting for ${owner}, to approve its plan under a standing delegation` };
-  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner' } };
+  return { whose: 'owner', text: `${owner}, or their agent in a session they start, to approve its plan: no standing delegation lets an agent approve it alone`, person: { as: 'owner', who: item.owner } };
 }
 
 /**
@@ -132,7 +146,7 @@ async function planTurn(ctx: AppContext, t: TurnInput, owner: string): Promise<T
  * where the space checks by proof, a second agent's at agent, and at
  * person the people the move names, who did not work it. Never an orphan.
  */
-async function checkTurn(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
+async function checkTurn(ctx: AppContext, t: TurnInput): Promise<Whose_ | undefined> {
   const { item } = t;
   const move = t.def.moves.find((m) => m.from === item.state && m.step === 'check');
   if (!move) return undefined;
@@ -140,7 +154,8 @@ async function checkTurn(ctx: AppContext, t: TurnInput): Promise<Turn | undefine
   const level = levelOf('check', t.def.steps, (await stepsIn(ctx.dbRead, [item.workspaceId])).get(item.workspaceId));
   if (level === 'proof') return { whose: 'proof', text: `the hub, to ${label} once every line is ticked and its commits are released: this space checks by proof` };
   if (level === 'agent') return { whose: 'agents', text: `a second agent that never held it, to ${label}: this space has an agent check`, checker: true };
-  return { whose: 'person', text: `${approverWords(t, (move.who ?? []).filter((r) => r !== 'holder' && r !== 'proof'))}, to ${label}: this space has a person check`, person: { as: 'approver' } };
+  const roles = (move.who ?? []).filter((r) => r !== 'holder' && r !== 'proof');
+  return { whose: 'person', text: `${approverWords(t, roles)}, to ${label}: this space has a person check`, person: { as: 'approver', who: approverOf(t, roles) } };
 }
 
 /** The day a not-started item starts, when that day has not come in the estate's zone (VAN-3140). */
@@ -149,25 +164,41 @@ export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>,
   return item.class === 'not-started' && item.began === null && typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : undefined;
 }
 
-/** The item's next turn; none for an item done, or parked with no question open. */
-export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
+/** An open order's turn, from the move its check keeps (VAN-5049): its person's, its runs', or their machine's. */
+function orderTurn(t: TurnInput): Whose_ | undefined {
+  const move = orderMoveOf(t.item);
+  const owner = t.owner ?? 'its owner';
+  if (move === 'person') return { whose: 'owner', text: `${owner}, to say what its goals wait on`, person: { as: 'owner', who: t.item.owner } };
+  if (move === 'machine') return { whose: 'agents', text: `the machine of ${owner}, which works its goals` };
+  if (move === 'run') return { whose: 'agents', text: 'the runs that work its goals' };
+  return undefined;
+}
+
+/** Whose turn it is, before the fold names its mover. */
+async function whoseTurn(ctx: AppContext, t: TurnInput): Promise<Whose_ | undefined> {
   const { item } = t;
   // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
-  if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(ctx, item)}, to answer its question`, person: { as: 'answerer' } };
+  if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(ctx, item)}, to answer its question`, person: { as: 'answerer', who: item.questions[0]!.to[0] ?? item.owner } };
   if (item.class === 'done' || item.class === 'parked') return undefined;
+  const order = isOrder(t.def) ? orderTurn(t) : undefined;
+  if (order) return order;
   // Work handed in for approval waits on the approver the same way.
   const approvals = approvalsOut(t);
   // A person's check waits on them the same way, even while its worker still holds it (VAN-3152).
   const check = await checkTurn(ctx, t);
   if (check?.whose === 'person') return check;
-  if (approvals.length) return { whose: 'person', text: `${approverWords(t, [...new Set(approvals.flatMap((a) => a.who))].filter((r) => r !== 'holder'))}, to ${[...new Set(approvals.map((a) => a.label))].join(' or ')}`, person: { as: 'approver' } };
+  if (approvals.length) {
+    const roles = [...new Set(approvals.flatMap((a) => a.who))].filter((r) => r !== 'holder');
+    return { whose: 'person', text: `${approverWords(t, roles)}, to ${[...new Set(approvals.map((a) => a.label))].join(' or ')}`, person: { as: 'approver', who: approverOf(t, roles) } };
+  }
   if (t.claim) return { whose: 'holder', text: `its holder: ${t.claim}` };
   if (t.holders.length) return { whose: 'holder', text: `its holder: ${t.holders.join(', ')}` };
   // Before the day it starts, it waits on the date; its owner may start it early (VAN-3140).
   const starts = startsLater(item);
   if (starts) return { whose: 'waits', text: `the day it starts, ${starts}; ${t.owner ?? 'its owner'} may start it early` };
+  const mine = { as: 'owner' as const, who: item.owner };
   // A task is a thing a person does (VAN-3135, VAN-3139): its owner's to do and mark done, unless they handed it to agents.
-  if (rootOf(t.def) === 'task' && !(item.delegate && !item.heldBack)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to do it and mark it done`, person: { as: 'owner' } };
+  if (rootOf(t.def) === 'task' && !(item.delegate && !item.heldBack)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to do it and mark it done`, person: mine };
   const job = t.def.states.find((st) => st.id === item.state)?.job;
   if (job) return { whose: 'agents', text: `${JOB_WORDS[job]} installed in its space, which works it out and moves it on (VAN-3134)` };
   const waits = await waitingOn(ctx, item);
@@ -182,12 +213,30 @@ export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | unde
   if (plan) return plan;
   // Started work keeps its turn when nobody is on it and it went back to where it starts (VAN-3136).
   const started = item.class === 'in-progress' || (item.class === 'not-started' && item.began !== null);
-  if (started && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open`, person: { as: 'owner' } } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
+  if (started && work.length) return item.heldBack ? { whose: 'owner', text: `${owner}: held back from agents, with ${lineList(work)} open`, person: mine } : { whose: 'agents', text: `the agents acting for ${owner}, to meet ${lineList(work)}` };
   if (check) return check;
   const proof = proofOnly(t);
   if (proof.length) return { whose: 'proof', text: `the hub, to ${[...new Set(proof)].join(' or ')} once its proof arrives: no person or agent moves it on` };
   if (started && (await hasFact(ctx.dbRead, item.id, 'orphan'))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };
   if (item.class === 'not-started' && item.delegate && !item.heldBack) return { whose: 'agents', text: `the agents it is delegated to, to start it` };
-  const theirs = t.owner ? { person: { as: 'owner' as const } } : {};
+  const theirs = t.owner ? { person: mine } : {};
   return { whose: 'owner', text: item.class === 'not-started' ? `${owner}, to start it or hand it to agents: nobody holds it and it is not delegated` : owner, ...theirs };
+}
+
+/** When the newest event of a kind on the item was made: its claim, or an order's move. */
+async function newestAt(ctx: AppContext, itemId: string, which: 'claim' | 'move'): Promise<string | undefined> {
+  const where = which === 'claim' ? "type = 'claimed'" : "type = 'changed' and data -> 'labels' ? 'move'";
+  const r = await ctx.dbRead.query<{ at: Date }>(`select at from item_events where item_id = $1 and ${where} order by position desc limit 1`, [itemId]);
+  return r[0] ? new Date(r[0].at).toISOString() : undefined;
+}
+
+/** The item's next turn and who moves next by the one fold; none for an item done, or parked with no question open. */
+export async function turnOf(ctx: AppContext, t: TurnInput): Promise<Turn | undefined> {
+  const turn = await whoseTurn(ctx, t);
+  if (!turn) return undefined;
+  const { item } = t;
+  const claimedAt = t.claim ? ((await newestAt(ctx, item.id, 'claim')) ?? item.updatedAt) : undefined;
+  const move = isOrder(t.def) ? orderMoveOf(item) : undefined;
+  const order = move ? { move, at: (await newestAt(ctx, item.id, 'move')) ?? item.stateSince } : undefined;
+  return { ...turn, mover: moverOf({ item, turn, claimedAt, order }) };
 }
