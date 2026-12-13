@@ -125,7 +125,7 @@ function Row({ r, api }: { readonly r: TlRow; readonly api: string }) {
             <summary className="tl-h">
               <b>{r.who}</b>
               <span className="tl-tag tl-by-agent">agent</span>
-              <span className="tl-what">{`${r.steps.length} steps`}</span>
+              <span className="tl-what">{r.says}</span>
               <Time at={r.last}>{span}</Time>
             </summary>
             <ol className="tl-steps">

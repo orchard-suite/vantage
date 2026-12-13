@@ -87,6 +87,8 @@ describe('an item page in plain words', () => {
     setTimeZone('America/Chicago');
     const says = (over: Partial<Card>, me?: string): string => standsOf(card(over), me);
     expect(says({ working: { by: 'shop on laptop-1 for user@example.com', until: '2026-11-30T02:40:00Z', seen: '2026-11-30T01:59:00Z' } })).toBe('Building since Sun, Nov 29. shop on laptop-1 for user works on it now.');
+    // Working for the reader, it says no "for": the page names the reader as you.
+    expect(says({ working: { by: 'shop on laptop-1 for user@example.com', until: '2026-11-30T02:40:00Z', seen: '2026-11-30T01:59:00Z' } }, 'user@example.com')).toBe('Building since Sun, Nov 29. shop on laptop-1 works on it now.');
     expect(says({ resume: { agent: 'shop on laptop-1', until: '2026-12-01T21:00:00Z' } })).toBe('Building since Sun, Nov 29. Paused: shop on laptop-1 can pick it up again until today, 3:00 PM CST.');
     expect(says({})).toBe('Building since Sun, Nov 29. User is on it.');
     expect(says({}, 'user@example.com')).toBe('Building since Sun, Nov 29. You are on it.');

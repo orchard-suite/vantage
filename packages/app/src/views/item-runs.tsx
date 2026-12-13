@@ -110,13 +110,13 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
     <section className="ym" aria-labelledby="ym-h">
       <p className="ym-top">Your move</p>
       <h2 id="ym-h">{`Try ${run.round} ${RUN_ENDED[run.outcome!]}.`}</h2>
-      <p className="ym-why">{run.retry === false ? "Trying again won't help. Change the instructions, or cancel it." : 'Try again, change the instructions, or cancel it.'}</p>
+      <p className="ym-why">{run.retry === false ? "Trying again won't help. Change the instructions, or withdraw it." : 'Try again, change the instructions, or withdraw it.'}</p>
       {result}
       {left}
       <div className="ym-acts">
         {run.retry === false ? null : <ActButton url={`${p.api}/runs/act`} body={{ act: 'retry' }} label="Try again" primary />}
         {done}
-        <ActButton url={`${p.api}/runs/act`} body={{ act: 'withdraw' }} label="Cancel" />
+        <ActButton url={`${p.api}/runs/act`} body={{ act: 'withdraw' }} label="Withdraw" title="Stop the agent trying: the item stays where it is" />
         <details className="ym-say">
           <summary className="btn ghost">Change and try again</summary>
           <SayForm url={`${p.api}/runs/act`} body={{ act: 'refine' }} id="ym-refine" placeholder="What should the next try do differently?" label="Change and try again" />

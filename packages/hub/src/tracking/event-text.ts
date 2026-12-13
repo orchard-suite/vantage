@@ -49,7 +49,7 @@ export const RELEASED: Readonly<Record<ReleaseHow, string>> = {
 export const DONE: Readonly<Record<Grade, string>> = { proven: 'confirmed it is done', approved: 'approved it as done', attested: 'marked it done' };
 
 /** How a person's act on an agent's try reads. */
-export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', refine: 'changed and retried', withdraw: 'canceled' };
+export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', refine: 'changed and retried', withdraw: 'withdrawn' };
 
 /** How each end of an agent's try reads. */
 export const RUN_ENDED: Readonly<Record<RunOutcome, string>> = { done: 'done', failed: 'failed', waiting: 'waiting for a person', aborted: 'stopped', budget: 'out of budget' };

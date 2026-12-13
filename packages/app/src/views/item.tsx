@@ -363,15 +363,14 @@ const held = (m: ItemModel): boolean => !!m.agents?.runs?.question || !!m.waits;
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const runs = m.agents?.runs;
-  // A question leads the page, above the item (VAN-3147).
-  const asking = !!runs?.question;
+  // What waits on the reader leads the page, above the item: a run's question (VAN-3147), or a run that ended needing them.
   // What it waits on and frees lead the page; the fold keeps the rest of its links.
   const rest = m.links ? m.links.groups.filter((g) => !CHAIN.has(g.label)) : [];
   const links = rest.reduce((n, g) => n + g.targets.length, 0);
   return (
     <div className="case item-case">
       {m.partOf ? <PartOf p={m.partOf} /> : null}
-      {asking ? <YourMove item={m} /> : null}
+      <YourMove item={m} />
       <PageHeader
         tile={{ form: 'item', ring: m.cls }}
         title={m.title}
@@ -396,7 +395,6 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       {m.track ? <Track steps={m.track} /> : null}
       <Band m={m} />
       <Facts m={m} />
-      {asking ? null : <YourMove item={m} />}
       <div className="it-main">
         {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
         {m.stale ? <Stale s={m.stale} /> : null}

@@ -226,8 +226,10 @@ export function standsOf(c: Card, me?: string): string {
   const on = day in AT_DAY ? day : `on ${day}`;
   const head = c.class === 'done' ? `${cap(c.stateText)} ${on}.` : `${cap(c.stateText)} since ${day}.`;
   const people = c.holders.map((h) => (h === me ? 'you' : h));
+  // An agent working for the reader says no "for": the page names the reader as you.
+  const by = c.working && me ? c.working.by.replace(` for ${me}`, '') : c.working?.by;
   const who = c.working
-    ? named(`${c.working.by} works on it now.`)
+    ? named(`${by} works on it now.`)
     : c.resume
       ? `Paused: ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.`
       : people.length
