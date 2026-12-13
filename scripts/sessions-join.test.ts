@@ -89,6 +89,17 @@ describe('which session made each event', () => {
     expect(out.left.map((l) => [l.part, l.events])).toEqual([['mcp:c3', 2], ['mcp:c4', 1]]);
   });
 
+  test('a call that names an item by a key it once held made its event', () => {
+    const sessions = [session('sess-a', [[10, 12, 'SHOP-7']]), session('sess-b', [[10, 12, 'SW-2']])];
+    const events = [event('agent:agt_1', 1, 11, 'SW-7')];
+    const lump = [{ id: 'agent:agt_1', whole: false }];
+    // Both calls were in flight, and neither names the key the item holds now.
+    expect(place(sessions, lump, events).placed).toBe(0);
+    const out = place(sessions, lump, events, { 'SW-7': ['SHOP-7'] });
+    expect([...out.pieces]).toEqual([['sess-a', [{ part: 'agent:agt_1', first: 1, last: 1 }]]]);
+    expect([out.placed, out.named]).toEqual([1, 1]);
+  });
+
   test('a run of many sessions goes by stretches, which end at an event nobody, or more than one session, could have made', () => {
     const sessions = [session('sess-a', [[10, 12, 'SW-1'], [30, 31, 'SW-1'], [70, 71, 'SW-5']]), session('sess-b', [[20, 21, 'SW-2'], [70, 71, 'SW-5']])];
     const out = place(sessions, [{ id: 'agent:agt_1', whole: false }], [

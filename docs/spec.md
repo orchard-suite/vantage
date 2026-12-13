@@ -4019,7 +4019,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`POST /api/v1/past-sessions`). An event is a session's when that
   session's call was in flight as the hub wrote it: the one such call
   that names the event's item, or, in an agent's run, the only call to
-  the hub in flight, since a bulk call names no item. The hub says how
+  the hub in flight, since a bulk call names no item. A call names an
+  item by the key it had then, so the hub hands out each key an item
+  once held beside the key it holds now. The hub says how
   each event reached it: one that came outside MCP was a shell call's,
   so a tool call in flight is no evidence alone. A connection goes whole to the session whose
   calls name more of its events than any other's; an agent's run goes by

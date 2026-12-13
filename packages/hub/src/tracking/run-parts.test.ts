@@ -40,6 +40,18 @@ async function seeded() {
 const past = (run: string, pieces: PastSession['pieces'], title = 'Why is the checkout test flaky?'): PastSession => ({ run, title, started: ago(3), ended: ago(2), seat: { machine: 'laptop-1', app: 'Claude Code', dir: '/work/shop' }, pieces });
 
 describe('past sessions', () => {
+  test('an item that changed its key is offered with the key it held, since a transcript names it by that one', async () => {
+    const { t, me, run } = await seeded();
+    await note(t.ctx, run('mcp:c1'), 'AUTH-1', 'The cache key leaves out the currency.', 'n1');
+    await note(t.ctx, run('mcp:c1'), 'AUTH-2', 'The read path skips the cache on a miss.', 'n2');
+    expect((await piecesOf(t.ctx, me.principal, FROM, TO)).held).toBeUndefined();
+    // The space takes another code: every key under it follows, and each item still answers to the one it held.
+    await t.ctx.db.query("update key_codes set code = 'TILL' where code = 'AUTH' and retired_at is null");
+    const open = await piecesOf(t.ctx, me.principal, FROM, TO);
+    expect(open.events.map((e) => e.key)).toEqual(['TILL-1', 'TILL-2']);
+    expect(open.held).toEqual({ 'TILL-1': ['AUTH-1'], 'TILL-2': ['AUTH-2'] });
+  });
+
   test('a connection\'s run joins its session whole: the session is made, every read finds the events under it, and the piece\'s address opens it', async () => {
     const { t, me, as, run, rows, keys } = await seeded();
     await note(t.ctx, run('mcp:c1'), 'AUTH-1', 'The cache key leaves out the currency.', 'n1');

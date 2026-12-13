@@ -63,6 +63,8 @@ export interface Pieces {
   /** The runs the events are of: one named for a connection was one session's, whole. */
   readonly parts: { id: string; whole: boolean }[];
   readonly events: PieceEvent[];
+  /** Each other key an item here once held, by the key it holds now: a transcript names an item by the key it had then. */
+  readonly held?: Record<string, string[]>;
   /** The position to read on from, when the window holds more. */
   readonly next?: number;
 }
@@ -94,18 +96,23 @@ export async function piecesOf(ctx: AppContext, p: Principal, from: Date, to: Da
   );
   if (!parts.length) return { parts: [], events: [] };
   const ids = parts.map((r) => r.id);
-  const rows = await ctx.dbRead.query<{ part: string; position: string; at: Date; key: string; type: string; surface: string }>(
+  const rows = await ctx.dbRead.query<{ part: string; position: string; at: Date; item: string; key: string; type: string; surface: string }>(
     // Every event of each run, so a stretch a machine names never covers one it did not see.
-    `select e.run as part, e.position, e.at, i.key, e.type, e.surface from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join item_rows i on i.id = e.item_id
+    `select e.run as part, e.position, e.at, i.id as item, i.key, e.type, e.surface from ${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} join item_rows i on i.id = e.item_id
       where e.run = any($2::text[]) and k.at >= $3 and k.at < $4 and e.position > $5
       order by e.position limit ${PIECE_EVENTS + 1}`,
     [p.orgId, ids, from, to, after],
   );
   const page = rows.slice(0, PIECE_EVENTS);
   const last = page[page.length - 1];
+  const now = new Map(page.map((e) => [e.item, e.key]));
+  const once = await ctx.dbRead.query<{ item: string; key: string }>('select item_id as item, key from item_keys where org_id = $1 and item_id = any($2::text[]) order by key', [p.orgId, [...now.keys()]]);
+  const held: Record<string, string[]> = {};
+  for (const k of once) if (k.key !== now.get(k.item)) (held[now.get(k.item)!] ??= []).push(k.key);
   return {
     parts: parts.map((r) => ({ id: r.id, whole: r.id.startsWith(CONNECTION_RUN) })),
     events: page.map((e) => ({ part: e.part, position: Number(e.position), at: e.at.toISOString(), key: e.key, type: e.type, surface: e.surface })),
+    ...(Object.keys(held).length ? { held } : {}),
     ...(rows.length > PIECE_EVENTS && last ? { next: Number(last.position) } : {}),
   };
 }

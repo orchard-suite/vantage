@@ -107,7 +107,8 @@ export function readSession(run, transcripts, hub) {
 /**
  * Which session made each event, and so which pieces are whose. An event
  * is a session's when that session's call was in flight as the hub wrote
- * it: the one such call that names the event's item, or, for a run of
+ * it: the one such call that names the event's item, by its key now or
+ * one it held before, or, for a run of
  * unnamed calls, the only call to the hub in flight, since a bulk call
  * names no item. The hub says how each event reached it: one that came
  * outside MCP was a shell call's, so a tool call in flight is no evidence
@@ -119,8 +120,9 @@ export function readSession(run, transcripts, hub) {
  * @param {readonly ReturnType<typeof readSession>[]} sessions
  * @param {readonly { id: string, whole: boolean }[]} parts
  * @param {readonly { part: string, position: number, at: string, key: string, surface?: string }[]} events
+ * @param {Readonly<Record<string, readonly string[]>>} [held] each other key an item once held, by its key now
  */
-export function place(sessions, parts, events) {
+export function place(sessions, parts, events, held = {}) {
   const flying = new Map();
   for (const s of sessions)
     for (const c of s.calls) {
@@ -137,7 +139,7 @@ export function place(sessions, parts, events) {
     for (const c of flying.get(Math.floor(t / MINUTE)) ?? []) {
       if (t < c.from || t > c.to) continue;
       if (c.speaks && (tool || c.shell || e.surface === undefined)) any.add(c.run);
-      if (c.keys.has(e.key)) by.add(c.run);
+      if (c.keys.has(e.key) || held[e.key]?.some((k) => c.keys.has(k))) by.add(c.run);
     }
     if (by.size === 1) return { run: [...by][0], named: true };
     return unnamed && !by.size && any.size === 1 ? { run: [...any][0], named: false } : undefined;
@@ -236,13 +238,15 @@ export async function joinPast(o) {
   const to = new Date(Date.now() + 60_000).toISOString();
   const parts = [];
   const events = [];
+  const held = {};
   for (let after = 0; after !== undefined; ) {
     const page = await api(`/past-sessions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&after=${after}`);
     if (!parts.length) parts.push(...page.parts);
     events.push(...page.events);
+    Object.assign(held, page.held);
     after = page.next;
   }
-  const placed = place(ours, parts, events);
+  const placed = place(ours, parts, events, held);
   const wholes = new Set(parts.filter((p) => p.whole).map((p) => p.id));
   log(`${events.length} events wait in ${parts.length} runs the hub named; ${placed.placed} are placed: ${placed.named} by a call that names their item, ${placed.alone} by the only call in flight.`);
   const [whole, lumps] = [placed.left.filter((l) => wholes.has(l.part)), placed.left.filter((l) => !wholes.has(l.part))];
