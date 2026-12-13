@@ -137,4 +137,32 @@ describe('the schedule a reader opens', () => {
     const kind = await t.json(`/api/v1/schedule?kind=PLAN`, { headers: ada.headers });
     expect((kind.body as unknown as ScheduleData).programs[0]!.lanes[0]!.cards).toEqual([a1, a2]);
   });
+
+  test('a space that serves two programs gives each only its own items and builders', async () => {
+    const t = await testApp();
+    opened.push(t);
+    const ada = await t.bearer('ada');
+    const p = ada.principal;
+    const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[];
+    const ws = spaces.find((w) => w.kind !== 'personal') ?? spaces[0]!;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
+    await replaceScopes(t.ctx.db, p.orgId, 'hub', [
+      { id: 'shop', name: 'Shop', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} },
+      { id: 'payments', name: 'Payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} },
+    ]);
+    const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
+    await beat(t.ctx, session, undefined);
+    const cart = (await put(t.ctx, p, { kind: 'PLAN', title: 'The cart', owner: 'me', scope: 'shop', place: 'last' }, 'q1')).key;
+    const refund = (await put(t.ctx, p, { kind: 'PLAN', title: 'Refunds', owner: 'me', scope: 'payments', place: 'last' }, 'q2')).key;
+    await claim(t.ctx, session, cart, undefined, 'c1');
+
+    const s = (await t.json(`/api/v1/schedule?space=${ws.slug}&mode=everything`, { headers: ada.headers })).body as unknown as ScheduleData;
+    const shop = s.programs.find((x) => x.id === 'shop')!;
+    const payments = s.programs.find((x) => x.id === 'payments')!;
+    expect(Object.keys(shop.cards)).toEqual([cart]);
+    expect(Object.keys(payments.cards)).toEqual([refund]);
+    expect(shop.lanes.filter((l) => l.builder?.live)).toHaveLength(1);
+    expect(payments.lanes.filter((l) => l.builder?.live)).toHaveLength(0);
+  });
 });

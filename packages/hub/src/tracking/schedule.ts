@@ -32,6 +32,12 @@ export interface SchedulePlace {
   readonly name: string;
   readonly workspaces: readonly string[];
   readonly open: number;
+  /**
+   * Which of those spaces' items are its own, by the scope each falls in: a
+   * space can serve several programs, so a map's place holds only the items
+   * under it. Absent, every item of its spaces is its own, as on a kind's own schedule.
+   */
+  readonly holds?: (workspace: string, scope: string | null) => boolean;
 }
 
 /** The kinds whose items are work a builder takes: not an order, a person's task, a goal, a date, or a card the hub raised. */
@@ -95,6 +101,7 @@ interface ItemRead {
   readonly parent_id: string | null;
   readonly workspace: string;
   readonly workspace_id: string;
+  readonly scope: string | null;
   readonly kind_id: string;
   readonly claim_run: string | null;
   readonly claimed_at: Date | null;
@@ -115,7 +122,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const [items, done, orders, kindRows, runs, limit] = await Promise.all([
     ctx.dbRead.query<ItemRead>(
       `select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, i.labels ->> 'horizon' as horizon, i.parent_id,
-              w.slug as workspace, i.workspace_id, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
+              w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
               (select max(c.at) from item_events c where c.item_id = i.id and c.type = 'claimed') as claimed_at,
               i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked,
               (select array_agg(${WAIT_NAME}) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits,
@@ -125,8 +132,8 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${vis.sql}`,
       [p.orgId, spaces, ...vis.params],
     ),
-    ctx.dbRead.query<{ key: string; title: string; workspace: string; workspace_id: string; run: string | null; release: string | null }>(
-      `select i.key, i.title, w.slug as workspace, i.workspace_id, (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run, ${NEWEST_RELEASE} as release
+    ctx.dbRead.query<{ key: string; title: string; workspace: string; workspace_id: string; scope: string | null; run: string | null; release: string | null }>(
+      `select i.key, i.title, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run, ${NEWEST_RELEASE} as release
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
         where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class = 'done' and i.state_since >= $${vis.params.length + 3} and ${WORK_ROOT} and ${vis.sql}
         order by i.state_since desc limit 100`,
@@ -173,7 +180,8 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const steerable = new Set([...reach.roles.entries()].filter(([, role]) => role === 'author').map(([id]) => id));
   const programs: ScheduleProgram[] = places.map((place) => {
     const mine = new Set(place.workspaces);
-    const its = items.filter((i) => mine.has(i.workspace_id));
+    const owns = (i: { readonly workspace_id: string; readonly scope: string | null }): boolean => mine.has(i.workspace_id) && (place.holds?.(i.workspace_id, i.scope) ?? true);
+    const its = items.filter(owns);
     const keys = new Set(its.map((i) => i.key));
     const planItems: PlanItem[] = its.map((i) => {
       const def = defs.get(i.kind_id);
@@ -203,7 +211,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       };
     });
     const planOrders: PlanOrder[] = orders.filter((o) => o.goals.some((g) => keys.has(g))).map((o) => ({ id: o.id, key: o.key, title: o.title, url: itemUrl(o.workspace, o.key), goals: o.goals }));
-    const planDone: PlanDone[] = done.filter((d) => mine.has(d.workspace_id)).map((d) => {
+    const planDone: PlanDone[] = done.filter(owns).map((d) => {
       const rel = releaseUnder(d.release);
       return { key: d.key, title: d.title, url: itemUrl(d.workspace, d.key), ...(rel ? { release: rel.tag } : {}), ...(d.run ? { run: d.run } : {}) };
     });
