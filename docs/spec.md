@@ -3529,7 +3529,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   line. An order is not work to a forecast. The hub's
   telemetry counts open orders by whose move, their tries, and the
   longest wait on a machine.
-  A person starts an item from its page (ORC-1025): `POST
+  A person starts an item from its page with Start with agents
+  (ORC-1025): `POST
   /items/:item/start` makes it the last goal of their open order for its
   program (the item's scope) at that seat, or opens one in the item's
   space, else their own, with no `from`. A `machine` order with no `from`

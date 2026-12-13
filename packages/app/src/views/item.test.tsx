@@ -137,10 +137,10 @@ describe('an item', () => {
     expect(container.querySelector('form.it-note')).toBeNull();
   });
 
-  test('Start orders it on the reader\'s machine in one press; with no conversation named there, it says what to do and offers the templates (ORC-1025)', async () => {
+  test('Start with agents orders it on the reader\'s machine in one press; with no conversation named there, it says what to do and offers the templates (ORC-1025)', async () => {
     const sent = wire();
     const on = drawWith({ ...item(), start: { machine: 't3 on laptop-1', templates: [] } });
-    const button = [...on.container.querySelectorAll('.it-moves button')].find((b) => b.textContent === 'Start')!;
+    const button = [...on.container.querySelectorAll('.it-moves button')].find((b) => b.textContent === 'Start with agents')!;
     expect(button.getAttribute('title')).toBe('Order it: your conversation (t3 on laptop-1) opens a worker on it');
     fireEvent.click(button);
     await settle();
