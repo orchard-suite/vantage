@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.29.0](https://github.com/orchard-suite/vantage/compare/v6.28.2...v6.29.0) (2026-12-13)
+
+### Features
+
+* **vantage:** one fold says who moves next ([541683b](https://github.com/orchard-suite/vantage/commit/541683b8ff04a42354c91057681ea4467195616c))
+
+### Bug Fixes
+
+* **vantage:** keep in-flight words in view on phone ([5801ac8](https://github.com/orchard-suite/vantage/commit/5801ac8b33284a67844f3f3d3bc62d1177c5ac5f))
+
 ## [6.28.2](https://github.com/orchard-suite/vantage/compare/v6.28.1...v6.28.2) (2026-12-13)
 
 ### Bug Fixes
