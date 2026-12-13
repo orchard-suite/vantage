@@ -39,7 +39,7 @@ export const stateWords = (id: string): string => id.replace(/-/g, ' ');
 export const RELEASED: Readonly<Record<ReleaseHow, string>> = {
   finished: 'stopped working on it: the agent finished',
   released: 'stopped working on it',
-  exited: 'stopped working on it: the agent quit before it finished',
+  exited: 'stopped working on it: its session ended',
   lost: 'stopped working on it: the agent stopped responding',
   lapsed: 'stopped: it timed out',
   stopped: 'stopped the agent',
