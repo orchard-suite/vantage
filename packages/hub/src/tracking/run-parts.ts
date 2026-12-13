@@ -54,6 +54,8 @@ export interface PieceEvent {
   readonly position: number;
   readonly at: string;
   readonly key: string;
+  /** The key the item held as the event was written, when it took another number since: a call of that time names it by this one. */
+  readonly was?: string;
   readonly type: string;
   /** How the call reached the hub: one that came outside MCP was a shell call's, never a tool call's. */
   readonly surface: string;
@@ -63,7 +65,7 @@ export interface Pieces {
   /** The runs the events are of: one named for a connection was one session's, whole. */
   readonly parts: { id: string; whole: boolean }[];
   readonly events: PieceEvent[];
-  /** Each other key an item here once held, by the key it holds now: a transcript names an item by the key it had then. */
+  /** Each other key that still finds an item here, by the key it holds now: a transcript names an item by the key it had then. */
   readonly held?: Record<string, string[]>;
   /** The position to read on from, when the window holds more. */
   readonly next?: number;
@@ -109,9 +111,17 @@ export async function piecesOf(ctx: AppContext, p: Principal, from: Date, to: Da
   const once = await ctx.dbRead.query<{ item: string; key: string }>('select item_id as item, key from item_keys where org_id = $1 and item_id = any($2::text[]) order by key', [p.orgId, [...now.keys()]]);
   const held: Record<string, string[]> = {};
   for (const k of once) if (k.key !== now.get(k.item)) (held[now.get(k.item)!] ??= []).push(k.key);
+  // A key an item gave up may name another item now, so the item's own history says which key it held at each event.
+  const moved = await ctx.dbRead.query<{ item: string; position: string; was: string }>("select item_id as item, position, data->>'from' as was from item_events where item_id = any($1::text[]) and type = 'renumbered' order by position", [[...now.keys()]]);
+  const moves = new Map<string, { position: number; was: string }[]>();
+  for (const m of moved) (moves.get(m.item) ?? moves.set(m.item, []).get(m.item)!).push({ position: Number(m.position), was: m.was });
+  const then = (e: { item: string; position: string }): string | undefined => moves.get(e.item)?.find((m) => m.position > Number(e.position))?.was;
   return {
     parts: parts.map((r) => ({ id: r.id, whole: r.id.startsWith(CONNECTION_RUN) })),
-    events: page.map((e) => ({ part: e.part, position: Number(e.position), at: e.at.toISOString(), key: e.key, type: e.type, surface: e.surface })),
+    events: page.map((e) => {
+      const was = then(e);
+      return { part: e.part, position: Number(e.position), at: e.at.toISOString(), key: e.key, ...(was ? { was } : {}), type: e.type, surface: e.surface };
+    }),
     ...(Object.keys(held).length ? { held } : {}),
     ...(rows.length > PIECE_EVENTS && last ? { next: Number(last.position) } : {}),
   };

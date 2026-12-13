@@ -64,5 +64,5 @@ export interface JoinTotal {
 }
 
 export function readSession(run: string, transcripts: readonly string[], hub: string): ReadSession;
-export function place(sessions: readonly ReadSession[], parts: readonly { id: string; whole: boolean }[], events: readonly { part: string; position: number; at: string; key: string; surface?: string }[], held?: Readonly<Record<string, readonly string[]>>): Placed;
+export function place(sessions: readonly ReadSession[], parts: readonly { id: string; whole: boolean }[], events: readonly { part: string; position: number; at: string; key: string; was?: string; surface?: string }[], held?: Readonly<Record<string, readonly string[]>>): Placed;
 export function joinPast(o: JoinOptions): Promise<JoinTotal>;

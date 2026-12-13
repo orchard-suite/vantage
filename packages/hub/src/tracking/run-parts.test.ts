@@ -11,6 +11,8 @@ import { beat } from './liveness.ts';
 import { note, put } from './write.ts';
 import { runWhole } from './runs.ts';
 import { runsThing } from './runs-text.ts';
+import { makeSeries } from './codes.ts';
+import { intoSeries } from './rekey.ts';
 import { joinSessions, piecesOf, sessionOf, type PastSession } from './run-parts.ts';
 
 const WORK = `title: Shop work
@@ -50,6 +52,18 @@ describe('past sessions', () => {
     const open = await piecesOf(t.ctx, me.principal, FROM, TO);
     expect(open.events.map((e) => e.key)).toEqual(['TILL-1', 'TILL-2']);
     expect(open.held).toEqual({ 'TILL-1': ['AUTH-1'], 'TILL-2': ['AUTH-2'] });
+  });
+
+  test('an item that took another number says which key it held as each event was written', async () => {
+    const { t, me, run } = await seeded();
+    await note(t.ctx, run('mcp:c1'), 'AUTH-1', 'The cache key leaves out the currency.', 'n1');
+    const item = (await t.ctx.db.query<{ id: string; workspace_id: string }>("select id, workspace_id from item_rows where key = 'AUTH-1'"))[0]!;
+    const moved = await t.ctx.db.transaction(async (tx) => intoSeries(tx, me.principal.orgId, [item.id], await makeSeries(tx, me.principal.orgId, item.workspace_id, 'TILL')));
+    expect(moved.map((m) => [m.from, m.to])).toEqual([['AUTH-1', 'TILL-1']]);
+    await note(t.ctx, run('mcp:c1'), 'TILL-1', 'The read path skips the cache on a miss.', 'n2');
+    const open = await piecesOf(t.ctx, me.principal, FROM, TO);
+    // The note written before the move names the key of that time; the one after it needs none.
+    expect(open.events.map((e) => [e.key, e.was])).toEqual([['TILL-1', 'AUTH-1'], ['TILL-1', undefined]]);
   });
 
   test('a connection\'s run joins its session whole: the session is made, every read finds the events under it, and the piece\'s address opens it', async () => {

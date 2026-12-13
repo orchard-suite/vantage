@@ -61,6 +61,10 @@ describe('what a transcript tells', () => {
     const other = [asked(at(-500), 'An older session', 'sess-0'), asked(at(5), 'Check the numbers', 'sess-2'), used(at(6), 't1', TOOL, { edits: [{ address: 'SW-12' }] }), answered(at(7), 't1', 'saved SW-12 https://another.example.com/w/shop/work/SW-12')].join('\n');
     const s = readSession('sess-2', [other], HUB);
     expect([s.spoke, s.started, s.calls.length]).toEqual([false, at(5), 1]);
+    // A fork carries the lines of the session it left under its own id: those calls were that session's.
+    const fork = [JSON.stringify({ type: 'assistant', timestamp: at(-400), sessionId: 'sess-2', forkedFrom: { sessionId: 'sess-0', messageUuid: 'm1' }, message: { role: 'assistant', content: [{ type: 'tool_use', id: 't9', name: TOOL, input: { edits: [{ address: 'SW-40' }] } }] } }), other].join('\n');
+    const forked = readSession('sess-2', [fork], HUB);
+    expect([forked.started, forked.calls.length]).toEqual([at(5), 1]);
   });
 });
 
@@ -98,6 +102,9 @@ describe('which session made each event', () => {
     const out = place(sessions, lump, events, { 'SW-7': ['SHOP-7'] });
     expect([...out.pieces]).toEqual([['sess-a', [{ part: 'agent:agt_1', first: 1, last: 1 }]]]);
     expect([out.placed, out.named]).toEqual([1, 1]);
+    // The item took another number since, and the key it holds now named another item then: only the key of that time counts.
+    const then = place(sessions, lump, [{ ...event('agent:agt_1', 1, 11, 'SW-2'), was: 'SHOP-7' }]);
+    expect([...then.pieces.keys()]).toEqual(['sess-a']);
   });
 
   test('a run of many sessions goes by stretches, which end at an event nobody, or more than one session, could have made', () => {
