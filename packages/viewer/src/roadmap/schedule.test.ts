@@ -202,6 +202,11 @@ describe('picking for the acts on many (VAN-3168)', () => {
     s.el.remove();
   });
 
+  // The timeline scrolls to today, and once took the in-flight words with it, cut off at the left on a phone.
+  test('the in-flight words stay in view while the timeline scrolls across', () => {
+    expect(RM_CSS).toMatch(/\.rm-flight\{position:sticky;left:0;/);
+  });
+
   // A box once sat above the lane names, so a bar scrolled under them left its box on top of the name.
   test("a bar's box scrolls under the lane names, as its bar does", () => {
     const z = (rule: string) => Number(new RegExp(`\\.${rule}\\{[^}]*z-index:(\\d+)`).exec(RM_CSS)?.[1]);
