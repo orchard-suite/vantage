@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.24.1](https://github.com/orchard-suite/vantage/compare/v6.24.0...v6.24.1) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** agents day skips runs that did no work ([73398dd](https://github.com/orchard-suite/vantage/commit/73398dd6a35755694e72f9a269551fb36314702b))
+
 ## [6.24.0](https://github.com/orchard-suite/vantage/compare/v6.23.1...v6.24.0) (2026-12-13)
 
 ### Features
