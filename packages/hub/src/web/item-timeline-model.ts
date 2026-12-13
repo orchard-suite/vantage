@@ -38,6 +38,8 @@ export type TlRow =
       readonly proof: readonly string[];
       /** A note the reader may edit or retract: its id and words. */
       readonly note?: { readonly id: number; readonly text: string };
+      /** What the agent's run spent on the item by this line, in a few words. */
+      readonly spent?: string;
     }
   | {
       readonly kind: 'fold';
@@ -111,6 +113,7 @@ export function timelineModel(entries: readonly TimelineEntry[], older: number, 
     ...(e.text ? { text: { html: bodyHtml(`tl-${i}`, e.text, keys) } } : {}),
     proof: e.proof ?? [],
     ...(e.note?.may ? { note: { id: e.note.id, text: e.note.text } } : {}),
+    ...(e.spent ? { spent: spentSays(e.spent) } : {}),
   });
   const rows: TlRow[] = [];
   const newest = entries.map((e, i) => ({ e, i })).reverse();

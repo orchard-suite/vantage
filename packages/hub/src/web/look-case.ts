@@ -83,6 +83,7 @@ export const CASE_CSS = `
 .tl-fix[open] summary{margin-bottom:8px}
 .tl-fix .work-note{margin:0 0 8px}
 .tl-what{color:var(--ink2);overflow-wrap:anywhere}
+.tl-spent{color:var(--muted);font-size:var(--fs-s)}
 .tl-tag{padding:0 6px;border-radius:var(--r-xs);font:var(--fs-xs)/18px var(--font);background:var(--sunken);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
 .tl-tag.tl-by-agent{background:var(--sunken);color:var(--ink2);box-shadow:none}
 .tl-tag.tl-by-proof{background:var(--ok-bg);color:var(--ok-ink);box-shadow:none}
