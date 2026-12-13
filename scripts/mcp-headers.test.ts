@@ -24,6 +24,11 @@ function headers(env: Record<string, string>): Record<string, string> {
   return JSON.parse(run.stdout.toString()) as Record<string, string>;
 }
 
+/** The sign-in the helper sends, apart from the session's key, which it sends wherever it finds its process (session.test.ts). */
+function signIn(env: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(headers(env)).filter(([name]) => name !== 'x-vantage-run-key'));
+}
+
 const SERVER = 'https://hub.example.com/mcp';
 
 describe('the remote plugin headers', () => {
@@ -36,11 +41,11 @@ describe('the remote plugin headers', () => {
   });
 
   test('with no token anywhere, the helper adds no Authorization', () => {
-    expect(headers({ XDG_CONFIG_HOME: home(), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({});
+    expect(signIn({ XDG_CONFIG_HOME: home(), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({});
   });
 
   test('the login file is sent to its own hub only', () => {
-    expect(headers({ XDG_CONFIG_HOME: home('https://hub.example.com/'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({ Authorization: 'Bearer vt_saved' });
-    expect(headers({ XDG_CONFIG_HOME: home('https://other.example.org'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({});
+    expect(signIn({ XDG_CONFIG_HOME: home('https://hub.example.com/'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({ Authorization: 'Bearer vt_saved' });
+    expect(signIn({ XDG_CONFIG_HOME: home('https://other.example.org'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({});
   });
 });

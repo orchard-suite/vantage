@@ -43,15 +43,18 @@ post() {
   fi
   [ -n "$p_hub" ] || p_hub="$p_linked"
   [ -n "$p_hub" ] || return 1
+  p_key="$(cat "$dir/key" 2>/dev/null)"
   if [ -n "$p_token" ] && [ "${p_linked%/}" = "${p_hub%/}" ]; then
-    p_secret="authorization: Bearer $p_token"
+    p_secret="header = \"authorization: Bearer $p_token\""
+    # The key rides beside the token, so the hub ties the session's connection to this run.
+    [ -z "$p_key" ] || p_secret="$p_secret
+header = \"x-vantage-run-key: $p_key\""
   else
-    p_key="$(cat "$dir/key" 2>/dev/null)"
     # A key the connection never sent opens nothing: the helper writes the hub as it sends the key.
     [ -n "$p_key" ] && [ -s "$dir/hub" ] || return 1
-    p_secret="authorization: Bearer vrk_$p_key"
+    p_secret="header = \"authorization: Bearer vrk_$p_key\""
   fi
-  printf 'header = "%s"\n' "$p_secret" | curl -sS -f -m "${3:-5}" -K - -X POST -H 'content-type: application/json' -H "x-vantage-run: $p_run" --data "$2" "${p_hub%/}/api/v1/session/$1" 2>/dev/null
+  printf '%s\n' "$p_secret" | curl -sS -f -m "${3:-5}" -K - -X POST -H 'content-type: application/json' -H "x-vantage-run: $p_run" --data "$2" "${p_hub%/}/api/v1/session/$1" 2>/dev/null
 }
 
 # Sends whose turn it is, once per change; a send that fails is sent again.
@@ -209,8 +212,8 @@ case "$cmd" in
     dir="$(vantage_claim "$pid")" || exit 0
     umask 077
     keep_opened "$input"
-    # The run is written last and whole: the headers helper waits for it, then reads the key.
-    [ -s "$dir/key" ] || { od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$dir/key.$$" && mv "$dir/key.$$" "$dir/key"; }
+    # The run is written whole: the headers helper reads it when it comes after this hook.
+    vantage_key "$dir" || exit 0
     [ -s "$dir/dir" ] || printf '%s' "${CLAUDE_PROJECT_DIR:-$PWD}" > "$dir/dir"
     [ -s "$dir/run" ] || { printf '%s' "$session" > "$dir/run.$$" && mv "$dir/run.$$" "$dir/run"; }
     [ -s "$dir/seat" ] || seat

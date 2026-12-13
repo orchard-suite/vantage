@@ -147,6 +147,51 @@ describe('a session reports its own run', () => {
     expect((await t.ctx.db.query<{ began: string }>("select data ->> 'began' as began from item_events where type = 'claimed'"))[0]?.began).toBe(worked);
   });
 
+  test('a connection that starts before its session names a run is that session\'s run from the session\'s first report on', async () => {
+    const { t, me, signed, hook, row } = await seeded();
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) });
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me', delegate: true }, 'p0');
+    // The helper ran before the session's first hook: the connection sends the key and no run.
+    const started = await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...signed, 'x-vantage-run-key': KEY }, body: INIT });
+    const name = started.headers.get('mcp-session-id')!;
+    expect(name).toMatch(/^mcp:/);
+    expect((await row(name))?.key_hash).toMatch(/^[0-9a-f]{64}$/);
+    // Every later call on that connection sends the same headers: the key, and the name the hub gave it.
+    const tool = { ...signed, 'content-type': 'application/json', 'x-vantage-run-key': KEY, 'mcp-session-id': name };
+    const claimed = async () => (await t.ctx.db.query<{ run: string }>("select run from item_events where type = 'claimed' order by position desc limit 1"))[0]?.run;
+    // The session's first report names its run and speaks with that key: the key moves to the run, and the connection's own row goes.
+    expect((await hook('beat', 'session-1', KEY)).status).toBe(200);
+    expect((await row('session-1'))?.key_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(await row(name)).toBeUndefined();
+    expect((await t.json('/api/v1/items/AUTH-1/hold', { method: 'POST', headers: { ...tool, 'idempotency-key': 'c1' }, body: JSON.stringify({ claim: true }) })).status).toBe(200);
+    expect(await claimed()).toBe('session-1');
+    // The run that holds the claim is the one its tools write as.
+    expect((await t.json('/api/v1/items/AUTH-1/notes', { method: 'POST', headers: { ...tool, 'idempotency-key': 'n1' }, body: JSON.stringify({ text: 'The cache reads through.' }) })).status).toBe(200);
+    // A connection made again with the key alone is named by the session's run.
+    expect((await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...signed, 'x-vantage-run-key': KEY }, body: INIT })).headers.get('mcp-session-id')).toBe('session-1');
+  });
+
+  test('a key ties only its own person\'s connection to a run, and a saved token ties it the same way', async () => {
+    const { t, signed, other, row } = await seeded();
+    const theirs = 't'.repeat(43);
+    const mine = 'm'.repeat(43);
+    const conn = async (headers: Record<string, string>, key: string) => (await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, ...headers, 'x-vantage-run-key': key }, body: INIT })).headers.get('mcp-session-id')!;
+    const report = (headers: Record<string, string>, run: string, key: string) => t.json('/api/v1/session/beat', { method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'x-vantage-run': run, 'x-vantage-run-key': key }, body: '{}' });
+    const theirConn = await conn(other, theirs);
+    // My token's report with their key moves nothing of theirs: the key is kept on my run as my own.
+    expect((await report(signed, 'session-1', theirs)).status).toBe(200);
+    expect((await row(theirConn))?.key_hash).toMatch(/^[0-9a-f]{64}$/);
+    // My connection came first with my key; my token's report names the run and carries the key beside it.
+    const myConn = await conn(signed, mine);
+    expect((await report(signed, 'session-2', mine)).status).toBe(200);
+    expect(await row(myConn)).toBeUndefined();
+    expect((await t.json('/api/v1/session/turn', { method: 'POST', headers: { ...signed, 'content-type': 'application/json', 'x-vantage-run-key': mine }, body: JSON.stringify({ turn: 'agent' }) })).body).toEqual({ turn: 'agent' });
+    expect((await row('session-2'))?.turn).toBe('agent');
+    // A key no connection sent, with no token, opens nothing.
+    expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': 'session-3', authorization: `Bearer vrk_${'n'.repeat(43)}` }, body: '{}' })).status).toBe(401);
+  });
+
   test('an agent token with the run header speaks on the same routes, as the bridged edition does', async () => {
     const { t, signed, row } = await seeded();
     const headers = { ...signed, 'content-type': 'application/json', 'x-vantage-run': 'session-9' };

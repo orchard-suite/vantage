@@ -104,22 +104,30 @@ describe("a session's run and key", () => {
     expect(m.file('hub')).toBe(HUB);
   });
 
-  test('on a new session the helper runs first, and waits for the hook', async () => {
-    const m = machine();
-    const asked = helper(m);
-    await Bun.sleep(400);
-    await m.hook('start', { session_id: 'session-1', source: 'startup' });
-    expect(await asked).toEqual({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
-  });
-
-  test('with no hook, the helper waits once, then sends no run and never waits again', async () => {
+  test('on a new session the helper runs first: it never waits, sends the key alone, and the hook keeps that key', async () => {
     const m = machine();
     const t0 = Date.now();
-    expect(await helper(m)).toEqual({});
-    expect(Date.now() - t0).toBeGreaterThan(2000);
-    const t1 = Date.now();
-    expect(await helper(m)).toEqual({});
-    expect(Date.now() - t1).toBeLessThan(1500);
+    const first = await helper(m);
+    expect(Date.now() - t0).toBeLessThan(1500);
+    expect(first['x-vantage-run']).toBeUndefined();
+    expect(first['x-vantage-run-key']).toMatch(/^[0-9a-f]{64}$/);
+    expect(statSync(join(m.dir, 'key')).mode & 0o077).toBe(0);
+    expect(m.file('hub')).toBe(HUB);
+    await m.hook('start', { session_id: 'session-1', source: 'startup' });
+    expect(m.file('key')).toBe(first['x-vantage-run-key']!);
+    // The hook reports with the key its connection sent, so the hub ties the two.
+    const from = calls.length;
+    await m.hook('turn');
+    const [turn] = await called('turn', 1, from);
+    expect(turn!.headers).toMatchObject({ 'x-vantage-run': 'session-1', authorization: `Bearer vrk_${first['x-vantage-run-key']!}` });
+    // A connection made again after the hook names the run too.
+    expect(await helper(m)).toEqual({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': first['x-vantage-run-key']! });
+  });
+
+  test('the helper and the first hook at the same moment keep one key', async () => {
+    const m = machine();
+    const [sent] = await Promise.all([helper(m), m.hook('start', { session_id: 'session-1', source: 'startup' })]);
+    expect(sent['x-vantage-run-key']).toBe(m.file('key')!);
   });
 
   test('what a dead process with the same id left is not this session', async () => {
@@ -261,14 +269,13 @@ describe("a session's hooks", () => {
     expect(calls.slice(from)).toEqual([]);
   });
 
-  test('the token vantage login saved speaks for the session on its own hub, and no key is sent', async () => {
+  test('the token vantage login saved speaks for the session on its own hub, with the key beside it so the hub ties the connection', async () => {
     const m = machine({ link: HUB });
     await m.hook('start', { session_id: 'session-1', source: 'startup' });
     const from = calls.length;
     await m.hook('turn');
     const [turn] = await called('turn', 1, from);
-    expect(turn!.headers).toMatchObject({ authorization: 'Bearer vt_saved', 'x-vantage-run': 'session-1' });
-    expect(turn!.headers['x-vantage-run-key']).toBeUndefined();
+    expect(turn!.headers).toMatchObject({ authorization: 'Bearer vt_saved', 'x-vantage-run': 'session-1', 'x-vantage-run-key': m.file('key')! });
   });
 
   test('a key the connection never sent is sent nowhere', async () => {

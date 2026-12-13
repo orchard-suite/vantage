@@ -4,11 +4,12 @@
 # The session's run and its key (VAN-3167): Claude Code tells a hook its
 # session and tells this helper nothing, so the session's first hook keeps
 # the run in a folder for its Claude process and this helper reads it
-# there. On a new session the helper runs first, so it waits a moment,
-# once. With a run, every call names the session as its run, and the key
-# lets the session's hooks report on that run with no token. With none (a
-# process it cannot find, hooks turned off), it sends neither, and the hub
-# names the connection.
+# there. The key is made by whichever comes first, and this helper always
+# sends it. On a new or resumed session the helper comes first, by a time
+# no wait can bound, so it never waits: it sends the key alone, and the hub
+# ties this connection to the session once the session's hooks report with
+# the same key. The key also lets those hooks report with no token. With no
+# process it can find, it sends neither, and the hub names the connection.
 #
 # The token `vantage login` saved in the hub link file
 # (~/.config/vantage/hub.json, or under XDG_CONFIG_HOME), when that file
@@ -32,24 +33,16 @@ if [ -f "$file" ]; then
 fi
 run=""
 key=""
-if pid="$(vantage_pid)" && dir="$(vantage_claim "$pid")"; then
-  if [ ! -s "$dir/run" ] && [ ! -e "$dir/asked" ]; then
-    : > "$dir/asked"
-    i=0
-    while [ ! -s "$dir/run" ] && [ "$i" -lt 30 ]; do
-      sleep 0.1 2>/dev/null || { sleep 1; i=$((i + 9)); }
-      i=$((i + 1))
-    done
-  fi
-  if [ -s "$dir/run" ] && [ -s "$dir/key" ]; then
-    run="$(cat "$dir/run")"
-    key="$(cat "$dir/key")"
-    case "$run$key" in *[!A-Za-z0-9._:-]*) run="" ;; esac
-    # Where the session's hooks send their report: the hub this connection reaches.
-    [ -z "$run" ] || [ -z "$server" ] || (umask 077 && printf '%s' "${server%/mcp}" > "$dir/hub")
-  fi
+if pid="$(vantage_pid)" && dir="$(vantage_claim "$pid")" && vantage_key "$dir"; then
+  key="$(cat "$dir/key")"
+  run="$(cat "$dir/run" 2>/dev/null || true)"
+  case "$key" in *[!A-Za-z0-9._:-]*) key="" ;; esac
+  case "$run" in *[!A-Za-z0-9._:-]*) run="" ;; esac
+  # Where the session's hooks send their report: the hub this connection reaches.
+  [ -z "$key" ] || [ -z "$server" ] || (umask 077 && printf '%s' "${server%/mcp}" > "$dir/hub")
 fi
 out=""
 [ -z "$token" ] || out="\"Authorization\":\"Bearer $token\""
-[ -z "$run" ] || out="${out:+$out,}\"x-vantage-run\":\"$run\",\"x-vantage-run-key\":\"$key\""
+[ -z "$key" ] || [ -z "$run" ] || out="${out:+$out,}\"x-vantage-run\":\"$run\""
+[ -z "$key" ] || out="${out:+$out,}\"x-vantage-run-key\":\"$key\""
 printf '{%s}\n' "$out"

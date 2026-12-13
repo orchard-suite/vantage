@@ -3842,7 +3842,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   checkout the bridge sends it as the run header; on a hosted hub's
   connection the plugin's headers helper (`scripts/mcp-headers.sh`) does,
   read from a folder the session's first hook keeps for its Claude
-  process, so a connection that drops and comes back is the same run. A
+  process, so a connection that drops and comes back is the same run. The
+  helper never waits for that hook. On a new or resumed session it comes
+  first, so it sends the session's key alone, and the hub ties the
+  connection to the session's run by that key once the session's hooks
+  report (VANW-1448): a session's tools and its hooks are one run,
+  whichever started first. A
   client with no such hook takes the MCP session the hub's door names
   its connection with, which it sends back on every call; with
   neither, the agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
@@ -4037,7 +4042,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   does, with a shell and `curl` alone, and ends the run when its Claude
   process is gone. That session holds no token its hooks can read, so
   its helper sends a run key beside the run header: the door keeps the
-  key's hash on the run as the signed-in connection starts, and the key
+  key's hash on the run as the signed-in connection starts, under the
+  connection's own name when the helper came before the hook and names no
+  run. The session's first report names its run and speaks with the same
+  key, and the hub moves the key to that run; a call that sends the key
+  and names no run is that run's from then on. A session that reports
+  with a saved token sends the key beside it, and is tied the same way.
+  The key
   then opens the session routes for that one run (`POST
   /session/beat`, `turn`, `name`, `opened`, `spend`, `stop`, `end`) with its
   person's reach and nothing else of the hub. On those routes the key is
