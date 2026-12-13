@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.34.0](https://github.com/orchard-suite/vantage/compare/v6.33.0...v6.34.0) (2026-12-13)
+
+### Features
+
+* **vantage:** add the program jobs ([6f0f451](https://github.com/orchard-suite/vantage/commit/6f0f45167812a13e7ed2db6b99e353977972f689))
+
 ## [6.33.0](https://github.com/orchard-suite/vantage/compare/v6.32.5...v6.33.0) (2026-12-13)
 
 ### Features
