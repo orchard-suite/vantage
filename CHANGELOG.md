@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.24.5](https://github.com/orchard-suite/vantage/compare/v6.24.4...v6.24.5) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** estimate agent work, without waits ([de3afcb](https://github.com/orchard-suite/vantage/commit/de3afcb6abe84e03c49175fe938fe2a6d08ed58d))
+
 ## [6.24.4](https://github.com/orchard-suite/vantage/compare/v6.24.3...v6.24.4) (2026-12-13)
 
 ### Bug Fixes
