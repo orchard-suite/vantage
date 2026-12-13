@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.27.4](https://github.com/orchard-suite/vantage/compare/v6.27.3...v6.27.4) (2026-12-13)
+
+### Bug Fixes
+
+* **vantage:** read a past event's key as it was ([a26bdb5](https://github.com/orchard-suite/vantage/commit/a26bdb5acca927bfe081152636af7cb9f61321c2))
+
 ## [6.27.3](https://github.com/orchard-suite/vantage/compare/v6.27.2...v6.27.3) (2026-12-13)
 
 ### Bug Fixes
