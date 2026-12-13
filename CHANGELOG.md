@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.22.0](https://github.com/orchard-suite/vantage/compare/v6.21.0...v6.22.0) (2026-12-13)
+
+### Features
+
+* **vantage:** an item page opens on your move ([ce4d619](https://github.com/orchard-suite/vantage/commit/ce4d6191f7e503fffc18dc1a6e8943ad474d016e))
+
 ## [6.21.0](https://github.com/orchard-suite/vantage/compare/v6.20.0...v6.21.0) (2026-12-12)
 
 ### Features
