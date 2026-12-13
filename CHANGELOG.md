@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.28.0](https://github.com/orchard-suite/vantage/compare/v6.27.5...v6.28.0) (2026-12-13)
+
+### Features
+
+* **vantage:** a roadmap's looks are views of work ([970bee7](https://github.com/orchard-suite/vantage/commit/970bee79e0ace9571331545e35743c74ce5654a4))
+
 ## [6.27.5](https://github.com/orchard-suite/vantage/compare/v6.27.4...v6.27.5) (2026-12-13)
 
 ### Bug Fixes
