@@ -11,7 +11,7 @@ import { allAtOnce } from './turn-reads.ts';
 import { kindById, type KindRow } from './kinds.ts';
 import { FAULTS, type Fault, type Mover } from './mover.ts';
 import { statesByIds } from './store.ts';
-import { handedOn, turnOf } from './turn.ts';
+import { handedOn, turnOf, type Turn } from './turn.ts';
 import type { ItemState } from './state.ts';
 
 /** How many items one read of states holds. */
@@ -22,6 +22,8 @@ export interface ItemMover {
   readonly item: ItemState;
   readonly kind: KindRow;
   readonly mover: Mover;
+  /** Its next turn, read the way its card reads it. */
+  readonly turn: Turn;
   /** Its turn is carried on by design by other than the run that worked it (VANW-1410). */
   readonly handed: boolean;
 }
@@ -44,7 +46,7 @@ export async function moversOf(ctx: AppContext, orgId: string, only?: readonly s
       const claim = item.claim ? await claimOf(ctx, item) : {};
       const criteria = !def.owner ? criteriaOf(await reads.body(item), item.ticks) : [];
       const turn = await turnOf(ctx, { item, def, owner: item.owner ? 'its owner' : null, asker: null, holders: item.holders, claim: claim.claim, criteria }, reads);
-      if (turn) out.push({ item, kind, mover: turn.mover, handed: handedOn(turn) });
+      if (turn) out.push({ item, kind, mover: turn.mover, turn, handed: handedOn(turn) });
     }
   }
   return out;

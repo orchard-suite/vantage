@@ -74,7 +74,8 @@ describe('an order goes on past goals at rest, or says why not (VAN-3164, VAN-31
     await w.pass();
     expect((await w.item(planned)).delegate).toBeTruthy();
     expect((await w.item(key)).labels['move']).toBe('machine');
-    expect((await w.told(key)).flatMap((x) => x.next)).toEqual([expect.stringContaining(`${planned} (Read prices through the cache) is next`)]);
+    // The goal at rest waits its turn behind the one that starts.
+    expect((await w.told(key)).flatMap((x) => x.next)).toEqual([expect.stringContaining(`${planned} (Read prices through the cache) is next`), `${resting} (Retire the old API) waits its turn.`]);
   });
 
   test('a goal at rest starts in its turn: when the goal before it ships, the order names it next, once', async () => {
@@ -107,7 +108,7 @@ describe('an order goes on past goals at rest, or says why not (VAN-3164, VAN-31
     await w.pass();
     expect((await w.item(next)).delegate).toBeFalsy();
     const parts = (await w.told(key)).at(-1)!;
-    expect(parts.next).toEqual([]);
+    expect(parts.next).toEqual([`No new goal starts until ${next} (Read prices through the cache) ships.`]);
     expect(parts.waits).toEqual([expect.stringContaining(`${next} waits: the stream of [${outcome} (Prices answer from a cache)]`)]);
     expect(parts.waits[0]).toContain(`[${filling} (Cache the price list)]`);
     expect(parts.waits[0]).toContain('nobody holds it');

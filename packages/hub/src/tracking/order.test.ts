@@ -269,11 +269,12 @@ describe('the check carries an order', () => {
 
   test('mend: a run that goes quiet is nudged, then its goal starts again, then the person is asked', async () => {
     const w = await world();
-    await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
+    // A run on the template claims as its agent, so the claim reads as the run's, never its person's.
+    const builder = await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
     const key = await w.order(w.session, [w.one], { seat: 'builder' });
     await w.pass();
     const until = new Date(Date.now() + 60_000).toISOString();
-    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, until, run: 'sandbox-1' });
+    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, agentId: builder.id, until, run: 'sandbox-1' });
     await w.pass();
     // Nudge: the quiet run hears a note on its next beat, and the order looks back once the nudge runs out.
     await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lost' });
@@ -298,14 +299,15 @@ describe('the check carries an order', () => {
 
   test('mend: a quiet run that comes back before its nudge runs out is left be', async () => {
     const w = await world();
-    await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
+    // A run on the template claims as its agent, so the claim reads as the run's, never its person's.
+    const builder = await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
     const key = await w.order(w.session, [w.one], { seat: 'builder' });
     await w.pass();
     const until = new Date(Date.now() + 60_000).toISOString();
-    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, until, run: 'sandbox-1' });
+    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, agentId: builder.id, until, run: 'sandbox-1' });
     await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lost' });
     await w.pass();
-    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, until, run: 'sandbox-1', back: true });
+    await w.happen(w.one, { type: 'claimed', userId: w.p.userId, agentId: builder.id, until, run: 'sandbox-1', back: true });
     await w.pass();
     await nudgeRanOut(w.t.ctx, w.p.orgId, (await w.item(key)).id, (await w.item(w.one)).id);
     const o = await w.item(key);

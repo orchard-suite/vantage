@@ -5791,7 +5791,15 @@ it.
   event, marked `quiet` when nobody was told). When it moves on one of
   the four events, the hub tells the conversation that wrote it what
   moved, in three parts: `Shipped:`, `Next:`, and `Waits on you:`, each
-  said even when empty. In that turn, read the order and its goals, act
+  said even when empty. Every open goal says where it stands: who moves
+  it next, or, for a goal that waits on items, each item at the end of
+  its waits, by its link and title, with who moves it, read from the
+  same fold as every card (ORC-4026). What is the person's to move goes
+  under `Waits on you:`, and makes the order the person's move; the rest
+  goes under `Next:`, unless nothing under the order moves, when the
+  order is the person's and its goals are theirs to see. While a goal is
+  open, `Next:` never says nothing starts: it names the goals the order
+  waits on to ship. In that turn, read the order and its goals, act
   on what is yours (on a machine seat, open the worker for the goal that
   is next), and tell the person in a few lines, in that order, what
   shipped, what is next, and what waits on them.
