@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.42.0](https://github.com/orchard-suite/vantage/compare/v6.41.0...v6.42.0) (2026-12-14)
+
+### Features
+
+* **vantage:** thin shipped column on the schedule ([eded1ed](https://github.com/orchard-suite/vantage/commit/eded1ed99ba1136d35ed08db30c127ec2baf9731))
+
 ## [6.41.0](https://github.com/orchard-suite/vantage/compare/v6.40.1...v6.41.0) (2026-12-14)
 
 ### Features
