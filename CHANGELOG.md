@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.39.0](https://github.com/orchard-suite/vantage/compare/v6.38.0...v6.39.0) (2026-12-14)
+
+### Features
+
+* **vantage:** name an agent's open question An agent that changes an item while its own side's question on it is still open hears so in the answer, with how to withdraw it. A question names each item by its title: its words link each key, and its why and choices read the title beside the key. ([787c42d](https://github.com/orchard-suite/vantage/commit/787c42d19dc2b02b92ea4b40deb4fd9e9e2205ce))
+
+### Bug Fixes
+
+* **vantage:** program finds parents, drops settled asks A program looks for an item's parent among items before it asks where the item belongs. Its question names items by title, says what the answer changes, and never picks an answer that leaves a warning. It withdraws its own questions the data has settled before it ends. ([569054d](https://github.com/orchard-suite/vantage/commit/569054d7c42e87a0003c7d47f84c47e65cce8b7c))
+
 ## [6.38.0](https://github.com/orchard-suite/vantage/compare/v6.37.1...v6.38.0) (2026-12-13)
 
 ### Features
