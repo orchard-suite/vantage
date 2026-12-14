@@ -7279,6 +7279,13 @@ document.
   it: `set aside`, with a note, moves it to `aside` (class
   `not-started`). A part stands started as long as it began, so its
   parent reads it as under way.
+- When the roadmap's shape is wrong, change the shape: file the new
+  outcomes, move the parts under them (`unlink` then `link part-of`),
+  and discard what was made by mistake. Never file an item about
+  regrouping, sorting, or filing other items; the regroup is the work.
+  Move an outcome's open parts in before its done ones: an outcome whose
+  every part is done the moment it has one ships at once, and proof never
+  takes it back.
 - A stream is a top level outcome and every part under it; work under
   no outcome is one stream of its own, per kind (VAN-3165). A stream
   starts at most its kind's `start_limit` items at a time (1 on the
