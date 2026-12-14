@@ -1,5 +1,5 @@
 /**
- * The showcase net (VAN-3143). A workspace job on `{on: 'showcase'}` fires
+ * The showcase net (VAN-3143, VAN-3178). A workspace job on `{on: 'showcase'}` fires
  * once for each done item in its workspace that is owed its page, once
  * the work under it has been at rest for a spell: one run, one item, one
  * page. It never fires on a clock. An item write queues one pass; the pass
@@ -8,8 +8,8 @@
  * when that run gives its verdict, ends, or runs out of time, so a backlog
  * goes one page after another and no run spends its time waiting its turn.
  * The run's own writes never fire it again, because its verdict ends what
- * the item is owed; a finished piece or a new release under the item moves
- * its version, and the item is owed a new edition. A run that ends with no
+ * the item is owed; a piece or a release that comes later makes no new
+ * edition (VAN-3178). A run that ends with no
  * verdict is fired once more, and never a third time at the same version:
  * its ended run tells the workspace's admins.
  */
