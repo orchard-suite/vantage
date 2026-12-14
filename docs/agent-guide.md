@@ -7088,7 +7088,22 @@ proposed.
    for the owner, in the kind whose base is `proposal`: one per run, its
    reason naming the items and the evidence for each value. Never try a
    change first to see; a refusal that says you may propose it means
-   propose it, never retry it another way.
+   propose it, never retry it another way. Its body must hold the
+   changes in a `proposal` block, or the hub refuses it; a size is a
+   label, a horizon its own change (guide#delegations-and-proposals
+   lists every `do`):
+
+   ````markdown
+   Two new roadmap items need a size and one waits in the wrong horizon.
+
+   ```proposal
+   reason: PAY-10 is a new screen and two endpoints; PAY-12 waits on PAY-9, which is in later.
+   evidence: [PAY-10, PAY-12#links, PAY-9]
+   changes:
+     - { id: c1, do: label, item: PAY-10, label: size, to: M }
+     - { id: c2, do: horizon, item: PAY-9, to: next }
+   ```
+   ````
 6. End with a summary: what it sorted, what it acted on, and each
    proposal and question that waits on the owner, by link.
 
@@ -7115,8 +7130,8 @@ the run has:
 | Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
 | Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
 | Place it | `vantage_item` with `place` | `PUT /items` `{"item": "PAY-10", "place": {"after": "PAY-9"}}` |
-| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [...]}` |
-| File a proposal | `vantage_write` to the proposal kind, with `owner:` | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "..."}` |
+| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [{"label": "...", "line": "...", "pick": true, "because": "..."}, {"label": "...", "line": "..."}]}` |
+| File a proposal | `vantage_write` to the proposal kind, with `owner:`, its body holding the `proposal` block | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "<words>\n\n```proposal\n...\n```"}` |
 
 An HTTP write sends an `Idempotency-Key` header.
 
