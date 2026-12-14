@@ -106,7 +106,7 @@ function programHead(p: ScheduleProgram): HTMLElement {
     el.appendChild(limit);
   }
   if (p.walkins !== undefined) {
-    const walking = p.lanes.filter((l) => l.walkIn && l.builder?.live).length;
+    const walking = p.lanes.filter((l) => l.kind === 'walk-in' && l.builder?.live).length;
     el.appendChild(h('span', 'sc-limit', `Walk-ins: ${walking} of ${p.walkins}, outside the limit`));
   }
   return el;

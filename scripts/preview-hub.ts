@@ -168,9 +168,13 @@ async function seed(t: TestApp): Promise<void> {
   const vantage = await agentFor(t, ada.id, 'beacon', 'studio-mac');
   const comets = await agentFor(t, ada.id, 'comet', 'build-box');
   const triage = await agentFor(t, sam.id, 'triage', 'node-1');
-  await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/hold`, { claim: 120, handout: { words: 'Take the next open Beacon item.' } });
+  // The Map's lanes (VAN-3172): run-live works a hand-out, so an order; run-walk took an item outside any order, so a walk-in.
+  await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/hold`, { claim: 120, handout: { name: 'The first queue read', words: 'Take the next open Beacon item.', items: [keys[0], keys[15]] } });
   await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/move`, { to: 'doing' });
   await call(t, vantage('run-live'), 'POST', '/runs/beat', {});
+  await call(t, vantage('run-walk'), 'POST', `/items/${keys[16]}/hold`, { claim: 120 });
+  await call(t, vantage('run-walk'), 'POST', `/items/${keys[16]}/move`, { to: 'doing' });
+  await call(t, vantage('run-walk'), 'POST', '/runs/beat', {});
   await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/hold`, { claim: 60 });
   await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/move`, { to: 'doing' });
   await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/release`, { run: { summary: 'Finished the spend report.', proof: ['commit 4242abc'], seconds: 1500, cost: { amount: 1.84, currency: 'USD' } }, move: 'done' });
@@ -194,7 +198,7 @@ async function seed(t: TestApp): Promise<void> {
   const vantageId = (await t.ctx.db.query<{ id: string }>("select id from agents where name = 'beacon'"))[0]!.id;
   await call(t, ada.headers, 'POST', '/delegations', { agent: vantageId, scope: 'beacon', policy: ['file', 'link', 'order', 'status'], never: ['close'], ends: `${new Date().getUTCFullYear() + 1}-01-15` });
   // The runs that still work beat while the preview runs, as a bridge would.
-  setInterval(() => void Promise.all(['run-live', 'run-paused', 'sess-ask'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
+  setInterval(() => void Promise.all(['run-live', 'run-walk', 'run-paused', 'sess-ask'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
   // Beacon runs one builder until an open item ends: the Schedule's held slot names it, and the cap lifts itself when it ships (VAN-3173).
   await call(t, ada.headers, 'PUT', '/steering', { text: `scopes:\n  platform:\n    programs:\n      beacon:\n        cap: 1\n        why: one chain until the audit lifts\n        until: ${keys[3]}\n` });
   // One of Ada's agents stopped before it finished: the Desk's Check and its Floor show it held for a resume.

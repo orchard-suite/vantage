@@ -92,11 +92,15 @@ export interface ScheduleBuilder {
   readonly live: boolean;
 }
 
-/** One builder slot: an order, a hand-out, a run on one item, or a free slot. */
+/**
+ * One builder slot (VAN-3172 point 1): an order, a walk-in, or a free
+ * slot. A walk-in is work outside the program's planned orders, counted
+ * against its walk-in limit, never the cap.
+ */
 export interface ScheduleLane {
   readonly id: string;
-  readonly kind: 'order' | 'handout' | 'run' | 'free';
-  /** The order or the hand-out's first item, when it has one. */
+  readonly kind: 'order' | 'walk-in' | 'free';
+  /** The order it runs, by key; none where its builder runs no order. */
   readonly key?: string;
   readonly title: string;
   readonly url?: string;
@@ -112,8 +116,6 @@ export interface ScheduleLane {
   readonly held?: string;
   /** The order's id, for a drag that moves a goal to it. */
   readonly order?: string;
-  /** Its order is a walk-in (VAN-3172): it counts against the walk-in limit, never the cap. */
-  readonly walkIn?: true;
 }
 
 /** A line no builder carries: a stream of the program waiting in its tray. */

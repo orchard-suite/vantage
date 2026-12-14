@@ -3784,9 +3784,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its acts; a quiet dot is green. It counts the builders at work in the
   programs the filter shows, each once. A drag
   steers the work and says first what it changes: along a lane it writes
-  place and horizon, onto another order's lane it moves the goal there,
-  and a tray line on a free slot is handed out as a new order, unless the
-  limit holds the slot (VAN-5055); a click on a free slot or a line's
+  place and horizon, onto any other lane, an order or a walk-in, it moves
+  the goal to that lane's order, and a card or a tray line on a free slot
+  opens a new order, unless the limit holds the slot (VAN-5055, VAN-3172
+  point 6); each lane reads Order, Walk-in, or Free slot; a click on a free slot or a line's
   Hand out does the same with no drag, and a drag near the edge scrolls. Ranked is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its

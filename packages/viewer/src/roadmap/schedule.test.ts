@@ -27,11 +27,25 @@ describe('a drag on the schedule', () => {
     expect(d.says).toContain('SW-13 moves 45 m later');
   });
 
-  test('onto a free slot a card is refused, and a line from the tray is refused while the limit holds the slot', () => {
-    expect(dropCard(shop, 'SW-13', free, 0).kind).toBe('refused');
-    const held = dropLine(shop, shop.tray[0]!, free);
-    expect(held).toMatchObject({ kind: 'refused' });
-    expect(held.says).toContain('one chain until the audit lifts');
+  test('onto a free slot the limit holds, a card and a line from the tray are refused, and say why', () => {
+    for (const d of [dropCard(shop, 'SW-13', free, 0), dropLine(shop, shop.tray[0]!, free)]) {
+      expect(d).toMatchObject({ kind: 'refused' });
+      expect(d.says).toContain('one chain until the audit lifts');
+    }
+  });
+
+  test('a card dropped on a free slot the limit leaves open opens an order for it, off the order it was on', () => {
+    const d = dropCard(unheld, 'SW-13', unheld.lanes[1]!, 0);
+    expect(d).toMatchObject({ kind: 'handout', orders: 'shop/orders', goal: 'SW-13', from: 'SW-40', title: `Build ${shop.cards['SW-13']!.title}` });
+    expect(d.says).toContain('Opening an order for SW-13');
+  });
+
+  test('every lane with an order takes a card: a walk-in as well as a planned order', () => {
+    const walkIn: ScheduleProgram = { ...shop, lanes: [order, { ...order, id: 'run:w', kind: 'walk-in', key: 'SW-61', title: 'Walk-in: Fix the cart', cards: [] }] };
+    expect(dropCard(walkIn, 'SW-13', walkIn.lanes[1]!, 0)).toMatchObject({ kind: 'goal', key: 'SW-13', from: 'SW-40', to: 'SW-61' });
+    const { key: _key, ...unfiled } = order;
+    const none: ScheduleProgram = { ...shop, lanes: [order, { ...unfiled, id: 'run:x', kind: 'walk-in', title: 'Fix the cart', cards: [] }] };
+    expect(dropCard(none, 'SW-13', none.lanes[1]!, 0)).toMatchObject({ kind: 'refused' });
   });
 
   test('a line dropped on a free slot the limit leaves open hands it out as an order that waits on it', () => {
@@ -107,7 +121,7 @@ describe('the schedule drawn', () => {
 
   test('a walk-in limit shows beside the limit, counting the walk-ins at work', async () => {
     const { renderSchedule } = await import('./schedule.ts');
-    const lanes = shop.lanes.map((l, n) => (n === 0 && l.builder ? { ...l, walkIn: true as const } : l));
+    const lanes = shop.lanes.map((l, n) => (n === 0 && l.builder ? { ...l, kind: 'walk-in' as const } : l));
     const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [{ ...shop, lanes, walkins: 2 }, ...SCHEDULE_FIXTURE.programs.slice(1)] };
     const el = renderSchedule({ data, phone: false, now: Date.parse(SCHEDULE_FIXTURE.now), open: () => undefined });
     const said = [...el.querySelectorAll('.sc-limit')].map((x) => x.textContent);

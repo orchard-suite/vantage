@@ -27,8 +27,8 @@ export interface RoadmapSource {
 export interface Steering {
   /** Moves a goal off one order and onto another; with no `from`, onto the order alone. */
   moveGoal(key: string, from: string | undefined, to: string): Promise<string | undefined>;
-  /** Hands a line out: a new order in `kind` that waits on `goal`. */
-  handOut(kind: string, title: string, goal: string): Promise<string | undefined>;
+  /** Hands work out: a new order in `kind` that waits on `goal`, taken off the order `from` when it was another's goal. */
+  handOut(kind: string, title: string, goal: string, from?: string): Promise<string | undefined>;
   /** Tells a builder a line, as its person would. */
   nudge(run: string, text: string): Promise<string | undefined>;
 }
@@ -57,12 +57,13 @@ function steeringOf(api: string, csrf: string | undefined): Steering {
       const off = from ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: key, remove: true }) : undefined;
       return off ?? send(api, csrf, 'POST', `/items/${encodeURIComponent(to)}/links`, { rel: 'waits-on', target: key });
     },
-    async handOut(kind, title, goal) {
+    async handOut(kind, title, goal, from) {
       const res = await fetch(`${api}/items`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID(), ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: JSON.stringify({ kind, title }) });
       const j = (await res.json().catch(() => ({}))) as { key?: string; item?: { key?: string }; message?: string; error?: string };
       const key = j.key ?? j.item?.key;
       if (!res.ok || !key) return j.message ?? j.error ?? 'The hand-out did not land; try again.';
-      return send(api, csrf, 'POST', `/items/${encodeURIComponent(key)}/links`, { rel: 'waits-on', target: goal });
+      const off = from ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: goal, remove: true }) : undefined;
+      return off ?? send(api, csrf, 'POST', `/items/${encodeURIComponent(key)}/links`, { rel: 'waits-on', target: goal });
     },
     nudge: (run, text) => send(api, csrf, 'POST', `/runs/${encodeURIComponent(run)}/steer`, { text }),
   };

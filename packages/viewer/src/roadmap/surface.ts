@@ -300,7 +300,7 @@ export class RoadmapSurface {
           ? 'This page cannot steer the work.'
           : d.kind === 'goal'
             ? ((await steer.moveGoal(d.key, d.from, d.to)) ?? (d.place ? await this.source.place(d.key, undefined, d.place) : undefined))
-            : await steer.handOut(d.orders, d.title, d.goal);
+            : await steer.handOut(d.orders, d.title, d.goal, d.from);
     await this.load();
     if (why) this.say(why);
   }

@@ -48,7 +48,7 @@ describe('the plan of one program', () => {
       item('SW-4', 3, { title: 'Another', time: { likely: 30, late: 45, from: 'clock' } }),
     ];
     const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The outcome' })], orders: [], done: [], now: NOW });
-    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['handout', 'The outcome', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
+    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['order', 'The outcome', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
     // Its card at work took 20 of its likely 60 minutes; the next starts when it likely ends.
     expect([p.cards['SW-2']!.start, p.cards['SW-2']!.end, p.cards['SW-3']!.start]).toEqual([0, 40, 40]);
     expect(p.lanes[0]!.likely).toBe(100);
@@ -86,14 +86,15 @@ describe('the plan of one program', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1)];
     const orders = [{ id: 'o1', key: 'SO-1', title: 'Walk-in: Item SW-1', url: '/w/shop/work/SO-1', goals: ['SW-1'], walkIn: true as const }];
     const p = planProgram({ program: { ...program, cap: 1, walkins: 1 }, items, runs: [run('r1', { claimed: 'SW-1' })], orders, done: [], now: NOW });
-    expect(p.lanes.map((l) => [l.kind, l.walkIn, l.held])).toEqual([['order', true, undefined], ['free', undefined, undefined]]);
+    expect(p.lanes.map((l) => [l.kind, l.key, l.held])).toEqual([['walk-in', 'SO-1', undefined], ['free', undefined, undefined]]);
     expect(p.walkins).toBe(1);
   });
 
   test('free slots count room to start work, never the builders that finished', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1)];
     const done = ['a', 'b', 'c', 'd', 'e'].map((r, n) => ({ key: `SW-${10 + n}`, title: `Shipped ${n}`, run: r }));
-    const runs = [run('r1', { claimed: 'SW-1' })];
+    // A builder on handed-out work counts against the limit; a walk-in would not.
+    const runs = [run('r1', { claimed: 'SW-1', handout: ['SW-1'] })];
     const free = (cap?: number): string[] => planProgram({ program: { ...program, ...(cap === undefined ? {} : { cap }) }, items, runs, orders: [], done, now: NOW }).lanes.filter((l) => l.kind === 'free').map((l) => l.id);
     // Five builders finished today; with no limit, one slot starts another builder.
     expect(free()).toEqual(['slot:0']);
