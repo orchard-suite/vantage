@@ -7225,6 +7225,13 @@ the Desk's free to start, and an order's check (VAN-5055).
   outcome, or the item where it is under no outcome). A
   running stream's next item is its own run's to take; the next goal is
   what a chief of staff hands out.
+- The program read names, after the streams, each open item in the
+  program that no stream reaches: under no open roadmap item and in no
+  kind with a start limit, such as a person's task left under an outcome
+  that shipped. No next answer would name it, so it is listed `off the
+  roadmap` with what it sits under. Sort each under an outcome, or close
+  it. An order that closes says the same in its wake: the roadmap's next
+  goal and each item off the roadmap, or that the program holds none.
 - Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
   for one roadmap. The queue gives a program's items in this order and
   holds back what is skipped. An order starts its goals in this order,
@@ -8117,6 +8124,27 @@ Only this step differs by where you run.
 
 A worker reports to the hub, not to you: its claim, its ticks, its
 questions, and its finish land on the item. You never wait on it.
+
+#### Say what is next
+
+Asked what is next, what can run, or what is open, answer with facts
+from `program/<scope>#next` and `program/<scope>#asks`, never from this
+conversation:
+
+- **The streams:** each one running, its run, and its next item.
+- **Side by side:** the goals that may start beside them, which share no
+  item with a running stream.
+- **Off the roadmap:** each item `#next` lists there. Sort or close it in
+  the same turn when the hub shows how: a duplicate of another item, work
+  a later release already covers, or a task that belongs under an open
+  outcome. Bring the rest as a question on its item, with your pick.
+- **Waiting on them:** each step only they can take, as its link.
+- **Your pick:** the one goal to hand out next, and why it comes first.
+  Handing it out still waits on their word.
+
+When the roadmap and the work off it are both empty, say so in one line.
+Never offer ideas or a menu of things they might want built: new work
+comes from what they tell you, and a choice they did not ask for is noise.
 
 #### Watch and steer
 
