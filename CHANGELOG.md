@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.44.1](https://github.com/orchard-suite/vantage/compare/v6.44.0...v6.44.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** stale plan changes accept as they read ([0bfc512](https://github.com/orchard-suite/vantage/commit/0bfc5124cb17bfb779a3834b4bac12e5c6a171f9))
+
 ## [6.44.0](https://github.com/orchard-suite/vantage/compare/v6.43.0...v6.44.0) (2026-12-14)
 
 ### Features
