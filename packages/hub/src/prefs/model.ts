@@ -6,13 +6,13 @@
  */
 import { z } from 'zod';
 import { PERSONA_NAME } from '../sprout/personas.ts';
-import { TODAY_SECTIONS } from './today.ts';
+import { WIDGET_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { MINE_LENSES } from './mine.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
-/** Today's sections a person placed and hid (prefs/today.ts). */
-const TodaySectionsSchema = z
-  .object({ order: z.array(z.enum(TODAY_SECTIONS)).max(TODAY_SECTIONS.length), hidden: z.array(z.enum(TODAY_SECTIONS)).max(TODAY_SECTIONS.length) })
+/** Today's widgets a person hid, and the size they picked for each (prefs/today.ts). */
+const TodayWidgetsSchema = z
+  .object({ hidden: z.array(z.enum(WIDGET_KINDS)).max(WIDGET_KINDS.length), sizes: z.partialRecord(z.enum(WIDGET_KINDS), z.enum(WIDGET_SIZES)) })
   .strict();
 
 /** Whether the runtime knows a time zone by this IANA name. */
@@ -49,8 +49,8 @@ export const PREFS = {
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
   /** What opening the hub shows (VAN-5044): Today, the Inbox, My work, or one program's space by slug (`space:<slug>`). */
   'start.page': { schema: z.string().regex(/^(today|inbox|mine|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
-  /** Today's sections in the person's order, and those they hid (prefs/today.ts). */
-  'today.sections': { schema: TodaySectionsSchema, fallback: { order: [], hidden: [] } },
+  /** Today's widgets the person hid, and the size they picked for each (prefs/today.ts, VAN-5058). */
+  'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {} } },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   // How My work lays out the reader's work: by when, by whose move, or by program (VAN-5044 point 4).

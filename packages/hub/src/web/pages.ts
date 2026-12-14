@@ -127,7 +127,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
     if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
-    const today = await todayModel(ctx, p, { workspaces, documents, sections: prefs['today.sections'] });
+    const today = await todayModel(ctx, p, { workspaces, documents, widgets: prefs['today.widgets'] });
     if (today) return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };

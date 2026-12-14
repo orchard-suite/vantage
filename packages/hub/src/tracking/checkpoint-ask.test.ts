@@ -9,6 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { read as readText } from '../text/read.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { todayModel } from '../web/today.ts';
+import { todayAsks } from '../web/today-model.ts';
 import { fileAsks } from './checkpoint-ask.ts';
 import { packHref } from './checkpoint-read.ts';
 import { keepCheckpoint } from './checkpoint.ts';
@@ -68,8 +69,8 @@ describe("a checkpoint asks its person once (VAN-3161)", () => {
     const href = packHref(mine, 'mid-year', '2027');
     const rows = (await readDesk(t.ctx, a, (s) => s)).desk.rows.filter((r) => r.key === ask!.key);
     expect(rows.map((r) => [r.lane, r.form, r.href])).toEqual([['do', 'task', href]]);
-    const today = await todayModel(t.ctx, a, { workspaces: await accessibleWorkspaces(t.ctx.db, a), documents: [], sections: { order: [], hidden: [] } });
-    expect((today?.asks ?? []).filter((x) => x.row.href === href).map((x) => x.row.key)).toEqual([ask!.key]);
+    const today = await todayModel(t.ctx, a, { workspaces: await accessibleWorkspaces(t.ctx.db, a), documents: [], widgets: { hidden: [], sizes: {} } });
+    expect((today ? todayAsks(today) : []).filter((x) => x.row.href === href).map((x) => x.row.key)).toEqual([ask!.key]);
     // The pack names its ask.
     expect((await packOf(t.ctx, a, mine, 'mid-year', '2027')).ask).toEqual({ key: ask!.key, done: false });
   });

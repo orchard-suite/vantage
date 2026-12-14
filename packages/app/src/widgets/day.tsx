@@ -1,0 +1,181 @@
+/**
+ * The day widget (VAN-5056, VAN-5057 point 2). At its large size, on a wide
+ * screen, it is the stage across the top of Today: the ribbon with Talk,
+ * Mail, Work, the asks as they came, and the agents' runs, to scale, with
+ * the meeting that just ended and its transcript above it. At its small
+ * size, and at its large size on a phone, it is an instrument: how many
+ * conversations, a strip of the working hours, and the meeting just
+ * ended. The full day is a press away at either size. The hub's own rows
+ * draw first; the whole day follows once the person's tools answer, and
+ * it is read again each minute while the page is open, so a transcript
+ * shows soon after Teams posts it.
+ */
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { Activity } from '../../../hub/src/day/activity.ts';
+import type { DayModel } from '../../../hub/src/day/model.ts';
+import type { DayGap } from '../../../hub/src/day/read.ts';
+import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
+import { get } from '../lib/api.ts';
+import { Icon } from '../kit/icon.tsx';
+import { WORK_FROM, WORK_TO, activityOf, hourWord, isTalk, minutesIn } from '../views/day-plot.ts';
+import { FullDay } from '../views/day-full.tsx';
+import { Ribbon } from '../views/day-ribbon.tsx';
+import { KIND, Reader, TalkActs, TalkState, plural, spanOf, talkName } from '../views/day-bits.tsx';
+import { Head } from './frame.tsx';
+
+/** How often today is read again while the page is open: a transcript posts within minutes of a meeting's end. */
+const AGAIN_MS = 60_000;
+
+const dayUrl = (day: string | undefined, own: boolean): string => `/api/v1/day?${new URLSearchParams({ ...(day ? { day } : {}), sources: own ? 'own' : 'all' })}`;
+
+const GAP_SAYS: Readonly<Record<DayGap['gap'], string>> = {
+  'sign-in': 'Sign in for your tools to see your mail, meetings, and calls here.',
+  off: 'Your mail, meetings, and calls show here once an admin switches on a personal template with Microsoft 365 tools in Sprout’s tools.',
+  unreached: 'Your mail, meetings, and calls show here once a tool switched on for you reads Microsoft 365. None does yet.',
+  failed: 'Your mail, meetings, and calls could not be read just now. Today tries again each minute.',
+};
+
+/** The kinds a live source fills: while the tools are read, the page says so only when the day draws one of them. */
+const LIVE: readonly Activity['kind'][] = ['mail-in', 'mail-out', 'meeting', 'call'];
+
+function Gaps({ gaps, own, sees }: { readonly gaps: readonly DayGap[]; readonly own: boolean; readonly sees: DayModel['sees'] }) {
+  if (own) return sees.some((k) => LIVE.includes(k)) ? <p className="td-note">Reading your mail, meetings, and calls…</p> : null;
+  return (
+    <>
+      {gaps.map((g) => (
+        <p key={g.source} className="td-note">
+          {GAP_SAYS[g.gap]}
+          {g.signIn ? (
+            <>
+              {' '}
+              <a href={g.signIn}>Sign in</a>
+            </>
+          ) : null}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** The meeting that just ended, with its transcript: the first thing a person looks for after one. */
+function JustEnded({ a, m, read }: { readonly a: Activity; readonly m: DayModel; readonly read: (a: Activity) => void }) {
+  return (
+    <div className={`dd-just dk-${a.kind}`}>
+      <Icon name={KIND[a.kind].icon} size={16} />
+      <p>
+        <span className="dd-jk">Just ended</span>
+        <b>{talkName(a)}</b>
+        <span className="dd-jw">{spanOf(m.zone)(a.at, a.end ?? a.at)}</span>
+        <TalkState a={a} just={false} now={undefined} />
+      </p>
+      <TalkActs a={a} read={read} small />
+    </div>
+  );
+}
+
+/** Where a minute sits on a strip from one minute to another, as a share of it. */
+const pctIn = (from: number, to: number) => (m: number): string => `${(((Math.min(to, Math.max(from, m)) - from) / (to - from)) * 100).toFixed(3)}%`;
+
+/** The working hours as one small strip: each conversation at its length, each close a tick, and now. */
+function Strip({ m, now }: { readonly m: DayModel; readonly now: string | undefined }) {
+  const min = minutesIn(m.day, m.zone);
+  const acts = activityOf(m.fold.chapters);
+  const talks = acts.filter(isTalk);
+  const closes = acts.filter((a) => a.kind === 'closed');
+  const at = now ? min(now) : undefined;
+  // The working hours, widened to the hour of anything the day holds outside them, and of now.
+  const ends = [...acts.flatMap((a) => [min(a.at), min(a.end ?? a.at)]), ...(at !== undefined ? [at] : [])];
+  const from = Math.max(0, Math.min(WORK_FROM, ...ends.map((m) => Math.floor(m / 60) * 60)));
+  const to = Math.min(24 * 60, Math.max(WORK_TO, ...ends.map((m) => Math.ceil(m / 60) * 60)));
+  const pctOf = pctIn(from, to);
+  const marks = [from, Math.round((from + to) / 120) * 60, to];
+  return (
+    <div className="dw-strip" role="img" aria-label={`${plural(talks.length, 'conversation')} and ${closes.length} closed between ${hourWord(from / 60)} and ${hourWord(to / 60)}`}>
+      <div className="dw-track">
+        {talks.map((a) => (
+          <i key={a.id} className={`dw-talk dk-${a.kind}`} style={{ left: pctOf(min(a.at)), width: `calc(${pctOf(min(a.end ?? a.at))} - ${pctOf(min(a.at))})` }} />
+        ))}
+        {closes.map((a) => (
+          <i key={a.id} className="dw-close dk-closed" style={{ left: pctOf(min(a.at)) }} />
+        ))}
+        {at !== undefined ? <i className="dw-now" style={{ left: pctOf(at) }} /> : null}
+      </div>
+      <div className="dw-hours" aria-hidden="true">
+        {marks.map((h) => (
+          <span key={h}>{hourWord(h / 60)}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** What the day says in the small: its numbers, the strip, and the meeting just ended. */
+function Summary({ m, now, just, read }: { readonly m: DayModel; readonly now: string | undefined; readonly just: Activity | undefined; readonly read: (a: Activity) => void }) {
+  const c = m.fold.counts;
+  const line = [c.in ? `${c.in} mail in` : '', c.closed ? `${c.closed} closed` : '', c.asked ? `${plural(c.asked, 'ask', 'asks')} came` : ''].filter(Boolean).join(', ');
+  return (
+    <>
+      <div className="wg-v">
+        <span className="wg-n">{c.talks}</span>
+        <span className="wg-s">{`${c.talks === 1 ? 'conversation' : 'conversations'}${line ? `, ${line}` : ''}${m.today ? ' today' : ` ${m.label}`}.`}</span>
+      </div>
+      <Strip m={m} now={now} />
+      {just ? <JustEnded a={just} m={m} read={read} /> : null}
+    </>
+  );
+}
+
+/** The day at a size: the stage, or the instrument; the reader and the full day open from either. */
+export function DayWidget({ size }: { readonly size: WidgetSize }) {
+  const [day, setDay] = useState<string | undefined>();
+  const [reading, setReading] = useState<Activity | undefined>();
+  const [full, setFull] = useState(false);
+  const own = useQuery({ queryKey: ['day', day ?? 'today', 'own'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, true), signal), staleTime: 30_000, retry: false });
+  const all = useQuery({ queryKey: ['day', day ?? 'today', 'all'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, false), signal), staleTime: 30_000, retry: false, refetchInterval: (q) => (q.state.data?.today ? AGAIN_MS : false), refetchOnWindowFocus: true });
+  const m = all.data ?? own.data;
+  const now = m?.today ? new Date().toISOString() : undefined;
+  const c = m?.fold.counts;
+  const hint = c ? [m && !m.today ? m.label : '', c.talks ? plural(c.talks, 'conversation') : '', c.in ? `${c.in} in` : '', c.out ? `${c.out} sent` : '', c.closed ? `${c.closed} closed` : ''].filter(Boolean).join(', ') : '';
+  const just = m?.today && m.fold.justEnded ? activityOf(m.fold.chapters).find((a) => a.id === m.fold.justEnded) : undefined;
+  const wide = size === 'l';
+  return (
+    <section className={`wg wg-day wg-${size}${wide ? '' : ' wg-ins'}`} id="day" aria-label="Your day">
+      <Head kind="day" size={size} icon="clock" hint={wide ? hint : m && !m.today ? m.label : undefined}>
+        <span className="td-arrows">
+          <button type="button" className="dd-open" disabled={!m} onClick={() => setFull(true)}>
+            <Icon name="expand" size={13} />
+            Full day
+          </button>
+          <button type="button" className="td-arrow" aria-label="The day before" disabled={!m} onClick={() => m && setDay(m.prev)}>
+            <Icon name="left" size={14} />
+          </button>
+          <button type="button" className="td-arrow" aria-label="The day after" disabled={!m?.next} onClick={() => m?.next && setDay(m.next)}>
+            <Icon name="right" size={14} />
+          </button>
+        </span>
+      </Head>
+      {m ? (
+        <>
+          {wide ? (
+            <div className="dw-wide">
+              {just ? <JustEnded a={just} m={m} read={setReading} /> : null}
+              <Ribbon m={m} now={now} read={setReading} />
+            </div>
+          ) : null}
+          <div className={wide ? 'dw-narrow' : 'dw-small'}>
+            <Summary m={m} now={now} just={just} read={setReading} />
+          </div>
+          {m.fold.chapters.length || m.fold.beside.length ? null : <p className="td-note">{m.today ? 'Nothing yet today.' : 'Nothing that day.'}</p>}
+          <Gaps gaps={m.gaps} own={!all.data && !all.isError} sees={m.sees} />
+          <FullDay m={m} now={now} open={full} close={() => setFull(false)} read={setReading} step={setDay} />
+        </>
+      ) : own.isError ? (
+        <p className="td-note">{(own.error as Error).message}</p>
+      ) : (
+        <p className="td-note">Reading your day…</p>
+      )}
+      <Reader a={reading} close={() => setReading(undefined)} />
+    </section>
+  );
+}

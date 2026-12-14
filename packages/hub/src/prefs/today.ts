@@ -1,23 +1,27 @@
 /**
- * Today's sections (VAN-5044 point 1), in the order a person reads them by
- * default: Your day first, as a strip above the asks (VAN-5056). Each person orders them and hides any (`today.sections`); a
- * section a later release adds shows at its default place.
+ * What a person keeps of Today (VAN-5058 point 4): the widgets they hid,
+ * and the size they picked for each. The hub places every widget; a kind a
+ * later release adds shows at its own size until the person hides it.
  */
-export const TODAY_SECTIONS = ['day', 'asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'] as const;
-export type TodaySection = (typeof TODAY_SECTIONS)[number];
+import { sizeOf, todayPlace, WIDGET_KINDS, type TodayPlace, type WidgetKind, type WidgetSize } from '../widgets/kinds.ts';
 
-/** Each section's name, as Arrange this page lists it. */
-export const SECTION_WORD: Readonly<Record<TodaySection, string>> = { asks: 'Clear these first', day: 'Your day', ask: 'Ask Sprout', programs: 'Your programs', goals: 'Goals', agents: 'Your agents', upkeep: 'Tidy up', shipped: 'Shipped today' };
-
-/** What a person keeps: the sections they placed, in order, and those they hid. The prefs schema checks it (prefs/model.ts). */
-export interface TodaySections {
-  readonly order: readonly TodaySection[];
-  readonly hidden: readonly TodaySection[];
+/** The prefs schema checks it (prefs/model.ts). */
+export interface TodayWidgets {
+  readonly hidden: readonly WidgetKind[];
+  readonly sizes: Readonly<Partial<Record<WidgetKind, WidgetSize>>>;
 }
 
-/** The sections to show, in the person's order: those they placed first, then any they never placed, at their default place; hidden ones left out. */
-export function sectionsOf(pref: TodaySections): TodaySection[] {
-  const placed = [...new Set(pref.order)];
-  const rest = TODAY_SECTIONS.filter((s) => !placed.includes(s));
-  return [...placed, ...rest].filter((s) => !pref.hidden.includes(s));
+/** One widget as Today shows it: its kind, its size, and where the hub puts it. */
+export interface TodayPick {
+  readonly kind: WidgetKind;
+  readonly size: WidgetSize;
+  readonly place: TodayPlace;
+}
+
+/** The widgets Today shows, in the catalog's order, each at the size the person picked; those they hid left out. */
+export function todayPicks(pref: TodayWidgets): TodayPick[] {
+  return WIDGET_KINDS.filter((k) => !pref.hidden.includes(k)).map((kind) => {
+    const size = sizeOf(kind, pref.sizes[kind]);
+    return { kind, size, place: todayPlace(kind, size) };
+  });
 }

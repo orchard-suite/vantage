@@ -1,4 +1,4 @@
-/** Today's "Your day" (VAN-5056): the hub's own rows first, then the whole day on the ribbon, the meeting just ended with its transcript, a mark's card, and the full day. */
+/** The day widget (VAN-5056, VAN-5057): the hub's own rows first, then the whole day on the ribbon, the meeting just ended with its transcript, a mark's card, and the full day. */
 import { withDom } from '../testing/dom.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,7 +6,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import { foldDay } from '../../../hub/src/day/fold.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
-import { YourDay } from './today-day.tsx';
+import { DayWidget } from './day.tsx';
 
 withDom();
 
@@ -53,11 +53,11 @@ afterEach(() => {
 
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
 
-function draw() {
+function draw(size: 's' | 'l' = 'l') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <YourDay />
+      <DayWidget size={size} />
     </QueryClientProvider>,
   ).container;
 }
@@ -73,6 +73,13 @@ describe('Your day', () => {
     await act(async () => whole?.());
     await settle();
     expect(bars(c)).toHaveLength(4);
+    // Each meeting is one block with its title in it, however short, and a bar at its true length.
+    expect([...c.querySelectorAll('.dd-bar')].map((b) => [b.querySelector('.dd-bt')?.textContent, b.querySelector('.dd-len') !== null])).toEqual([
+      ['Beacon roadmap walk', true],
+      ['Comet standup', true],
+      ['Globex renewal', true],
+      ['Ember launch check-in', true],
+    ]);
     expect(bars(c)[0]).toContain('Beacon roadmap walk');
     expect(bars(c)[0]).toContain('transcript ready');
     // Twenty-two mails in under an hour sit in a few bins on the mail lane, never twenty-two marks.
@@ -83,7 +90,17 @@ describe('Your day', () => {
     expect(just.textContent).toContain('Ember launch check-in');
     expect(just.textContent).toContain('Transcript not posted yet');
     expect(c.querySelector('.dd-now')).not.toBeNull();
-    expect(c.querySelector('.td-sh')?.textContent).toContain('4 conversations, 22\u00a0in, 1\u00a0closed');
+    expect(c.querySelector('.wg-hint')?.textContent).toContain('4 conversations, 22\u00a0in, 1\u00a0closed');
+  });
+
+  test('at its small size, the day is an instrument: its count, the working hours as one strip, and no ribbon', async () => {
+    const c = draw('s');
+    await act(async () => whole?.());
+    await settle();
+    expect(c.querySelector('.wg-day.wg-s .dw-small .wg-n')?.textContent).toBe('4');
+    expect(c.querySelector('.dw-strip')).not.toBeNull();
+    expect(c.querySelector('.dw-wide')).toBeNull();
+    expect(bars(c)).toHaveLength(0);
   });
 
   test('a day with no mail or meetings connected draws only the Work lane', async () => {

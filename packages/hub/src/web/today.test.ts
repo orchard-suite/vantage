@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { pageModel, testApp } from '../testing.ts';
+import type { WidgetKind } from '../widgets/kinds.ts';
+import type { TodayModel, WidgetData } from './today-model.ts';
 
 const YEAR = new Date().getUTCFullYear();
 
@@ -28,21 +30,39 @@ async function seeded() {
   return { t, ada, call, today };
 }
 
+/** One widget's data from a Today model, by its kind. */
+function slot<K extends WidgetKind>(m: TodayModel, kind: K): WidgetData[K] | undefined {
+  const w = m.widgets.find((x) => x.kind === kind);
+  return w?.data as WidgetData[K] | undefined;
+}
+
 describe('Today', () => {
-  test('is home: a sentence of counts, the asks with their cards, the program, and the goal against pace', async () => {
+  test('is home: a line of counts, the asks with their cards, the program, and the goal against pace', async () => {
     const { today } = await seeded();
     const m = await today();
-    expect(m.counts).toMatchObject({ asks: 2 });
-    expect(m.sections).toEqual(['day', 'asks', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped']);
-    expect(m.asks.map((a) => a.row.key).sort()).toEqual(['SW-1', 'SW-2']);
-    // Each ask carries its card, so its acts press in place.
+    expect(m.counts).toMatchObject({ asks: 2, goals: 1 });
+    expect(m.widgets.map((w) => [w.kind, w.size, w.place])).toEqual([
+      ['day', 'l', 'top'],
+      ['asks', 'm', 'main'],
+      ['sprout', 'm', 'main'],
+      ['agents', 'm', 'side'],
+      ['goals', 'm', 'side'],
+      ['upkeep', 'm', 'side'],
+      ['shipped', 'm', 'side'],
+      ['programs', 'm', 'side'],
+    ]);
+    const asks = slot(m, 'asks')!;
+    expect([asks.total, asks.lanes.answer]).toEqual([2, 2]);
+    expect(asks.rows.map((a) => a.row.key).sort()).toEqual(['SW-1', 'SW-2']);
     // Each ask carries its card, so it is answered in place: a question by its answer form.
-    expect(m.asks.map((a) => (a.stage?.form === 'question' ? a.stage.card.text : null)).sort()).toEqual(['Is cache the prices done?', 'Is print the labels done?']);
-    expect(m.programs).toMatchObject([{ scope: 'shop', name: 'Shop', href: '/program/shop', split: { 'in-progress': 2 } }]);
-    expect(m.goals.year).toBe(YEAR);
-    expect(m.goals.rows).toMatchObject([{ title: 'Open the shop', progress: 0 }]);
-    expect(m.goals.rows[0]!.behind).toBe(m.goals.rows[0]!.pace! > 0.125);
-    expect(m.questions).toContain('Which ask should I clear first?');
+    expect(asks.rows.map((a) => (a.stage?.form === 'question' ? a.stage.card.text : null)).sort()).toEqual(['Is cache the prices done?', 'Is print the labels done?']);
+    expect(slot(m, 'programs')!.rows).toMatchObject([{ scope: 'shop', name: 'Shop', href: '/program/shop', split: { 'in-progress': 2 } }]);
+    const goals = slot(m, 'goals')!;
+    expect(goals.year).toBe(YEAR);
+    expect(goals.rows).toMatchObject([{ title: 'Open the shop', progress: 0 }]);
+    expect(goals.rows[0]!.behind).toBe(goals.rows[0]!.pace! > 0.125);
+    expect(slot(m, 'sprout')!.questions).toContain('Which ask should I clear first?');
+    expect(slot(m, 'shipped')!.hours).toHaveLength(24);
   });
 
   test("judges each goal against its own period's pace, never the year's (VAN-3159)", async () => {
@@ -50,18 +70,36 @@ describe('Today', () => {
     // One whose period ended on the year's first day, and one whose period starts on its last.
     await call(ada.headers, 'PUT', '/items', { kind: 'SG', title: 'Paint the sign', owner: 'ada@example.com', labels: { start: `${YEAR}-01-01`, end: `${YEAR}-01-01` } });
     await call(ada.headers, 'PUT', '/items', { kind: 'SG', title: 'Plan the fair', owner: 'ada@example.com', labels: { start: `${YEAR}-12-31`, end: `${YEAR + 1}-12-31` } });
-    const rows = new Map((await today()).goals.rows.map((r) => [r.title, r]));
+    const m = await today();
+    const rows = new Map(slot(m, 'goals')!.rows.map((r) => [r.title, r]));
     expect(rows.get('Paint the sign')).toMatchObject({ pace: 1, behind: true });
     expect(rows.get('Plan the fair')!.pace).toBeLessThan(0.01);
     expect(rows.get('Plan the fair')!.behind).toBe(false);
-    expect((await today()).counts.behind).toBe([...rows.values()].filter((r) => r.behind).length);
+    expect(m.counts.behind).toBe([...rows.values()].filter((r) => r.behind).length);
   });
 
-  test('keeps the order and the hidden sections a person picked', async () => {
+  test('keeps the widgets a person hid and the sizes they picked, and still counts what a hidden one holds', async () => {
     const { ada, call, today } = await seeded();
-    await call(ada.headers, 'PUT', '/me/prefs', { 'today.sections': { order: ['goals'], hidden: ['programs', 'shipped'] } });
+    await call(ada.headers, 'PUT', '/me/prefs', { 'today.widgets': { hidden: ['programs', 'goals'], sizes: { asks: 'l', day: 's' } } });
     const m = await today();
-    expect([m.sections, m.hidden]).toEqual([['goals', 'day', 'asks', 'ask', 'agents', 'upkeep'], ['programs', 'shipped']]);
+    expect(m.hidden).toEqual(['goals', 'programs']);
+    expect(m.widgets.map((w) => [w.kind, w.size, w.place])).toEqual([
+      ['day', 's', 'side'],
+      ['asks', 'l', 'main'],
+      ['sprout', 'm', 'main'],
+      ['agents', 'm', 'side'],
+      ['upkeep', 'm', 'side'],
+      ['shipped', 'm', 'side'],
+    ]);
+    expect(m.counts.goals).toBe(1);
+  });
+
+  test("brings a person's arranged sections across as widgets", async () => {
+    const { t, ada, today } = await seeded();
+    await t.ctx.db.query(`insert into person_prefs (user_id, name, value) values ($1, 'today.sections', '{"order":["goals"],"hidden":["ask","shipped"]}')`, [ada.principal.userId]);
+    const sql = await Bun.file(new URL('../../migrations/0206_today_widgets.sql', import.meta.url)).text();
+    await t.ctx.db.exec(sql);
+    expect((await today()).hidden).toEqual(['sprout', 'shipped']);
   });
 
   test('opens on Today by default, and on the Inbox or My work for a person who picked it, from outside the hub', async () => {

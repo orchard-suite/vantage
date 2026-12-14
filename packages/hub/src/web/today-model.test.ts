@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { NO_WEIGHT } from '../desk/weight.ts';
 import type { DeskRow } from '../desk/queue.ts';
-import { sectionsOf, TODAY_SECTIONS } from '../prefs/today.ts';
+import { todayPicks } from '../prefs/today.ts';
+import { WIDGET_KINDS, WIDGETS } from '../widgets/kinds.ts';
 import { questionsOf, rankAsks, todayGoal } from './today-model.ts';
 
 const row = (id: string, score: number, lane: DeskRow['lane'] = 'answer'): DeskRow => ({ id, lane, form: lane === 'check' ? 'freed' : 'question', key: id, keyHref: '/', title: id, what: 'question', who: { kind: 'hub' }, where: 'Shop', at: '2026-12-01', href: '/', weight: { ...NO_WEIGHT, score } });
@@ -33,19 +34,46 @@ describe('Today', () => {
   });
 
   test("builds Sprout's questions from the page's own numbers, the most pressing first", () => {
-    const quiet = { counts: { asks: 0, upkeep: 0, shipped: 0, behind: 0 }, programs: [], agents: { runs: [], stopped: 0 }, upkeep: [] };
+    const quiet = { counts: { asks: 0, behind: 0 }, programs: [], agents: { runs: [], total: 0, working: 0, waiting: 0, stopped: 0, failed: 0 }, upkeep: [] };
     expect(questionsOf(quiet)).toEqual(['What should I work on today?']);
     const busy = questionsOf({
-      counts: { asks: 3, upkeep: 0, shipped: 1, behind: 2 },
+      counts: { asks: 3, behind: 2 },
       programs: [{ scope: 'beacon', name: 'Beacon', href: '/program/beacon', grade: 'watch', why: 'two items are late', split: { 'not-started': 1, 'in-progress': 1, done: 0, parked: 0 } }],
-      agents: { runs: [{ id: 'r1', kind: 'job', who: 'Budget agent', state: 'failed', at: '2026-12-09T00:00:00Z', text: 'failed', href: '/' }], stopped: 0 },
+      agents: { runs: [{ id: 'r1', kind: 'job', who: 'Budget agent', state: 'failed', at: '2026-12-09T00:00:00Z', text: 'failed', href: '/' }], total: 1, working: 0, waiting: 0, stopped: 0, failed: 1 },
       upkeep: [{ form: 'freed', n: 4, title: 'are free to start', line: 'SW-1', act: 'Start all 4', result: '', keys: ['SW-1'] }],
     });
     expect(busy).toEqual(['Why are 2 goals behind pace?', 'What does Beacon need from me?', 'Why did Budget agent fail?', 'Plan the 4 items that are free to start']);
   });
 
-  test('shows the sections in the order a person placed them, the rest at their default place, and none they hid', () => {
-    expect(sectionsOf({ order: [], hidden: [] })).toEqual([...TODAY_SECTIONS]);
-    expect(sectionsOf({ order: ['goals', 'asks'], hidden: ['shipped', 'ask'] })).toEqual(['goals', 'asks', 'day', 'programs', 'agents', 'upkeep']);
+  test('lists every widget kind with its sizes, each saying what it shows, and its size on Today among them', () => {
+    for (const k of WIDGET_KINDS) {
+      const w = WIDGETS[k];
+      expect(w.sizes.length).toBeGreaterThan(0);
+      expect(w.sizes).toContain(w.today);
+      for (const z of w.sizes) expect(w.shows[z]?.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('places the widgets a person keeps, each at the size they picked, the day at its large size across the top', () => {
+    expect(todayPicks({ hidden: [], sizes: {} }).map((p) => [p.kind, p.size, p.place])).toEqual([
+      ['day', 'l', 'top'],
+      ['asks', 'm', 'main'],
+      ['sprout', 'm', 'main'],
+      ['agents', 'm', 'side'],
+      ['goals', 'm', 'side'],
+      ['upkeep', 'm', 'side'],
+      ['shipped', 'm', 'side'],
+      ['programs', 'm', 'side'],
+    ]);
+    // A small day is an instrument beside the asks; a size the kind does not offer falls back to its own.
+    const picked = todayPicks({ hidden: ['sprout', 'shipped'], sizes: { day: 's', agents: 's', sprout: 'l', goals: 'l' } });
+    expect(picked.map((p) => [p.kind, p.size, p.place])).toEqual([
+      ['day', 's', 'side'],
+      ['asks', 'm', 'main'],
+      ['agents', 's', 'side'],
+      ['goals', 'm', 'side'],
+      ['upkeep', 'm', 'side'],
+      ['programs', 'm', 'side'],
+    ]);
   });
 });

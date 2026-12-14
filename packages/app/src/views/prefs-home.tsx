@@ -5,10 +5,11 @@
  * sections in an order the reader drags with each one on or off, and how
  * My work lays out. Each pick saves at once to the account.
  */
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PrefName } from '../../../hub/src/prefs/model.ts';
-import { SECTION_WORD, TODAY_SECTIONS, type TodaySection } from '../../../hub/src/prefs/today.ts';
+import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
+import { SIZE_WORD, WIDGET_KINDS, WIDGETS, sizeOf } from '../../../hub/src/widgets/kinds.ts';
 import { LENS_WORD, MINE_LENSES, type MineLens } from '../../../hub/src/prefs/mine.ts';
 import { MenuButton, Switch } from '../kit/controls.tsx';
 import { Row, Sec } from '../kit/settings.tsx';
@@ -169,73 +170,33 @@ export function Inbox({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
   );
 }
 
-/** Today's sections in the reader's order, those they never placed at their default place. */
-function arranged(order: readonly TodaySection[]): TodaySection[] {
-  const placed = [...new Set(order)];
-  return [...placed, ...TODAY_SECTIONS.filter((x) => !placed.includes(x))];
-}
-
-/** The list with one section moved to a place. */
-function moved(list: readonly TodaySection[], what: TodaySection, to: number): TodaySection[] {
-  const rest = list.filter((x) => x !== what);
-  rest.splice(Math.max(0, Math.min(to, rest.length)), 0, what);
-  return rest;
-}
-
-/** Today's sections: drag one by its grip (or press its grip and use the arrow keys) to move it, and switch any off. */
-export function TodayOrder({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
-  const pref = m.prefs['today.sections'];
-  const [order, setOrder] = useState(() => arranged(pref.order));
-  const [held, setHeld] = useState<TodaySection | null>(null);
-  const ol = useRef<HTMLOListElement>(null);
-  const save = (next: readonly TodaySection[], hidden: readonly TodaySection[]): void => s.save('today.sections', { order: [...next], hidden: [...hidden] });
-  /** The place a pointer at y falls on: before the first row whose middle is below it. */
-  const placeAt = (y: number): number => {
-    const rows = [...(ol.current?.children ?? [])];
-    const at = rows.findIndex((r) => {
-      const b = r.getBoundingClientRect();
-      return y < b.top + b.height / 2;
-    });
-    return at < 0 ? rows.length - 1 : at;
-  };
-  const down = (e: PointerEvent<HTMLButtonElement>, x: TodaySection): void => {
-    // The grip moves a row; it never starts a text selection.
-    e.preventDefault();
-    e.currentTarget.focus();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setHeld(x);
-  };
-  const move = (e: PointerEvent<HTMLButtonElement>): void => {
-    if (held) setOrder((o) => moved(o, held, placeAt(e.clientY)));
-  };
-  const up = (): void => {
-    if (!held) return;
-    setHeld(null);
-    if (order.join() !== arranged(pref.order).join()) save(order, pref.hidden);
-  };
-  const key = (e: KeyboardEvent<HTMLButtonElement>, x: TodaySection): void => {
-    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-    if (!by) return;
-    e.preventDefault();
-    const next = moved(order, x, order.indexOf(x) + by);
-    if (next.join() === order.join()) return;
-    setOrder(next);
-    save(next, pref.hidden);
-  };
+/** Today's widgets: switch any off, and pick how much each shows; the hub places them (VAN-5058 point 4). */
+export function TodayWidgetsPref({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
+  const pref = m.prefs['today.widgets'];
+  const save = (next: TodayWidgets): void => s.save('today.widgets', { hidden: [...next.hidden], sizes: { ...next.sizes } });
   return (
-    <Sec id="today" title="Today" lead="Drag to reorder. Turn off what you never read." act={<Mark m={m} s={s} name="today.sections" />}>
-      <ol className="st-order" ref={ol}>
-        {order.map((x) => {
-          const on = !pref.hidden.includes(x);
+    <Sec id="today" title="Today" lead="Turn off what you never read, and pick how much each part shows. Today places them." act={<Mark m={m} s={s} name="today.widgets" />}>
+      <ol className="st-order">
+        {WIDGET_KINDS.map((k) => {
+          const w = WIDGETS[k];
+          const on = !pref.hidden.includes(k);
+          const size = sizeOf(k, pref.sizes[k]);
           return (
-            <li key={x} data-on={on} {...(held === x ? { 'data-held': true } : {})}>
-              <button type="button" className="grip" aria-label={`Move ${SECTION_WORD[x]}`} title="Drag, or use the arrow keys" onPointerDown={(e) => down(e, x)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={(e) => key(e, x)}>
-                <svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true">
-                  {[2, 7, 12].flatMap((cy) => [<circle key={`a${cy}`} cx="1.5" cy={cy} r="1.3" />, <circle key={`b${cy}`} cx="6.5" cy={cy} r="1.3" />])}
-                </svg>
-              </button>
-              <span>{SECTION_WORD[x]}</span>
-              <Switch on={on} label={SECTION_WORD[x]} onFlip={(show) => save(order, show ? pref.hidden.filter((h) => h !== x) : [...pref.hidden, x])} />
+            <li key={k} data-on={on}>
+              <span>
+                {w.name}
+                <small>{w.shows[size]}</small>
+              </span>
+              {w.sizes.length > 1 ? (
+                <span className="wg-sz" role="radiogroup" aria-label={`How much ${w.name} shows`}>
+                  {w.sizes.map((z) => (
+                    <button key={z} type="button" role="radio" aria-checked={z === size} title={w.shows[z]} disabled={!on} onClick={() => save({ ...pref, sizes: { ...pref.sizes, [k]: z } })}>
+                      {SIZE_WORD[z]}
+                    </button>
+                  ))}
+                </span>
+              ) : null}
+              <Switch on={on} label={w.name} onFlip={(show) => save({ ...pref, hidden: show ? pref.hidden.filter((h) => h !== k) : [...pref.hidden, k] })} />
             </li>
           );
         })}

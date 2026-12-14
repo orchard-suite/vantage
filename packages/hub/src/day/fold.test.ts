@@ -13,7 +13,7 @@ describe('the fold', () => {
   test('an empty day has no chapters and counts nothing', () => {
     const f = foldDay([], NOW);
     expect(f.chapters).toEqual([]);
-    expect(f.counts).toEqual({ in: 0, out: 0, talks: 0, talkMinutes: 0, closed: 0 });
+    expect(f.counts).toEqual({ in: 0, out: 0, talks: 0, talkMinutes: 0, closed: 0, asked: 0, runs: 0 });
     expect(f.justEnded).toBeUndefined();
   });
 
@@ -60,5 +60,15 @@ describe('the fold', () => {
   test('the conversation that ended last before now is just ended, never one still running', () => {
     const f = foldDay([meeting('done', '13:00', '14:00'), meeting('late', '15:00', '15:30'), meeting('now', '15:35', '16:00')], NOW);
     expect(f.justEnded).toBe('late');
+  });
+
+  test('asks and runs sit beside the chapters, counted, and never join a chapter of talk', () => {
+    const ask = { id: 'q', kind: 'asked' as const, at: at('09:10'), title: 'Pick a cache', who: [], lane: 'answer' as const };
+    const run = { id: 'r', kind: 'run' as const, at: at('08:30'), end: at('11:00'), title: 'Builder', who: [], run: 'finished' as const };
+    const f = foldDay([meeting('a', '09:00', '09:30'), ask, run], NOW);
+    expect(f.chapters.map((c) => c.kind)).toEqual(['talk']);
+    expect((f.chapters[0] as TalkChapter).during).toEqual([]);
+    expect(f.beside.map((a) => a.id)).toEqual(['r', 'q']);
+    expect([f.counts.asked, f.counts.runs]).toEqual([1, 1]);
   });
 });

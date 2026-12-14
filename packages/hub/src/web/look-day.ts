@@ -4,7 +4,9 @@
  * violet, calls amber, mail in blue, sent teal, closed emerald. The hours
  * outside the working day are hatched, and now is the accent line, as on
  * the Agents page. A kind's color marks an edge, an icon, or a fill; words
- * stay in ink, so they read on either theme.
+ * stay in ink, so they read on either theme. An ask wears its lane's
+ * color (`dl-<lane>`) and a run its state's (`dr-<state>`), as the Inbox
+ * and the Agents page draw them.
  */
 export const DAY_CSS = `
 .dk-meeting{--k:var(--path-violet)}.dk-call{--k:var(--path-amber)}.dk-mail-in{--k:var(--path-blue)}.dk-mail-out{--k:var(--path-teal)}.dk-closed{--k:var(--path-emerald)}
@@ -39,23 +41,24 @@ export const DAY_CSS = `
 .dd-track{position:relative;border-bottom:1px solid var(--line)}
 .dd-grid>.dd-name:nth-last-child(2),.dd-grid>.dd-track:last-child{border-bottom:0}
 .dd-axis{height:30px}
-.dd-hl{position:absolute;top:9px;transform:translateX(-50%);font:400 var(--fs-s)/1 var(--mono);color:var(--faint);white-space:nowrap}
+.dd-hl{position:absolute;top:9px;transform:translateX(-50%);font:400 var(--fs-s)/1 var(--mono);color:var(--muted);white-space:nowrap}
 .dd-hl.dd-h0{transform:none;padding-left:6px}
 .dd-hl.work{color:var(--ink2)}
 .dd-nowl{position:absolute;top:5px;z-index:3;padding:2px 7px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-s)/16px var(--font);white-space:nowrap}
 .dd-bg{position:absolute;top:0;bottom:0;left:var(--name);width:calc(24 * var(--hour));pointer-events:none}
-.dd-off{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--line) 0 1px,transparent 1px 8px)}
-.dd-hr{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
-.dd-now{position:absolute;top:0;bottom:0;z-index:1;width:2px;margin-left:-1px;background:var(--accent)}
-.dd-bar{position:absolute;z-index:2;display:flex;align-items:flex-start;gap:6px;min-width:26px;height:48px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--k) 55%,transparent);border-radius:var(--r-m);background:color-mix(in srgb,var(--k) 16%,var(--panel));color:var(--ink);font:var(--w-medium) var(--fs-s)/1.25 var(--font);text-align:left;cursor:pointer}
-.dd-bh{position:sticky;left:calc(var(--name) + 18px);display:flex;align-items:flex-start;gap:6px;min-width:0}
+.dd-off{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--line) 60%,transparent) 0 1px,transparent 1px 10px)}
+.dd-hr{position:absolute;top:0;bottom:0;width:1px;background:var(--line2)}
+.dd-now{position:absolute;top:0;bottom:0;z-index:3;pointer-events:none;width:2px;margin-left:-1px;background:var(--accent)}
+.dd-bar{position:absolute;z-index:2;display:flex;align-items:flex-start;gap:6px;min-width:26px;height:48px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--k) 55%,transparent);border-radius:var(--r-m);background:color-mix(in srgb,var(--k) 14%,var(--panel));color:var(--ink);font:var(--w-medium) var(--fs-s)/1.25 var(--font);text-align:left;cursor:pointer}
+.dd-bh{position:relative;display:flex;align-items:flex-start;gap:6px;min-width:0}
 .dd-bh>svg{flex:none;margin-top:1px;color:var(--k)}
-.dd-bar:hover{background:color-mix(in srgb,var(--k) 26%,var(--panel))}
+.dd-len{position:absolute;left:3px;bottom:3px;height:3px;border-radius:var(--r-pill);background:var(--k);pointer-events:none}
+.dd-bar:hover{background:color-mix(in srgb,var(--k) 24%,var(--panel))}
+.dd-bar.later .dd-len{background:color-mix(in srgb,var(--k) 45%,transparent)}
 .dd-bar[aria-expanded=true]{border-color:var(--k);box-shadow:0 0 0 1px var(--k)}
 .dd-bar.later{border-style:dashed;background:var(--panel)}
 .dd-bt{min-width:0;max-width:320px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .dd-btx{position:absolute;top:-8px;right:3px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ok-bg);box-shadow:inset 0 0 0 1.5px var(--ok-line),0 0 0 2px var(--panel);color:var(--ok-ink)}
-.dd-beside{position:absolute;top:13px;left:calc(100% + 14px);padding:1px 5px;border-radius:var(--r-xs);background:var(--panel);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink2);pointer-events:none}
 .dd-bar:focus-visible,.dd-bin:focus-visible,.dd-pill:focus-visible,.dd-node:focus-visible,.dd-back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dd-corner{align-items:flex-start}
 .dd-back{display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 9px;border:0;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-s)/1 var(--font);cursor:pointer}
@@ -71,7 +74,24 @@ export const DAY_CSS = `
 .dd-bin em{position:absolute;left:50%;transform:translateX(-50%);font:var(--w-medium) var(--fs-s)/1 var(--mono);font-style:normal;color:var(--ink2);white-space:nowrap}
 .dd-bin.up em{top:0}
 .dd-bin:not(.up) em{bottom:0}
-.dd-work{height:46px}
+.dd-work{height:58px}
+.dd-work .dd-ask{top:14px}
+.dd-work .dd-pill{top:40px}
+.dd-askn::before{content:'';width:8px;height:8px;flex:none;transform:rotate(45deg) scale(.8);border-radius:var(--r-2xs);background:var(--lane-answer)}
+.dd-more{font:400 var(--fs-s)/1.2 var(--mono);color:var(--muted)}
+.dd-more:hover{color:var(--ink)}
+.dl-approve{--k:var(--lane-approve)}.dl-answer{--k:var(--lane-answer)}.dl-decide{--k:var(--lane-decide)}.dl-do{--k:var(--lane-do)}
+.dd-ask{position:absolute;top:50%;z-index:2;display:grid;place-items:center;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:var(--r-s)}
+.dd-ask i{width:11px;height:11px;transform:rotate(45deg);border-radius:var(--r-2xs);background:var(--k);box-shadow:0 0 0 2px var(--panel)}
+.dd-ask:hover i,.dd-ask:focus-visible i{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--k)}
+.dr-working{--k:var(--run-work)}.dr-finished{--k:var(--run-done)}.dr-stopped{--k:var(--run-stop)}.dr-waiting{--k:var(--run-wait)}
+.dd-run{position:absolute;z-index:2;display:flex;align-items:center;height:18px;min-width:0;container-type:inline-size;text-decoration:none}
+.dd-run i{position:absolute;inset:1px 0;border-radius:var(--r-xs);background:color-mix(in srgb,var(--k) 24%,var(--panel));box-shadow:inset 3px 0 0 var(--k)}
+.dr-stopped i{box-shadow:inset 3px 0 0 var(--k),inset -3px 0 0 var(--k)}
+.dr-waiting i{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--run-wait) 30%,var(--panel)) 0 4px,color-mix(in srgb,var(--run-wait-deep) 30%,var(--panel)) 4px 8px)}
+.dd-run span{position:sticky;left:calc(var(--name) + 6px);min-width:0;padding:0 8px 0 9px;font:var(--w-medium) var(--fs-xs)/1 var(--font);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:56px){.dd-run span{display:none}.dd-run i{background:var(--k)}}
+.dd-run:hover i,.dd-run:focus-visible i{box-shadow:inset 3px 0 0 var(--k),0 0 0 2px var(--ink)}
 .dd-pill{position:absolute;top:50%;z-index:2;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:28px;height:28px;margin-top:-14px;padding:0 8px;transform:translateX(-50%);border:1px solid color-mix(in srgb,var(--k) 55%,transparent);border-radius:var(--r-pill);background:color-mix(in srgb,var(--k) 14%,var(--panel));color:var(--ink);font:var(--w-medium) var(--fs-s)/1 var(--font);cursor:pointer}
 .dd-pill>svg{color:var(--k)}
 .dd-pill:hover{background:color-mix(in srgb,var(--k) 24%,var(--panel))}

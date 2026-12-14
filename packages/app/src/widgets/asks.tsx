@@ -1,0 +1,219 @@
+/**
+ * The asks widget (VAN-5057 point 3): the ask that frees the most leads as
+ * one card, answered in place: a question by its own form, an act that
+ * needs nothing pressed where it stands. The rest of the queue sits under
+ * it, a filter for each lane, each row with its acts and, for a question,
+ * its form opened under the row. Every ask opens in the Inbox, which holds
+ * all of them.
+ */
+import { useState } from 'react';
+import type { Act } from '../../../hub/src/web/desk-stage-model.ts';
+import { actBody } from '../../../hub/src/web/desk-stage-model.ts';
+import { deskHref, detailOf } from '../../../hub/src/web/desk-model.ts';
+import { LANE_WORD } from '../../../hub/src/desk/words.ts';
+import type { AskLane, TodayAsk, WidgetData } from '../../../hub/src/web/today-model.ts';
+import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
+import { send } from '../lib/api.ts';
+import { useActs } from '../lib/acts.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { KeyChip } from '../kit/marks.tsx';
+import { Ago, WhyTokens } from '../views/desk-marks.tsx';
+import { ItemQuestion } from '../views/item-question.tsx';
+import { Head } from './frame.tsx';
+
+const LANES: readonly AskLane[] = ['approve', 'answer', 'decide', 'do'];
+
+/** The lane an ask's row sits in; the asks widget holds no other. */
+const laneOf = (a: TodayAsk): AskLane => (a.row.lane === 'start' || a.row.lane === 'check' ? 'do' : a.row.lane);
+
+/** An act Today can press in place: one that needs no words, no values, and nothing only the item's page gives. */
+const inPlace = (a: Act): boolean => !a.needsNote && !a.ticks && !a.needs?.inputs.length && !a.needs?.elsewhere.length;
+
+/** An ask's acts that need nothing, pressed in place, and Open. */
+function Acts({ a, open, quiet, answer }: { readonly a: TodayAsk; readonly open: string; readonly quiet?: boolean; readonly answer?: { readonly on: boolean; readonly flip: () => void } }) {
+  const { refresh, say } = useActs();
+  const [busy, setBusy] = useState(false);
+  const r = a.row;
+  const acts = (a.stage?.acts ?? []).filter(inPlace);
+  const press = (act: Act): void => {
+    setBusy(true);
+    send<{ readonly state?: string; readonly message?: string }>('POST', act.api, actBody(act, '', [], 0), { 'idempotency-key': crypto.randomUUID() })
+      .then((j) => {
+        if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
+        say(`${r.key}: ${act.outcome ? act.outcome.after : `${act.label}, done.`}`);
+        return refresh();
+      })
+      .catch((e: Error) => {
+        setBusy(false);
+        say(e.message || 'That did not work.');
+      });
+  };
+  return (
+    <div className="ak-acts" role="group" aria-label="Your answer">
+      {answer ? (
+        <button type="button" className="btn sm" aria-expanded={answer.on} onClick={answer.flip}>
+          {answer.on ? 'Close' : 'Answer'}
+        </button>
+      ) : null}
+      {acts.map((act) =>
+        act.href ? (
+          <a key={act.label} className={`btn sm${act.primary && !quiet ? ' primary' : ''}`} href={act.href} target="_blank" rel="noopener" title={act.result}>
+            {act.label}
+            <Icon name="out" size={12} />
+          </a>
+        ) : (
+          <button key={act.label} type="button" className={`btn sm${act.primary && !quiet ? ' primary' : ''}`} disabled={busy} title={act.outcome?.before ?? act.result} onClick={() => press(act)}>
+            {act.label}
+          </button>
+        ),
+      )}
+      <a className={`btn sm${quiet && (acts.length || answer) ? ' ghost' : ''}`} href={open}>
+        {acts.length || a.stage?.form === 'question' ? 'Open' : 'Review'}
+      </a>
+    </div>
+  );
+}
+
+/** The ask that leads: its lane, why it is next, its title, where it sits, and its answer in place. */
+function Next({ a, total }: { readonly a: TodayAsk; readonly total: number }) {
+  const { refresh, say } = useActs();
+  const r = a.row;
+  const open = deskHref('needs', r.id);
+  const question = a.stage?.form === 'question' ? a.stage : undefined;
+  return (
+    <article className={`ak-next dl-${laneOf(a)}`} data-row={r.id}>
+      <p className="ak-k">
+        <i className="ak-dia" />
+        <b>{LANE_WORD[laneOf(a)]}</b>
+        <span>{total > 1 ? `Next of ${total}` : 'The one ask'}</span>
+        <WhyTokens w={r.weight} />
+      </p>
+      <h3 className="ak-t">
+        <a href={open}>{r.title}</a>
+      </h3>
+      <p className="ak-m">
+        <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
+        <span>{detailOf(r)}</span>
+        <span>
+          waited <Ago at={r.at} />
+        </span>
+        {question && !(a.stage?.acts ?? []).some(inPlace) ? (
+          <a className="ak-open" href={open}>
+            Open in the Inbox
+            <Icon name="right" size={12} />
+          </a>
+        ) : null}
+      </p>
+      {question ? (
+        <div className="ak-q">
+          <ItemQuestion
+            card={question.card}
+            onDone={(text) => {
+              say(`${r.key}: ${text}`);
+              void refresh();
+            }}
+          />
+        </div>
+      ) : null}
+      {question && !(a.stage?.acts ?? []).some(inPlace) ? null : <Acts a={a} open={open} />}
+    </article>
+  );
+}
+
+/** One ask in the queue: its lane's mark, its title, where it sits, and its acts; a question opens its form under the row. */
+function Row({ a }: { readonly a: TodayAsk }) {
+  const { refresh, say } = useActs();
+  const [answering, setAnswering] = useState(false);
+  const r = a.row;
+  const open = deskHref('needs', r.id);
+  const question = a.stage?.form === 'question' ? a.stage : undefined;
+  return (
+    <li className={`ak-row dl-${laneOf(a)}`} data-row={r.id}>
+      <i className="ak-dia" title={LANE_WORD[laneOf(a)]} />
+      <div className="ak-rb">
+        <a className="ak-rt" href={open}>
+          {r.title}
+        </a>
+        <span className="ak-rm">
+          <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
+          {detailOf(r)}
+          <span className="ak-ago">
+            {' · '}
+            <Ago at={r.at} />
+          </span>
+        </span>
+      </div>
+      <Acts a={a} open={open} quiet {...(question ? { answer: { on: answering, flip: () => setAnswering((o) => !o) } } : {})} />
+      {question && answering ? (
+        <div className="ak-q ak-rq">
+          <ItemQuestion
+            card={question.card}
+            onDone={(text) => {
+              say(`${r.key}: ${text}`);
+              void refresh();
+            }}
+          />
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; readonly size: WidgetSize }) {
+  const [lane, setLane] = useState<AskLane | undefined>();
+  const [next, ...rest] = data.rows;
+  const shown = lane ? rest.filter((a) => laneOf(a) === lane) : rest;
+  const more = data.total > data.rows.length;
+  /** How many the filter holds past the rows read, which the Inbox lists. */
+  const past = (lane ? data.lanes[lane] - (next && laneOf(next) === lane ? 1 : 0) : data.total - 1) - shown.length;
+  return (
+    <section className={`wg wg-asks wg-${size}`} id="asks" aria-label="Clear these first">
+      <Head kind="asks" size={size} icon="inbox" count={data.total} more={{ href: deskHref('needs'), text: more ? `All ${data.total} in the Inbox` : 'Inbox' }} />
+      {next ? (
+        <>
+          <Next a={next} total={data.total} />
+          {rest.length ? (
+            <div className="ak-queue">
+              <div className="ak-lanes" role="group" aria-label="Show one lane">
+                <span className="ak-then">Then</span>
+                <button type="button" className="ak-lane" aria-pressed={!lane} onClick={() => setLane(undefined)}>
+                  All <b>{data.total - 1}</b>
+                </button>
+                {LANES.filter((l) => data.lanes[l]).map((l) => (
+                  <button key={l} type="button" className={`ak-lane dl-${l}`} aria-pressed={lane === l} onClick={() => setLane(lane === l ? undefined : l)}>
+                    <i className="ak-dia" />
+                    {LANE_WORD[l]} <b>{data.lanes[l] - (laneOf(next) === l ? 1 : 0)}</b>
+                  </button>
+                ))}
+              </div>
+              {shown.length ? (
+                <>
+                  <ul className="ak-list">
+                    {shown.map((a) => (
+                      <Row key={a.row.id} a={a} />
+                    ))}
+                  </ul>
+                  {past > 0 ? (
+                    <a className="ak-past" href={deskHref('needs', undefined, { lane })}>
+                      {past} more {lane ? `to ${LANE_WORD[lane].toLowerCase()} ` : ''}in the Inbox
+                      <Icon name="right" size={12} />
+                    </a>
+                  ) : null}
+                </>
+              ) : (
+                <p className="ak-none">
+                  None in the first {rest.length}. <a href={deskHref('needs', undefined, { lane })}>Open {lane ? LANE_WORD[lane] : 'them'} in the Inbox</a>
+                </p>
+              )}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <p className="ak-clear">
+          <Icon name="check" size={16} />
+          Nothing waits on you.
+        </p>
+      )}
+    </section>
+  );
+}

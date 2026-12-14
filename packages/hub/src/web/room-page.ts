@@ -25,7 +25,7 @@ import { healthOf } from '../program/rollup.ts';
 import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
 import { draftStory, paceGoals, statusOf, type OverviewHealth } from './overview.ts';
-import type { TodayModel } from './today-model.ts';
+import type { TodayGoals } from './today-model.ts';
 import { spaceEmpty } from './first-run.ts';
 import { roomGoals, roomModel, type RoomModel } from './room.ts';
 import { spaceHead, type SpaceHead } from './space-head.ts';
@@ -52,7 +52,7 @@ export interface RoomView {
   /** The year's goals, when the space keeps a goal kind or is a personal space (VAN-3085, VAN-3108). */
   readonly goals?: GoalsView;
   /** Those goals against the year's pace, the furthest behind first. */
-  readonly pace?: TodayModel['goals'];
+  readonly pace?: TodayGoals;
   /** How it is going: the owner's word and story, or the hub's draft. */
   readonly health: OverviewHealth;
   /** Its newest documents, and how many it holds. */

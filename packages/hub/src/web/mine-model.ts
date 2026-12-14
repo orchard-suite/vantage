@@ -10,7 +10,7 @@
 import type { OrdersView } from './orders-model.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import type { Row } from '../tracking/read.ts';
-import type { TodayModel } from './today-model.ts';
+import type { TodayGoals } from './today-model.ts';
 import { deskHref, lookOf } from './desk-model.ts';
 
 import type { MineLens } from '../prefs/mine.ts';
@@ -74,7 +74,7 @@ export interface MineModel {
   readonly lens: MineLens;
   /** The reader's orders across every program, one row each (VAN-5049 point 17). */
   readonly orders: OrdersView;
-  readonly goals: TodayModel['goals'];
+  readonly goals: TodayGoals;
   readonly columns: readonly MineColumn[];
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ended, runStand, STAND_WORD } from './run-state.ts';
 import { runEnd } from './meter.ts';
-import { jobRun } from '../web/today.ts';
+import { jobRun } from '../widgets/read.ts';
 import type { DeskRun } from '../desk/acts.ts';
 
 describe('a run state', () => {

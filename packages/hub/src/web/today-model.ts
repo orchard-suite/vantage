@@ -1,19 +1,17 @@
 /**
- * Today's model (VAN-5044 point 1): home is a short written brief of the
- * reader's day. A sentence whose numbers are links; the asks that free the
- * most, with their acts in place; questions for Sprout built from the
- * page's own numbers; the reader's programs, each a sentence with its
- * health and its split of work; the year's goals, each against its own
- * period's pace (VAN-3159); their
- * agents since yesterday; upkeep in batches; and what shipped today. Each
- * person orders and hides the sections (`today.sections`). Pure, so the
- * page in the browser draws it.
+ * Today's model (VAN-5057, VAN-5058): a line of counts whose numbers are
+ * links, then the widgets the person keeps, each at its size, placed by
+ * the hub: the day as a stage across the top on a wide screen, the next
+ * ask with the queue under it, and instruments beside them (agents, goals,
+ * upkeep, shipped, programs). Each widget carries the data its kind and
+ * size draw (`WidgetData`). Pure, so the page in the browser draws it.
  */
 import { isAsk } from '../desk/words.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import { byWeight } from '../desk/order.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
-import type { TodaySection } from '../prefs/today.ts';
+import type { TodayPick } from '../prefs/today.ts';
+import type { WidgetKind } from '../widgets/kinds.ts';
 import type { StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
 
@@ -71,24 +69,56 @@ export interface TodayShipped {
   readonly href: string;
 }
 
+/** The year's goals, each against its own period's pace (VAN-3159). */
+export interface TodayGoals {
+  readonly year: number;
+  readonly daysLeft: number;
+  readonly rows: readonly TodayGoal[];
+}
+
+/** The reader's runs since yesterday: the first few, what needs them first, and each count over all of them. */
+export interface TodayAgents {
+  readonly runs: readonly TodayRun[];
+  readonly total: number;
+  readonly working: number;
+  readonly waiting: number;
+  /** Agents that stopped before they finished and still hold their work: Tidy up's batch. */
+  readonly stopped: number;
+  readonly failed: number;
+}
+
+/** The lanes an ask sits in. */
+export type AskLane = 'approve' | 'answer' | 'decide' | 'do';
+
+/** What each kind of widget draws (widgets/kinds.ts). The day reads its own, live, so it carries nothing. */
+export interface WidgetData {
+  readonly day: null;
+  readonly asks: { readonly rows: readonly TodayAsk[]; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
+  readonly sprout: { readonly questions: readonly string[] };
+  readonly agents: TodayAgents;
+  readonly goals: TodayGoals;
+  readonly upkeep: { readonly batches: readonly UpkeepBatch[] };
+  /** What shipped today, and how many in each hour of the hub's day. */
+  readonly shipped: { readonly rows: readonly TodayShipped[]; readonly hours: readonly number[] };
+  readonly programs: { readonly rows: readonly TodayProgram[] };
+}
+
+/** One widget on a page: where it sits, its size, and its kind's data. */
+export type WidgetSlot = { readonly [K in WidgetKind]: TodayPick & { readonly kind: K; readonly data: WidgetData[K] } }[WidgetKind];
+
 export interface TodayModel {
   /** When the page was read, for its date line. */
   readonly at: string;
-  /** The sections to show, in the reader's order. */
-  readonly sections: readonly TodaySection[];
-  /** The sections the reader hid, for Arrange this page. */
-  readonly hidden: readonly TodaySection[];
-  /** The numbers the opening sentence links. */
-  readonly counts: { readonly asks: number; readonly upkeep: number; readonly shipped: number; readonly behind: number };
-  readonly asks: readonly TodayAsk[];
-  /** Questions for Sprout, built from the page's own numbers. */
-  readonly questions: readonly string[];
-  readonly programs: readonly TodayProgram[];
-  readonly goals: { readonly year: number; readonly daysLeft: number; readonly rows: readonly TodayGoal[] };
-  readonly agents: { readonly runs: readonly TodayRun[]; readonly stopped: number };
-  readonly upkeep: readonly UpkeepBatch[];
-  readonly shipped: readonly TodayShipped[];
+  /** The numbers the line of counts links; they count even when a widget is hidden. */
+  readonly counts: { readonly asks: number; readonly upkeep: number; readonly shipped: number; readonly behind: number; readonly goals: number; readonly stopped: number; readonly risk: number };
+  /** The widgets to show, in the catalog's order, each with its place and size. */
+  readonly widgets: readonly WidgetSlot[];
+  /** The kinds the reader hid, for Customize. */
+  readonly hidden: readonly WidgetKind[];
 }
+
+/** The asks a Today model's asks widget holds; none when it is hidden. */
+export const todayAsks = (m: Pick<TodayModel, 'widgets'>): readonly TodayAsk[] => m.widgets.flatMap((w) => (w.kind === 'asks' ? w.data.rows : []));
 
 /** The asks in the Inbox's own order (VAN-5024): an approval another system waits on first, then work in flight, then the rest, then new work, each by what it frees, then its lane's order. */
 export function rankAsks(rows: readonly DeskRow[]): DeskRow[] {
@@ -100,7 +130,7 @@ export function rankAsks(rows: readonly DeskRow[]): DeskRow[] {
 }
 
 /** Questions for Sprout from the page's own numbers, the most pressing first; one plain question when nothing stands out. */
-export function questionsOf(m: Pick<TodayModel, 'counts' | 'programs' | 'agents' | 'upkeep'>): string[] {
+export function questionsOf(m: { readonly counts: Pick<TodayModel['counts'], 'asks' | 'behind'>; readonly programs: readonly TodayProgram[]; readonly agents: TodayAgents; readonly upkeep: readonly UpkeepBatch[] }): string[] {
   const out: string[] = [];
   if (m.counts.behind) out.push(`Why ${m.counts.behind === 1 ? 'is 1 goal' : `are ${m.counts.behind} goals`} behind pace?`);
   const worst = m.programs.find((x) => x.grade !== 'on track');
@@ -108,7 +138,7 @@ export function questionsOf(m: Pick<TodayModel, 'counts' | 'programs' | 'agents'
   const failed = m.agents.runs.find((r) => r.state === 'failed');
   if (failed) out.push(`Why did ${failed.who} fail?`);
   const freed = m.upkeep.find((b) => b.form === 'freed');
-  if (freed) out.push(`Plan the ${freed.n} items that are free to start`);
+  if (freed) out.push(freed.n === 1 ? 'Plan the one item that is free to start' : `Plan the ${freed.n} items that are free to start`);
   if (m.counts.asks > 1) out.push('Which ask should I clear first?');
   return out.length ? out.slice(0, 4) : ['What should I work on today?'];
 }

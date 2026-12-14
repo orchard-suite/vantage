@@ -4947,8 +4947,15 @@ day is `day/<YYYY-MM-DD>`.
   the template is off, they have not signed in for their tools, or the
   tools did not answer.
 - `vantage_outline day` counts each kind and lists the chapters.
-- Today draws the same day as a ribbon at the top of the page, with a
-  full day view a press away (VAN-5056). A person downloads a
+- The asks that came to the person and still wait, and the runs of
+  agents that worked for them, are counted on the day's first line and
+  drawn on Today, but sit in no chapter: an ask is read in the Inbox, a
+  run on Agents.
+- Today draws the same day as a ribbon across the top of the page, with
+  the asks as they came marked on the Work lane, and a lane for the
+  agents' runs at their length (three rows at most, the live ones first), and a full day view a press away (VAN-5056, VAN-5057). On a
+  phone the day is a small card: its numbers, the working hours as one
+  strip, and the meeting just ended. A person downloads a
   transcript there as a text file; you read it with
   `day#transcript:<ref>`.
 - The day is read only. A phone call outside Teams is not in it.

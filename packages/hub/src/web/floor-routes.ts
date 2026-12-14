@@ -26,7 +26,7 @@ import { FLOOR_MOST, floorDays, floorRuns, startOfToday } from '../floor/read.ts
 import { dayEnd } from './floor-day.ts';
 import { runMarks, runSpans } from '../floor/spans.ts';
 import { deskRun, recentRuns } from '../desk/acts.ts';
-import { jobRun } from './today.ts';
+import { jobRun } from '../widgets/read.ts';
 import { agentCards, agentWhole, runOnFloor } from '../floor/agents.ts';
 import { DELIVERED_SHOWN, floorView, ownerChoices, type FloorChoice } from './floor-page.ts';
 
