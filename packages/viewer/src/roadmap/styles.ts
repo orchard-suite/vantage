@@ -10,7 +10,9 @@ export const RM_CSS = `
 .rm-seg button{height:24px;padding:0 9px;font-size:var(--fs-xs);border:0;border-radius:var(--r-pill);background:none;color:var(--ink2);font:inherit;font-weight:590;cursor:pointer}
 .rm-seg button[aria-pressed=true]{background:var(--panel);color:var(--accent-ink);box-shadow:var(--shadow)}
 .rm-error{margin:0;padding:8px 16px;background:var(--bad-bg);color:var(--bad-ink)}
-.rm-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.rm-stage{flex:1;min-height:0;display:flex}
+.rm-body{flex:1;min-width:0;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.rm-dock{flex:none;width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel)}
 .rm-none{padding:32px 16px;color:var(--muted);text-align:center}
 .rm-pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-pill);background:var(--sunken);color:var(--ink2);font-size:var(--fs-xs);font-weight:590;white-space:nowrap}
 .rm-t-in-progress{--tone:var(--accent)}.rm-t-done{--tone:var(--ok-ink)}.rm-t-not-started,.rm-t-parked{--tone:var(--faint)}

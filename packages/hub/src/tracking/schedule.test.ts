@@ -48,7 +48,7 @@ describe('the plan of one program', () => {
       item('SW-4', 3, { title: 'Another', time: { likely: 30, late: 45, from: 'clock' } }),
     ];
     const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The outcome' })], orders: [], done: [], now: NOW });
-    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['handout', 'The outcome', ['SW-2', 'SW-3']]]);
+    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['handout', 'The outcome', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
     // Its card at work took 20 of its likely 60 minutes; the next starts when it likely ends.
     expect([p.cards['SW-2']!.start, p.cards['SW-2']!.end, p.cards['SW-3']!.start]).toEqual([0, 40, 40]);
     expect(p.lanes[0]!.likely).toBe(100);
@@ -67,19 +67,30 @@ describe('the plan of one program', () => {
     expect(p.cards['SW-1']!.live).toMatchObject({ quiet: 45, stuck: true });
   });
 
-  test('an order lane runs the goals in the order, and a finished builder leaves a slot the limit holds', () => {
+  test('an order lane runs the goals in the order, and at its limit one free slot stands held', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1), item('SW-3', 2)];
     const orders = [{ id: 'o1', key: 'SO-1', title: 'Ship the shop', url: '/w/shop/work/SO-1', goals: ['SW-3', 'SW-1'] }];
-    const runs = [run('r1', { claimed: 'SW-1' }), run('r0', { live: false, ended: ago(60), handout: ['SW-9'], handoutName: 'The cart' })];
+    const runs = [run('r1', { claimed: 'SW-1' })];
     const done = [{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0', run: 'r0' }, { key: 'SW-8', title: 'Other', release: 'v1.1.0' }];
     const p = planProgram({ program: { ...program, cap: 1, why: 'One chain until SHOP-0011 lifts.' }, items, runs, orders, done, now: NOW });
     // The claimed goal first, then the rest of the order's goals by rank.
     expect(p.lanes.map((l) => [l.kind, l.key, l.cards, l.held])).toEqual([
       ['order', 'SO-1', ['SW-1', 'SW-3'], undefined],
-      ['free', 'SW-9', [], 'One chain until SHOP-0011 lifts.'],
+      ['free', undefined, [], 'One chain until SHOP-0011 lifts.'],
     ]);
-    expect(p.lanes[1]!.done).toEqual([{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0' }]);
-    expect(p.shipped).toEqual([{ key: 'SW-8', title: 'Other', release: 'v1.1.0' }]);
+    // What a builder that finished shipped folds into the program's own list.
+    expect(p.shipped).toEqual([{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0' }, { key: 'SW-8', title: 'Other', release: 'v1.1.0' }]);
+  });
+
+  test('free slots count room to start work, never the builders that finished', () => {
+    const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1)];
+    const done = ['a', 'b', 'c', 'd', 'e'].map((r, n) => ({ key: `SW-${10 + n}`, title: `Shipped ${n}`, run: r }));
+    const runs = [run('r1', { claimed: 'SW-1' })];
+    const free = (cap?: number): string[] => planProgram({ program: { ...program, ...(cap === undefined ? {} : { cap }) }, items, runs, orders: [], done, now: NOW }).lanes.filter((l) => l.kind === 'free').map((l) => l.id);
+    // Five builders finished today; with no limit, one slot starts another builder.
+    expect(free()).toEqual(['slot:0']);
+    // A limit of three with one at work leaves two.
+    expect(free(3)).toEqual(['slot:0', 'slot:1']);
   });
 
   test('a program with no builder folds, and its slots up to its cap stand free', () => {
@@ -126,7 +137,7 @@ describe('the schedule a reader opens', () => {
     expect(res.status).toBe(200);
     const s = res.body as unknown as ScheduleData;
     const shop = s.programs.find((x) => x.id === 'shop')!;
-    expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['order', order, [a1, a2]]]);
+    expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['order', order, [a1, a2]], ['free', undefined, []]]);
     expect(shop.tray.map((l) => [l.key, l.first?.key])).toEqual([[search, b1]]);
     expect(shop.order).toEqual([a1, a2, b1]);
     expect(shop.cards[a1]!.live?.stuck).toBe(false);

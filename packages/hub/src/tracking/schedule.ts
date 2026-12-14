@@ -153,7 +153,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
   const [order, handouts] = await Promise.all([
     placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)),
-    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null; ended_at: Date | null }>('select id, handout, ended_at from runs where org_id = $1 and id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
+    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null }>('select id, handout from runs where org_id = $1 and id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
   ]);
   const sized = new Map<string, SizeRow[]>();
   for (const id of new Set(items.map((i) => i.kind_id))) {
@@ -163,20 +163,18 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const handoutOf = new Map(handouts.map((h) => [h.id, h]));
   const planRun = (r: (typeof runs)[number]): PlanRun => {
     const h = handoutOf.get(r.id);
-    const ended = h?.ended_at ?? (r.ended ? new Date(r.ended) : null);
     return {
       id: r.id,
       name: r.name,
       live: r.state === 'working' && r.live,
       heard: r.heard,
-      ...(ended ? { ended: new Date(ended).toISOString() } : {}),
       waits: r.waits !== null,
       ...(r.claimed && r.item ? { claimed: r.item.key } : {}),
       handout: (h?.handout?.items ?? []).map((k) => k.toUpperCase()),
       ...(h?.handout?.name ? { handoutName: h.handout.name } : {}),
     };
   };
-  const allRuns = runs.filter((r) => (r.state === 'working' && r.live) || Date.parse(r.heard) >= today.getTime()).map(planRun);
+  const allRuns = runs.filter((r) => r.state === 'working' && r.live).map(planRun);
   const steerable = new Set([...reach.roles.entries()].filter(([, role]) => role === 'author').map(([id]) => id));
   const programs: ScheduleProgram[] = places.map((place) => {
     const mine = new Set(place.workspaces);

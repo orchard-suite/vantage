@@ -3770,8 +3770,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   lanes, from its stream limit and the freeze (steering's `cap` and its
   `why`), each card in the program's one order from now as wide as its
   likely agent time, each lane's likely and late end, a strip of what it
-  shipped today with its release, a tray of the lines no builder carries,
-  a program with no builder folded to one row. Each program holds only
+  shipped today with its release (what finished builders shipped folds
+  to one row per program), free slots for the room the limit leaves, a
+  tray of the lines no builder carries docked beside the schedule, and a
+  program with no builder folded to one row. Each program holds only
   the items whose scope falls in it, though its spaces serve others too.
   The bar shows two status dots, Waiting on you and Stuck: every gate
   that waits on the reader and every builder that looks stuck (quiet
@@ -3781,7 +3783,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   steers the work and says first what it changes: along a lane it writes
   place and horizon, onto another order's lane it moves the goal there,
   and a tray line on a free slot is handed out as a new order, unless the
-  limit holds the slot (VAN-5055). Ranked is each program's open work as
+  limit holds the slot (VAN-5055); a click on a free slot or a line's
+  Hand out does the same with no drag, and a drag near the edge scrolls. Ranked is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its
   card at work and the next two, then the tray. `GET /schedule` answers

@@ -104,15 +104,19 @@ export function scheduleCard(c: ScheduleCard, host: CardHost, opts: { readonly l
 /** A lane's head: what it carries, its builder, and its likely and late end. */
 export function laneHead(l: ScheduleLane, p: ScheduleProgram): HTMLElement {
   const el = h('div', 'sc-lane-head');
-  const kind = l.kind === 'order' ? 'Order' : l.kind === 'handout' ? 'Hand-out' : l.kind === 'run' ? 'Builder' : 'Free slot';
-  el.appendChild(h('span', 'sc-kind', [kind, l.key, l.finished ? `finished ${clock(l.finished)}` : ''].filter(Boolean).join(' · ')));
+  if (l.kind === 'free') {
+    el.append(h('b', 'sc-name', 'Free slot'), h('span', 'sc-who', l.held ? 'Held by the limit.' : 'No builder now.'));
+    return el;
+  }
+  const kind = l.kind === 'order' ? 'Order' : l.kind === 'handout' ? 'Hand-out' : 'Builder';
+  el.appendChild(h('span', 'sc-kind', [kind, l.key].filter(Boolean).join(' · ')));
   const name = h(l.url ? 'a' : 'b', 'sc-name', l.title);
   if (l.url && name instanceof HTMLAnchorElement) name.href = l.url;
   el.appendChild(name);
   if (l.builder?.live) {
     const stuck = l.cards.some((k) => p.cards[k]?.live?.stuck);
     el.appendChild(h('span', `sc-who${stuck ? ' bad' : ''}`, `${l.builder.name} ${stuck ? 'looks stuck' : 'at work'}`));
-  } else if (l.kind === 'free') el.appendChild(h('span', 'sc-who', l.done.length ? `Done: ${l.done.length} shipped today. No builder now.` : 'No builder now.'));
+  }
   if (l.cards.length) el.appendChild(h('span', 'sc-sum', `${l.cards.length} to build · likely ${minutesText(l.likely)}, late ${minutesText(l.late)}`));
   return el;
 }

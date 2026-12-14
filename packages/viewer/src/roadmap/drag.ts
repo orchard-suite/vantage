@@ -5,6 +5,8 @@
  * goal to that order. From the tray onto a free slot it hands the line
  * out, when the program's limit allows. Before the drop a note says what
  * the drop will change: when the card starts, and which cards move later.
+ * A drag near the edge of the page scrolls it, so a line from the dock
+ * reaches a slot out of view.
  */
 import { minutesText, type ScheduleCard, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram } from '@vantage/layout/core';
 import { h } from '../dom.ts';
@@ -73,8 +75,22 @@ export function dropLine(p: ScheduleProgram, line: ScheduleLine, to: ScheduleLan
   return { kind: 'handout', orders: p.orders, title: `Build ${line.title}`, goal, says: `Handing out ${line.key ?? 'the line'} (${line.title}): an order waits on it, and a builder starts ${first} when it picks the order up. Likely ${minutesText(line.likely)} for its ${line.open} open item${line.open === 1 ? '' : 's'}.` };
 }
 
+/** Pixels from a scroller's edge where a drag scrolls it. */
+const EDGE = 56;
+/** The most pixels a drag scrolls in one frame. */
+const STEP = 18;
+
+/** How far to scroll toward an edge the point is near: none in the middle, more the closer it gets. */
+export function edgeStep(at: number, start: number, end: number): number {
+  if (at < start + EDGE) return -Math.ceil(STEP * Math.min(1, (start + EDGE - at) / EDGE));
+  if (at > end - EDGE) return Math.ceil(STEP * Math.min(1, (at - (end - EDGE)) / EDGE));
+  return 0;
+}
+
 export interface DragHost {
   readonly data: ScheduleData;
+  /** The page a drag scrolls when it nears its edge. */
+  readonly scroller?: HTMLElement;
   /** Makes the drop; answers why when the hub refuses. */
   drop(d: Exclude<Drop, { kind: 'refused' }>): Promise<void>;
 }
@@ -90,13 +106,6 @@ export function installDrag(root: HTMLElement, host: DragHost): void {
     const prog = el.closest<HTMLElement>('[data-program]')?.dataset['program'];
     return host.data.programs.find((p) => (lane ? p.lanes.some((l) => l.id === lane) : p.id === prog));
   };
-  const end = (): void => {
-    drag?.ghost?.remove();
-    drag?.el.classList.remove('dragging');
-    note.hidden = true;
-    mark.remove();
-    drag = undefined;
-  };
   root.addEventListener('pointerdown', (e) => {
     const el = (e.target as Element).closest<HTMLElement>('.sc-card:not(.live),.sc-line-card');
     if (!el || e.button !== 0) return;
@@ -106,6 +115,32 @@ export function installDrag(root: HTMLElement, host: DragHost): void {
     const key = el.dataset['key'] ?? line?.key ?? '';
     drag = { key, ...(line ? { line } : {}), p, el, x0: e.clientX, y0: e.clientY };
   });
+  // While the pointer rests near the page's edge, the page scrolls a step a frame, and stops once it leaves.
+  let at = { x: 0, y: 0 };
+  let frame = 0;
+  const roll = (): void => {
+    frame = 0;
+    const sc = host.scroller;
+    if (!drag?.ghost || !sc) return;
+    const box = sc.getBoundingClientRect();
+    const inside = at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
+    const dx = inside ? edgeStep(at.x, box.left, box.right) : 0;
+    const dy = inside ? edgeStep(at.y, box.top, box.bottom) : 0;
+    const before = { left: sc.scrollLeft, top: sc.scrollTop };
+    if (dx || dy) sc.scrollBy(dx, dy);
+    if (sc.scrollLeft === before.left && sc.scrollTop === before.top) return;
+    hover(at.x, at.y);
+    frame = requestAnimationFrame(roll);
+  };
+  const end = (): void => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    drag?.ghost?.remove();
+    drag?.el.classList.remove('dragging');
+    note.hidden = true;
+    mark.remove();
+    drag = undefined;
+  };
   root.addEventListener('pointermove', (e) => {
     if (!drag) return;
     if (!drag.ghost) {
@@ -118,6 +153,14 @@ export function installDrag(root: HTMLElement, host: DragHost): void {
     }
     drag.ghost.style.left = `${e.clientX + 12}px`;
     drag.ghost.style.top = `${e.clientY + 12}px`;
+    at = { x: e.clientX, y: e.clientY };
+    hover(e.clientX, e.clientY);
+    if (!frame) frame = requestAnimationFrame(roll);
+  });
+  /** What a drop at this point would do, said before the drop. */
+  const hover = (px: number, py: number): void => {
+    if (!drag) return;
+    const e = { clientX: px, clientY: py };
     const under = document.elementFromPoint(e.clientX, e.clientY);
     const track = under?.closest<HTMLElement>('.sc-track');
     root.querySelectorAll('.sc-free.drop-to').forEach((x) => x.classList.remove('drop-to'));
@@ -130,10 +173,10 @@ export function installDrag(root: HTMLElement, host: DragHost): void {
     }
     const cards = [...track.querySelectorAll<HTMLElement>('.sc-card')].filter((c) => c !== drag!.el);
     const index = cards.findIndex((c) => c.getBoundingClientRect().left + c.getBoundingClientRect().width / 2 > e.clientX);
-    const at = index < 0 ? cards.length : index;
-    drag.drop = drag.line ? dropLine(drag.p, drag.line, lane) : dropCard(drag.p, drag.key, lane, at);
+    const slot = index < 0 ? cards.length : index;
+    drag.drop = drag.line ? dropLine(drag.p, drag.line, lane) : dropCard(drag.p, drag.key, lane, slot);
     const box = track.getBoundingClientRect();
-    const x = at < cards.length ? cards[at]!.getBoundingClientRect().left - box.left - 4 : (cards.at(-1)?.getBoundingClientRect().right ?? box.left) - box.left + 4;
+    const x = slot < cards.length ? cards[slot]!.getBoundingClientRect().left - box.left - 4 : (cards.at(-1)?.getBoundingClientRect().right ?? box.left) - box.left + 4;
     mark.style.left = `${Math.max(0, x)}px`;
     mark.classList.toggle('refused', drag.drop.kind === 'refused');
     if (!drag.line) track.appendChild(mark);
@@ -143,7 +186,7 @@ export function installDrag(root: HTMLElement, host: DragHost): void {
     note.style.left = `${Math.min(e.clientX + 16, innerWidth - 380)}px`;
     note.style.top = `${e.clientY + 64}px`;
     note.hidden = false;
-  });
+  };
   root.addEventListener('pointerup', () => {
     const d = drag?.ghost ? drag.drop : undefined;
     end();

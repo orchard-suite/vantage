@@ -1331,13 +1331,17 @@ rank, time, waits, when it likely ends, its parts, its proof, its
 forecast, and a link to its page. Its looks:
 
 - `schedule` (the default): each program's builder slots as lanes, from
-  its stream limit and the freeze (`cap` and `why` in steering); a free
-  slot the limit holds says why. Each lane carries an order, a hand-out,
+  its stream limit and the freeze (`cap` and `why` in steering). Free
+  slots count room to start work, never builders that finished: the
+  limit less the builders at work, one held slot at the limit (it says
+  why), or one slot where no limit holds. Each lane carries an order, a hand-out,
   or one run's item, and its cards run in the program's one order from
   now, each as wide as its likely time, with the lane's likely and late
   end after them. Left of now a strip shows what the lane shipped today,
-  with its release. Under each program, a tray holds the lines no builder
-  carries: their count, likely time, first ready item, and what blocks
+  with its release; what builders that finished shipped folds to one row
+  per program that opens to the list. A tray docked beside the schedule
+  holds each program's lines no builder carries, in view while the page
+  scrolls: their count, likely time, first ready item, and what blocks
   them. A program with no builder folds to one row. A card shows its
   rank, size, likely and late time, what it waits on, and how many it
   frees; a critical card and a stuck one stand out by their edge. A
@@ -1349,8 +1353,10 @@ forecast, and a link to its page. Its looks:
   when it lands among another horizon's cards; onto another order's lane
   it moves the goal to that order; a line from the tray onto a free slot
   hands it out as a new order that waits on it, unless the limit holds
-  the slot. Before the drop, a note says what it changes: when the card
-  starts, and which cards move later. On a phone each lane stacks as its
+  the slot. A hand-out needs no drag: a click on a free slot picks a
+  line, and a line's Hand out sends it to the program's next free slot.
+  A drag near the page's edge scrolls it. Before the drop, a note says
+  what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its
   card at work and the next two, then the tray.
 - `ranked`: each program's open work as one list in its order, grouped by
   horizon, for sorting a long backlog: its rank, size, time, what it waits

@@ -2,14 +2,19 @@
  * The Schedule look (VAN-3166): a program's builders as lanes, each card
  * placed from now by its likely time in the program's one order, with
  * each lane's likely and late end; left of now a strip of what each lane
- * shipped today; under each program the tray of lines no builder carries;
- * and a program with no builder folded to one row. On a phone each lane
+ * shipped today, and what finished builders shipped folded to one row per
+ * program; a free slot for the room the limit leaves, one short row; the
+ * tray of lines no builder carries, docked beside the schedule so a slot
+ * and a line are on screen together; and a program with no builder folded
+ * to one row. A click on a free slot picks a line to hand out, and a
+ * line's Hand out sends it to the next free slot. On a phone each lane
  * stacks as its card at work and the next two, then the tray. The names
  * stay pinned left and the hours on top; text keeps its size and the page
  * pans in time.
  */
 import { HOUR, minutesText, scheduleSpan, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { dropLine, type Drop } from './drag.ts';
 import { laneHead, scheduleCard, type CardHost } from './schedule-card.ts';
 
 /** Pixels to a minute of agent time on a laptop. */
@@ -29,7 +34,12 @@ export interface ScheduleHost extends CardHost {
   /** Only cards and lines whose key or title holds these words. */
   readonly words?: string;
   readonly phone: boolean;
+  /** Hands a line out; none when the reader may not steer. */
+  readonly hand?: (d: HandOut) => void;
 }
+
+/** A drop that hands a line out. */
+export type HandOut = Extract<Drop, { kind: 'handout' }>;
 
 /** Whether a card or a line matches the reader's words. */
 export const matches = (words: string | undefined, ...texts: readonly (string | undefined)[]): boolean => !words || texts.some((t) => t?.toLowerCase().includes(words.toLowerCase()));
@@ -57,14 +67,16 @@ function desk(host: ScheduleHost, open: readonly ScheduleProgram[], folded: read
   }
   grid.append(h('div', 'sc-c sc-ah', 'Builders · scroll for later'), h('div', 'sc-c sc-shiphead', 'Shipped today'), axis);
   for (const p of open) {
-    grid.append(programHead(p), h('div', 'sc-c sc-pd', shippedWords(p)), h('div', 'sc-c sc-pt'));
+    const shipped = h('div', 'sc-c sc-pd');
+    const fold = shippedFold(p);
+    if (fold) shipped.appendChild(fold);
+    grid.append(programHead(p), shipped, h('div', 'sc-c sc-pt'));
     for (const l of p.lanes) {
-      const head = h('div', 'sc-c sc-head');
+      const free = l.kind === 'free' ? ' free' : '';
+      const head = h('div', `sc-c sc-head${free}`);
       head.appendChild(laneHead(l, p));
       grid.append(head, doneStrip(l), laneTrack(host, p, l));
     }
-    const tray = trayOf(host, p);
-    if (tray) grid.appendChild(tray);
   }
   const wrap = h('div', 'sc-wrap');
   wrap.appendChild(grid);
@@ -81,36 +93,37 @@ function programHead(p: ScheduleProgram): HTMLElement {
   return el;
 }
 
-/** What the program shipped today that no lane carried. */
-function shippedWords(p: ScheduleProgram): string {
-  if (!p.shipped.length) return '';
-  const keys = p.shipped.map((s) => s.key);
-  return `Also shipped today: ${keys.slice(0, 8).join(', ')}${keys.length > 8 ? `, and ${keys.length - 8} more` : ''}.`;
+/** What the program shipped today that no builder at work carries, folded to its count. */
+function shippedFold(p: ScheduleProgram): HTMLElement | undefined {
+  if (!p.shipped.length) return undefined;
+  const el = h('details', 'sc-shipfold');
+  const more = p.lanes.some((l) => l.done.length) ? ' more' : '';
+  el.appendChild(h('summary', undefined, `${p.shipped.length}${more} shipped today`));
+  for (const d of p.shipped) el.appendChild(shippedRow(d));
+  return el;
+}
+
+function shippedRow(d: ScheduleLane['done'][number]): HTMLElement {
+  const row = h(d.url ? 'a' : 'div', 'sc-dn');
+  if (d.url && row instanceof HTMLAnchorElement) row.href = d.url;
+  const what = h('span');
+  what.append(h('span', 'rm-key', d.key), document.createTextNode(` ${d.title}`));
+  row.append(what, h('span', 'sc-shipped', d.release ? `Shipped · ${d.release}` : 'Shipped'));
+  return row;
 }
 
 function doneStrip(l: ScheduleLane): HTMLElement {
   const el = h('div', 'sc-c sc-done');
-  for (const d of l.done) {
-    const row = h(d.url ? 'a' : 'div', 'sc-dn');
-    if (d.url && row instanceof HTMLAnchorElement) row.href = d.url;
-    const what = h('span');
-    what.append(h('span', 'rm-key', d.key), document.createTextNode(` ${d.title}`));
-    row.append(what, h('span', 'sc-shipped', d.release ? `Shipped · ${d.release}` : 'Shipped'));
-    el.appendChild(row);
-  }
+  for (const d of l.done) el.appendChild(shippedRow(d));
   return el;
 }
 
 /** A lane's cards from now, each at its likely start, never narrower than its words; the likely and late ends after them. */
 function laneTrack(host: ScheduleHost, p: ScheduleProgram, l: ScheduleLane): HTMLElement {
-  const el = h('div', 'sc-c sc-track');
+  const el = h('div', `sc-c sc-track${l.kind === 'free' ? ' free' : ''}`);
   el.dataset['lane'] = l.id;
   el.appendChild(h('i', 'sc-now'));
-  if (l.kind === 'free') {
-    const slot = h('div', `sc-free${l.held ? ' held' : ''}`, l.held ? `Free slot. ${l.held} Nothing new starts here until it lifts.` : p.steer ? 'Free slot. Drop a line from the tray here to hand it out.' : 'Free slot.');
-    slot.dataset['free'] = l.id;
-    el.appendChild(slot);
-  }
+  if (l.kind === 'free') el.appendChild(freeSlot(host, p, l));
   let right = 0;
   for (const k of l.cards) {
     const c = p.cards[k];
@@ -135,23 +148,84 @@ function laneTrack(host: ScheduleHost, p: ScheduleProgram, l: ScheduleLane): HTM
   return el;
 }
 
-/** The lines no builder carries, under their program. */
-function trayOf(host: ScheduleHost, p: ScheduleProgram): HTMLElement | undefined {
-  const lines = p.tray.filter((t) => matches(host.words, t.key, t.title, t.first?.key, t.first?.title));
-  if (!lines.length) return undefined;
-  const el = h('div', 'sc-tray');
-  el.dataset['program'] = p.id;
-  const head = h('div', 'sc-tray-head');
-  const free = p.lanes.some((l) => l.kind === 'free' && !l.held);
-  head.append(h('b', undefined, `Ready to hand out · ${lines.length} line${lines.length === 1 ? '' : 's'}`), h('span', undefined, !p.steer ? 'You may read this program, not steer it.' : free ? 'Drag a line onto a free slot to hand it out.' : p.lanes.some((l) => l.held) ? 'No free slot while the limit holds.' : 'Every slot has a builder; a line starts when one frees up.'));
-  const grid = h('div', 'sc-lines');
-  for (const t of lines) grid.appendChild(lineCard(host, t));
-  el.append(head, grid);
+/** A tray's lines the reader's words leave. */
+const linesOf = (host: ScheduleHost, p: ScheduleProgram): ScheduleLine[] => p.tray.filter((t) => matches(host.words, t.key, t.title, t.first?.key, t.first?.title));
+
+/** The program's first free slot the limit leaves open. */
+const openSlot = (p: ScheduleProgram): ScheduleLane | undefined => p.lanes.find((l) => l.kind === 'free' && !l.held);
+
+/** A line's hand-out onto a slot, when the reader may make it. */
+function handOutOf(host: ScheduleHost, p: ScheduleProgram, t: ScheduleLine, slot: ScheduleLane | undefined): HandOut | undefined {
+  if (!host.hand || !p.steer || !slot) return undefined;
+  const d = dropLine(p, t, slot);
+  return d.kind === 'handout' ? d : undefined;
+}
+
+/** A free slot: one short row; a click on it picks a line from the tray to hand out. */
+function freeSlot(host: ScheduleHost, p: ScheduleProgram, l: ScheduleLane): HTMLElement {
+  const hand = host.hand;
+  const tray = linesOf(host, p);
+  const lines = tray.filter((t) => handOutOf(host, p, t, l));
+  if (l.held || !hand || !lines.length) {
+    const slot = h('div', `sc-free${l.held ? ' held' : ''}`, l.held ? `Free slot. ${l.held} Nothing new starts here until it lifts.` : hand && p.steer ? `Free slot. ${tray[0] ? dropLine(p, tray[0], l).says : 'Nothing in the tray is ready to hand out.'}` : 'Free slot.');
+    slot.dataset['free'] = l.id;
+    return slot;
+  }
+  const el = h('div', 'sc-free open');
+  el.dataset['free'] = l.id;
+  const pick = h('button', 'sc-free-pick', 'Free slot. Pick a line to hand out, or drop one here.');
+  pick.type = 'button';
+  pick.setAttribute('aria-expanded', 'false');
+  const list = h('div', 'sc-pick');
+  list.hidden = true;
+  list.setAttribute('role', 'menu');
+  for (const t of lines) {
+    const d = handOutOf(host, p, t, l)!;
+    const b = h('button', 'sc-pick-line');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.title = d.says;
+    b.append(h('span', 'rm-key', t.key ?? 'Mixed'), h('b', undefined, t.title), h('span', 'sc-line', [`${t.open} open`, `likely ${minutesText(t.likely)}`, t.first ? `first ${t.first.key}` : ''].filter(Boolean).join(' · ')));
+    b.addEventListener('click', () => hand(d));
+    list.appendChild(b);
+  }
+  pick.addEventListener('click', () => {
+    list.hidden = !list.hidden;
+    pick.setAttribute('aria-expanded', String(!list.hidden));
+  });
+  el.append(pick, list);
   return el;
 }
 
-/** One line in a tray: its outcome, how much is in it, its first ready item, and what keeps it waiting. */
-export function lineCard(host: Pick<CardHost, 'open'>, t: ScheduleLine): HTMLElement {
+/** The dock beside the schedule: each drawn program's lines no builder carries, in view while the schedule scrolls. None on a phone, which keeps its tray under each program. */
+export function renderDock(host: ScheduleHost): HTMLElement | undefined {
+  const shown = host.data.programs.filter((p) => (!host.program || p.id === host.program) && (!p.folded || (host.program !== undefined && p.lanes.length)));
+  const parts = shown.flatMap((p) => {
+    const lines = linesOf(host, p);
+    if (!lines.length) return [];
+    const sec = h('section', 'sc-dsec');
+    sec.dataset['program'] = p.id;
+    const slot = openSlot(p);
+    const out = lines.map((t) => handOutOf(host, p, t, slot));
+    const head = h('div', 'sc-tray-head');
+    const said = !p.steer ? 'You may read this program, not steer it.'
+      : p.lanes.some((l) => l.held) ? 'No free slot while the limit holds.'
+      : !slot ? 'Every slot has a builder; a line starts when one frees up.'
+      : out.some(Boolean) ? 'Hand one out, or drag it onto a free slot.'
+      : dropLine(p, lines[0]!, slot).says;
+    head.append(h('b', undefined, `${p.name} · ${lines.length} line${lines.length === 1 ? '' : 's'}`), h('span', undefined, said));
+    sec.appendChild(head);
+    lines.forEach((t, n) => sec.appendChild(lineCard(host, t, out[n])));
+    return [sec];
+  });
+  if (!parts.length) return undefined;
+  const el = h('div', 'sc-dock');
+  el.append(h('h2', 'sc-dock-head', 'Ready to hand out'), ...parts);
+  return el;
+}
+
+/** One line in a tray: its outcome, how much is in it, its first ready item, and what keeps it waiting; with Hand out when a free slot takes it. */
+export function lineCard(host: Pick<ScheduleHost, 'open' | 'hand'>, t: ScheduleLine, out?: HandOut): HTMLElement {
   const el = h('article', 'sc-line-card');
   if (t.key) el.dataset['line'] = t.key;
   el.tabIndex = 0;
@@ -162,11 +236,25 @@ export function lineCard(host: Pick<CardHost, 'open'>, t: ScheduleLine): HTMLEle
   if (t.first) el.appendChild(h('span', 'sc-line', `First: #${t.first.rank} ${t.first.key} ${t.first.title}`));
   if (t.blocks) el.appendChild(h('span', 'sc-line bad', t.blocks));
   if (t.frees > 1) el.appendChild(h('span', 'sc-line', `Frees up to ${t.frees} at once`));
+  const hand = host.hand;
+  if (out && hand) {
+    const b = h('button', 'sc-act primary sc-hand', 'Hand out');
+    b.type = 'button';
+    b.title = out.says;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      b.disabled = true;
+      hand(out);
+    });
+    el.appendChild(b);
+  }
   const go = t.first?.key ?? t.key;
   if (go) {
-    el.addEventListener('click', () => host.open(go));
+    el.addEventListener('click', (e) => {
+      if (!(e.target as Element).closest('button')) host.open(go);
+    });
     el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') host.open(go);
+      if (e.key === 'Enter' && e.target === el) host.open(go);
     });
   }
   return el;
@@ -203,7 +291,7 @@ function phone(host: ScheduleHost, open: readonly ScheduleProgram[], folded: rea
     sec.appendChild(programHead(p));
     for (const l of p.lanes) {
       sec.appendChild(laneHead(l, p));
-      if (l.kind === 'free') sec.appendChild(h('div', `sc-free${l.held ? ' held' : ''}`, [l.done.length ? `${l.done.length} shipped today.` : '', 'Free slot.', l.held ? `${l.held}` : ''].filter(Boolean).join(' ')));
+      if (l.kind === 'free') sec.appendChild(freeSlot(host, p, l));
       const cards = l.cards.map((k) => p.cards[k]).filter((c) => c && matches(host.words, c.key, c.title));
       for (const c of cards.slice(0, PHONE_CARDS)) sec.appendChild(scheduleCard(c!, host, { lane: l, compact: true }));
       if (cards.length > PHONE_CARDS) sec.appendChild(h('span', 'sc-sum', `+${cards.length - PHONE_CARDS} more · likely done in ${minutesText(l.likely)}, late ${minutesText(l.late)}`));
@@ -212,7 +300,7 @@ function phone(host: ScheduleHost, open: readonly ScheduleProgram[], folded: rea
     const lines = p.tray.filter((t) => matches(host.words, t.key, t.title));
     if (lines.length) {
       sec.appendChild(h('span', 'sc-kind', `Ready to hand out · ${lines.length} line${lines.length === 1 ? '' : 's'}`));
-      for (const t of lines.slice(0, PHONE_LINES)) sec.appendChild(lineCard(host, t));
+      for (const t of lines.slice(0, PHONE_LINES)) sec.appendChild(lineCard(host, t, handOutOf(host, p, t, openSlot(p))));
       if (lines.length > PHONE_LINES) sec.appendChild(h('span', 'sc-sum', `+${lines.length - PHONE_LINES} more lines`));
     }
     el.appendChild(sec);

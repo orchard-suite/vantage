@@ -18,7 +18,7 @@ import { installDrag, type Drop } from './drag.ts';
 import { LookBar, type BarLook } from './look-bar.ts';
 import { nudgeText } from './moves.ts';
 import { renderRanked } from './ranked.ts';
-import { renderSchedule, scheduleLegend } from './schedule.ts';
+import { renderDock, renderSchedule, scheduleLegend } from './schedule.ts';
 import { SC_CSS } from './schedule-styles.ts';
 import { renderFlow } from './flow.ts';
 import { renderLanes } from './lanes.ts';
@@ -67,6 +67,8 @@ const NO_SCHEDULE: ScheduleData = { now: new Date(0).toISOString(), programs: []
 export class RoadmapSurface {
   readonly el: HTMLElement;
   private readonly body: HTMLElement;
+  /** Beside the Schedule on a laptop: the lines ready to hand out, in view while the body scrolls. */
+  private readonly dock: HTMLElement;
   private readonly sheet: HTMLElement;
   private readonly error: HTMLElement;
   private data: RoadmapData | undefined;
@@ -100,6 +102,11 @@ export class RoadmapSurface {
     this.error.hidden = true;
     this.error.setAttribute('role', 'alert');
     this.body = h('div', 'rm-body');
+    this.dock = h('aside', 'rm-dock');
+    this.dock.hidden = true;
+    this.dock.setAttribute('aria-label', 'Ready to hand out');
+    const stage = h('div', 'rm-stage');
+    stage.append(this.body, this.dock);
     this.sheet = h('aside', 'rm-sheet');
     this.sheet.hidden = true;
     this.sheet.setAttribute('aria-label', 'Item');
@@ -109,7 +116,7 @@ export class RoadmapSurface {
     const picks = opts.picks;
     this.unwatch = picks?.watch(() => syncPicks(this.el, picks));
     if (this.bar && opts.barAt) this.bar.joinInto(opts.barAt);
-    this.el.append(...(this.bar && !opts.barAt ? [this.bar.el] : []), this.error, this.body, this.sheet);
+    this.el.append(...(this.bar && !opts.barAt ? [this.bar.el] : []), this.error, stage, this.sheet);
     this.outcome = opts.look === 'timeline' ? opts.outcome : undefined;
     if (typeof matchMedia === 'function') {
       const phone = matchMedia(PHONE);
@@ -119,10 +126,11 @@ export class RoadmapSurface {
     const steer = source.steer;
     if (steer) {
       const self = this;
-      installDrag(this.body, {
+      installDrag(stage, {
         get data() {
           return self.sched ?? NO_SCHEDULE;
         },
+        scroller: this.body,
         drop: (d) => this.drop(d),
       });
     }
@@ -201,6 +209,7 @@ export class RoadmapSurface {
 
   private draw(): void {
     if (this.scheduled()) return this.drawSchedule();
+    this.dock.hidden = true;
     const data = this.data;
     if (!data) return;
     const timeline = (this.look === 'timeline' || this.look === 'schedule' || this.look === 'ranked') && this.outcome === undefined;
@@ -235,9 +244,15 @@ export class RoadmapSurface {
     this.drawnAs = as;
     const kind = this.opts.view?.kind;
     const order = this.source.steer ? { place: (k: string, horizon: string | undefined, place: Place) => void this.place(k, horizon, place) } : {};
-    const host = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
+    const hand = this.source.steer ? { hand: (d: Exclude<Drop, { kind: 'refused' }>) => void this.drop(d) } : {};
+    const host = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, ...hand, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
     this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
     this.body.replaceChildren(this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
+    const docked = this.look === 'schedule' && !this.phone ? renderDock(host) : undefined;
+    const dockTop = keep ? this.dock.scrollTop : 0;
+    this.dock.replaceChildren(...(docked ? [docked] : []));
+    this.dock.hidden = !docked;
+    this.dock.scrollTop = dockTop;
     if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.card(this.openKey);
   }

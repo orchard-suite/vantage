@@ -2,8 +2,8 @@
  * The Schedule's plan of one program (VAN-3166), worked out with no read:
  * each builder a lane, carrying an order's goals or a hand-out's items in
  * the program's one order (VAN-5055), each card as long as its size's
- * likely time from now; a finished builder's slot left free, held when the
- * program's limit says so; the lines no builder carries in a tray; and a
+ * likely time from now; free slots for the room the program's limit
+ * leaves, one held at the limit; the lines no builder carries in a tray; and a
  * start for every open item, as the program's builders would take them in
  * order. schedule.ts reads the facts and calls it.
  */
@@ -46,13 +46,12 @@ export interface PlanItem {
   readonly time: ScheduleTime;
 }
 
-/** A run of the program: at work now, or finished today. */
+/** A run of the program at work now. */
 export interface PlanRun {
   readonly id: string;
   readonly name: string;
   readonly live: boolean;
   readonly heard: string;
-  readonly ended?: string;
   /** Its turn ended and it waits for its person. */
   readonly waits: boolean;
   /** The item it claims now, by key. */
@@ -156,16 +155,12 @@ export function planProgram(input: PlanInput): ScheduleProgram {
     }
   }
   const working = lanes.length;
-  // A builder that finished today leaves its slot free, with what it shipped.
+  // A free slot is room to start work, never a builder that finished (VAN-3166 point 2): the limit less the builders at work, one held slot at the limit, or one slot where no limit holds.
+  const held = program.cap !== undefined && working >= program.cap ? (program.why ?? `The program runs ${program.cap} builder${program.cap === 1 ? '' : 's'} at once.`) : undefined;
+  const room = program.cap === undefined ? 1 : held ? 1 : program.cap - working;
+  for (let n = 0; n < room; n++) lanes.push({ lane: { id: `slot:${n}`, kind: 'free', title: 'Free slot', cards: [], done: [], ...(held ? { held } : {}) } });
   const shippedBy = new Map<string, PlanDone[]>();
   for (const d of input.done) if (d.run) shippedBy.set(d.run, [...(shippedBy.get(d.run) ?? []), d]);
-  const held = program.cap !== undefined && working >= program.cap ? (program.why ?? `The program runs ${program.cap} builder${program.cap === 1 ? '' : 's'} at once.`) : undefined;
-  for (const r of input.runs.filter((x) => !x.live && shippedBy.has(x.id) && (x.handout.length || x.claimed))) {
-    if (program.cap !== undefined && lanes.length >= Math.max(program.cap, working + 1)) break;
-    const first = r.handout[0];
-    lanes.push({ lane: { id: `run:${r.id}`, kind: 'free', ...(first ? { key: first } : {}), title: r.handoutName ?? shippedBy.get(r.id)![0]!.title, ...(r.ended ? { finished: r.ended } : { finished: r.heard }), cards: [], done: [], ...(held ? { held } : {}) } });
-  }
-  for (let n = lanes.length; program.cap !== undefined && n < program.cap; n++) lanes.push({ lane: { id: `slot:${n}`, kind: 'free', title: 'Free slot', cards: [], done: [], ...(held ? { held } : {}) } });
 
   // Cards in each lane run one after another from now; a card at work counts from when it was taken.
   const start = new Map<string, number>();
@@ -193,7 +188,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       end.set(k, at);
       late.set(k, atLate);
     }
-    const done = run ? (shippedBy.get(run.id) ?? []) : lane.kind === 'free' && lane.id.startsWith('run:') ? (shippedBy.get(lane.id.slice(4)) ?? []) : [];
+    const done = run ? (shippedBy.get(run.id) ?? []) : [];
     return { ...lane, done: done.map(shipped), likely: at, late: atLate };
   });
   const inLane = new Map(placed.flatMap((l) => l.cards.map((k) => [k, l.id] as const)));

@@ -4,7 +4,7 @@ import type { ScheduleData, ScheduleProgram } from '@vantage/layout/core';
 import { ROADMAP_FIXTURE } from '../../../layout/src/roadmap/fixture.ts';
 import { SCHEDULE_FIXTURE } from '../../../layout/src/roadmap/schedule-fixture.ts';
 import { frame, withDom } from '../test-dom.ts';
-import { dropCard, dropLine } from './drag.ts';
+import { dropCard, dropLine, edgeStep } from './drag.ts';
 import { railsOf } from './ranked.ts';
 import { SC_CSS } from './schedule-styles.ts';
 import { RM_CSS } from './styles.ts';
@@ -71,7 +71,7 @@ describe('the schedule drawn', () => {
     return renderSchedule({ data: SCHEDULE_FIXTURE, phone, now: Date.parse(SCHEDULE_FIXTURE.now), open: () => undefined });
   };
 
-  test('on a laptop each slot is a lane: cards in order from now, the done strip, the held slot, the tray, and the folded program', async () => {
+  test('on a laptop each slot is a lane: cards in order from now, the done strip, the held slot, and the folded program; the tray is docked beside it', async () => {
     const el = await draw(false);
     const lanes = [...el.querySelectorAll<HTMLElement>('.sc-track')];
     expect(lanes.map((l) => l.dataset['lane'])).toEqual(['order:SW-40', 'free:1']);
@@ -83,8 +83,62 @@ describe('the schedule drawn', () => {
     expect(cards[1]!.textContent).toContain('waits on SW-12 · frees 1');
     expect(el.querySelector('.sc-done')!.textContent).toContain('Shipped · v1.4.0');
     expect(el.querySelector('.sc-free.held')!.textContent).toContain('one chain until the audit lifts');
-    expect(el.querySelector('.sc-line-card')!.textContent).toContain('First: #4 SW-51');
+    expect(el.querySelector('.sc-line-card')).toBeNull();
     expect(el.querySelector('.sc-fold')!.textContent).toContain('3 open');
+    const { renderDock } = await import('./schedule.ts');
+    const dock = renderDock({ data: SCHEDULE_FIXTURE, phone: false, now: Date.parse(SCHEDULE_FIXTURE.now), open: () => undefined })!;
+    expect(dock.querySelector<HTMLElement>('.sc-dsec')!.dataset['program']).toBe('shop');
+    expect(dock.querySelector('.sc-line-card')!.textContent).toContain('First: #4 SW-51');
+    // The limit holds the only slot: no line offers Hand out.
+    expect(dock.querySelector('.sc-hand')).toBeNull();
+  });
+
+  test('a click hands a line out: from the free slot it picks a line, and from the dock it goes to the next free slot', async () => {
+    const { renderDock, renderSchedule } = await import('./schedule.ts');
+    const handed: string[] = [];
+    const opened: string[] = [];
+    const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [unheld, ...SCHEDULE_FIXTURE.programs.slice(1)] };
+    const host = { data, phone: false, now: Date.parse(data.now), open: (k: string) => void opened.push(k), hand: (d: { goal: string }) => void handed.push(d.goal) };
+    const el = renderSchedule(host);
+    const slot = el.querySelector<HTMLElement>('.sc-free.open')!;
+    const list = slot.querySelector<HTMLElement>('.sc-pick')!;
+    expect(list.hidden).toBe(true);
+    slot.querySelector<HTMLButtonElement>('.sc-free-pick')!.click();
+    expect(list.hidden).toBe(false);
+    slot.querySelector<HTMLButtonElement>('.sc-pick-line')!.click();
+    const dock = renderDock(host)!;
+    const button = dock.querySelector<HTMLButtonElement>('.sc-hand')!;
+    expect(button.title).toContain('SW-51 (Index the catalog)');
+    button.click();
+    expect(handed).toEqual(['SW-50', 'SW-50']);
+    // The button hands out; it never opens the line's item.
+    expect(opened).toEqual([]);
+    expect(button.disabled).toBe(true);
+  });
+
+  test('what finished builders shipped folds to one row that opens to the list', async () => {
+    const { renderSchedule } = await import('./schedule.ts');
+    const shipped = [{ key: 'SW-9', title: 'Cart', release: 'v1.2.0' }, { key: 'SW-8', title: 'Other' }];
+    const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [{ ...shop, shipped }, ...SCHEDULE_FIXTURE.programs.slice(1)] };
+    const fold = renderSchedule({ data, phone: false, now: Date.parse(data.now), open: () => undefined }).querySelector<HTMLDetailsElement>('.sc-pd details.sc-shipfold')!;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')!.textContent).toBe('2 more shipped today');
+    expect(fold.querySelectorAll('.sc-dn')).toHaveLength(2);
+  });
+
+  test('a drag scrolls the page only near its edge, faster the closer it gets', () => {
+    expect(edgeStep(500, 0, 1000)).toBe(0);
+    expect(edgeStep(990, 0, 1000)).toBeGreaterThan(edgeStep(960, 0, 1000));
+    expect(edgeStep(960, 0, 1000)).toBeGreaterThan(0);
+    expect(edgeStep(4, 0, 1000)).toBeLessThan(0);
+  });
+
+  // A card at work with a question and an overrun line once grew past its lane and lay over the slot below.
+  test('a lane is as tall as its tallest card: cards sit in the flow of the track, never placed out of it', () => {
+    const rule = (sel: string) => SC_CSS.split('}').filter((r) => r.split('{')[0]!.split(',').map((x) => x.trim()).includes(sel)).join('}');
+    expect(rule('.sc-track')).toContain('display:grid');
+    expect(rule('.sc-track>.sc-card')).toContain('grid-area:1/1');
+    expect(rule('.sc-card')).not.toContain('position:absolute');
   });
 
   test('on a phone each lane stacks as its card at work and the next two, then the tray', async () => {

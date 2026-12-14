@@ -101,8 +101,6 @@ export interface ScheduleLane {
   readonly title: string;
   readonly url?: string;
   readonly builder?: ScheduleBuilder;
-  /** When a free slot's last builder finished. */
-  readonly finished?: string;
   /** Its cards, by key, in the order they run. */
   readonly cards: readonly string[];
   /** What it shipped today. */
