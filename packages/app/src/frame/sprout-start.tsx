@@ -22,10 +22,12 @@ export interface SproutStartProps {
   readonly small?: boolean;
   /** The lead button of its row. */
   readonly lead?: boolean;
+  /** Drawn as a card's verdict, with this line under its label: where the step is the card's next one (VANW-1492). */
+  readonly verdict?: string;
   readonly from?: DockStore;
 }
 
-export function SproutStart({ about, label, says, small, lead, from = shared }: SproutStartProps) {
+export function SproutStart({ about, label, says, small, lead, verdict, from = shared }: SproutStartProps) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const open = (): void => {
@@ -47,10 +49,20 @@ export function SproutStart({ about, label, says, small, lead, from = shared }: 
   };
   return (
     <>
-      <button type="button" className={['btn', lead ? 'primary' : '', small ? 'sm' : ''].filter(Boolean).join(' ')} disabled={busy} onClick={open} title={says}>
-        <Icon name="chat" size={14} />
-        <span className="lbl">{label}</span>
-      </button>
+      {verdict !== undefined ? (
+        <button type="button" className={`sg-v${lead ? ' primary' : ''}`} disabled={busy} onClick={open} title={says}>
+          <span className="sg-vl">
+            <Icon name="chat" size={14} />
+            {label}
+          </span>
+          <span className="sg-vr">{verdict}</span>
+        </button>
+      ) : (
+        <button type="button" className={['btn', lead ? 'primary' : '', small ? 'sm' : ''].filter(Boolean).join(' ')} disabled={busy} onClick={open} title={says}>
+          <Icon name="chat" size={14} />
+          <span className="lbl">{label}</span>
+        </button>
+      )}
       {err ? (
         <p className="sg-err" role="alert">
           {err}

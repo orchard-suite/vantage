@@ -1198,11 +1198,17 @@ export interface IndexTarget {
   A check with no proof says so. A card
   offers every move its line names, and asks for what each move's
   `needs` in the kind wants that the item lacks: a choice label as a
-  list, an owner, a scope, a date, a number, a link by key. The act sends
-  them with its move in one batch, and waits until they are set. A need
-  no card can meet (a Done when list, an answered unknown) is named with
-  the item's page, and its act cannot be pressed, so no button can only
-  fail (VANR-392). Where a `suggested` event stands on the item (values
+  list, an owner, a scope, a date, a number, a link by key, and a Done
+  when list as lines, started from what the body says done is. The act
+  sends them with its move in one batch, the list joined to the body it
+  was read from, and waits until they are set. A need no card can meet
+  (an answered unknown, ticked lines, an alignment) names its fix, and
+  its act is never a button: it is a line of where it leads, what it
+  still needs, and what the item has already, so no button can only fail
+  (VANR-392). Where that act is the one the card would lead with, the
+  card leads with the fix: its headline names the step, Sprout's work on
+  the item's step comes first, and the part of the page that meets it
+  second (VANW-1492). Where a `suggested` event stands on the item (values
   proposed for a move's needs, each with one line of why, the item it may
   repeat, and what it could not tell; it changes nothing and stands until
   the item moves), the card fills its inputs with them and says who

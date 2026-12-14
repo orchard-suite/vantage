@@ -185,6 +185,11 @@ export const DESK_CSS = `
 .sg-need{display:flex;flex-direction:column;gap:4px;min-width:0}
 .sg-need .field{width:100%;box-sizing:border-box}
 .sg-wait{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-s);color:var(--warn-ink)}
+.sg-then{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s);color:var(--muted)}
+.sg-then li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.sg-then-act b{font-weight:var(--w-medium);color:var(--ink2)}
+.sg-then-need{display:inline-flex;align-items:center;gap:4px;color:var(--warn-ink)}
+.sg-then-need.met{color:var(--muted)}
 .sg-nl{font-size:var(--fs-s);font-weight:var(--w-medium);color:var(--ink2)}
 .sg-nwhy{font-size:var(--fs-xs);color:var(--muted)}
 .sg-sug{grid-column:1/-1;margin:0;font-size:var(--fs-s);color:var(--ink2)}

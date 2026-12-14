@@ -6,12 +6,13 @@ import { setScopeSetting } from '../scopes/setting.ts';
 import { PAGE_HEADER } from './app-paths.ts';
 import type { PageModel } from './app-page.ts';
 import type { DeskModel } from './desk-model.ts';
-import { missingOf, needsBatch, type StageView } from './desk-stage-model.ts';
+import { missingOf, needsBatch, nextStep, type StageView } from './desk-stage-model.ts';
 
 const KINDS = [
   'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n',
   'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n',
   'title: Shop stands\nkind: { prefix: ST, name: Shop stands, lifecycle: life }\nviews:\n  - id: life\n    kind: lifecycle\n    title: How a stand moves\n    states:\n      - { id: open, text: Open, class: not-started }\n      - { id: placed, text: Placed, class: in-progress }\n      - { id: closed, text: Closed, class: done }\n    moves:\n      - { from: open, to: placed, label: place, who: [owner], needs: [scope] }\n      - { from: placed, to: closed, label: close, who: [owner] }\n',
+  'title: Shop signs\nkind: { prefix: SG, name: Shop signs, lifecycle: life }\nviews:\n  - id: life\n    kind: lifecycle\n    title: How a sign moves\n    states:\n      - { id: drawn, text: Drawn, class: not-started }\n      - { id: hung, text: Hung, class: done }\n      - { id: binned, text: Binned, class: parked }\n    moves:\n      - { from: drawn, to: hung, label: hang, who: [owner], needs: [owner, revision] }\n      - { from: drawn, to: binned, label: bin, who: [owner] }\n',
 ];
 const scope = (id: string) => ({ id, name: id, kind: 'team', facets: [], profile: {}, topics: {} });
 
@@ -68,7 +69,7 @@ describe('a card that asks for what its act needs', () => {
 
   test("a shaping item its owner asked for, where the lane allows self approval: approve waits on the owner's yes, and a move on is never a send back", async () => {
     const s = await seeded();
-    await s.call('PUT', '/items', { kind: 'SB', title: 'Cache the prices', owner: 'me' });
+    await s.call('PUT', '/items', { kind: 'SB', title: 'Cache the prices', owner: 'me', body: 'Prices load from one cache.\n\nDone when the cache answers.' });
     await s.call('POST', '/items/ADA-1/move', { to: 'shaping' });
     const row = (await s.desk('/inbox')).desk.rows.find((r) => r.id === 'item:ADA-1')!;
     expect(row.lane).toBe('approve');
@@ -77,11 +78,29 @@ describe('a card that asks for what its act needs', () => {
       ['Approve', 'ready'],
       ['Decline', 'declined'],
     ]);
-    // Approve needs a size the card can set, and a Done when list only the item's page can give.
+    // Approve needs a size and a Done when list, both on the card: the list starts from what its body says done is.
     const approve = st.acts[0]!;
-    expect(approve.needs?.inputs.map((i) => i.need)).toEqual(['label:size']);
-    expect(approve.needs?.elsewhere).toEqual(['a Done when list, written on its page']);
-    expect(missingOf(approve, { 'label:size': 'small' }).elsewhere).toHaveLength(1);
+    expect(approve.needs?.inputs.map((i) => i.need)).toEqual(['criteria', 'label:size']);
+    expect(approve.needs?.elsewhere).toEqual([]);
+    expect(approve.needs?.inputs[0]?.suggested?.value).toBe('The cache answers');
+    expect(nextStep(st).ask).toBe(st.ask);
+    // One press writes the list into its body and approves it.
+    const vals = { 'label:size': 'small', criteria: 'The cache answers\n- A price change shows within a minute' };
+    expect(missingOf(approve, vals)).toEqual({ inputs: [], elsewhere: [] });
+    const r = await s.t.json('/api/v1/items/batch', { method: 'POST', headers: { ...s.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(needsBatch(approve, 'ADA-1', '', vals, 'k1')) });
+    expect((r.body['results'] as { status: string; line: string }[]).filter((x) => x.status === 'refused')).toEqual([]);
+    expect((await s.card('ADA-1')).state).toBe('ready');
+    expect((await s.call('GET', '/items/ADA-1?fields=body'))['body']).toBe('Prices load from one cache.\n\nDone when the cache answers.\n\n## Done when\n\n- The cache answers\n- A price change shows within a minute\n');
+  });
+
+  test('a move that waits on what only its page gives names its fix, says what it has, and the card leads with the fix (VANW-1492)', async () => {
+    const s = await seeded();
+    await s.call('PUT', '/items', { kind: 'SG', title: 'A sign by the till', owner: 'me' });
+    const st = await s.stage('item:ADA-1');
+    const hang = st.acts.find((a) => a.body['to'] === 'hung')!;
+    expect(hang.needs?.elsewhere.map((e) => [e.need, e.fix])).toEqual([['revision', 'Name the version']]);
+    expect(hang.needs?.met).toEqual(['an owner']);
+    expect(nextStep(st)).toEqual({ ask: 'Before you hang: name the version', first: { act: hang, need: hang.needs!.elsewhere[0]! } });
   });
   test('where the scopes come from the catalog, a move that needs a scope offers those scopes', async () => {
     const s = await seeded('catalog');

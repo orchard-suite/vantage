@@ -79,7 +79,7 @@ export function Effects({ acts, closed, ask, step }: { readonly acts: readonly A
 export const STEP_SAYS = "Opens Sprout on this step's work. It moves the item only when you say yes.";
 
 /** Opens Sprout in the dock on the card's thing: on an item whose step has work for a person, that step's own button in place of Ask. */
-export function AskButton({ about, step, small }: { readonly about: AboutRef; readonly step?: string | undefined; readonly small?: boolean }) {
-  if (step && 'item' in about) return <SproutStart about={{ item: about.item, step: true }} label={step} says={STEP_SAYS} {...(small ? { small } : {})} />;
+export function AskButton({ about, step, small, verdict }: { readonly about: AboutRef; readonly step?: string | undefined; readonly small?: boolean; readonly verdict?: string }) {
+  if (step && 'item' in about) return <SproutStart about={{ item: about.item, step: true }} label={step} says={STEP_SAYS} {...(small ? { small } : {})} {...(verdict !== undefined ? { verdict, lead: true } : {})} />;
   return <SproutStart about={about} label="Ask Sprout" says={ASK_SAYS} {...(small ? { small } : {})} />;
 }

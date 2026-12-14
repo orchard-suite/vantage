@@ -223,7 +223,7 @@ describe('the stage', () => {
   });
 
   test('asks for what an act needs, holds the act until it is set, and sends it with the move in one batch (VANR-392)', async () => {
-    const triage: Act = { label: 'Triage', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'triaged' }, note: 'note', primary: true, needs: { inputs: [{ need: 'label:size', kind: 'label', name: 'size', title: 'Size', type: 'choice', choices: ['small', 'medium', 'large'] }], note: false, elsewhere: [] } };
+    const triage: Act = { label: 'Triage', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'triaged' }, note: 'note', primary: true, needs: { inputs: [{ need: 'label:size', kind: 'label', name: 'size', title: 'Size', type: 'choice', choices: ['small', 'medium', 'large'] }], note: false, elsewhere: [], met: [] } };
     const decline: Act = { label: 'Decline', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'declined' }, note: 'note', needsNote: true };
     const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['triage', 'decline'], acts: [triage, decline], end: { where: 'nobody', line: 'Nobody is on REQ-1.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'put' }, { status: 'ok', line: 'moved' }] });
@@ -249,7 +249,7 @@ describe('the stage', () => {
   });
 
   test("an agent's suggestion is filled in with why, and its act sends it in one press (VANR-391)", async () => {
-    const dup: Act = { label: 'Duplicate', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-2/move', body: { to: 'duplicate' }, note: 'note', primary: true, needs: { inputs: [{ need: 'link:duplicates', kind: 'link', rel: 'duplicates', title: 'A duplicates link, by key', suggested: { value: 'REQ-1', why: 'Both ask for the same daily feed.' } }], note: false, elsewhere: [], suggestion: { by: 'the triage agent' } } };
+    const dup: Act = { label: 'Duplicate', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-2/move', body: { to: 'duplicate' }, note: 'note', primary: true, needs: { inputs: [{ need: 'link:duplicates', kind: 'link', rel: 'duplicates', title: 'A duplicates link, by key', suggested: { value: 'REQ-1', why: 'Both ask for the same daily feed.' } }], note: false, elsewhere: [], met: [], suggestion: { by: 'the triage agent' } } };
     const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-2', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-2' }), moves: ['duplicate'], acts: [dup], end: { where: 'nobody', line: 'Nobody is on REQ-2.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'linked' }, { status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
@@ -263,7 +263,7 @@ describe('the stage', () => {
   });
 
   test("an agent's pick for a decision starts the note with its analysis, and one press makes it (VAN-3134)", async () => {
-    const accept: Act = { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'accepted' }, note: 'note', primary: true, needs: { inputs: [], note: true, elsewhere: [], suggestion: { by: 'the triage agent', note: 'It widens SHOP-4, the price display.' } } };
+    const accept: Act = { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/REQ-1/move', body: { to: 'accepted' }, note: 'note', primary: true, needs: { inputs: [], note: true, elsewhere: [], met: [], suggestion: { by: 'the triage agent', note: 'It widens SHOP-4, the price display.' } } };
     const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:REQ-1', { lane: 'decide', form: 'move' }), item: item({ key: 'REQ-1' }), moves: ['accept'], acts: [accept], end: { where: 'nobody', line: 'Nobody is on REQ-1.' }, closed: [] };
     const { sent } = wire({ results: [{ status: 'ok', line: 'moved' }] });
     const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
@@ -274,12 +274,23 @@ describe('the stage', () => {
     expect(JSON.stringify(sent[0]!.body)).toContain('It widens SHOP-4, the price display.');
   });
 
-  test('an act that needs what only its page can give says so, and its button cannot be pressed', () => {
-    const approve: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-1/move', body: { to: 'ready' }, note: 'note', primary: true, needs: { inputs: [], note: false, elsewhere: ['a Done when list, written on its page'] } };
-    const moved: StageView = { ask: 'What happens next?', form: 'move', repeat: null, opening: false, row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve], end: { where: 'nobody', line: 'Nobody is on SB-1.' }, closed: [] };
-    const { container, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
-    expect(container.querySelector('.sg-wait')?.textContent).toContain('Approve needs a Done when list, written on its page.');
-    expect((getByRole('button', { name: /^Approve/ }) as HTMLButtonElement).disabled).toBe(true);
+  test('an act that waits on its page is a line, never a button, and the card leads with the step that meets the wait (VANW-1492)', () => {
+    const answered = { need: 'answered', words: 'every unknown it waits on answered or dropped', short: 'its unknowns answered', fix: 'Answer what it waits on', section: 'unknowns' };
+    const approve: Act = { label: 'Approve', key: 'a', icon: 'check', method: 'POST', api: '/api/v1/items/SB-1/move', body: { to: 'ready' }, note: 'note', primary: true, result: 'to Ready', needs: { inputs: [], note: false, elsewhere: [answered], met: ['size'] } };
+    const decline: Act = { label: 'Decline', key: 'd', icon: 'close', method: 'POST', api: '/api/v1/items/SB-1/move', body: { to: 'declined' }, note: 'note', result: 'to Declined' };
+    const moved: StageView = { ask: 'Approve it?', form: 'move', repeat: null, opening: false, row: row('item:SB-1', { lane: 'approve', form: 'move' }), item: item({ key: 'SB-1' }), moves: ['approve'], acts: [approve, decline], end: { where: 'nobody', line: 'Nobody is on SB-1.' }, closed: [], step: 'Shape it with Sprout' };
+    const { container, queryByRole, getByRole } = drawIn(<DeskView view={desk({}, moved)} />);
+    expect(container.querySelector('.sg-ask')?.textContent).toBe('Before you approve: answer what it waits on');
+    // The fix leads: Sprout's step first, then the part of the page that meets it.
+    const fix = getByRole('group', { name: 'What it needs first' });
+    expect([...fix.querySelectorAll('.sg-vl')].map((e) => e.textContent)).toEqual(['Shape it with Sprout', 'Answer what it waits on']);
+    expect(fix.querySelector('a')?.getAttribute('href')).toMatch(/#unknowns$/);
+    // Approve is a line of what it needs and has; Decline stays a button.
+    expect(queryByRole('button', { name: /^Approve/ })).toBeNull();
+    expect(getByRole('button', { name: /^Decline/ })).toBeTruthy();
+    expect(container.querySelector('.sg-then li')?.textContent).toBe('Then: Approve to Readyits unknowns answeredsize');
+    // Sprout's step is not offered twice.
+    expect(container.querySelectorAll('.sg-foot button[title]').length).toBe(0);
   });
 
   test('a refusal shows on the card and the answer may be sent again', async () => {
