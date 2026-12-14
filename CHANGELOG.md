@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.41.0](https://github.com/orchard-suite/vantage/compare/v6.40.1...v6.41.0) (2026-12-14)
+
+### Features
+
+* **vantage:** hand out work from the schedule dock ([169baa9](https://github.com/orchard-suite/vantage/commit/169baa9447f5f179ce4fcb0f55e3aa71fe8741fc))
+
 ## [6.40.1](https://github.com/orchard-suite/vantage/compare/v6.40.0...v6.40.1) (2026-12-14)
 
 ### Bug Fixes
