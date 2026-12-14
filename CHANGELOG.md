@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.47.0](https://github.com/orchard-suite/vantage/compare/v6.46.0...v6.47.0) (2026-12-14)
+
+### Features
+
+* **vantage:** today as a page of widgets ([a057395](https://github.com/orchard-suite/vantage/commit/a057395f7de0806b570abe4cf9412e0b4ddf34fe))
+
 ## [6.46.0](https://github.com/orchard-suite/vantage/compare/v6.45.1...v6.46.0) (2026-12-14)
 
 ### Features
