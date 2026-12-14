@@ -3209,8 +3209,8 @@ A line about something a person sees is proved by a picture of it
   `data` query parameters of the upload.
 - Only these two are pictures to a showcase: an image attached with a
   `shot`, and an image a tick names. Any other image may be a mockup or
-  a report of a fault: its line says no `picture:`, it earns a loose
-  item no page, and no page uses it.
+  a report of a fault: its line says no `picture:`, it earns an outcome
+  with no pieces no page, and no page uses it.
 - The item's page shows the picture beside its line, and the Desk's
   shipped work lists each line with its evidence.
 ### Discarding an item
@@ -3897,21 +3897,30 @@ Finance gets March's sales, one tab a store, by April 3.
 
 A showcase is one page that shows off finished work to the engineers
 on it and to the people who use the product or answer for it: what is
-now possible, and how it helps them or the customer (VAN-3143). It is a
+now possible, and how it helps them or the customer (VAN-3143,
+VAN-3178). It is a
 showcase, never a report: it shows no grade, proof, or cost, and links
 to no item. It is one HTML file on the item, and the item holds one
 verdict about it. Nobody decides when to make one: the hub works out
 which done items are owed a page.
 
-**Which items get one.** An item's pieces are its parts that are not
-steps, and the items it names as proof.
+**Which items get one.** Only an outcome: a done item of a kind that
+delivers, with no item of a kind that delivers above it (nothing above
+it, or only a goal or a milestone). An item's pieces are its parts that
+are not steps, and the items it names as proof.
 
-- A done item with pieces gets a page about its direct pieces. A piece
-  that has a page of its own is one line there, in product words.
-- A single item is told in the page of the item above it, and gets none
-  of its own.
-- A loose single item (a piece of nothing, or a piece beside pieces
-  that have pieces) gets a small page only when it holds a picture.
+- An outcome with pieces gets one page that tells the whole initiative:
+  its direct pieces, with what their own pieces did folded in. A
+  quarter's phase initiative is an outcome, and its page tells the
+  quarter.
+- An item under an outcome, at any depth, is told in the outcome's page
+  and gets none of its own, with a picture or without. Its pictures are
+  the outcome's page's to use.
+- An outcome with no pieces gets a small page only when it holds a
+  picture.
+- A page is made once, when the outcome is done and the work under it
+  rests. A piece that finishes later, or a release that lands under it,
+  makes no new edition. A run started by hand for the item makes one.
 - Done is done: an item reported done on a person's word counts. Its
   page shows what is new; it never states a grade.
 
@@ -3920,8 +3929,7 @@ steps, and the items it names as proof.
 installed), `made` (by the job or a person, its edition, its first
 sentence, and its link), or `none` (with why). `showcase: due`,
 `showcase: made`, and `showcase: none` find them in any query
-(guide#queries). `made` holds every item with a page, also one a new
-edition is due for.
+(guide#queries). `made` holds every item with a page.
 
 **The list.** `showcases` is every showcase you may open, newest first
 by the day its item was done; `showcases/<workspace>` is one
@@ -3963,8 +3971,7 @@ own page.
 **A person's page comes first.** A job and a person fill the same slot.
 A job never replaces a page a person made or a verdict a person gave,
 and a page a person removed stays removed. A job's own page is replaced
-by its next edition when a piece under the item finishes or a new
-release carries its work. Undoing the job's run takes its page away as
+only by a run started by hand for the item. Undoing the job's run takes its page away as
 the person's act.
 
 **The page.** It opens at `/api/v1/items/<key>/files/<id>/view` under
@@ -6696,9 +6703,9 @@ An HTTP write sends an `Idempotency-Key` header.
 ### The showcase job
 
 The showcase job is a workspace job (guide#jobs) that writes a done
-item's showcase from what the hub holds (VAN-3143, guide#showcases): a
-page that shows off what the product can do now, never a report on the
-work. It
+outcome's showcase from what the hub holds (VAN-3143, VAN-3178,
+guide#showcases): one page that shows off what a whole initiative made
+possible, never a report on the work. It
 runs on `{"on": "showcase"}`: once for each item owed a page, 30
 minutes after the work under it comes to rest. One run makes one page
 for one item. An estate's runtime runs it from a short template that
@@ -6715,13 +6722,16 @@ its install's workspace alone. Run now runs it at once.
    (`SW-12#criteria`), its links (`SW-12#links`), and its files
    (`SW-12#files`). The card's `proof:` line says what proves it and
    whether a release carries it.
-3. Read its direct pieces: `?parent: SW-12`, and each item its links
-   name as `proof`. For each piece read its card, its criteria, and its
-   files. A piece whose card says `showcase: made` is one line in the
-   page, its own first sentence in short; never retell it, and never
-   link it.
+3. Read the tree under it: its direct pieces (`?parent: SW-12`, and
+   each item its links name as `proof`), and for each piece with pieces
+   of its own, their titles and cards. For each direct piece read its
+   card, its criteria, and its files. The page tells the initiative as
+   one change: what all of it made possible, never one section per
+   piece. A piece whose card says `showcase: made` was made by a person:
+   it is one line in the page, its own first sentence in short; never
+   retell it, and never link it.
 4. Pick the pictures: files whose line says `picture:`, the item's own
-   first and then its pieces'. An `after` picture shows the change. A
+   first and then those anywhere under it. An `after` picture shows the change. A
    `before` picture of the same screen sits beside its `after`. Fetch
    each you use (`GET /api/v1/items/<key>/files/<id>`). Never take a
    picture yourself, and never start the work's app.
@@ -6784,7 +6794,7 @@ its install's workspace alone. Run now runs it at once.
   confident and warm about the product, never louder than the facts.
   Small words, short sentences, no dashes for pauses, no first person.
   It names no person: the work is told by what it does.
-- **Small.** One item, its direct pieces, and the pictures it uses.
+- **Small.** One outcome, the tree under it, and the pictures it uses.
   Stop at the budget: with no verdict given, the hub fires it once
   more.
 

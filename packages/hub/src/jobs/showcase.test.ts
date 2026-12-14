@@ -89,7 +89,7 @@ describe('which done items are owed a showcase', () => {
     expect(await s.due()).toEqual(['SW-1', 'SW-4']);
   });
 
-  test('an item named as proof is a piece, and a piece of an item whose pieces have pieces is loose', async () => {
+  test('only the outcome at the top is owed one: a piece by proof or by part, at any depth, with a picture or not, is told in its page', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'The shop sells abroad' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show in euros', parent: 'SW-1' }, s.key());
@@ -99,9 +99,9 @@ describe('which done items are owed a showcase', () => {
     await attach(s.t.ctx, s.p, 'SW-4', { name: 'checkout.png', contentType: 'image/png', body: PNG }, s.key());
     await tick(s.t.ctx, s.p, 'SW-4', { criterion: 1, picture: 'checkout.png' }, s.key());
     for (const k of ['SW-3', 'SW-4', 'SW-2', 'SW-1']) await s.finish(k);
-    // SW-2 has a piece by proof; SW-1 has pieces, one with pieces of its own.
-    // SW-4 sits beside a piece that has pieces, so it is loose: the picture that met its line is of the finished work and earns it a page.
-    expect(await s.due()).toEqual(['SW-1', 'SW-2', 'SW-4']);
+    // SW-2 has a piece by proof and SW-1 has pieces, one with pieces of its own: SW-1 is the outcome, and its page tells them all (VAN-3178).
+    // SW-4's picture met its line, and it is still told in SW-1's page.
+    expect(await s.due()).toEqual(['SW-1']);
     expect(await itemPart(s.t.ctx, s.p, 'SW-4', 'files')).toEndWith('  picture: after, proves line 1');
   });
 });
@@ -112,7 +112,7 @@ describe('the showcase trigger', () => {
     expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'showcase' } }))).message).toContain('only a workspace job');
   });
 
-  test('fires once for an item when the work under it rests, never on its own verdict, and again when a piece finishes', async () => {
+  test('fires once for an outcome when the work under it rests, never on its own verdict, and never again when a piece finishes', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
@@ -144,14 +144,14 @@ describe('the showcase trigger', () => {
     expect((await s.fires()).length).toBe(1);
     expect((await s.card('SW-1')).showcase).toContain('made by the showcase job, edition 1: Prices now answer from a cache.');
 
-    // A piece finishes under it: a new edition is owed, once the work rests again.
+    // A piece finishes under it later: its page stands, and no new edition is owed (VAN-3178).
     await s.finish('SW-3');
-    expect(await s.due()).toEqual(['SW-1']);
+    expect(await s.due()).toEqual([]);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(200));
-    expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'SW-1', version: '2.0' });
+    expect((await s.fires()).length).toBe(1);
   });
 
-  test('a new release under the item owes a new edition', async () => {
+  test('a release that lands under an outcome after its page owes no new edition', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
@@ -162,12 +162,12 @@ describe('the showcase trigger', () => {
     await s.page('SW-1', run);
     await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Prices answer from a cache.' }, s.key());
     await linkCommits(s.t.ctx, s.p.orgId, [{ repository: REPO, branch: 'main', head: 'a'.repeat(40), commits: [{ sha: 'a'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'cache prices', files: [{ path: 'src/cache.ts' }], work: ['SW-2'], meets: [], release: { tag: 'v1.0.0', at: '2026-11-03T09:00:00Z' } }] }], new Date().toISOString());
-    expect(await s.due()).toEqual(['SW-1']);
+    expect(await s.due()).toEqual([]);
     // The release is its piece's: the item's own card names it, as the list does, so a page written from the card names the list's release.
     expect((await s.card('SW-1')).proof).toContain('1 item (1 done), newest release shop v1.0.0;');
     expect((await showcasesOf(s.t.ctx, s.p)).rows.map((r) => `${r.key} ${r.release}`)).toEqual(['SW-1 shop v1.0.0']);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(120));
-    expect((await s.fires()).at(-1)!.cause.showcase).toEqual({ item: 'SW-1', version: '1.1' });
+    expect((await s.fires()).length).toBe(1);
   });
 
   test("a run's page is no delivery: a finished run tells nobody, what else it wrote is delivered, and a failed run still tells", async () => {

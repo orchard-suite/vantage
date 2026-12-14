@@ -3464,20 +3464,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   each delegation and installs each job; an agent does neither. Their
   instructions are the guide's topics; the runtime's templates point
   there.
-- **Showcases.** A done item is owed one page for people who were not
-  there (VAN-3143), and nobody decides when. An item's pieces are its
-  parts that are not steps and the items it names as proof. A done item
-  with pieces is owed a page about its direct pieces; a single item is
-  told in the page above it; a loose single item (a piece of nothing, or
-  a piece beside pieces that have pieces) is owed one only when it holds
-  a picture: an image attached with a shot, or one a tick names as what
-  met its line, and no other image. `showcase: due` is that fact, worked out in SQL and never
+- **Showcases.** A done outcome is owed one page for people who were
+  not there (VAN-3143, VAN-3178), and nobody decides when. An item's
+  pieces are its parts that are not steps and the items it names as
+  proof. An outcome is a done item of a kind that delivers with no item
+  of a kind that delivers above it. One with pieces is owed a page that
+  tells the tree under it; an item under an outcome is owed none; an
+  outcome with no pieces is owed one only when it holds a picture: an
+  image attached with a shot, or one a tick names as what met its line,
+  and no other image. `showcase: due` is that fact, worked out in SQL and never
   stored. The item's state holds one verdict, set by a `showcased`
   event: made (the HTML file on the item, its first sentence, by a job
   or a person, at a version) or none (with why). The version is the
-  count of done pieces and of releases under the item, so a job's
-  verdict stands until a piece finishes or a release lands, and then a
-  new edition is due. A person's verdict stands for good: a job is
+  count of done pieces and of releases under the item when the page was
+  made. A verdict is owed once: a piece or a release that comes later
+  makes no new edition, and only a run by hand makes one. A person's verdict stands for good: a job is
   refused where a person made, ruled out, or removed the page, and
   undoing a job's run removes its page as that person's act. A
   workspace job on `{"on": "showcase"}` is fired by a pass every item
