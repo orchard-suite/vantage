@@ -49,7 +49,7 @@ export const seenBy = (gaps: readonly DayGap[], asked: readonly string[], reache
     if (!s.live) return !g || g.gap === 'failed';
     if (!asked.includes(s.name) || g?.gap === 'failed') return reached.includes(s.name);
     return !g;
-  }).flatMap((s) => s.kinds);
+  }).flatMap((s) => s.kinds).filter((k, i, all) => all.indexOf(k) === i);
 
 /** The live sources that reached the person's tools at their last whole read. */
 async function lastReached(ctx: AppContext, p: Principal): Promise<readonly string[]> {
@@ -69,6 +69,23 @@ async function keepReached(ctx: AppContext, p: Principal, gaps: readonly DayGap[
   }).map((s) => s.name);
   if (now.join() !== was.join()) await ctx.db.query('update users set day_reached = $2 where id = $1', [p.userId, now]);
   return now;
+}
+
+/** How long the page may go untold before the person counts as away. */
+export const AWAY_MS = 30 * 60_000;
+
+/**
+ * The page is open: when the person was last away from it, before this
+ * stretch of looking began. Today tells it each minute it is open, so a gap
+ * of `AWAY_MS` is an absence and a reload is not. None on their first look.
+ * An admin viewing as the person reads it and keeps nothing (VAN-2036).
+ */
+export async function dayLook(ctx: AppContext, p: Principal, now = Date.now()): Promise<{ readonly since: string | null }> {
+  const row = await maybe<{ day_looked: Date | null; day_since: Date | null }>(ctx.db, 'select day_looked, day_since from users where id = $1', [p.userId]);
+  const looked = row?.day_looked?.getTime();
+  const since = looked !== undefined && now - looked > AWAY_MS ? looked : (row?.day_since?.getTime() ?? null);
+  if (!p.viewAs) await ctx.db.query('update users set day_looked = $2, day_since = $3 where id = $1', [p.userId, new Date(now), since === null ? null : new Date(since)]);
+  return { since: since === null ? null : new Date(since).toISOString() };
 }
 
 const shift = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

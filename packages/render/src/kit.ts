@@ -201,6 +201,7 @@ select.field{appearance:none;padding-right:30px;cursor:pointer;background-image:
 .empty-state{display:flex;align-items:center;gap:18px;padding:24px;border:1.5px dashed var(--line2);border-radius:var(--r-l)}
 .empty-state .title{font:400 24px/28px var(--display);letter-spacing:-.01em}
 .empty-state p{margin:4px 0 0;font-size:var(--fs-m);color:var(--muted)}
+.empty-acts{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .shapes{position:relative;width:70px;height:52px;flex:none}
 .shapes i{position:absolute;display:block}
 .shapes i:nth-child(1){left:0;top:4px;width:32px;height:26px;border-radius:var(--r-m);background:var(--logo-coral);transform:rotate(-8deg)}

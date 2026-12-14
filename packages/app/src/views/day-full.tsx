@@ -14,7 +14,7 @@ import type { Chapter, Group } from '../../../hub/src/day/fold.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import { Icon } from '../kit/icon.tsx';
 import { DAY_MIN, WORK_FROM, WORK_TO, activityOf, hourWord, lineOf, minutesIn, overlaps, type Node } from './day-plot.ts';
-import { ItemRow, KIND, TalkActs, TalkState, clockOf, lengthOf, minutesWord, peopleOf, plural, sayOne, spanOf, talkName, whenOf } from './day-bits.tsx';
+import { ItemRow, KIND, TalkActs, calWord, TalkState, clockOf, lengthOf, minutesWord, peopleOf, plural, sayOne, spanOf, talkName, whenOf } from './day-bits.tsx';
 
 const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 const num = (n: number, first: boolean): string => {
@@ -113,12 +113,13 @@ function ChapterCard({ c, i, m, now, on, read, folds, clock }: { readonly c: Cha
               <div>
                 {n > 1 ? <span className="dd-tn">{talkName(a)}</span> : null}
                 <span className="dd-cm">
+                  <span>{calWord(a)}</span>
                   <span>{clock(a.at)}</span>
                   <span>{lengthOf(a.at, a.end ?? a.at)}</span>
                   {peopleOf(a) ? <span>{peopleOf(a)}</span> : null}
                   <TalkState a={a} just={a.id === m.fold.justEnded} now={now} />
                 </span>
-                {whenOf(a, now) === 'done' ? <TalkActs a={a} read={read} small /> : null}
+                <TalkActs a={a} read={read} now={now} small />
               </div>
             </li>
           ))}

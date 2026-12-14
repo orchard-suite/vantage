@@ -241,7 +241,7 @@ export const TODAY_CSS = `
 .ak-acts .btn,.tw-q,.tw-ask,.td-line>.btn,.ak-lane{min-height:40px}
 .wg-more,.wg-rt a,.wg-ships li>a,.td-goals a{display:inline-flex;align-items:center;min-height:24px}
 .ak-rt{min-height:26px;padding:4px 0}
-.td-arrow,.td-x,.wg-x{min-height:40px;width:40px}
+.td-arrow,.td-x,.wg-x{min-height:44px;width:44px}
 .td-rh{flex-wrap:wrap}
 .td-rh>div{flex-basis:calc(100% - 56px)}
 .td-rh .dd-acts{order:3}

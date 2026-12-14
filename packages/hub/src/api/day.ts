@@ -10,7 +10,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { principal } from './common.ts';
 import { badRequest } from '../http.ts';
-import { dayModel } from '../day/model.ts';
+import { dayLook, dayModel } from '../day/model.ts';
 import { readTranscript, transcriptFile, transcriptName } from '../day/transcript.ts';
 
 export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -22,6 +22,9 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     if (sources && sources !== 'own' && sources !== 'all') throw badRequest('sources is own or all');
     return c.json(await dayModel(ctx, principal(c), c.req.query('day') || undefined, sources === 'own'));
   });
+
+  reg.add({ method: 'post', path: '/day/look', summary: 'Today is open: the page tells it each minute. Answers since, when the caller was last away from Today (half an hour untold), or null on their first look; it keeps only those two instants', tag: 'day', auth: 'user', responses: { '200': '{ since: ISO instant or null }' } });
+  app.post('/day/look', async (c) => c.json(await dayLook(ctx, principal(c))));
 
   reg.add({ method: 'get', path: '/day/transcript', summary: "One meeting's transcript, read live as the caller (VAN-3157 point 8): ref is the transcriptRef the day hands out. Nothing of it is kept", tag: 'day', query: ['ref'], auth: 'user', responses: { '200': '{ lines: [{ at, who, text }], cut }', '403': 'not signed in for your tools', '404': 'gone from Teams', '409': 'no tools of yours read meetings' } });
   app.get('/day/transcript', async (c) => {
