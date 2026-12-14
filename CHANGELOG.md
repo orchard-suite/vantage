@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.49.1](https://github.com/orchard-suite/vantage/compare/v6.49.0...v6.49.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** a run a landing starts judges nothing ([7a35061](https://github.com/orchard-suite/vantage/commit/7a35061caefb7191d568d0e85ef4e57a380e22db))
+
 ## [6.49.0](https://github.com/orchard-suite/vantage/compare/v6.48.1...v6.49.0) (2026-12-14)
 
 ### Features
