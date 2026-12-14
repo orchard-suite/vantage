@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.53.0](https://github.com/orchard-suite/vantage/compare/v6.52.1...v6.53.0) (2026-12-14)
+
+### Features
+
+* **vantage:** leads change a space's flow ([e71fcf7](https://github.com/orchard-suite/vantage/commit/e71fcf74e709a528a28b825c8e66f672b31c0560))
+
 ## [6.52.1](https://github.com/orchard-suite/vantage/compare/v6.52.0...v6.52.1) (2026-12-14)
 
 ### Bug Fixes
