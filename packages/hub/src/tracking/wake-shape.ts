@@ -56,6 +56,8 @@ export interface WakeAfter {
 
 /** How long after a wake only the waiting session may claim the item, when nothing says it may still resume. */
 export const WAKE_HOLD_MINUTES = 10;
+/** How long a beating run may go unheard before it is lost: three beats of the bridge. It lives here, with no imports, so the wake's SQL can read it while the liveness module loads. */
+export const LOST_SECONDS = 45;
 
 /** The longest a wake holds an item for a session that still beats, or whose machine sleeps with a listener. */
 export const WAKE_HOLD_DAYS = 2;

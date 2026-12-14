@@ -20,8 +20,7 @@ import { itemTransaction } from './feed.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
-import { LOST_SECONDS } from './liveness.ts';
-import { WAKE_HOLD_DAYS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
+import { LOST_SECONDS, WAKE_HOLD_DAYS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import { wakeWords, type OrderNews } from './order.ts';
 
 /**
