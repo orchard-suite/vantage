@@ -3847,7 +3847,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   first, so it sends the session's key alone, and the hub ties the
   connection to the session's run by that key once the session's hooks
   report (VANW-1448): a session's tools and its hooks are one run,
-  whichever started first. A
+  whichever started first. A process whose folder holds no run (one that
+  outlived the plugin it started with, or whose first hook ran out of
+  time) keeps its session at its next prompt or tool call, and reports
+  before the tool runs, so a call never lands on the connection's own
+  name once a hook has run (VANW-1460). A
   client with no such hook takes the MCP session the hub's door names
   its connection with, which it sends back on every call; with
   neither, the agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the

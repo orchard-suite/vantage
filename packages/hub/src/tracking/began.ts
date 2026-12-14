@@ -8,6 +8,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
+import { CONNECTION_RUN } from '../auth/principal.ts';
 
 /** When the work of a claimed event `c` began, as SQL: what the claim says, else when it was written. */
 export const CLAIM_BEGAN = (c: string): string => `coalesce((${c}.data ->> 'began')::timestamptz, ${c}.at)`;
@@ -33,6 +34,8 @@ export async function beganOf(db: Db, orgId: string, run: string | undefined, be
   const at = Date.parse(began);
   if (Number.isNaN(at)) throw badRequest(`began is turn (when your person last wrote), session (when your session opened), or an instant such as ${new Date(now).toISOString()}`);
   if (at > now) throw badRequest('began is when the work started, so it is never after now; leave it out for work that starts with this claim');
+  // A connection its session's hooks have not reported for yet is a run of its own, from its first call (VANW-1460).
+  if (at < row.started_at.getTime() && run.startsWith(CONNECTION_RUN)) throw badRequest(`began is bounded by your session, and this connection is not tied to its session yet: the hub has heard it only since ${row.started_at.toISOString()}. The session ties it when its hooks next report, at the next tool call; claim again then`);
   if (at < row.started_at.getTime()) throw badRequest(`began is no earlier than your session's start, ${row.started_at.toISOString()}: a claim covers only work this session did`);
   return new Date(at).toISOString();
 }

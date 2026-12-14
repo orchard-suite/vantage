@@ -5,10 +5,12 @@
 #           process, and starts its beat where no bridge beats for it.
 #   loop    the beat: every 15 seconds while the process lives, with where
 #           the session sits and stands in git; then it ends the run.
-#   prompt  UserPromptSubmit: the turn is the agent's, the first prompt's
+#   prompt  UserPromptSubmit: keeps the session where no first hook did,
+#           as turn does; the turn is the agent's, the first prompt's
 #           first line names the run, the session says when it opened,
 #           and it hears its news.
-#   turn    PreToolUse: the turn is the agent's, or its person's while a
+#   turn    PreToolUse: keeps the session where no first hook did, and
+#           reports before the tool runs; the turn is the agent's, or its person's while a
 #           tool asks them something and waits for the answer.
 #   heard   PostToolUse: what people said and did to the run since; the
 #           turn is the agent's again once a question is answered; and
@@ -65,7 +67,44 @@ header = \"x-vantage-run-key: $p_key\""
 turn() {
   printf '%s' "$1" > "$dir/turn"
   [ "$(cat "$dir/sent-turn" 2>/dev/null)" = "$1" ] && return 0
-  post turn "{\"turn\":\"$1\"}" >/dev/null && printf '%s' "$1" > "$dir/sent-turn"
+  post turn "{\"turn\":\"$1\"}" "${2:-5}" >/dev/null && printf '%s' "$1" > "$dir/sent-turn"
+}
+
+# Keeps the session the hook was told as this process's run, with its key,
+# and starts its beat. The first hook does it as the session starts; a
+# later hook does it when the folder lost its run or never had one: a
+# process that outlived the plugin it started with, or a hook that ran out
+# of time. The headers helper then names the run on its next connection,
+# and the session's next report ties the connection it made meanwhile.
+keep_session() {
+  k_session="$(printf '%s' "$1" | vantage_field session_id)"
+  case "$k_session" in '' | *[!A-Za-z0-9._:-]*) return 1 ;; esac
+  dir="$(vantage_claim "$pid")" || return 1
+  umask 077
+  keep_opened "$1"
+  # The run is written whole: the headers helper reads it when it comes after this hook.
+  vantage_key "$dir" || return 1
+  [ -s "$dir/dir" ] || printf '%s' "${CLAUDE_PROJECT_DIR:-$PWD}" > "$dir/dir"
+  [ -s "$dir/run" ] || { printf '%s' "$k_session" > "$dir/run.$$" && mv "$dir/run.$$" "$dir/run"; }
+  [ -s "$dir/seat" ] || seat
+  # What a process that is gone left behind.
+  for old in "$(dirname "$dir")"/*; do
+    case "${old##*/}" in *[!0-9]*) continue ;; esac
+    kill -0 "${old##*/}" 2>/dev/null || rm -rf "${old:?}"
+  done
+  # In a checkout the bridge beats for the session; everywhere else this loop does.
+  if [ ! -f "$here/../packages/cli/src/main.ts" ]; then
+    nohup sh "$0" loop "$pid" </dev/null >/dev/null 2>&1 &
+  fi
+}
+
+# A hook's session is this process's run: kept already, or kept now, when
+# adopted says so.
+adopted=""
+adopt() {
+  [ -s "$dir/run" ] && return 0
+  keep_session "$1" || return 1
+  adopted=1
 }
 
 # Names the run by its first prompt, once the hub knows the run.
@@ -210,45 +249,28 @@ dir="$(vantage_dir "$pid")"
 
 case "$cmd" in
   start)
-    input="$(tr -d '\n\r')"
-    session="$(printf '%s' "$input" | vantage_field session_id)"
-    case "$session" in '' | *[!A-Za-z0-9._:-]*) exit 0 ;; esac
-    dir="$(vantage_claim "$pid")" || exit 0
-    umask 077
-    keep_opened "$input"
-    # The run is written whole: the headers helper reads it when it comes after this hook.
-    vantage_key "$dir" || exit 0
-    [ -s "$dir/dir" ] || printf '%s' "${CLAUDE_PROJECT_DIR:-$PWD}" > "$dir/dir"
-    [ -s "$dir/run" ] || { printf '%s' "$session" > "$dir/run.$$" && mv "$dir/run.$$" "$dir/run"; }
-    [ -s "$dir/seat" ] || seat
-    # What a process that is gone left behind.
-    for old in "$(dirname "$dir")"/*; do
-      case "${old##*/}" in *[!0-9]*) continue ;; esac
-      kill -0 "${old##*/}" 2>/dev/null || rm -rf "${old:?}"
-    done
-    # In a checkout the bridge beats for the session; everywhere else this loop does.
-    if [ ! -f "$here/../packages/cli/src/main.ts" ]; then
-      nohup sh "$0" loop "$pid" </dev/null >/dev/null 2>&1 &
-    fi
+    keep_session "$(tr -d '\n\r')"
     ;;
   prompt)
-    [ -s "$dir/run" ] || exit 0
     input="$(tr -d '\n\r')"
+    adopt "$input" || exit 0
     if [ ! -s "$dir/title" ]; then
       printf '%s' "$input" | sed -nE 's/.*"prompt"[[:space:]]*:[[:space:]]*"((\\.|[^"\\])*)".*/\1/p' |
         awk '{ s = substr($0, 1, 400); sub(/\\u[0-9a-fA-F]?[0-9a-fA-F]?[0-9a-fA-F]?$/, "", s); n = 0; while (n < length(s) && substr(s, length(s) - n, 1) == "\\") n++; if (n % 2) s = substr(s, 1, length(s) - 1); printf "%s", s }' > "$dir/title"
     fi
     keep_opened "$input"
     heard UserPromptSubmit
+    [ -z "$adopted" ] || turn agent 3 >/dev/null 2>&1
     (name; opened; turn agent) </dev/null >/dev/null 2>&1 &
     ;;
   turn)
-    [ -s "$dir/run" ] || exit 0
     input="$(tr -d '\n\r')"
+    adopt "$input" || exit 0
     want=agent
     asks "$input" && want=person
     [ "$(cat "$dir/sent-turn" 2>/dev/null)" = "$want" ] && exit 0
-    (turn "$want") </dev/null >/dev/null 2>&1 &
+    # A session kept just now reports before the tool runs, so the hub ties its connection first.
+    if [ -n "$adopted" ]; then turn "$want" 3 >/dev/null 2>&1; else (turn "$want") </dev/null >/dev/null 2>&1 & fi
     ;;
   heard)
     input="$(tr -d '\n\r')"

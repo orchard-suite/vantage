@@ -12,6 +12,8 @@ import { beat, setTurn } from './liveness.ts';
 import type { EventData } from './state.ts';
 import { move, put, release } from './write.ts';
 import { claim, finish } from './work.ts';
+import { keyedRun, registerRunKey, runKeyPrincipal } from './run-key.ts';
+import { RUN_HEADER, RUN_KEY_BEARER, RUN_KEY_HEADER } from '@vantage/mcp';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -84,5 +86,23 @@ describe('a claim says when its work began', () => {
     expect(await t.ctx.db.query("select 1 from item_events where type = 'claimed'")).toEqual([]);
     await claim(t.ctx, session, key, undefined, 'c1');
     expect(await said(session, ago(40))).toEqual([400, expect.stringContaining('is yours already')]);
+  });
+
+  test("a connection its session has not tied yet says so, and once the session reports, the claim is the session's", async () => {
+    const { t, session, key } = await world();
+    const runKey = 'k'.repeat(48);
+    // The connection came before the session named its run, so the hub knows it by its own name, from now.
+    const connection: Principal = { ...session, run: 'mcp:conn-1' };
+    await registerRunKey(t.ctx, connection, runKey);
+    const e = await refusal(claim(t.ctx, connection, key, undefined, undefined, undefined, undefined, ago(40)));
+    expect([e.status, e.message]).toEqual([400, expect.stringContaining('not tied to its session yet')]);
+    const call = new Request('http://hub/mcp', { headers: { [RUN_KEY_HEADER]: runKey } });
+    expect(await keyedRun(t.ctx.db, call, session.orgId, session.userId)).toBeUndefined();
+    // The session's hook reports with the same key, and the connection's calls are the session's from then.
+    const report = await runKeyPrincipal(t.ctx, new Request('http://hub/api/v1/session/turn', { headers: { authorization: `Bearer ${RUN_KEY_BEARER}${runKey}`, [RUN_HEADER]: 'sess-1' } }));
+    expect(report?.run).toBe('sess-1');
+    expect(await keyedRun(t.ctx.db, call, session.orgId, session.userId)).toBe('sess-1');
+    await claim(t.ctx, session, key, undefined, 'c1', undefined, undefined, ago(40));
+    expect(await t.ctx.db.query("select 1 from runs where id = 'mcp:conn-1'")).toEqual([]);
   });
 });

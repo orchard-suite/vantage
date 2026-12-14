@@ -78,9 +78,10 @@ export async function keyedRun(db: Db, req: Request, orgId: string, userId: stri
  * Moves a key from the connection that sent it with no run to the run its
  * session names, for the connection's own person and agent. The
  * connection's row goes when it wrote nothing. A run another person holds
- * is left as it is, and so is the key. True when the key moved.
+ * is left as it is, and so is the key. The connection the key moved from,
+ * when it moved.
  */
-async function adoptRunKey(db: Db, key: string, run: string, as?: { readonly orgId: string; readonly userId: string }): Promise<boolean> {
+async function adoptRunKey(db: Db, key: string, run: string, as?: { readonly orgId: string; readonly userId: string }): Promise<string | undefined> {
   const hash = hashOf(key);
   return db.transaction(async (tx) => {
     const held = await maybe<{ org_id: string; id: string; user_id: string; agent_id: string; background: string | null; events: number }>(
@@ -88,17 +89,17 @@ async function adoptRunKey(db: Db, key: string, run: string, as?: { readonly org
       `select org_id, id, user_id, agent_id, background, events from runs where key_hash = $1 and id like '${CONNECTION_RUN}%' and user_id is not null and agent_id is not null${as ? ' and org_id = $2 and user_id = $3' : ''} limit 1 for update`,
       as ? [hash, as.orgId, as.userId] : [hash],
     );
-    if (!held) return false;
+    if (!held) return undefined;
     const moved = await tx.query<{ id: string }>(
       `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, key_hash, background) values ($1, $2, $3, $4, now(), now(), 0, $5, $6)
          on conflict (org_id, id) do update set key_hash = excluded.key_hash, agent_id = coalesce(runs.agent_id, excluded.agent_id), background = coalesce(runs.background, excluded.background)
          where runs.user_id is not distinct from excluded.user_id returning id`,
       [held.org_id, run, held.user_id, held.agent_id, hash, held.background],
     );
-    if (!moved.length) return false;
+    if (!moved.length) return undefined;
     await tx.query('delete from runs where org_id = $1 and id = $2 and events = 0', [held.org_id, held.id]);
     await tx.query('update runs set key_hash = null where org_id = $1 and id = $2', [held.org_id, held.id]);
-    return true;
+    return held.id;
   });
 }
 
@@ -110,7 +111,8 @@ async function adoptRunKey(db: Db, key: string, run: string, as?: { readonly org
 export async function tieRunKey(ctx: AppContext, p: Principal, key: string): Promise<void> {
   if (!p.agent || !p.run) return;
   if (await maybe(ctx.db, 'select 1 from runs where org_id = $1 and id = $2 and key_hash = $3', [p.orgId, p.run, hashOf(key)])) return;
-  if (await adoptRunKey(ctx.db, key, p.run, { orgId: p.orgId, userId: p.userId })) ctx.log.info('run.key.moved', { run: p.run, agentId: p.agent.id });
+  const from = await adoptRunKey(ctx.db, key, p.run, { orgId: p.orgId, userId: p.userId });
+  if (from) ctx.log.info('run.key.moved', { run: p.run, connection: from, agentId: p.agent.id });
   else await registerRunKey(ctx, p, key);
 }
 
@@ -125,7 +127,13 @@ export async function runKeyPrincipal(ctx: AppContext, req: Request): Promise<Pr
   if (!key || !run || !RUN.test(run)) return undefined;
   const kept = (): Promise<{ org_id: string; user_id: string | null; agent_id: string | null } | undefined> => maybe(ctx.db, 'select org_id, user_id, agent_id from runs where key_hash = $1 and id = $2', [hashOf(key), run]);
   // A key its connection sent before the session named its run moves to the run this first report names.
-  const row = (await kept()) ?? ((await adoptRunKey(ctx.db, key, run)) ? await kept() : undefined);
+  let row = await kept();
+  if (!row) {
+    const from = await adoptRunKey(ctx.db, key, run);
+    if (from) ctx.log.info('run.key.moved', { run, connection: from });
+    else ctx.log.info('run.key.unmatched', { run, reason: 'neither this run nor a connection holds the key' });
+    row = from ? await kept() : undefined;
+  }
   if (!row?.user_id || !row.agent_id) return undefined;
   const agent = await agentById(ctx.db, row.agent_id);
   if (!agent || agent.revoked_at) return undefined;
