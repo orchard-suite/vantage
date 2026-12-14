@@ -24,7 +24,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { dayOf } from '../day.ts';
 import { sendPage } from './app-page.ts';
 import { spaceName } from './library.ts';
-import { goalsOf } from './today.ts';
+import { goalsOf } from '../widgets/read.ts';
 import { MINE } from './inbox-ahead.ts';
 import { layOut, type MineInput, type MineModel } from './mine-model.ts';
 import type { MineLens } from '../prefs/mine.ts';

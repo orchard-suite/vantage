@@ -26,7 +26,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { AgentFace, KeyChip, Seal } from '../kit/marks.tsx';
 import { nameOf } from '../lib/people.ts';
 import { Scopes, SpaceAbove, SpaceBadges, SpaceHeader } from './space-head.tsx';
-import { GoalBars } from './today.tsx';
+import { GoalBars } from '../widgets/instruments.tsx';
 import { Time } from '../kit/time.tsx';
 import { itemHref } from '../../../hub/src/web/item-href.ts';
 import { movesText, OrderList } from './orders.tsx';

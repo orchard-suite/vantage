@@ -82,21 +82,18 @@ describe('Preferences: the Inbox', () => {
   });
 });
 
-describe("Preferences: Today's sections and My work", () => {
-  test("Today's sections move by their grip and turn on or off", async () => {
+describe("Preferences: Today's widgets and My work", () => {
+  test("each of Today's widgets turns on or off and picks how much it shows", async () => {
     const sent = wire();
-    const c = drawIn(<PrefsView view={view({ 'today.sections': { order: [], hidden: ['upkeep'] } })} />).container;
-    expect(texts(c, '#today .st-order li > span')).toEqual(['Your day', 'Clear these first', 'Ask Sprout', 'Your programs', 'Goals', 'Your agents', 'Tidy up', 'Shipped today']);
-    expect(c.querySelector('#today li[data-on=false] > span')?.textContent).toBe('Tidy up');
-    fireEvent.keyDown(c.querySelector('#today [aria-label="Move Your day"]')!, { key: 'ArrowDown' });
+    const c = drawIn(<PrefsView view={view({ 'today.widgets': { hidden: ['upkeep'], sizes: { goals: 's' } } })} />).container;
+    expect([...c.querySelectorAll('#today .st-order li > span:first-child')].map((x) => x.firstChild?.textContent)).toEqual(['Your day', 'Clear these first', 'Ask Sprout', 'Your agents', 'Goals', 'Tidy up', 'Shipped today', 'Your programs']);
+    expect(c.querySelector('#today li[data-on=false] > span')?.firstChild?.textContent).toBe('Tidy up');
+    expect(c.querySelector('#today [aria-label="How much Goals shows"] [aria-checked=true]')?.textContent).toBe('Small');
+    fireEvent.click([...c.querySelectorAll<HTMLButtonElement>('#today [aria-label="How much Your day shows"] button')].find((b) => b.textContent === 'Small')!);
     await settle();
-    expect(texts(c, '#today .st-order li > span').slice(0, 2)).toEqual(['Clear these first', 'Your day']);
     fireEvent.click(c.querySelector('#today [role=switch][aria-label="Tidy up"]')!);
     await settle();
-    expect(sent.map((s) => s.body)).toEqual([
-      { 'today.sections': { order: ['asks', 'day', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'], hidden: ['upkeep'] } },
-      { 'today.sections': { order: ['asks', 'day', 'ask', 'programs', 'goals', 'agents', 'upkeep', 'shipped'], hidden: [] } },
-    ]);
+    expect(sent.map((s) => s.body)).toEqual([{ 'today.widgets': { hidden: ['upkeep'], sizes: { goals: 's', day: 's' } } }, { 'today.widgets': { hidden: [], sizes: { goals: 's' } } }]);
   });
 
   test("My work's lens is picked here", async () => {

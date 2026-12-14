@@ -7,7 +7,7 @@
  * burst there folds into one group at its first time, with its count.
  * Pure: it reads no clock but the one it is given.
  */
-import { minutes, type Activity } from './activity.ts';
+import { CHAPTERED, minutes, type Activity } from './activity.ts';
 
 /** The rule's numbers, in minutes and counts. A day that breaks them changes VAN-5052. */
 export const FOLD = {
@@ -60,10 +60,14 @@ export interface DayCounts {
   readonly talks: number;
   readonly talkMinutes: number;
   readonly closed: number;
+  readonly asked: number;
+  readonly runs: number;
 }
 
 export interface DayFold {
   readonly chapters: readonly Chapter[];
+  /** The asks and the agents' runs, in time order: they sit on lanes of their own, never in a chapter. */
+  readonly beside: readonly Activity[];
   readonly counts: DayCounts;
   /** The conversation that ended last before now: the transcript a person most likely came for. */
   readonly justEnded?: string;
@@ -113,8 +117,9 @@ function gapChapter(items: readonly Activity[]): GapChapter {
 /** A day of activity, in any order, as its chapters in time order. */
 export function foldDay(activity: readonly Activity[], now: number): DayFold {
   const sorted = [...activity].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
-  const talks = sorted.filter(isTalk);
-  const rest = sorted.filter((a) => !isTalk(a));
+  const told = sorted.filter((a) => CHAPTERED.includes(a.kind));
+  const talks = told.filter(isTalk);
+  const rest = told.filter((a) => !isTalk(a));
   const chained = chains(talks).map((c) => ({ ...c, during: [] as Activity[] }));
   // Each thing outside talk lands in the chain it came during, or in the stretch before the next chain.
   const gaps: Activity[][] = chained.map(() => []);
@@ -139,7 +144,8 @@ export function foldDay(activity: readonly Activity[], now: number): DayFold {
   const count = (k: Activity['kind']): number => activity.filter((a) => a.kind === k).length;
   return {
     chapters,
-    counts: { in: count('mail-in'), out: count('mail-out'), talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed') },
+    beside: sorted.filter((a) => !CHAPTERED.includes(a.kind)),
+    counts: { in: count('mail-in'), out: count('mail-out'), talks: talks.length, talkMinutes: Math.round(talks.reduce((s, t) => s + Math.max(0, minutes(t.at, endOf(t))), 0)), closed: count('closed'), asked: count('asked'), runs: count('run') },
     ...(ended ? { justEnded: ended.id } : {}),
   };
 }

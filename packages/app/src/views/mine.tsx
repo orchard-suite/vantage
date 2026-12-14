@@ -18,7 +18,7 @@ import { dock } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
-import { GoalBars } from './today.tsx';
+import { GoalBars } from '../widgets/instruments.tsx';
 import { movesText, OrderList } from './orders.tsx';
 
 const ABOUT: Readonly<Record<ViewOf<'mine'>['lens'], string>> = {

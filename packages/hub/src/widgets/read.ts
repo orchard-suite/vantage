@@ -1,0 +1,194 @@
+/**
+ * Each widget kind's read (VAN-5058 point 2): what its size draws, read as
+ * the person. A page hands every read one `WidgetEnv`, so what two widgets
+ * share (the person's Inbox, their programs, their runs) is read once.
+ * A read is only made for a widget the page shows.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Desk } from '../desk/queue.ts';
+import type { Mine } from '../tracking/mine.ts';
+import { unansweredMentions } from '../desk/read.ts';
+import { stageOf } from '../desk/stage.ts';
+import { upkeepBatches } from '../desk/upkeep.ts';
+import { recentRuns, type DeskRun } from '../desk/acts.ts';
+import { shippedLately, type Shipped } from '../desk/panel.ts';
+import { floorRuns } from '../floor/read.ts';
+import { runStand, STAND_WORD } from '../jobs/run-state.ts';
+import { runHref } from '../floor/words.ts';
+import { stageView } from '../web/desk-stage.ts';
+import { listScopes } from '../scopes/repo.ts';
+import { scopeSetting } from '../scopes/setting.ts';
+import { knownAs } from '../auth/people.ts';
+import { programFacts } from '../program/facts.ts';
+import { healthOf } from '../program/rollup.ts';
+import { find } from '../tracking/read.ts';
+import { personGoals } from '../tracking/my-goals.ts';
+import { clockIn, dayStart, timeZone } from '../day.ts';
+import { daysLeftIn, questionsOf, rankAsks, todayGoal, type AskLane, type TodayAgents, type TodayAsk, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
+import type { TodayPick } from '../prefs/today.ts';
+import type { WidgetKind, WidgetSize } from './kinds.ts';
+
+/** How many asks after the next one each size of the asks widget lists. */
+export const QUEUE: Readonly<Record<WidgetSize, number>> = { s: 5, m: 5, l: 12 };
+/** The most programs and runs a widget lists. */
+const PROGRAMS = 4;
+const RUNS = 6;
+
+/** What every read on one page shares: the person, their Inbox, the day, and a memo so a part two widgets need is read once. */
+export interface WidgetEnv {
+  readonly ctx: AppContext;
+  readonly p: Principal;
+  readonly desk: Desk;
+  readonly mine: Mine;
+  /** The hub's day, `YYYY-MM-DD`. */
+  readonly day: string;
+  readonly once: <T>(key: string, read: () => Promise<T>) => Promise<T>;
+}
+
+/** A memo for one page's reads. */
+export function memo(): WidgetEnv['once'] {
+  const kept = new Map<string, Promise<unknown>>();
+  return <T>(key: string, read: () => Promise<T>): Promise<T> => {
+    if (!kept.has(key)) kept.set(key, read());
+    return kept.get(key) as Promise<T>;
+  };
+}
+
+/** The asks that free the most, each with its card, read beside one another. */
+async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
+  const { ctx, p, desk, mine } = env;
+  const top = rankAsks(desk.rows).slice(0, n);
+  const mentions = top.some((r) => r.form === 'mention') ? await unansweredMentions(ctx, p) : [];
+  return Promise.all(
+    top.map(async (row): Promise<TodayAsk> => {
+      try {
+        return { row, stage: stageView(await stageOf(ctx, p, row, mine, mentions)) };
+      } catch (err) {
+        // A card that moved since the queue was read still shows its row, which opens in the Inbox.
+        ctx.log.debug('today.stage.skipped', { row: row.id, error: err as Error });
+        return { row };
+      }
+    }),
+  );
+}
+
+/** The programs the reader stewards, worst first, each with its health and its work by class. */
+async function programsOf(ctx: AppContext, p: Principal): Promise<TodayProgram[]> {
+  const scopes = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
+  const mine: { id: string; name: string }[] = [];
+  for (const s of scopes) {
+    if (s.kind !== 'program' || !s.steward) continue;
+    const addresses = [s.steward, ...(s.stewardAddresses ?? [])];
+    for (const a of addresses)
+      if (await knownAs(ctx.dbRead, p.orgId, p.userId, a)) {
+        mine.push({ id: s.id, name: s.name });
+        break;
+      }
+  }
+  const rows = await Promise.all(
+    mine.slice(0, PROGRAMS).map(async (s): Promise<TodayProgram & { weight: number }> => {
+      const [health, counts] = await Promise.all([programFacts(ctx, p, s.id).then(healthOf), find(ctx, p, { scope: s.id, countBy: 'class', limit: 1 }).then((r) => r.counts ?? {})]);
+      const n = (k: string): number => counts[k] ?? 0;
+      return { scope: s.id, name: s.name, href: `/program/${encodeURIComponent(s.id)}`, grade: health.grade, why: health.grade === 'on track' ? '' : (health.why[0] ?? ''), split: { 'not-started': n('not-started'), 'in-progress': n('in-progress'), done: n('done'), parked: n('parked') }, weight: health.weight };
+    }),
+  );
+  return rows.sort((a, b) => b.weight - a.weight).map(({ weight: _w, ...r }) => r);
+}
+
+/** The reader's goals for the year, each against its own period's pace (VAN-3159), the least done first. */
+export async function goalsOf(ctx: AppContext, p: Principal, day: string): Promise<TodayGoals> {
+  const year = Number(day.slice(0, 4));
+  const g = await personGoals(ctx, p, p.userId, year, false);
+  const rows = [...g.department, ...g.personal].map(todayGoal).sort((a, b) => a.progress - b.progress);
+  return { year, daysLeft: daysLeftIn(day), rows };
+}
+
+/** A job's run as a line: how it stands, what it made, or why it waits; every one opens its run's page. */
+export function jobRun(j: DeskRun): TodayRun {
+  const s = runStand(j.state);
+  const state: TodayRun['state'] = s === 'waiting' || s === 'held' ? 'waiting' : s === 'working' ? 'working' : s === 'failed' || s === 'refused' ? 'failed' : 'finished';
+  const word = STAND_WORD[s].word.toLowerCase();
+  const text = state === 'waiting' ? (j.why ? `waits: ${j.why}` : 'waits its turn') : state === 'failed' ? (j.why ? `${word}: ${j.why}` : word) : j.made.length ? `made ${j.made.length === 1 ? '1 thing' : `${j.made.length} things`}` : word;
+  return { id: j.run, kind: 'job', who: j.template, state, at: j.at.toISOString(), text, href: runHref(j.run) };
+}
+
+/** The order the reader's runs list in: what needs them first, then what works now. */
+const FIRST: Readonly<Record<TodayRun['state'], number>> = { failed: 0, stopped: 1, waiting: 2, working: 3, finished: 4 };
+
+/** The reader's agents and jobs since yesterday began, what needs them first, then newest; a run that failed reads failed. */
+async function agentsOf(ctx: AppContext, p: Principal): Promise<TodayAgents> {
+  const since = dayStart(Date.now() - 86_400_000);
+  const [runs, jobs] = await Promise.all([floorRuns(ctx, p, { person: p.userId, since }), recentRuns(ctx, p, 2, RUNS * 2)]);
+  const agent: TodayRun[] = runs.map((r) => {
+    // A session whose turn ended waits for its person, as the day's ribbon draws it.
+    const state: TodayRun['state'] = r.state === 'working' && r.waits ? 'waiting' : r.state;
+    const on = r.item?.key ?? 'its work';
+    return {
+      id: r.id,
+      kind: 'agent',
+      who: r.agent.name,
+      state,
+      at: r.state === 'working' ? (r.waits ?? r.heard) : (r.ended ?? r.heard),
+      text: state === 'waiting' ? `waits for you on ${on}` : state === 'working' ? `working on ${on}${r.summary ? `. ${r.summary}` : ''}` : state === 'stopped' ? `stopped on ${on} before it finished` : (r.summary ?? `finished ${r.items === 1 ? '1 item' : `${r.items} items`}`),
+      href: runHref(r.id),
+    };
+  });
+  const job: TodayRun[] = jobs.filter((j) => j.at.getTime() >= since.getTime()).map(jobRun);
+  const all = [...agent, ...job].sort((a, b) => FIRST[a.state] - FIRST[b.state] || b.at.localeCompare(a.at));
+  const count = (s: TodayRun['state']): number => all.filter((r) => r.state === s).length;
+  return { runs: all.slice(0, RUNS), total: all.length, working: count('working'), waiting: count('waiting'), stopped: count('stopped'), failed: count('failed') };
+}
+
+/** What shipped since the hub's day began. */
+export const shippedToday = (env: WidgetEnv): Promise<Shipped[]> => env.once('shipped', () => shippedLately(env.ctx, env.p).then((l) => l.filter((s) => s.at.getTime() >= dayStart().getTime())));
+export const goalsToday = (env: WidgetEnv): Promise<TodayGoals> => env.once('goals', () => goalsOf(env.ctx, env.p, env.day));
+export const programsToday = (env: WidgetEnv): Promise<TodayProgram[]> => env.once('programs', () => programsOf(env.ctx, env.p));
+/**
+ * The reader's agents. A stopped one shows while it still holds its work,
+ * from the rows Tidy up gives back, so the list, its count, the top line,
+ * and Tidy up are one set; one that stopped and let go of its work is done
+ * with.
+ */
+export const agentsToday = (env: WidgetEnv): Promise<TodayAgents> =>
+  env.once('agents', async () => {
+    const a = await agentsOf(env.ctx, env.p);
+    const held: TodayRun[] = env.desk.rows
+      .filter((r) => r.form === 'stopped')
+      .map((r) => ({ id: r.id, kind: 'agent', who: r.who.kind === 'agent' ? r.who.name : 'An agent', state: 'stopped', at: r.at, text: `stopped on ${r.key} before it finished`, href: r.href }));
+    return { ...a, runs: [...held, ...a.runs.filter((r) => r.state !== 'stopped')].slice(0, RUNS), total: a.total - a.stopped + held.length, stopped: held.length };
+  });
+
+/** Each kind's read: what its size draws. */
+export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetSize) => Promise<WidgetData[K]> } = {
+  day: async () => null,
+  asks: async (env, size) => {
+    const c = env.desk.counts;
+    const lanes: Record<AskLane, number> = { approve: c.approve, answer: c.answer, decide: c.decide, do: c.do };
+    return { rows: await asksOf(env, 1 + QUEUE[size]), total: c.all, lanes };
+  },
+  sprout: async (env) => {
+    const [programs, agents, goals] = await Promise.all([programsToday(env), agentsToday(env), goalsToday(env)]);
+    return { questions: questionsOf({ counts: { asks: env.desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(env.desk.rows) }) };
+  },
+  agents: (env) => agentsToday(env),
+  goals: (env) => goalsToday(env),
+  upkeep: async (env) => ({ batches: upkeepBatches(env.desk.rows) }),
+  shipped: async (env) => {
+    const rows = await shippedToday(env);
+    const hours = Array.from({ length: 24 }, () => 0);
+    for (const s of rows) {
+      const h = Number(clockIn(timeZone(), s.at).clock.slice(0, 2));
+      hours[h] = (hours[h] ?? 0) + 1;
+    }
+    return { rows: rows.map((s) => ({ key: s.key, title: s.title, href: s.href })), hours };
+  },
+  programs: async (env) => ({ rows: await programsToday(env) }),
+};
+
+/** One widget with its data, read for the place and size it was picked at. */
+export async function readSlot(env: WidgetEnv, pick: TodayPick): Promise<WidgetSlot> {
+  // Each kind's read answers its own kind's data, which TypeScript cannot follow through the union of kinds.
+  const data = await (READS[pick.kind] as (env: WidgetEnv, size: WidgetSize) => Promise<WidgetData[WidgetKind]>)(env, pick.size);
+  return { ...pick, data } as WidgetSlot;
+}

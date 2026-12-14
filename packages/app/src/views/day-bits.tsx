@@ -22,6 +22,8 @@ export const KIND: Readonly<Record<Kind, { readonly word: string; readonly many:
   'mail-in': { word: 'Mail in', many: 'came in', icon: 'inbox' },
   'mail-out': { word: 'Sent', many: 'sent', icon: 'send' },
   closed: { word: 'Closed', many: 'closed', icon: 'check' },
+  asked: { word: 'Asked of you', many: 'asks', icon: 'inbox' },
+  run: { word: 'Agent run', many: 'runs', icon: 'bot' },
 };
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;

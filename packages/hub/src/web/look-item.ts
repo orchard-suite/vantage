@@ -95,7 +95,7 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .item-more>summary::-webkit-details-marker{display:none}
 .item-hand+.item-more{margin-left:0}
 .sg-foot .snooze>.menu{top:auto;bottom:calc(100% + 4px)}
-.iq{margin:12px 0}.iq-box{display:flex;flex-direction:column;gap:8px;padding:20px 12px 12px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel)}.iq-box .field{max-width:none;resize:vertical}
+.iq{margin:12px 0}.iq>:has(>[data-pending-question]){margin:0}.iq [data-pending-question]{border-radius:var(--r-l) var(--r-l) 0 0}.iq-box{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel)}.iq>:has(>[data-pending-question])~.iq-box,.iq>[data-pending-question]~.iq-box{border-top-left-radius:0;border-top-right-radius:0}.iq-box .field{max-width:none;resize:vertical}
 .iq-foot{display:flex;align-items:center;gap:8px;justify-content:flex-end}.iq-said{margin-right:auto;color:var(--muted);font-size:var(--fs-s)}
 .iq-head{margin:0 0 12px;display:grid;gap:4px}.iq-h{margin:0;font:600 var(--fs-xl)/1.3 var(--font);color:var(--ink);overflow-wrap:anywhere}
 .iq-why{margin:0;color:var(--ink2);max-width:80ch}.iq-why b{color:var(--ink);font-weight:600}

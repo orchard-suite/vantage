@@ -2,11 +2,11 @@
  * Your day's ribbon (VAN-5056 point 2): the day, midnight to midnight, as
  * one strip that scrolls sideways and opens on now, or on the working hours
  * of a past day; the hours outside them hatched, as on the Agents page.
- * Up to three lanes, each drawn only while a connected source fills it
- * (the day's `sees`): Talk, a bar for each meeting or call at its true length;
- * Mail, a bin a quarter hour wide for what came in above the line and what
- * was sent below it, its height its count; Work, a pill for each half
- * hour's closes. A mark says what it is on hover, and a press opens its
+ * Its lanes, each drawn only while a connected source fills it (the day's
+ * `sees`): Talk, a bar for each meeting or call at its true length; Mail, a
+ * bin a quarter hour wide for what came in above the line and what was
+ * sent below it, its height its count; Work, a pill for each half hour's
+ * closes; then Asks and Agents (`day-lanes.tsx`, VAN-5057). A mark says what it is on hover, and a press opens its
  * card under the strip, in the page's flow, so it pushes the asks down
  * instead of covering them. When now scrolls out of view, a button in the
  * strip's corner brings it back.
@@ -15,23 +15,29 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import { Icon } from '../kit/icon.tsx';
-import { DAY_MIN, WORK_FROM, WORK_TO, activityOf, hourWord, isTalk, minutesIn, ribbonOf, type Bar, type Bin } from './day-plot.ts';
+import { DAY_MIN, WORK_FROM, WORK_TO, activityOf, besideOf, hourWord, isTalk, minutesIn, ribbonOf, type Bar, type Bin } from './day-plot.ts';
+import { AskMarks, RUN_ROW, RunBars, type Tipped } from './day-lanes.tsx';
 import { ItemRow, KIND, People, TalkActs, TalkState, clockOf, lengthOf, plural, sayOne, spanOf, talkName } from './day-bits.tsx';
 
 const pct = (m: number): string => `${((m / DAY_MIN) * 100).toFixed(4)}%`;
-/** A conversation's bar at least this wide, in pixels, carries its title inside; a narrower one puts it beside. */
+/** Half a closed chip's width with its count, in pixels, and a little air before now. */
+const PILL_HALF = 26;
+/** The narrowest a conversation's block is drawn, in pixels, so its title always shows in it. */
 const TITLED = 120;
-/** The room a short conversation's title may take beside its bar, in minutes of free row after it. */
-const BESIDE = 75;
+/** The widest a short conversation's block grows for its title, in pixels; its title takes two lines in it. */
+const TITLE_MAX = 200;
+/** About how wide one letter of a title is, in pixels, and the room its icon and padding take. */
+const LETTER = 6.6;
+const TITLE_PAD = 36;
 /** How far before the working hours a past day opens, in minutes. */
 const MARGIN = 45;
 /** A card's widest, in pixels. */
 const CARD_W = 520;
 /** The now label's width and half an hour label's, in pixels: an hour label it would cover is left out. */
-const NOW_W = 84;
+const NOW_W = 128;
 const HOUR_HALF = 24;
 /** The mail lane's height, in pixels; each half holds one direction. */
-const MAIL_H = 84;
+const MAIL_H = 68;
 /** A conversation's row in the talk lane, in pixels, and its bar's top. */
 const ROW_H = 56;
 const BAR_TOP = 9;
@@ -130,7 +136,8 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
   const span = spanOf(m.zone);
   const min = minutesIn(m.day, m.zone);
   const acts = activityOf(m.fold.chapters);
-  const r = ribbonOf(acts, min);
+  const r = ribbonOf(acts, min, (a) => (Math.min(TITLE_MAX, Math.max(TITLED, (talkName(a).length * LETTER) / 2 + TITLE_PAD)) / geo.hour) * 60);
+  const beside = besideOf(m.fold.beside, min);
   const nowAt = now ? min(now) : undefined;
   const nowPx = nowAt === undefined ? undefined : (nowAt / 60) * geo.hour;
   const toNow = (s: HTMLElement, g: Geo): number => (nowPx === undefined ? ((WORK_FROM - MARGIN) / 60) * g.hour : (nowAt! / 60) * g.hour - (s.clientWidth - g.name) * 0.62);
@@ -197,6 +204,14 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
     };
   }, [picked]);
 
+  const tipped: Tipped = (text) => ({
+    'aria-label': text,
+    onPointerEnter: (e) => setTip({ el: e.currentTarget, text }),
+    onPointerLeave: () => setTip(null),
+    onFocus: (e) => setTip({ el: e.currentTarget, text }),
+    onBlur: () => setTip(null),
+  });
+
   const mark = (id: string, text: string) => ({
     'data-mark': id,
     'aria-label': text,
@@ -213,30 +228,24 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
     },
   });
 
-  const bar = (b: Bar, i: number) => {
-    const to = Math.max(b.to, b.from + 6);
-    const next = r.bars.find((o, j) => j > i && o.row === b.row);
-    // A title beside its bar stops at the next bar in its row; it may cross now, drawn over the line on the panel.
-    const room = Math.min(BESIDE, (next ? next.from : DAY_MIN) - to);
-    const titled = ((b.to - b.from) / 60) * geo.hour >= TITLED;
+  const bar = (b: Bar) => {
+    const to = Math.max(b.end, b.from + 6);
+    // The bar along the block's foot is the conversation's true length; the block itself is as wide as its title needs.
+    const fill = Math.min(1, Math.max(b.to - b.from, 1) / (to - b.from));
     const later = nowAt !== undefined && b.from > nowAt;
     const ready = b.a.transcript === 'ready';
     const id = `t:${b.a.id}`;
     const words = `${talkName(b.a)}, ${span(b.a.at, b.a.end ?? b.a.at)}${ready ? ', transcript ready' : ''}`;
     return (
       <button key={id} type="button" className={`dd-bar dk-${b.a.kind}${later ? ' later' : ''}${b.a.id === m.fold.justEnded ? ' just' : ''}`} style={{ left: pct(b.from), width: pct(to - b.from), top: BAR_TOP + b.row * ROW_H } as CSSProperties} {...mark(id, words)}>
+        <i className="dd-len" style={{ width: `calc(${(fill * 100).toFixed(2)}% - 6px)` }} />
         <span className="dd-bh">
           <Icon name={KIND[b.a.kind].icon} size={14} />
-          {titled ? <span className="dd-bt">{talkName(b.a)}</span> : null}
+          <span className="dd-bt">{talkName(b.a)}</span>
         </span>
         {ready ? (
           <span className="dd-btx" aria-hidden="true">
             <Icon name="quote" size={11} />
-          </span>
-        ) : null}
-        {!titled && room >= 40 ? (
-          <span className="dd-beside" style={{ maxWidth: `calc(var(--hour) * ${room / 60} - 22px)` }} aria-hidden="true">
-            {talkName(b.a)}
           </span>
         ) : null}
       </button>
@@ -248,13 +257,17 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
     const n = b.items.length;
     const words = n === 1 ? sayOne(b.items[0]!) : `${n} ${b.kind === 'mail-in' ? 'came in' : KIND[b.kind].many}, ${minuteClock(b.from)} to ${minuteClock(b.to)}`;
     const id = `b:${b.id}`;
-    if (b.kind === 'closed')
+    if (b.kind === 'closed') {
+      // A bin's chip sits at the mean of its closes, and wholly before now, so closed work never reads as ahead of it.
+      const at = b.items.reduce((sum, a) => sum + min(a.at), 0) / n;
+      const left = nowAt !== undefined ? Math.min(at, nowAt - (PILL_HALF / geo.hour) * 60) : at;
       return (
-        <button key={id} type="button" className="dd-pill dk-closed" style={{ left: pct(b.from + (b.to - b.from) / 2) }} {...mark(id, words)}>
+        <button key={id} type="button" className="dd-pill dk-closed" style={{ left: pct(left) }} {...mark(id, words)}>
           <Icon name="check" size={12} />
           {n > 1 ? n : null}
         </button>
       );
+    }
     const up = b.kind === 'mail-in';
     const h = Math.max(4, (n / r.busiest) * half);
     return (
@@ -317,7 +330,7 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
               <>
                 <div className="dd-name">
                   <b>Talk</b>
-                  <span>{talks}</span>
+                  <span>{plural(talks, 'talk')}</span>
                   {ready ? (
                     <span className="dd-rk" title="Transcripts ready to read">
                       <i>
@@ -348,8 +361,28 @@ export function Ribbon({ m, now, read }: { readonly m: DayModel; readonly now: s
             <div className="dd-name">
               <b>Work</b>
               <span>{count('closed')} closed</span>
+              {sees('asked') && beside.asks.length ? <span className="dd-askn">{plural(beside.asks.length, 'ask', 'asks')}</span> : null}
             </div>
-            <div className="dd-track dd-work">{r.bins.filter((b) => b.kind === 'closed').map(bin)}</div>
+            <div className="dd-track dd-work">
+              {r.bins.filter((b) => b.kind === 'closed').map(bin)}
+              {sees('asked') ? <AskMarks b={beside} tip={tipped} clock={clock} /> : null}
+            </div>
+            {sees('run') ? (
+              <>
+                <div className="dd-name">
+                  <b>Agents</b>
+                  <span>{beside.working} working</span>
+                  {beside.more ? (
+                    <a className="dd-more" href="/floor" title={`${beside.more} not drawn here`}>
+                      {beside.total} today
+                    </a>
+                  ) : null}
+                </div>
+                <div className="dd-track dd-runs" style={{ height: beside.rows * RUN_ROW + 8 }}>
+                  <RunBars b={beside} tip={tipped} span={span} />
+                </div>
+              </>
+            ) : null}
           </div>
         </div>
       </div>

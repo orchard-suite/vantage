@@ -10,8 +10,11 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { GateSaid } from '../live/gate.ts';
 
-/** The five kinds a day holds: two of mail, two of talk, and the work closed. */
-export type ActivityKind = 'mail-in' | 'mail-out' | 'meeting' | 'call' | 'closed';
+/** The kinds a day holds: two of mail, two of talk, the work closed, the asks that came to the person, and their agents' runs (VAN-5057). */
+export type ActivityKind = 'mail-in' | 'mail-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run';
+
+/** The kinds the fold tells as chapters; an ask and a run sit beside them, on lanes of their own. */
+export const CHAPTERED: readonly ActivityKind[] = ['mail-in', 'mail-out', 'meeting', 'call', 'closed'];
 
 /** Where a meeting's transcript is: ready to open, not posted yet, or never made. */
 export type TranscriptState = 'ready' | 'waiting' | 'none';
@@ -42,6 +45,10 @@ export interface Activity {
   readonly key?: string;
   /** An item an agent closed for the person. */
   readonly byAgent?: boolean;
+  /** An ask's lane: what the person is asked to do. */
+  readonly lane?: 'approve' | 'answer' | 'decide' | 'do';
+  /** A run: how it stands, and its row on the agents' lane when two ran at once is the page's to work out. */
+  readonly run?: 'working' | 'waiting' | 'stopped' | 'finished';
 }
 
 /** The instants a day runs between, in the estate's calendar, and the day it is. */

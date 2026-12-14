@@ -20,7 +20,7 @@ import { cols } from '../kit/admin.tsx';
 import { Note, Revoke, Row, Sec } from '../kit/settings.tsx';
 import { DeskReadRow, PersonaRow } from './prefs-desk-read.tsx';
 import { Mark, Pick, useSaver, type Saver } from './prefs-kit.tsx';
-import { Inbox, MineLens, Start, TodayOrder } from './prefs-home.tsx';
+import { Inbox, MineLens, Start, TodayWidgetsPref } from './prefs-home.tsx';
 import { wearTheme } from '../frame/rail.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useWrite, type Write } from '../lib/write.ts';
@@ -400,7 +400,7 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
       <WriteError text={w.error} />
       <Start m={m} s={s} />
       <Inbox m={m} s={s} />
-      <TodayOrder key={JSON.stringify(m.prefs['today.sections'])} m={m} s={s} />
+      <TodayWidgetsPref m={m} s={s} />
       <MineLens m={m} s={s} />
       <Appearance m={m} s={s} w={w} />
       <Dates m={m} s={s} />

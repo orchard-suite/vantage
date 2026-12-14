@@ -65,7 +65,7 @@ function chapterText(c: Chapter, ref: string, base: string, justEnded: string | 
   return [`## ${hm(c.at)} to ${hm(c.end)}, mail and work`, '', ...[...c.in, ...c.out, ...c.closed].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((g) => groupLine(g, ref, base)), ''];
 }
 
-const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed`;
+const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed, ${plural(f.counts.asked, 'ask')} came to you and still wait, ${plural(f.counts.runs, 'agent run')}`;
 
 async function folded(ctx: AppContext, p: Principal, day: string | undefined) {
   const read = await readDay(ctx, p, day ?? dayOf());

@@ -1,397 +1,203 @@
 /**
- * Today (VAN-5044 point 1): home as a short written brief of the reader's
- * day. A sentence whose numbers open what they count; the asks that free
- * the most, each with the acts that need nothing pressed in place; their
- * day so far, told in chapters (VAN-5052, `today-day.tsx`); a bar
- * of questions for Sprout built from the page's numbers; the programs the
- * reader stewards, each a sentence with its health and its split of work;
- * the year's goals against its pace; their agents since yesterday; upkeep
- * in batches; and what shipped today. Arrange this page orders and hides
- * the sections, and the reader keeps it (`today.sections`).
+ * Today (VAN-5057, VAN-5058): one line with the date and the counts that
+ * matter, each a link; then the widgets the person keeps, each at its
+ * size, placed by the hub. The day at its large size is the stage across
+ * the top; the next ask leads the main column with the queue and Ask
+ * Sprout under it; the instruments sit beside them, and on a phone they
+ * stack under the asks. An instrument that would run the side past the
+ * asks moves to a row under both columns, so neither column ends in a
+ * void. Customize hides a widget or picks its size, and
+ * the hub keeps it (`today.widgets`); each change saves at once, and Undo
+ * puts back the one before it.
  */
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { Act } from '../../../hub/src/web/desk-stage-model.ts';
-import { actBody } from '../../../hub/src/web/desk-stage-model.ts';
-import { deskHref, detailOf, lookOf } from '../../../hub/src/web/desk-model.ts';
-import { SECTION_WORD, type TodaySection } from '../../../hub/src/prefs/today.ts';
-import type { TodayAsk, TodayModel, TodayProgram, TodayRun } from '../../../hub/src/web/today-model.ts';
+import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
+import { deskHref } from '../../../hub/src/web/desk-model.ts';
+import { WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
+import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
-import { dock } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
-import { KeyChip } from '../kit/marks.tsx';
-import { Ago, DeskGlyph, WhyTokens } from './desk-marks.tsx';
-import { Upkeep } from './desk.tsx';
-import { ItemQuestion } from './item-question.tsx';
-import { YourDay } from './today-day.tsx';
+import { CustomizeContext, type Customize } from '../widgets/frame.tsx';
+import { Widget } from '../widgets/registry.tsx';
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-
-/** An act Today can press in place: one that needs no words, no values, and nothing only the item's page gives. */
-const inPlace = (a: Act): boolean => !a.needsNote && !a.ticks && !a.needs?.inputs.length && !a.needs?.elsewhere.length;
-
-/** The opening: the date, and one sentence whose numbers open what they count. */
-function Brief({ m }: { readonly m: TodayModel }) {
+/** The line: the date, then each count that matters as a link to what it counts. */
+function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void }) {
   const day = new Date(m.at).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const { asks, shipped, behind } = m.counts;
-  const parts = [
-    asks ? <a key="asks" href={deskHref('needs')}>{plural(asks, 'thing waits', 'things wait')} on you</a> : <span key="asks">Nothing waits on you</span>,
-    shipped ? <a key="shipped" href="#shipped">{plural(shipped, 'thing', 'things')} shipped today</a> : null,
-    behind ? <a key="behind" href="#goals">{plural(behind, 'goal is', 'goals are')} behind pace</a> : null,
-  ].filter((x) => x !== null);
+  const { asks, shipped, behind, stopped, risk } = m.counts;
   return (
-    <header className="td-brief">
-      <div className="td-top">
-        <p className="td-date">{day}</p>
-        <Arrange m={m} />
-      </div>
-      <h1 className="td-line">
-        {parts.map((p, i) => (
-          <span key={i}>
-            {i === 0 ? null : i === parts.length - 1 ? ', and ' : ', '}
-            {p}
+    <header className="td-line">
+      <h1 className="td-date">{day}</h1>
+      <p className="td-facts">
+        {asks ? (
+          <a href={shows('asks') ? '#asks' : deskHref('needs')}>
+            <b>{asks}</b>
+            {asks === 1 ? 'waits on you' : 'wait on you'}
+          </a>
+        ) : (
+          <span>Nothing waits on you</span>
+        )}
+        {shipped && shows('shipped') ? (
+          <a href="#shipped">
+            <b>{shipped}</b>shipped
+          </a>
+        ) : shipped ? (
+          <span>
+            <b>{shipped}</b>shipped
           </span>
-        ))}
-        .
-      </h1>
+        ) : null}
+        {behind ? (
+          <a className="warn" href={shows('goals') ? '#goals' : '/goals'}>
+            <b>{behind}</b>
+            {behind === 1 ? 'goal behind' : 'goals behind'}
+          </a>
+        ) : null}
+        {stopped ? (
+          <a className="warn" href={shows('agents') ? '#agents' : '/floor'}>
+            <b>{stopped}</b>
+            {stopped === 1 ? 'agent stopped' : 'agents stopped'}
+          </a>
+        ) : null}
+        {risk ? (
+          <a className="warn" href={shows('programs') ? '#programs' : '/map'}>
+            <b>{risk}</b>
+            {risk === 1 ? 'program needs a look' : 'programs need a look'}
+          </a>
+        ) : null}
+      </p>
+      <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={flip}>
+        <Icon name="sliders" size={13} />
+        {editing ? 'Done' : 'Customize'}
+      </button>
     </header>
   );
 }
 
-/** One section: its heading, a count, a line of what it holds, and a link to the page with all of it. */
-function Section({ id, title, count, hint, more, children }: { readonly id: TodaySection; readonly title: string; readonly count?: number; readonly hint?: string; readonly more?: { readonly href: string; readonly text: string } | undefined; readonly children: React.ReactNode }) {
+/** While customizing: what the page keeps, Undo for the last change, Reset for all of them, and the widgets hidden, each a press from showing again. */
+function Customizing({ hidden, show, reset, undo }: { readonly hidden: readonly WidgetKind[]; readonly show: (k: WidgetKind) => void; readonly reset: () => void; readonly undo: (() => void) | undefined }) {
   return (
-    <section className="td-sec" id={id} aria-label={title}>
-      <h2 className="td-sh">
-        <span className="td-sn">{title}</span>
-        {count !== undefined ? <span className="td-sc">{count}</span> : null}
-        {hint ? <span className="td-ss">{hint}</span> : null}
-        {more ? (
-          <a className="td-more" href={more.href}>
-            {more.text}
-            <Icon name="right" size={12} />
-          </a>
-        ) : null}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-/** One ask: its mark, what it asks, its key and why it ranks here, and the acts that need nothing, pressed in place. */
-function AskCard({ a }: { readonly a: TodayAsk }) {
-  const { refresh, say } = useActs();
-  const [busy, setBusy] = useState(false);
-  const r = a.row;
-  const look = lookOf(r);
-  const open = deskHref('needs', r.id);
-  const acts = (a.stage?.acts ?? []).filter(inPlace);
-  // A question is answered in its own form, the one its card in the Inbox shows.
-  const question = a.stage?.form === 'question' ? a.stage : undefined;
-  const press = (act: Act): void => {
-    setBusy(true);
-    send<{ readonly state?: string; readonly message?: string }>('POST', act.api, actBody(act, '', [], 0), { 'idempotency-key': crypto.randomUUID() })
-      .then((j) => {
-        if (j?.state === 'failed') throw new Error(j.message || 'It did not go through.');
-        say(`${r.key}: ${act.outcome ? act.outcome.after : `${act.label}, done.`}`);
-        return refresh();
-      })
-      .catch((e: Error) => {
-        setBusy(false);
-        say(e.message || 'That did not work.');
-      });
-  };
-  return (
-    <li className="td-ask" data-row={r.id}>
-      <DeskGlyph g={look.glyph} tone={look.tone} />
-      <div className="td-ab">
-        <a className="td-at" href={open}>
-          {r.title}
-        </a>
-        <span className="dq-sub">
-          <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
-          <span className={`dq-st t-${look.tone}`}>{look.word}</span>
-          <span className="dq-d">{detailOf(r)}</span>
-          <Ago at={r.at} />
-        </span>
-        <WhyTokens w={r.weight} />
-      </div>
-      <div className="td-acts" role="group" aria-label="Your answer">
-        {acts.map((act) =>
-          act.href ? (
-            <a key={act.label} className={`btn sm${act.primary ? ' primary' : ''}`} href={act.href} target="_blank" rel="noopener" title={act.result}>
-              {act.label}
-              <Icon name="out" size={12} />
-            </a>
-          ) : (
-            <button key={act.label} type="button" className={`btn sm${act.primary ? ' primary' : ''}`} disabled={busy} title={act.outcome?.before ?? act.result} onClick={() => press(act)}>
-              {act.label}
+    <div className="td-edit" role="region" aria-label="Customize Today">
+      <p>
+        <b>Customize Today.</b> Hide a widget, or pick how much it shows. The hub places each one.
+      </p>
+      {hidden.length ? (
+        <span className="td-hid">
+          {hidden.map((k) => (
+            <button key={k} type="button" className="btn sm" onClick={() => show(k)}>
+              <Icon name="plus" size={12} />
+              {WIDGETS[k].name}
             </button>
-          ),
-        )}
-        <a className="btn sm ghost" href={open}>
-          {acts.length || question ? 'Open' : 'Review'}
-        </a>
-      </div>
-      {question ? (
-        <div className="td-answer">
-          <ItemQuestion
-            card={question.card}
-            onDone={(text) => {
-              say(`${r.key}: ${text}`);
-              void refresh();
-            }}
-          />
-        </div>
+          ))}
+        </span>
       ) : null}
-    </li>
-  );
-}
-
-/** A program's work as one bar: not started, in progress, done, and parked. */
-function Split({ s }: { readonly s: TodayProgram['split'] }) {
-  const all = s['not-started'] + s['in-progress'] + s.done + s.parked;
-  if (!all) return <span className="td-none">No work yet</span>;
-  const parts = [
-    ['done', s.done, 'done'],
-    ['doing', s['in-progress'], 'in progress'],
-    ['todo', s['not-started'], 'not started'],
-    ['parked', s.parked, 'parked'],
-  ] as const;
-  return (
-    <span className="td-split">
-      <span className="td-bar" role="img" aria-label={parts.map(([, n, w]) => `${n} ${w}`).join(', ')}>
-        {parts.map(([k, n]) => (n ? <i key={k} className={`td-${k}`} style={{ flexGrow: n }} /> : null))}
-      </span>
-      <span className="td-key">{parts.filter(([, n]) => n).map(([, n, w]) => `${n} ${w}`).join(' · ')}</span>
-    </span>
-  );
-}
-
-const GRADE: Readonly<Record<TodayProgram['grade'], string>> = { 'on track': 'ok', watch: 'warn', 'at risk': 'bad' };
-
-/** Each program the reader stewards, as a sentence with its health and its split of work. */
-function Programs({ m }: { readonly m: TodayModel }) {
-  if (!m.programs.length) return null;
-  return (
-    <Section id="programs" title={SECTION_WORD.programs} count={m.programs.length}>
-      <ul className="td-progs">
-        {m.programs.map((p) => (
-          <li key={p.scope}>
-            <p className="td-ps">
-              <a href={p.href}>{p.name}</a> is <span className={`td-grade ${GRADE[p.grade]}`}>{p.grade}</span>
-              {p.why ? `: ${p.why}` : '.'}
-            </p>
-            <Split s={p.split} />
-          </li>
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
-/** The year's goals: each a bar with a tick where its own period's pace stands; one more than 12 points under it reads behind. */
-function Goals({ m }: { readonly m: TodayModel }) {
-  const g = m.goals;
-  if (!g.rows.length) return null;
-  return (
-    <Section id="goals" title={`Goals for ${g.year}`} count={g.rows.length} hint={`${plural(g.daysLeft, 'day', 'days')} left in ${g.year}; each tick is where that goal's own period stands`}>
-      <GoalBars g={g} />
-    </Section>
-  );
-}
-
-/** Each goal as a bar against its own period's pace, the ones behind it marked; a goal with no period has no tick. */
-export function GoalBars({ g }: { readonly g: TodayModel['goals'] }) {
-  return (
-    <ul className="td-goals">
-      {g.rows.map((r) => (
-        <li key={r.key} className={r.behind ? 'behind' : undefined}>
-          <a href={r.href}>{r.title}</a>
-          <span className="td-gbar" role="img" aria-label={`${Math.round(r.progress * 100)}% done${r.pace !== undefined ? ` against ${Math.round(r.pace * 100)}% of its period` : ', no period set'}`}>
-            <i style={{ width: `${Math.round(r.progress * 100)}%` }} />
-            {r.pace !== undefined ? <b style={{ left: `${Math.round(r.pace * 100)}%` }} /> : null}
-          </span>
-          <span className="td-gp">{`${Math.round(r.progress * 100)}%`}</span>
-          {r.behind ? <span className="td-behind">Behind</span> : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const RUN_WORD: Readonly<Record<TodayRun['state'], string>> = { working: 'Working', waiting: 'Waiting', stopped: 'Stopped', finished: 'Finished', failed: 'Failed' };
-
-/** The reader's agents and jobs since yesterday; a failed run in red. */
-function Agents({ m }: { readonly m: TodayModel }) {
-  const a = m.agents;
-  if (!a.runs.length && !a.stopped) return null;
-  return (
-    <Section id="agents" title={SECTION_WORD.agents} hint="Since yesterday" more={{ href: '/floor', text: 'All agents' }}>
-      <ul className="td-runs">
-        {a.runs.map((r) => (
-          <li key={r.id} data-state={r.state}>
-            <span className={`td-rs ${r.state}`}>{RUN_WORD[r.state]}</span>
-            <a href={r.href}>{r.who}</a>
-            <span className="td-rt">{r.text}</span>
-            <Ago at={r.at} />
-          </li>
-        ))}
-      </ul>
-      {a.stopped ? (
-        <p className="td-note">
-          <a href={deskHref('upkeep')}>{plural(a.stopped, 'agent', 'agents')} stopped before finishing</a>, in upkeep below.
-        </p>
-      ) : null}
-    </Section>
-  );
-}
-
-/** Questions for Sprout, built from the page's own numbers. */
-function AskBar({ m }: { readonly m: TodayModel }) {
-  return (
-    <section className="td-askbar" id="ask" aria-label={SECTION_WORD.ask}>
-      <Icon name="chat" size={14} />
-      {m.questions.map((q) => (
-        <button key={q} type="button" className="td-q" title="Puts the question in Sprout's open conversation, for you to send." onClick={() => dock.handOver(q)}>
-          {q}
+      <span className="td-eda">
+        {undo ? (
+          <button type="button" className="btn sm" onClick={undo}>
+            <Icon name="undo" size={12} />
+            Undo
+          </button>
+        ) : null}
+        <button type="button" className="btn sm" onClick={reset}>
+          Reset
         </button>
-      ))}
-    </section>
+      </span>
+    </div>
   );
 }
 
-/** Arrange this page: each section in order, moved up or down, shown or hidden; the reader keeps it. */
-function Arrange({ m }: { readonly m: TodayModel }) {
-  const { refresh, say } = useActs();
-  const all = [...m.sections, ...m.hidden];
-  const save = (order: readonly TodaySection[], hidden: readonly TodaySection[]): void => {
-    send('PUT', '/api/v1/me/prefs', { 'today.sections': { order, hidden } })
-      .then(() => refresh())
-      .catch((e: Error) => say(e.message || 'That did not save.'));
-  };
-  const moveBy = (s: TodaySection, by: -1 | 1): void => {
-    const at = all.indexOf(s);
-    const next = [...all];
-    const to = at + by;
-    if (to < 0 || to >= next.length) return;
-    [next[at], next[to]] = [next[to]!, next[at]!];
-    save(next, m.hidden);
-  };
-  const toggle = (s: TodaySection): void => save(all, m.hidden.includes(s) ? m.hidden.filter((x) => x !== s) : [...m.hidden, s]);
-  return (
-    <details className="td-arrange">
-      <summary>
-        <Icon name="sliders" size={13} />
-        Arrange this page
-      </summary>
-      <ol>
-        {all.map((s, i) => {
-          const shown = !m.hidden.includes(s);
-          return (
-            <li key={s} data-shown={shown}>
-              <label>
-                <input type="checkbox" checked={shown} onChange={() => toggle(s)} />
-                {SECTION_WORD[s]}
-              </label>
-              <button type="button" className="ib" aria-label={`Move ${SECTION_WORD[s]} up`} disabled={i === 0} onClick={() => moveBy(s, -1)}>
-                <Icon name="chevron" size={12} className="td-up" />
-              </button>
-              <button type="button" className="ib" aria-label={`Move ${SECTION_WORD[s]} down`} disabled={i === all.length - 1} onClick={() => moveBy(s, 1)}>
-                <Icon name="chevron" size={12} />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </details>
-  );
-}
+/** How far the side may run past the asks before its last instrument moves under both columns. */
+const SLACK = 48;
 
-/** One section by its name, or nothing when it holds nothing. */
-function Part({ s, m }: { readonly s: TodaySection; readonly m: TodayModel }) {
-  switch (s) {
-    case 'asks':
-      return m.asks.length ? (
-        <Section id="asks" title={SECTION_WORD.asks} count={m.counts.asks} hint="Work under way first" more={m.counts.asks > m.asks.length ? { href: deskHref('needs'), text: `All ${m.counts.asks} in the Inbox` } : undefined}>
-          <ul className="td-asks">
-            {m.asks.map((a) => (
-              <AskCard key={a.row.id} a={a} />
-            ))}
-          </ul>
-        </Section>
-      ) : null;
-    case 'day':
-      return <YourDay />;
-    case 'ask':
-      return <AskBar m={m} />;
-    case 'programs':
-      return <Programs m={m} />;
-    case 'goals':
-      return <Goals m={m} />;
-    case 'agents':
-      return <Agents m={m} />;
-    case 'upkeep':
-      return m.upkeep.length ? (
-        <Section id="upkeep" title={SECTION_WORD.upkeep} count={m.upkeep.reduce((n, b) => n + b.n, 0)} hint="In batches" more={{ href: deskHref('upkeep'), text: 'Upkeep' }}>
-          <Upkeep batches={m.upkeep} here={{ tab: 'upkeep' }} head={false} />
-        </Section>
-      ) : null;
-    case 'shipped':
-      return m.shipped.length ? (
-        <Section id="shipped" title={SECTION_WORD.shipped} count={m.shipped.length}>
-          <ul className="td-shipped">
-            {m.shipped.map((x) => (
-              <li key={x.key}>
-                <Icon name="check" size={13} />
-                <KeyChip k={x.key} href={x.href} />
-                <a href={x.href}>{x.title}</a>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null;
-  }
-}
-
-/** The sections that sit in two columns on a wide screen, and the column each takes; the rest run the full width. */
-const SIDE: Partial<Record<TodaySection, 'left' | 'right'>> = { programs: 'left', goals: 'left', agents: 'right', upkeep: 'right' };
-
-/** The sections in the reader's order, each run of column sections joined into one pair of columns. */
-function blocks(sections: readonly TodaySection[]): (TodaySection | { readonly left: TodaySection[]; readonly right: TodaySection[] })[] {
-  const out: (TodaySection | { left: TodaySection[]; right: TodaySection[] })[] = [];
-  for (const s of sections) {
-    const side = SIDE[s];
-    const last = out[out.length - 1];
-    if (!side) out.push(s);
-    else if (last && typeof last !== 'string') last[side].push(s);
-    else out.push({ left: side === 'left' ? [s] : [], right: side === 'right' ? [s] : [] });
-  }
-  return out;
+/**
+ * Which of the side's instruments stay beside the asks. With all of them
+ * drawn there, each is measured, and in rank order each one stays while
+ * the side still ends near the asks; one that would run it past moves to
+ * the row under both columns, and a smaller one after it may still stay.
+ * It measures again when the page's data, the main column's size, or the
+ * faces change, and keeps all of them where the side sits under the main
+ * column. While the page is customized it holds still, so what the person
+ * arranges is the page they will see.
+ */
+function useSideFit(count: number, again: unknown, held: boolean) {
+  const main = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
+  const [kept, setKept] = useState<readonly boolean[] | undefined>();
+  const [shape, setShape] = useState('');
+  useLayoutEffect(() => {
+    if (!held) setKept(undefined);
+  }, [count, again, shape, held]);
+  useLayoutEffect(() => {
+    const m = main.current;
+    if (!m) return;
+    const read = (): void => setShape(`${m.offsetWidth}x${m.offsetHeight}`);
+    const seen = new ResizeObserver(read);
+    seen.observe(m);
+    void document.fonts?.ready.then(() => setShape((s) => `${s}+`));
+    return () => seen.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const m = main.current;
+    const s = side.current;
+    if (kept || held || !m || !s) return;
+    const all = Array.from({ length: count }, () => true);
+    if (s.offsetTop > m.offsetTop) return setKept(all);
+    const css = getComputedStyle(s);
+    const gap = parseFloat(css.rowGap) || 0;
+    // Past 1500 pixels the side takes two columns, so it holds about twice the asks' height.
+    const room = (m.offsetHeight + SLACK) * (parseInt(css.columnCount, 10) || 1);
+    let used = 0;
+    setKept(
+      [...s.children].map((w, i) => {
+        const h = (w as HTMLElement).offsetHeight + (i ? gap : 0);
+        if (i && used + h > room) return false;
+        used += h;
+        return true;
+      }),
+    );
+  });
+  return { main, side, keeps: (i: number): boolean => !kept || kept[i] !== false };
 }
 
 export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
+  const { refresh, say } = useActs();
+  const [editing, setEditing] = useState(false);
+  const [before, setBefore] = useState<TodayWidgets | undefined>();
+  const at = (place: WidgetSlot['place']) => view.widgets.filter((w) => w.place === place);
+  const shows = (k: WidgetKind) => view.widgets.some((w) => w.kind === k);
+  const kept = (): TodayWidgets => ({ hidden: [...view.hidden], sizes: Object.fromEntries(view.widgets.map((w) => [w.kind, w.size])) });
+  const save = (next: TodayWidgets, undoing = false): void => {
+    setBefore(undoing ? undefined : kept());
+    send('PUT', '/api/v1/me/prefs', { 'today.widgets': next })
+      .then(() => refresh())
+      .catch((e: Error) => say(e.message || 'That did not save.'));
+  };
+  const customize: Customize = {
+    size: (kind: WidgetKind, size: WidgetSize) => save({ ...kept(), sizes: { ...kept().sizes, [kind]: size } }),
+    hide: (kind: WidgetKind) => save({ ...kept(), hidden: [...view.hidden, kind] }),
+  };
+  const draw = (w: WidgetSlot) => <Widget key={w.kind} slot={w} />;
+  const side = at('side');
+  const fit = useSideFit(side.length, view, editing);
+  const foot = side.filter((_, i) => !fit.keeps(i));
   return (
-    <div className="td-page">
-      <Brief m={view} />
-      {blocks(view.sections).map((b) =>
-        typeof b === 'string' ? (
-          <Part key={b} s={b} m={view} />
-        ) : (
-          <div key={[...b.left, ...b.right].join()} className="td-pair">
-            {[b.left, b.right].map((col, i) =>
-              col.length ? (
-                <div key={i} className="td-col">
-                  {col.map((s) => (
-                    <Part key={s} s={s} m={view} />
-                  ))}
-                </div>
-              ) : null,
-            )}
+    <CustomizeContext.Provider value={editing ? customize : undefined}>
+      <div className={`td-page${editing ? ' editing' : ''}`}>
+        <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} />
+        {editing ? <Customizing hidden={view.hidden} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} reset={() => save({ hidden: [], sizes: {} })} undo={before ? () => save(before, true) : undefined} /> : null}
+        {at('top').map(draw)}
+        <div className={`td-cols${side.length ? '' : ' alone'}`}>
+          <div className="td-main" ref={fit.main}>
+            {at('main').map(draw)}
           </div>
-        ),
-      )}
-    </div>
+          {side.length ? (
+            <div className="td-side" ref={fit.side}>
+              {side.filter((_, i) => fit.keeps(i)).map(draw)}
+            </div>
+          ) : null}
+        </div>
+        {foot.length ? <div className="td-foot">{foot.map(draw)}</div> : null}
+      </div>
+    </CustomizeContext.Provider>
   );
 }

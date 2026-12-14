@@ -59,6 +59,7 @@ const PARTS = `
 .btn.lg{height:40px;padding:0 18px;font-size:var(--fs-l)}
 .btn.wide{width:100%}
 .btn:disabled,.btn[aria-disabled=true]{opacity:.4;pointer-events:none}
+.btn.primary:disabled,.btn.primary[aria-disabled=true]{opacity:1;background:var(--hover);border-color:var(--line);color:var(--muted);box-shadow:none}
 .btn svg{flex:none}
 .split{display:inline-flex}
 .split>.btn:first-child{border-radius:var(--r-pill) 0 0 var(--r-pill)}

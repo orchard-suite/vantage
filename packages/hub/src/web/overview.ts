@@ -8,7 +8,7 @@
  */
 import type { Grade } from '../program/rollup.ts';
 import type { GoalsView } from '../tracking/goals-view.ts';
-import { daysLeftIn, todayGoal, type TodayModel } from './today-model.ts';
+import { daysLeftIn, todayGoal, type TodayGoals } from './today-model.ts';
 import { plural } from './library-model.ts';
 
 export { HEALTH_WORD, HEALTH_WORDS, STORY_MAX, statusOf, type SetStatus } from '../space-status.ts';
@@ -64,7 +64,7 @@ export function draftStory(f: StoryFacts): StoryPart[] {
 }
 
 /** The space's goals for the year, each against its own period's pace (VAN-3159), the least done first; a dropped goal is left out. */
-export function paceGoals(v: GoalsView, day: string): TodayModel['goals'] {
+export function paceGoals(v: GoalsView, day: string): TodayGoals {
   const rows = (v.person ? [...v.person.department, ...v.person.personal] : v.goals.map((g) => ({ ...g, workspace: v.workspace })))
     .filter((g) => g.state !== 'dropped')
     .map(todayGoal)

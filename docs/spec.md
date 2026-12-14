@@ -1096,40 +1096,67 @@ export interface IndexTarget {
   pace, each opening where it lives. An old Desk address (`/?tab=<lane>`,
   `/?tab=check`, `/?tab=mentioned`, `/?open=`) opens the Inbox tab that
   holds it now.
-- Home is Today (`/`, VAN-5044): a short written brief of the person's
-  day. The date, then one sentence whose numbers are links (what waits on
-  them opens the Inbox; what shipped today and the goals behind pace open
-  their sections). Then, in sections: their day so far first (VAN-5052,
-  VAN-5056), as a ribbon short enough to sit above the asks: the day
-  midnight to midnight, scrolling sideways and opening on now, the hours
-  outside work hatched, with a Talk lane of a bar for each meeting or
-  Teams call at its true length, a Mail lane of what came in and what was
-  sent each quarter hour, and a Work lane of the items closed each half
-  hour, each kind in its own color, and a lane only while a connected
-  source fills it (a hub with no Microsoft 365 tools draws Work alone);
-  a lane of a source read through the person's tools shows only once a
-  read found that source reaches them, which the hub keeps for each
-  person, so the first draw of any day never shows a lane and then takes
-  it away;
-  a mark names itself on hover and
-  opens a card under the strip (a meeting's people, its transcript to
-  read or download as a file, and Teams); the meeting that just ended
-  sits above the strip with its transcript; and the full day opens in a
-  view that fills the window, the day as one line of nodes over its
-  chapters as cards, whose counts open their rows in place. It is read
-  live as the person through their tools at the gate and kept nowhere
-  (VAN-3157), and read again each minute so a transcript shows soon after
-  Teams posts it. Then the asks that free the most (five,
-  with the rest in the Inbox), each with the acts that need nothing
-  pressed in place and a question answered in its own form; a bar of
-  questions for Sprout built from the page's numbers; each program the
-  person stewards, as a sentence with its health and a bar of its work by
-  class; the year's goals, each a bar with a tick at its own period's
-  pace (VAN-3159), one more than 12 points under it reading behind, and
-  a goal with no period drawn with no tick; their agents and jobs
-  since yesterday, a failed run in red; upkeep in batches; and what
-  shipped today. Arrange this page orders and hides the sections, kept for
-  each person (`today.sections`). The start page (`start.page`) is Today
+- Home is Today (`/`, VAN-5044, VAN-5057): one line, then the widgets
+  the person keeps (VAN-5058). The line is the date in the display face
+  and the counts that matter, each a link: what waits on them opens the
+  asks; what shipped today, the goals behind pace, the agents that stopped,
+  and the programs that need a look open their widgets, or their pages
+  while a widget is hidden.
+  The hub places each widget by its kind and size; the page has three
+  places. Across the top, the day at its large size (VAN-5052, VAN-5056):
+  a ribbon midnight to midnight, scrolling sideways and opening on now,
+  the hours outside work hatched, with a Talk lane of a block for each
+  meeting or Teams call, as wide as its length or as its title needs,
+  with a bar along its foot at its true length, a Mail lane of what came in
+  and what was sent each quarter hour, a Work lane of the items closed
+  each half hour with each ask that came and still waits on it, a
+  diamond in its lane's color, and an Agents lane of each run that
+  worked for the person, a bar from its start to its end, hatched while
+  it waits, three rows at most with a run that works, waits, or stopped
+  placed before one that finished, and the rest counted with a link to
+  Agents; each kind in its own color, and a lane only while a source
+  fills it (a hub with no Microsoft 365 tools draws Work and Agents
+  alone); a lane of a source read through the person's tools
+  shows only once a read found that source reaches them, which the hub
+  keeps for each person, so the first draw of any day never shows a lane
+  and then takes it away; a mark names itself on hover and opens a card
+  under the strip (a meeting's people, its transcript to read or
+  download as a file, and Teams); the meeting that just ended sits above
+  the strip with its transcript; and the full day opens in a view that
+  fills the window, the day as one line of nodes over its chapters as
+  cards, whose counts open their rows in place. It is read live as the
+  person through their tools at the gate and kept nowhere (VAN-3157),
+  and read again each minute so a transcript shows soon after Teams
+  posts it. On a phone, and at its small size, the day is an instrument:
+  how many conversations, the working hours as one strip, and the
+  meeting just ended. In the main column, the asks: the Inbox's own rows,
+  the one that frees the most as one raised card answered in place (the
+  acts that need nothing pressed where they stand, a question in its own
+  form), then the queue under it with a filter for each lane, each row
+  with its acts and a question's form opened under it (five at the medium
+  size, twelve at the large, the rest in the Inbox); then a bar of questions for Sprout built from the page's
+  numbers. Beside them, the instruments, each a big number, one sentence,
+  and a small picture, and at the medium size, Today's own, the first
+  four of the list behind the number with the rest a press away; at the
+  small size the list opens in place, and opens at first while it counts
+  something that needs the person:
+  the agents' runs since yesterday, a failed or stopped one first and in
+  red, and one whose session waits for its person as waiting, as the
+  day draws it; the year's
+  goals, each a bar with a tick at its own period's pace (VAN-3159), one
+  more than 12 points under it reading behind, and a goal with no period
+  drawn with no tick; upkeep in batches; what shipped today by hour; and
+  each program the person stewards, as a sentence with its health and a
+  bar of its work by class. The side keeps each instrument, in rank
+  order, while it still ends near the asks; one that would run it past
+  moves to a row under both columns, so neither column ends in a void,
+  and Customize holds that placement still while the person arranges. Past 1500 pixels the asks keep a
+  readable width and the instruments take two columns; under 900 they
+  flow under the asks in full rows; on a phone the asks come first, then
+  the day, then the instruments. Customize hides a widget or
+  picks its size among those its kind offers, kept for each person
+  (`today.widgets`: what is hidden and each size); each change saves at
+  once, Undo puts back the one before it, and Reset takes the hub's own. The start page (`start.page`) is Today
   by default; a person may pick the Inbox, My work, or a program's space,
   which opens when they come from outside the hub. A person with nothing yet meets the
   Welcome.
@@ -1339,8 +1366,8 @@ export interface IndexTarget {
     program's space); the Inbox (shown in the rail or not, always or only
     while something waits, how it opens, and whether its badge counts the
     real asks alone or the upkeep too, each choice with the number it
-    would show); Today's sections, in an order the person drags (or moves
-    with the arrow keys on a grip), each one switched on or off; and the
+    would show); Today's widgets, each one switched on or off with the
+    sizes its kind offers; and the
     lens My work opens in. Each pick saves at once to the account. Then
     the look (on the account), and
     in the preference store density, Agents, and

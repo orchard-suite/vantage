@@ -8,6 +8,7 @@ import { PAGE_HEADER } from './app-paths.ts';
 import type { PageModel } from './app-page.ts';
 import { lookOf, type DeskModel } from './desk-model.ts';
 import { actBody, noteLabel, type Act, type StageView } from './desk-stage-model.ts';
+import { todayAsks } from './today-model.ts';
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
@@ -99,7 +100,7 @@ describe('the Desk', () => {
     const home = (await (await s.t.app.request('/', { headers: { ...s.browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
     if (home.view.kind !== 'today') throw new Error(`the home page drew ${home.view.kind}`);
     expect(home.view.counts.asks).toBe(3);
-    expect(home.view.asks.map((a) => a.row.id).sort()).toEqual(ids(inbox).sort());
+    expect(todayAsks(home.view).map((a) => a.row.id).sort()).toEqual(ids(inbox).sort());
     const old = await s.t.app.request('/?tab=answer&open=item%3AADA-1', { headers: s.browser });
     expect([old.status, old.headers.get('location')]).toEqual([301, '/inbox?tab=answer&open=item%3AADA-1']);
     expect(await s.desk('/inbox?tab=check')).toMatchObject({ tab: 'upkeep' });
