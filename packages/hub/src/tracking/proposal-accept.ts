@@ -104,7 +104,7 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
 }
 
 /** The events a new item from a proposal makes: the next key of its kind, its scope's defaults, and its parent. */
-async function created(tx: Db, p: Principal, r: Resolved, members: Members, proposal: string, parent: string | undefined, at: { scope: string | null; steward: ItemState['owner'] }): Promise<{ events: Pending[]; key: string }> {
+async function created(tx: Db, p: Principal, r: Resolved, members: Members, proposal: string, parent: string | undefined, at: { scope: string | null; owner: ItemState['owner'] }): Promise<{ events: Pending[]; key: string }> {
   const c = r.change;
   if (c.do !== 'create') return { events: [], key: '' };
   const kind = r.kind!;
@@ -120,7 +120,7 @@ async function created(tx: Db, p: Principal, r: Resolved, members: Members, prop
   return {
     key,
     events: [
-      { id, proposal, named, data: { type: 'created', key, number: n, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title: c.title.trim(), state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: at.steward, scope: at.scope } },
+      { id, proposal, named, data: { type: 'created', key, number: n, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title: c.title.trim(), state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: at.owner, scope: at.scope } },
       ...(parent ? [{ id, proposal, named, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
     ],
   };
@@ -154,8 +154,8 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     if (!parent.parts.includes(r.kind!.id)) throw badRequest(`change ${r.change.id}: a ${r.kind!.address} item cannot be part of ${r.change.parent}`);
     parents.set(r.change.id, parent.id);
   }
-  const defaults = new Map<string, { scope: string | null; steward: ItemState['owner'] }>();
-  for (const r of resolved) if (r.kind) defaults.set(r.change.id, await defaultsFor(ctx.db, p.orgId, r.kind.workspace_id, null));
+  const defaults = new Map<string, { scope: string | null; owner: ItemState['owner'] }>();
+  for (const r of resolved) if (r.kind) defaults.set(r.change.id, await defaultsFor(ctx.db, p.orgId, r.kind.workspace_id, null, p.userId));
   const ground = await groundOf(ctx, f.item);
   // A change of setup lands as the accepting lead's own save, once the gate lets them accept; a refused one moves nothing (VAN-3179).
   const landed: string[] = [];

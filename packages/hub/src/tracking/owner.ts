@@ -4,7 +4,8 @@
  * `team:<slug>`; a person answers to every address they are known by
  * (`auth/people.ts`). A delegation hands the item to the owner's agents or
  * to one named agent. A scope is one of the tree's (VAN-3017); a new item
- * serves its workspace's, and with no owner takes that scope's steward.
+ * serves its workspace's, and with no owner takes that scope's steward,
+ * then the person who asked for it, then its space's owner (VAN-0014).
  */
 import { ownSpace } from '../areas/area.ts';
 import { personLabels } from '../auth/people.ts';
@@ -94,15 +95,42 @@ export async function stewardsOf(db: Db, orgId: string, scopes: readonly string[
   return new Map(scopes.map((s) => [s, resolve(s)]));
 }
 
-/** Where a new item sits and who answers for it when the caller names neither: its workspace's scope, and that scope's steward; in a person's own space with no scope, its person, who is also `person`. */
-export async function defaultsFor(db: Db, orgId: string, workspaceId: string, scope: string | null): Promise<{ scope: string | null; steward: Owner | null; person: Owner | null }> {
+/** Where a new item sits and who answers for it when the caller names neither. */
+export interface Defaults {
+  readonly scope: string | null;
+  /** The steward of the scope it serves; in a person's own space with no scope, its person. */
+  readonly steward: Owner | null;
+  /** The person of a person's own space. */
+  readonly person: Owner | null;
+  /** Who answers for the item when nobody is named (VAN-0014 point 4): the steward, then the person who asked for it, then its space's owner. */
+  readonly owner: Owner | null;
+  /** Which rule named that owner; null when none did. */
+  readonly rule: OwnerRule | null;
+}
+
+/** The rules that name an owner, in the order the hub tries them. */
+export type OwnerRule = 'steward' | 'asker' | 'space';
+
+/** Each rule in the words a person reads. */
+export const RULE_WORDS: Readonly<Record<OwnerRule, string>> = { steward: "its scope's steward", asker: 'the person who asked for it', space: "its space's owner" };
+
+/**
+ * A new item's scope and owner when the caller names neither: its
+ * workspace's scope, and that scope's steward. With no steward the hub
+ * works the owner out before it asks anyone (VAN-0014 point 4): the person
+ * who asked for the item, then its space's owner. `asker` is that person,
+ * when one asked.
+ */
+export async function defaultsFor(db: Db, orgId: string, workspaceId: string, scope: string | null, asker?: string | null): Promise<Defaults> {
   const ws = await maybe<{ scope: string | null; kind: string; owner_user_id: string | null }>(db, 'select scope, kind, owner_user_id from workspaces where id = $1', [workspaceId]);
   // A person's own space answers to its person: a new item there with no owner is theirs (VANW-913).
   const person: Owner | null = ws && ownSpace(ws) && ws.owner_user_id ? { kind: 'user', id: ws.owner_user_id } : null;
   const at = scope ?? ws?.scope ?? null;
-  if (!at) return { scope: null, steward: person, person };
-  // A scope answers for itself: one whose steward names nobody leaves the item ownerless, which its finding says (VAN-3100).
-  return { scope: at, steward: await stewardOf(db, orgId, at), person };
+  const steward = at ? await stewardOf(db, orgId, at) : person;
+  if (steward) return { scope: at, steward, person, owner: steward, rule: 'steward' };
+  if (asker) return { scope: at, steward, person, owner: { kind: 'user', id: asker }, rule: 'asker' };
+  if (ws?.owner_user_id) return { scope: at, steward, person, owner: { kind: 'user', id: ws.owner_user_id }, rule: 'space' };
+  return { scope: at, steward, person, owner: null, rule: null };
 }
 
 /** Whether the caller is the item's owner: the person, or a member of the team. */

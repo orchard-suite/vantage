@@ -59,9 +59,11 @@ export const recordText = (w: WaitedRecord): string => `${w.ref}, for ${w.rulers
 export const RECORD_ASK: WaitAsk = {
   header: 'The record was not accepted',
   why: 'This item waited on that ruling, and cannot go on until you say what follows.',
+  before: 'This item could not start until a proposed decision was ruled on. It was ruled, and not accepted.',
+  silent: 'With no answer, this item stays open with nothing to wait on and nobody working on it.',
   choices: [
-    { label: 'Change the work', line: 'An agent changes what the item asks for to fit the ruling.' },
-    { label: 'Drop the work', line: 'The item is dropped, with the ruling as its reason.' },
+    { label: 'Change the work', line: 'An agent changes what the item asks for to fit the ruling.', then: 'Your agents read your answer the next time one runs, and rework the item to fit the ruling.' },
+    { label: 'Drop the work', line: 'The item is dropped, with the ruling as its reason.', then: 'Your agents read your answer the next time one runs, and drop the item.' },
   ],
   follows: 'What follows is yours to say: change the work, or drop it.',
   linkWord: 'The record',

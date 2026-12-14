@@ -3724,8 +3724,9 @@ the item that replaced it.
   questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
   the scope tree, `scope: payments`; with none it serves its space's.
-  A new item with no owner takes its scope's steward; in a person's own
-  space with no steward, that person; `owner: none` keeps it ownerless. An item a tracker import brings
+  A new item with no owner takes its scope's steward; with no steward,
+  the person who asked for it; with nobody asking, its space's owner
+  (VAN-0014). `owner: none` keeps it ownerless. An item a tracker import brings
   into a person's own space names that person as its asker when the
   ticket names none, never the run that imported it. A scope the tree
   does not have is refused. `owner: steward` gives an item its scope's
@@ -4309,11 +4310,14 @@ note you may change has Edit or retract under it.
   mover: it is a fault with a name, `orphan` (its work shipped and
   nothing says what is left) or `unowned` (it waits on an owner it has
   none of). The check that carries orders reads the mover of each item a
-  write touched and mends a fault in the same pass: an unowned item takes
-  its scope's steward as owner, and else the hub asks its owner (or its
-  space's owner) a question, which makes them its mover. An item a
-  tracker mirrors is never mended or asked: its owner is set in the
-  tracker. The hub withdraws its owner question once the item has an
+  write touched and mends a fault in the same pass. An unowned item takes
+  the owner a rule names: its scope's steward, then the person who asked
+  for it, then its space's owner, then the one person its space has.
+  Only when no rule picks one does the hub ask the space's people, each
+  as a choice, and the one picked owns it (VAN-0014). An orphan asks its
+  owner whether it is done. A question makes its people the mover. An
+  item a tracker mirrors is never mended or asked: its owner is set in
+  the tracker. The hub withdraws its owner question once the item has an
   owner or a tracker mirrors it. An order's move
   is the same fold. The catalog row of each open item carries `mover`,
   `mover_id`, and `mover_since_at`, and each team space counts its
@@ -4448,9 +4452,12 @@ note you may change has Edit or retract under it.
   instead. The item page leads with the question, above the item: its
   title, why now, the choices, and your pick marked Recommended with its
   reason. The Inbox and Sprout draw it with the same card: digits pick a
-  choice, and one choice sends at once. The hub's own questions (a run in
-  the catalog that did not end well, on an item no agent works) carry a
-  title, why, and choice lines, and mark no pick.
+  choice, and one choice sends at once. The hub's own questions (who
+  should own an item no rule gives an owner, whether shipped work is
+  done, a run in the catalog that did not end well on an item no agent
+  works, a goal of an order that stopped twice) say what led to them,
+  what each choice starts, and what stays stuck with no answer, in the
+  hub's own words; one where the hub has no view marks no pick.
 
   ```json
   {"item": "SW-12", "ask": "**How long should the price cache live?**", "header": "Cache life",

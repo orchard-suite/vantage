@@ -11,6 +11,7 @@ import { rebuild } from './store.ts';
 import { hold, move, put } from './write.ts';
 import { claim } from './work.ts';
 import { findItem } from './access.ts';
+import { defaultsFor } from './owner.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -53,6 +54,20 @@ describe('owner, delegation, and scope', () => {
     expect((await refusal(put(t.ctx, ada.principal, { item: 'ADA-1', scope: 'marketing' }, 'p5'))).status).toBe(400);
     expect((await put(t.ctx, ada.principal, { item: 'ADA-1', scope: 'ledger' }, 'p6')).line).toBe('saved ADA-1 (scope)');
     void bob;
+  });
+
+  test("an item filed where no steward is named is owned by the person who asked for it, then by its space's owner", async () => {
+    const { t, ada, bob, wsId } = await seeded();
+    // The ledger scope names no steward.
+    await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'ledger');
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Balance the books' }, 'p1');
+    expect(await card(t, ada.principal, 'ADA-1')).toMatchObject({ scope: 'ledger', owner: 'bob@example.com' });
+    // With nobody recorded as asking, the space's owner answers for it.
+    expect(await defaultsFor(t.ctx.db, ada.principal.orgId, wsId, null, null)).toMatchObject({ owner: { kind: 'user', id: ada.principal.userId }, rule: 'space' });
+    expect(await defaultsFor(t.ctx.db, ada.principal.orgId, wsId, 'payments', bob.principal.userId)).toMatchObject({ owner: { kind: 'user', id: bob.principal.userId }, rule: 'steward' });
+    // An owner named as nobody stays nobody.
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Unowned on purpose', owner: null }, 'p2');
+    expect((await card(t, ada.principal, 'ADA-2')).owner).toBeNull();
   });
 
   test('assigning sets the owner and delegating hands the item to agents, each an event the rebuild folds the same', async () => {

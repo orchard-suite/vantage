@@ -93,7 +93,7 @@ export async function planReshape(ctx: AppContext, p: Principal, f: Found, act: 
   if (!open(s)) throw new HttpError(409, `${s.key} is ${s.state}, which is closed; only open work is reshaped`);
   if (act.do === 'promote') {
     const row = await partKind(ctx, p, f, act.kind);
-    return { ...base, also: [], kind: { row, members: row.id === f.kind.id ? members : await membersOf(ctx.db, p.orgId, row.definition), at: { scope: s.scope, steward: s.owner ?? (await defaultsFor(ctx.db, p.orgId, row.workspace_id, s.scope)).steward } } };
+    return { ...base, also: [], kind: { row, members: row.id === f.kind.id ? members : await membersOf(ctx.db, p.orgId, row.definition), at: { scope: s.scope, steward: s.owner ?? (await defaultsFor(ctx.db, p.orgId, row.workspace_id, s.scope, p.userId)).owner } } };
   }
   if (act.do === 'demote') {
     const parentId = s.links.find((l) => l.rel === 'part-of')?.target;

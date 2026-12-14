@@ -41,9 +41,11 @@ const ENDED = new Set(['succeeded', 'failed', 'unknown', 'declined', 'cancelled'
 export const RUN_ASK: WaitAsk = {
   header: 'The run did not end well',
   why: 'This item waits on that run, and cannot go on until you say what follows.',
+  before: 'This item asked the catalog to run something, and waited for it. The run ended without doing what was asked.',
+  silent: 'With no answer, nothing is asked for again and this item keeps waiting.',
   choices: [
-    { label: 'Ask for it again', line: 'Sends the same request to the catalog again.' },
-    { label: 'Change the work', line: 'An agent changes what the item asks for, then asks again.' },
+    { label: 'Ask for it again', line: 'Sends the same request to the catalog again.', then: 'Your agents read your answer the next time one runs, and ask the catalog again.' },
+    { label: 'Change the work', line: 'An agent changes what the item asks for, then asks again.', then: 'Your agents read your answer the next time one runs, and rework the item before they ask again.' },
   ],
   follows: 'What follows is yours to say: ask for it again, or change the work.',
   linkWord: 'Its run',

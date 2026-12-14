@@ -3405,10 +3405,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   team), with the time it took the item. The card, an order's move, the
   Desk's other end, and the catalog row read it; nobody is a fault
   (orphan, unowned), counted by space on the catalog's workspace row,
-  and the check that carries orders gives it an owner by rule or asks a
-  person in the same pass, except on an item a tracker mirrors, whose
-  owner is set in the tracker; it withdraws its own owner question once
-  the item has an owner or a tracker mirrors it. An
+  and the check that carries orders gives it an owner by rule (its
+  scope's steward, then the person who asked for it, then its space's
+  owner) or, when no rule names one, asks the space's people with each
+  of them as a choice, in the same pass (VAN-0014), except on an item a
+  tracker mirrors, whose owner is set in the tracker; it withdraws its
+  own owner question once the item has an owner or a tracker mirrors
+  it. Every question the
+  hub writes itself is built in `tracking/hub-questions.ts` and says
+  what led to it, what each answer starts, and what stays stuck with no
+  answer. On a question an agent or a person asks, the hub writes the
+  same three lines when the card is read (`desk/card-facts.ts`, VAN-0014
+  point 2): the lead-up starts at the reader's own last act on the
+  item, each choice carries what picking it starts, and the no-answer
+  line names who keeps waiting and what waits behind the item. An
+  approval is a card of the same kind (`desk/approval-card.ts`, VAN-0014
+  point 11): a move that is the reader's yes, or an approval in another
+  system the item waits on, shows first on the item's page with its
+  choices and the same three lines, and `POST /approvals/card/<item>`
+  makes the choice picked, so the answer is the approval. An
   approval is never filed as a task, and the Stop hook lets go of an
   item at a person's gate. The worker, as it
   starts, rewrites every saved kind built on a shipped kind from the
