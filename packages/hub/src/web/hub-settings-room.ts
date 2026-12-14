@@ -106,7 +106,7 @@ function reviewRule(p: DeploymentRules, now: number): string {
 
 function deploymentRules(p: DeploymentRules, now: number): [string, string][] {
   return [
-    ['Team workspaces', p.TEAM_WORKSPACES === 'everyone' ? 'Anyone signed in may make one' : 'Admins and the people you let'],
+    ['Team spaces', p.TEAM_WORKSPACES === 'everyone' ? 'Anyone signed in may make one' : 'Admins and the people you let'],
     ['Approving work', APPROVAL_RULE],
     ['Guest links', p.GUEST_LINKS ? 'Allowed' : 'Off on this hub'],
     ['AI revisions from comments', p.AI_BASE_URL ? `On, with ${p.AI_MODEL ?? 'the default model'}` : 'Off on this hub'],

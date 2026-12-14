@@ -57,5 +57,5 @@ export function oauthApproveHtml(nonce: string, a: { clientName: string; redirec
 }
 
 export function messageHtml(title: string, text: string, nonce: string): string {
-  return frame(title, `<div><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(text)}</p></div><a class="btn lg" href="/">Go to your Desk</a>`, nonce);
+  return frame(title, `<div><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(text)}</p></div><a class="btn lg" href="/">Go to your Inbox</a>`, nonce);
 }

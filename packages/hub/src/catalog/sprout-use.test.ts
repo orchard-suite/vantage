@@ -11,7 +11,7 @@ afterEach(async () => {
 });
 
 describe("Sprout's use in the catalog", () => {
-  test('counts whole days only, by person, workspace, model, skill, and tool, from what each turn kept', async () => {
+  test('counts whole days only, by person, space, model, skill, and tool, from what each turn kept', async () => {
     const t = await testApp();
     opened.push(t);
     const ada = await t.bearer('ada');

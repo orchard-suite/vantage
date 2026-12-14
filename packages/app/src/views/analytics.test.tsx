@@ -11,11 +11,11 @@ const head: SpaceHead = { slug: 'harbor', name: 'Harbor', kind: 'team', author: 
 const table = (title: string, machine: boolean, o: Partial<AnTable> = {}): AnTable => ({ title, machine, rows: [{ name: `${title} one`, ...(machine ? { machine: 'laptop-1' } : {}), runs: 2, shipped: 1, median: '3h', cameBack: 0, waited: 'none', commits: 4 }], all: 1, ...o });
 
 const model: AnalyticsModel = {
-  scope: 'Harbor, everyone, 1 workspace you may open',
+  scope: 'Harbor, everyone, 1 space you may open',
   week: 'Nov 30, 2026',
   zooms: [
     { text: 'Harbor', href: '/w/harbor?tab=analytics&p=week%3A2026-11-30', on: true },
-    { text: 'My workspaces', href: '/analytics/~?p=week%3A2026-11-30', on: false },
+    { text: 'My spaces', href: '/analytics/~?p=week%3A2026-11-30', on: false },
   ],
   whose: [
     { text: 'Everyone', href: '/w/harbor?tab=analytics&p=week%3A2026-11-30', on: true },
@@ -47,9 +47,9 @@ describe('Analytics', () => {
     expect(container.querySelector('.an-tiles em.up')?.textContent).toBe('+1 on the week before');
   });
 
-  test('stacks each day by workspace, lists sizes by kind, and keeps the legend flat', () => {
-    const { container } = drawIn(<AnalyticsView view={{ kind: 'analytics', title: 'Analytics: your workspaces', analytics: model }} />);
-    expect(container.querySelector('h1')?.textContent).toBe('Analytics: your workspaces');
+  test('stacks each day by space, lists sizes by kind, and keeps the legend flat', () => {
+    const { container } = drawIn(<AnalyticsView view={{ kind: 'analytics', title: 'Analytics: your spaces', analytics: model }} />);
+    expect(container.querySelector('h1')?.textContent).toBe('Analytics: your spaces');
     expect([...container.querySelectorAll('.an-cols i')].map((i) => (i as HTMLElement).style.height)).toEqual(['50%', '50%']);
     expect(container.querySelector('.an-legend')?.children).toHaveLength(2);
     expect(container.querySelector('.an-legend')?.textContent).toBe('HarborOther');

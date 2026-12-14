@@ -15,14 +15,14 @@ describe('the item tool names the length it refuses', () => {
     expect(stamp[0]).toStartWith(`this title is ${WRITTEN_TITLE_MAX + 1} characters`);
   });
 
-  test("a run's summary and handoff, a hand-out, a choice, and a lease note", () => {
+  test("a run's summary and handoff, an order, a choice, and a lease note", () => {
     expect(refusals(ITEM.shape, { actions: [{ item: 'SW-1', finish: { summary: said(RUN_TEXT_MAX + 1), handoff: said(RUN_TEXT_MAX + 2) } }] })).toEqual([
       expect.stringMatching(new RegExp(`^this summary is ${RUN_TEXT_MAX + 1} characters; a run summary`)),
       expect.stringMatching(new RegExp(`^this handoff note is ${RUN_TEXT_MAX + 2} characters`)),
     ]);
     expect(refusals(ITEM.shape, { actions: [{ item: 'SW-1', claim: true, handout: { words: said(2001), name: said(81), query: said(2002) } }] })).toEqual([
       expect.stringMatching(/^this name is 81 characters/),
-      expect.stringMatching(/^this hand-out is 2001 characters/),
+      expect.stringMatching(/^this order is 2001 characters/),
       expect.stringMatching(/^this query is 2002 characters/),
     ]);
     expect(refusals(ITEM.shape, { actions: [{ item: 'SW-1', ask: '**Ship it?**', choices: [{ label: 'Yes', line: 'Ship today.' }, { label: said(121), line: said(201) }] }] })).toEqual([

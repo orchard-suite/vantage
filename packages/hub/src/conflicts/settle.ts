@@ -132,7 +132,7 @@ export async function writeRecordConflict(ctx: AppContext, p: Principal, c: Conf
   const changed = JSON.stringify(next.header['pick']) !== JSON.stringify(current.header['pick']) || next.sections.Pick !== current.sections.Pick || next.sections.Evidence !== current.sections.Evidence || next.sections.Against !== current.sections.Against;
   if (!changed) return { status: 'unchanged', message: `unchanged: conflicts/${c.number}` };
   if (c.state !== 'open') throw badRequest(`conflicts/${c.number} is ${c.state}; its ruling stands`);
-  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('changing a pick needs the author role in a workspace');
+  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('changing a pick needs the author role in a space');
   for (const s of ['Evidence', 'Against'] as const) if (!next.sections[s]) throw badRequest(`## ${s} is empty`);
   const pick = await pickOf(ctx.db, p.orgId, next.header['pick'], next.sections.Pick, await sides(ctx, p, c));
   await ctx.db.query("update standard_conflicts set pick = $3, evidence = $4, against = $5, ruling = null, note = null where org_id = $1 and number = $2 and state = 'open'", [p.orgId, c.number, JSON.stringify(pick), next.sections.Evidence, next.sections.Against]);

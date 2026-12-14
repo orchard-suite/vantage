@@ -61,7 +61,7 @@ function AccessGrid({ m }: { readonly m: Ws }) {
         </table>
       </div>
       <p className="sec-note">
-        {m.access.rule} Platform admins may do everything in every workspace. Change grants in the space's{' '}
+        {m.access.rule} Platform admins may do everything in every space. Change grants in the space's{' '}
         <a className="link" href={`/settings/spaces/${encodeURIComponent(m.slug)}#sp-members`}>
           members settings
         </a>
@@ -117,7 +117,7 @@ function Diagrams({ m }: { readonly m: Ws }) {
                 <CallForm className="admin-move" method="POST" url={d.move} body={(f) => ({ workspace: f.get('workspace') })} button="Move">
                   <label htmlFor={`mv-${d.id}`}>Move to</label>
                   <select className="field" id={`mv-${d.id}`} name="workspace" required defaultValue="">
-                    <option value="">Pick a workspace</option>
+                    <option value="">Pick a space</option>
                     {m.targets.map((t) => (
                       <option key={t.slug} value={t.slug}>
                         {t.name}
@@ -171,7 +171,7 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
       <AdmSec id="s-access" title="Who can do what">
         <AccessGrid m={m} />
       </AdmSec>
-      <AdmSec id="s-diagrams" title="Diagrams" count={m.diagrams.length} note="Biggest first. Disk counts every version kept and every picture drawn from them. Reaches is everyone who can open the workspace, plus live guest links.">
+      <AdmSec id="s-diagrams" title="Diagrams" count={m.diagrams.length} note="Biggest first. Disk counts every version kept and every picture drawn from them. Reaches is everyone who can open the space, plus live guest links.">
         <Diagrams m={m} />
       </AdmSec>
       <AdmSec id="s-work" title="How work flows" count={m.kinds.lines.length} note={m.kinds.note}>
@@ -260,7 +260,7 @@ export function AdminPerson({ view: m }: { readonly view: ViewOf<'admin-person'>
       <AdmSec id="s-owns" title="Owns" count={m.owned.length}>
         <WsList rows={m.owned} />
       </AdmSec>
-      <AdmSec id="s-member" title="Can also open" count={m.memberships.length} note="Workspaces they do not own, with the best role a grant gives them and the grant it comes from.">
+      <AdmSec id="s-member" title="Can also open" count={m.memberships.length} note="Spaces they do not own, with the best role a grant gives them and the grant it comes from.">
         {m.memberships.length ? (
           <ul className="a-rows a-table">
             {m.memberships.map((w) => (
@@ -283,7 +283,7 @@ export function AdminPerson({ view: m }: { readonly view: ViewOf<'admin-person'>
             ))}
           </ul>
         ) : (
-          <p className="none-line">No workspace beyond their own.</p>
+          <p className="none-line">No space beyond their own.</p>
         )}
       </AdmSec>
     </div>

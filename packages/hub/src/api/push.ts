@@ -161,7 +161,7 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: '/connector/:connector/failures', summary: 'Record a run that failed before it could push, so the workspace sees why', tag: 'push', params: ['connector'], body: { error: 'what went wrong', job: "optional: the pool's run this was" }, auth: 'source', responses: { '201': 'recorded' } });
+  reg.add({ method: 'post', path: '/connector/:connector/failures', summary: 'Record a run that failed before it could push, so the space sees why', tag: 'push', params: ['connector'], body: { error: 'what went wrong', job: "optional: the pool's run this was" }, auth: 'source', responses: { '201': 'recorded' } });
   app.post('/connector/:connector/failures', async (c) => {
     const { clientId, source } = await mine(c);
     const input = await body(c, z.object({ error: z.string().min(1).max(4000), job: z.string().min(1).max(100).optional() }).strict());

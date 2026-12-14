@@ -36,7 +36,7 @@ async function seeded() {
 }
 
 describe('the day an item starts', () => {
-  test('before it, the item waits on the date: blocked, never freed, out of the queue and off its owner\'s Desk; on the day, the wait closes by itself and it is freed', async () => {
+  test('before it, the item waits on the date: blocked, never freed, out of the queue and off its owner\'s Inbox; on the day, the wait closes by itself and it is freed', async () => {
     const { t, ada, session, today, item, clock } = await seeded();
     const tomorrow = addDays(today, 1);
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Swap the card reader', owner: 'me', delegate: true, labels: { start: tomorrow } }, 'p1');
@@ -55,7 +55,7 @@ describe('the day an item starts', () => {
     expect(await events()).toBe(before);
   });
 
-  test('on the day, a task is its owner\'s to do, on their Desk', async () => {
+  test('on the day, a task is its owner\'s to do, in their Inbox', async () => {
     const { t, ada, today } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'ST', title: 'Call the bank', owner: 'me', labels: { start: today } }, 'p1');
     expect((await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-1'))).turn).toContain('to do it and mark it done');
@@ -86,7 +86,7 @@ describe('the day an item starts', () => {
 });
 
 describe('the day an item is due', () => {
-  test('an open item of any kind past it is overdue on its owner\'s Desk; it never holds the work back', async () => {
+  test('an open item of any kind past it is overdue on its owner\'s Inbox; it never holds the work back', async () => {
     const { t, ada, today, item } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Swap the card reader', owner: 'me', labels: { due: addDays(today, -1) } }, 'p1');
     const card = await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-1'));

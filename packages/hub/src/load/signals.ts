@@ -190,7 +190,7 @@ export function loadSignals(v: LoadView): LoadSignal[] {
       out.push({ level: 'watch', subject: d.day, title: 'A day wrote many events', value: d.count, unit: 'count', ms: 0, seen: `${d.day} wrote ${count(d.count)} item events; a usual day writes ${count(median)}.`, why: 'Every event is kept for good and read again whenever its item is folded, so one import day grows the database for good.', fixes: ['Give mirrors a budget on item events, so a large import is spread over hours.'] });
   const c = v.census;
   if (c?.databaseWeekAgo && c.database >= c.databaseWeekAgo * 1.2)
-    out.push({ level: 'watch', subject: 'database', title: 'Database grew fast', value: c.database / c.databaseWeekAgo - 1, unit: 'percent', ms: 0, seen: `The database went from ${bytes(c.databaseWeekAgo)} to ${bytes(c.database)} in a week; ${c.tables[0] ? `${c.tables[0].name} is the largest table at ${bytes(c.tables[0].bytes)}.` : ''}`, why: 'A bigger database reads more from disk, and the disk\'s operations a second are shared.', fixes: ['See Data below for the workspaces and sources that grew.', 'See Cleanup for what could be let go.'] });
+    out.push({ level: 'watch', subject: 'database', title: 'Database grew fast', value: c.database / c.databaseWeekAgo - 1, unit: 'percent', ms: 0, seen: `The database went from ${bytes(c.databaseWeekAgo)} to ${bytes(c.database)} in a week; ${c.tables[0] ? `${c.tables[0].name} is the largest table at ${bytes(c.tables[0].bytes)}.` : ''}`, why: 'A bigger database reads more from disk, and the disk\'s operations a second are shared.', fixes: ['See Data below for the spaces and sources that grew.', 'See Cleanup for what could be let go.'] });
 
   return out.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.ms - a.ms);
 }

@@ -29,7 +29,7 @@ export function machineGate(body: EditionBody, facts: GateFacts): string[] {
   for (const l of body.lines) {
     const x = l.position;
     if (!facts.records.has(l.record)) out.push(`${l.ref}: no accepted record with a position stands behind this line any more`);
-    if (!facts.team.has(l.workspace)) out.push(`${l.ref}: its workspace ${l.workspace} is not a team workspace, and a personal record never reaches a standard`);
+    if (!facts.team.has(l.workspace)) out.push(`${l.ref}: its space ${l.workspace} is not a team space, and a personal record never reaches a standard`);
     if (!setting.bindings.includes(x.binding)) out.push(`${l.ref}: binding "${x.binding}" is not on the estate's list (${setting.bindings.join(', ')})`);
     const strangers = x.binds.filter((b) => !setting.binds.includes(b));
     if (strangers.length) out.push(`${l.ref}: binds ${strangers.join(', ')}, not on the estate's list (${setting.binds.join(', ')})`);
@@ -42,7 +42,7 @@ export function machineGate(body: EditionBody, facts: GateFacts): string[] {
   }
   for (const p of body.pages) {
     const ws = p.page.split('/')[0] ?? '';
-    if (!facts.team.has(ws)) out.push(`page ${p.page} is not in a team workspace, and a personal page never reaches a standard`);
+    if (!facts.team.has(ws)) out.push(`page ${p.page} is not in a team space, and a personal page never reaches a standard`);
   }
   if (setting.withhold.length) {
     const text = JSON.stringify(body).toLowerCase();

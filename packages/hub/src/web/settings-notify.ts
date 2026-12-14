@@ -25,7 +25,7 @@ export interface NotifyModel {
 
 const GROUPS: readonly (readonly [Channel, string, string])[] = [
   ['email', 'Needs an admin', 'These reach your email as well as the Desk: something broke, or someone asks for access.'],
-  ['inbox', 'On your Desk', 'These wait on the Desk until you look, what asks you to act among them. Pick email for any you want mailed.'],
+  ['inbox', 'In your Inbox', 'These wait in the Inbox until you look, what asks you to act among them. Pick email for any you want mailed.'],
   ['off', 'Starts off', 'Turn one on to hear it.'],
 ];
 

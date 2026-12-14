@@ -44,7 +44,7 @@ const owner = (o: Partial<Space> = {}): Space => ({
   publications: { approval: true, lines: [] },
   notify: { edit: true, to: 'bo@example.com', kinds: [{ kind: 'drift', words: 'A picture drifts from its source', on: true }, { kind: 'review', words: 'A review is asked', on: false }] },
   journal: { team: true, setting: 'journal', on: false, owner: true },
-  authority: { layer: 'workspace:harbor', canEdit: true, rulers: ['owner'], fields: [{ label: 'Who rules', value: 'owner', from: 'set by this workspace' }], own: { rulers: ['owner'] }, audience: [{ who: 'user@example.com', role: 'owner' }] },
+  authority: { layer: 'workspace:harbor', canEdit: true, rulers: ['owner'], fields: [{ label: 'Who rules', value: 'owner', from: 'set by this space' }], own: { rulers: ['owner'] }, audience: [{ who: 'user@example.com', role: 'owner' }] },
   access: { api: API, readOnly: { on: false, why: 'Nobody can change it while this is on.', usable: true }, archive: { why: 'Hides it from every list.', usable: true, confirm: 'Archive Harbor?' } },
   activity: [{ who: 'user@example.com', verb: 'saved a new version of', subject: 'Map', at: '2026-12-01T15:00:00.000Z', when: 'Dec 1' }],
   ...o,
@@ -223,7 +223,7 @@ describe("a space's settings, for a reader", () => {
     expect(texts(c, '#sp-general .st-lab small')).toEqual(['Ada. The owner and Platform admins set this space\'s rules and can hand it to someone else.', 'Retail. People who can see that area can see this space.', 'Who can see it: everyone in the organization.', 'The last 20 versions of each diagram.', 'Off in this space.']);
     expect(texts(c, '#sp-notify .st-lab small')).toEqual(['Whoever Dispatch routes them to.', 'A picture drifts from its source']);
     expect(c.querySelector('#sp-journal .pill')?.textContent).toBe('On');
-    expect(c.querySelector('#sp-authority .sec-note:last-of-type')?.textContent).toBe("Its owner or an admin changes this workspace's policy.");
+    expect(c.querySelector('#sp-authority .sec-note:last-of-type')?.textContent).toBe("Its owner or an admin changes this space's policy.");
   });
 
   test('a restricted area keeps its place, its journal, and its activity', () => {

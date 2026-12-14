@@ -137,7 +137,7 @@ export function registerJournalTools(server: McpServer, ctx: AppContext, p: Prin
     'list_pages',
     {
       description:
-        'List the Markdown pages of the operating record beside the journal: follow-ups, decisions, projects, people, and any other area. Each page comes with its path relative to the ops folder and its revision. Each page is a document of its own in your workspace, in the folder its path names; pages with no folder, and _system/, sit in the Ops folder. It looks through every folder under dir.',
+        'List the Markdown pages of the operating record beside the journal: follow-ups, decisions, projects, people, and any other area. Each page comes with its path relative to the ops folder and its revision. Each page is a document of its own in your space, in the folder its path names; pages with no folder, and _system/, sit in the Ops folder. It looks through every folder under dir.',
       inputSchema: { dir: z.string().optional().describe('A folder relative to the ops folder, such as projects. Leave out for the whole ops folder.') },
     },
     async (a: { dir?: string | undefined }) => contract(() => listPages(ctx, p, a.dir)),

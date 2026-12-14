@@ -35,7 +35,7 @@ describe('fs blob store', () => {
     expect(await store.list('doc/')).toEqual(['doc/bundle.json']);
   });
 
-  test("a live server's request body streams into the store, through a cap, and back whole", async () => {
+  test("a live server's request body initiatives into the store, through a cap, and back whole", async () => {
     const root = await mkdtemp(join(tmpdir(), 'vantage-blob-'));
     const store = fsBlobStore(root, silentLogger);
     const server = Bun.serve({ port: 0, maxRequestBodySize: 64 * 1024 ** 2, fetch: async (req) => new Response(String(await store.putStream('items/o/i/f', capped(req.body!, 32 * 1024 ** 2), 'video/mp4'))) });

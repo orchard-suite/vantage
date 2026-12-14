@@ -120,9 +120,9 @@ export async function appendGovernance(db: Db, orgId: string, by: string, surfac
 
 /** A change in words, for an answer and the history. */
 export function changeText(c: GovernanceChange): string {
-  if (c.what === 'home') return c.workspace ? `${c.scope} has its home in workspace ${c.workspace}` : `${c.scope} has no home workspace`;
+  if (c.what === 'home') return c.workspace ? `${c.scope} has its home in space ${c.workspace}` : `${c.scope} has no home space`;
   if (c.what === 'rules_from') return c.from ? `${c.scope} takes house lines from ${c.from}` : `${c.scope} takes house lines from its parent`;
   if (!c.grant) return `${c.scope} takes back topic ${c.topic}`;
-  const to = c.grant.owner !== undefined ? `scope ${c.grant.owner}` : `workspace ${c.grant.workspace}`;
+  const to = c.grant.owner !== undefined ? `scope ${c.grant.owner}` : `space ${c.grant.workspace}`;
   return `${c.scope} hands topic ${c.topic}${c.grant.name ? ` (${c.grant.name})` : ''} to ${to}${c.grant.steward ? `, steward ${c.grant.steward}` : ''}${c.grant.applies ? `; it applies ${c.grant.applies}` : ''}`;
 }

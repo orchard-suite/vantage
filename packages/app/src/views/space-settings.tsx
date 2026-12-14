@@ -379,12 +379,12 @@ function AccessSec({ a }: { readonly a: NonNullable<Space['access']> }) {
         </Row>
       ) : null}
       {a.sister ? (
-        <FormRow label="Sits under" small={`${a.sister.current?.name ?? 'No workspace'}. The workspace where this copy's team works now.`} method="PUT" url={`${a.api}/sister`} body={(f) => ({ sister: orNull(f.get('sister')) })}>
+        <FormRow label="Sits under" small={`${a.sister.current?.name ?? 'No space'}. The space where this copy's team works now.`} method="PUT" url={`${a.api}/sister`} body={(f) => ({ sister: orNull(f.get('sister')) })}>
           <label className="sr-only" htmlFor="sp-sister">
             Sits under
           </label>
           <select className="field" id="sp-sister" name="sister" defaultValue={a.sister.current?.slug ?? ''}>
-            <option value="">No workspace</option>
+            <option value="">No space</option>
             {a.sister.options.map((x) => (
               <option key={x.slug} value={x.slug}>
                 {x.name}

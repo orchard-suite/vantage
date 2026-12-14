@@ -79,7 +79,7 @@ export interface ToolsPage {
 export function toolsPage(d: ToolsData): ToolsPage {
   const on = d.personal.filter(serves).length;
   return {
-    summary: `${on} of ${d.personal.length} personal ${d.personal.length === 1 ? 'template' : 'templates'} on for everyone; ${d.installs.filter((i) => i.on).length} of ${d.installs.length} workspace ${d.installs.length === 1 ? 'install' : 'installs'} on.`,
+    summary: `${on} of ${d.personal.length} personal ${d.personal.length === 1 ? 'template' : 'templates'} on for everyone; ${d.installs.filter((i) => i.on).length} of ${d.installs.length} space ${d.installs.length === 1 ? 'install' : 'installs'} on.`,
     notes: [
       d.gate ? '' : "This hub has no job runner set (JOB_RUNNER), so Sprout has no outside tools yet, whatever is on here.",
       d.catalog ? '' : 'This hub reads no catalog (CATALOG_ASK), so it has no templates to turn on or install.',

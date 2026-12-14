@@ -83,7 +83,7 @@ describe('a question on an item', () => {
     expect((await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'One more thing?', 'a3', { header: 'A question', why: 'The work waits on it.', words: true }))).status).toBe(409);
   });
 
-  test('on a roadmap item, an agent asks with answers as on a work item; its person sees it on the Desk, the card, the roadmap, and a query, and the answer clears it', async () => {
+  test('on a roadmap item, an agent asks with answers as on a work item; its person sees it in the Inbox, the card, the roadmap, and a query, and the answer clears it', async () => {
     const { t, me, item } = await seeded(PLAN);
     await put(t.ctx, me.principal, { kind: 'PLAN', title: 'Prices answer in a blink', owner: 'me' }, 'p1');
     const state = (await item('AUTH-1')).state;

@@ -322,13 +322,13 @@ function NewWorkspace() {
     <details className="new-ws">
       <summary className="nv">
         <Icon name="plus" size={14} />
-        <span className="t">New team workspace</span>
+        <span className="t">New team space</span>
       </summary>
       <form onSubmit={submit}>
         <label className="sr-only" htmlFor="new-ws-name">
-          Workspace name
+          Space name
         </label>
-        <input className="field" id="new-ws-name" name="name" maxLength={200} placeholder="Workspace name" autoComplete="off" required />
+        <input className="field" id="new-ws-name" name="name" maxLength={200} placeholder="Space name" autoComplete="off" required />
         <p className="f-hint">You own it. Invite people next.</p>
         <p className="f-hint bad" role="alert" hidden={say === null}>
           {say}

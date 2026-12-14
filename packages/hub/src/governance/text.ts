@@ -14,10 +14,10 @@ import { can } from '../roles.ts';
 export const GOVERNANCE = 'governance';
 
 const policyWords = (e: Effective): string =>
-  [`rulers ${e.rulers ? e.rulers.join(', ') : 'by the default chain (owner, decision makers, workspace owner)'}`, `needs ${e.needs}`, e.separate ? 'separate' : '', e.agents ? 'agents rule' : '', e.escalateDays ? `escalates after ${e.escalateDays} days` : '', e.lockedBy ? `locked by ${e.lockedBy}` : ''].filter(Boolean).join('; ');
+  [`rulers ${e.rulers ? e.rulers.join(', ') : 'by the default chain (owner, decision makers, space owner)'}`, `needs ${e.needs}`, e.separate ? 'separate' : '', e.agents ? 'agents rule' : '', e.escalateDays ? `escalates after ${e.escalateDays} days` : '', e.lockedBy ? `locked by ${e.lockedBy}` : ''].filter(Boolean).join('; ');
 
 export function governanceText(g: Governance, base: string): string {
-  const lines: string[] = ['# Governance', '', `${g.findings.length} finding${g.findings.length === 1 ? '' : 's'}, ${g.workspaces.length} workspaces keep records, ${g.waiting.length} proposals wait. Change who rules at policies.`, ''];
+  const lines: string[] = ['# Governance', '', `${g.findings.length} finding${g.findings.length === 1 ? '' : 's'}, ${g.workspaces.length} spaces keep records, ${g.waiting.length} proposals wait. Change who rules at policies.`, ''];
   lines.push('## Findings', '');
   for (const f of g.findings) lines.push(`- ${f.severity}: ${f.title}. ${f.detail} ${base}${f.href}`);
   if (!g.findings.length) lines.push('none');
@@ -36,7 +36,7 @@ export function governanceText(g: Governance, base: string): string {
 }
 
 export async function governanceThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  if (!can(p, 'organization', 'read')) throw forbidden('governance is for whoever reads the Organization room; a workspace owner reads their own at policies and on the workspace Settings tab');
+  if (!can(p, 'organization', 'read')) throw forbidden('governance is for whoever reads the Organization room; a space owner reads their own at policies and on the space Settings tab');
   const text = governanceText(await governance(ctx.dbRead, p.orgId), ctx.config.PUBLIC_URL);
   return { address: GOVERNANCE, version: String(text.length), text };
 }

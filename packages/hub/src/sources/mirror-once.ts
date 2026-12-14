@@ -88,7 +88,7 @@ export async function finishCopy(ctx: AppContext, payload: Record<string, unknow
     await audit(tx, ctx.log, { orgId: m.org_id, who: 'worker', what: m.once === 'archive' ? 'workspace.copy.archived' : 'workspace.copy.cut', surface: 'worker', target: `workspace:${m.workspace_id}`, details: { project: m.project, items } });
   });
   if (m.once === 'archive') await rebuildNow(ctx, m.org_id, 'worker');
-  jlog.add('info', `copied ${items} items from ${m.project}${m.once === 'archive' ? ' and archived the workspace' : ''}`, { workspaceId: m.workspace_id });
+  jlog.add('info', `copied ${items} items from ${m.project}${m.once === 'archive' ? ' and archived the space' : ''}`, { workspaceId: m.workspace_id });
   ctx.log.info('mirror.once.finished', { workspaceId: m.workspace_id, project: m.project, items, then: m.once });
   return 'finished';
 }

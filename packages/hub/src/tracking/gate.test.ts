@@ -111,11 +111,11 @@ describe('who may approve (VAN-2031)', () => {
     if (!asked.ok) expect(asked.why).toContain('the agent that asked for REV-1 never approves it');
   });
 
-  test('a workspace that turns self approval off holds on every lane, even one that says true', () => {
+  test('a space that turns self approval off holds on every lane, even one that says true', () => {
     const off: Caller = { ...ada, selfApproveOff: true };
     const refused = checkMove(review(true)!, own, 'done', off, new Map(), { ground });
     expect(refused.ok).toBe(false);
-    if (!refused.ok) expect(refused.why).toContain('the workspace turns self approval off');
+    if (!refused.ok) expect(refused.why).toContain('the space turns self approval off');
     expect(checkMove(review(undefined)!, own, 'done', off, new Map(), { ground }).ok).toBe(false);
   });
 

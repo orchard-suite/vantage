@@ -128,7 +128,7 @@ describe('standing delegations', () => {
     expect((await write(t.ctx, bot, [{ address: 'SHOP', text: text.replace('status: accepted', 'status: proposed') }], undefined, { surface: 'mcp' }))[0]!.status).toBe('created');
   });
 
-  test("an agent under its owner's delegation sorts the owner's inbox whoever runs it, as a workspace job does, and only as the policy lets it (VAN-3071)", async () => {
+  test("an agent under its owner's delegation sorts the owner's inbox whoever runs it, as a space job does, and only as the policy lets it (VAN-3071)", async () => {
     const { t, ada, bob, wsId } = await seeded();
     const AWORK = 'title: Shop flow\nkind: { prefix: SF, name: Shop flow, base: agentic-work }\nviews: []\n';
     const slug = (await t.ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [wsId]))[0]!.slug;

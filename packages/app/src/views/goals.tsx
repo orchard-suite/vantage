@@ -23,7 +23,7 @@ function Line({ g }: { readonly g: GoalLine }) {
         </span>
       ) : null}
       {g.where ? (
-        <span className="pill" title="The workspace that keeps it">
+        <span className="pill" title="The space that keeps it">
           {g.where}
         </span>
       ) : null}

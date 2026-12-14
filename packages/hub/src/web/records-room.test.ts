@@ -164,7 +164,7 @@ describe('the room model', () => {
     const legal = { id: 'legal', text: 'Legal check', class: 'in-progress' as const };
     const copy = kind('k2', 'w2', 'fin/work', { base: 'pay/work', baseId: 'k1', states: [...work.states.filter((s) => s.class !== 'parked'), legal] });
     const m = recordsRoomModel(facts({ kinds: [own, copy] }), 'kinds').kinds!;
-    expect(m.sum).toBe('2 kinds of work across 2 workspaces.');
+    expect(m.sum).toBe('2 kinds of work across 2 spaces.');
     expect(m.groups.map((g) => [g.base, g.line])).toEqual([['work-item', '2 kinds, 1 differing from what it builds on']]);
     const [a, b] = m.groups[0]!.kinds;
     expect([a!.space, a!.same, a!.differs]).toEqual(['Pay', true, 'The same stages as the shipped work-item']);

@@ -80,7 +80,7 @@ describe('analytics', () => {
     expect(f.spend.map((x) => [x.currency, x.amounts[x.amounts.length - 1], x.top[0]?.key])).toEqual([['USD', 1.5, 'ADA-1']]);
   });
 
-  test("a member's counts never include a workspace they cannot open, at any zoom; the estate is for Platform admins and org readers", async () => {
+  test("a member's counts never include a space they cannot open, at any zoom; the estate is for Platform admins and org readers", async () => {
     const { t, ada, bob, boss, b, adaAgent, bobAgent } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
     for (const [i, title] of ['Bill the order', 'Send the receipt'].entries()) await put(t.ctx, bob.principal, { kind: 'BW', title }, `b${i}`);
@@ -116,7 +116,7 @@ describe('analytics', () => {
     const week = weekStart(dayOf());
     const text = await analyticsThing(t.ctx, ada.principal, '~', undefined);
     const lines = text.split('\n');
-    expect(lines[0]).toStartWith(`analytics/~#week:${week}: your workspaces, everyone, the week from`);
+    expect(lines[0]).toStartWith(`analytics/~#week:${week}: your spaces, everyone, the week from`);
     expect(lines[1]).toContain('earlier: vantage_read analytics/~#week:');
     expect(lines[1]).toContain(`yours: vantage_read analytics/~#mine,week:${week}`);
     expect(text).toContain('- items shipped: 1 (+1 on the week before)');
@@ -146,7 +146,7 @@ describe('analytics', () => {
     expect(estate.view.analytics!.zooms.find((z) => z.on)?.text).toBe('Estate');
     const api = await t.json('/api/v1/analytics/~?p=mine', { headers: ada.headers });
     expect(api.status).toBe(200);
-    expect(String(api.body['text'])).toStartWith(`analytics/~#mine,week:${week}: your workspaces, your own runs and agents`);
+    expect(String(api.body['text'])).toStartWith(`analytics/~#mine,week:${week}: your spaces, your own runs and agents`);
   });
 
   test("claim to shipped by size lists each kind's own sizes under that kind, in the kind's order, never one mixed list", async () => {

@@ -1,6 +1,6 @@
 /**
  * Outcome budgets in the `budgets` text (VAN-0007, VAN-5002): one line an
- * outcome, `- outcome PLAN-4: 40000 USD`, with what was spent read past.
+ * initiative, `- initiative PLAN-4: 40000 USD` (`- outcome`, its older word, still reads), with what was spent read past.
  * A reader sees the lines of the outcomes they may see in workspaces where
  * they read numbers about people (VAN-3094); they set one where they also
  * write the outcome's workspace. A line left out is lifted.
@@ -11,7 +11,9 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { findItem, reachOf, requireAuthor, visibleWhere } from '../tracking/access.ts';
 import { budgetOf, moneyOf, moneyText, putOutcomeBudget, readsMoney, takesBudget, type Money } from './outcome.ts';
 
-export const OUTCOME_LINE = /^- outcome ([A-Z][A-Z0-9]{1,11}-\d{1,9}): (\d+(?:\.\d+)?) ([A-Z]{3})\s*(?:;.*)?$/;
+/** The start of an initiative's line; the rest is checked when it is written. */
+export const INITIATIVE_START = /^- (?:initiative|outcome) /;
+const OUTCOME_LINE = /^- (?:initiative|outcome) ([A-Z][A-Z0-9]{1,11}-\d{1,9}): (\d+(?:\.\d+)?) ([A-Z]{3})\s*(?:;.*)?$/;
 
 interface Held {
   readonly id: string;
@@ -45,7 +47,7 @@ export async function outcomeLines(ctx: AppContext, p: Principal): Promise<strin
     const v = await moneyOf(ctx, p, f.item, f.kind.definition);
     const cap = v ? budgetOf(v) : null;
     const spent = v ? `; ${moneyText(v.spent, v.currency)} is spent${v.finish ? `, ${moneyText(v.finish.spent, v.currency)} forecast by ${v.finish.day}` : ''}${v.over && cap !== null ? ', past its budget' : ''}` : '';
-    out.push(`- outcome ${h.key}: ${moneyText(h.money.amount, h.money.currency)}${spent}`);
+    out.push(`- initiative ${h.key}: ${moneyText(h.money.amount, h.money.currency)}${spent}`);
   }
   return out;
 }
@@ -55,10 +57,10 @@ export async function writeOutcomeLines(ctx: AppContext, p: Principal, lines: re
   const want = new Map<string, { id: string; money: Money }>();
   for (const raw of lines) {
     const m = OUTCOME_LINE.exec(raw);
-    if (!m) throw badRequest(`${raw} is not an outcome budget line; write - outcome PLAN-4: 40000 USD`);
+    if (!m) throw badRequest(`${raw} is not an initiative budget line; write - initiative PLAN-4: 40000 USD`);
     const f = await findItem(ctx, p, m[1]!);
-    if (!takesBudget(f.kind.definition)) throw badRequest(`${f.item.key} is a ${f.kind.name} item; a budget goes on an outcome, an item of a kind built on roadmap-item`);
-    if (want.has(f.item.id)) throw badRequest(`${raw}: one budget an outcome`);
+    if (!takesBudget(f.kind.definition)) throw badRequest(`${f.item.key} is a ${f.kind.name} item; a budget goes on an initiative, an item of a kind built on roadmap-item`);
+    if (want.has(f.item.id)) throw badRequest(`${raw}: one budget an initiative`);
     want.set(f.item.id, { id: f.item.id, money: { amount: Number(m[2]), currency: m[3]! } });
   }
   const had = await held(ctx, p);
@@ -73,10 +75,10 @@ export async function writeOutcomeLines(ctx: AppContext, p: Principal, lines: re
     try {
       requireAuthor(f);
     } catch (err) {
-      if (err instanceof HttpError) throw forbidden(`an outcome's budget is set by a person who writes its workspace; ${key}: ${err.message}`);
+      if (err instanceof HttpError) throw forbidden(`an initiative's budget is set by a person who writes its space; ${key}: ${err.message}`);
       throw err;
     }
-    if (!(await readsMoney(ctx.db, p, f.item.workspaceId))) throw forbidden(`${key}'s budget is set by a person who may read numbers about people in its workspace (VAN-3094): a Platform admin or reader, or a holder of an analytics grant there`);
+    if (!(await readsMoney(ctx.db, p, f.item.workspaceId))) throw forbidden(`${key}'s budget is set by a person who may read numbers about people in its space (VAN-3094): a Platform admin or reader, or a holder of an analytics grant there`);
   }
   await ctx.db.transaction(async (tx) => {
     for (const s of sets) await putOutcomeBudget(tx, p.orgId, s.id, s.money, p.userId);

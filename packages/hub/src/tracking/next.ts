@@ -165,7 +165,7 @@ export async function streamsNext(db: Db, orgId: string, kindIds: readonly strin
           : n.asked
             ? 'waits on the answer to its question'
             : n.class === 'not-started' && limit && started.length >= limit
-              ? `its stream starts ${limit} item${limit === 1 ? '' : 's'} at a time, and ${started.map((x) => x.key).join(', ')} ${started.length === 1 ? 'is' : 'are'} started`
+              ? `its initiative starts ${limit} item${limit === 1 ? '' : 's'} at a time, and ${started.map((x) => x.key).join(', ')} ${started.length === 1 ? 'is' : 'are'} started`
               : undefined;
       if (!why) {
         next = item(n);
@@ -211,7 +211,7 @@ export async function placesIn(db: Db, orgId: string, kindIds: readonly string[]
     const leaves = new Set(s.leaves.map((n) => n.id));
     for (const n of s.all) {
       const limit = defs.get(n.kind_id)?.startLimit ?? 0;
-      const skip = !leaves.has(n.id) ? 'its open parts are the work' : n.class === 'not-started' && limit && started >= limit ? `its stream starts ${limit} at a time, and ${started} ${started === 1 ? 'is' : 'are'} started` : undefined;
+      const skip = !leaves.has(n.id) ? 'its open parts are the work' : n.class === 'not-started' && limit && started >= limit ? `its initiative starts ${limit} at a time, and ${started} ${started === 1 ? 'is' : 'are'} started` : undefined;
       out.set(n.id, { key: n.key, program: s.kindId, at: at++, ...(skip ? { skip } : {}) });
     }
   }
@@ -259,7 +259,7 @@ export function nextLines(ctx: Pick<AppContext, 'config'>, streams: readonly Str
   if (!streams.length) return [none];
   const link = (x: Pick<NextItem, 'key' | 'title' | 'workspace'>): string => titledLink(x.key, x.title, itemLink(ctx, x.workspace, x.key));
   return streams.flatMap((s) => [
-    `  ${s.top ? link(s.top) : 'work under no outcome'}${s.running ? '' : ' (no stream is running; the first that may start)'}: ${s.next ? `${link(s.next)}  ${s.next.state}` : 'nothing may start now'}`,
+    `  ${s.top ? link(s.top) : 'work under no initiative'}${s.running ? '' : ' (no initiative is running; the first that may start)'}: ${s.next ? `${link(s.next)}  ${s.next.state}` : 'nothing may start now'}`,
     ...s.skipped.map((x) => `    skipped ${link(x)}: ${x.why}`),
     ...(s.more ? [`    and ${s.more} more skipped`] : []),
   ]);

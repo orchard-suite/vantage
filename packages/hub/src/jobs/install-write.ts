@@ -105,19 +105,19 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
     return t;
   }
   if (t.on === 'stale') {
-    if (mode !== 'workspace') throw badRequest("stale work starts only a workspace job: a change is judged once for the workspace, never once for each person");
+    if (mode !== 'workspace') throw badRequest("stale work starts only a space job: a change is judged once for the space, never once for each person");
     return t;
   }
   if (t.on === 'triage') {
-    if (mode !== 'workspace') throw badRequest("triage starts only a workspace job: a space has one triage agent, never one for each person");
+    if (mode !== 'workspace') throw badRequest("triage starts only a space job: a space has one triage agent, never one for each person");
     return { on: 'triage', itself: t.itself ?? false };
   }
   if (t.on === 'showcase') {
-    if (mode !== 'workspace') throw badRequest('finished work starts only a workspace job: an item gets one showcase for the workspace, never one for each person');
+    if (mode !== 'workspace') throw badRequest('finished work starts only a space job: an item gets one showcase for the space, never one for each person');
     return t;
   }
   if (t.on === 'released') {
-    if (mode !== 'workspace') throw badRequest('released work starts only a workspace job: shipped work is closed once for the workspace, never once for each person');
+    if (mode !== 'workspace') throw badRequest('released work starts only a space job: shipped work is closed once for the space, never once for each person');
     return t;
   }
   if (t.on === 'schedule') {
@@ -142,7 +142,7 @@ export async function templateOf(ctx: AppContext, p: Principal, name: string): P
   const read = await jobTemplate(ctx, p, name);
   if (!read) throw new HttpError(503, 'this hub reads no catalog (CATALOG_ASK), so it has no job templates to install');
   if (read.error) throw new HttpError(502, `The catalog did not answer: ${read.error}`);
-  if (!read.template) throw notFound(`template ${name} (a catalog agent_template that runs as a workspace or personal job, or live)`);
+  if (!read.template) throw notFound(`template ${name} (a catalog agent_template that runs as a space or personal job, or live)`);
   return read.template;
 }
 
@@ -165,13 +165,13 @@ async function peopleOf(ctx: AppContext, ws: WorkspaceRow, addresses: readonly s
   const rows = await ctx.db.query<{ id: string; address: string }>('select id, lower(email) as address from users where org_id = $1 and lower(email) = any($2::text[]) and disabled_at is null', [ws.org_id, wanted]);
   const missing = wanted.filter((a) => !rows.some((r) => r.address === a));
   if (missing.length) throw badRequest(`no one signs in here as ${missing.join(', ')}`);
-  for (const r of rows) if (!(await opens(ctx, ws, r.id))) throw badRequest(`${r.address} does not open ${ws.slug}; ${ws.kind === 'personal' ? 'a personal workspace serves its owner alone' : 'share it with them first'}`);
+  for (const r of rows) if (!(await opens(ctx, ws, r.id))) throw badRequest(`${r.address} does not open ${ws.slug}; ${ws.kind === 'personal' ? 'a personal space serves its owner alone' : 'share it with them first'}`);
   return rows.map((r) => r.id);
 }
 
 async function liveWorkspace(ctx: AppContext, orgId: string, slug: string): Promise<WorkspaceRow> {
   const ws = await workspaceBySlug(ctx.db, orgId, slug);
-  if (!ws) throw notFound(`workspace ${slug}`);
+  if (!ws) throw notFound(`space ${slug}`);
   if (ws.disabled_at) throw conflict(`${slug} is archived; restore it before installing a job there`);
   return ws;
 }
@@ -218,11 +218,11 @@ export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRo
   if (!templateFits(template.fits, ws, await treeOf(ctx.db, p.orgId))) throw badRequest(`${template.name} fits ${template.fits.join(', ')}; ${ws.slug} is none of them (VAN-3112)`);
   const mode = template.mode;
   if (mode === 'live') {
-    if (template.covers !== 'workspace') throw badRequest(`${template.name} names a person's own tools: a Platform admin switches it on for the whole organization, and it is installed in no workspace (ORC-0067)`);
+    if (template.covers !== 'workspace') throw badRequest(`${template.name} names a person's own tools: a Platform admin switches it on for the whole organization, and it is installed in no space (ORC-0067)`);
     if (input.people?.length) throw badRequest(`${template.name} is a live template: it names no people, and covers each person who belongs to ${ws.slug}`);
     if (input.acts !== undefined || input.model != null || input.budget != null || input.guidance) throw badRequest(`${template.name} is a live template: it runs no agent of its own, so it takes no acts, model, budget, or guidance`);
   }
-  if (mode === 'workspace' && input.people?.length) throw badRequest(`${template.name} is a workspace job: it works for no one person, so it names no people`);
+  if (mode === 'workspace' && input.people?.length) throw badRequest(`${template.name} is a space job: it works for no one person, so it names no people`);
   const people = mode === 'personal' ? await peopleOf(ctx, ws, input.people?.length ? input.people : ws.kind === 'personal' ? [await addressOf(ctx, ws.owner_user_id)] : []) : [];
   if (mode === 'personal' && !people.length) throw badRequest(`${template.name} is a personal job: name the people it serves (people), each of whom turns it on for themselves`);
   const settings: Settings = { acts: input.acts ?? 'suggest', model: (await modelOf(ctx, p.orgId, input.model)) ?? null, budget: input.budget ?? null, guidance: input.guidance ?? '', trigger: triggerOf(input.trigger, template) };
@@ -273,7 +273,7 @@ async function leaves(ctx: AppContext, before: Install, why: string, after?: Ins
  * changes what fires it and whom it serves.
  */
 export async function changeInstall(ctx: AppContext, p: Principal, id: string, input: SettingsInput & { readonly people?: readonly string[] | undefined }): Promise<Install> {
-  if ((input.trigger !== undefined || input.people !== undefined) && !can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room changes what fires a job and whom it serves; its workspace owner sets how it acts, its model, its budget, and its guidance');
+  if ((input.trigger !== undefined || input.people !== undefined) && !can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room changes what fires a job and whom it serves; its space owner sets how it acts, its model, its budget, and its guidance');
   const model = await modelOf(ctx, p.orgId, input.model);
   let was: Install | undefined;
   const changed = await ctx.db.transaction(async (tx) => {
@@ -291,7 +291,7 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
     };
     if (Object.keys(terms).length) at = await appendInstall(tx, p.orgId, id, at, { type: 'changed', ...terms }, p);
     if (input.people !== undefined) {
-      if (at.mode !== 'personal') throw badRequest('a workspace job names no people');
+      if (at.mode !== 'personal') throw badRequest('a space job names no people');
       const want = await peopleOf({ ...ctx, db: tx }, ws, input.people);
       if (!want.length) throw badRequest('a personal job names at least one person; remove the install to stop it for everyone');
       const add = want.filter((u) => !at.people.some((x) => x.user === u));
@@ -316,14 +316,14 @@ export async function switchInstall(ctx: AppContext, p: Principal, id: string, o
   if (found.mode === 'personal') {
     const userId = person ? await userByAddress(ctx, p.orgId, person) : p.userId;
     if (userId !== p.userId && !can(p, 'jobs', 'act')) throw forbidden('only the person a personal job serves turns it on or off for themselves, or whoever acts in the Jobs room');
-    if (!found.people.some((x) => x.user === userId)) throw forbidden(`${found.template} in this workspace does not name ${person ?? 'you'}; a Platform admin names whom it serves`);
+    if (!found.people.some((x) => x.user === userId)) throw forbidden(`${found.template} in this space does not name ${person ?? 'you'}; a Platform admin names whom it serves`);
     const flipped = await flip(ctx, p, id, on, userId);
     if (on) await queueGrant(ctx, ctx.db, p.orgId, userId);
     // Turned on, a job on finished turns takes up the turns already waiting, with no new turn to wake it.
     if (on && flipped.trigger.on === 'turns') await turnsSaved(ctx, p.orgId, userId);
     return flipped;
   }
-  if (person) throw badRequest('a workspace job is on or off for the whole workspace; it takes no person');
+  if (person) throw badRequest('a space job is on or off for the whole space; it takes no person');
   const flipped = await flip(ctx, p, id, on);
   if (!on) await leaves(ctx, found, 'was turned off', flipped);
   // Turned on, a job on finished work takes up what its workspace already owes, with no item write to wake it.
@@ -336,7 +336,7 @@ async function flip(ctx: AppContext, p: Principal, id: string, on: boolean, pers
   return ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
     if (install.mode !== 'personal') {
-      if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room turns its ${install.mode === 'live' ? "tools for Sprout" : 'workspace jobs'} on or off`);
+      if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room turns its ${install.mode === 'live' ? "tools for Sprout" : 'space jobs'} on or off`);
       if ((install.onBy !== null) === on) return install;
       return appendInstall(tx, p.orgId, id, install, { type: 'switched', on }, p);
     }
@@ -364,12 +364,12 @@ export async function setValues(ctx: AppContext, p: Principal, id: string, value
   const problem = checkValues(found.options, values);
   if (problem) throw badRequest(problem);
   const userId = found.mode === 'personal' ? (person ? await userByAddress(ctx, p.orgId, person) : p.userId) : undefined;
-  if (found.mode !== 'personal' && person) throw badRequest('a workspace job holds one set of values for the workspace; it takes no person');
+  if (found.mode !== 'personal' && person) throw badRequest('a space job holds one set of values for the space; it takes no person');
   if (userId !== undefined && userId !== p.userId && !can(p, 'jobs', 'act')) throw forbidden('only the person a personal job serves picks its values, or whoever acts in the Jobs room');
   return ctx.db.transaction(async (tx) => {
     const { install, ws } = await forChange(tx, p.orgId, id);
     if (userId === undefined) {
-      if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room picks its workspace jobs' values`);
+      if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room picks its space jobs' values`);
       return appendInstall(tx, p.orgId, id, install, { type: 'valued', values }, p);
     }
     if (!install.people.some((x) => x.user === userId)) throw forbidden(`${install.template} does not name ${person ?? 'you'}; a Platform admin names whom it serves`);
@@ -386,7 +386,7 @@ export async function userByAddress(ctx: AppContext, orgId: string, address: str
 /** Stops every job in a workspace at once, or lets them run again: its owner's switch, or an admin's. */
 export async function holdWorkspace(ctx: AppContext, p: Principal, slug: string, held: boolean): Promise<{ readonly held: boolean }> {
   const ws = await workspaceBySlug(ctx.db, p.orgId, slug);
-  if (!ws) throw notFound(`workspace ${slug}`);
+  if (!ws) throw notFound(`space ${slug}`);
   if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${slug}'s owner or whoever acts in the Jobs room stops its jobs`);
   if (held) await ctx.db.query('insert into job_holds (workspace_id, org_id, held_by) values ($1, $2, $3) on conflict (workspace_id) do nothing', [ws.id, p.orgId, p.userId]);
   else await ctx.db.query('delete from job_holds where workspace_id = $1', [ws.id]);

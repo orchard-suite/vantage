@@ -60,7 +60,7 @@ export async function feedReader(db: Db, p: Principal): Promise<FeedReader> {
   );
   if (!row) throw forbidden(`only a job run reads a feed, and ${p.run} is not a run the hub fired`);
   const own = row.person ? row.person === p.userId : p.token?.scope.reach === 'installs' && scopeReaches(p.token.scope, row.workspace_id);
-  if (!own) throw forbidden(`the run ${p.run} is not this caller's: a personal job's run reads as its person, a workspace job's with its install token`);
+  if (!own) throw forbidden(`the run ${p.run} is not this caller's: a personal job's run reads as its person, a space job's with its install token`);
   return { orgId: p.orgId, install: row.install_id, person: row.person ?? '', workspaceId: row.workspace_id, workspace: row.slug };
 }
 

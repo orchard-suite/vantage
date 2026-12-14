@@ -10,7 +10,7 @@ const keyed = (h: Record<string, string>): Record<string, string> => ({ ...h, 'i
 
 const item = async (s: Awaited<ReturnType<typeof seeded>>, key: string) => (await s.t.json(`/api/v1/items/${key}`, { headers: s.ada.headers })).body;
 
-describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => {
+describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
   test('every issue becomes an item with its fields, comments, links, files, and provenance, numbered as in Jira', async () => {
     const s = await seeded();
     const r = await s.push([
@@ -70,7 +70,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect(listed.find((w) => w.slug === s.mirror)).toMatchObject({ role: 'viewer', lock: 'mirror', sister: s.native });
   });
 
-  test('cutover keeps every item and its provenance, stops the connector, and the workspace takes writes at once', async () => {
+  test('cutover keeps every item and its provenance, stops the connector, and the space takes writes at once', async () => {
     const s = await seeded();
     await s.push([ticket('SHOP-1')]);
     const cut = await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'DELETE', headers: s.ada.headers });
@@ -84,7 +84,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/mirror`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'shop', mapping: MAPPING }) })).status).toBe(409);
   });
 
-  test('the read-only switch is refused on a live mirror and locks any other workspace until it is turned off', async () => {
+  test('the read-only switch is refused on a live mirror and locks any other space until it is turned off', async () => {
     const s = await seeded();
     expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/read-only`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: true }) })).status).toBe(409);
     expect((await s.t.json(`/api/v1/workspaces/${s.native}/read-only`, { method: 'PUT', headers: s.bob.headers, body: JSON.stringify({ on: true }) })).status).toBe(403);
@@ -106,7 +106,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect((await s.t.json(`/api/v1/workspaces/${s.native}/sister`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ sister: s.mirror }) })).status).toBe(400);
   });
 
-  test('an agent sets members in bulk, also while the workspace is locked', async () => {
+  test('an agent sets members in bulk, also while the space is locked', async () => {
     const s = await seeded();
     await testUser(s.t.ctx, 'cy');
     const r = await s.t.json(`/api/v1/workspaces/${s.mirror}/members`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ members: [{ who: 'bob@example.com', role: 'viewer' }, { who: 'new@example.com', role: 'viewer' }, { who: 'team:nobody', role: 'viewer' }] }) });

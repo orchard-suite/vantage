@@ -283,7 +283,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // The workspace the reader names, also one an admin reaches from the admin console; else their own space.
     const named = asked ? await requireWorkspace(ctx.db, p, asked, 'viewer').catch(() => undefined) : undefined;
     const workspace = (named?.role === 'author' ? named : undefined) ?? editable.find((w) => w.kind === 'personal' && w.owner_user_id === p.userId) ?? editable[0];
-    if (!workspace) throw new HttpError(403, 'you cannot edit any workspace on this hub');
+    if (!workspace) throw new HttpError(403, 'you cannot edit any space on this hub');
     const view = newView({
       userId: p.userId,
       workspace,

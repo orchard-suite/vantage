@@ -98,7 +98,7 @@ async function placeRegistry(db: Db, orgId: string, workspaceId: string, registr
   const prefix = String(registry['prefix']);
   const existing = await registryByPrefix(db, orgId, prefix);
   if (existing) {
-    return existing.workspace_id === workspaceId ? { id: existing.id, line: { kind: 'registry', name: prefix, status: 'exists' } } : { id: undefined, line: { kind: 'registry', name: prefix, status: 'refused', why: `another workspace's registry holds the prefix ${prefix}` } };
+    return existing.workspace_id === workspaceId ? { id: existing.id, line: { kind: 'registry', name: prefix, status: 'exists' } } : { id: undefined, line: { kind: 'registry', name: prefix, status: 'refused', why: `another space's registry holds the prefix ${prefix}` } };
   }
   if (await codeTaken(db, orgId, prefix)) return { id: undefined, line: { kind: 'registry', name: prefix, status: 'refused', why: `a space's work holds, or once held, the code ${prefix}` } };
   const exported = String(registry['id']);

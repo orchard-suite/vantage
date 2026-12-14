@@ -39,7 +39,7 @@ const send = (t: Awaited<ReturnType<typeof seeded>>['t'], path: string, method: 
   t.json(path, { method, headers: { ...headers, ...(key ? { 'idempotency-key': key } : {}) }, body: JSON.stringify(body) });
 
 describe('modules through a port', () => {
-  test('an app loads its kinds file from its pipeline only once an admin registers it, and only into its own workspace', async () => {
+  test('an app loads its kinds file from its pipeline only once an admin registers it, and only into its own space', async () => {
     const { t, admin, ws, forms } = await seeded();
     expect((await send(t, '/api/v1/kinds/FRM', 'PUT', forms, { yaml: FORMS })).status).toBe(403);
     expect((await send(t, '/api/v1/apps', 'POST', admin.headers, { clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['FRM'] })).status).toBe(200);

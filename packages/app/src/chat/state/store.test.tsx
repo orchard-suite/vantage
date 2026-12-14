@@ -74,7 +74,7 @@ describe("a conversation's store", () => {
     leave();
   });
 
-  test('says when its stream is lost, when it is back, and when the hub refused it for good', async () => {
+  test('says when its initiative is lost, when it is back, and when the hub refused it for good', async () => {
     const f = fakeConversations();
     const store = f.conversations.of('c1', summary({ seq: 5 }));
     const leave = store.subscribe(() => undefined);

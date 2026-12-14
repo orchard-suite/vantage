@@ -138,7 +138,7 @@ export function RightPanel({ conversationId, sideChat, configured, size, onFork 
   );
 
   const body = (
-    <div {...workspaceAreaProps('panel', 3, 'Workspace panel')} className="flex min-h-0 flex-1 flex-col bg-panel outline-none" data-right-panel>
+    <div {...workspaceAreaProps('panel', 3, 'Space panel')} className="flex min-h-0 flex-1 flex-col bg-panel outline-none" data-right-panel>
       <PanelTabs surfaces={panel.surfaces} activeSurfaceId={panel.activeSurfaceId} summaries={summaries} actions={actions} onActivate={(s) => rightPanelStore.activateSurface(ref, s.id)} onClose={close} layoutControls={layoutControls} />
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {active === null ? <PanelLauncher open={panel.open} actions={actions} /> : <SideThreadPane key={active.id} parentId={ref} surface={active} configured={configured} onClose={() => close([active])} onFork={onFork} />}
@@ -151,7 +151,7 @@ export function RightPanel({ conversationId, sideChat, configured, size, onFork 
       <DialogPrimitive.Root open={panel.open} onOpenChange={(open) => (open ? undefined : closePanel(false))}>
         <DialogPrimitive.Portal keepMounted>
           <DialogPrimitive.Backdrop className={cn(LAYER.dialog, 'fixed inset-0 bg-scrim transition-opacity duration-(--d-2) ease-out data-starting-style:opacity-0 data-ending-style:opacity-0')} />
-          <DialogPrimitive.Popup data-slot="sheet-popup" aria-label="Workspace panel" className={cn(LAYER.dialog, 'fixed inset-y-0 right-0 flex w-[min(42vw,28rem)] min-w-80 max-w-[28rem] flex-col border-line border-l bg-panel shadow-3 outline-none transition-[translate] duration-(--d-2) ease-out data-starting-style:translate-x-full data-ending-style:translate-x-full max-[760px]:w-[min(88vw,24rem)] max-[760px]:min-w-0')}>
+          <DialogPrimitive.Popup data-slot="sheet-popup" aria-label="Space panel" className={cn(LAYER.dialog, 'fixed inset-y-0 right-0 flex w-[min(42vw,28rem)] min-w-80 max-w-[28rem] flex-col border-line border-l bg-panel shadow-3 outline-none transition-[translate] duration-(--d-2) ease-out data-starting-style:translate-x-full data-ending-style:translate-x-full max-[760px]:w-[min(88vw,24rem)] max-[760px]:min-w-0')}>
             {body}
           </DialogPrimitive.Popup>
         </DialogPrimitive.Portal>
@@ -160,7 +160,7 @@ export function RightPanel({ conversationId, sideChat, configured, size, onFork 
   }
   if (!panel.open) return null;
   return (
-    <aside aria-label="Workspace panel" className={cn('relative flex min-h-0 shrink-0 flex-col border-line border-l', panel.maximized && 'flex-1')} style={panel.maximized ? undefined : { width: size.width }}>
+    <aside aria-label="Space panel" className={cn('relative flex min-h-0 shrink-0 flex-col border-line border-l', panel.maximized && 'flex-1')} style={panel.maximized ? undefined : { width: size.width }}>
       {panel.maximized ? null : <div role="separator" aria-orientation="vertical" aria-label="Resize panel" className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none" {...size.handle} />}
       {body}
     </aside>

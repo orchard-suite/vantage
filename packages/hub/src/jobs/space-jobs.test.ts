@@ -9,7 +9,7 @@ const PAGE = { accept: 'text/html', 'sec-fetch-dest': 'document' };
 const row = (rows: readonly JobRow[], id: string): JobRow | undefined => rows.find((r) => r.id === id);
 
 describe("a space's jobs", () => {
-  test('its owner holds a workspace job, a member reads it, each person sees the personal jobs that serve them, and an admin sees every one', async () => {
+  test('its owner holds a space job, a member reads it, each person sees the personal jobs that serve them, and an admin sees every one', async () => {
     const { t, ada, bob, cy } = await seeded();
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
     await switchInstall(t.ctx, ada.principal, tidy.id, true);

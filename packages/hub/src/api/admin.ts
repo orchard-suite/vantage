@@ -60,7 +60,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ users: rows });
   });
 
-  reg.add({ method: 'patch', path: '/admin/users/:user', summary: 'Disable or enable a user, set their system role (VAN-2034: System reader, System admin, or Platform admin; a System admin grants only System reader and never changes a System admin or a Platform admin), set org reader as a Platform admin (every workspace opens to them as a viewer, VAN-3081), let them make team workspaces, turn their restricted area on or off (VAN-2023: a hidden space only they open, which estate reach never shows), or add addresses they are known by (VAN-3024; an address a pending person holds brings that person in). Disabling expires their guest links; a Platform admin who disables also takes their personal workspace, and a System admin leaves it for one', tag: 'admin', params: ['user'], body: { disabled: 'true|false', system: 'reader|admin|platform|null', reader: 'true|false', workspaceCreator: 'true|false', area: 'true|false', addresses: '["user@example.com"]' }, auth: 'admin' });
+  reg.add({ method: 'patch', path: '/admin/users/:user', summary: 'Disable or enable a user, set their system role (VAN-2034: System reader, System admin, or Platform admin; a System admin grants only System reader and never changes a System admin or a Platform admin), set org reader as a Platform admin (every space opens to them as a viewer, VAN-3081), let them make team spaces, turn their restricted area on or off (VAN-2023: a hidden space only they open, which estate reach never shows), or add addresses they are known by (VAN-3024; an address a pending person holds brings that person in). Disabling expires their guest links; a Platform admin who disables also takes their personal space, and a System admin leaves it for one', tag: 'admin', params: ['user'], body: { disabled: 'true|false', system: 'reader|admin|platform|null', reader: 'true|false', workspaceCreator: 'true|false', area: 'true|false', addresses: '["user@example.com"]' }, auth: 'admin' });
   app.patch('/admin/users/:user', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ disabled: z.boolean().optional(), system: z.enum(SYSTEM_ROLES).nullable().optional(), reader: z.boolean().optional(), workspaceCreator: z.boolean().optional(), area: z.boolean().optional(), addresses: z.array(z.string().refine((a) => normalAddress(a) !== undefined, 'an address is name@domain')).max(20).optional() }));
@@ -97,7 +97,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/admin/notices', summary: "Who the organization's notices reach (VAN-6004): only the people named, by address, or everyone when only is null", tag: 'admin', auth: 'admin' });
   app.get('/admin/notices', async (c) => c.json(await noticesSetting(ctx.db, principal(c).orgId)));
 
-  reg.add({ method: 'put', path: '/admin/notices', summary: "Name who the organization's notices reach while it rolls the hub out (VAN-6004): anyone else is neither told in their inbox nor sent anything, and a workspace's list reaches only its people on this one. only: null reaches everyone again; nothing held back is sent later", tag: 'admin', body: { only: '["person@example.com"] or null' }, auth: 'admin' });
+  reg.add({ method: 'put', path: '/admin/notices', summary: "Name who the organization's notices reach while it rolls the hub out (VAN-6004): anyone else is neither told in their inbox nor sent anything, and a space's list reaches only its people on this one. only: null reaches everyone again; nothing held back is sent later", tag: 'admin', body: { only: '["person@example.com"] or null' }, auth: 'admin' });
   app.put('/admin/notices', async (c) => {
     const p = principal(c);
     const input = await body(c, NoticesSettingSchema);
@@ -157,14 +157,14 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ id: done.id, slug: done.slug, status: done.status, disabled: true, purgeAfter: done.purgeAfter });
   });
 
-  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/restore', summary: 'Restore an archived or deleted workspace as it was: its content, members, grants, and settings, with any purge cancelled (VAN-3077)', tag: 'admin', params: ['workspace'], auth: 'admin' });
+  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/restore', summary: 'Restore an archived or deleted space as it was: its content, members, grants, and settings, with any purge cancelled (VAN-3077)', tag: 'admin', params: ['workspace'], auth: 'admin' });
   app.post('/admin/workspaces/:workspace/restore', async (c) => {
     const p = principal(c);
     const done = await restoreWorkspace(ctx, p, who(p), c.req.param('workspace'));
     return c.json({ id: done.id, slug: done.slug, status: done.status, disabled: false });
   });
 
-  reg.add({ method: 'get', path: '/admin/publications', summary: 'Every publication in the org, waiting ones first, with its workspace, document, who set it up, and whether it may run', tag: 'admin', auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/publications', summary: 'Every publication in the org, waiting ones first, with its space, document, who set it up, and whether it may run', tag: 'admin', auth: 'admin' });
   app.get('/admin/publications', async (c) => {
     const p = principal(c);
     const [rows, pol] = await Promise.all([orgPublications(ctx.db, p.orgId), hubPolicy(ctx, p.orgId)]);
@@ -187,7 +187,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     });
   }
 
-  reg.add({ method: 'get', path: '/admin/connectors', summary: 'Every connector in the org, waiting ones first, with its workspace, its OAuth client, who added it, and whether it may push', tag: 'admin', auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/connectors', summary: 'Every connector in the org, waiting ones first, with its space, its OAuth client, who added it, and whether it may push', tag: 'admin', auth: 'admin' });
   app.get('/admin/connectors', async (c) => {
     const p = principal(c);
     const rows = await orgConnectors(ctx.db, p.orgId);
@@ -208,7 +208,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     });
   }
 
-  reg.add({ method: 'get', path: '/admin/retention', summary: 'Retention defaults and per-workspace overrides', tag: 'admin', auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/retention', summary: 'Retention defaults and per-space overrides', tag: 'admin', auth: 'admin' });
   app.get('/admin/retention', async (c) => {
     const p = principal(c);
     const rows = await ctx.db.query<{ slug: string; settings: Record<string, unknown> }>('select slug, settings from workspaces where org_id = $1 order by slug', [p.orgId]);
@@ -256,7 +256,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ job: jobId ?? null }, 202);
   });
 
-  reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a workspace holds, each by name or * for every name, with a warn and a limit. Past warn the Health room raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });
+  reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a space holds, each by name or * for every name, with a warn and a limit. Past warn the Health room raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });
   app.put('/admin/load/budgets', async (c) => {
     const p = principal(c);
     const set = await ctx.load.budgets.save(p.orgId, await c.req.json().catch(() => null));
@@ -264,7 +264,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ budgets: set });
   });
 
-  reg.add({ method: 'get', path: '/admin/hub-settings', summary: "The hub's own settings (VAN-5048 point 4): whether connectors and publications wait for an admin, how many versions each document keeps, a deleted workspace's purge grace, and Sprout's caps per turn; follows names the values that still follow the deployment", tag: 'admin', auth: 'admin', responses: { '200': '{ settings, follows }' } });
+  reg.add({ method: 'get', path: '/admin/hub-settings', summary: "The hub's own settings (VAN-5048 point 4): whether connectors and publications wait for an admin, how many versions each document keeps, a deleted space's purge grace, and Sprout's caps per turn; follows names the values that still follow the deployment", tag: 'admin', auth: 'admin', responses: { '200': '{ settings, follows }' } });
   app.get('/admin/hub-settings', async (c) => {
     const p = principal(c);
     const [pol, follows] = await Promise.all([hubPolicy(ctx, p.orgId), followsDeployment(ctx.dbRead, p.orgId)]);
@@ -295,7 +295,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await writeWriting(ctx, p, await c.req.json().catch(() => null), p.surface));
   });
 
-  reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by workspace and source, the file store, and cleanup; the Health room reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
+  reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by space and source, the file store, and cleanup; the Health room reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
   app.post('/admin/load/census', async (c) => {
     const p = principal(c);
     const job = await queueCensus(ctx, `now:${new Date().toISOString().slice(0, 16)}`);
@@ -303,7 +303,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ job }, 202);
   });
 
-  reg.add({ method: 'post', path: '/admin/one-form', summary: 'Move every document that still mixes forms to one form each (VAN-3110): each page and each deck a diagram carries becomes a document of its own beside it, and old links, comments, and guest links follow. A dry run, the default, only lists what would move', tag: 'admin', body: { dryRun: 'default true; false moves them', workspace: 'optional: only this workspace' }, auth: 'admin', responses: { '200': 'each mixed document with the documents its pages and decks become; one whose move failed says why and is left as it was' } });
+  reg.add({ method: 'post', path: '/admin/one-form', summary: 'Move every document that still mixes forms to one form each (VAN-3110): each page and each deck a diagram carries becomes a document of its own beside it, and old links, comments, and guest links follow. A dry run, the default, only lists what would move', tag: 'admin', body: { dryRun: 'default true; false moves them', workspace: 'optional: only this space' }, auth: 'admin', responses: { '200': 'each mixed document with the documents its pages and decks become; one whose move failed says why and is left as it was' } });
   app.post('/admin/one-form', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ dryRun: z.boolean().default(true), workspace: z.string().min(1).optional() }));

@@ -5,7 +5,7 @@ import { REPLY_SHOWN } from './shown.ts';
 const piece = (key: string, title: string, why = 'its holder'): LeftPiece => ({ key, title, url: `https://hub.example.com/w/shop/work/${key}`, why });
 const left = (over: Partial<LeftAnswer>): LeftAnswer => ({ handout: 'Open the shop', next: [], after: [], person: [], more: 0, ...over });
 
-describe('the reason a session goes on with its hand-out', () => {
+describe('the reason a session goes on with its order', () => {
   test('names the next pieces, titled and linked, then what comes after them, and says to keep going', () => {
     const reason = leftReason(left({ next: [piece('SW-1', 'Stock the shelves')], after: [piece('SW-2', 'Price the stock', 'the items it waits on: SW-1')] }))!;
     expect(reason).toContain('not done: Open the shop');

@@ -30,7 +30,7 @@ export const ANALYTICS_GRANTS = 'analytics-grants';
 const Who = z.string().trim().min(1).max(254).describe('A person by email, or a team as team:<slug>');
 const ScopeEntrySchema = z
   .object({
-    grants: z.array(Who).max(200).optional().describe("Who reads numbers about people in every workspace this scope owns"),
+    grants: z.array(Who).max(200).optional().describe("Who reads numbers about people in every space this scope owns"),
     share: z.boolean().optional().describe('Whether its numbers by person go into the dataset tables; unset, the nearest scope above that says decides, and none says no'),
   })
   .strict();
@@ -38,7 +38,7 @@ type ScopeEntry = z.output<typeof ScopeEntrySchema>;
 
 export const GrantsDocSchema = z
   .object({
-    workspaces: z.record(z.string().min(1), z.array(Who).max(200)).optional().describe('By workspace slug: who reads numbers about its people'),
+    workspaces: z.record(z.string().min(1), z.array(Who).max(200)).optional().describe('By space slug: who reads numbers about its people'),
     scopes: z.record(z.string().min(1), ScopeEntrySchema).optional().describe('By scope id'),
   })
   .strict();
@@ -141,7 +141,7 @@ export async function changeGrants(ctx: AppContext, p: Principal, given: GrantsD
   const writes: { workspace?: string; scope?: string; subjects: { kind: 'user' | 'team'; id: string }[]; share?: boolean | null }[] = [];
   for (const slug of wsChanged) {
     const ws = open.get(slug);
-    if (!ws) throw badRequest(`workspaces.${slug}: no workspace ${slug} you may open`);
+    if (!ws) throw badRequest(`workspaces.${slug}: no space ${slug} you may open`);
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or a Platform admin gives its analytics grant`);
     writes.push({ workspace: ws.id, subjects: await Promise.all((wsNext[slug] ?? []).map((w) => subjectOf(ctx, p, `workspaces.${slug}`, w))) });
   }

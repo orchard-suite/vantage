@@ -75,7 +75,7 @@ export function governanceModel(v: GovernanceView): GovModel {
         rulesFromId: s.rulesFrom ?? '',
         ...(s.parent ? { parent: nameOf(s.parent) } : {}),
         ...(count ? { topics: `hands out ${plural(count, 'topic')}` } : {}),
-        hands: Object.entries(s.topics).map(([topic, g]) => ({ topic: g.name ? `${g.name} (${topic})` : topic, to: `to ${g.owner !== undefined ? nameOf(g.owner) : `workspace ${g.workspace}`}${g.steward ? `, lead ${g.steward}` : ''}`, ...(g.applies ? { applies: `Applies ${g.applies}` } : {}) })),
+        hands: Object.entries(s.topics).map(([topic, g]) => ({ topic: g.name ? `${g.name} (${topic})` : topic, to: `to ${g.owner !== undefined ? nameOf(g.owner) : `space ${g.workspace}`}${g.steward ? `, lead ${g.steward}` : ''}`, ...(g.applies ? { applies: `Applies ${g.applies}` } : {}) })),
         ...(s.home !== undefined ? { home: { name: s.home, href: `/scopes/${encodeURIComponent(s.id)}` } } : {}),
         makeHome: s.home === undefined && v.admin && v.homeKinds.includes(s.kind),
         governs: governs.has(s.id),

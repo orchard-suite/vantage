@@ -44,7 +44,7 @@ async function refusal(ctx: AppContext, p: Principal, f: Found, verb: 'discard' 
   if (owner && (owner.kind === 'user' ? owner.id === p.userId : p.teamIds.includes(owner.id))) return undefined;
   const ws = await maybe<{ owner: string | null }>(ctx.db, 'select owner_user_id as owner from workspaces where id = $1', [f.kind.workspace_id]);
   if (ws?.owner === p.userId) return undefined;
-  return `only ${f.item.key}'s owner, the owner of its kind's workspace, or a Platform admin ${verb}s it`;
+  return `only ${f.item.key}'s owner, the owner of its kind's space, or a Platform admin ${verb}s it`;
 }
 
 /** The most documents a dry run reads for a key's citations; past it, it says how many more the search named. */

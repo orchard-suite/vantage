@@ -191,7 +191,7 @@ describe('the command form', () => {
     const me = await t.bearer('author');
     const hub = await agent(t, me.headers);
     await hub.call('vantage_write', { writes: [{ address: '~/plan', text: 'title: Plan\nkind:\n  prefix: PL\n  name: Plan\n  base: roadmap-item\nviews: []\n' }] });
-    await hub.call('vantage_write', { writes: [{ address: 'PL', text: '---\ntitle: An outcome\n---\n\nBody.\n' }] });
+    await hub.call('vantage_write', { writes: [{ address: 'PL', text: '---\ntitle: An initiative\n---\n\nBody.\n' }] });
     const card = await hub.call('vantage_read', { addresses: ['AUTH-1'] });
     const report = /report done → (\S+)/.exec(card)?.[1];
     expect(report).toBeDefined();
@@ -202,7 +202,7 @@ describe('the command form', () => {
 });
 
 describe('queries in the text space', () => {
-  test('a query sent under another argument name is taken as the call it meant, never answered as the workspace list', async () => {
+  test('a query sent under another argument name is taken as the call it meant, never answered as the space list', async () => {
     const { hub } = await seeded();
     const r = await hub.attempt('vantage_outline', { query: '?kind: SW limit: 3' });
     expect(r.isError).toBeFalsy();

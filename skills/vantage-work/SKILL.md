@@ -1,11 +1,11 @@
 ---
 name: vantage-work
-description: "Work a Vantage hub's tracked items as an agent: take one, claim it, do it, ask when stuck, finish with a handoff. Use to pick up or finish an item, and before building where vantage.yaml names a work kind."
+description: "Work a Vantage hub's tracked items as an agent: take one, claim it, do it, ask when stuck, finish with a handoff. Use to pick up or finish an item, and before building where vantage.yaml names a work type."
 ---
 
 # Work an item
 
-An item is tracked work in a hub: a key (`SW-12`), a state its kind's
+An item is tracked work in a hub: a key (`SW-12`), a state its type's
 lifecycle moves it through, and the people and runs that hold it. Read
 `guide#kinds-and-items` once per session for the text form and the moves.
 
@@ -35,12 +35,12 @@ lifecycle moves it through, and the people and runs that hold it. Read
    the session line names a copy of that standard on disk: read the
    file, and before a write send its `held` version with `vantage_read`.
    Read the
-   outcome you serve and the decisions that bind you before you change
+   initiative you serve and the decisions that bind you before you change
    anything; a card cut short names the read that goes on. An item
    nobody delegated is not offered; take one only when your person asks
-   you to. A standing delegation over a scope or a kind offers every
+   you to. A standing delegation over a scope or a type offers every
    open item it covers. `vantage_outline @me` shows your person's own work across
-   every workspace: what waits on them (reviews, questions, moves, and
+   every space: what waits on them (reviews, questions, moves, and
    proposed records they accept or decline), what their agents work now,
    what they own and watch, and what is due.
 2. Claim the item and start it in one call, before you read past its
@@ -82,15 +82,15 @@ Work a person asks for in a conversation is tracked work too, and it is
 tracked before its first change, not after it lands.
 
 1. **See who else is here.** Read the repository's `vantage.yaml`. The
-   session hook names what is claimed in its kinds and the records each
-   claim follows (VAN-5023); with no hook line, `vantage_outline "?kind:
+   session hook names what is claimed in its types and the records each
+   claim follows (VAN-5023); with no hook line, `vantage_outline "?type:
    SW state: open -holder: none"`. Read those records before you shape or
    build: each item names who holds it. One that covers your work, or the same files, belongs
    to another run. Tell that run, or the person, before you start.
-2. **Find or file the item.** A program's work goes in the work kind of
-   the workspace that serves it: `vantage_read scopes/<program>` names
-   each one (`work:`). `vantage_find` the kind for the work. With
-   none, write one (`vantage_write` to the kind), as `guide#writing-an-item`
+2. **Find or file the item.** A program's work goes in the work type of
+   the space that serves it: `vantage_read scopes/<program>` names
+   each one (`work:`). `vantage_find` the type for the work. With
+   none, write one (`vantage_write` to the type), as `guide#writing-an-item`
    says (read it once a session: it holds your organization's rules),
    under its roadmap item
    (`part-of`), linked to the record that decided it (`decision`), with
@@ -107,7 +107,7 @@ tracked before its first change, not after it lands.
    (`guide#work-filed-after`). A session shows on Agents only once it
    claims an item (VAN-3169); a conversation that only read or answered
    files nothing.
-4. **Name it in every commit.** Where `vantage.yaml` names a `work` kind,
+4. **Name it in every commit.** Where `vantage.yaml` names a `work` type,
    each commit names the item, or the roadmap item it is part of, in
    any form the hub reads: `Work: SW-12`, `#SW-12`, a bare `SW-12`, or
    `Fixes SW-12` once your part is done. The repository's commit rules
@@ -126,7 +126,7 @@ every piece, one after another, each claimed, built, landed, and
 finished, until nothing left is yours (VAN-3131). Never end a turn to report one
 piece, and never to ask whether to go on.
 
-1. **Record the hand-out with your first claim**: `handout` with your
+1. **Record the order with your first claim**: `handout` with your
    person's words and every item they handed (`items`), or the query
    that names them. Name a parent, not only its first part: the hub
    brings its open parts and the open work it waits on, unless another
@@ -140,12 +140,12 @@ piece, and never to ask whether to go on.
    reply. Work what it says is yours, then reply once.
 3. **Stop only where a person must act**: an answer, an approval, a
    sign-in, an apply. For words (a fact, a choice), ask on the item
-   (`ask`), on any kind and in any state. For an act only they can do
+   (`ask`), on any type and in any state. For an act only they can do
    (run a script elevated, sign a form), file it as their task under the
    item: `{"item": "SW-12", "task": {"title": "Run the setup script
    elevated"}}`; the item waits on it, and your beat says when they mark
    it done. A step that belongs on a day takes `start` and `due`
-   (`YYYY-MM-DD`): before its start day it is on nobody's Desk, and it
+   (`YYYY-MM-DD`): before its start day it is in nobody's Inbox, and it
    frees itself that morning. Any item takes the same two days as
    labels (`guide#kinds-and-items`). For an approval in the catalog,
    link it `waits-on run:<catalog>#<id>`. For a ruling on a proposed
@@ -167,7 +167,7 @@ piece, and never to ask whether to go on.
 
 ## On the agentic base
 
-A work kind built on `agentic-work` (VAN-3071) moves Triage, Shaping,
+A work type built on `agentic-work` (VAN-3071) moves Triage, Shaping,
 Ready, Building, Verifying, Shipping, Releasing, Done
 (`guide#the-base-for-agentic-work`). Its card names the moves open to
 you; these are the ones that differ:
@@ -215,7 +215,7 @@ you; these are the ones that differ:
   address, account, or secret.
 - **Proof passes the check.** By default nobody presses it: once every
   line is ticked, your commits landed, and their pipeline is green, the
-  hub moves the item to Shipping with a note. A space or a kind may set
+  hub moves the item to Shipping with a note. A space or a type may set
   the check to a second agent or a person instead
   (`guide#who-does-each-step`); the space's outline says which.
 - **Never pass your own work.** Where a second agent checks, it is one
@@ -235,7 +235,7 @@ you; these are the ones that differ:
   worked now, the one that frees the most first. Stale means
   something the approval rests on moved since (`SW-12#footing` says
   what: a record, an item above, a box, or a release that shipped code
-  under a box it changes); quiet means no event for the kind's `stale_days`. When your
+  under a box it changes); quiet means no event for the type's `stale_days`. When your
   person asks you to judge a stale item, read what moved (the footing
   shows the text approved beside the text now), then say it still holds
   with the `holds` action and a note that says why, or move it back to
@@ -256,7 +256,7 @@ you; these are the ones that differ:
 
 - Change the item's body, title, or labels with `vantage_patch`; never
   write the whole item to change a line. On a laptop, `vantage_checkout`
-  of the kind's list gives you its items as files under
+  of the type's list gives you its items as files under
   `work/<space>/<kind>/`.
 - Before a long edit of a record, a page, or a document the item needs,
   lease it: `vantage_lease {"address": "SHOP-2001"}`. A lease tells others
@@ -276,7 +276,7 @@ you; these are the ones that differ:
 - Fix a wrong claim where it lives, then edit or retract the wrong note,
   by the id `SW-12#notes` shows: `{"item": "SW-12", "note_edit": {"id":
   4821, "text": "..."}}` or `{"item": "SW-12", "note_retract": {"id":
-  4821, "reason": "..."}}`. Its author, the item's owner, or a workspace
+  4821, "reason": "..."}}`. Its author, the item's owner, or a space
   owner may; the history keeps the old words. Never add a correction note
   (guide#notes-on-an-item).
 - Stuck on a decision only a person can make? Ask on the item:
@@ -303,7 +303,7 @@ you; these are the ones that differ:
 - Name a person in a note to tell them: `@ada@example.com`.
 - Your person wants to follow an item they do not hold? Watch it for them:
   `{"item": "SW-12", "watch": true}`.
-- Your person wants one off their Desk for now? Snooze it for them:
+- Your person wants one off their Inbox for now? Snooze it for them:
   `{"item": "SW-12", "snooze": "Tomorrow"}`, or a day; `false` brings it
   back. Only when they ask.
 - Never log milestones as notes. If your session dies, the claim's
@@ -330,10 +330,10 @@ you; these are the ones that differ:
 
 ## Under a standing delegation
 
-A steward may give you a scope or a kind with a policy
+A steward may give you a scope or a type with a policy
 (`vantage_outline delegations` lists yours; `guide#delegations-and-proposals`).
-It binds only a background run, one whose run kind names a delegation or
-a routine. The queue then offers that run every open item it covers.
+It binds only a background run, one whose run type names a delegation or
+a delegation job. The queue then offers that run every open item it covers.
 
 In a session your person started, no delegation applies: you act as
 them. Never file a proposal for your own person. Say in the conversation
@@ -353,7 +353,7 @@ moves and the ruling policy still stop you where they stop everyone.
 ## As an installed job
 
 A run the hub fired for a job install (`guide#jobs`) works for that
-install alone. Your token reaches only the workspaces your template is
+install alone. Your token reaches only the spaces your template is
 installed in.
 
 - Read `installs/<id>` first: its guidance weighs over your template's,

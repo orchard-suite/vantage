@@ -63,7 +63,7 @@ export async function nowFull(db: Db, def: KindDef, s: { readonly id: string; re
   );
   if (held.length < limit) return undefined;
   const program = s.scope ?? 'its program';
-  return `${s.key} waits: now holds ${held.length} outcome${held.length === 1 ? '' : 's'} for ${program} and its cap is ${limit} (VAN-3164): ${held.map((h) => `${h.key} (${h.title})`).join(', ')}. Move one out of now, and ${s.key} may go in`;
+  return `${s.key} waits: now holds ${held.length} initiative${held.length === 1 ? '' : 's'} for ${program} and its cap is ${limit} (VAN-3164): ${held.map((h) => `${h.key} (${h.title})`).join(', ')}. Move one out of now, and ${s.key} may go in`;
 }
 
 /**
@@ -137,7 +137,7 @@ async function asking(ctx: AppContext, f: Found): Promise<string | undefined> {
 export async function askNow(ctx: AppContext, p: Principal, f: Found, key: string | undefined): Promise<WriteAnswer> {
   const s = f.item;
   const outcome = s.links.find((l) => l.rel === 'part-of');
-  const cost = outcome ? `A part of an outcome: it carries the cost its outcome names.` : seenInUse(await bodyOf(ctx, s));
+  const cost = outcome ? `A part of an outcome: it carries the cost its initiative names.` : seenInUse(await bodyOf(ctx, s));
   if (!cost) throw badRequest(`${s.key} names no cost seen in use, so nobody may ask for it in now (ORC-0072); write its Seen in use section, then ask again`);
   if (!s.owner) throw badRequest(`${s.key} has no owner to say yes; give it one (owner: me) before it is asked into now`);
   const already = await asking(ctx, f);
@@ -159,7 +159,7 @@ export async function askNow(ctx: AppContext, p: Principal, f: Found, key: strin
     try {
       const made = await put(ctx, p, { kind, title: `Move ${s.key} into now`, owner, scope: s.scope, body }, key && `${key}:now`);
       ctx.log.info('roadmap.now-asked', { item: s.key, proposal: made.key, full: !!full });
-      return { status: made.status, key: s.key, line: `${s.key} waits for its owner's yes to go into now: ${made.key} asks them on their Desk (VAN-3164)${full ? `; ${full}` : ''}` };
+      return { status: made.status, key: s.key, line: `${s.key} waits for its owner's yes to go into now: ${made.key} asks them in their Inbox (VAN-3164)${full ? `; ${full}` : ''}` };
     } catch (err) {
       last = err;
     }

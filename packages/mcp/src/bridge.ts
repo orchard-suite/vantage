@@ -67,7 +67,7 @@ export function handoutFrom(env: string | undefined): HandOut | undefined {
   if (!raw) return undefined;
   if (raw.startsWith('{')) {
     const parsed = ITEM.shape.actions.element.shape.handout.safeParse(JSON.parse(raw));
-    if (!parsed.success || !parsed.data) throw new Error(`VANTAGE_HANDOUT is not a hand-out: ${parsed.error?.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ') ?? 'empty'}`);
+    if (!parsed.success || !parsed.data) throw new Error(`VANTAGE_HANDOUT is not an order: ${parsed.error?.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ') ?? 'empty'}`);
     return parsed.data;
   }
   return { words: raw.slice(0, 2000) };
@@ -291,7 +291,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       for (const a of args.actions) {
         const said = lines.find((l) => l.startsWith(`${a.item} `) || l.startsWith(`[${a.item} `) || l.startsWith(`[${a.item}]`)) ?? '';
         if (!a.item) continue;
-        if (a.claim && said.includes('keeps its hand-out')) handout = undefined;
+        if (a.claim && said.includes('keeps its order')) handout = undefined;
       }
       return r;
     }),
@@ -352,7 +352,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   laptop.registerTool(
     'vantage_checkout',
     {
-      description: 'Write a document, a registry, a record, or a workspace from the hub into a folder as files, to edit with your own read, search, and edit tools. Then vantage_sync the folder. Use it for any change of more than a line or two.',
+      description: 'Write a document, a registry, a record, or a space from the hub into a folder as files, to edit with your own read, search, and edit tools. Then vantage_sync the folder. Use it for any change of more than a line or two.',
       inputSchema: { address: z.string().describe('workspace/document, SHOP, SHOP-2001, or a workspace'), dir: z.string().describe('Absolute path of the folder; it is made when missing') },
     },
     ({ address, dir }) => guarded(async () => answer(await checkout(api, link.url, address, dir))),

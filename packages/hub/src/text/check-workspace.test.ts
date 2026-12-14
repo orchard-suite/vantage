@@ -10,7 +10,7 @@ views:
     title: The Whole Map
 ${withSeam ? '  - id: seam\n    title: The Seam\n' : ''}`;
 
-describe('every document of a workspace, listed and checked (VANW-912)', () => {
+describe('every document of a space, listed and checked (VANW-912)', () => {
   test('the outline pages through every document, and one call checks them all', async () => {
     const t = await testApp();
     const me = await t.bearer('reader', { admin: true });
@@ -18,7 +18,7 @@ describe('every document of a workspace, listed and checked (VANW-912)', () => {
     const create = (body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
     expect((await create({ yaml: MAP(true) })).status).toBe(201);
     expect((await create({ yaml: 'title: Guide\nviews:\n  - { id: guide, kind: doc, title: Guide, file: pages/guide.md }\n', pages: { 'pages/guide.md': 'See [the seam](view:map>seam).' } })).status).toBe(201);
-    for (let i = 0; i < 130; i++) expect((await create({ yaml: `title: Shelf ${String(i).padStart(3, '0')} of the long workspace\nnodes:\n  - { id: a, name: A }\n` })).status).toBe(201);
+    for (let i = 0; i < 130; i++) expect((await create({ yaml: `title: Shelf ${String(i).padStart(3, '0')} of the long space\nnodes:\n  - { id: a, name: A }\n` })).status).toBe(201);
     // The map loses the view the guide names; the save warns and goes on.
     expect((await t.json(`/api/v1/workspaces/${ws}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: MAP(false), expectedVersion: await headVersionOf(t, ws, 'map') }) })).status).toBe(200);
     const a = await agent(t, me.headers);

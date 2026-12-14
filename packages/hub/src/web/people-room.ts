@@ -83,7 +83,7 @@ export function peopleModel(f: PeopleFacts, o: { readonly tab: PeopleTab; readon
     sum: `${plural(live.length - pending, 'person', 'people')} signed in, ${pending} named and not yet in, ${plural(f.agents.length, 'agent')} at work for them.`,
     ...(o.tab === 'people' ? { people: peopleTab(f, o.show) } : {}),
     ...(o.tab === 'agents' ? { agents: agentsTab(f, byId) } : {}),
-    ...(o.tab === 'teams' ? { teams: { rows: a.teams.map((t) => ({ id: t.id, name: t.name, slug: t.slug, ...(t.group ? { group: t.group } : {}), members: t.members.map((label) => ({ id: a.people.find((p) => p.label === label)?.id ?? label, label })), workspaces: plural(t.workspaces, 'workspace') })), people: live.map((p) => ({ id: p.id, label: p.label })) } } : {}),
+    ...(o.tab === 'teams' ? { teams: { rows: a.teams.map((t) => ({ id: t.id, name: t.name, slug: t.slug, ...(t.group ? { group: t.group } : {}), members: t.members.map((label) => ({ id: a.people.find((p) => p.label === label)?.id ?? label, label })), workspaces: plural(t.workspaces, 'space') })), people: live.map((p) => ({ id: p.id, label: p.label })) } } : {}),
   };
 }
 
@@ -107,7 +107,7 @@ function peopleTab(f: PeopleFacts, show: PeopleShow): NonNullable<PeopleModel['p
           label: p.label,
           href: `/admin/people/${encodeURIComponent(p.id)}`,
           status: statusOf(p),
-          roles: [...(p.system ? [ROLE_WORDS[p.system]] : []), ...(p.reader && p.system !== 'platform' ? ['Reads everything'] : []), ...(p.makesWorkspaces && p.system !== 'platform' ? ['Makes team workspaces'] : [])],
+          roles: [...(p.system ? [ROLE_WORDS[p.system]] : []), ...(p.reader && p.system !== 'platform' ? ['Reads everything'] : []), ...(p.makesWorkspaces && p.system !== 'platform' ? ['Makes team spaces'] : [])],
           addresses: (x?.addresses ?? []).filter((ad) => ad !== p.label),
           teams: p.teams.join(', '),
           ...(deputy ? { deputy } : {}),

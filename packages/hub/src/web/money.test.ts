@@ -35,7 +35,7 @@ describe('the Money room', () => {
     expect(m.totalLine).toContain('1 piece of agent work reported no cost, so the total is short.');
   });
 
-  test('every budget system shows as meters: model limits, caps, job budgets, load budgets, and outcome budgets', async () => {
+  test('every budget system shows as meters: model limits, caps, job budgets, load budgets, and initiative budgets', async () => {
     const { t, me, agent } = await hubWithRuns();
     await putBudget(t.ctx.db, me.principal.orgId, { subject: { agent: agent.id }, measure: 'money', amount: 2, currency: 'USD', span: 'month', setBy: me.principal.userId });
     await putBudget(t.ctx.db, me.principal.orgId, { subject: { house: true }, measure: 'money', amount: 10, currency: 'USD', span: 'month', setBy: me.principal.userId });
@@ -53,7 +53,7 @@ describe('the Money room', () => {
     expect(by['load']!.meters[0]).toMatchObject({ name: 'Calls: Every one', tone: 'ok' });
     expect(by['load']!.meters[0]!.used).toContain('of 1,000 calls this hour, a warning only');
     expect(by['installs']!.none).toBe('No catalog meters the jobs.');
-    expect(by['outcomes']!.none).toBe('No outcome has a budget.');
+    expect(by['outcomes']!.none).toBe('No initiative has a budget.');
   });
 
   test('a run with no cost shows as a defect, with the agent that ran it and its last item', async () => {

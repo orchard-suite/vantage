@@ -105,7 +105,7 @@ describe('every other too-long text on an item says its length', () => {
 
   test("a run's summary and handoff, and what it was handed", async () => {
     const { t, p } = await world();
-    expect((await refusal(claim(t.ctx, p, 'AUTH-1', undefined, 'c0', { words: said(HANDOUT_WORDS_MAX + 1) }))).message).toStartWith(`this hand-out is ${HANDOUT_WORDS_MAX + 1} characters`);
+    expect((await refusal(claim(t.ctx, p, 'AUTH-1', undefined, 'c0', { words: said(HANDOUT_WORDS_MAX + 1) }))).message).toStartWith(`this order is ${HANDOUT_WORDS_MAX + 1} characters`);
     expect((await refusal(claim(t.ctx, p, 'AUTH-1', undefined, 'c0', { words: 'Cache the prices.', name: said(HANDOUT_NAME_MAX + 1) }))).message).toStartWith(`this name is ${HANDOUT_NAME_MAX + 1} characters`);
     expect((await refusal(claim(t.ctx, p, 'AUTH-1', undefined, 'c0', { words: 'Cache the prices.', query: said(HANDOUT_WORDS_MAX + 2) }))).message).toStartWith(`this query is ${HANDOUT_WORDS_MAX + 2} characters`);
     await claim(t.ctx, p, 'AUTH-1', undefined, 'c1');
@@ -134,11 +134,11 @@ describe('every other too-long text on an item says its length', () => {
     expect((await refusal(put(t.ctx, p, { kind: 'SW', title: 'Cache the sale prices', labels: { risk: said(LABEL_TEXT_MAX + 1) } }, 'l1'))).message).toStartWith(`this label is ${LABEL_TEXT_MAX + 1} characters; label risk is text of at most ${LABEL_TEXT_MAX}`);
   });
 
-  test('a hand-out sent to the hold route', async () => {
+  test('an order sent to the hold route', async () => {
     const { t, headers } = await world();
     const r = await t.json('/api/v1/items/AUTH-1/hold', { method: 'POST', headers: { ...headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ claim: true, handout: { words: said(2001) } }) });
     expect(r.status).toBe(400);
-    expect(JSON.stringify(r.body)).toContain('this hand-out is 2001 characters');
+    expect(JSON.stringify(r.body)).toContain('this order is 2001 characters');
   });
 
   test("a runtime's report of its run", () => {

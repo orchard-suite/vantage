@@ -14,8 +14,8 @@ export const TopicName = z.string().trim().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a to
 
 export const TopicGrantSchema = z
   .object({
-    owner: z.string().min(1).optional().describe('The scope that holds it, with every scope below; or name one workspace'),
-    workspace: z.string().min(1).optional().describe('The one workspace that holds it'),
+    owner: z.string().min(1).optional().describe('The scope that holds it, with every scope below; or name one space'),
+    workspace: z.string().min(1).optional().describe('The one space that holds it'),
     steward: z.string().min(1).optional().describe("Who rules for the topic; the delegating scope's steward when none"),
     name: z.string().trim().min(1).max(40).optional().describe('How a person reads the topic, such as AI; the topic with a capital first letter when none'),
     applies: z.string().trim().min(1).max(200).optional().describe('One sentence that says when a reader is in the domain, such as "when you build on or change the cloud platform" (VAN-3092)'),
@@ -71,7 +71,7 @@ export function topicHomes(topic: string, w: Holder, tree: readonly Scope[]): To
 export function grantsOf(topic: string, tree: readonly Scope[]): string[] {
   return tree.flatMap((s) => {
     const g = s.topics[topic];
-    return g ? [`${s.id} hands it to ${g.owner !== undefined ? `scope ${g.owner}` : `workspace ${g.workspace}`}`] : [];
+    return g ? [`${s.id} hands it to ${g.owner !== undefined ? `scope ${g.owner}` : `space ${g.workspace}`}`] : [];
   });
 }
 
@@ -91,6 +91,6 @@ export function lineHomes(topic: string | undefined, w: Holder, tree: readonly S
 /** A scope's topics as one line of an outline: `platform to scope pe (steward x)`. */
 export function topicsLine(s: Pick<Scope, 'topics' | 'steward'>): string {
   return Object.entries(s.topics)
-    .map(([topic, g]) => `${topic} to ${g.owner !== undefined ? `scope ${g.owner}` : `workspace ${g.workspace}`}${(g.steward ?? s.steward) !== undefined ? ` (steward ${g.steward ?? s.steward})` : ''}`)
+    .map(([topic, g]) => `${topic} to ${g.owner !== undefined ? `scope ${g.owner}` : `space ${g.workspace}`}${(g.steward ?? s.steward) !== undefined ? ` (steward ${g.steward ?? s.steward})` : ''}`)
     .join(', ');
 }

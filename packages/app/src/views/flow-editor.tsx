@@ -30,7 +30,7 @@ export interface Draft {
 
 const KINDS = { branch: 'A branch', release: 'A release tag', deployment: 'Deployed to' } as const;
 type EvidenceKind = keyof typeof KINDS;
-const NAMED_BY: Readonly<Record<string, string>> = { author: 'anyone who writes the workspace', owner: "the item's owner", holder: 'whoever holds the item' };
+const NAMED_BY: Readonly<Record<string, string>> = { author: 'anyone who writes the space', owner: "the item's owner", holder: 'whoever holds the item' };
 const OPENING = ['planned', 'building', 'delivery', 'dropped'];
 
 /** One piece of evidence of a kind, with its value, keeping whether it counts only where nothing deploys. */
@@ -267,7 +267,7 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
       </div>
       <datalist id="fl-roles">
         <option value="approver" />
-        <option value="author" label="anyone who writes the workspace" />
+        <option value="author" label="anyone who writes the space" />
         <option value="owner" label="the item's owner" />
       </datalist>
       <datalist id="fl-envs">

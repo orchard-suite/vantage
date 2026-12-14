@@ -14,7 +14,7 @@ export const PERSONAL = '~';
 /** The caller's own personal workspace, at the role asked. */
 export async function personalWorkspace(ctx: AppContext, p: Principal, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   const mine = (await memberWorkspaces(ctx.db, p)).find((w) => w.kind === 'personal' && w.owner_user_id === p.userId);
-  if (!mine) throw new HttpError(404, 'you have no personal workspace; name the workspace (vantage_outline lists them)');
+  if (!mine) throw new HttpError(404, 'you have no personal space; name the space (vantage_outline lists them)');
   return requireWorkspace(ctx.db, p, mine.slug, role, o);
 }
 

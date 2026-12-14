@@ -9,7 +9,7 @@ import { recentRuns } from '../desk/acts.ts';
 const REPORT = { summary: 'Moved one passage.', review: ['the pay paragraph'], left: [], files: [{ name: 'notes.txt', text: 'a ``` fence inside' }] };
 
 describe("a fenced job's run report", () => {
-  test("the run's own person hands it in, the hub keeps it in their area under the job's folder, and the Desk links it", async () => {
+  test("the run's own person hands it in, the hub keeps it in their area under the job's folder, and the Inbox links it", async () => {
     const { t, ada, bob } = await seeded();
     const area = String((await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) })).body['area']);
     await makeRule(t.ctx, ada.principal, { template: 'classifier', fit: 'personal' });

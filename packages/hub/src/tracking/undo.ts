@@ -190,7 +190,7 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
 async function mayUndo(ctx: AppContext, p: Principal, run: string): Promise<void> {
   if (p.module || p.agent) throw forbidden("undoing a run is a person's act; an agent or an app never makes it");
   const r = await maybe<{ user_id: string | null }>(ctx.db, 'select user_id from runs where org_id = $1 and id = $2', [p.orgId, run]);
-  if (!r) throw new HttpError(404, `no run ${run}; vantage_read runs/~ lists the runs in your workspaces`);
+  if (!r) throw new HttpError(404, `no run ${run}; vantage_read runs/~ lists the runs in your spaces`);
   if (overrides(p) || r.user_id === p.userId) return;
   const fired = await routineOfRun(ctx.db, p.orgId, run);
   const grantor = fired ? (await maybe<{ granted_by: string }>(ctx.db, 'select granted_by from standing_delegations where id = $1', [fired.routine.delegationId]))?.granted_by : undefined;
@@ -263,7 +263,7 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
       continue;
     }
     if (rev.type !== 'moved' && it.found.caller.role !== 'author') {
-      changes.push({ ...base, cannot: "you do not write its workspace; a person who does undoes it" });
+      changes.push({ ...base, cannot: "you do not write its space; a person who does undoes it" });
       continue;
     }
     let reverse: EventData = rev;

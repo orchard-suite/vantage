@@ -227,7 +227,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
 
   const critical = criticalOf(leaves);
   const cardOf = (i: PlanItem): ScheduleCard => {
-    const says = [...(i.resting ? ['at rest'] : []), ...(i.asked ? ['asks a question'] : [])];
+    const says = [...(i.resting ? ['paused'] : []), ...(i.asked ? ['asks a question'] : [])];
     const s = stream.get(i.key);
     const l = live.get(i.key);
     return {
@@ -326,7 +326,7 @@ function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string 
     const first = open.find((i) => !blockOf(i));
     const why = first ? undefined : blockOf(open[0]!);
     out.push({
-      ...(top ? { key: top.key, title: top.title, url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}) } : { title: 'Work under no outcome' }),
+      ...(top ? { key: top.key, title: top.title, url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}) } : { title: 'Work under no initiative' }),
       open: open.length,
       likely: open.reduce((n, i) => n + i.time.likely, 0),
       atRest: open.filter((i) => i.resting).length,

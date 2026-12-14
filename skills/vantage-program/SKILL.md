@@ -50,7 +50,7 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
    state, a link, a note, an ask, and a delegate are actions:
    `vantage_tool` with tool `vantage_item`, several in one call. A label,
    an owner, a scope, or a body is text: `vantage_patch`. A new item (work,
-   a risk, a proposal, an insight) is a `vantage_write` to its kind's
+   a risk, a proposal, an insight) is a `vantage_write` to its type's
    list, such as `shop/work/proposals`; link it in the next call.
 5. **End the run** with a note on what you did and what waits on people.
 
@@ -58,7 +58,7 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
 
 - **Check a new idea against the spine first** (`guide#running-a-program`).
   The program's `vantage.yaml` names its spine page (`spine:`). An idea
-  that fits a seam is an item under the outcome it serves; file it or
+  that fits a seam is an item under the initiative it serves; file it or
   propose it, with no record. Only one that adds or changes a block or a
   seam needs a record (`decide`), which changes the spine in the same
   pass. One that contradicts a line is a question for the owner.
@@ -91,16 +91,16 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
   (`order`). Then write one proposal (`PROP`) with what your policy does
   not let you set: its size, and its horizon when it has none and your
   policy does not list `horizon`; never try a change first to see. Never
-  leave a new item unsized. A parent is an outcome, or an item under
-  one: find it before you weigh the outcomes. Read the item's body for
+  leave a new item unsized. A parent is an initiative, or an item under
+  one: find it before you weigh the initiatives. Read the item's body for
   the items it names or builds on, and their parents; an item that
-  extends another goes under it. Only when no item and no outcome fits
+  extends another goes under it. Only when no item and no initiative fits
   is it a question for the owner, never a guess.
 - **Act on a roadmap health insight**, one of the nine below
   (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
   within your policy; what it does not list, you propose:
-  - `owed-work`: file the record's work under its outcome, linked
+  - `owed-work`: file the record's work under its initiative, linked
     `decision` to it (`file`). Work already done is a note to the owner.
   - `shipped-open`: read its proof; ask its holder or owner to report it
     done, or what is still open. Reporting another's work done is theirs.
@@ -117,10 +117,10 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
     to an agent when it is ready (`delegate`), or move it out of now
     (`horizon`).
   - `now-unordered`: place the items in now in the order they serve the
-    outcome (`order`).
+    initiative (`order`).
   - `seamless-record`: a record is the owner's. Ask them whether it
     changes a seam (then the spine gains it) or is an idea that belongs
-    as an item under its outcome.
+    as an item under its initiative.
 - **Keep the plan true.** When a forecast, a milestone at risk, a slip in
   `#late`, or a risk says the plan is wrong, change the plan only where
   the policy lists the act (`dates`, `horizon`, `order`, `link`).
@@ -154,8 +154,8 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
   what they leave out stays out, even when you know it from elsewhere. Then tell the owner it waits for
   them to publish.
 - **Feed the queue** (act `delegate`). Hand ready items to agents: open,
-  in `now`, nothing open they wait on, an owner, and a clear outcome. An
-  item with no clear outcome gets a question, not a delegate. At a
+  in `now`, nothing open they wait on, an owner, and a clear initiative. An
+  item with no clear initiative gets a question, not a delegate. At a
   steering department, a quiet program or one far under its share needs
   ready, delegated work more than a busy one does. The lineup and the
   limits are the steward's: propose a change to them on an item (an
@@ -169,7 +169,7 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
   pick: when every answer does, you have not found the parent yet. Never ask leave to propose: the
   proposal is the question, and its owner answers it by accepting or
   declining. A date, a promise, a priority
-  between outcomes, and a dismissal are the owner's; a forecast, a count,
+  between initiatives, and a dismissal are the owner's; a forecast, a count,
   or who holds what is not.
 
 ## Finish
@@ -180,5 +180,5 @@ your side asked that the data now answers, with the fact that settled it
 (`withdraw`): a card that says `next turn` names the person a question
 waits on, and a write's answer names your side's question still open on
 the item it changed. A question that waits on nothing never stays on the
-owner's Desk. Leave proposals, status drafts, and asks to
+owner's Inbox. Leave proposals, status drafts, and asks to
 the people they wait on, and say in your note which ones wait.

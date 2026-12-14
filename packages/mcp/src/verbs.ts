@@ -7,18 +7,18 @@
  */
 import { z } from 'zod';
 
-const ADDRESS = 'workspace/document, workspace/document/pages/x.md, SHOP-2001, SHOP (a registry), a workspace, guide, or schema';
+const ADDRESS = 'workspace/document, workspace/document/pages/x.md, SHOP-2001, SHOP (a registry), a space, guide, or schema';
 
 export const OUTLINE = {
   name: 'vantage_outline',
   description:
-    'What is at an address, as names and sizes, never the text: a workspace\'s documents, a document\'s views, boxes, and pages, a page\'s headings, a record\'s sections, a registry\'s records, the guide\'s topics. Start here, then vantage_find a line or vantage_read one part (address#part), then vantage_patch.',
-  shape: { address: z.string().optional().describe(`${ADDRESS}, or ?<query>. Leave it out for your workspaces and registries.`) },
+    'What is at an address, as names and sizes, never the text: a space\'s documents, a document\'s views, boxes, and pages, a page\'s headings, a record\'s sections, a registry\'s records, the guide\'s topics. Start here, then vantage_find a line or vantage_read one part (address#part), then vantage_patch.',
+  shape: { address: z.string().optional().describe(`${ADDRESS}, or ?<query>. Leave it out for your spaces and registries.`) },
 };
 
 export const FIND = {
   name: 'vantage_find',
-  description: "The lines that match, as address:line: text under each thing's link. Searches the hub and your own workspace, never another person's, or one address.",
+  description: "The lines that match, as address:line: text under each thing's link. Searches the hub and your own space, never another person's, or one address.",
   shape: {
     query: z.string().min(1).describe('Words all on one line, or a pattern with regex: true'),
     in: z.string().optional().describe(`Where to look: ${ADDRESS}`),
@@ -62,7 +62,7 @@ export const PATCH = {
 
 const text = z.string().describe('The whole text');
 
-const WRITES = 'workspace/document takes YAML and makes the document when it is new (~ is your own workspace; ~ alone names it after its title). workspace/document/pages/x.md takes a page a doc view names. SHOP takes a new record and gives it its number; SHOP-2001 rewrites one.';
+const WRITES = 'workspace/document takes YAML and makes the document when it is new (~ is your own space; ~ alone names it after its title). workspace/document/pages/x.md takes a page a doc view names. SHOP takes a new record and gives it its number; SHOP-2001 rewrites one.';
 const MESSAGE = z.string().optional().describe('What changed and why, for the history');
 
 /** Write's arguments on the hub: the text itself. */

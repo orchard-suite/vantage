@@ -47,7 +47,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   });
 
   const folders = '/workspaces/:workspace/folders';
-  reg.add({ method: 'get', path: folders, summary: 'Folders in a workspace, each with the folder it sits in and how many documents it holds itself', tag: 'library', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: folders, summary: 'Folders in a space, each with the folder it sits in and how many documents it holds itself', tag: 'library', params: ['workspace'], auth: 'viewer' });
   app.get(folders, async (c) => {
     const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'viewer');
     const rows = await ctx.db.query<FolderRow & { n: string }>('select f.id, f.name, f.parent_id, f.created_at, count(d.id)::text as n from folders f left join documents d on d.folder_id = f.id where f.workspace_id = $1 group by f.id order by lower(f.name)', [ws.id]);
@@ -60,7 +60,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const { name, parent } = await body(c, z.object({ name: FolderName, parent: z.string().min(1).nullish() }));
     const inside = parent ?? null;
-    if (inside !== null && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [inside, ws.id]))) throw badRequest('that folder is not in this workspace');
+    if (inside !== null && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [inside, ws.id]))) throw badRequest('that folder is not in this space');
     if (await maybe(ctx.db, "select 1 as x from folders where workspace_id = $1 and coalesce(parent_id, '') = coalesce($3, '') and lower(name) = lower($2)", [ws.id, name, inside])) throw new HttpError(409, `there is already a folder called ${name}`);
     const id = randomId();
     await ctx.db.query('insert into folders (id, org_id, workspace_id, parent_id, name) values ($1, $2, $3, $4, $5)', [id, p.orgId, ws.id, inside, name]);
@@ -84,7 +84,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ id, name, path: folderLabel(model.namesOf(id)) });
   });
 
-  reg.add({ method: 'delete', path: `${folders}/:folder`, summary: 'Remove a folder and the folders inside it; their documents stay in the workspace, outside any folder', tag: 'library', params: ['workspace', 'folder'], auth: 'author', responses: { '204': 'removed' } });
+  reg.add({ method: 'delete', path: `${folders}/:folder`, summary: 'Remove a folder and the folders inside it; their documents stay in the space, outside any folder', tag: 'library', params: ['workspace', 'folder'], auth: 'author', responses: { '204': 'removed' } });
   app.delete(`${folders}/:folder`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -94,11 +94,11 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'put', path: '/documents/:id/folder', summary: 'Move a document into a folder of its workspace, or out of any (folderId null)', tag: 'library', params: ['id'], body: { folderId: 'a folder id, or null' }, auth: 'author' });
+  reg.add({ method: 'put', path: '/documents/:id/folder', summary: 'Move a document into a folder of its space, or out of any (folderId null)', tag: 'library', params: ['id'], body: { folderId: 'a folder id, or null' }, auth: 'author' });
   app.put('/documents/:id/folder', async (c) => {
     const { p, document } = await scopedDocumentById(ctx, c, 'author');
     const { folderId } = await body(c, z.object({ folderId: z.string().min(1).nullable() }));
-    if (folderId && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [folderId, document.workspace_id]))) throw badRequest('that folder is not in this document\'s workspace');
+    if (folderId && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [folderId, document.workspace_id]))) throw badRequest('that folder is not in this document\'s space');
     await ctx.db.query('update documents set folder_id = $2 where id = $1', [document.id, folderId]);
     ctx.log.info('document.folder', { documentId: document.id, folderId, by: p.userId });
     return c.json({ id: document.id, folderId });

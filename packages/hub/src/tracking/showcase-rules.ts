@@ -99,7 +99,7 @@ export async function showcaseLine(db: Db, origin: string, item: { readonly id: 
   const who = v?.by === 'job' ? 'the showcase job' : 'a person';
   if (v?.verdict === 'made') return `made by ${who}, edition ${v.edition ?? 1}: ${v.sentence} ${origin}${showcaseHref(item.key, v.fileId)}`;
   const due = item.class === 'done' && (await showcaseNow(db, item.id)).due;
-  if (due) return 'due: the showcase job makes its page once the work under it has been at rest';
+  if (due) return 'due: the showcase job makes its page once the work under it has settled';
   return v ? `none, by ${who}: ${v.reason}` : undefined;
 }
 

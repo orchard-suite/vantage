@@ -158,7 +158,7 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     expect(history[0]!.message).toContain('accepted by its owner: Applied owns logging');
   });
 
-  test('the new owner reads the record and rules on it from a workspace they cannot open, and an agent never rules', async () => {
+  test('the new owner reads the record and rules on it from a space they cannot open, and an agent never rules', async () => {
     const carol = await t.bearer('carol');
     const ref = await write('PLAT', record('Backups are tested monthly', { status: 'accepted', owner: 'ada@example.com' }));
     await move({ ref, registry: 'APP' });

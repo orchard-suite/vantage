@@ -91,26 +91,26 @@ describe('share alone rolls a goal up (VAN-3108)', () => {
 });
 
 describe("weight is the owner's review weight (VAN-3108)", () => {
-  test("one owner's goals for a year sum across every workspace, dropped ones left out", async () => {
+  test("one owner's goals for a year sum across every space, dropped ones left out", async () => {
     const { t, ada } = await world();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year: 2027, weight: 60 } }, 'd1');
     await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 30 } }, 'p1');
     await put(t.ctx, a, { kind: 'PER', title: 'Old idea', owner: 'me', labels: { year: 2027, weight: 50 } }, 'p2');
     await move(t.ctx, a, 'ADA-2', { to: 'dropped', note: 'Not this year.' }, 'v1');
-    const words = "its owner's review weights for 2027, across every workspace, sum to 90, not 100";
+    const words = "its owner's review weights for 2027, across every space, sum to 90, not 100";
     expect((await card(t, a, 'DEPT-1')).goal?.weights).toBe(words);
     expect((await card(t, a, 'ADA-1')).goal?.weights).toBe(words);
     await put(t.ctx, a, { kind: 'PER', title: 'Speak once', owner: 'me', labels: { year: 2027, weight: 10 } }, 'p3');
     expect((await card(t, a, 'DEPT-1')).goal?.weights).toBeUndefined();
     // Another year is another sum.
     await put(t.ctx, a, { kind: 'PER', title: 'Next year', owner: 'me', labels: { year: 2028, weight: 40 } }, 'p4');
-    expect((await card(t, a, 'ADA-4')).goal?.weights).toBe("its owner's review weights for 2028, across every workspace, sum to 40, not 100");
+    expect((await card(t, a, 'ADA-4')).goal?.weights).toBe("its owner's review weights for 2028, across every space, sum to 40, not 100");
   });
 });
 
 describe("a manager reads a report's personal goals (VAN-3108)", () => {
-  test('the manager reads the goals and nothing else in the personal workspace, and changes nothing', async () => {
+  test('the manager reads the goals and nothing else in the personal space, and changes nothing', async () => {
     const { t, ada, bob, mine } = await world();
     const a = ada.principal;
     const b = bob.principal;
@@ -147,7 +147,7 @@ describe("a manager reads a report's personal goals (VAN-3108)", () => {
 });
 
 describe("a person's goals page (VAN-3108)", () => {
-  test('lists their goals in every workspace in two groups, with the weight total, dropped ones folded, and their manager reads it', async () => {
+  test('lists their goals in every space in two groups, with the weight total, dropped ones folded, and their manager reads it', async () => {
     const { t, ada, bob, mine, team } = await world();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year: 2027, weight: 60 } }, 'd1');

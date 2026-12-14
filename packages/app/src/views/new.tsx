@@ -155,7 +155,7 @@ export function NewView({ view: m }: { readonly view: New }) {
         </div>
         <div id="new-error" role="alert" />
         <footer className="new-foot">
-          <span className="f-hint">Agents can keep editing it too: the file lives in the workspace like any other diagram.</span>
+          <span className="f-hint">Agents can keep editing it too: the file lives in the space like any other diagram.</span>
           <a className="btn" href="/">
             Cancel
           </a>

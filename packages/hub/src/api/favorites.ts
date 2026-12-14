@@ -27,10 +27,10 @@ export function favoriteRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return { mine: state.own.mine, hidden: state.own.hidden, organization: state.setting, favorites: favoriteList(state, new Set(names.keys())).map((f) => ({ ...f, name: names.get(f.slug) ?? f.slug })) };
   };
 
-  reg.add({ method: 'get', path: '/favorites', summary: "The workspaces the organization pins to the top of everyone's sidebar, each at its position among a person's own favorites (0 is first), and whether a person may hide one", tag: 'favorites', auth: 'user', responses: { '200': '{ pinned: [{ workspace, at }], hideable }' } });
+  reg.add({ method: 'get', path: '/favorites', summary: "The spaces the organization pins to the top of everyone's sidebar, each at its position among a person's own favorites (0 is first), and whether a person may hide one", tag: 'favorites', auth: 'user', responses: { '200': '{ pinned: [{ workspace, at }], hideable }' } });
   app.get('/favorites', async (c) => c.json(await favoritesSetting(ctx.db, principal(c).orgId)));
 
-  reg.add({ method: 'put', path: '/favorites', summary: "Replace the organization's pinned favorites; an admin's. A pinned workspace shows for everyone who may open it, at its position, and a person cannot remove it unless hideable is true", tag: 'favorites', auth: 'admin', body: { pinned: '[{ workspace: slug, at: 0 }]', hideable: 'false' }, responses: { '200': '{ status, message, pinned, hideable }', '400': 'a workspace that is not in the organization, or one pinned twice', '403': 'not an admin' } });
+  reg.add({ method: 'put', path: '/favorites', summary: "Replace the organization's pinned favorites; an admin's. A pinned space shows for everyone who may open it, at its position, and a person cannot remove it unless hideable is true", tag: 'favorites', auth: 'admin', body: { pinned: '[{ workspace: slug, at: 0 }]', hideable: 'false' }, responses: { '200': '{ status, message, pinned, hideable }', '400': 'a space that is not in the organization, or one pinned twice', '403': 'not an admin' } });
   app.put('/favorites', async (c) => {
     const p = principal(c);
     const organization = await body(c, FavoritesSettingSchema);
@@ -44,7 +44,7 @@ export function favoriteRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json(await mineJson(p, await favoriteState(ctx.db, p.orgId, p.userId)));
   });
 
-  reg.add({ method: 'put', path: '/me/favorites', summary: "Replace the caller's own favorites, as workspace slugs in order, and the pinned workspaces they hide (only when the organization lets them). Only a person has favorites", tag: 'favorites', auth: 'user', body: { mine: '[slug, ...] in order', hidden: 'optional: [slug, ...] of pinned workspaces' }, responses: { '200': 'the same answer as GET', '400': 'a workspace the caller may not open, or a hidden one that is not pinned', '403': 'not a person, or hiding a pin the organization does not let them hide' } });
+  reg.add({ method: 'put', path: '/me/favorites', summary: "Replace the caller's own favorites, as space slugs in order, and the pinned spaces they hide (only when the organization lets them). Only a person has favorites", tag: 'favorites', auth: 'user', body: { mine: '[slug, ...] in order', hidden: 'optional: [slug, ...] of pinned spaces' }, responses: { '200': 'the same answer as GET', '400': 'a space the caller may not open, or a hidden one that is not pinned', '403': 'not a person, or hiding a pin the organization does not let them hide' } });
   app.put('/me/favorites', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ mine: z.array(WorkspaceSlug).max(100), hidden: z.array(WorkspaceSlug).max(50).optional() }).strict());

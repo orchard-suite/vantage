@@ -57,7 +57,7 @@ function Sites({ m, busy, run }: { readonly m: Model; readonly busy: boolean; re
     if (confirm('Take the site down? One page will say it is down until you light it again.')) run({ act: 'dark', site: s.id });
   };
   const pull = (): void => {
-    const a = prompt('What to take off: a workspace, a document, or a page (shop, shop/guide, shop/guide/pages/x.md)');
+    const a = prompt('What to take off: a space, a document, or a page (shop, shop/guide, shop/guide/pages/x.md)');
     if (a?.trim()) run({ act: 'pull', address: a.trim() });
   };
   return (
@@ -106,7 +106,7 @@ function Sites({ m, busy, run }: { readonly m: Model; readonly busy: boolean; re
       <p>
         <Act label="Pull something off" busy={busy} onClick={pull} />
       </p>
-      <p className="bd-for">A pull takes a workspace, a document, or a page off at once, and keeps it off until you release it.</p>
+      <p className="bd-for">A pull takes a space, a document, or a page off at once, and keeps it off until you release it.</p>
     </section>
   );
 }

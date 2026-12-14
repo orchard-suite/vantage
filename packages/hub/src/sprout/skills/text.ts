@@ -48,7 +48,7 @@ async function catalogThing(ctx: AppContext, p: Principal): Promise<{ address: s
   const entry = (r: SkillRow): Record<string, unknown> => ({
     name: `${r.namespace}:${r.name}`,
     ...(r.kind === 'command' ? { kind: 'command' } : {}),
-    from: r.origin === 'workspace' ? `workspace ${r.namespace}` : r.origin === 'estate' ? 'the estate' : `marketplace plugin ${r.namespace}`,
+    from: r.origin === 'workspace' ? `space ${r.namespace}` : r.origin === 'estate' ? 'the estate' : `marketplace plugin ${r.namespace}`,
     version: r.version,
     'uses, 30 days': uses.get(`${r.namespace}:${r.name}`) ?? 0,
     ...(r.description ? { description: r.description } : {}),

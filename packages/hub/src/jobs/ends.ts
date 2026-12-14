@@ -121,7 +121,7 @@ async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'f
   const started = clockOf(r.at);
   const job = r.mode === 'workspace' ? `${r.template} in ${r.space}` : r.template;
   const title = end === 'done' ? `${job} finished its run` : `${job} ended its run with work left`;
-  const body = `${end === 'done' ? `Its run from ${started} is done.` : `Its run from ${started} did not finish everything.`} ${made ? `It made ${made}; it waits on your Desk with its undo.` : 'Open it to see what it did.'}`;
+  const body = `${end === 'done' ? `Its run from ${started} is done.` : `Its run from ${started} did not finish everything.`} ${made ? `It made ${made}; it waits in your Inbox with its undo.` : 'Open it to see what it did.'}`;
   for (const userId of people) {
     const told = await notifyPerson(ctx, { orgId, workspaceId: r.workspace_id, userId, kind: 'job', title, body, link, once: `job:${r.run}` });
     if (told.row) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"delivered":true}');

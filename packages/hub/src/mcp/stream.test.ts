@@ -3,8 +3,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { testApp } from '../testing.ts';
 
-describe('mcp stream', () => {
-  test('a stateless server refuses the GET stream, so a client asks once and stops', async () => {
+describe('mcp initiative', () => {
+  test('a stateless server refuses the GET initiative, so a client asks once and stops', async () => {
     const t = await testApp();
     const me = await t.bearer('agent');
     const direct = await t.app.request('/mcp', { method: 'GET', headers: { ...me.headers, accept: 'text/event-stream' } });

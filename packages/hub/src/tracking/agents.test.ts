@@ -193,7 +193,7 @@ describe('agents on items', () => {
     expect(hub.cost.calls).toBe(4);
   });
 
-  test('a person a role names takes the item the queue offers, works it, and finishes it, with no grant on its workspace', async () => {
+  test('a person a role names takes the item the queue offers, works it, and finishes it, with no grant on its space', async () => {
     const { t, me, ws } = await seeded();
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: BUILDS }) })).status).toBe(201);
     const builder = await t.bearer('builder');

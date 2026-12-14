@@ -43,7 +43,7 @@ export function editorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json({ version: v.id, yaml: v.yaml });
   });
 
-  reg.add({ method: 'post', path: `${DOC}/preview`, summary: "Draw one view of unsaved YAML with the document's imports, pictures, and workspace icons: the picture as the viewer's stage takes it, its layout score and notes, and the checker diagnostics with their lines; nothing is stored", tag: 'documents', params: ['id'], body: { yaml: 'the edited .vantage.yaml text', view: 'optional view id; defaults to the first view', theme: 'light or dark' }, auth: 'author' });
+  reg.add({ method: 'post', path: `${DOC}/preview`, summary: "Draw one view of unsaved YAML with the document's imports, pictures, and space icons: the picture as the viewer's stage takes it, its layout score and notes, and the checker diagnostics with their lines; nothing is stored", tag: 'documents', params: ['id'], body: { yaml: 'the edited .vantage.yaml text', view: 'optional view id; defaults to the first view', theme: 'light or dark' }, auth: 'author' });
   app.post(`${DOC}/preview`, async (c) => {
     const scope = await scopedDocumentById(ctx, c, 'author');
     const input = await body(c, DraftBody);

@@ -37,14 +37,14 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'post', path: '/items/command', summary: 'A query, |, and a change (move, note, label, owner, scope, parent, delegate, watch, hold, release, discard with its note, restore on a query with is: discarded), applied to each item the query found, in key order, at most 50 a call: each change is its own event through the gate; answers a line per change or refusal and, while items are left, next: the command for the next page. It never reports done on a kind its proof moves', tag: 'items', body: { command: 'kind: SW state: todo | label: size=M' }, auth: 'user' });
   app.post('/items/command', async (c) => c.json(await runCommand(ctx, principal(c), (await body(c, CommandBody)).command, idem(c))));
 
-  reg.add({ method: 'get', path: '/roadmap', summary: "Any set of items a query names as a roadmap across their kinds (VAN-3068): the same answer a kind's roadmap gives, its lanes the horizons when every kind drawn has one, else the state classes; a workspace's own is query=workspace:<slug> parent:none, a saved query's is query=saved:<slug>", tag: 'items', query: ['query', 'toward', 'title'], auth: 'user' });
+  reg.add({ method: 'get', path: '/roadmap', summary: "Any set of items a query names as a roadmap across their kinds (VAN-3068): the same answer a kind's roadmap gives, its lanes the horizons when every kind drawn has one, else the state classes; a space's own is query=workspace:<slug> parent:none, a saved query's is query=saved:<slug>", tag: 'items', query: ['query', 'toward', 'title'], auth: 'user' });
   app.get('/roadmap', async (c) => {
     const query = c.req.query('query');
     if (!query) throw badRequest('a roadmap of a query names its query: /roadmap?query=workspace:shop parent:none');
     return c.json(await queryRoadmap(ctx, principal(c), query, { toward: c.req.query('toward'), title: c.req.query('title') }));
   });
 
-  reg.add({ method: 'get', path: '/schedule', summary: "A roadmap's schedule (VAN-3166): each program's builders and the cards each runs next in the program's one order, in agent time from now, with likely and late ends; what each shipped today and its release; the lines no builder carries; its limit and why; and every gate that waits on the reader, with its act. space and mode (mine or everything) read a space's map; kind reads one kind's program", tag: 'items', query: ['space', 'mode', 'kind'], auth: 'user' });
+  reg.add({ method: 'get', path: '/schedule', summary: "A roadmap's schedule (VAN-3166): each program's builders and the cards each runs next in the program's lineup, in agent time from now, with likely and late ends; what each shipped today and its release; the lines no builder carries; its limit and why; and every gate that waits on the reader, with its act. space and mode (mine or everything) read a space's map; kind reads one kind's program", tag: 'items', query: ['space', 'mode', 'kind'], auth: 'user' });
   app.get('/schedule', async (c) => {
     const p = principal(c);
     const kind = c.req.query('kind');

@@ -144,7 +144,7 @@ export function csrfGuard(publicUrl: string): MiddlewareHandler<HubEnv> {
 export function readOnlyGuard(): MiddlewareHandler<HubEnv> {
   return async (c, next) => {
     const p = c.get('principal');
-    if (p && readsOnly(p) && !SAFE_METHODS.has(c.req.method)) throw new HttpError(403, 'a viewer token for many workspaces only reads');
+    if (p && readsOnly(p) && !SAFE_METHODS.has(c.req.method)) throw new HttpError(403, 'a viewer token for many spaces only reads');
     await next();
   };
 }

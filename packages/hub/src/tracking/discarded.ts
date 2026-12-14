@@ -17,7 +17,7 @@ async function replacedBy(db: Db, d: Discarded): Promise<string | undefined> {
 export async function discardedLine(db: Db, key: string, d: Discarded): Promise<string> {
   const who = (await maybe<{ name: string }>(db, 'select coalesce(display_name, email, subject) as name from users where id = $1', [d.by]))?.name ?? 'a person';
   const to = await replacedBy(db, d);
-  return `${key} is discarded: ${who} discarded it on ${dayOf(d.at)}, saying "${d.note}"${to ? `; see ${to}` : ''}. Its history is kept; its owner, its workspace's owner, or an admin restores it: vantage_item {"item":"${key}","restore":{"note":"why"}}`;
+  return `${key} is discarded: ${who} discarded it on ${dayOf(d.at)}, saying "${d.note}"${to ? `; see ${to}` : ''}. Its history is kept; its owner, its space's owner, or an admin restores it: vantage_item {"item":"${key}","restore":{"note":"why"}}`;
 }
 
 /** How a link names a discarded item: its key, marked, with the item that replaced it. */

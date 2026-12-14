@@ -6,7 +6,7 @@ import { saveDocument } from '../documents/save.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 
 describe('draining a web pod', () => {
-  test('readiness fails while draining, every answer closes its connection, and closing the live streams ends them with a reconnect hint', async () => {
+  test('readiness fails while draining, every answer closes its connection, and closing the live initiatives ends them with a reconnect hint', async () => {
     const ctx = await testContext();
     const { principal } = await testUser(ctx, 'local');
     const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;

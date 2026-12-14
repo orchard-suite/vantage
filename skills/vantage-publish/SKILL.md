@@ -52,7 +52,7 @@ copy and its publish date.
 ## A public bundle as a site
 
 The public reads a bundle only as a static site (VAN-3089). The bundle's
-audience names `public`, and its steward, an author of the workspace the
+audience names `public`, and its steward, an author of the space the
 publication lives in, writes one publication:
 
 ```json
@@ -66,13 +66,13 @@ publication lives in, writes one publication:
 The site carries each document the bundle holds, as someone who holds that
 bundle alone reads it: no page it does not hold, nothing restricted, a
 sensitive section withheld. It has a home, a home and folder tree for each
-workspace, a page per document in a read-only viewer, a search the browser
+space, a page per document in a read-only viewer, a search the browser
 runs, and a sitemap at `site.url`. A link to a document outside the bundle
 reads as text. A save to any document it holds runs an `on-save` site
 again. Add `"telemetry": { "service": "app-insights", "connection": "<connection string>" }`
 under `site` to send page views and errors; with none, the site sends
-nothing. Each workspace sits under its slug; `"paths": { "acme-docs": "", "tool-docs": "tool" }`
-under `site` makes one workspace the front page and puts another under
+nothing. Each space sits under its slug; `"paths": { "acme-docs": "", "tool-docs": "tool" }`
+under `site` makes one space the front page and puts another under
 its own name. A page's link to a hub address (`/w/acme-docs/guide`)
 opens that page on the site when the site carries it, and reads as text
 when it does not.
@@ -86,7 +86,7 @@ out of the bundle, and run again.
 
 A steward acts on a live site with `vantage_bundle` (or the bundle's
 page, or `vantage bundle <act> <bundle>`): `site` lists each site, its
-sends, and what is held; `pull` with an address (a workspace, a
+sends, and what is held; `pull` with an address (a space, a
 document, or `ws/doc/pages/x.md`) takes it off at once and keeps it off
 until `release`; `dark` takes the site down to one page; `back` sends
 the send before the last again, or the one `manifest` names, less what

@@ -201,7 +201,7 @@ function Reach({ r }: { readonly r: NonNullable<Access['reach']> }) {
           w.role,
           w.via,
         ])}
-        none="No workspace."
+        none="No space."
       />
       <h3 className="pol-h">
         Rules records in <span className="tally">{r.rules.length}</span>
@@ -214,7 +214,7 @@ function Reach({ r }: { readonly r: NonNullable<Access['reach']> }) {
           </a>,
           x.what,
         ])}
-        none="They rule no workspace’s records."
+        none="They rule no space’s records."
       />
       <h3 className="pol-h">Holds</h3>
       {r.held.length ? (
@@ -280,7 +280,7 @@ export function AccessPart({ m }: { readonly m: Access }) {
             <Pill key="r" p={g.role === 'author' ? { text: 'Author', tone: 'info' } : { text: 'Viewer' }} />,
             <Named key="t" who={g.who} />,
           ])}
-          none="No grant: every workspace is open to its owner alone."
+          none="No grant: every space is open to its owner alone."
         />
       </AdmSec>
       <AdmSec id="s-tokens" title="Tokens" count={m.tokens.length}>

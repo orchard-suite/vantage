@@ -36,7 +36,7 @@ function writtenStyle(yaml: string): Record<string, unknown> | undefined {
 export function styleRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: `${DOC}/styles`, summary: "The published styles a deck of this document may name, newest edition each, and the default its workspace's scope carries", tag: 'styles', params: ['id'], auth: 'viewer', responses: { '200': '{ styles: [{ address, title, edition, note }], scopeDefault }' } });
+  reg.add({ method: 'get', path: `${DOC}/styles`, summary: "The published styles a deck of this document may name, newest edition each, and the default its space's scope carries", tag: 'styles', params: ['id'], auth: 'viewer', responses: { '200': '{ styles: [{ address, title, edition, note }], scopeDefault }' } });
   app.get(`${DOC}/styles`, async (c) => {
     const { p, workspace } = await scopedDocumentById(ctx, c, 'viewer');
     const scopeDefault = await defaultStyle(ctx, p.orgId, workspace.slug);
@@ -72,7 +72,7 @@ export function styleRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ ...out, more: Math.max(0, following.length - RECHECK_MAX) });
   });
 
-  reg.add({ method: 'put', path: STYLE, summary: 'Save the builder\'s draft as the style\'s head: the same style block an agent patches, and the files it brought. Only a steward, an author of the workspace, saves. Refused as any save is', tag: 'styles', params: ['workspace', 'doc'], body: { style: 'the style block', files: 'new files, base64 by path', expectedVersion: 'the version the builder loaded' }, auth: 'author', responses: { '200': '{ results }' } });
+  reg.add({ method: 'put', path: STYLE, summary: 'Save the builder\'s draft as the style\'s head: the same style block an agent patches, and the files it brought. Only a steward, an author of the space, saves. Refused as any save is', tag: 'styles', params: ['workspace', 'doc'], body: { style: 'the style block', files: 'new files, base64 by path', expectedVersion: 'the version the builder loaded' }, auth: 'author', responses: { '200': '{ results }' } });
   app.put(STYLE, async (c) => {
     const { p, workspace, document } = await scopedDocument(ctx, c, 'author');
     const input = await body(c, Draft.extend({ style: z.record(z.string(), z.unknown()), expectedVersion: z.string().min(1) }));

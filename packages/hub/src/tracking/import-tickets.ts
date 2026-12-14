@@ -70,7 +70,7 @@ async function hubFor(ctx: AppContext, p: Principal, input: TicketImport, u: Unm
   const kinds = new Map<string, KindRow | undefined>();
   for (const k of prefixes) {
     const row = await kindNamed(ctx.db, p.orgId, k, space);
-    if (row && !writes.has(row.workspace_id)) throw forbidden(`an import into ${k} needs the author role in the workspace that holds the kind`);
+    if (row && !writes.has(row.workspace_id)) throw forbidden(`an import into ${k} needs the author role in the space that holds the kind`);
     if (!row) addUnmapped(u, 'kinds', k);
     kinds.set(k, row);
   }

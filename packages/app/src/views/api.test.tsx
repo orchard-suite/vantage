@@ -8,7 +8,7 @@ import { ApiView, matching } from './api.tsx';
 
 withDom();
 
-const ROLE = { label: 'Author', hint: 'Can change the workspace', fam: 'emerald' };
+const ROLE = { label: 'Author', hint: 'Can change the space', fam: 'emerald' };
 const op = (id: string, method: ApiOp['method'], path: string, summary: string): ApiOp => ({ id, method, fam: 'blue', path, summary, role: ROLE, words: `${method} ${path} ${summary} author`.toLowerCase(), fields: [{ title: 'Answers', rows: [['200', 'ok']] }] });
 
 const VIEW: ViewOf<'api'> = {

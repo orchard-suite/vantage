@@ -101,7 +101,7 @@ describe('attesting a goal', () => {
     expect(rows.map((r) => [r.part, r.value, r.note])).toEqual([['attested', 10, 'Closed by phone.']]);
   });
 
-  test("someone who writes the goal's workspace but does not own it is refused", async () => {
+  test("someone who writes the goal's space but does not own it is refused", async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Sign vendors', owner: 'me', labels: { year: 2027 } }, 'g1');

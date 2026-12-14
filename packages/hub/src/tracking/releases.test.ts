@@ -9,7 +9,7 @@ import { get } from './read.ts';
 import { hold, link, move, put } from './write.ts';
 
 const PLAN = `title: Platform roadmap
-# These tests hold several items at once; a stream's start limit is tested beside streams.ts.
+# These tests hold several items at once; an initiative's start limit is tested beside initiatives.ts.
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, start_limit: 0 }
 views: []
 `;

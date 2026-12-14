@@ -68,7 +68,7 @@ describe('a mermaid block in an answer', () => {
     await drawn(container);
   });
 
-  test('stays source while it streams, with no button to draw it', async () => {
+  test('stays source while it initiatives, with no button to draw it', async () => {
     const { container } = await renderLoading(<ChatMarkdown text={'```mermaid\nflowchart LR\n  Counter --> Kit'} isStreaming streamingId="mermaid-loading" />);
     await settle(100);
     expect(container.querySelector('.chat-markdown-mermaid')).toBeNull();

@@ -3,7 +3,7 @@ import { ended, rig } from './run-rig.ts';
 import { enqueue } from './store.ts';
 import { done, TEST_SESSION, until } from './testing.ts';
 
-describe('a session at rest (VAN-5042 point 9)', () => {
+describe('a session paused (VAN-5042 point 9)', () => {
   test('its process ends a set while after its turn; the next message resumes it from the database and counts as resumed with its cache reads', async () => {
     const r = await rig([async ({ say }) => say(done(0.01, 100, 20))], { idleMs: 20 });
     await enqueue(r.ctx.db, r.row.id, 'one', undefined);

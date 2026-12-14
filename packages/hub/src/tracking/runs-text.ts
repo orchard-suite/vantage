@@ -126,21 +126,21 @@ export const THIS_RUN = 'this';
 /** What is left of a run's hand-out as text: whose turn each open piece is, and whether the run may write its closing reply. */
 export function leftText(id: string, left: Left): string {
   const lines = (pieces: readonly LeftItem[]): string[] => pieces.map((x) => `- [${x.key} (${x.title})](${x.url}): ${x.why}`);
-  const head = `runs/${id}#left: what is left of ${left.handout ? `"${left.handout}"` : 'this run\'s hand-out'}`;
-  if (!left.handout && !left.next.length && !left.after.length && !left.person.length) return [head, 'This run keeps no hand-out, so nothing holds its turn open.'].join('\n');
+  const head = `runs/${id}#left: what is left of ${left.handout ? `"${left.handout}"` : 'this run\'s order'}`;
+  if (!left.handout && !left.next.length && !left.after.length && !left.person.length) return [head, 'This run keeps no order, so nothing holds its turn open.'].join('\n');
   return [
     head,
     ...(left.next.length ? [`Yours now (${left.next.length}): work these before your closing reply.`, ...lines(left.next)] : []),
     ...(left.after.length ? [`Yours after those (${left.after.length}):`, ...lines(left.after)] : []),
     ...(left.person.length ? [`Waits on a person or another run (${left.person.length}): name these in your closing reply.`, ...lines(left.person)] : []),
-    ...(left.more ? [`The hand-out reaches ${left.more} more items past what was read.`] : []),
+    ...(left.more ? [`The order reaches ${left.more} more items past what was read.`] : []),
     ...(left.next.length ? [] : ['Nothing left is yours now. Write your closing reply once.']),
   ].join('\n');
 }
 
 /** `runs/<run>` or `runs/<scope>`, with its part: a window for a scope; `events@<position>` or `left` for a run. `runs/this` is the reader's own run. */
 export async function runsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
-  if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a workspace slug, ~ for every workspace you may open, estate, a run, or this for your own run');
+  if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a space slug, ~ for every space you may open, estate, a run, or this for your own run');
   const named = id === THIS_RUN ? runOf(p) : id;
   // A piece's own address opens its session (VAN-3167).
   const run = (await sessionOf(ctx.dbRead, p.orgId, named)) ?? named;
@@ -149,7 +149,7 @@ export async function runsThing(ctx: AppContext, p: Principal, id: string, part:
   if (known) {
     if (part === undefined) return runText(ctx, await runWhole(ctx, p, run));
     const m = /^events(?:@(\d+))?$/.exec(part);
-    if (!m) throw badRequest(`runs/${id} has two parts: #left, what is left of its hand-out, and #events@<position>, which reads its events after that position`);
+    if (!m) throw badRequest(`runs/${id} has two parts: #left, what is left of its order, and #events@<position>, which reads its events after that position`);
     const after = Number(m[1] ?? 0);
     return runText(ctx, await runWhole(ctx, p, run, { after }), after);
   }

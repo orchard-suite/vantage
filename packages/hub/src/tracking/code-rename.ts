@@ -42,7 +42,7 @@ export async function codeFixed(db: AppContext['db'], ws: { readonly id: string;
 /** Renames a space's key code: its owner's or a Platform admin's act. */
 export async function renameCode(ctx: AppContext, p: Principal, by: string, slug: string, text: string, release = false): Promise<CodeChange> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
-  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins rename its key code');
+  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins rename its key code');
   const fixed = await codeFixed(ctx.db, ws);
   if (fixed) throw badRequest(fixed);
   const code = checkCode(text);

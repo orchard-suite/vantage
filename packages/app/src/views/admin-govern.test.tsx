@@ -78,12 +78,12 @@ describe('admin Access', () => {
   });
 
   test('one person: what they open, what they rule, and what they hold', () => {
-    const reach = { id: 'u2', name: 'Bo', note: 'Bo opens 1 workspace.', viewAs: true, workspaces: [{ slug: 'harbor', name: 'Harbor', role: 'Author', via: 'a grant' }], rules: [], held: ['A token: deploys'] };
+    const reach = { id: 'u2', name: 'Bo', note: 'Bo opens 1 space.', viewAs: true, workspaces: [{ slug: 'harbor', name: 'Harbor', role: 'Author', via: 'a grant' }], rules: [], held: ['A token: deploys'] };
     const c = drawIn(<AccessPart m={access({ reach })} />).container;
     expect(c.querySelector('#s-reach')?.textContent).toBe('What Bo reaches');
     expect(c.querySelector('section[aria-labelledby=s-reach] a[href="/w/harbor"]')?.textContent).toBe('Harbor');
     expect(texts(c, '.pol-aud li')).toEqual(['A token: deploys']);
-    expect(c.querySelector('section[aria-labelledby=s-reach]')?.textContent).toContain('They rule no workspace’s records.');
+    expect(c.querySelector('section[aria-labelledby=s-reach]')?.textContent).toContain('They rule no space’s records.');
   });
 
   test('the lookup opens the picked person, and View as posts to the hub', async () => {

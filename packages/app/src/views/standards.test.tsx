@@ -38,10 +38,10 @@ describe('the standards library', () => {
 describe("a department's front page", () => {
   const FRONT: ViewOf<'scope-front'> = { kind: 'scope-front', title: 'Dock', scopeKind: 'department', steward: 'nina', library: '/standards/dock', areas: [{ title: 'Domain: platform', note: 'When you build on the platform.', none: 'No line yet.', lines: [] }], people: ['nina', 'user@example.com'], programs: [], workspaces: ['Dock'] };
 
-  test('draws its domains, its people, programs, and workspaces, each saying when it has none', () => {
+  test('draws its domains, its people, programs, and spaces, each saying when it has none', () => {
     const c = drawIn(<ScopeFrontView view={FRONT} />).container;
     expect(c.querySelector('.sd-area .none-line')?.textContent).toBe('No line yet.');
-    expect([...c.querySelectorAll('.sd-side .sd-card h2')].map((h) => h.textContent)).toEqual(['People2', 'Programs0', 'Workspaces1']);
+    expect([...c.querySelectorAll('.sd-side .sd-card h2')].map((h) => h.textContent)).toEqual(['People2', 'Programs0', 'Spaces1']);
     expect(c.querySelector('.sd-side .none-line')?.textContent).toBe('No program.');
     expect(c.querySelector('.psub a.link')?.getAttribute('href')).toBe('/standards/dock');
     expect(c.querySelector('.pacts')).toBeNull();

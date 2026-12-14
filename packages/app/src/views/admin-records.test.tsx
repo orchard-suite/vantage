@@ -47,7 +47,7 @@ describe('the Records and standards room', () => {
         view={view({
           tab: 'kinds',
           narrowed: 'Narrowed to what you lead: Payments.',
-          kinds: { sum: '1 kind of work across 1 workspace.', groups: [{ base: 'work-item', line: '1 kind, 1 differing from what it builds on', kinds: [{ address: 'pay/work', name: 'Pay work', href: '/w/pay/flow/pay%2Fwork', stages: 'Open → Done', summary: '', nobody: false, gates: [], space: 'Pay', differs: 'Against the shipped work-item: adds Legal check', same: false }] }] },
+          kinds: { sum: '1 kind of work across 1 space.', groups: [{ base: 'work-item', line: '1 kind, 1 differing from what it builds on', kinds: [{ address: 'pay/work', name: 'Pay work', href: '/w/pay/flow/pay%2Fwork', stages: 'Open → Done', summary: '', nobody: false, gates: [], space: 'Pay', differs: 'Against the shipped work-item: adds Legal check', same: false }] }] },
         })}
       />,
     ).container;

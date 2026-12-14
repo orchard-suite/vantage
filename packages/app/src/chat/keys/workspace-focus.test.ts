@@ -83,8 +83,8 @@ function conversationScroller(height: number) {
   return timeline;
 }
 
-describe("workspace area focus", () => {
-  it("cycles in workspace order in both directions, independent of DOM order", () => {
+describe("space area focus", () => {
+  it("cycles in space order in both directions, independent of DOM order", () => {
     using fixture = setup();
     const panel = fixture.area("panel", 3);
     const sidebar = fixture.area("sidebar", 0);

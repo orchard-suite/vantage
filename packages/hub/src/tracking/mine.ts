@@ -251,7 +251,7 @@ const recordLine = (r: WaitingRecord, root: string): string => `  ${r.ref}  ${r.
 /** Approvals from other systems, for an agent to read and name: only its person decides one, at its link or on the Desk. */
 function elsewhereText(e: Elsewhere | undefined): string[] {
   if (!e) return [];
-  const head = `Approvals that wait on you in other systems (${e.total}); only your person decides one, on the Desk or at its link:`;
+  const head = `Approvals that wait on you in other systems (${e.total}); only your person decides one, in the Inbox or at its link:`;
   if (e.error) return [head, `  unknown: ${e.error}`];
   return [head, ...(e.rows.length ? e.rows.map((a) => `  ${a.source}  ${a.title}${a.requester ? `  asked by ${a.requester}` : ''}${a.url ? `  ${a.url}` : ''}`) : ['  none'])];
 }
@@ -265,7 +265,7 @@ export function mineText(m: Mine, root = ''): string {
     ...(l.total > l.rows.length ? [`  ${l.total - l.rows.length} more. more: ${more}`] : []),
   ];
   return [
-    'Your work across every workspace. Act with vantage_item; read one with vantage_read <key>.',
+    'Your work across every space. Act with vantage_item; read one with vantage_read <key>.',
     `Your load: ${loadText(m.load)}${m.load.over ? '; more than you can finish soon at your pace' : ''}. A fact to read, not an item (VAN-3088).`,
     '',
     ...section('Waits on you: reviews, questions, and moves a role of yours makes', m.waiting, 'GET /api/v1/items?list=mine', m.waiting.why),
@@ -274,7 +274,7 @@ export function mineText(m: Mine, root = ''): string {
     ...(rec.total > rec.rows.length ? [`  ${rec.total - rec.rows.length} more. more: GET /api/v1/items?list=mine`] : []),
     `Conflicts between records that wait on you to settle them (${m.waiting.conflicts.total}); only your person settles one, read it with vantage_read conflicts/<n>:`,
     ...(m.waiting.conflicts.rows.length ? m.waiting.conflicts.rows.map((c) => `  conflicts/${c.number}  ${c.records.join(' and ')}  ${conflictAsk(c)}  ${root}${c.url}`) : ['  none']),
-    `Insights that wait on you, by workspace and detector; act on each or dismiss it, or hand them to a program agent (vantage_read one for its evidence and act):`,
+    `Insights that wait on you, by space and detector; act on each or dismiss it, or hand them to a program agent (vantage_read one for its evidence and act):`,
     ...(m.waiting.insights.length ? m.waiting.insights.map((g) => `  ${g.workspace}  ${g.detector}  ${g.total} card${g.total === 1 ? '' : 's'}  first ${g.first.key} ${g.first.title}  more: vantage_outline "?label: detector=${g.detector} state: open"`) : ['  none']),
     ...elsewhereText(m.elsewhere),
     ...(m.start?.total ? ['', ...section('Yours to start, or hand to your agents: nobody holds them and none is delegated', m.start, 'vantage_outline @me')] : []),
@@ -296,7 +296,7 @@ export function mineText(m: Mine, root = ''): string {
     '',
     ...section('You watch', m.watched, 'GET /api/v1/items?watcher=me'),
     ...(m.snoozed?.length
-      ? ['', `Snoozed, off your Desk and lists until the time each names; unsnooze with {"item": "<key>", "snooze": false} (${m.snoozed.length}):`, ...m.snoozed.map((s) => `  ${s.key}  ${s.title}  in ${s.workspace}  until ${clockOf(s.until)}${s.auto ? '  snoozed itself: every open part waits on its start day' : ''}`)]
+      ? ['', `Snoozed, out of your Inbox and lists until the time each names; unsnooze with {"item": "<key>", "snooze": false} (${m.snoozed.length}):`, ...m.snoozed.map((s) => `  ${s.key}  ${s.title}  in ${s.workspace}  until ${clockOf(s.until)}${s.auto ? '  snoozed itself: every open part waits on its start day' : ''}`)]
       : []),
   ].join('\n');
 }

@@ -217,7 +217,7 @@ function Dates({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
       <Row label="Week starts" small="For calendars, such as a journal month." mark={<Mark m={m} s={s} name="week.start" />}>
         <Pick s={s} name="week.start" label="Week starts" options={[['monday', 'Monday'], ['sunday', 'Sunday']]} current={p['week.start']} />
       </Row>
-      <Row label="Names" small="How people read in rows and on the Desk. Headers keep the full name." mark={<Mark m={m} s={s} name="names.show" />}>
+      <Row label="Names" small="How people read in rows and in the Inbox. Headers keep the full name." mark={<Mark m={m} s={s} name="names.show" />}>
         <Pick s={s} name="names.show" label="Names" options={[['full', 'Full name'], ['first', 'First name'], ['face', 'Face only']]} current={p['names.show']} />
       </Row>
     </Sec>

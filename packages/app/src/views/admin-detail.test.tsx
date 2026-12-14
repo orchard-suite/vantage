@@ -46,7 +46,7 @@ const workspace = (o: Partial<ViewOf<'admin-workspace'>> = {}): ViewOf<'admin-wo
   ...o,
 });
 
-describe('one workspace in the admin console', () => {
+describe('one space in the admin console', () => {
   test('draws who can do what, the diagrams, the kinds of work, its settings, and its latest versions', () => {
     const c = drawIn(<AdminWorkspace view={workspace()} />).container;
     expect(texts(c, '.access thead th').slice(1)).toHaveLength(6);
@@ -66,7 +66,7 @@ describe('one workspace in the admin console', () => {
     expect(c.querySelector('.phead .pill.bad')?.textContent).toBe('Purges 2026-12-20');
   });
 
-  test('Move sends the picked workspace, and Delete asks first', async () => {
+  test('Move sends the picked space, and Delete asks first', async () => {
     const sent = wire();
     const c = drawIn(<AdminWorkspace view={workspace()} />).container;
     fireEvent.change(c.querySelector('#mv-d1')!, { target: { value: 'dock' } });
@@ -88,7 +88,7 @@ describe('one workspace in the admin console', () => {
     ]);
   });
 
-  test('a call on the workspace asks before it sends', async () => {
+  test('a call on the space asks before it sends', async () => {
     const sent = wire();
     window.confirm = () => false;
     const c = drawIn(<AdminWorkspace view={workspace()} />).container;
@@ -114,7 +114,7 @@ describe('one person in the admin console', () => {
     self: false,
     viewAs: true,
     calls: [{ label: 'Take admin away', method: 'PUT', url: '/api/v1/admin/people/u2/admin', body: { admin: false }, confirm: 'Take admin from Bo?' }],
-    sum: 'Bo owns 1 workspace.',
+    sum: 'Bo owns 1 space.',
     owned: [],
     memberships: [{ slug: 'harbor', href: '/admin/w/harbor', name: 'Harbor', tone: 'team', sub: 'Team', role: 'author', via: 'a grant to Bo', diagrams: '2' }],
     ...o,

@@ -85,7 +85,7 @@ function Deletes({ slug, d }: { readonly slug: string; readonly d: NonNullable<M
 export function MembersSec({ slug, m }: { readonly slug: string; readonly m: Members }) {
   return (
     <Sec id="sp-members" title="Members" count={plural(m.count, 'member')}>
-      {m.team ? <Invite slug={slug} roles={m.roles} /> : <Note>This is a personal space. Make a team workspace to work with other people.</Note>}
+      {m.team ? <Invite slug={slug} roles={m.roles} /> : <Note>This is a personal space. Make a team space to work with other people.</Note>}
       {m.door ? <Note>Members file requests here. So does anyone who can file requests, and that role opens nothing else in this space.{m.door.orgFiles ? ' Everyone in the organization can file now: remove that row to close the door to them.' : ''}</Note> : null}
       <div className="st-tbl">
         <div className="st-tr h">
@@ -265,7 +265,7 @@ const AUDIENCE_ROLE = { owner: 'Owner', author: 'Author', viewer: 'Viewer' } as 
 
 export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']> }) {
   return (
-    <Sec id="sp-authority" title="Authority" className="pol" lead="Who rules this workspace's decision records: who accepts, declines, supersedes, and retires them. A person who does not rule writes proposals, and the hub refuses anything more.">
+    <Sec id="sp-authority" title="Authority" className="pol" lead="Who rules this space's decision records: who accepts, declines, supersedes, and retires them. A person who does not rule writes proposals, and the hub refuses anything more.">
       <div className="st-pad st-wrapped">
         <p className="pol-now">
           <span className="caps">Rules its records now</span>{' '}
@@ -283,12 +283,12 @@ export function AuthoritySec({ a }: { readonly a: NonNullable<Space['authority']
           <p className="none-line">{a.locked}</p>
         ) : a.canEdit ? (
           <>
-            <h3 className="pol-h">This workspace's own policy</h3>
+            <h3 className="pol-h">This space's own policy</h3>
             <p className="sec-note">Set only what differs from the layers above; an empty field takes theirs. Preview names who gains and who loses the right to rule.</p>
             <PolicyForm layer={a.layer} own={a.own} />
           </>
         ) : (
-          <p className="sec-note">Its owner or an admin changes this workspace's policy.</p>
+          <p className="sec-note">Its owner or an admin changes this space's policy.</p>
         )}
         <h3 className="pol-h">Who reads and writes it</h3>
         {a.audience.length ? (

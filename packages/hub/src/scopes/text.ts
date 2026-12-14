@@ -81,7 +81,7 @@ const ScopeSchema = z
     url: z.string().optional(),
     profile: z.record(z.string(), z.string().nullish()).default({}).describe('The profile fields it states; one left out shows its nearest ancestor'),
     topics: TopicsSchema.describe('The topics it hands out (VAN-3075): topic to { owner: <scope> } or { workspace: <slug> }, with a steward and the sentence that says when it applies; the hub keeps them for any tree source (VAN-3091)'),
-    home: z.string().min(1).optional().describe("The slug of its home workspace, for a kind under homes: (VAN-3093); an admin's, kept by the hub"),
+    home: z.string().min(1).optional().describe("The slug of its home space, for a kind under homes: (VAN-3093); an admin's, kept by the hub"),
     rules_from: z.string().min(1).optional().describe('The scope it takes house lines from, when not its parent (VAN-3092); the hub keeps it for any tree source'),
     groups: z.array(z.string().min(1)).default([]).describe('The identity groups its people sign in with, as the groups claim names them'),
     serves: z.array(z.string().min(1)).default([]).describe('The scopes it works for beside its parent'),
@@ -106,7 +106,7 @@ const TextSchema = z
               owner: z.string().min(1).optional(),
               program: z.string().min(1).optional(),
               level: LevelSchema.optional().describe('general, internal, or restricted (VAN-2015)'),
-              work: z.string().min(1).optional().describe("The prefix of the kind in the workspace that holds its work"),
+              work: z.string().min(1).optional().describe("The prefix of the kind in the space that holds its work"),
             })
             .strict(),
         ]),

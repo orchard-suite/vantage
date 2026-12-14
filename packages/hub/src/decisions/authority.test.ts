@@ -51,7 +51,7 @@ describe('the gate on a write', () => {
     expect((await patch({ status: 'deprecated' })).status).toBe(403);
   });
 
-  test('with no policy, the default chain holds the write too: only the owner, else the decision makers, else the workspace owner', async () => {
+  test('with no policy, the default chain holds the write too: only the owner, else the decision makers, else the space owner', async () => {
     const s = await hub();
     const p = await s.create({ status: 'proposed', deciders: ['bob'] });
     expect((await s.t.json(`/api/v1/decisions/${p.ref}`, { method: 'PATCH', headers: s.cara.headers, body: JSON.stringify({ status: 'accepted' }) })).status).toBe(403);

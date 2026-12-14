@@ -112,7 +112,7 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
     expect(await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, 'yt1'))!)).toEqual({ url: 'https://tracker.example.com', token: 'YT_TOKEN', tickets: ['CMT-7', 'CMT-9'] });
   });
 
-  test('a ticket names a connector the workspace has, and is never a parent or a milestone', async () => {
+  test('a ticket names a connector the space has, and is never a parent or a milestone', async () => {
     const s = await seeded();
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'One' }, 'p1');
     expect(await link(s.t.ctx, s.p, 'ADA-1', { rel: 'waits-on', target: 'ticket:jira#OPS-1' }, 'l1').catch((e: Error) => e.message)).toContain('has no connector jira');

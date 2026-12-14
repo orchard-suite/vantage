@@ -52,7 +52,7 @@ export async function showcasesOf(ctx: AppContext, p: Principal, opts: { readonl
   let workspaces: string[] | undefined;
   if (opts.workspace) {
     const ws = (await ctx.dbRead.query<{ id: string }>('select id from workspaces where org_id = $1 and slug = $2', [p.orgId, opts.workspace]))[0];
-    if (!ws) throw notFound(`workspace ${opts.workspace}`);
+    if (!ws) throw notFound(`space ${opts.workspace}`);
     workspaces = [ws.id];
   }
   const { where, params } = await itemWhere(ctx, p, { showcase: 'made', ...(workspaces ? { workspaces } : {}) }, await reachOf(ctx, p));

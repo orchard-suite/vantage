@@ -111,7 +111,7 @@ const inMonth = (col: string): string => `${col} >= (($2 || '-01')::timestamp at
 
 async function split(ctx: AppContext, orgId: string, month: string, by: 'person' | 'workspace' | 'model'): Promise<UseLine[]> {
   const key = { person: 't.user_id', workspace: "coalesce(t.workspace_id, '')", model: 't.model' }[by];
-  const name = { person: 'coalesce(max(u.display_name), max(u.email), max(u.subject))', workspace: "coalesce(max(w.name), 'No workspace')", model: 't.model' }[by];
+  const name = { person: 'coalesce(max(u.display_name), max(u.email), max(u.subject))', workspace: "coalesce(max(w.name), 'No space')", model: 't.model' }[by];
   const rows = await ctx.dbRead.query<{ key: string; name: string; turns: number; tokens: string; usd: string }>(
     `select ${key} as key, ${name} as name, count(*)::int as turns, sum(t.input_tokens + t.output_tokens + t.cache_read_tokens + t.cache_write_tokens) as tokens, sum(t.cost_usd) as usd
      from sprout_turns t left join users u on u.id = t.user_id left join workspaces w on w.id = t.workspace_id

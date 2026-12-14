@@ -97,10 +97,10 @@ export interface RoutineEvent {
 export function foldRoutine(before: Routine | undefined, e: RoutineEvent, orgId: string): Routine {
   const d = e.data;
   if (d.type === 'made') {
-    if (before) throw new Error(`routine ${e.routineId} is made twice`);
+    if (before) throw new Error(`delegation job ${e.routineId} is made twice`);
     return { id: e.routineId, orgId, number: d.number, delegationId: d.delegationId, name: d.name, trigger: d.trigger, handout: d.handout, pack: d.pack, note: d.note, stamp: d.stamp ?? null, madeBy: e.actorId ?? '', madeAt: e.at, paused: false, endedAt: null, endedBy: null, position: e.position };
   }
-  if (!before) throw new Error(`event ${e.id} comes before routine ${e.routineId} was made`);
+  if (!before) throw new Error(`event ${e.id} comes before delegation job ${e.routineId} was made`);
   const s = { ...before, position: e.position };
   switch (d.type) {
     case 'changed': {

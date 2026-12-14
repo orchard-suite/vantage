@@ -9,18 +9,18 @@ A document holds one form: a diagram holds a model and its picture
 views, and nothing else. A page is a doc view: Markdown beside the YAML
 that names the boxes instead of copying them. A request for docs, a
 runbook, or a guide is a request for pages. Every page, and every deck,
-is a document of its own in the diagram's workspace. It names the
+is a document of its own in the diagram's space. It names the
 diagram's boxes and embeds its views as `[[map>box]]` and
 `![](view:map>view)`, and a page that walks one picture keeps it beside
 the prose with `beside: map>view`: that page is the picture's Story
 (`guide#where-a-page-or-deck-lives`).
 
-A person's own workspace (`~`) holds what is theirs alone: their journal,
+A person's own space (`~`) holds what is theirs alone: their journal,
 and their operating pages, each a document of its own in a folder: `Ops`,
 one folder per operating area (`projects`, `people`, `briefings`,
 `status`), and one per private area (`career`, `leadership`). Writing other people read goes to
-the workspace of its readers, merged into the document that covers it,
-never into a personal workspace.
+the space of its readers, merged into the document that covers it,
+never into a personal space.
 
 A request for slides, a deck, a presentation, or a PowerPoint file is a
 request for a Vantage deck, never a .pptx built by hand or a slide tool
@@ -34,7 +34,7 @@ or numbers may take a layout and the organization's style.
 
 1. The language is at the address `guide`. Outline it once
    (`vantage_outline guide`) and read only the topics this work needs:
-   `guide#nodes`, `guide#relations`, the view kind you are about to write,
+   `guide#nodes`, `guide#relations`, the view type you are about to write,
    and `guide#doc-a-page-of-prose` for pages. Never read it whole. For an
    exact field name, read one part of `schema`. If there is no brief, run
    the `vantage-brief` skill first. To change a document that exists,
@@ -56,7 +56,7 @@ or numbers may take a layout and the organization's style.
 4. Write each view from its sentence: `question`, `include` by tag,
    `direction`, the gesture as `arrange` hints, `paths` for journeys,
    `highlights` for sets, `annotations` for notes and prose, `legend`
-   when colors or kinds need explaining, `kind: page` to compose.
+   when colors or types need explaining, `kind: page` to compose.
    When several views share a base, write it once as a part (`hidden:
    true`) and `extends` it; nest the picker with `group: A / B` when a set
    has more than a dozen views.
@@ -96,21 +96,21 @@ or numbers may take a layout and the organization's style.
    <workspace>` opens with the workspace's profile: its `level:`, its
    `audience:`, its owner and program, and what it holds. The document
    belongs with the team that changes it, and its readers are that
-   audience. Its content goes only into a workspace at its level or
+   audience. Its content goes only into a space at its level or
    higher: a credential, a person's data, a security finding, or a
    contract's terms is restricted. When the content is above the
-   workspace's level, write it to a workspace at its level, or ask.
+   space's level, write it to a space at its level, or ask.
    When only part of a document is for fewer readers (a page, or a
    section of one), keep it beside the rest and narrow it:
    `vantage_access` (through `vantage_tool`) with `act: restrict` and
-   the readers. Mark what must never leave the workspace in a bundle
+   the readers. Mark what must never leave the space in a bundle
    with `act: mark`. To share chosen things with people outside the
-   workspace, put them in a bundle (`vantage_bundle`, through
+   space, put them in a bundle (`vantage_bundle`, through
    `vantage_tool`), never a copy: they read each one live.
 10. Save to the hub and answer with the link the save gives, as
    `[Name](url)`: `vantage_sync` a working copy, `vantage_patch` a saved
    document, or `vantage_write` a new one (`~` is the person's own
-   workspace). Only when no hub is connected (`vantage_outline` with no
+   space). Only when no hub is connected (`vantage_outline` with no
    address says so), export with `vantage_export` (through
    `vantage_tool`) to a self-contained HTML and give the path.
 

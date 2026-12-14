@@ -35,7 +35,7 @@ const More = ({ all, href }: { readonly all: number; readonly href?: string }) =
 function Shipped({ s }: { readonly s: AnalyticsModel['shipped'] }) {
   return (
     <section className="runs-box">
-      <h2>Items shipped a day, by workspace</h2>
+      <h2>Items shipped a day, by space</h2>
       <div className="an-cols" role="img" aria-label="Items shipped each day of the week">
         {s.days.map((d) => (
           <div key={d.label} title={d.title}>

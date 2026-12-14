@@ -125,10 +125,10 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
   const workspaces = await memberWorkspaces(ctx.db, p);
   const counts = await ctx.db.query<{ workspace_id: string; n: number }>(`select workspace_id, count(*)::int as n from documents d ${accessView('$1', '$2', '$3')} where workspace_id = any($1::text[]) and ${documentShown('d')} group by workspace_id`, [workspaces.map((w) => w.id), p.userId, [...p.teamIds]]);
   const registries = await listRegistries(ctx, p);
-  const lines = ['workspaces (outline one for its documents):', ...workspaces.map((w) => `  ${w.slug}  ${w.name}  (${w.kind}, ${w.role})  ${plural(counts.find((c) => c.workspace_id === w.id)?.n ?? 0, 'document')}`)];
+  const lines = ['spaces (outline one for its documents):', ...workspaces.map((w) => `  ${w.slug}  ${w.name}  (${w.kind}, ${w.role})  ${plural(counts.find((c) => c.workspace_id === w.id)?.n ?? 0, 'document')}`)];
   if (!workspaces.length) lines.push('  none');
   lines.push('', 'registries of decision records (outline one for its records):');
-  for (const r of registries) lines.push(`  ${r.prefix}  ${r.name}  (workspace ${r.workspace})  ${plural(await countDecisions(ctx.db, [r.id]), 'record')}`);
+  for (const r of registries) lines.push(`  ${r.prefix}  ${r.name}  (space ${r.workspace})  ${plural(await countDecisions(ctx.db, [r.id]), 'record')}`);
   if (!registries.length) lines.push('  none');
   const kinds = await kindsFor(ctx, p);
   lines.push('', 'kinds of tracked items (outline one for its items):');
@@ -139,8 +139,8 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
     lines.push('', 'bundles shared with you (vantage_bundle show one for its members):');
     for (const b of bundles) lines.push(`  ${b.slug}  ${b.name}${b.summary ? `  ${b.summary}` : ''}`);
   }
-  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', 'timesheet  your week of time by charge line, with what Vantage suggests; timesheet/<YYYY-MM-DD> another week, timesheet/<YYYY-MM> a month; time is the organization\'s expected hours, categories, and charge lines', 'glossary/<workspace>  the estate\'s own words that reach a workspace, nearest scope first; #<word> reads one (glossary alone: every term you may see)', "standard  the estate's standard settings, and each scope's built standard", 'favorites  the workspaces at the top of your sidebar: your own and the ones the organization pins', 'policies  who rules records in each layer of the tree, and the deputies in force', 'steering  how each scope steers work across the programs under it: caps, floors, shares, and one lineup across kinds', 'analytics-grants  who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables', 'governance  who reaches what, every ruling policy, and findings (admins)', 'hub  the Control room: the hub as a map of what comes in, what it does, what goes out, and who runs it, with what needs an admin and the week\'s changes by people (admins and org readers)', 'load  what the hub spends its time on and holds, what needs a look, and its budgets at load/budgets (admins)', 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'routines  routines: a delegation with a trigger, so its agent starts on its own, and the runs each fired', 'budgets  what each agent and routine may spend in a day, a week, or a month, and what it used', "showcases  one page for each finished outcome you may open, newest first; showcases/<workspace> one workspace's", 'installs  the agent jobs installed in workspaces you see: whether each is on, what fires it, and what it spent; and the tools Sprout holds there', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'program/<scope>  how a program is doing and what waits, in one bounded card; at a department or the organization, the programs under it worst first', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
-  return fit(lines, 'vantage_outline one workspace or registry');
+  lines.push('', 'scopes  the owners in the organization, and the space each one owns', 'timesheet  your week of time by charge line, with what Vantage suggests; timesheet/<YYYY-MM-DD> another week, timesheet/<YYYY-MM> a month; time is the organization\'s expected hours, categories, and charge lines', 'glossary/<space>  the estate\'s own words that reach a space, nearest scope first; #<word> reads one (glossary alone: every term you may see)', "standard  the estate's standard settings, and each scope's built standard", 'favorites  the spaces at the top of your sidebar: your own and the ones the organization pins', 'policies  who rules records in each layer of the tree, and the deputies in force', 'steering  how each scope steers work across the programs under it: caps, floors, shares, and one lineup across kinds', 'analytics-grants  who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables', 'governance  who reaches what, every ruling policy, and findings (admins)', 'hub  the Control room: the hub as a map of what comes in, what it does, what goes out, and who runs it, with what needs an admin and the week\'s changes by people (admins and org readers)', 'load  what the hub spends its time on and holds, what needs a look, and its budgets at load/budgets (admins)', 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'delegation jobs  routines: a delegation with a trigger, so its agent starts on its own, and the runs each fired', 'budgets  what each agent and delegation job may spend in a day, a week, or a month, and what it used', "showcases  one page for each finished initiative you may open, newest first; showcases/<space> one space's", 'installs  the agent jobs installed in spaces you see: whether each is on, what fires it, and what it spent; and the tools Sprout holds there', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'program/<scope>  how a program is doing and what waits, in one bounded card; at a department or the organization, the programs under it worst first', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
+  return fit(lines, 'vantage_outline one space or registry');
 }
 
 async function workspace(ctx: AppContext, p: Principal, slug: string, from?: number): Promise<string> {
@@ -180,7 +180,7 @@ function pageOf(lines: readonly string[], from: number, room: number, ws: string
     out.push(lines[i]!);
   }
   if (i < lines.length) out.push(`  documents ${n(from)} to ${n(i)} of ${n(lines.length)} shown. more: vantage_outline ${ws}#documents:${i + 1}`);
-  else if (!out.length) out.push(`  no document at ${n(from)}: the workspace holds ${n(lines.length)}`);
+  else if (!out.length) out.push(`  no document at ${n(from)}: the space holds ${n(lines.length)}`);
   return out;
 }
 
@@ -283,7 +283,7 @@ async function registry(ctx: AppContext, p: Principal, prefix: string, part: str
   if (part !== undefined) {
     if (/^\d$/.test(part)) filter.category = Number(part);
     else if ((STATUSES as readonly string[]).includes(part.toLowerCase())) filter.status = part.toLowerCase() as DecisionStatus;
-    else throw badRequest(`a registry's part is a category digit (${prefix}#3), a status (${prefix}#accepted), or the sweep's hand-out (${prefix}#sweep)`);
+    else throw badRequest(`a registry's part is a category digit (${prefix}#3), a status (${prefix}#accepted), or the sweep's order (${prefix}#sweep)`);
   }
   const records = await listDecisions(ctx, p, prefix, filter);
   const leased = await leasesAt(ctx.db, p.orgId, records.map((r) => r.ref));

@@ -84,7 +84,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
 }
 
 /** What opening a conversation from a job's run did, and how its moves are put back. */
-const OPENED_RUN = 'The person opened this conversation from a run of one of their jobs. Opening it moved nothing and woke nothing. A move the run made is put back with Undo on the Desk.';
+const OPENED_RUN = 'The person opened this conversation from a run of one of their jobs. Opening it moved nothing and woke nothing. A move the run made is put back with Undo in the Inbox.';
 
 /** A job's run as Sprout reads it: how it ended, what it made, and each move it made with whether it still stands (VAN-5022). */
 async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<About> {

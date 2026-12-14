@@ -334,7 +334,7 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'ne
   const next = streams
     .filter((s) => !s.top || seen.has(s.top.key))
     .map((s) => ({
-      stream: s.top ? `${s.top.key} ${s.top.title}` : 'work under no outcome',
+      stream: s.top ? `${s.top.key} ${s.top.title}` : 'work under no initiative',
       running: s.running,
       ...(s.next && seen.has(s.next.key) ? { next: { key: s.next.key, title: s.next.title, state: s.next.state } } : {}),
       skipped: s.skipped.filter((x) => seen.has(x.key)).map((x) => ({ key: x.key, title: x.title, state: x.state, note: x.why })),

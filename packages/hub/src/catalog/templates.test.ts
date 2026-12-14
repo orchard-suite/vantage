@@ -91,7 +91,7 @@ describe('agent templates on an item', () => {
     expect((await offer(s, 'cy@example.com', 'ACOM-1')).mayHand).toBe(false);
   });
 
-  test('handing an item delegates it to the template agent, onto the broker, and fires its routine', async () => {
+  test('handing an item delegates it to the template agent, onto the broker, and fires its delegation job', async () => {
     const s = await seeded();
     const standing = await grantStanding(s.t.ctx, s.ada.principal, { agent: s.agents['brief-writer']!, scope: 'customers', policy: ['file', 'link', 'status'], ends: `${new Date().getUTCFullYear() + 1}-06-30` });
     await makeRoutine(s.t.ctx, s.ada.principal, { delegation: standing.number, name: 'Write the brief', on: 'delegated' });

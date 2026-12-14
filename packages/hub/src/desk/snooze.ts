@@ -111,7 +111,7 @@ export async function unsnooze(ctx: AppContext, p: Principal, ref: string): Prom
   if (auto) await ctx.db.query(`insert into item_snoozes (user_id, item_id, org_id, until, awake) values ($1, $2, $3, $4, true) on conflict (user_id, item_id) do update set until = excluded.until, awake = true, at = now()`, [p.userId, f.item.id, p.orgId, auto]);
   if (!gone.length && !auto) return { status: 'unchanged', key: f.item.key, line: `unchanged: ${f.item.key} is not snoozed` };
   ctx.log.info('item.unsnoozed', { item: f.item.key, auto: !!auto });
-  return { status: 'done', key: f.item.key, line: `${f.item.key} is back on your Desk` };
+  return { status: 'done', key: f.item.key, line: `${f.item.key} is back in your Inbox` };
 }
 
 /** Wakes the items these people snoozed, when a notice that needs them goes out on it; a notice of another kind wakes nothing. */

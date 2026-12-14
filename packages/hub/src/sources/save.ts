@@ -60,11 +60,11 @@ function validate(ctx: AppContext, input: ConnectorInput): void {
 export async function createConnector(ctx: AppContext, p: Principal, surface: Surface, workspaceId: string, input: ConnectorInput): Promise<SourceRow> {
   validate(ctx, input);
   const slug = input.slug ?? slugOf(input.name);
-  if (await connectorIn(ctx.db, workspaceId, slug)) throw badRequest(`connector slug ${slug} is taken in this workspace`);
+  if (await connectorIn(ctx.db, workspaceId, slug)) throw badRequest(`connector slug ${slug} is taken in this space`);
   const held = (await workspaceConnectors(ctx.db, workspaceId)).length;
   if (held >= ctx.config.CONNECTOR_MAX_PER_WORKSPACE) {
     ctx.log.warn('connector.cap', { workspaceId, held, cap: ctx.config.CONNECTOR_MAX_PER_WORKSPACE });
-    throw conflict(`this workspace holds ${held} connectors, the most this hub allows; remove one, or widen one's filter, before adding another`);
+    throw conflict(`this space holds ${held} connectors, the most this hub allows; remove one, or widen one's filter, before adding another`);
   }
   const id = randomId();
   await ctx.db.query('insert into sources (id, org_id, workspace_id, name, slug, connector, config, client_id, every_minutes, enabled, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)', [id, p.orgId, workspaceId, input.name, slug, input.connector, JSON.stringify(input.config), input.clientId, input.every, input.enabled, p.userId]);

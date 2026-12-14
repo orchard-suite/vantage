@@ -38,7 +38,7 @@ async function ownArea(ctx: AppContext, p: Principal): Promise<{ area?: string }
 export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/me', summary: 'The caller: user, role (admin, and reader for an org reader), whether they may make team workspaces, teams, surface, the look they picked (system, light, or dark), and the CSRF token for cookie sessions', tag: 'auth' });
+  reg.add({ method: 'get', path: '/me', summary: 'The caller: user, role (admin, and reader for an org reader), whether they may make team spaces, teams, surface, the look they picked (system, light, or dark), and the CSRF token for cookie sessions', tag: 'auth' });
   app.get('/me', async (c) => {
     const p = principal(c);
     return c.json({ userId: p.userId, subject: p.subject, admin: overrides(p), ...(p.system ? { system: p.system } : {}), reader: p.reader === true, canCreateWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p), theme: readerTheme(p), teams: p.teamIds, via: p.via, token: p.token ? { id: p.token.id, kind: p.token.kind, scope: p.token.scope } : null, agent: p.agent ?? null, ...(await ownArea(ctx, p)), ...(c.get('csrf') ? { csrf: c.get('csrf') } : {}) });
@@ -57,7 +57,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/me/notifications', summary: "Each kind of notification's channel for the caller (VAN-6003): email through Dispatch, the inbox alone, or off; and each kind's default, email only for what an admin must handle (VAN-6007)", tag: 'auth' });
   app.get('/me/notifications', async (c) => c.json({ channels: await channels(ctx, principal(c).userId), defaults: DEFAULT_CHANNEL }));
 
-  reg.add({ method: 'put', path: '/me/notifications', summary: 'Change the channel of the kinds named for the caller (VAN-6003); a kind left out keeps its channel, and a workspace still chooses its own kinds and routes', tag: 'auth', body: { channels: `{ <kind>: ${CHANNELS.join(' | ')} }, kinds ${NOTIFICATION_KINDS.join(', ')}` } });
+  reg.add({ method: 'put', path: '/me/notifications', summary: 'Change the channel of the kinds named for the caller (VAN-6003); a kind left out keeps its channel, and a space still chooses its own kinds and routes', tag: 'auth', body: { channels: `{ <kind>: ${CHANNELS.join(' | ')} }, kinds ${NOTIFICATION_KINDS.join(', ')}` } });
   app.put('/me/notifications', async (c) => {
     const p = principal(c);
     if (p.connector || p.token?.kind === 'automation' || p.module) throw forbidden('only a person picks what they hear');
@@ -74,7 +74,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ tokens: (await listTokens(ctx.db, p.orgId, all ? null : p.userId)).map(publicToken) });
   });
 
-  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), or for a Platform admin or an org reader a viewer token over the whole estate at org reader reach (workspace estate), or for a Platform admin a token for a job template\'s agent that reaches every workspace the template is installed in (workspace installs, with agent the template\'s name; VAN-3106), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: "slug, * for every workspace the caller is a member of, estate for every workspace as a viewer (automation; Platform admins and org readers), or installs for every workspace the agent's job template is installed in (automation with agent; Platform admins)", workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
+  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one space (space), a set (spaces), or every space the caller may open (space *; for an org reader, every space in the org), or for a Platform admin or an org reader a viewer token over the whole estate at org reader reach (space estate), or for a Platform admin a token for a job template\'s agent that reaches every space the template is installed in (space installs, with agent the template\'s name; VAN-3106), at one role that never passes the caller\'s own there; a viewer token for more than one space never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: "slug, * for every space the caller is a member of, estate for every space as a viewer (automation; Platform admins and org readers), or installs for every space the agent's job template is installed in (automation with agent; Platform admins)", workspaces: 'slugs, in place of space (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
   app.post('/tokens', async (c) => {
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');
@@ -83,14 +83,14 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000) : undefined;
     let scope: TokenScope = {};
     if (input.kind === 'automation') {
-      if (!input.role || (input.workspace === undefined) === (input.workspaces === undefined)) throw forbidden('automation tokens need a role and either workspace (a slug, or * for every workspace you are a member of) or workspaces');
+      if (!input.role || (input.workspace === undefined) === (input.workspaces === undefined)) throw forbidden('automation tokens need a role and either space (a slug, or * for every space you are a member of) or spaces');
       const role = input.role;
       if (input.workspaces) {
         // Checked against the maker's own library, the same reach the token is held to when it calls.
         const mine = new Map((await memberWorkspaces(ctx.db, p)).map((w) => [w.slug, w]));
         const ids = [...new Set(input.workspaces)].map((slug) => {
           const ws = mine.get(slug);
-          if (!ws) throw notFound(`workspace ${slug}`);
+          if (!ws) throw notFound(`space ${slug}`);
           if (role === 'author' && ws.role !== 'author') throw forbidden(`author role required in ${slug}`);
           return ws.id;
         });
@@ -102,7 +102,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
         if (input.agent === undefined) throw forbidden("a token over a job template's installs signs in that template's agent: name it as agent, the template's name");
         scope = { reach: 'installs', role };
       } else if (input.workspace === ESTATE) {
-        if (!readsEstate(p)) throw forbidden('a token over the whole estate is for Platform admins and org readers; * reaches every workspace you are a member of');
+        if (!readsEstate(p)) throw forbidden('a token over the whole estate is for Platform admins and org readers; * reaches every space you are a member of');
         if (role !== 'viewer') throw forbidden('a token over the whole estate reads and never writes; make it a viewer');
         scope = { reach: 'estate', role };
       } else {
@@ -110,7 +110,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       }
     }
     // An agent is signed in only by an automation token, so a service's own agent reaches no further than the workspaces and role its job names.
-    if (input.agent !== undefined && input.kind !== 'automation') throw forbidden('only an automation token signs in an agent; name its workspace and role');
+    if (input.agent !== undefined && input.kind !== 'automation') throw forbidden('only an automation token signs in an agent; name its space and role');
     const agent = input.agent !== undefined ? await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: input.agent, client: 'token' }) : undefined;
     const { row, plaintext } = await createToken(ctx.db, { orgId: p.orgId, userId: p.userId, kind: input.kind, scope, name: input.name, ...(expiresAt ? { expiresAt } : {}), agentId: agent?.id ?? null });
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'token.create', surface: p.surface, target: `user:${p.userId}`, details: { tokenId: row.id, kind: input.kind, scope, ...(agent ? { agentId: agent.id } : {}) } });

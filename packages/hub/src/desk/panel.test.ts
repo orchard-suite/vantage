@@ -23,7 +23,7 @@ async function seeded() {
   return { t, ada, runner, ws };
 }
 
-describe("the Desk's side panel", () => {
+describe("the Inbox's side panel", () => {
   test('a state counts as shipped when it is done, or entered only by a move the hub makes on proof', async () => {
     const s = await seeded();
     const def = (await kindNamed(s.t.ctx.db, s.ada.principal.orgId, 'SB'))!.definition;

@@ -41,7 +41,7 @@ const EVERY: readonly EventBody[] = [
 
 const wire = (body: Record<string, unknown>, seq = 1): string => JSON.stringify({ ...body, seq, at: '2026-11-02T10:00:00.000Z' });
 
-describe('the stream contract', () => {
+describe('the initiative contract', () => {
   test('reads back every kind of event whole, with its place and time', () => {
     for (const [i, body] of EVERY.entries()) expect(parseEvent(wire({ ...body }, i + 1))).toEqual({ ...body, seq: i + 1, at: '2026-11-02T10:00:00.000Z' });
   });

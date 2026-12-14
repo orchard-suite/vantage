@@ -61,7 +61,7 @@ describe('styles', () => {
     await t.ctx.db.close();
   });
 
-  test('only a steward, an author of the style\'s workspace, publishes it', async () => {
+  test('only a steward, an author of the style\'s space, publishes it', async () => {
     const { t, a, ref } = await setUp();
     expect(await said(a, TOOL_DOOR, { tool: 'vantage_styles', arguments: { address: ref, publish: 'mine now' } })).not.toContain('published');
     await t.ctx.db.close();

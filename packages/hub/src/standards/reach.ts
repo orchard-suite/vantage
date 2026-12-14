@@ -22,7 +22,7 @@ export function reachText(x: Pick<Position, 'topic' | 'reach'>, w: Holder, tree:
   if (stays) {
     const takers = tree.filter((s) => s.rulesFrom === own).map((s) => s.name);
     const below = own === '' ? 'the whole estate' : x.reach.below ? `${nameOf(own, byId)} and every scope below it` : `${nameOf(own, byId)} only`;
-    parts.push(`binds ${below}${takers.length && x.reach.below ? `, and ${takers.join(', ')}, which take${takers.length === 1 ? 's' : ''} house lines from it` : ''}${own === '' ? '' : ', as a house line'}${x.topic !== undefined ? ` (it names topic ${x.topic}, which this workspace holds nowhere)` : ''}`);
+    parts.push(`binds ${below}${takers.length && x.reach.below ? `, and ${takers.join(', ')}, which take${takers.length === 1 ? 's' : ''} house lines from it` : ''}${own === '' ? '' : ', as a house line'}${x.topic !== undefined ? ` (it names topic ${x.topic}, which this space holds nowhere)` : ''}`);
   }
   if (x.reach.facets.length) parts.push(`and every scope with facet ${x.reach.facets.join(' or ')}`);
   return parts.join('; ');

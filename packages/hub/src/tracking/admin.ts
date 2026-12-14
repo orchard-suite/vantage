@@ -37,14 +37,14 @@ export async function loadKind(ctx: AppContext, p: Principal, name: string, yaml
     const app = await requireApp(ctx, p);
     if (!app.kinds.some((k) => k.toLowerCase() === name.toLowerCase())) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${name}`);
     const own = await maybe<{ id: string; slug: string }>(ctx.db, 'select id, slug from workspaces where id = $1', [app.workspace_id]);
-    if (!own) throw badRequest(`app ${app.name}'s workspace is gone`);
+    if (!own) throw badRequest(`app ${app.name}'s space is gone`);
     ws = own;
   } else {
-    if (!workspace) throw badRequest('name the workspace the kind lives in');
+    if (!workspace) throw badRequest('name the space the kind lives in');
     ws = await requireWorkspace(ctx.db, p, workspace, 'author');
   }
   const existing = await kindNamed(ctx.db, p.orgId, name, ws.slug);
-  if (existing && existing.workspace_id !== ws.id) throw forbidden(`${name} lives in another workspace`);
+  if (existing && existing.workspace_id !== ws.id) throw forbidden(`${name} lives in another space`);
   if (existing && !existing.document_id) throw badRequest(`${existing.address} is a list the hub ships; save your kind under another name`);
   const r = await saveDocument(ctx, {
     orgId: p.orgId,

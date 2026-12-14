@@ -92,7 +92,7 @@ export function SpaceJobsView({
         {m.space.length ? (
           <JobTable rows={m.space} />
         ) : (
-          <Note>No workspace job is installed here.</Note>
+          <Note>No space job is installed here.</Note>
         )}
         {m.stop ? <StopRow s={{ ...m.stop, name: "Every job here" }} /> : null}
       </Sec>
@@ -221,7 +221,7 @@ function Offer({
           </select>
         </label>
         <label>
-          <span>Workspace</span>
+          <span>Space</span>
           <select
             className="field"
             name="workspace"
@@ -272,7 +272,7 @@ function Offer({
           </select>
         </label>
         <label>
-          <span>Into every workspace of a kind</span>
+          <span>Into every space of a kind</span>
           <input
             className="field"
             name="fit"
@@ -327,7 +327,7 @@ export function AdminJobsView({
         tile={{ form: "icon", icon: "play" }}
         title="Jobs"
         sub={[
-          "Agent templates the runtime runs, installed into one workspace or into every workspace of a kind. Nothing is installed by default, and an install starts off.",
+          "Agent templates the runtime runs, installed into one space or into every space of a kind. Nothing is installed by default, and an install starts off.",
           m.summary,
         ]}
       />
@@ -338,7 +338,7 @@ export function AdminJobsView({
           <>
             <p className="sec-note">
               Each job with its switch, Run now, last run, and spend, by
-              workspace. A personal job shows once for each person it serves,
+              space. A personal job shows once for each person it serves,
               and you act for them.
             </p>
             {m.installs.groups.map((g) => (
@@ -366,7 +366,7 @@ export function AdminJobsView({
           <Sec
             id="rules"
             title="Installed by kind"
-            lead="A template installed into every workspace of a kind reaches each new one as it is made. Each install starts off."
+            lead="A template installed into every space of a kind reaches each new one as it is made. Each install starts off."
           >
             {m.add.rules.length ? (
               <div className="st-tbl" style={cols("minmax(0,1fr) 96px")}>
@@ -411,8 +411,8 @@ function Spend({
     <>
       <Sec
         id="by-workspace"
-        title="By workspace"
-        lead="What each workspace's jobs spent this month."
+        title="By space"
+        lead="What each space's jobs spent this month."
       >
         {s.byWorkspace.length ? (
           <div className="st-tbl" style={cols("minmax(0,1fr) minmax(0,1fr)")}>
@@ -427,7 +427,7 @@ function Spend({
       <Sec
         id="acts"
         title="What people undid"
-        lead="Each move a job makes for a person shows on their Desk with Undo and Dismiss. A high share undone says the job needs tuning."
+        lead="Each move a job makes for a person shows in their Inbox with Undo and Dismiss. A high share undone says the job needs tuning."
       >
         {s.acts.length ? (
           <div className="st-tbl" style={cols("minmax(0,1.6fr) minmax(0,1fr)")}>

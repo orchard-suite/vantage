@@ -88,7 +88,7 @@ export async function relinkMoved(ctx: AppContext, actor: MoveActor, moved: Docu
       const to = target.ws === source.ws ? target.slug : `${target.ws}/${target.slug}`;
       if (written === to) continue;
       if (l.rel !== 'link' && to.includes('/')) {
-        left.push(`${source.ws}/${source.slug}#${l.place_id}: ${l.rel} ${l.written_as} (a page only links a view of another workspace)`);
+        left.push(`${source.ws}/${source.slug}#${l.place_id}: ${l.rel} ${l.written_as} (a page only links a view of another space)`);
         continue;
       }
       swaps.set(written, to);

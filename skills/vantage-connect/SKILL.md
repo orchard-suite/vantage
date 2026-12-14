@@ -13,20 +13,20 @@ touching anything the author wrote.
 
 ## How a connector works
 
-A connector belongs to one workspace; only that workspace's readers see it
+A connector belongs to one space; only that space's readers see it
 and what it found. It runs outside the hub, as its own app (an OAuth
 client), and reads exactly what that app may read. Scope the app to the
 smallest set of resources the diagram needs; that is the boundary.
 
-- **Kinds the runner knows** (`orrery`, `kubectl`, `cloudflare`,
+- **Types the runner knows** (`orrery`, `kubectl`, `cloudflare`,
   `azure-resource-graph`, `http`, `jira`, `github`, `git`, `youtrack`): an author adds the connector to the
-  workspace with its kind, settings, the app's client id, and `every`
+  space with its type, settings, the app's client id, and `every`
   (minutes between runs), with `vantage_connector_save` (the connector
   tools are called through `vantage_tool`); the same tool
   changes one, naming only the fields that change. The hub's shared pool runs it on that interval,
   as its app. A `kubectl` connector reads as the machine it runs on, so it
   takes no interval and runs on a runner of its own (`connector run <id>`).
-- **Push**: kind `push`. Anything that signs in as the app and POSTs the
+- **Push**: type `push`. Anything that signs in as the app and POSTs the
   batch shape to `/api/v1/connector/<id>/batches`. Pipelines, scripts,
   webhooks. A Backstage catalog document is accepted as is.
 - **Generic HTTP**: a URL, headers, a JSONPath or GraphQL selection, and a
@@ -38,7 +38,7 @@ A batch may carry what is open against entities: issues, firing alerts,
 pull requests, incidents (`kind`, `title`, `url`, `severity`, `status`,
 `updated`). On an entity they ride in its `items`; a source that tracks
 work rather than things sends top-level `items`, each with a `target`: an
-observed key (`{ key: <slug>:<id> }`, any connector of the workspace) or a
+observed key (`{ key: <slug>:<id> }`, any connector of the space) or a
 fact (`{ fact: repository, value: acme/shop }`, every bound entity whose
 fact equals it or is a URL ending in it). A full batch replaces every item
 of its source; an item it leaves out is closed.
@@ -46,7 +46,7 @@ of its source; an item it leaves out is closed.
 - `orrery` reports firing alerts on the entity each is attached to
   (`alerts: false` turns it off). `filter` is an Orrery filter every
   blueprint is read with, and `filters` gives a blueprint its own; scope a
-  workspace's connector to what the workspace is about, such as one
+  space's connector to what the space is about, such as one
   program, rather than reading the whole catalog and narrowing each picture.
   `subtitle` names the field shown under a box instead of the key, and
   facts read by the hub's field titles and formats. `edges` turns a
@@ -113,7 +113,7 @@ format.
 - A commit that names an item in any form (`#SW-12`, `SW-12`, `Work:
   SW-12`, `Fixes SW-12`), in its message, its branch, or its pull
   request, links it to that item as proof; a closing word reports the
-  item done. A key of a known kind that no item has shows as a warning on
+  item done. A key of a known type that no item has shows as a warning on
   the connector's run: read the run, never guess the key.
 - `releases` says how the repositories release, so a release ships
   what was reported done (VAN-3057): a tag glob (`v*` by default),
@@ -130,7 +130,7 @@ show items and does not, check that its entity carries the fact the items
 point at, or that the key matches its `bind` exactly. Exported pictures
 draw the counts only for views with `openItems: true`.
 
-Another workspace that wants the same data adds its own connector; it may
+Another space that wants the same data adds its own connector; it may
 reuse the name and the app. With `CONNECTOR_APPROVAL`, an admin approves a
 connector before its pushes are taken.
 
@@ -142,17 +142,17 @@ connector before its pushes are taken.
    results) and write the mapping: source type to profile type, dotted field
    paths to fact labels, the parent template for containment. With the
    `azure` or `k8s` profile the common Azure resource types and Kubernetes
-   kinds map on their own; name only the rest. Unknown types pass through
+   types map on their own; name only the rest. Unknown types pass through
    with a warning; name them in the mapping rather than dropping them.
 3. Run the connector now (`vantage_connector_run`, or Run now on the
-   workspace's Connectors tab) and read the run with
-   `vantage_sources` (workspace and connector): entities seen, appeared,
+   space's Connectors tab) and read the run with
+   `vantage_sources` (space and connector): entities seen, appeared,
    vanished, mapping warnings, or the error it reported.
 4. Bind the diagram: add `bind:` to the nodes that should follow the source.
    Validate. The side panel now shows source, observed time, the link, and
    what is open against it. `vantage render <file> --observed batch.json`
    draws the same overlay on a laptop from saved batches.
-5. Set the freshness threshold for the workspace and look at the drift view.
+5. Set the freshness threshold for the space and look at the drift view.
    Declared but never observed, observed but never declared, facts that
    disagree: each is a sentence to act on, not a number.
 

@@ -57,7 +57,7 @@ describe('the Delivered part', () => {
     expect(dayOf(AT, NOW)).toBe('Today');
   });
 
-  test("a workspace job's delivery names its workspace (VAN-5040 point 8)", () => {
+  test("a space job's delivery names its space (VAN-5040 point 8)", () => {
     const { container } = drawIn(<Delivered list={[delivery({ template: 'triage', space: 'Shop floor' })]} />);
     expect(container.querySelector('summary .dv-what')?.textContent).toBe('triage in Shop floor made 2 notes, a measure');
   });

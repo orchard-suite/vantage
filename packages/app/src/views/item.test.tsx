@@ -307,7 +307,7 @@ describe("an item's sections", () => {
     };
     try {
       const { container } = drawWith(item({ body: { kind: 'insight', lead: { html: 'SW-9 points at an old page.' }, acts: { kind: 'stale', key: 'INS-1', subject: 'SW-9 links docs', api: '/api/v1/insights/INS-1/settle', update: 'Update the link', next: { href: '/w/shop/work/INS-2', at: 1, of: 3 } } } }));
-      expect(container.querySelector('.ins-place')?.textContent).toBe('Old link 1 of 3 in this workspace Next');
+      expect(container.querySelector('.ins-place')?.textContent).toBe('Old link 1 of 3 in this space Next');
       fireEvent.click([...container.querySelectorAll('.ins-acts button')].find((b) => b.textContent === 'Update the link')!);
       await settle();
       expect(sent[0]).toMatchObject({ url: '/api/v1/insights/INS-1/settle', body: { update: true } });

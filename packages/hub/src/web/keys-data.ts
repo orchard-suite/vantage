@@ -90,7 +90,7 @@ export async function keysFacts(ctx: AppContext, orgId: string, tab: KeysTab): P
     ends,
     secrets: secrets.map((s) => ({ name: s.name, updatedAt: s.updated_at, usedBy: [...settings.filter((x) => x.names.includes(s.name)).map((x) => x.use), ...flows.filter((f) => strings(f.config).includes(s.name)).map((f) => `${f.what} ${f.name} in ${f.workspace}`)] })),
     model: { set: hasKey(c), ready: sproutConfigured(c), kind: c.AI_KEY_KIND, ...(c.AI_BASE_URL ? { host: new URL(c.AI_BASE_URL).host } : {}), fromFile: c.AI_KEY_FILE !== undefined },
-    apps: apps.map((a) => ({ id: a.id, name: a.name, clientId: a.client_id, workspace: a.workspace ?? 'a deleted workspace', kinds: a.kinds })),
+    apps: apps.map((a) => ({ id: a.id, name: a.name, clientId: a.client_id, workspace: a.workspace ?? 'a deleted space', kinds: a.kinds })),
     links: links.map((g) => ({ id: g.id, documentId: g.document_id, title: g.title, href: `/w/${g.workspace}/${g.slug}`, maker: g.label ?? 'a person who left', expiresAt: g.expires_at, passcode: g.passcode, opens: g.opens })),
     ...(rekey ? { rekey: { check: rekey[0], plan: rekey[1] } } : {}),
   };

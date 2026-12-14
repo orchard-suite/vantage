@@ -66,12 +66,12 @@ describe('department homes and the standards library', () => {
     await t.ctx.db.close();
   });
 
-  test('an admin binds a workspace its scope owns as the home, and the tree says so', async () => {
-    expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: tree({ platform: 'plat' }) }] })).toContain('platform has its home in workspace plat');
+  test('an admin binds a space its scope owns as the home, and the tree says so', async () => {
+    expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: tree({ platform: 'plat' }) }] })).toContain('platform has its home in space plat');
     expect(await admin.call('vantage_read', { addresses: ['scopes'] })).toContain('home: plat');
     expect(await admin.call('vantage_read', { addresses: ['scopes/platform'] })).toContain('front: /scopes/platform');
     const wrong = await admin.attempt('vantage_write', { writes: [{ address: 'scopes', text: tree({ platform: 'pay' }) }] });
-    expect(wrong.text).toContain('workspace pay belongs to payments');
+    expect(wrong.text).toContain('space pay belongs to payments');
   });
 
   test('the hub makes a home for a department that has none; only an admin may', async () => {
@@ -84,7 +84,7 @@ describe('department homes and the standards library', () => {
     expect((await t.json('/api/v1/governance/domains/homes', { method: 'POST', headers: ada, body: JSON.stringify({ scope: 'acme' }) })).status).toBe(400);
   });
 
-  test("a front page shows anyone signed in the scope's domain lines, people, programs, and workspace names, and nothing else", async () => {
+  test("a front page shows anyone signed in the scope's domain lines, people, programs, and space names, and nothing else", async () => {
     const front = await t.json('/api/v1/scopes/platform/front', { headers: olive });
     expect(front.status).toBe(200);
     const body = front.body as { domains: { pin: { topic: string; applies?: string }; lines: { ref: string }[] }[]; people: string[]; workspaces: string[]; home: { opens: boolean } };

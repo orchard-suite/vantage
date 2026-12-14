@@ -61,7 +61,7 @@ function steeringOf(api: string, csrf: string | undefined): Steering {
       const res = await fetch(`${api}/items`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID(), ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: JSON.stringify({ kind, title }) });
       const j = (await res.json().catch(() => ({}))) as { key?: string; item?: { key?: string }; message?: string; error?: string };
       const key = j.key ?? j.item?.key;
-      if (!res.ok || !key) return j.message ?? j.error ?? 'The hand-out did not land; try again.';
+      if (!res.ok || !key) return j.message ?? j.error ?? 'The order did not land; try again.';
       const off = from ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: goal, remove: true }) : undefined;
       return off ?? send(api, csrf, 'POST', `/items/${encodeURIComponent(key)}/links`, { rel: 'waits-on', target: goal });
     },

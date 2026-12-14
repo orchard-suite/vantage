@@ -237,7 +237,7 @@ function head(lane: OutcomeLane, host: TimelineHost): HTMLElement {
   const item = lane.item;
   if (place !== undefined) {
     (el as HTMLButtonElement).type = 'button';
-    el.title = `${lane.name}: open its outcomes`;
+    el.title = `${lane.name}: open its initiatives`;
     el.addEventListener('click', () => host.openPlace!(place));
   } else if (item) {
     (el as HTMLButtonElement).type = 'button';
