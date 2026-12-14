@@ -4,6 +4,7 @@ import { RUNNER, seeded } from '../jobs/fixture.ts';
 import { dayOf } from '../day.ts';
 import { forgetDays, readDay } from './read.ts';
 import { forgetMeetings } from './sources/microsoft.ts';
+import { readTranscript } from './transcript.ts';
 
 const GATE = 'https://runtime-gate.example.com';
 const LIVE = 'https://runtime-events.example.com/v1/live';
@@ -121,6 +122,34 @@ describe("a person's day", () => {
     expect(await r.text()).toBe('Beacon: roadmap walk\n\n00:00:01  Sam Sample\nLet us start with Beacon.\n\n00:00:05  Ada\nThe launch is Friday.\n');
     expect(ended).toHaveLength(1);
     expect((await t.app.request('/api/v1/day/transcript/download', { headers: ada.headers })).status).toBe(400);
+    await t.ctx.db.close();
+  });
+  test("an admin viewing as the person reads the same day and transcript, apart from the person's own reads, audited once a view in the admin's name with no word of it", async () => {
+    const { t, ada, called } = await world();
+    const own = await readDay(t.ctx, ada.principal);
+    const calls = called.length;
+    const viewed = { ...ada.principal, viewAs: { by: 'admin-1' } };
+    expect((await readDay(t.ctx, viewed)).activity).toEqual(own.activity);
+    expect(called.length).toBeGreaterThan(calls);
+    forgetDays();
+    await readDay(t.ctx, viewed);
+    expect((await readTranscript(t.ctx, viewed, 'om-a/t1')).lines).toHaveLength(2);
+    const looks = async () => t.ctx.db.query<{ who: string; what: string; target: string; details: Record<string, string> }>("select who, what, target, details from audit where what like '%.read_as' order by at, what");
+    const about = `user:${ada.principal.userId}`;
+    expect(await looks()).toEqual([
+      { who: 'admin-1', what: 'day.read_as', target: about, details: { about: ada.principal.userId, day: dayOf() } },
+      { who: 'admin-1', what: 'transcript.read_as', target: about, details: { about: ada.principal.userId } },
+    ]);
+    expect(JSON.stringify(await looks())).not.toContain(SUBJECT);
+    // A new view of the same day is a new look.
+    await t.ctx.db.query("insert into audit (id, org_id, who, what, surface, target, at) values ('v2', $1, 'admin-1', 'view_as.start', 'browser', $2, now() + interval '1 second')", [ada.principal.orgId, about]);
+    forgetDays();
+    await readDay(t.ctx, viewed);
+    expect((await looks()).filter((l) => l.what === 'day.read_as')).toHaveLength(2);
+    // The person's own read is never audited as a look.
+    forgetDays();
+    await readDay(t.ctx, ada.principal);
+    expect((await looks()).filter((l) => l.what === 'day.read_as')).toHaveLength(2);
     await t.ctx.db.close();
   });
 });

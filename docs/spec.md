@@ -1604,7 +1604,16 @@ export interface IndexTarget {
     browser telemetry stays the admin's. Every page shows a banner with
     the person, a switcher, and Exit. A start or switch is audited as
     `view_as.start` in the admin's name; request logs carry `viewAsBy`
-    and spans `vantage.view_as.by`. Signing out ends the view.
+    and spans `vantage.view_as.by`. Signing out ends the view. Today's
+    day and its transcripts read in a view as the person's own visit
+    would, through their tools at the gate (VAN-2036), kept apart from the
+    person's own reads and changing nothing of theirs; each day viewed is
+    audited once a view as `day.read_as`, and each transcript opened as
+    `transcript.read_as`, in the admin's name. An admin's look at a
+    person (a view, a read in it, a restricted read) names that person in
+    `details.about`, and no audit read shows it to them: a space's
+    activity, the audit list, Changes, and the hub map leave it out, a
+    System Reader included.
   - Records and standards (`/admin/records`, VAN-5048 point 7, VAN-2017),
     by tab. Rulers and proposals: governance findings by severity, who
     rules each workspace's records now with its policy, the tree of

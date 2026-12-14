@@ -42,7 +42,7 @@ describe('workspace owner', () => {
     expect(members[0]).toMatchObject({ subject: bo.principal.userId, owner: true, role: 'author' });
     expect(members.find((m) => m.subject === ada.principal.userId)).toMatchObject({ role: 'author' });
     expect(members.find((m) => m.subject === ada.principal.userId)?.owner).toBeUndefined();
-    const activity = await workspaceActivity(t.ctx.db, ws);
+    const activity = await workspaceActivity(t.ctx.db, ws, 'nobody');
     expect(activity[0]).toMatchObject({ what: 'workspace.owner', subject: 'bo@example.com', who: 'ada' });
   });
 

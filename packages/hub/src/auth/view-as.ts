@@ -10,6 +10,7 @@ import type { MiddlewareHandler } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { HubEnv } from '../web/env.ts';
+import { auditRow } from '../audit.ts';
 import { open, seal } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import { memberTeams, userById } from './identity.ts';
@@ -121,4 +122,26 @@ export async function viewablePeople(db: Db, orgId: string, adminId: string): Pr
     [orgId, adminId],
   );
   return rows.map((r) => ({ id: r.id, name: r.name?.trim() || r.email || r.subject, email: r.email }));
+}
+
+/**
+ * Keeps an admin's read of the person's day or a transcript, in a view, in
+ * the admin's name (VAN-2036 point 4); nothing for a person's own read. The
+ * row holds the day and never what it showed. A day is kept once a view: a
+ * read of the same day since the view began adds no row.
+ */
+export async function auditViewRead(db: Db, p: Principal, what: 'day.read_as' | 'transcript.read_as', day?: string): Promise<void> {
+  if (!p.viewAs) return;
+  const who = p.viewAs.by;
+  if (day) {
+    const seen = await db.query(
+      `select 1 from audit a
+        where a.org_id = $1 and a.who = $2 and a.what = $3 and a.details ->> 'about' = $4 and a.details ->> 'day' = $5
+          and a.at >= coalesce((select max(v.at) from audit v where v.org_id = $1 and v.who = $2 and v.what = 'view_as.start' and v.target = $6), 'epoch'::timestamptz)
+        limit 1`,
+      [p.orgId, who, what, p.userId, day, `user:${p.userId}`],
+    );
+    if (seen.length) return;
+  }
+  await auditRow(db, { orgId: p.orgId, who, what, surface: p.surface, target: `user:${p.userId}`, details: { about: p.userId, ...(day ? { day } : {}) } });
 }

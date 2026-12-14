@@ -42,17 +42,19 @@ const byDay = <T extends { readonly at: string }>(rows: readonly T[], today: str
   return days;
 };
 
-export async function changesModel(ctx: AppContext, orgId: string, filter: ChangesFilter, now = new Date()): Promise<ChangesModel> {
+export async function changesModel(ctx: AppContext, orgId: string, reader: string, filter: ChangesFilter, now = new Date()): Promise<ChangesModel> {
   const db = ctx.dbRead;
   const bounds = filter.day ? dayBounds(filter.day) : undefined;
   const window = bounds ?? { since: new Date(now.getTime() - WEEK) };
   const options = await changeOptions(db, orgId, {
+    reader,
     ...window,
     limit: CHANGES_LISTED,
   });
   // A kind is a word in the filter; it may stand for more than one name (a connector and its source).
   const kinds = filter.kind ? options.kinds.filter((k) => kindWord(k) === filter.kind) : undefined;
   const ask: ChangesAsk = {
+    reader,
     ...filter,
     ...window,
     ...(kinds ? { kinds: kinds.length ? kinds : ['-'] } : {}),

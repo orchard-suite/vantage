@@ -20,7 +20,7 @@ export function hubRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     if (!opensHub(p)) throw forbidden('the Control room is for System readers, System admins, and Platform admins');
-    const model = hubMapModel(await hubFacts(ctx, p.orgId), can(p, 'changes', 'act'));
+    const model = hubMapModel(await hubFacts(ctx, p.orgId, p.userId), can(p, 'changes', 'act'));
     ctx.log.debug('hub.render', { userId: p.userId, boxes: model.boxes.length, needs: model.needs.length });
     return sendPage(ctx, c, { title: 'Control room', place: { kind: 'hub' }, crumbs: [{ label: 'Hub' }, { label: 'Control room' }], view: { kind: 'hub', ...model } });
   });

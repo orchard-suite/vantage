@@ -8,6 +8,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { auditViewRead } from '../auth/view-as.ts';
 import { badRequest } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { answerOf, gateCall, signInLink } from '../live/gate.ts';
@@ -140,17 +141,17 @@ async function withTools<T>(ctx: AppContext, p: Principal, use: (tools: (source:
   }
 }
 
-/** The person's day, from every source; the same read within 30 seconds answers what it answered. A viewer seeing as someone else reads nothing of theirs. */
+/** The person's day, from every source; the same read within 30 seconds answers what it answered. An admin viewing as them reads it the same way, kept apart and audited in the admin's name (VAN-2036). */
 export async function readDay(ctx: AppContext, p: Principal, day: string = dayOf(), sources: readonly DaySource[] = SOURCES): Promise<DayRead> {
   const w = windowOf(day);
-  const key = `${p.orgId}:${p.userId}:${w.day}:${sources.map((s) => s.name).join(',')}`;
+  const key = `${p.orgId}:${p.userId}:${p.viewAs?.by ?? ''}:${w.day}:${sources.map((s) => s.name).join(',')}`;
   const kept = held.get(key);
   if (kept && kept.until > Date.now()) {
     for (const s of sources) ctx.metrics.dayReads.add(1, { source: s.name, outcome: 'kept' });
     const { until: _u, ...read } = kept;
     return read;
   }
-  if (p.viewAs) return { day: w.day, activity: [], gaps: [], at: new Date().toISOString() };
+  await auditViewRead(ctx.db, p, 'day.read_as', w.day);
   const none: SourceTools = { reads: () => undefined };
   const own = sources.filter((s) => !s.live).map((s) => readSource(ctx, p, w, s, none));
   const live = sources.filter((s) => s.live);

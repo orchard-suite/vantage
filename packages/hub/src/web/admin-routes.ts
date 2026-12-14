@@ -315,7 +315,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   app.get('/changes', async (c) => {
     const p = reads(c, 'changes');
-    return sendAdmin(ctx, c, p, 'changes', 'Changes', { kind: 'admin-changes', ...(await changesModel(ctx, p.orgId, changesFilter((n) => c.req.query(n)))) });
+    return sendAdmin(ctx, c, p, 'changes', 'Changes', { kind: 'admin-changes', ...(await changesModel(ctx, p.orgId, p.userId, changesFilter((n) => c.req.query(n)))) });
   });
 
   return app;

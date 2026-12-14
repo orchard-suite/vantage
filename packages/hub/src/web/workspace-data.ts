@@ -7,6 +7,7 @@ import { FOLDER_SEP, folderPaths, folderTree, foldersOf } from '../documents/fol
 import { hiddenFolders } from '../documents/folder-moves.ts';
 import type { Reader } from '../access/narrowing.ts';
 import type { Db } from '../db/db.ts';
+import { unseenBy } from '../audit.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import { agentLabel } from '../auth/agents.ts';
@@ -111,8 +112,8 @@ export async function workspacePublications(db: Db, ws: AccessibleWorkspace): Pr
   return pubs.map((publication) => ({ publication, sourceName: byId.get(publication.id) ?? 'a deleted diagram' }));
 }
 
-/** Audit lines about the workspace, its diagrams and its publications, newest first; who is a person's name where we know it, with the job or the agent that acted for them before it (VAN-2009). */
-export async function workspaceActivity(db: Db, ws: AccessibleWorkspace, limit = 40): Promise<Activity[]> {
+/** Audit lines about the workspace, its diagrams and its publications, newest first, never an admin's look at the reader (VAN-2036 point 6); who is a person's name where we know it, with the job or the agent that acted for them before it (VAN-2009). */
+export async function workspaceActivity(db: Db, ws: AccessibleWorkspace, reader: string, limit = 40): Promise<Activity[]> {
   const rows = await db.query<{ at: Date; who: string; what: string; subject: string | null; person: string | null; job: string | null; agent: string | null; host: string | null }>(
     `select a.at, a.who, a.what,
             coalesce(d.name, p.name, a.details->>'ref', a.details->>'name', a.details->>'owner') as subject,
@@ -129,9 +130,10 @@ export async function workspaceActivity(db: Db, ws: AccessibleWorkspace, limit =
        left join job_installs ji on ji.id = jf.install_id
       where a.org_id = $1
         and (a.target = $2 or d.workspace_id = $3 or p.workspace_id = $3 or dr.workspace_id = $3)
+        and ${unseenBy('a', '$5')}
       order by a.at desc
       limit $4`,
-    [ws.org_id, `workspace:${ws.id}`, ws.id, limit],
+    [ws.org_id, `workspace:${ws.id}`, ws.id, limit, reader],
   );
   return rows.map((r) => {
     const person = r.person ?? (r.who.split(' ')[0] || 'Someone');

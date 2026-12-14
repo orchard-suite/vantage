@@ -24,7 +24,7 @@ describe('the audit log', () => {
     expect(rows).toEqual([{ slug: 'by-hand', run: null, run_kind: null }, { slug: 'by-job', run: 'run-1', run_kind: `routine:${install.id}` }]);
 
     const ws = await requireWorkspace(t.ctx.db, bob.principal, home, 'viewer');
-    const who = new Map((await workspaceActivity(t.ctx.db, ws)).filter((a) => a.what === 'document.save').map((a) => [a.subject, a.who]));
+    const who = new Map((await workspaceActivity(t.ctx.db, ws, 'nobody')).filter((a) => a.what === 'document.save').map((a) => [a.subject, a.who]));
     expect(who.get('by-job')).toMatch(/^The classifier job for /);
     expect(who.get('by-hand')).not.toContain('job');
   });

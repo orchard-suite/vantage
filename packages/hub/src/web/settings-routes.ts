@@ -137,7 +137,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
       workspacePublications(ctx.db, workspace),
       author ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined),
       author ? workspaceInvites(ctx.db, workspace) : Promise.resolve(undefined),
-      workspaceActivity(ctx.db, workspace),
+      workspaceActivity(ctx.db, workspace, p.userId),
       kinds.length ? kindSetup(ctx, p, workspace.slug, kinds) : Promise.resolve([]),
       workspace.kind === 'team' ? workspaceAuthority(ctx.dbRead, p, workspace) : Promise.resolve(undefined),
       mirrorView(ctx, workspace),

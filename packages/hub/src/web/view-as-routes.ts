@@ -46,7 +46,7 @@ export function viewAsRoutes(ctx: AppContext): Hono<HubEnv> {
     if (person === real.userId) throw badRequest('that is you: pick someone else to view as');
     const viewed = await viewedPrincipal(ctx.db, real, person);
     if (!viewed) throw notFound('person');
-    await audit(ctx.db, log, { orgId: real.orgId, who: real.userId, what: 'view_as.start', surface: 'browser', target: `user:${viewed.userId}`, details: { admin: overrides(viewed), reader: viewed.reader === true, teams: viewed.teamIds.length } });
+    await audit(ctx.db, log, { orgId: real.orgId, who: real.userId, what: 'view_as.start', surface: 'browser', target: `user:${viewed.userId}`, details: { about: viewed.userId, admin: overrides(viewed), reader: viewed.reader === true, teams: viewed.teamIds.length } });
     const headers = new Headers({ location: back(c, ctx.config.PUBLIC_URL, f['back'], '/') });
     headers.append('set-cookie', viewAsCookie(await sealViewAs(ctx.config.SESSION_SECRET, real.userId, viewed.userId), secure));
     return new Response(null, { status: 303, headers });

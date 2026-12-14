@@ -154,11 +154,11 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     if (workspace) {
       const ws = await requireWorkspace(ctx.db, p, workspace, 'author');
       const docIds = (await ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [ws.id])).map((d) => d.id);
-      const rows = (await listAudit(ctx.db, p.orgId, { limit: 500, ...(before ? { before } : {}) })).filter((r) => r.target === `workspace:${ws.id}` || docIds.some((d) => r.target === `document:${d}`)).slice(0, limit);
+      const rows = (await listAudit(ctx.db, p.orgId, p.userId, { limit: 500, ...(before ? { before } : {}) })).filter((r) => r.target === `workspace:${ws.id}` || docIds.some((d) => r.target === `document:${d}`)).slice(0, limit);
       return c.json({ audit: rows });
     }
     requireRoom(p, 'changes', 'read');
-    return c.json({ audit: await listAudit(ctx.db, p.orgId, { limit, ...(c.req.query('target') ? { target: c.req.query('target')! } : {}), ...(before ? { before } : {}) }) });
+    return c.json({ audit: await listAudit(ctx.db, p.orgId, p.userId, { limit, ...(c.req.query('target') ? { target: c.req.query('target')! } : {}), ...(before ? { before } : {}) }) });
   });
 
   return app;

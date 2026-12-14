@@ -25,7 +25,7 @@ describe('the Control room (VAN-5048)', () => {
   });
 
   test('the map has every box, each in its column with a number and a health, and wires as thick as their traffic', async () => {
-    const m = hubMapModel(await hubFacts(t.ctx, admin.principal.orgId), true);
+    const m = hubMapModel(await hubFacts(t.ctx, admin.principal.orgId, admin.principal.userId), true);
     expect(m.boxes.map((b) => b.id)).toEqual([...BOX_IDS]);
     expect(m.boxes.filter((b) => b.col === 'band').map((b) => b.title)).toEqual(['Organization', 'Workspaces', 'Records and rulers', 'Budgets']);
     for (const b of m.boxes) expect([b.n.length > 0, ['ok', 'warn', 'bad', 'idle'].includes(b.tone)]).toEqual([true, true]);

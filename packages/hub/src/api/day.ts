@@ -23,14 +23,14 @@ export function dayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     return c.json(await dayModel(ctx, principal(c), c.req.query('day') || undefined, sources === 'own'));
   });
 
-  reg.add({ method: 'get', path: '/day/transcript', summary: "One meeting's transcript, read live as the caller (VAN-3157 point 8): ref is the transcriptRef the day hands out. Nothing of it is kept", tag: 'day', query: ['ref'], auth: 'user', responses: { '200': '{ lines: [{ at, who, text }], cut }', '403': 'not signed in for your tools, or viewing as someone', '404': 'gone from Teams', '409': 'no tools of yours read meetings' } });
+  reg.add({ method: 'get', path: '/day/transcript', summary: "One meeting's transcript, read live as the caller (VAN-3157 point 8): ref is the transcriptRef the day hands out. Nothing of it is kept", tag: 'day', query: ['ref'], auth: 'user', responses: { '200': '{ lines: [{ at, who, text }], cut }', '403': 'not signed in for your tools', '404': 'gone from Teams', '409': 'no tools of yours read meetings' } });
   app.get('/day/transcript', async (c) => {
     const ref = c.req.query('ref');
     if (!ref) throw badRequest('ref names the transcript, as the day hands it out');
     return c.json(await readTranscript(ctx, principal(c), ref));
   });
 
-  reg.add({ method: 'get', path: '/day/transcript/download', summary: "One meeting's transcript as a text file to keep (VAN-5056 point 4): read live as the caller, like the reader's, and kept nowhere by the hub. name is the meeting's title, for the file's name and its first line", tag: 'day', query: ['ref', 'name'], auth: 'user', responses: { '200': 'text/plain, as an attachment', '403': 'not signed in for your tools, or viewing as someone', '404': 'gone from Teams', '409': 'no tools of yours read meetings' } });
+  reg.add({ method: 'get', path: '/day/transcript/download', summary: "One meeting's transcript as a text file to keep (VAN-5056 point 4): read live as the caller, like the reader's, and kept nowhere by the hub. name is the meeting's title, for the file's name and its first line", tag: 'day', query: ['ref', 'name'], auth: 'user', responses: { '200': 'text/plain, as an attachment', '403': 'not signed in for your tools', '404': 'gone from Teams', '409': 'no tools of yours read meetings' } });
   app.get('/day/transcript/download', async (c) => {
     const ref = c.req.query('ref');
     if (!ref) throw badRequest('ref names the transcript, as the day hands it out');

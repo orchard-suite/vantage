@@ -19,7 +19,7 @@ const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').
 
 async function model(ctx: AppContext, p: Principal): Promise<HubMapModel> {
   if (!opensHub(p)) throw forbidden('hub is for System readers, System admins, and Platform admins, as the Control room is');
-  return hubMapModel(await hubFacts(ctx, p.orgId), can(p, 'changes', 'act'));
+  return hubMapModel(await hubFacts(ctx, p.orgId, p.userId), can(p, 'changes', 'act'));
 }
 
 export function hubText(m: HubMapModel): string {

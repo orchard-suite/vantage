@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { bootOf, testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
+import { bootOf, pageModel, testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 
 const ADMIN = { 'x-forwarded-user': 'alpha@example.com' };
@@ -117,6 +117,37 @@ describe('who may view as someone', () => {
     await t.ctx.db.query('update users set disabled_at = now() where id = $1', [ids.beta]);
     expect((await t.json('/api/v1/me', { headers: { ...ADMIN, cookie } })).body['subject']).toBe('alpha@example.com');
     expect((await start(t, origin, ADMIN, ids.beta)).status).toBe(404);
+    await t.ctx.db.close();
+  });
+});
+
+describe("an admin's look at a person (VAN-2036 point 6)", () => {
+  test('never shows to that person, even a System Reader, and shows to everyone else who reads Changes', async () => {
+    const { t, origin, ids } = await hub();
+    await t.ctx.db.query("update users set system_role = 'reader' where id = $1", [ids.gamma]);
+    // A sign-in the front door has not seen, so gamma reads as the System Reader they now are.
+    const reader = { ...GAMMA, 'x-forwarded-email': 'gamma@example.com' };
+    const area = String((await t.json(`/api/v1/admin/users/${ids.gamma}`, { method: 'PATCH', headers: { ...ADMIN, origin }, body: JSON.stringify({ area: true }) })).body['area']);
+    expect((await t.json(`/api/v1/workspaces/${area}?restricted=read`, { headers: ADMIN })).status).toBe(200);
+    await start(t, origin, ADMIN, ids.gamma);
+    const looks = await t.ctx.db.query<{ what: string; about: string }>("select what, details ->> 'about' as about from audit where what in ('view_as.start', 'restricted.read') order by what");
+    expect(looks).toEqual([{ what: 'restricted.read', about: ids.gamma }, { what: 'view_as.start', about: ids.gamma }]);
+
+    const acts = async (headers: Record<string, string>): Promise<string[]> => ((await t.json('/api/v1/audit', { headers })).body['audit'] as { what: string }[]).map((a) => a.what);
+    expect(await acts(reader)).not.toContain('view_as.start');
+    expect(await acts(reader)).not.toContain('restricted.read');
+    expect(await acts(ADMIN)).toEqual(expect.arrayContaining(['view_as.start', 'restricted.read']));
+
+    const space = (await t.json(`/api/v1/audit?workspace=${area}`, { headers: reader })).body['audit'] as { what: string }[];
+    expect(space.map((a) => a.what)).not.toContain('restricted.read');
+    const settings = (await pageModel(t, `/settings/spaces/${area}`, reader, 'space-settings')).view;
+    expect(settings.activity.map((a) => a.verb)).not.toContain('restricted read');
+
+    const changes = await t.app.request('/admin/changes', { headers: reader });
+    expect(changes.status).toBe(200);
+    const page = await changes.text();
+    expect(page).not.toMatch(/viewed the hub as|read the restricted area/);
+    expect(await (await t.app.request('/admin/changes', { headers: ADMIN })).text()).toMatch(/viewed the hub as/);
     await t.ctx.db.close();
   });
 });

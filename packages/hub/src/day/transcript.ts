@@ -6,6 +6,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { auditViewRead } from '../auth/view-as.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { signInLink } from '../live/gate.ts';
 import { endLive, openLive } from '../live/session.ts';
@@ -55,7 +56,6 @@ export function refParts(ref: string): { meeting: string; transcript: string } {
 /** Reads one transcript as the person; refused when their tools cannot read meetings. */
 export async function readTranscript(ctx: AppContext, p: Principal, ref: string): Promise<Transcript> {
   const { meeting, transcript } = refParts(ref);
-  if (p.viewAs) throw forbidden("a transcript is read only as its own person, never as someone viewing as them");
   const opened = await openLive(ctx, { orgId: p.orgId, userId: p.userId });
   if (!opened) throw new HttpError(409, 'no tools of yours read meetings: an admin switches on a personal template with Microsoft 365 tools in Sprout\'s tools');
   if ('failed' in opened) throw new HttpError(503, `your tools could not be reached: ${opened.failed}`);
@@ -68,7 +68,8 @@ export async function readTranscript(ctx: AppContext, p: Principal, ref: string)
     if (got.status === 404) throw new HttpError(404, 'that transcript is gone from Teams');
     if (got.status >= 300) throw new HttpError(502, `Teams answered ${got.status}`);
     const lines = vttLines(typeof got.body === 'string' ? got.body : '');
-    log.info('day.transcript.read', { lines: lines.length, cut: got.said.truncated === true });
+    log.info('day.transcript.read', { lines: lines.length, cut: got.said.truncated === true, ...(p.viewAs ? { viewAsBy: p.viewAs.by } : {}) });
+    await auditViewRead(ctx.db, p, 'transcript.read_as');
     return { lines, cut: got.said.truncated === true };
   } catch (err) {
     if (err instanceof SignIn) {

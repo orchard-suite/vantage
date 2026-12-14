@@ -58,8 +58,8 @@ async function lastReached(ctx: AppContext, p: Principal): Promise<readonly stri
 
 /**
  * Keeps which live sources reached. A read that only failed says nothing
- * of what its source reaches, so it keeps what was kept; a viewer seeing
- * as someone else read nothing of theirs, and keeps nothing.
+ * of what its source reaches, so it keeps what was kept; an admin viewing
+ * as the person changes nothing of theirs, so keeps nothing (VAN-2036).
  */
 async function keepReached(ctx: AppContext, p: Principal, gaps: readonly DayGap[], was: readonly string[]): Promise<readonly string[]> {
   if (p.viewAs) return was;

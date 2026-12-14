@@ -68,14 +68,14 @@ describe('System reader, System admin, and Platform admin (VAN-2034)', () => {
   test("a System admin who disables a person leaves their personal workspace for a Platform admin, who takes it", async () => {
     const cy = await t.bearer('cy');
     const owner = async () => (await t.ctx.db.query<{ owner_user_id: string }>("select owner_user_id from workspaces where kind = 'personal' and owner_user_id in ($1, $2)", [cy.principal.userId, platform.principal.userId])).map((w) => w.owner_user_id);
-    const before = (await hubFacts(t.ctx, platform.principal.orgId)).people.stranded;
+    const before = (await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId)).people.stranded;
     expect((await patch(admin, cy, { disabled: true })).status).toBe(200);
     expect(await owner()).toContain(cy.principal.userId);
-    expect((await hubFacts(t.ctx, platform.principal.orgId)).people.stranded).toBe(before + 1);
+    expect((await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId)).people.stranded).toBe(before + 1);
     const page = await pageModel(t, `/admin/people/${cy.principal.userId}`, platform.headers, 'admin-person');
     expect(page.view.calls.map((c) => c.label)).toContain('Take their personal workspace');
     expect((await patch(platform, cy, { disabled: true })).status).toBe(200);
     expect(await owner()).not.toContain(cy.principal.userId);
-    expect((await hubFacts(t.ctx, platform.principal.orgId)).people.stranded).toBe(before);
+    expect((await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId)).people.stranded).toBe(before);
   });
 });

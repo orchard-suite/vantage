@@ -67,6 +67,17 @@ export async function audit(db: Db, log: Logger, entry: AuditEntry): Promise<voi
   log.info('audit', { who: entry.who, what: entry.what, surface: entry.surface, target: entry.target, ...by });
 }
 
+/**
+ * The acts by which a Platform admin looks at one person (VAN-2036 point 6):
+ * viewing as them, a day or a transcript read in that view, and a read of
+ * their restricted area (VAN-2023). Each row names that person in
+ * `details.about`, and no audit read shows it to them.
+ */
+export const OVERSIGHT_ACTS = ['view_as.start', 'day.read_as', 'transcript.read_as', 'restricted.read'] as const;
+
+/** SQL that leaves out of an audit read the oversight rows about its reader; `reader` is the placeholder that holds the reader's id. */
+export const unseenBy = (alias: string, reader: string): string => `not (${alias}.what = any('{${OVERSIGHT_ACTS.join(',')}}'::text[]) and ${alias}.details ->> 'about' = ${reader})`;
+
 export interface AuditRow {
   readonly id: string;
   readonly who: string;
@@ -80,9 +91,10 @@ export interface AuditRow {
   readonly at: Date;
 }
 
-export async function listAudit(db: Db, orgId: string, opts: { target?: string; limit?: number; before?: Date } = {}): Promise<AuditRow[]> {
-  const params: unknown[] = [orgId];
-  let where = 'org_id = $1';
+/** The audit rows its reader may see, newest first: never an admin's look at the reader (VAN-2036 point 6). */
+export async function listAudit(db: Db, orgId: string, reader: string, opts: { target?: string; limit?: number; before?: Date } = {}): Promise<AuditRow[]> {
+  const params: unknown[] = [orgId, reader];
+  let where = `org_id = $1 and ${unseenBy('audit', '$2')}`;
   if (opts.target) {
     params.push(`${opts.target}%`);
     where += ` and target like $${params.length}`;

@@ -152,7 +152,7 @@ async function auditRestricted(db: Db, p: Principal, ws: WorkspaceRow): Promise<
   const seen = audited.get(p) ?? new Set<string>();
   if (seen.has(ws.id)) return;
   audited.set(p, seen.add(ws.id));
-  await auditRow(db, { orgId: p.orgId, who: p.userId, what: 'restricted.read', surface: p.surface, target: `workspace:${ws.id}`, details: { slug: ws.slug, via: p.via } });
+  await auditRow(db, { orgId: p.orgId, who: p.userId, what: 'restricted.read', surface: p.surface, target: `workspace:${ws.id}`, details: { slug: ws.slug, via: p.via, ...(ws.owner_user_id ? { about: ws.owner_user_id } : {}) } });
 }
 
 const MIRROR_LIVE = 'exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live';
