@@ -11,9 +11,11 @@
  * on the cluster" and STKW-2 "Reports run on the cluster" (roadmap);
  * STKW-3 "Stock reads run on the cluster", STKW-4 "Stock writes run on
  * the cluster", STKW-5 "Remove the old function app", STKW-6 "Retire the
- * old queue", STKW-7 "Plan the reports service move" (work); STKW-8 "Ask
- * the firewall vendor to allow the cluster IP" (Ada's task); and the
- * record STK-6001 "Every service logs to the shared workspace".
+ * old queue", STKW-7 "Plan the reports service move" (work); STKW-8 "Move
+ * the stock service to the cluster." (the order the session's hand-out
+ * runs as, VAN-3172); STKW-9 "Ask the firewall vendor to allow the
+ * cluster IP" (Ada's task); and the record STK-6001 "Every service logs
+ * to the shared workspace".
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
@@ -66,7 +68,7 @@ export default {
     );
     const filed = await me.call('vantage_item', { actions: [{ item: queue, task: { title: 'Ask the firewall vendor to allow the cluster IP' } }] });
     const task = [...filed.matchAll(/\b(STKW-\d+)\b/g)].map((m) => m[1]!).find((key) => key !== queue);
-    if (task !== 'STKW-8') throw new Error(`the case names the task STKW-8, and the hub answered: ${filed}`);
+    if (task !== 'STKW-9') throw new Error(`the case names the task STKW-9, and the hub answered: ${filed}`);
     // The session ended with the reads move's last line open.
     await endRun(hub.ctx, me.principal);
 

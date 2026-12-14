@@ -5,7 +5,8 @@
  * person's (VAN-3129). The plugin's Stop hook reads this and sends the
  * session back to work while any piece is still the agent's.
  *
- * The hand-out's items (or its query's) are the seed. A parent brings its
+ * The goals of the order the run works are the seed, then the hand-out's
+ * items (or its query's); the run takes them in their program's one order. A parent brings its
  * open parts, and an item brings the open items it waits on, so handing
  * out an outcome hands out the work under it and the work it needs. A
  * part or a wait that answers to another owner stays out: it is that
@@ -24,6 +25,8 @@ import { criteriaOf } from './criteria.ts';
 import { bodyOf } from './read.ts';
 import type { ItemState, Owner } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
+import { runOrder } from './run-order.ts';
+import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
 
 /** The most items one hand-out's closure reads: its seed with the parts and waits it brings. */
 export const LEFT_MAX = 60;
@@ -62,9 +65,13 @@ interface Piece {
 /** Whether a part or a wait joins the hand-out: it answers to nobody, or to the person who handed the work out. */
 const theirs = (owner: Owner | null, by: string): boolean => !owner || (owner.kind === 'user' && owner.id === by);
 
-/** The seed keys: the items the hand-out names, then its query's. */
-async function seedOf(ctx: AppContext, p: Principal, h: HandOut): Promise<string[]> {
-  const keys = [...(h.items ?? [])];
+/** The seed keys: the goals of the order the run works (VAN-3172 point 2), then the items the hand-out names, then its query's. */
+async function seedOf(ctx: AppContext, p: Principal, run: string, h: HandOut): Promise<string[]> {
+  const order = await runOrder(ctx.dbRead, p.orgId, run, h);
+  const goals = order
+    ? (await ctx.dbRead.query<{ key: string }>(`select t.key from items o join item_links l on l.item_id = o.id and l.rel = 'waits-on' join items t on t.id = l.target where o.org_id = $1 and o.key = $2 order by l.ord`, [p.orgId, order])).map((r) => r.key)
+    : [];
+  const keys = [...goals, ...(h.items ?? [])];
   if (h.query) keys.push(...(await runQuery(ctx, p, h.query, { limit: LEFT_MAX })).rows.map((r) => r.key));
   return [...new Set(keys)];
 }
@@ -75,7 +82,7 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
   if (!row?.handout || row.user_id !== p.userId) return NONE;
   const h = row.handout;
   const reach = await reachOf(ctx, p);
-  const queue = await seedOf(ctx, p, h);
+  const queue = await seedOf(ctx, p, run, h);
   const seen = new Set<string>(queue);
   const pieces: Piece[] = [];
   const parents = new Set<string>();
@@ -131,5 +138,8 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
     else if (x.turn.whose === 'waits') (x.turn.waits?.every((k) => open.has(k)) ? after : person).push(one(x.turn.text));
     else next.push(one(x.turn.text));
   }
-  return { handout: h.name ?? h.words, next, after, person, more };
+  // The run takes its pieces in their program's one order, so a reorder on the Schedule changes what it takes next (VAN-5055).
+  const ids = new Map(pieces.map((x) => [x.item.key, x.item.id]));
+  const places = next.length > 1 ? await placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)) : new Map<string, Place>();
+  return { handout: h.name ?? h.words, next: inOneOrder(next, (x) => places.get(ids.get(x.key)!)), after, person, more };
 }

@@ -5,8 +5,8 @@
  * the run removing a saved card asked Ada a question and stopped, and the
  * run charging a saved card waited on a task of hers, which she did, so
  * the hub woke it and it works again. Ada's order of the two saved card
- * parts, run together on the builder, holds both; no order holds the
- * search work.
+ * parts, run together on the builder, holds both, and the runs that took
+ * them work it; the search run's hand-out is an order of its own.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
@@ -17,20 +17,29 @@ import { orderPass } from '../../packages/hub/src/tracking/order-check.ts';
 import { act, BUILDER, floor, floorOptions } from '../worlds/floor.ts';
 import { keyOf, record } from '../worlds/shop.ts';
 
-/** The key the hub gives Ada's order. */
-const ORDER = 'SHOPW-14';
+/** The key the hub gives Ada's order, after the floor's two hand-out orders. */
+const ORDER = 'SHOPW-15';
+/** The key the hub gives the search run's hand-out order. */
+const SEARCH = 'SHOPW-16';
+/** The key the hub gives Ada's task. */
+const TASK = 'SHOPW-17';
 
 export default {
   options: floorOptions,
   async seed(hub, ada, rig) {
     const f = await floor(hub, ada);
     const handed = { words: 'Work it.' };
-    // This morning Ada handed out the search goal and the saved card goal's two last parts, and a run took each.
+    // This morning Ada ordered the saved card goal's two last parts, run together on the builder.
+    const order = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/orders', text: '---\ntitle: Pay with a saved card\nlabels:\n  seat: builder\n  together: together\n---\nRemove a saved card, and charge one.\n' }], message: 'Ordered this morning' }));
+    if (order !== ORDER) throw new Error(`the catch-up case names the order ${ORDER}, and the hub filed ${order}`);
+    await act(ada, { item: order, link: { rel: 'waits-on', target: f.remove } }, { item: order, link: { rel: 'waits-on', target: f.charge } });
+    // She handed out the search goal and the two parts, and a run took each: the parts' runs work her order, and the search run's hand-out is an order of its own.
     await act(ada, ...[f.search, f.suggest, f.remove, f.charge].map((key) => ({ item: key, delegate: BUILDER })));
     const search = f.builder('run-81a');
     const remove = f.builder('run-6c0');
     const charge = f.builder('run-5d1');
-    await act(search, { item: f.suggest, claim: true, handout: { ...handed, items: [f.search] } }, { item: f.suggest, move: 'building' });
+    const took = await search.call('vantage_item', { actions: [{ item: f.suggest, claim: true, handout: { name: 'Suggest as you type', ...handed, items: [f.search] } }, { item: f.suggest, move: 'building' }] });
+    if (!took.includes(SEARCH)) throw new Error(`the catch-up case names the search order ${SEARCH}, and the hub answered: ${took}`);
     await act(remove, { item: f.remove, claim: true, handout: { ...handed, items: [f.remove] } }, { item: f.remove, move: 'building' });
     await act(charge, { item: f.charge, claim: true, handout: { ...handed, items: [f.charge] } }, { item: f.charge, move: 'building' });
 
@@ -76,15 +85,11 @@ export default {
     // The run charging a saved card needed sandbox credit only Ada can add. She added it, the hub woke the run's session, and it works again.
     const filed = await charge.call('vantage_item', { actions: [{ item: f.charge, task: { title: 'Add credit to the payment sandbox' } }] });
     const task = [...filed.matchAll(/\b(SHOPW-\d+)\b/g)].map((m) => m[1]!).find((key) => key !== f.charge);
-    if (task !== 'SHOPW-13') throw new Error(`the catch-up case names the task SHOPW-13, and the hub answered: ${filed}`);
+    if (task !== TASK) throw new Error(`the catch-up case names the task ${TASK}, and the hub answered: ${filed}`);
     await endRun(hub.ctx, charge.principal);
     await act(ada, { item: task, move: 'done' });
     await wakePass(hub.ctx, DEFAULT_ORG);
     await act(charge, { item: f.charge, claim: true }, { item: f.charge, move: 'building' });
-    // The two saved card parts are on her order, run together on the builder; the search goal she handed out before orders.
-    const order = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/orders', text: '---\ntitle: Pay with a saved card\nlabels:\n  seat: builder\n  together: together\n---\nRemove a saved card, and charge one.\n' }], message: 'Ordered this morning' }));
-    if (order !== ORDER) throw new Error(`the catch-up case names the order ${ORDER}, and the hub filed ${order}`);
-    await act(ada, { item: order, link: { rel: 'waits-on', target: f.remove } }, { item: order, link: { rel: 'waits-on', target: f.charge } });
     // The hub's check carried the order through all of it.
     await orderPass(hub.ctx, DEFAULT_ORG);
   },

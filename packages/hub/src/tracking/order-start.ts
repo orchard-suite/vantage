@@ -17,7 +17,8 @@ import { isOrder, MACHINE } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { standingWords, type Standing } from './standing-run.ts';
 import type { Seat } from './wake-shape.ts';
-import { link, put, type WriteAnswer } from './write.ts';
+import { link, type WriteAnswer } from './write.ts';
+import { fileOrder } from './order-file.ts';
 
 /** What Start offers on an item's page: the machine whose standing conversation it wakes, or, with none, the templates it may run on. */
 export interface StartOffer {
@@ -114,19 +115,6 @@ export async function startFromPage(ctx: AppContext, p: Principal, ref: string, 
 
 /** A new order for the program, filed in the item's space when that space keeps orders, else in the person's own. */
 async function opened(ctx: AppContext, p: Principal, f: Found, scope: string, seat: string, key: string): Promise<string> {
-  const spaces = await ctx.db.query<{ slug: string }>(
-    `select slug from workspaces where disabled_at is null and ((id = $1 and kind in ('personal', 'team')) or (org_id = $2 and kind = 'personal' and owner_user_id = $3)) order by (id = $1) desc`,
-    [f.item.workspaceId, p.orgId, p.userId],
-  );
   const scopeName = (await maybe<{ name: string }>(ctx.db, 'select name from scopes where org_id = $1 and id = $2', [p.orgId, scope]))?.name ?? scope;
-  let last: unknown;
-  for (const s of spaces) {
-    try {
-      const made = await put(ctx, p, { kind: `${s.slug}/orders`, title: `${scopeName}, started from its pages`, scope, labels: { seat } }, `${key}:order`);
-      return made.key;
-    } catch (err) {
-      last = err;
-    }
-  }
-  throw last ?? badRequest('you keep no space an order can be filed in');
+  return fileOrder(ctx, p, f.item.workspaceId, { title: `${scopeName}, started from its pages`, scope, labels: { seat } }, `${key}:order`);
 }

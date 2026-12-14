@@ -68,12 +68,12 @@ describe("what is left of a run's hand-out", () => {
     await ask(t.ctx, me.principal, 'ADA-6', 'Which day do we open?', 'q4', { header: 'A question', why: 'The work waits on it.', words: true });
     const left = await leftOf(t.ctx, me.principal, 'run-aaaa1111');
     expect(left.handout).toBe('Open the shop');
-    // ADA-1 is carried by its parts; ADA-5 is Bob's and stays out.
-    expect(keys(left.next)).toEqual(['ADA-2', 'ADA-3']);
+    // ADA-1 is carried by its parts; ADA-5 is Bob's and stays out. The run takes them in the program's one order: the stream it started first.
+    expect(keys(left.next)).toEqual(['ADA-3', 'ADA-2']);
     expect(keys(left.after)).toEqual(['ADA-4']);
     expect(keys(left.person)).toEqual(['ADA-6']);
     expect(left.person[0]!.why).toContain('to answer its question');
-    expect(left.next[0]!.url).toContain('/work/ADA-2');
+    expect(left.next[0]!.url).toContain('/work/ADA-3');
   });
 
   test('a session reads what is left of its own run as text, before it replies, without knowing the run’s name', async () => {
@@ -138,6 +138,6 @@ describe("what is left of a run's hand-out", () => {
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { words: 'all of ADA-1', items: ['ADA-1'] });
     const r = await t.json('/api/v1/runs/run-aaaa1111/left', { headers: me.headers });
     expect(r.status).toBe(200);
-    expect(keys(r.body['next'] as { key: string }[])).toEqual(['ADA-2', 'ADA-3', 'ADA-6']);
+    expect(keys(r.body['next'] as { key: string }[])).toEqual(['ADA-3', 'ADA-6', 'ADA-2']);
   });
 });

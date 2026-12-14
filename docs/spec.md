@@ -3880,8 +3880,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Runs.** Every item event an agent makes names its run; a person's own
   act names none. A run may carry its hand-out, sent with its first
   claim: who handed it out, the words, and the items or the query it
-  named; it is a field of the run, never a kind of thing. A run works its
-  hand-out to the end: `GET /api/v1/runs/<run>/left` answers the open
+  named; it is a field of the run, never a kind of thing. Its items run
+  as an order the hub writes for the run, or the open order of the same
+  person that holds the first of them; a routine's run gets one as it
+  fires (VAN-3172). A run works its hand-out to the end, its order's
+  goals in the program's one order: `GET /api/v1/runs/<run>/left` answers the open
   pieces (a parent brings its parts and the work it waits on) as the
   run's turn, after other pieces, or a person's, and the plugin's Stop
   hook sends the session back while any piece is its turn. The text

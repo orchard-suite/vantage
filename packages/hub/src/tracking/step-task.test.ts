@@ -73,23 +73,25 @@ describe('a step a person must do', () => {
     const { t, ada, session, runHeaders, item, desk, stage, send } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
-    await fileStep(t.ctx, session, 'ADA-1', { title: 'Delete the old snapshot by hand' }, 's1');
+    // The hand-out's order takes the next key (VAN-3172), so the step reads its own from the answer.
+    const filed = await fileStep(t.ctx, session, 'ADA-1', { title: 'Delete the old snapshot by hand' }, 's1');
+    const key = /waits on (ADA-\d+)/.exec(filed.line)![1]!;
     await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
     // The run's hand-out holds the step as its person's, and the item after it.
     const before = await leftOf(t.ctx, ada.principal, 'run-aaaa1111');
-    expect(before.person.map((x) => x.key)).toEqual(['ADA-2']);
+    expect(before.person.map((x) => x.key)).toEqual([key]);
     expect(before.after.map((x) => x.key)).toEqual(['ADA-1']);
     const d = await desk('/inbox?tab=do');
-    const row = d.desk.rows.find((r) => r.id === 'item:ADA-2')!;
+    const row = d.desk.rows.find((r) => r.id === `item:${key}`)!;
     expect([row.lane, row.form]).toEqual(['do', 'task']);
     expect(d.desk.counts.do).toBe(1);
     expect(d.desk.rows.filter((r) => r.lane === 'answer')).toEqual([]);
-    const s = (await stage('item:ADA-2'))!;
+    const s = (await stage(`item:${key}`))!;
     expect(s.acts.map((a) => a.label)).toEqual(['Done']);
     expect(s.acts[0]!.needsNote).toBeUndefined();
     expect(s.acts[0]!.outcome?.before).toContain('frees ADA-1; the agent on ADA-1 hears it and goes on');
     expect((await send(s.acts[0]!, 'Deleted it; the disk has room now.')).status).toBe(200);
-    const step = await item('ADA-2');
+    const step = await item(key);
     expect(step.class).toBe('done');
     const notes = await t.ctx.db.query<{ note: string }>("select data ->> 'note' as note from item_events where item_id = $1 and type = 'moved'", [step.id]);
     expect(notes.map((n) => n.note)).toEqual(['Deleted it; the disk has room now.']);
@@ -97,7 +99,7 @@ describe('a step a person must do', () => {
     expect((await desk('/inbox?tab=do')).desk.counts.do).toBe(0);
     // The run that holds the item hears it on its next beat, once, and its hand-out is its own again.
     const heard = await beat(t.ctx, session, undefined);
-    expect(heard.done).toEqual([{ item: 'ADA-1', step: 'ADA-2', by: expect.any(String), text: 'Deleted it; the disk has room now.' }]);
+    expect(heard.done).toEqual([{ item: 'ADA-1', step: key, by: expect.any(String), text: 'Deleted it; the disk has room now.' }]);
     expect((await beat(t.ctx, session, undefined)).done).toBeUndefined();
     const after = await leftOf(t.ctx, ada.principal, 'run-aaaa1111');
     expect(after.next.map((x) => x.key)).toEqual(['ADA-1']);
