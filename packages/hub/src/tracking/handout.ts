@@ -3,7 +3,8 @@
  * in what words, and the items or the query it named. It is a field of the
  * run, never a kind of thing: it has no states, and each item it names
  * still ships alone. A run takes it with its first claim; a later one
- * replaces it.
+ * replaces it. The items it names run as an order (handout-order.ts):
+ * the hand-out keeps the words and who gave them, the order the list.
  */
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -40,6 +41,8 @@ export interface HandOut {
   readonly by: string;
   readonly from?: string;
   readonly at: string;
+  /** The order its items run as (VAN-3172 point 2), once the hub wrote it. */
+  readonly order?: string;
 }
 
 const KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;

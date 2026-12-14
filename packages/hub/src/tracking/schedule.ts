@@ -14,6 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { OPEN_WAIT, WAIT_NAME } from './sql-rules.ts';
+import { OPEN_ORDER } from './order-measures.ts';
 import { placesIn, streamKinds } from './next.ts';
 import { sizesOf, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
@@ -154,7 +155,11 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
   const [order, handouts] = await Promise.all([
     placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)),
-    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null }>('select id, handout from runs where org_id = $1 and id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
+    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null; order: string | null }>(
+      `select r.id, r.handout, coalesce(r.handout ->> 'order', (select o.key from items o join item_kinds k on k.id = o.kind_id where o.org_id = r.org_id and o.labels ->> 'from' = 'run:' || r.id and ${OPEN_ORDER} order by o.created_at desc limit 1)) as "order"
+         from runs r where r.org_id = $1 and r.id = any($2::text[])`,
+      [p.orgId, runs.map((r) => r.id)],
+    ),
   ]);
   const sized = new Map<string, SizeRow[]>();
   for (const id of new Set(items.map((i) => i.kind_id))) {
@@ -172,6 +177,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       waits: r.waits !== null,
       ...(r.claimed && r.item ? { claimed: r.item.key } : {}),
       handout: (h?.handout?.items ?? []).map((k) => k.toUpperCase()),
+      ...(h?.order ? { order: h.order } : {}),
       ...(h?.handout?.name ? { handoutName: h.handout.name } : {}),
     };
   };
@@ -226,7 +232,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     return planProgram({
       program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
       items: planItems,
-      runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || planDone.some((d) => d.run === r.id)),
+      runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || (r.order !== undefined && planOrders.some((o) => o.key === r.order)) || planDone.some((d) => d.run === r.id)),
       orders: planOrders,
       done: planDone,
       now,

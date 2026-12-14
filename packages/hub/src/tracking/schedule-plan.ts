@@ -59,6 +59,8 @@ export interface PlanRun {
   /** What it was handed, by key. */
   readonly handout: readonly string[];
   readonly handoutName?: string;
+  /** The order it works (VAN-3172 point 2), by key: its hand-out's, or the one written from it. */
+  readonly order?: string;
 }
 
 /** An open order and its goals, by key, in the order they were linked. */
@@ -136,9 +138,10 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   // Each builder at work is a lane: an order's goals, a hand-out's items, or the one item it claims.
   const lanes: { lane: Omit<ScheduleLane, 'likely' | 'late'>; run?: PlanRun }[] = [];
   const carried = new Set<string>();
-  for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k))))) {
+  for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k)) || input.orders.some((o) => o.key === x.order)))) {
     const claimed = r.claimed ? byKey.get(r.claimed) : undefined;
-    const order = claimed ? input.orders.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byKey, claimed, g))) : undefined;
+    // A run works the order its hand-out runs as; else the order whose goal it claims.
+    const order = input.orders.find((o) => o.key === r.order) ?? (claimed ? input.orders.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byKey, claimed, g))) : undefined);
     const take = (keys: readonly string[]): string[] => {
       const picked = [...new Set(keys)].filter((k) => byKey.has(k) && !carried.has(k)).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
       const first = claimed && picked.includes(claimed.key) ? [claimed.key] : claimed && !carried.has(claimed.key) ? [claimed.key] : [];

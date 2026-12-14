@@ -30,12 +30,12 @@ import { itemTransaction } from './feed.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
 import { keyed } from '../models/event-keys.ts';
-import type { Seat } from './wake-shape.ts';
+
+import { LOST_SECONDS, type Seat } from './wake-shape.ts';
+export { LOST_SECONDS };
 
 /** How often the bridge beats. */
 export const BEAT_SECONDS = 15;
-/** How long a beating run may go unheard before it is lost: three beats. */
-export const LOST_SECONDS = 45;
 /** How often the hub's pass looks for lost runs and lapsed claims. */
 export const PASS_SECONDS = 15;
 

@@ -32,6 +32,7 @@ import { feedBound } from './feed.ts';
 import { HttpError } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { stamp } from './stamp.ts';
+import { orderHandout } from './handout-order.ts';
 
 /** How many item events one pass reads. */
 export const FIRE_BATCH = 500;
@@ -146,6 +147,15 @@ export async function fire(ctx: AppContext, r: Routine, s: Standing, items: read
       data: { routine: r.number, name: r.name, delegation: s.number, agent: `agent:${s.agentId}`, for: `user:${s.agentUser}`, run, runKind: `routine:${r.number}`, items: items.map((i) => i.key), trigger: { ...r.trigger }, handout: r.handout, cause: { ...cause } },
     });
   });
+  // The run's items are an order's goals, as a hand-out's are (VAN-3172 point 2): its run is steered like any order.
+  if (!held && !r.stamp && items.length) {
+    try {
+      const as = { ...(await asAgentPerson(ctx.db, s, agent)), run, background: { kind: 'routine' as const, ref: String(r.number) } };
+      await orderHandout(ctx, as, { name: r.name, words: `${ROUTINES}/${r.number} (${r.name}) handed these on ${'event' in cause ? `${cause.type} of ${cause.item}` : 'its schedule'}.`, items: items.map((i) => i.key) }, `routine:${run}`);
+    } catch (err) {
+      ctx.log.warn('routine.order.failed', { routine: r.number, run, error: err as Error });
+    }
+  }
   if (over) await tellReached(ctx, r.orgId, [s.agentUser, s.grantedBy], `${agent} under ${ROUTINES}/${r.number}`, over.standing);
   ctx.log.info('routine.fired', { routine: r.number, run, items: handed.length, stamped: made && 'key' in made ? made.key : null, held: held ?? null });
   return { routine: r.number, run, items: handed.map((i) => i.key), ...(held ? { held } : {}) };

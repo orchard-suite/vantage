@@ -4313,14 +4313,19 @@ runs.
   `query` in place of `items` when a query named the work, `by` (an
   email) when someone other than your person handed it out, and `from`
   when another agent's run did. The hand-out is a field of the run, not
-  a kind of thing: it has no states, and each item still ships alone. A
-  later hand-out replaces it. Send the words you were given; the brief
-  itself stays where it was written.
+  a kind of thing: it keeps the words and who gave them, and each item
+  still ships alone. Its items run as an order (VAN-3172): the hub
+  writes one for the run, its goals the items in the order given, or
+  binds the run to the open order of your person that already holds the
+  first item. The claim's answer names it. A routine's run gets its
+  order as it fires. A later hand-out replaces the hand-out. Send the
+  words you were given; the brief itself stays where it was written.
 - A run works all it was handed (VAN-3131), one piece after another, until nothing
   left is its own. Name a parent and the hub brings its open parts and
   the open work it waits on, unless another owner answers for them.
   `GET /api/v1/runs/<run>/left` answers what is left: `next` (the run's
-  turn), `after` (waits on other pieces of the hand-out), and `person`
+  turn, in the program's one order, so a card moved on the Schedule
+  changes what the run takes next), `after` (waits on other pieces of the hand-out), and `person`
   (a person's turn, or another run's), each with why. The plugin's Stop
   hook reads it at every stop and sends the session back while `next`
   holds anything. A session reads the same answer as text at

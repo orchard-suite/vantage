@@ -29,6 +29,7 @@ import { budgetStop } from './budget.ts';
 import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { startWait } from './streams.ts';
+import { keepOrder, orderHandout } from './handout-order.ts';
 
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -62,7 +63,7 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const stop = await budgetStop(ctx, p);
     if (stop) throw new HttpError(409, `${f.item.key} not claimed: ${stop}; note on each item you hold what you did so far, and stop. Your owner is told.`);
   }
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
     if (s.class === 'done' || s.class === 'parked') throw new HttpError(409, `${s.key} is ${s.state}; there is no work to claim`);
@@ -104,6 +105,12 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
     return { events, line: `${s.key} is claimed by you ${term}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}${card}`, key: s.key, named };
   });
+  // The hand-out's items run as an order (VAN-3172 point 2), written once the claim that carried it holds.
+  if (!given || !actor.run || answer.status === 'repeat') return answer;
+  const order = await orderHandout(ctx, p, given, `handout:${actor.run}:${given.at}`);
+  if (!order) return answer;
+  await keepOrder(ctx.db, p.orgId, actor.run, order);
+  return { ...answer, line: `${answer.line}; its items run as the order ${order}, and a reorder of its goals changes what you take next` };
 }
 
 /**
