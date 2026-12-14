@@ -62,8 +62,8 @@ async function world() {
   return { t, p, plan, rest, order, item, pass, happen, told };
 }
 
-describe('an order goes on past goals at rest, or says why not (VAN-3164, VAN-3165)', () => {
-  test('a goal at rest nobody holds is not under way: beside a shipped goal, the planned goal starts', async () => {
+describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-3165)', () => {
+  test('a goal paused nobody holds is not under way: beside a shipped goal, the planned goal starts', async () => {
     const w = await world();
     const done = await w.plan('Cache the price list');
     await w.happen(done, { type: 'moved', from: 'planned', to: 'shipped', class: 'done' });
@@ -78,7 +78,7 @@ describe('an order goes on past goals at rest, or says why not (VAN-3164, VAN-31
     expect((await w.told(key)).flatMap((x) => x.next)).toEqual([expect.stringContaining(`${planned} (Read prices through the cache) is next`), `${resting} (Retire the old API) waits its turn.`]);
   });
 
-  test('a goal at rest starts in its turn: when the goal before it ships, the order names it next, once', async () => {
+  test('a goal paused starts in its turn: when the goal before it ships, the order names it next, once', async () => {
     const w = await world();
     const first = await w.plan('Cache the price list', await w.plan('Prices answer from a cache'));
     const resting = await w.plan('Retire the old API', await w.plan('The old API retires'));
@@ -98,7 +98,7 @@ describe('an order goes on past goals at rest, or says why not (VAN-3164, VAN-31
     expect((await w.told(key)).flatMap((x) => x.next).filter((l) => l.includes(`${resting} (Retire the old API) is next`))).toHaveLength(1);
   });
 
-  test("when the next goal's stream is full, the wake names what fills it, under what waits on the person, and it is their move", async () => {
+  test("when the next goal's initiative is full, the wake names what fills it, under what waits on the person, and it is their move", async () => {
     const w = await world();
     const outcome = await w.plan('Prices answer from a cache');
     const filling = await w.plan('Cache the price list', outcome);
@@ -109,7 +109,7 @@ describe('an order goes on past goals at rest, or says why not (VAN-3164, VAN-31
     expect((await w.item(next)).delegate).toBeFalsy();
     const parts = (await w.told(key)).at(-1)!;
     expect(parts.next).toEqual([`No new goal starts until ${next} (Read prices through the cache) ships.`]);
-    expect(parts.waits).toEqual([expect.stringContaining(`${next} waits: the stream of [${outcome} (Prices answer from a cache)]`)]);
+    expect(parts.waits).toEqual([expect.stringContaining(`${next} waits: the initiative of [${outcome} (Prices answer from a cache)]`)]);
     expect(parts.waits[0]).toContain(`[${filling} (Cache the price list)]`);
     expect(parts.waits[0]).toContain('nobody holds it');
     expect((await w.item(key)).labels['move']).toBe('person');

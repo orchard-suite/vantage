@@ -116,7 +116,7 @@ function Connectors({ m }: { readonly m: NonNullable<ConnectorsModel['connectors
 function Drift({ m }: { readonly m: NonNullable<ConnectorsModel['drift']> }) {
   return (
     <>
-      <AdmSec title="Documents that disagree with what was read" count={m.docs.length} note="Across every workspace. Open one to see each box that drifted.">
+      <AdmSec title="Documents that disagree with what was read" count={m.docs.length} note="Across every space. Open one to see each box that drifted.">
         {m.docs.length ? (
           <ul className="cn-drift">
             {m.docs.map((d) => (

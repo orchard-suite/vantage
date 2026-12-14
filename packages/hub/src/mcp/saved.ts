@@ -51,7 +51,7 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
         const named = parseAddress(address);
         if (named.kind === 'workspace') {
           const from = named.part === undefined ? 1 : DOCUMENTS_PART.exec(named.part)?.[1];
-          if (from === undefined) throw badRequest(`${address}: name a workspace, or workspace#documents:<n> to check on from the nth document`);
+          if (from === undefined) throw badRequest(`${address}: name a space, or space#documents:<n> to check on from the nth document`);
           const all = await checkWorkspace(ctx, p, named.workspace, Number(from));
           return text(all.text, all.failed);
         }

@@ -247,7 +247,7 @@ describe('a turn that outlives its engine copy', () => {
     await r.ctx.db.close();
   });
 
-  test('a session at rest on a copy that stops is let go at once', async () => {
+  test('a session paused on a copy that stops is let go at once', async () => {
     const r = await rig([async ({ say }) => say(done(0.01))]);
     await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
     await r.run.pump();

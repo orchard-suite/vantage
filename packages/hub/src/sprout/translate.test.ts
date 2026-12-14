@@ -17,7 +17,7 @@ describe("reading Claude Code's turn as events", () => {
     expect(r.read(rateLimit('allowed_warning', { utilization: 0.85, resetsAt: 1_800_000_000, rateLimitType: 'five_hour' }))).toEqual([{ kind: 'limits', status: 'allowed_warning', window: 'five_hour', used: 0.85, resetsAt: '2027-01-15T08:00:00.000Z' }]);
   });
 
-  test("numbers the answer's parts across the turn's model calls, and skips empty pieces and a subagent's stream", () => {
+  test("numbers the answer's parts across the turn's model calls, and skips empty pieces and a subagent's initiative", () => {
     const r = new TurnReader('trn_1', 0);
     const out = [
       messageStart(),

@@ -322,7 +322,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : 'took it back from the agents');
         break;
       case 'scoped':
-        push('moved it to another area', change('Area', scope ?? 'its workspace', d.scope ?? 'its workspace'));
+        push('moved it to another area', change('Area', scope ?? 'its space', d.scope ?? 'its space'));
         scope = d.scope ?? undefined;
         break;
     }

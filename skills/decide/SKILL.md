@@ -34,12 +34,12 @@ answer (step 2), and a copy kept anywhere else goes stale.
 - **Organization**: the decision applies across programs, or is department
   policy.
 - **Program**: the decision is unique to one program. Use that program's
-  registry, in the program's own workspace, where its diagrams live. A
-  program with no workspace gets one first (`vantage_workspaces`), and a
+  registry, in the program's own space, where its diagrams live. A
+  program with no space gets one first (`vantage_workspaces`), and a
   registry that sits elsewhere moves there with `vantage_move`.
 - **Personal**: the decision is about the person alone: how their own
-  agents treat them, their own routines and projects ("talk to me in
-  short sentences"). Use the registry in their personal workspace (`~`);
+  agents treat them, their own delegation jobs and projects ("talk to me in
+  short sentences"). Use the registry in their personal space (`~`);
   create one there when it has none (VAN-0008).
 
 **Ask when the scope is not plain.** A person who leads a team or a
@@ -61,24 +61,24 @@ must bind every program, write it in the organization registry and relate
 the two records.
 
 Read the layers from the hub, never from a copy, in one or two outlines.
-A workspace's outline opens with its profile: its level, its audience,
+A space's outline opens with its profile: its level, its audience,
 its scope and the program it serves, then its registries. Outline the
-workspace the decision is about; when you do not know which,
-`vantage_outline scopes` names each scope's workspaces. The registry of
-the workspace whose owner or program is the narrowest scope the decision
+space the decision is about; when you do not know which,
+`vantage_outline scopes` names each scope's spaces. The registry of
+the space whose owner or program is the narrowest scope the decision
 is true for owns it. A repository you are working in names its registry in `vantage.yaml`
-(`decisions`), and its hub and workspace come from the pointer (`sh
+(`decisions`), and its hub and space come from the pointer (`sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/pointer.sh"`: `vantage.yaml`, else the
 estate's `repos.yaml`). When it is not plain, ask, with the choices and
-a one-line reason each. A workspace with no registry gets one with
+a one-line reason each. A space with no registry gets one with
 `vantage_registries` (`action: create`), with the estate's categories,
 before you write to it.
 
-**Check the level.** A record goes only into a workspace at its level or
+**Check the level.** A record goes only into a space at its level or
 higher (`level:` in the profile: general, internal, restricted). A
 record that must name a credential, a person's data, a security finding,
-or a contract's terms belongs in a restricted workspace; when the
-registry's workspace is lower, ask, and never write it there.
+or a contract's terms belongs in a restricted space; when the
+registry's space is lower, ask, and never write it there.
 
 ## 3. Search before you write
 
@@ -151,7 +151,7 @@ a record each.
   binding word, who it binds; `guide#standards`). The hub builds the
   scope's standard from these and publishes it at once. A one-off choice
   has none. Say how it stands against another standard in its Context.
-- **Domain or house**: when the workspace holds a topic (its outline
+- **Domain or house**: when the space holds a topic (its outline
   names `holds topics`), ask the person whether the line binds everyone
   in that domain, across the organization, or only their own team. Name
   `topic:` in the position only for the first: a domain line binds every
@@ -199,13 +199,13 @@ the same pass as the record, before anyone writes code for it.
 1. **Ask what it owes.** Something to build, change, take out, or play,
    now or later. A record that only writes down what already stands owes
    nothing; say so in your answer.
-2. **Find the roadmap.** The program's `vantage.yaml` names its kinds:
-   `roadmap` (outcomes, such as `SHOPR`) and `work` (parts of them, such
+2. **Find the roadmap.** The program's `vantage.yaml` names its types:
+   `roadmap` (initiatives, such as `SHOPR`) and `work` (parts of them, such
    as `SHOPW`). Where it names neither, the estate's settings or the
    program's own records say where its work is tracked; file it there.
-3. **Find or file each item.** `vantage_find` the kind for the work
+3. **Find or file each item.** `vantage_find` the type for the work
    first, and widen an item that covers it rather than add a second. A
-   new item is a `vantage_write` to the kind, with what done looks like,
+   new item is a `vantage_write` to the type, with what done looks like,
    written as `guide#writing-an-item` says.
    A part goes under its roadmap item (`part-of`).
 4. **Link both ways.** Link each item to the record
@@ -227,14 +227,14 @@ hands you the records on its seams, and when you sweep a registry. The
 hub judges nothing; you do, and a person settles.
 
 **Sweep a registry** when your person asks, or when a program agent's
-routine says to:
+delegation job says to:
 
-1. `vantage_outline <PREFIX>#sweep`: how many pages the hand-out holds,
+1. `vantage_outline <PREFIX>#sweep`: how many pages the order holds,
    the open conflicts, and the pairs ruled not a conflict. Never file
    one of those pairs again.
 2. Read every page before you compare anything: `vantage_read
    <PREFIX>#sweep`, then `<PREFIX>#sweep.2` and on, one page per call,
-   as each names the next. The hand-out is every accepted record, oldest
+   as each names the next. The order is every accepted record, oldest
    first, each with what it decides and the records it names. Keep it
    all in view; never boil it down to notes, because a clash hides in
    one sentence.
@@ -260,7 +260,7 @@ routine says to:
    - **Rules and special cases.** A rule for all of something ("a write
      names its version") against an older special case of it ("a patch
      needs none") that the rule does not carve out, and the reverse.
-   - **Names.** A name, kind, or field this record replaces or retires:
+   - **Names.** A name, type, or field this record replaces or retires:
      every earlier record that still uses it.
 4. Write the page's candidates out in your reply, one line each: the
    two records and the two passages. A comparison you only run in your
@@ -346,8 +346,8 @@ commit.
    `projects/*/`), look in `docs/decisions/`, `docs/adr/`, `adr/`,
    `docs/architecture/decisions/`, `records/adr/`, and `projects/*/adr/`.
 2. **Pick the registry**: the one the repository's `vantage.yaml` names, or
-   the registry of the workspace its pointer maps it to, by that
-   workspace's profile (step 2); ask when neither does. A monorepo with projects for several programs maps
+   the registry of the space its pointer maps it to, by that
+   space's profile (step 2); ask when neither does. A monorepo with projects for several programs maps
    each project root on its own.
 3. **Dry run.** Call `vantage_decision_import` with `dir`, the absolute
    path of the folder, and `dryRun: true`. The tool reads the files;
@@ -367,7 +367,7 @@ commit.
    pointer file. A folder left behind keeps the repository flagged.
 7. **Point to the registry** in `vantage.yaml` at the repository root:
    add `decisions: <PREFIX>`, or write the file with that line when there
-   is none. The hub and workspace stay where the pointer already finds
+   is none. The hub and space stay where the pointer already finds
    them; when nothing maps them, add the repository to the estate's
    `repos.yaml` the way `vantage-onboard` does, never to a `vantage.yaml`
    other estates read. `AGENTS.md` names the pointer and never restates a

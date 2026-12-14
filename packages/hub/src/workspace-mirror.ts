@@ -86,7 +86,7 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   const rearm = before !== undefined && !before.live;
   if (rearm) {
     const w = await otherWrite(ctx, ws.id, before.source_id);
-    if (w) throw new HttpError(409, `${ws.slug} was cut over on ${before.cut_at?.toISOString().slice(0, 10)} and ${w.actor} wrote ${w.key} there (${w.type}, ${w.at.toISOString().slice(0, 10)}); a cut-over workspace someone else wrote takes writes and never mirrors again`);
+    if (w) throw new HttpError(409, `${ws.slug} was cut over on ${before.cut_at?.toISOString().slice(0, 10)} and ${w.actor} wrote ${w.key} there (${w.type}, ${w.at.toISOString().slice(0, 10)}); a cut-over space someone else wrote takes writes and never mirrors again`);
   }
   const found = await connectorBySlug(ctx.db, ws.id, input.connector);
   if (!found) throw badRequest(`${ws.slug} has no connector ${input.connector}; make a ${JIRA_MIRROR} connector there first`);
@@ -95,7 +95,7 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   const config = JiraSourceSchema.safeParse(source?.config);
   if (!config.success) throw badRequest(`${input.connector}'s settings do not read: ${config.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
   const kind = await kindNamed(ctx.db, p.orgId, input.kind, ws.slug);
-  if (!kind || kind.workspace_id !== ws.id) throw badRequest(`${input.kind} is not a kind of ${ws.slug}; a mirror's items are a kind of its own workspace`);
+  if (!kind || kind.workspace_id !== ws.id) throw badRequest(`${input.kind} is not a kind of ${ws.slug}; a mirror's items are a kind of its own space`);
   const { mapping } = await inKindTerms(ctx.db, p.orgId, parseMapping(input.mapping), ws.slug);
   const taken = await maybe<{ slug: string }>(ctx.db, 'select w.slug from workspace_mirrors m join workspaces w on w.id = m.workspace_id where m.source_id = $1 and m.workspace_id <> $2', [found.id, ws.id]);
   if (taken) throw badRequest(`${input.connector} already writes ${taken.slug}`);
@@ -165,8 +165,8 @@ export async function setSister(ctx: AppContext, p: Principal, slug: string, sis
   let sisterId: string | null = null;
   if (sister !== null) {
     const s = await requireWorkspace(ctx.db, p, sister, 'viewer', { over: 'membership' });
-    if (s.id === ws.id) throw badRequest('a workspace is not its own sister');
-    if (s.sister_id || (await mirrorOfWorkspace(ctx.db, s.id))) throw badRequest(`${s.slug} is a mirror itself; a mirror sits under a native workspace`);
+    if (s.id === ws.id) throw badRequest('a space is not its own sister');
+    if (s.sister_id || (await mirrorOfWorkspace(ctx.db, s.id))) throw badRequest(`${s.slug} is a mirror itself; a mirror sits under a native space`);
     if (await maybe(ctx.db, 'select 1 as x from workspaces where sister_id = $1', [ws.id])) throw badRequest(`${ws.slug} has mirrors of its own; it is a sister, not a mirror`);
     sisterId = s.id;
   }
@@ -203,9 +203,9 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       return `${slug} is cut over from Jira project ${mirror.project}: its connector stopped, its ${items} items keep their Jira keys, and it takes writes now`;
     }
     case 'sister':
-      if (a.sister === undefined) throw badRequest('sister names the native workspace, or null for none');
+      if (a.sister === undefined) throw badRequest('sister names the native space, or null for none');
       await setSister(ctx, p, slug, a.sister);
-      return a.sister ? `${slug} sits under ${a.sister}` : `${slug} sits under no workspace`;
+      return a.sister ? `${slug} sits under ${a.sister}` : `${slug} sits under no space`;
     case 'readOnly':
       if (a.on === undefined) throw badRequest('on is true or false');
       await setReadOnly(ctx, p, slug, a.on);

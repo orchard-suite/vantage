@@ -114,7 +114,7 @@ export async function access(db: Db, orgId: string): Promise<Access> {
     )
   ).map((t) => {
     const s = t.scope ?? {};
-    const reach = t.kind === 'personal' ? 'everything its maker reaches' : s.reach === 'maker' ? `every workspace its maker opens, as ${s.role ?? 'author'}` : s.workspaceIds ? `${s.workspaceIds.map((id) => slugs.get(id) ?? id).join(', ')}, as ${s.role ?? 'author'}` : s.workspaceId ? `${slugs.get(s.workspaceId) ?? s.workspaceId}, as ${s.role ?? 'author'}` : 'nothing';
+    const reach = t.kind === 'personal' ? 'everything its maker reaches' : s.reach === 'maker' ? `every space its maker opens, as ${s.role ?? 'author'}` : s.workspaceIds ? `${s.workspaceIds.map((id) => slugs.get(id) ?? id).join(', ')}, as ${s.role ?? 'author'}` : s.workspaceId ? `${slugs.get(s.workspaceId) ?? s.workspaceId}, as ${s.role ?? 'author'}` : 'nothing';
     return { id: t.id, name: t.name, kind: t.kind, maker: t.user_id ? (labels.get(t.user_id) ?? t.user_id) : 'the hub', agent: t.agent, reach, lastUsed: t.last_used_at, expires: t.expires_at };
   });
   const delegations = (

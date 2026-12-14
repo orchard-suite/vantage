@@ -36,7 +36,7 @@ describe('the Welcome', () => {
       return new Response('{}', { headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
     const { getByText } = drawIn(<WelcomeView view={{ kind: 'welcome' }} />);
-    fireEvent.click(getByText('Skip to an empty Desk'));
+    fireEvent.click(getByText('Skip to an empty Inbox'));
     await act(() => new Promise((r) => setTimeout(r, 0)));
     expect(sent).toEqual([{ url: '/api/v1/me/prefs', body: { 'welcome.seen': true } }]);
   });

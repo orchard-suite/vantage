@@ -148,7 +148,7 @@ export function personPills(p: AdminPerson, granted: boolean): Pill[] {
   return [
     ...(p.system ? [{ text: ROLE_WORDS[p.system], tone: 'info' }] : []),
     ...(p.reader && p.system !== 'platform' ? [{ text: 'Org reader', tone: 'info' }] : []),
-    ...(granted && p.workspaceCreator && p.system !== 'platform' ? [{ text: 'Makes team workspaces' }] : []),
+    ...(granted && p.workspaceCreator && p.system !== 'platform' ? [{ text: 'Makes team spaces' }] : []),
     ...(p.disabled ? [{ text: 'Disabled', tone: 'bad' }] : []),
   ];
 }

@@ -96,7 +96,7 @@ function Goal({ g, m }: { readonly g: PackGoalModel; readonly m: Pack }) {
           {g.key}
         </a>
         <h2 id={`gp-h-${g.key}`}>{g.title}</h2>
-        <span className="pill" title="The workspace that keeps it">
+        <span className="pill" title="The space that keeps it">
           {g.where}
         </span>
         {g.weight !== undefined ? (

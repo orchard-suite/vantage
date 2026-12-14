@@ -84,7 +84,7 @@ function AddPersona() {
 
 export function Personas({ m }: { readonly m: Model }) {
   return (
-    <AdmSec id="h-personas" title="Personas" count={m.personas.rows.length} note="A persona is a set of instructions a person picks for a conversation, below the organization's and above each workspace's. A saved text is live at once, and every version is kept.">
+    <AdmSec id="h-personas" title="Personas" count={m.personas.rows.length} note="A persona is a set of instructions a person picks for a conversation, below the organization's and above each space's. A saved text is live at once, and every version is kept.">
       <div className="spr-personas">
         {m.personas.rows.map((p) => (
           <Persona key={p.name} p={p} m={m} />

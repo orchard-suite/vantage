@@ -62,7 +62,7 @@ describe('the Changes room (VAN-5048 point 4)', () => {
     expect(m.window).toBe('The last 7 days');
   });
 
-  test('a reader filters by who, kind of act, workspace, and day', async () => {
+  test('a reader filters by who, kind of act, space, and day', async () => {
     const m = await room();
     expect(m.options.kind.map((o) => o.value)).toEqual(expect.arrayContaining(['Teams', 'Workspaces']));
     const teams = (await room('?kind=Teams')).people.flatMap((d) => d.rows);

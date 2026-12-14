@@ -36,8 +36,8 @@ async function estate(): Promise<{ t: TestApp; ada: Headers; bob: Headers; perso
 
 const feedItems = async (t: TestApp, headers: Headers): Promise<string[]> => [...new Set(((await t.json('/api/v1/changes', { headers })).body['changes'] as { item: string }[]).map((c) => c.item))].sort();
 
-describe('automation tokens over many workspaces', () => {
-  test("a reader follows the change feed across every workspace its maker opens, and no further, as its agent", async () => {
+describe('automation tokens over many spaces', () => {
+  test("a reader follows the change feed across every space its maker opens, and no further, as its agent", async () => {
     const { t, ada, personal, team, theirs } = await estate();
     const reader = await token(t, ada, { workspace: '*', role: 'viewer', agent: 'tally' });
     expect(reader.status).toBe(201);
@@ -57,7 +57,7 @@ describe('automation tokens over many workspaces', () => {
     const { t, ada, personal } = await estate();
     const { headers } = await token(t, ada, { workspace: '*', role: 'viewer' });
     const page = await (await t.app.request('/settings/tokens', { headers: { cookie: `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, (await t.json('/api/v1/me', { headers: ada })).body['userId'] as string)}` } })).text();
-    expect(page).toContain('Every workspace, viewer');
+    expect(page).toContain('Every space, viewer');
     const writes: [string, string, unknown][] = [
       ['POST', '/api/v1/items/ADA-1/notes', { text: 'Mine.' }],
       ['POST', `/api/v1/workspaces/${personal}/documents`, { yaml: SAMPLE_YAML }],
@@ -70,12 +70,12 @@ describe('automation tokens over many workspaces', () => {
     ];
     for (const [method, path, body] of writes) {
       const res = await t.json(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-      expect([path, res.status, res.body['error']]).toEqual([path, 403, 'a viewer token for many workspaces only reads']);
+      expect([path, res.status, res.body['error']]).toEqual([path, 403, 'a viewer token for many spaces only reads']);
     }
     expect((await t.json('/api/v1/items/ADA-1', { headers })).status).toBe(200);
   });
 
-  test('an author token over a set of workspaces writes in each it names, and only there', async () => {
+  test('an author token over a set of spaces writes in each it names, and only there', async () => {
     const { t, ada, personal, team, theirs } = await estate();
     expect((await token(t, ada, { workspaces: [personal, theirs], role: 'author' })).status).toBe(404);
     expect((await token(t, ada, { workspaces: [personal], role: 'author' })).status).toBe(201);
@@ -91,7 +91,7 @@ describe('automation tokens over many workspaces', () => {
     expect(events.every((e) => e.agent_id === desk.body['agent'])).toBe(true);
   });
 
-  test("a token never holds more than its maker: author over every workspace is viewer where the maker views", async () => {
+  test("a token never holds more than its maker: author over every space is viewer where the maker views", async () => {
     const { t, ada, theirs } = await estate();
     const bob = (await t.bearer('bob')).headers;
     const adaId = ((await t.json('/api/v1/me', { headers: ada })).body['userId']) as string;
@@ -104,14 +104,14 @@ describe('automation tokens over many workspaces', () => {
     expect(await feedItems(t, every.headers)).toEqual(['ADA-1', 'BOB-1', 'SX-1']);
   });
 
-  test('a token names a role and exactly one of workspace and workspaces', async () => {
+  test('a token names a role and exactly one of space and spaces', async () => {
     const { t, ada, personal } = await estate();
     expect((await token(t, ada, { workspace: '*' })).status).toBe(403);
     expect((await token(t, ada, { workspace: personal, workspaces: [personal], role: 'viewer' })).status).toBe(403);
     expect((await token(t, ada, { role: 'viewer' })).status).toBe(403);
   });
 
-  test('a token pinned to one workspace behaves as before: its one workspace, at its role', async () => {
+  test('a token pinned to one space behaves as before: its one space, at its role', async () => {
     const { t, ada, personal } = await estate();
     const viewer = await token(t, ada, { workspace: personal, role: 'viewer' });
     expect(viewer.body['scope']).toMatchObject({ role: 'viewer' });
@@ -119,13 +119,13 @@ describe('automation tokens over many workspaces', () => {
     expect(((await t.json('/api/v1/workspaces', { headers: viewer.headers })).body['workspaces'] as { slug: string }[]).map((w) => w.slug)).toEqual([personal]);
     const refused = await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: { ...viewer.headers, 'idempotency-key': 'v' }, body: JSON.stringify({ text: 'No.' }) });
     expect(refused.status).toBe(403);
-    expect(refused.body['error']).not.toBe('a viewer token for many workspaces only reads');
+    expect(refused.body['error']).not.toBe('a viewer token for many spaces only reads');
     const author = await token(t, ada, { workspace: personal, role: 'author' });
     expect(((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string; role: string }[]).map((w) => [w.slug, w.role])).toEqual([[personal, 'author']]);
     expect((await t.json('/api/v1/items/ADA-1/notes', { method: 'POST', headers: { ...author.headers, 'idempotency-key': 'a' }, body: JSON.stringify({ text: 'Started.' }) })).status).toBeLessThan(300);
   });
 
-  test('an item that names the maker in a workspace outside the token stays out of its reach; the person still sees it', async () => {
+  test('an item that names the maker in a space outside the token stays out of its reach; the person still sees it', async () => {
     const { t, ada, bob, personal, team } = await estate();
     // Bob's own workspace, which Ada cannot open, holds an item that names her as its owner, delegated to her agents.
     expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...bob, 'idempotency-key': 'b2' }, body: JSON.stringify({ kind: 'BW', title: 'Ada answers this', owner: 'ada@example.com' }) })).status).toBe(201);

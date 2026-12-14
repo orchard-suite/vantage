@@ -113,7 +113,7 @@ describe('decision records', () => {
     expect(JSON.stringify(bad.body)).toContain('decision SHOP-2999 is not a record');
   });
 
-  test('someone with no access to the workspace cannot see the registry or its records, and is told only that the record exists', async () => {
+  test('someone with no access to the space cannot see the registry or its records, and is told only that the record exists', async () => {
     const { t, create } = await seeded();
     await create();
     const other = await t.bearer('stranger');

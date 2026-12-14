@@ -56,16 +56,16 @@ describe('runs', () => {
     expect(runs.map((r) => [r.id, r.events, !!r.agent_id])).toEqual([['run-aaaa1111', 2, true], ['run-bbbb2222', 1, true]]);
   });
 
-  test('a run keeps the hand-out its first claim carried, as a field of the run; a person\'s own claim carries none', async () => {
+  test('a run keeps the order its first claim carried, as a field of the run; a person\'s own claim carries none', async () => {
     const { t, me, a } = await seeded();
     const line = (await claim(t.ctx, a, 'AUTH-1', undefined, 'c1', { name: 'Cache bundle', words: 'AUTH-1 and AUTH-2, then AUTH-3 if both finish.', items: ['auth-1', 'AUTH-2', 'AUTH-3'] })).line;
-    expect(line).toContain('run run-aaaa1111 keeps its hand-out (runs/run-aaaa1111)');
+    expect(line).toContain('run run-aaaa1111 keeps its order (runs/run-aaaa1111)');
     const h = await t.ctx.db.query<{ handout: { name: string; words: string; items: string[]; by: string } }>('select handout from runs where id = $1', ['run-aaaa1111']);
     expect(h[0]!.handout).toMatchObject({ name: 'Cache bundle', words: 'AUTH-1 and AUTH-2, then AUTH-3 if both finish.', items: ['AUTH-1', 'AUTH-2', 'AUTH-3'], by: me.principal.userId });
     // It is not a kind of thing: the only item made for it is the order its items run as (VAN-3172 point 2).
     const made = await t.ctx.db.query<{ key: string; base: string }>("select i.key, coalesce(k.definition ->> 'root', k.definition ->> 'base') as base from items i join item_kinds k on k.id = i.kind_id where i.key not like 'AUTH-%'");
     expect(made.map((m) => m.base)).toEqual(made.length ? ['order'] : []);
-    expect((await refusal(claim(t.ctx, me.principal, 'AUTH-2', undefined, 'c2', { words: 'Mine.' }))).message).toContain("a hand-out belongs to an agent's run");
+    expect((await refusal(claim(t.ctx, me.principal, 'AUTH-2', undefined, 'c2', { words: 'Mine.' }))).message).toContain("an order belongs to an agent's run");
     expect((await refusal(claim(t.ctx, a, 'AUTH-2', undefined, 'c3', { words: 'x', items: ['not a key'] }))).status).toBe(400);
   });
 
@@ -99,7 +99,7 @@ describe('runs', () => {
     expect(ended).toEndWith('; stopped with work left, and nobody holds AUTH-1, AUTH-2');
   });
 
-  test('runs/<run> answers the run whole: hand-out, items with size, time taken, and proof, items filed, events with renewals folded, and the runs beside it', async () => {
+  test('runs/<run> answers the run whole: order, items with size, time taken, and proof, items filed, events with renewals folded, and the runs beside it', async () => {
     const { t, me, a, b } = await seeded();
     await claim(t.ctx, b, 'AUTH-3', undefined, 'c0');
     await t.ctx.db.query("update runs set started_at = started_at - interval '1 hour' where id = 'run-bbbb2222'");
@@ -164,14 +164,14 @@ describe('runs', () => {
     expect((await t.json('/api/v1/items/AUTH-2/hold', { method: 'POST', headers: { ...me.headers, 'idempotency-key': 'k1' }, body: JSON.stringify({ handout: { words: 'x' } }) })).status).toBe(400);
   });
 
-  test('a laptop bridge sends the hand-out it was given with its first claim, and only until one lands', async () => {
+  test('a laptop bridge sends the order it was given with its first claim, and only until one lands', async () => {
     const { t, me } = await seeded();
     expect(handoutFrom('AUTH-1, then AUTH-2.')).toEqual({ words: 'AUTH-1, then AUTH-2.' });
     expect(handoutFrom(' ')).toBeUndefined();
     expect(handoutFrom('{"name": "Cache bundle", "words": "AUTH-1 first.", "items": ["AUTH-1"]}')).toEqual({ name: 'Cache bundle', words: 'AUTH-1 first.', items: ['AUTH-1'] });
-    expect(() => handoutFrom('{"name": "no words"}')).toThrow('VANTAGE_HANDOUT is not a hand-out');
+    expect(() => handoutFrom('{"name": "no words"}')).toThrow('VANTAGE_HANDOUT is not an order');
     const lap = await laptop(t, { url: 'http://hub.test', token: me.token }, { run: 'session-9', handout: { name: 'Cache bundle', words: 'AUTH-1 first.' } });
-    expect(await lap.call('vantage_item', { actions: [{ item: 'AUTH-1', claim: true }] })).toContain('run session-9 keeps its hand-out');
+    expect(await lap.call('vantage_item', { actions: [{ item: 'AUTH-1', claim: true }] })).toContain('run session-9 keeps its order');
     expect(await lap.call('vantage_item', { actions: [{ item: 'AUTH-2', claim: true }] })).not.toContain('hand-out');
     expect(await runsThing(t.ctx, me.principal, 'session-9', undefined)).toContain('name: Cache bundle');
   });

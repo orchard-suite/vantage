@@ -59,7 +59,7 @@ export const selfApprovalOff = (move: LifecycleMove, workspaceOff: boolean | und
 const submitterOf = (item: ItemState): { readonly userId: string | null; readonly agentId: string | null } => item.submitted ?? { userId: item.askerId, agentId: item.askerAgent };
 
 /** The words that name where self approval was turned off. */
-const offAt = (move: LifecycleMove): string => (move.self_approve === false ? 'the lane' : 'the workspace');
+const offAt = (move: LifecycleMove): string => (move.self_approve === false ? 'the lane' : 'the space');
 
 /**
  * Why an approval is not this caller's to make, or nothing (VAN-2031). A

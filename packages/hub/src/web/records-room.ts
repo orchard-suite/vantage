@@ -199,7 +199,7 @@ function kinds(f: RecordsFacts): NonNullable<RecordsRoomModel['kinds']> {
       const off = list.filter((k) => !k.same).length;
       return { base, kinds: list, line: `${plural(list.length, 'kind')}${off ? `, ${off} differing from what ${off === 1 ? 'it builds' : 'they build'} on` : ', each as its base'}` };
     });
-  return { sum: `${plural(f.kinds.length, 'kind')} of work across ${plural(f.spaces.length, 'workspace')}.`, groups: out };
+  return { sum: `${plural(f.kinds.length, 'kind')} of work across ${plural(f.spaces.length, 'space')}.`, groups: out };
 }
 
 export function recordsRoomModel(f: RecordsFacts, tab: RecordsTab, now = Date.now()): RecordsRoomModel {

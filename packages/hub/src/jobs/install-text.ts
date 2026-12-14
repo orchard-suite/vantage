@@ -23,7 +23,7 @@ function trigger(i: MeteredInstall): string {
 
 function state(i: MeteredInstall): string {
   const on = i.mode === 'personal' ? `on for ${i.people.filter((x) => x.on).length} of ${i.people.length}` : i.on ? `on by ${i.by}` : 'off';
-  return `${on}${i.stopped ? ', workspace stopped' : ''}`;
+  return `${on}${i.stopped ? ', space stopped' : ''}`;
 }
 
 /** One line per install: id, template, workspace, mode, whether it is on, and what it spent this month. An admin reads the organization's switches on personal tools below them (ORC-0067). */

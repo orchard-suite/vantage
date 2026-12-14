@@ -25,7 +25,7 @@ const READ: Verb = ['read', 'Reading', 'Read'];
 const WRITE: Verb = ['write', 'Writing', 'Wrote'];
 
 const KNOWN: Readonly<Record<string, HubTool>> = {
-  vantage_outline: { action: 'read', verb: ['outline', 'Outlining', 'Outlined'], object: 'your workspaces' },
+  vantage_outline: { action: 'read', verb: ['outline', 'Outlining', 'Outlined'], object: 'your spaces' },
   vantage_find: { action: 'search', verb: ['search', 'Searching', 'Searched'], object: 'the hub' },
   vantage_read: { action: 'read', verb: READ, object: 'the hub' },
   vantage_patch: { action: 'edit', verb: ['change', 'Changing', 'Changed'], object: 'a thing' },

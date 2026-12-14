@@ -158,7 +158,7 @@ describe('a department steers its programs', () => {
   });
 });
 
-describe("a department workspace's Work tab", () => {
+describe("a department space's Work tab", () => {
   test('opens on its whole scope, and offers its lineup', async () => {
     const s = await seeded();
     await s.t.ctx.db.query("update workspaces set scope = 'dept' where slug = $1", [s.ws.slug]);

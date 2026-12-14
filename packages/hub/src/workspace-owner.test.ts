@@ -17,7 +17,7 @@ async function seeded() {
   return { t, ada, bo, cy, admin, handOver };
 }
 
-describe('workspace owner', () => {
+describe('space owner', () => {
   test('the owner hands it over; the new owner rules it, and the old owner keeps it as an author', async () => {
     const { t, ada, bo, handOver } = await seeded();
     const r = await handOver(ada.headers, 'BO@example.com');
@@ -54,7 +54,7 @@ describe('workspace owner', () => {
     expect(await hub.call('vantage_workspaces', { action: 'owner', slug: 'shop', owner: 'cy@example.com' })).toBe('cy@example.com already owns shop');
   });
 
-  test('~ names the caller\'s own personal workspace and its owner', async () => {
+  test('~ names the caller\'s own personal space and its owner', async () => {
     const { t, bo } = await seeded();
     const r = await t.json('/api/v1/workspaces/~', { headers: bo.headers });
     expect(r.status).toBe(200);

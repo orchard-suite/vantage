@@ -38,14 +38,14 @@ async function emailOf(db: Db, userId: string | null): Promise<string | null> {
 /** Makes `address` the owner of a team workspace: its owner or a Platform admin only. */
 export async function transferOwner(ctx: AppContext, p: Principal, by: string, slug: string, address: string): Promise<OwnerChange> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
-  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and Platform admins hand a workspace to a new owner');
-  if (ws.kind === 'personal') throw badRequest('a personal space stays with its person; make a team workspace to hand one over');
+  if (!isWorkspaceOwner(p, ws)) throw forbidden('only the space owner and Platform admins hand a space to a new owner');
+  if (ws.kind === 'personal') throw badRequest('a personal space stays with its person; make a team space to hand one over');
   alone(ws);
   const owner = normalAddress(address);
   if (!owner) throw badRequest(`${address} is not an email address`);
   const holder = (await holdersOf(ctx.db, p.orgId, [owner])).get(owner);
-  if (!holder || holder.pending) throw badRequest(`${owner} has not signed in here yet. Invite them as a member, and hand the workspace over once they have signed in`);
-  if (holder.disabled) throw badRequest(`${owner} is disabled here; a Platform admin turns them back on before they can own a workspace`);
+  if (!holder || holder.pending) throw badRequest(`${owner} has not signed in here yet. Invite them as a member, and hand the space over once they have signed in`);
+  if (holder.disabled) throw badRequest(`${owner} is disabled here; a Platform admin turns them back on before they can own a space`);
   const from = await emailOf(ctx.db, ws.owner_user_id);
   if (holder.userId === ws.owner_user_id) return { slug: ws.slug, owner, from, changed: false };
   await ctx.db.transaction(async (tx) => {

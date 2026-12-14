@@ -57,8 +57,8 @@ describe('routines', () => {
     expect((await refusal(makeRoutine(t.ctx, runner('r0'), { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' }))).message).toContain("a person's act");
     expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'building' }))).message).toContain('ada/shop-work has no state building');
     expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Weekly', on: 'schedule', cron: 'every monday' }))).message).toContain('cron');
-    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'w'.repeat(ROUTINE_NAME_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this name is ${ROUTINE_NAME_MAX + 1} characters; a routine's name`);
-    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', note: 'w'.repeat(ROUTINE_NOTE_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this note is ${ROUTINE_NOTE_MAX + 1} characters; a routine's note`);
+    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'w'.repeat(ROUTINE_NAME_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this name is ${ROUTINE_NAME_MAX + 1} characters; a delegation job's name`);
+    expect((await refusal(makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', note: 'w'.repeat(ROUTINE_NOTE_MAX + 1), on: 'moved', kind: 'SW', to: 'doing' }))).message).toStartWith(`this note is ${ROUTINE_NOTE_MAX + 1} characters; a delegation job's note`);
     expect((await refusal(grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear, note: 'w'.repeat(GRANT_NOTE_MAX + 1) }))).message).toStartWith(`this note is ${GRANT_NOTE_MAX + 1} characters; a delegation's note`);
     const r = await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' });
     expect(r).toMatchObject({ number: 1, trigger: { on: 'moved', kind: 'ada/shop-work', to: 'doing' }, handout: 'one', pack: 1 });
@@ -87,7 +87,7 @@ describe('routines', () => {
     expect((await read(t.ctx, ada.principal, ['routines/1#runs'])).text).toContain('has not fired yet');
   });
 
-  test('a move into its column fires it: one broker event names the routine, its item, and the run; its own agent and a lookalike do not', async () => {
+  test('a move into its column fires it: one broker event names the delegation job, its item, and the run; its own agent and a lookalike do not', async () => {
     const { t, ada, delegation, agentId, runner, fires, broker } = await seeded();
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Take what starts', on: 'moved', kind: 'SW', to: 'doing' });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
@@ -111,7 +111,7 @@ describe('routines', () => {
     expect(runs).toContain('cost 0.40 USD, 1200 tokens');
   });
 
-  test('an item delegated to its agent by name fires it; a query routine fires only on what it matches; a pack hands several items to one run', async () => {
+  test('an item delegated to its agent by name fires it; a query delegation job fires only on what it matches; a pack hands several items to one run', async () => {
     const { t, ada, delegation, agentId, fires } = await seeded();
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Handed to me', on: 'delegated' });
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Big new work', on: 'event', events: ['created'], query: 'label: size=large', handout: 'pack', pack: 2 });
@@ -123,7 +123,7 @@ describe('routines', () => {
     expect((await fires()).every((f) => f.held === null)).toBe(true);
   });
 
-  test("a run the item waited on ending fires a routine on waited, so the owner's agent goes on (VANR-380)", async () => {
+  test("a run the item waited on ending fires a delegation job on waited, so the owner's agent goes on (VANR-380)", async () => {
     const { t, ada, delegation } = await seeded();
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Go on after a run', on: 'event', events: ['waited'], query: 'state: open' });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Put the shop behind the gateway', owner: 'me' }, 'p1');
@@ -148,7 +148,7 @@ describe('routines', () => {
 });
 
 describe('budgets', () => {
-  test('an agent at its budget gets nothing from the queue, claims nothing new, holds its routine back, and its person is told once', async () => {
+  test('an agent at its budget gets nothing from the queue, claims nothing new, holds its delegation job back, and its person is told once', async () => {
     const { t, ada, delegation, agentId, runner, fires } = await seeded();
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Take what starts', on: 'moved', kind: 'SW', to: 'doing' });
     expect((await write(t.ctx, ada.principal, [{ address: 'budgets', text: `- agent runner on box-1 (${agentId}): 1 USD a day` }], undefined, OPTS))[0]).toMatchObject({ status: 'saved' });
@@ -173,7 +173,7 @@ describe('budgets', () => {
     expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['ADA-2']);
   });
 
-  test("only the agent's person or an admin sets its budget; a routine's is set by its delegation's grantor", async () => {
+  test("only the agent's person or an admin sets its budget; a delegation job's is set by its delegation's grantor", async () => {
     const { t, ada, bob, delegation, agentId } = await seeded();
     await makeRoutine(t.ctx, ada.principal, { delegation, name: 'Take what starts', on: 'moved', kind: 'SW', to: 'doing' });
     expect((await write(t.ctx, bob.principal, [{ address: 'budgets', text: `- agent x (${agentId}): 5 runs a day` }], undefined, OPTS))[0]!.status).toBe('refused');

@@ -39,7 +39,7 @@ describe('scopes kept in the hub', () => {
     await t.ctx.db.close();
   });
 
-  test('a workspace with no scope belongs to the whole estate, and an empty tree is kept in the hub', async () => {
+  test('a space with no scope belongs to the whole estate, and an empty tree is kept in the hub', async () => {
     expect(await author.call('vantage_outline', { address: 'beacon' })).toContain('scope: none, so the whole estate');
     const tree = await author.call('vantage_read', { addresses: ['scopes'] });
     expect(tree).toContain('source: hub');
@@ -62,21 +62,21 @@ describe('scopes kept in the hub', () => {
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'kind: organization', new: 'kind: organization\n    parent: checkout' }] })).text).toContain('is its own ancestor');
   });
 
-  test("the workspace's owner sets its scope with a patch, and its outline names the scopes above it", async () => {
+  test("the space's owner sets its scope with a patch, and its outline names the scopes above it", async () => {
     expect(await author.call('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: 'workspaces:\n  beacon: checkout' }] })).toContain('beacon belongs to checkout');
     expect(await author.call('vantage_outline', { address: 'beacon' })).toContain('scope: checkout (team) < payments (department) < acme (organization)');
-    expect(await author.call('vantage_outline', { address: 'scopes' })).toContain('checkout  Checkout  team  workspaces beacon');
+    expect(await author.call('vantage_outline', { address: 'scopes' })).toContain('checkout  Checkout  team  spaces beacon');
     const outsider = await agent(t, (await t.bearer('cy')).headers);
-    expect((await outsider.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: 'workspaces:\n  beacon: acme' }] })).text).toContain('workspace beacon exists');
+    expect((await outsider.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: 'workspaces:\n  beacon: acme' }] })).text).toContain('space beacon exists');
   });
 
-  test('a removed scope leaves its workspace to the whole estate', async () => {
+  test('a removed scope leaves its space to the whole estate', async () => {
     const text = TREE.replace(/  - id: checkout[\s\S]*?parent: payments\n/, '');
     expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text }] })).toContain('1 removed');
     expect(await author.call('vantage_outline', { address: 'beacon' })).toContain('scope: none, so the whole estate');
   });
 
-  test('REST reads the tree and sets one workspace', async () => {
+  test('REST reads the tree and sets one space', async () => {
     const author = await t.bearer('bob');
     expect((await t.json('/api/v1/workspaces/beacon/scope', { method: 'PUT', headers: author.headers, body: JSON.stringify({ scope: 'payments' }) })).body['status']).toBe('saved');
     const got = await t.json('/api/v1/scopes', { headers: author.headers });
@@ -160,7 +160,7 @@ describe('scopes read from the catalog', () => {
     expect(await admin.call('vantage_read', { addresses: ['scopes#scopes.team:checkout'] })).toContain('url: https://catalog.example.com/entities/team/checkout');
   });
 
-  test('the hub refuses an edit to the copy, and still takes a workspace scope', async () => {
+  test('the hub refuses an edit to the copy, and still takes a space scope', async () => {
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'name: Checkout', new: 'name: Tills' }] })).text).toContain('the hub refuses edits to its copy');
     expect(await admin.call('vantage_patch', { edits: [{ address: 'scopes', op: 'set', path: 'workspaces.beacon', value: 'program:beacon' }] })).toContain('beacon belongs to program:beacon');
     expect(await admin.call('vantage_outline', { address: 'beacon' })).toContain('scope: program:beacon (program) < team:checkout (team) < department:payments (department) < organization:acme (organization)');

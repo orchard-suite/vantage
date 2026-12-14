@@ -49,7 +49,7 @@ views:
 `;
 
 describe('connectors', () => {
-  test('a workspace connector, run outside the hub, pushes as its own client; the workspace alone reads it; admins approve and stop it', async () => {
+  test('a space connector, run outside the hub, pushes as its own client; the space alone reads it; admins approve and stop it', async () => {
     const dispatch = fakeFetch([{ match: 'dispatch.example.test/v1/events', json: { queued: 1 } }]);
     const t = await testApp({ connectors: [fixtureConnector as Connector], fetch: dispatch.fetch, env: { EMBED_ORIGINS: 'https://docs.example.test', CONNECTOR_APPROVAL: 'true', DISPATCH_URL: 'https://dispatch.example.test', DISPATCH_TOKEN: 'vantage-token' } });
     const worker = createWorker(t.ctx);

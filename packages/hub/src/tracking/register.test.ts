@@ -59,7 +59,7 @@ async function seeded() {
 }
 
 describe('a kind built on another kind', () => {
-  test('takes its labels, roles, parts, and lifecycle, from a workspace the writer can read', async () => {
+  test('takes its labels, roles, parts, and lifecycle, from a space the writer can read', async () => {
     const s = await seeded();
     const yaml = `title: Checkout work\nkind:\n  prefix: CW\n  name: Checkout work\n  base: SW\n  labels: [{ name: points, type: number }]\n  roles: { tester: [team:qa] }\nviews: []\n`;
     // Bob cannot open Ada's workspace, so her kind is no base of his.

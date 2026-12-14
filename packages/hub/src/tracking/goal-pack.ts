@@ -115,7 +115,7 @@ const rowFacts = (r: PersonGoalRow): GoalFacts => factsOf({ title: r.title, stat
 export async function packReader(ctx: AppContext, p: Principal, slug: string): Promise<{ readonly owner: string; readonly slug: string; readonly readOnly: boolean }> {
   const ws = await maybe<{ slug: string; owner: string | null }>(ctx.dbRead, `select w.slug, w.owner_user_id as owner from workspaces w where w.org_id = $1 and w.slug = $2 and w.kind = 'personal' and ${liveWorkspace('w')}`, [p.orgId, slug]);
   const as = ws?.owner ? await readsCheckpoints(ctx.dbRead, p, ws.owner) : undefined;
-  if (!ws?.owner || !as) throw new HttpError(404, `${slug} holds no pack you may read: a pack is its person's, read at their own workspace by them and their manager, and nobody else (guide#goal-checkpoints)`);
+  if (!ws?.owner || !as) throw new HttpError(404, `${slug} holds no pack you may read: a pack is its person's, read at their own space by them and their manager, and nobody else (guide#goal-checkpoints)`);
   return { owner: ws.owner, slug: ws.slug, readOnly: as === 'manager' };
 }
 

@@ -59,7 +59,7 @@ async function readStream(res: Response, enough: (events: ConversationEvent[], r
   // One read waits at a time; a read the timer beat is kept for the next turn of the loop, so no chunk is lost.
   let pending: ReturnType<typeof reader.read> | undefined;
   while (!enough(parse().events, raw)) {
-    if (Date.now() > end) throw new Error(`stream had only: ${raw}`);
+    if (Date.now() > end) throw new Error(`initiative had only: ${raw}`);
     pending ??= reader.read();
     const r = await Promise.race([pending, Bun.sleep(50).then(() => undefined)]);
     if (!r) continue;
@@ -272,7 +272,7 @@ describe("Sprout's routes", () => {
     await h.t.ctx.db.close();
   });
 
-  test('the stream sends everything after the place a reader holds, then each new event live, nothing doubled; a reader that comes back starts where it left off', async () => {
+  test('the initiative sends everything after the place a reader holds, then each new event live, nothing doubled; a reader that comes back starts where it left off', async () => {
     const h = await hub();
     const c = await h.open(ANA);
     await append(h.t.ctx.db, c.id, [
@@ -300,7 +300,7 @@ describe("Sprout's routes", () => {
     await h.t.ctx.db.close();
   });
 
-  test("a person's list stream says when one of theirs starts", async () => {
+  test("a person's list initiative says when one of theirs starts", async () => {
     const h = await hub();
     const res = await h.app.request('/api/sprout/events', { headers: ANA });
     const made = (async () => {

@@ -119,7 +119,7 @@ export async function resolveMember(ctx: AppContext, p: Principal, name: MemberN
   const parts = name.address!.split('/').filter(Boolean);
   const ws = await requireWorkspace(ctx.db, p, parts[0] ?? '', 'author');
   if (name.folder !== undefined) {
-    if (parts.length > 1) throw badRequest('a folder is named by its workspace (address) and its path (folder) alone');
+    if (parts.length > 1) throw badRequest('a folder is named by its space (address) and its path (folder) alone');
     const want = name.folder.split(FOLDER_SEP.trim()).map((s) => s.trim().toLowerCase()).join('/');
     for (const [id, names] of folderPaths(await foldersOf(ctx.db, ws.id))) if (names.map((s) => s.toLowerCase()).join('/') === want) return { kind: 'folder', target: id, workspace_id: ws.id };
     throw notFound(`folder ${name.folder} in ${ws.slug}`);

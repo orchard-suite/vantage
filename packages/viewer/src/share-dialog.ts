@@ -81,7 +81,7 @@ export class ShareDialog {
   private linkTab(): HTMLElement[] {
     const info = this.info!;
     const out: HTMLElement[] = [h('p', 'v-share-lede', 'Your link works for anyone you send it to, with no account. They can look and walk through, not edit.')];
-    if (!info.guestLinksAllowed) return [...out, this.banner('warn', 'Guest links are turned off for this workspace.')];
+    if (!info.guestLinksAllowed) return [...out, this.banner('warn', 'Guest links are turned off for this space.')];
     if (!info.canShare) return [...out, this.banner('warn', `Only authors of ${info.workspace.name} can make guest links.`)];
     if (this.created?.url) {
       const box = h('div', 'v-share-url');
@@ -162,14 +162,14 @@ export class ShareDialog {
     const pre = h('pre', 'v-share-code', snippet);
     const row = h('div', 'v-share-acts');
     row.append(copyButton(() => snippet, 'Copy code'));
-    return [h('p', 'v-share-lede', `Put ${view.title} on a wiki page, a README or a dashboard. It follows the latest version.`), pre, row, this.banner('warn', this.info!.guestLinksOnHub ? 'Readers need access to this workspace. For anyone else, send a guest link.' : 'Readers need access to this workspace. To show it to anyone else, export a copy.')];
+    return [h('p', 'v-share-lede', `Put ${view.title} on a wiki page, a README or a dashboard. It follows the latest version.`), pre, row, this.banner('warn', this.info!.guestLinksOnHub ? 'Readers need access to this space. For anyone else, send a guest link.' : 'Readers need access to this space. To show it to anyone else, export a copy.')];
   }
 
   private peopleTab(): HTMLElement[] {
     const ws = this.info!.workspace;
     const a = h('a', 'btn', 'See who has access');
     a.href = ws.url;
-    const lede = ws.kind === 'area' ? 'This lives in your restricted area. Only you and your own agents see it, and it is never shared.' : ws.kind === 'personal' ? `This lives in ${ws.name}, a personal workspace. Move it to a team workspace to edit it together.` : `Everyone with a role in ${ws.name} can open this. Authors there can change it.`;
+    const lede = ws.kind === 'area' ? 'This lives in your restricted area. Only you and your own agents see it, and it is never shared.' : ws.kind === 'personal' ? `This lives in ${ws.name}, a personal space. Move it to a team space to edit it together.` : `Everyone with a role in ${ws.name} can open this. Authors there can change it.`;
     const row = h('div', 'v-share-acts');
     row.appendChild(a);
     return [h('p', 'v-share-lede', lede), row];

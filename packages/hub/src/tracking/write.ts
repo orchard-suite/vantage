@@ -285,7 +285,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     if (input.asker && isRequest(kind.definition)) await requireFiles(ctx.db, p, kind.workspace_id, { asker: input.asker });
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
-    if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the workspace that holds the kind`);
+    if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
     // A label map with nothing in it sets nothing, as the text write sends for a request with no labels.
     const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));

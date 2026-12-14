@@ -24,7 +24,7 @@ const TEXT = z.string().min(1).max(10_000);
 export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/search', summary: 'Full-text search across names, subtitles, facts, descriptions, questions, and view titles (hits), and decision records (decisions), scoped to the workspaces the caller owns or was shared', tag: 'search', query: ['q', 'limit'] });
+  reg.add({ method: 'get', path: '/search', summary: 'Full-text search across names, subtitles, facts, descriptions, questions, and view titles (hits), and decision records (decisions), scoped to the spaces the caller owns or was shared', tag: 'search', query: ['q', 'limit'] });
   app.get('/search', async (c) => {
     const p = principal(c);
     const q = c.req.query('q') ?? '';
@@ -132,7 +132,7 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   reg.add({ method: 'post', path: `${DOC}/guest-links`, summary: 'Create a signed guest link with expiry and optional passcode and view', tag: 'guest-links', params: ['workspace', 'doc'], body: { expiresInHours: 'default 168', passcode: 'optional', view: 'optional view id to limit to' }, auth: 'author', responses: { '201': 'created with url' } });
   app.post(`${DOC}/guest-links`, async (c) => {
     const { p, workspace, document } = await scopedDocument(ctx, c, 'author');
-    if (!guestLinksAllowed(ctx.config, workspace)) throw forbidden(ctx.config.GUEST_LINKS ? 'guest links are disabled for this workspace' : 'guest links are turned off on this hub');
+    if (!guestLinksAllowed(ctx.config, workspace)) throw forbidden(ctx.config.GUEST_LINKS ? 'guest links are disabled for this space' : 'guest links are turned off on this hub');
     const input = await body(c, z.object({ expiresInHours: z.number().min(1).max(24 * 365).default(168), passcode: z.string().min(4).max(100).optional(), view: z.string().optional() }));
     const { row, token } = await createGuestLink(ctx.db, ctx.log, ctx.config.SESSION_SECRET, { orgId: p.orgId, documentId: document.id, viewId: input.view, createdBy: p.userId, expiresAt: new Date(Date.now() + input.expiresInHours * 3_600_000), passcode: input.passcode }, p.surface);
     return c.json({ ...publicGuestLink(row), url: `${ctx.config.PUBLIC_URL}/g/${token}` }, 201);
@@ -145,7 +145,7 @@ export function collabRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'get', path: '/audit', summary: 'Audit entries, newest first; admins see the org, authors see their workspace with ?workspace=', tag: 'audit', query: ['workspace', 'target', 'limit', 'before'] });
+  reg.add({ method: 'get', path: '/audit', summary: 'Audit entries, newest first; admins see the org, authors see their space with ?workspace=', tag: 'audit', query: ['workspace', 'target', 'limit', 'before'] });
   app.get('/audit', async (c) => {
     const p = principal(c);
     const limit = Number(c.req.query('limit') ?? 100);

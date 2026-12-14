@@ -111,7 +111,7 @@ export async function grantStanding(ctx: AppContext, p: Principal, input: GrantI
     if (!kind) throw new HttpError(404, `no kind ${input.kind}`);
     over = { kindId: kind.id };
   }
-  if (!(await answersFor(ctx, p, over))) throw forbidden('scope' in over ? `only the steward of scope ${over.scope}, or an admin, grants a delegation over it` : `only a person who writes the workspace that holds kind ${input.kind}, or an admin, grants a delegation over it`);
+  if (!(await answersFor(ctx, p, over))) throw forbidden('scope' in over ? `only the steward of scope ${over.scope}, or an admin, grants a delegation over it` : `only a person who writes the space that holds kind ${input.kind}, or an admin, grants a delegation over it`);
   const policy = policyOf(input.policy);
   const never = neverOf(input.never, policy);
   const ends = endsOf(input.ends);

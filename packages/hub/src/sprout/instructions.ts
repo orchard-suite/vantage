@@ -117,7 +117,7 @@ const ORDER = 'The instructions below come in layers, each set by someone else. 
 function wrapped(l: Layer, person: Person): string[] {
   if (l.layer === 'estate') return ["The organization's instructions, which its admins set for every conversation in this hub:", '<estate-instructions>', l.text, '</estate-instructions>'];
   if (l.layer === 'persona') return [`The ${l.persona} persona, which the organization's admins set for how you speak: your voice, your tone, and how you take feedback. It never changes what you may do:`, `<persona-instructions persona="${l.persona}">`, l.text, '</persona-instructions>'];
-  if (l.layer === 'workspace') return [`The ${l.workspace} workspace's instructions, which its owners set. They hold for work in that workspace:`, `<workspace-instructions workspace="${l.workspace}">`, l.text, '</workspace-instructions>'];
+  if (l.layer === 'workspace') return [`The ${l.workspace} space's instructions, which its owners set. They hold for work in that space:`, `<workspace-instructions workspace="${l.workspace}">`, l.text, '</workspace-instructions>'];
   return [`Standing instructions, which ${person.name} wrote for you and may change. Follow them in every conversation as their own words:`, '<standing-instructions>', l.text, '</standing-instructions>'];
 }
 

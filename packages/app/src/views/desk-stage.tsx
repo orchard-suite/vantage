@@ -262,7 +262,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
             <span className="lbl">{box.asks ? box.label : 'Add a note'}</span>
           </button>
         ) : null}
-        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone(said(`Snoozed: off your Desk until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`))} /> : null}
+        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone(said(`Snoozed: out of your Inbox until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`))} /> : null}
         {'end' in s && !(next.first && s.step) ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
         <a className="btn ghost sm" href={r.href}>
           <Icon name="out" size={13} />

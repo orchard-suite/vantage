@@ -49,7 +49,7 @@ export const PoliciesDocSchema = z
     estate: PolicySchema.optional(),
     kinds: z.record(z.string().min(1), PolicySchema).optional().describe('By the kind of a record\'s own scope: program, team, department'),
     scopes: z.record(z.string().min(1), PolicySchema).optional().describe('By scope id'),
-    workspaces: z.record(z.string().min(1), PolicySchema).optional().describe('By workspace slug'),
+    workspaces: z.record(z.string().min(1), PolicySchema).optional().describe('By space slug'),
     deputies: z.array(DeputySchema).max(500).optional(),
   })
   .strict();
@@ -138,7 +138,7 @@ function layersOf(doc: PoliciesDoc, k: Known): Map<Layer, Policy> {
   }
   for (const [slug, x] of Object.entries(doc.workspaces ?? {})) {
     const id = k.bySlug.get(slug);
-    if (!id) throw badRequest(`workspaces.${slug}: no team workspace ${slug}`);
+    if (!id) throw badRequest(`workspaces.${slug}: no team space ${slug}`);
     out.set(`workspace:${id}`, x);
   }
   return out;
@@ -321,5 +321,5 @@ export function policiesOutline(doc: PoliciesDoc): string[] {
     ...Object.entries(doc.workspaces ?? {}).map(([k, x]) => line(`workspaces.${k}`, x)),
     ...(doc.deputies ?? []).map((d) => `deputies  ${d.deputy} for ${d.for} until ${d.until}`),
   ];
-  return out.length ? out : ['no layer sets a ruling policy: every record waits on its owner, its decision makers, its workspace owner, or the admins (VAN-3073)'];
+  return out.length ? out : ['no layer sets a ruling policy: every record waits on its owner, its decision makers, its space owner, or the admins (VAN-3073)'];
 }

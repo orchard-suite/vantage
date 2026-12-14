@@ -43,7 +43,7 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
 /** What each account page holds, in a line, for the Settings home. */
 export const ACCOUNT_LINE: Readonly<Record<Exclude<AccountPage, 'menu'>, string>> = {
   preferences: 'The look, density, dates, names, start page, and your deputy',
-  notifications: 'What reaches your email, and what waits on the Desk',
+  notifications: 'What reaches your email, and what waits in the Inbox',
   tokens: 'Your agents, tokens, apps, and how to connect an agent',
   jobs: 'The agent jobs that work for you or in your spaces, and their switches',
 };

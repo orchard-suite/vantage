@@ -169,9 +169,9 @@ export function analyticsModel(v: AnalyticsView, href: AnalyticsHref): Analytics
   const loadMore = more('load');
   const timeNote = v.time ? reachNote(v.time) : undefined;
   return {
-    scope: `${a.zoom.name}, ${l.mine ? 'your own runs and agents' : 'everyone'}, ${a.zoom.workspaces.length} workspace${a.zoom.workspaces.length === 1 ? '' : 's'} you may open`,
+    scope: `${a.zoom.name}, ${l.mine ? 'your own runs and agents' : 'everyone'}, ${a.zoom.workspaces.length} space${a.zoom.workspaces.length === 1 ? '' : 's'} you may open`,
     week: dayText(l.week),
-    zooms: [...(v.home ? [{ text: v.home.name, href: at(v.home.id), on: a.zoom.id === v.home.id }] : []), { text: 'My workspaces', href: at('~'), on: a.zoom.id === '~' }, ...(v.estate ? [{ text: 'Estate', href: at('estate'), on: a.zoom.id === 'estate' }] : [])],
+    zooms: [...(v.home ? [{ text: v.home.name, href: at(v.home.id), on: a.zoom.id === v.home.id }] : []), { text: 'My spaces', href: at('~'), on: a.zoom.id === '~' }, ...(v.estate ? [{ text: 'Estate', href: at('estate'), on: a.zoom.id === 'estate' }] : [])],
     whose: [
       { text: 'Everyone', href: at(a.zoom.id, { mine: false }), on: !l.mine },
       { text: 'Mine', href: at(a.zoom.id, { mine: true }), on: l.mine },

@@ -31,7 +31,7 @@ const ValuesBody = z.object({ values: z.record(z.string(), z.array(z.string().mi
 export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/jobs/templates', summary: "The job templates an admin may install (VAN-3106): the catalog's agent_template entries that run as a workspace or personal job, which the runtime writes", tag: 'jobs' });
+  reg.add({ method: 'get', path: '/jobs/templates', summary: "The job templates an admin may install (VAN-3106): the catalog's agent_template entries that run as a space or personal job, which the runtime writes", tag: 'jobs' });
   app.get('/jobs/templates', async (c) => {
     const p = requireRoom(principal(c), 'jobs', 'read');
     const read = await jobTemplates(ctx, p);
@@ -54,13 +54,13 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ installs: read.installs.map((i) => ({ ...i, meter: meterJson(i.meter) })), catalog: read.catalog, ...(read.error ? { error: read.error } : {}) });
   });
 
-  reg.add({ method: 'post', path: '/installs', summary: "Install a job template into one workspace, off (admin; VAN-3106). A personal job names the people it serves, each of whom turns it on; with request, the request item moves to accepted in the same act. A workspace live template installs the same way and is no job (ORC-0067): it takes only workspace and template, its workspace's owner turns it on, and it gives Sprout its tools for each person who belongs there", tag: 'jobs', body: { workspace: 'slug', template: 'template name', people: 'addresses (personal)', acts: 'suggest|do', model: 'an allowed model, or null for the template\'s', budget: '{amount: US dollars, per: 7d | 36h}: what its runs may spend over a rolling window (VAN-3119)', guidance: 'text', trigger: '{on: journal} | {on: item, events, kinds} | {on: schedule, cron}', request: 'request item key' }, responses: { '201': 'installed' } });
+  reg.add({ method: 'post', path: '/installs', summary: "Install a job template into one space, off (admin; VAN-3106). A personal job names the people it serves, each of whom turns it on; with request, the request item moves to accepted in the same act. A space live template installs the same way and is no job (ORC-0067): it takes only space and template, its space's owner turns it on, and it gives Sprout its tools for each person who belongs there", tag: 'jobs', body: { workspace: 'slug', template: 'template name', people: 'addresses (personal)', acts: 'suggest|do', model: 'an allowed model, or null for the template\'s', budget: '{amount: US dollars, per: 7d | 36h}: what its runs may spend over a rolling window (VAN-3119)', guidance: 'text', trigger: '{on: journal} | {on: item, events, kinds} | {on: schedule, cron}', request: 'request item key' }, responses: { '201': 'installed' } });
   app.post('/installs', async (c) => {
     const i = await installJob(ctx, principal(c), await body(c, InstallSchema));
     return c.json((await viewsOf(ctx, [i]))[0], 201);
   });
 
-  reg.add({ method: 'get', path: '/installs/{id}', summary: "One install as the runtime reads it back before a run: its template, workspace, mode, model, budget ({amount, per} or null, VAN-3119), whether it is on and who turned it on, and with person the one it names (a live install: the person when they belong to its workspace). The runtime's own agent reads every install; anyone else one they may see", tag: 'jobs', query: ['person'] });
+  reg.add({ method: 'get', path: '/installs/{id}', summary: "One install as the runtime reads it back before a run: its template, space, mode, model, budget ({amount, per} or null, VAN-3119), whether it is on and who turned it on, and with person the one it names (a live install: the person when they belong to its space). The runtime's own agent reads every install; anyone else one they may see", tag: 'jobs', query: ['person'] });
   app.get('/installs/:id', async (c) => c.json(await readBack(ctx, principal(c), c.req.param('id'), c.req.query('person'))));
 
   reg.add({ method: 'get', path: '/installs/{id}/history', summary: "An install's history, oldest first: each act, who did it, and for a switch for whom", tag: 'jobs' });
@@ -72,46 +72,46 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ events: events.map((e) => ({ at: e.at, by: e.actorId ? (who.get(e.actorId) ?? e.actorId) : null, ...e.data, ...(e.data.type === 'switched' && e.data.person ? { person: who.get(e.data.person) ?? e.data.person } : {}) })) });
   });
 
-  reg.add({ method: 'patch', path: '/installs/{id}', summary: "Change how an install acts: its workspace owner or an admin sets acts, model, budget, and guidance; only an admin sets trigger and people", tag: 'jobs', body: { acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}, or null: what its runs may spend over a rolling window, which the runtime holds its runs to in place of its template\'s (VAN-3119)', guidance: 'text', trigger: 'trigger (admin)', people: 'addresses (admin, personal)' } });
+  reg.add({ method: 'patch', path: '/installs/{id}', summary: "Change how an install acts: its space owner or an admin sets acts, model, budget, and guidance; only an admin sets trigger and people", tag: 'jobs', body: { acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}, or null: what its runs may spend over a rolling window, which the runtime holds its runs to in place of its template\'s (VAN-3119)', guidance: 'text', trigger: 'trigger (admin)', people: 'addresses (admin, personal)' } });
   app.patch('/installs/:id', async (c) => {
     const i = await changeInstall(ctx, principal(c), c.req.param('id'), await body(c, ChangeBody));
     return c.json((await viewsOf(ctx, [i]))[0]);
   });
 
-  reg.add({ method: 'post', path: '/installs/{id}/switch', summary: "Turn a job on or off. A workspace job is its owner's switch or an admin's; a personal job is each named person's own, or an admin's for any of them (person). It asks no one anything: a personal job whose person the runtime holds no grant for waits for that person's next visit to the hub (people[].waits)", tag: 'jobs', body: { on: 'true|false', person: 'address (admin, personal)' } });
+  reg.add({ method: 'post', path: '/installs/{id}/switch', summary: "Turn a job on or off. A space job is its owner's switch or an admin's; a personal job is each named person's own, or an admin's for any of them (person). It asks no one anything: a personal job whose person the runtime holds no grant for waits for that person's next visit to the hub (people[].waits)", tag: 'jobs', body: { on: 'true|false', person: 'address (admin, personal)' } });
   app.post('/installs/:id/switch', async (c) => {
     const input = await body(c, SwitchBody);
     return c.json((await viewsOf(ctx, [await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person)]))[0]);
   });
 
-  reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a workspace job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once. With item, a job that finished work starts runs for that one done item in its workspace, and reads its pieces as a run the hub starts does", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters', item: "a done item's key (a job that finished work starts)" } });
+  reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a space job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once. With item, a job that finished work starts runs for that one done item in its space, and reads its pieces as a run the hub starts does", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters', item: "a done item's key (a job that finished work starts)" } });
   app.post('/installs/:id/run', async (c) => c.json(await runNow(ctx, principal(c), c.req.param('id'), await body(c, RunBody)), 202));
 
-  reg.add({ method: 'post', path: '/jobs/runs/{run}/report', summary: "Hand in a fenced job's run report (VAN-2026): its runtime keeps none of the run's words, and the hub keeps them as the run's page in its person's restricted area, in a folder named for the job, linked from the Desk. Called as the run's person with the run's headers, for a run this hub fired from a fenced install; a run keeps one report, and a second hand-in answers the first", tag: 'jobs', body: { summary: 'what the run did', left: 'lines: what it left undone', review: 'lines: what its person should look at', files: '[{name, text}]: text files the run left, each kept as a page beside the report' }, responses: { '200': 'kept; the answer names the report page and the file pages', '403': 'not this run, not its install, or not its person', '409': 'its person has no restricted area' } });
+  reg.add({ method: 'post', path: '/jobs/runs/{run}/report', summary: "Hand in a fenced job's run report (VAN-2026): its runtime keeps none of the run's words, and the hub keeps them as the run's page in its person's restricted area, in a folder named for the job, linked from the Inbox. Called as the run's person with the run's headers, for a run this hub fired from a fenced install; a run keeps one report, and a second hand-in answers the first", tag: 'jobs', body: { summary: 'what the run did', left: 'lines: what it left undone', review: 'lines: what its person should look at', files: '[{name, text}]: text files the run left, each kept as a page beside the report' }, responses: { '200': 'kept; the answer names the report page and the file pages', '403': 'not this run, not its install, or not its person', '409': 'its person has no restricted area' } });
   app.post('/jobs/runs/:run/report', async (c) => c.json(await keepReport(ctx, principal(c), c.req.param('run'), await body(c, ReportSchema))));
 
-  reg.add({ method: 'put', path: '/installs/{id}/values', summary: "Pick values for the settings a job's template offers (VAN-3112), such as when a briefing runs: a personal job's person their own, or an admin for them (person); a workspace job's owner, or an admin, for the workspace", tag: 'jobs', body: { values: '{setting: [choice names]}', person: 'address (admin, personal)' } });
+  reg.add({ method: 'put', path: '/installs/{id}/values', summary: "Pick values for the settings a job's template offers (VAN-3112), such as when a briefing runs: a personal job's person their own, or an admin for them (person); a space job's owner, or an admin, for the space", tag: 'jobs', body: { values: '{setting: [choice names]}', person: 'address (admin, personal)' } });
   app.put('/installs/:id/values', async (c) => {
     const input = await body(c, ValuesBody);
     return c.json((await viewsOf(ctx, [await setValues(ctx, principal(c), c.req.param('id'), input.values, input.person)]))[0]);
   });
 
-  reg.add({ method: 'get', path: '/jobs/rules', summary: 'The rules that install a template into every workspace of a kind (admin; VAN-3112)', tag: 'jobs' });
+  reg.add({ method: 'get', path: '/jobs/rules', summary: 'The rules that install a template into every space of a kind (admin; VAN-3112)', tag: 'jobs' });
   app.get('/jobs/rules', async (c) => c.json({ rules: await liveRules(ctx.db, requireRoom(principal(c), 'jobs', 'read').orgId) }));
 
-  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every workspace of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text', trigger: 'what fires each install, as an install takes it; none is the template\'s default' }, responses: { '201': 'the rule and what it installed' } });
+  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every space of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: '{amount: US dollars, per: 7d | 36h}', guidance: 'text', trigger: 'what fires each install, as an install takes it; none is the template\'s default' }, responses: { '201': 'the rule and what it installed' } });
   app.post('/jobs/rules', async (c) => c.json(await makeRule(ctx, principal(c), await body(c, RuleSchema)), 201));
 
   reg.add({ method: 'delete', path: '/jobs/rules/{id}', summary: 'Take a rule away (admin), and with it the installs it made; an install made by hand stays', tag: 'jobs' });
   app.delete('/jobs/rules/:id', async (c) => c.json(await removeRule(ctx, principal(c), c.req.param('id'))));
 
-  reg.add({ method: 'delete', path: '/installs/{id}', summary: 'Remove an install (admin): it fires no more, and its template agent no longer reaches the workspace through it', tag: 'jobs' });
+  reg.add({ method: 'delete', path: '/installs/{id}', summary: 'Remove an install (admin): it fires no more, and its template agent no longer reaches the space through it', tag: 'jobs' });
   app.delete('/installs/:id', async (c) => {
     const i = await removeInstall(ctx, principal(c), c.req.param('id'));
     return c.json({ id: i.id, removedAt: i.removedAt });
   });
 
-  reg.add({ method: 'put', path: '/workspaces/{slug}/jobs', summary: "Stop every job in a workspace at once, or let them run again: its owner's switch or an admin's", tag: 'jobs', body: { stopped: 'true|false' } });
+  reg.add({ method: 'put', path: '/workspaces/{slug}/jobs', summary: "Stop every job in a space at once, or let them run again: its owner's switch or an admin's", tag: 'jobs', body: { stopped: 'true|false' } });
   app.put('/workspaces/:slug/jobs', async (c) => {
     const input = await body(c, HoldBody);
     const r = await holdWorkspace(ctx, principal(c), c.req.param('slug'), input.stopped);

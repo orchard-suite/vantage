@@ -54,7 +54,7 @@ describe('the frontier', () => {
 });
 
 describe('a finish that frees work', () => {
-  test('answers with the items it freed, and puts each on its owner’s Desk until it starts', async () => {
+  test('answers with the items it freed, and puts each on its owner’s Inbox until it starts', async () => {
     const { t, p } = await world();
     const answered = await move(t.ctx, p, 'ADA-9', { to: 'answered', note: 'The platform queue.' }, 'a1');
     expect(answered.line).toContain('frees ADA-2, ADA-5, free to start now');

@@ -72,7 +72,7 @@ function PolicyForm({ m }: { readonly m: Model }) {
       </Sec>
       <Sec id="keeping" title="Keeping" lead="What the nightly cleanup and purge keep. Data lifecycle shows what they let go of.">
         <NumberRow f={{ label: 'Versions each document keeps', unit: 'versions', min: 1, max: 1000, step: 1 }} value={s.keeping.versions} deployment={d.keeping.versions} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, versions: n } }))} />
-        <NumberRow f={{ label: 'Days a deleted workspace waits for its purge', unit: 'days', min: 0, max: 365, step: 1 }} value={s.keeping.purge_grace_days} deployment={d.keeping.purge_grace_days} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, purge_grace_days: n } }))} />
+        <NumberRow f={{ label: 'Days a deleted space waits for its purge', unit: 'days', min: 0, max: 365, step: 1 }} value={s.keeping.purge_grace_days} deployment={d.keeping.purge_grace_days} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, purge_grace_days: n } }))} />
       </Sec>
       {touches ? (
         <section className="hs-touch" aria-labelledby="hs-touch-h">
@@ -125,7 +125,7 @@ function FavoritesForm({ m }: { readonly m: Model }) {
   const { busy, call } = useCall();
   const set = (key: number, change: Partial<Pin>): void => setPins((list) => list.map((p) => (p.key === key ? { ...p, ...change } : p)));
   return (
-    <Sec id="pins" title="Pinned for everyone" lead="A pinned workspace sits in the Favorites of everyone who may open it, at the position you set: 0 is first, before a person's own favorites. People cannot remove a pin unless you let them hide one. It stays in their Spaces list too.">
+    <Sec id="pins" title="Pinned for everyone" lead="A pinned space sits in the Favorites of everyone who may open it, at the position you set: 0 is first, before a person's own favorites. People cannot remove a pin unless you let them hide one. It stays in their Spaces list too.">
       <form
         className="fav-form"
         onSubmit={(e) => {
@@ -136,7 +136,7 @@ function FavoritesForm({ m }: { readonly m: Model }) {
         <ol className="fav-pins">
           {pins.map((p) => (
             <li key={p.key} className="fav-pin">
-              <select className="field" aria-label="Pinned workspace" value={p.workspace} onChange={(e) => set(p.key, { workspace: e.target.value })}>
+              <select className="field" aria-label="Pinned space" value={p.workspace} onChange={(e) => set(p.key, { workspace: e.target.value })}>
                 {m.targets.map((t) => (
                   <option key={t.slug} value={t.slug}>
                     {t.name} ({t.slug})
@@ -162,10 +162,10 @@ function FavoritesForm({ m }: { readonly m: Model }) {
               setNext(next + 1);
             }}
           >
-            Pin a workspace
+            Pin a space
           </button>
           <label className="fav-hide">
-            <input type="checkbox" checked={hideable} onChange={(e) => setHideable(e.target.checked)} /> People may hide a pinned workspace
+            <input type="checkbox" checked={hideable} onChange={(e) => setHideable(e.target.checked)} /> People may hide a pinned space
           </label>
           <button className="btn primary sm" disabled={busy}>
             Save

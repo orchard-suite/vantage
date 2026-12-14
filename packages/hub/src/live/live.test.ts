@@ -142,7 +142,7 @@ describe("the organization's switch on a person's tools", () => {
   });
 });
 
-describe('a live template in a workspace', () => {
+describe('a live template in a space', () => {
   test("is installed off and takes no job's settings; its owner turns it on, and it covers each person who belongs there", async () => {
     const { t, ada, bob, cy, reader } = await world();
     const post = (body: unknown) => t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
@@ -284,7 +284,7 @@ describe("a person's live session", () => {
     const hub = await connect(door.servers['vantage']!);
     const share = await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'restrict', address: 'shop-floor', readers: ['cy@example.com'] } } });
     expect([share.isError, said(share)]).toEqual([undefined, HELD]);
-    expect(cards[1]).toEqual({ act: expect.stringMatching(/^act_/), tool: 'vantage_access', body: { title: 'Keep shop-floor to the readers named', to: ['cy@example.com'], lines: ['Everyone else in its workspace stops seeing it. The readers named, and you, see it.'] } });
+    expect(cards[1]).toEqual({ act: expect.stringMatching(/^act_/), tool: 'vantage_access', body: { title: 'Keep shop-floor to the readers named', to: ['cy@example.com'], lines: ['Everyone else in its space stops seeing it. The readers named, and you, see it.'] } });
     expect(said(await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
     expect(cards.length).toBe(2);
     // A door with nothing named holds nothing back.
@@ -303,7 +303,7 @@ describe("a person's live session", () => {
     expect([Object.keys(bare.servers), bare.outside]).toEqual([['vantage', 'sprout'], undefined]);
     const alone = await connect(bare.servers['vantage']!);
     expect(said(await alone.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_workspaces', arguments: { action: 'owner', slug: 'shop-floor', owner: 'cy@example.com' } } }))).toBe(HELD);
-    expect(cards[2]?.body).toEqual({ title: 'Hand the workspace shop-floor to cy@example.com', to: ['cy@example.com'], lines: ['They become its owner. You keep it as an author.'] });
+    expect(cards[2]?.body).toEqual({ title: 'Hand the space shop-floor to cy@example.com', to: ['cy@example.com'], lines: ['They become its owner. You keep it as an author.'] });
     await alone.close();
     await bare.close();
     await plain.close();

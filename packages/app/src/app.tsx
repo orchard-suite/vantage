@@ -78,7 +78,7 @@ function Refusal({ status, message, again }: { readonly status: number; readonly
             again();
           }}
         >
-          Go to your Desk
+          Go to your Inbox
         </a>
       </div>
     </div>

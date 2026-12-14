@@ -53,7 +53,7 @@ const HELP = `vantage <command> [options]
   mcp             Start the MCP server on stdio; once logged in it serves the hub's tools too
   login <url>     Sign this machine in to a hub (the device code flow) so mcp reaches it
   logout          Forget the hub; mcp serves the local tools only
-  standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a workspace, in the
+  standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a space, in the
                   user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
                   when the hub does not answer. Silent when this machine is not signed in to that hub. The session hook runs it.
   landed --transcript <file> --repo <dir> --workspace <slug> [--hub <url>]  The Stop hook's check: the items
@@ -61,7 +61,7 @@ const HELP = `vantage <command> [options]
                   answer that stops the turn once. Silent when there are none, or this machine is not signed in to that hub.
   left --session <id>  The Stop hook's other check: while the open pieces of what this session's run was handed are
                   still its own turn, the hook's answer that sends the session back to them. Silent when none are, the run
-                  has no hand-out, or this machine is not signed in. When none are, the session's turn is its person's.
+                  has no order, or this machine is not signed in. When none are, the session's turn is its person's.
   turn agent|person --session <id>  Whose turn the session is on, for the Agents page: the plugin's hooks send agent
                   as a turn starts and person as it ends. Silent when this machine is not signed in.
   listen          The opt-in listener (ORCR-233): resumes this machine's own agent sessions when a wait they made ends.
@@ -70,7 +70,7 @@ const HELP = `vantage <command> [options]
                   Claude Code session by claude --resume.
 ${BUNDLE_HELP}
   init <file>     Write a starter document
-  connector run <id>  Run one workspace connector outside the hub and push what it finds. It signs in as its own OAuth client:
+  connector run <id>  Run one space connector outside the hub and push what it finds. It signs in as its own OAuth client:
                   --hub <url> --token-url <issuer token endpoint> --client-id <id> --scope <hub app id URI>/.default
                   and one of --assertion-file <path> (a workload identity token) or the VANTAGE_CLIENT_SECRET variable.
                   Each flag falls back to VANTAGE_HUB, VANTAGE_TOKEN_URL, AZURE_CLIENT_ID, VANTAGE_SCOPE, AZURE_FEDERATED_TOKEN_FILE.
@@ -244,7 +244,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     case 'standard': {
       const workspace = str('workspace');
-      if (!workspace) return fail('standard needs --workspace <slug>, the workspace the repository maps to');
+      if (!workspace) return fail('standard needs --workspace <slug>, the space the repository maps to');
       const link = readHubLink();
       // Another hub's standard is not this machine's to read; the session hears nothing.
       if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;

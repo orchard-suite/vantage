@@ -36,7 +36,7 @@ describe('roadmap health', () => {
     expect(found[0]!.lead).toContain('Report it done');
   });
 
-  test('no-outcome: an item under no outcome where its kind has outcomes; an outcome itself and a kind with none are left', () => {
+  test('no-outcome: an item under no initiative where its kind has initiatives; an initiative itself and a kind with none are left', () => {
     const f = facts({ roadmaps: [road([item('PLAN-2', { parent: null }), item('PLAN-1', { parent: null, parts: 3, rank: 'a' })]), road([item('REQ-1', { parent: null })], { kind: 'REQ', outcomes: false })] });
     expect(noOutcome.detect(f).map((x) => x.subject)).toEqual(['PLAN-2']);
   });

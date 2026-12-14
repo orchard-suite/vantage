@@ -108,7 +108,7 @@ describe('document files', () => {
   });
 });
 
-describe('workspace icons', () => {
+describe('space icons', () => {
   test('an uploaded icon draws in every document, re-renders them, and deletes cleanly', async () => {
     const s = await setup();
     await createWorker(s.t.ctx).drain();

@@ -54,7 +54,7 @@ describe('moves and splits leave a trail, and old broken links never block a sav
     expect(JSON.stringify(added.body)).not.toContain('view map>seam');
   });
 
-  test('a page links a view of another workspace, and never draws or names what it holds', async () => {
+  test('a page links a view of another space, and never draws or names what it holds', async () => {
     const s = await setup();
     const ok = await s.create(s.other, { yaml: PAGE('notes'), pages: { 'pages/notes.md': `See [the seam](view:${s.team}/map>seam).` } });
     expect(ok.status).toBe(201);
@@ -65,10 +65,10 @@ describe('moves and splits leave a trail, and old broken links never block a sav
     expect(missing.status).toBe(422);
     const box = await s.create(s.other, { yaml: PAGE('box'), pages: { 'pages/box.md': `The [[${s.team}/map>catalog]].` } });
     expect(box.status).toBe(422);
-    expect(JSON.stringify(box.body)).toContain('a page only links a view of another workspace');
+    expect(JSON.stringify(box.body)).toContain('a page only links a view of another space');
   });
 
-  test('a move to another workspace rewrites the links that named it, and lists what cannot follow', async () => {
+  test('a move to another space rewrites the links that named it, and lists what cannot follow', async () => {
     const s = await setup();
     expect((await s.create(s.team, { yaml: PAGE('guide'), pages: { 'pages/guide.md': 'See [the seam](view:map>seam).' } })).status).toBe(201);
     expect((await s.create(s.team, { yaml: PAGE('story'), pages: { 'pages/story.md': '![The seam](view:map>seam)' } })).status).toBe(201);

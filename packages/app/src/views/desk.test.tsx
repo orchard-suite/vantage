@@ -486,7 +486,7 @@ describe('Updates', () => {
 describe('snooze (VAN-3141)', () => {
   const question: StageView = { ask: 'Can you answer this?', form: 'question', row: row('item:SW-1'), card: { id: 'q1', header: 'Question', text: 'Should the cache live a week?', choices: [], multi: false, api: '/api/v1/items/SW-1/answer' }, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this.' }, closed: [] };
 
-  test("the stage offers the item's workspace's choices and a picked day, and sends the one taken as a hold", async () => {
+  test("the stage offers the item's space's choices and a picked day, and sends the one taken as a hold", async () => {
     const { sent } = wire({ status: 'done' });
     const draw = () =>
       drawIn(

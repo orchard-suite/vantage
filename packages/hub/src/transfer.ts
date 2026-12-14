@@ -48,7 +48,7 @@ export async function exportWorkspace(ctx: AppContext, workspaceId: string, opts
   const log = ctx.log.child({ task: 'export', workspaceId });
   log.info('export.start', { document: opts.documentSlug ?? null });
   // A whole export carries every thing's id and every comment, to move the workspace to another hub: its reader must see all of it.
-  if (!opts.documentSlug && opts.reader && (await hiddenIn(ctx.db, opts.reader, workspaceId)) !== NOTHING_HIDDEN) throw forbidden('part of this workspace is restricted from you, and a whole export carries all of it (VAN-2012); export its documents one at a time');
+  if (!opts.documentSlug && opts.reader && (await hiddenIn(ctx.db, opts.reader, workspaceId)) !== NOTHING_HIDDEN) throw forbidden('part of this space is restricted from you, and a whole export carries all of it (VAN-2012); export its documents one at a time');
   // An export is a way out like any other: what is restricted away from its reader stays out (VAN-2012).
   const docs = opts.documentSlug ? [opts.reader ? await shownDocument(ctx.db, opts.reader, workspaceId, opts.documentSlug) : await documentBySlug(ctx.db, workspaceId, opts.documentSlug)].filter((d) => d !== undefined) : await listDocuments(ctx.db, workspaceId, opts.reader);
   const files: Record<string, Uint8Array> = {};

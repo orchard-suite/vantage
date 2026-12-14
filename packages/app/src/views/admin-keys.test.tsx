@@ -27,7 +27,7 @@ describe('the Keys and secrets room', () => {
         forever: 1,
         rows: [
           { id: 't1', name: 'deploy script', what: 'Acts as its maker', maker: 'bob@example.com', reach: 'All its maker may do', tone: 'warn' },
-          { id: 't2', name: 'release key', what: 'Signs in Release helper', maker: 'ada@example.com', reach: 'Every workspace, viewer', ends: '2027-01-09', seen: '2026-12-09T15:00:00Z', tone: '' },
+          { id: 't2', name: 'release key', what: 'Signs in Release helper', maker: 'ada@example.com', reach: 'Every space, viewer', ends: '2027-01-09', seen: '2026-12-09T15:00:00Z', tone: '' },
         ],
       },
     });

@@ -107,7 +107,7 @@ function budgetLine(v: LoadView, kind: BudgetKind, name: string, warn: number | 
   return {
     name,
     label: name === EVERY ? 'Every one' : name,
-    used: `${kind === 'items' ? 'items in the workspace' : 'this hour'}: ${used === null ? 'not counted yet' : count(used)}`,
+    used: `${kind === 'items' ? 'items in the space' : 'this hour'}: ${used === null ? 'not counted yet' : count(used)}`,
     ...(state !== 'ok' ? { state: state === 'limit' ? 'at its limit' : state === 'warn' ? 'past its warning' : 'near its warning' } : {}),
     warn,
     limit,
@@ -157,9 +157,9 @@ export function adminLoadModel(v: LoadView, signals: readonly LoadSignal[], zone
       count: BUDGET_KINDS.reduce((s, k) => s + Object.keys(v.budgets[k]).length, 0),
       kinds: BUDGET_KINDS.map((kind) => ({
         kind,
-        title: kind === 'calls' ? 'Calls each hour, by caller' : kind === 'changes' ? 'Item changes each hour, by source' : 'Items, by workspace',
+        title: kind === 'calls' ? 'Calls each hour, by caller' : kind === 'changes' ? 'Item changes each hour, by source' : 'Items, by space',
         what: BUDGET_ADVICE[kind].what,
-        placeholder: kind === 'items' ? 'A workspace, or * for every one' : 'A caller or source, or * for every one',
+        placeholder: kind === 'items' ? 'A space, or * for every one' : 'A caller or source, or * for every one',
         names: names(v, kind),
         rows: Object.entries(v.budgets[kind]).map(([name, b]) => budgetLine(v, kind, name, b.warn ?? null, b.limit ?? null)),
       })),

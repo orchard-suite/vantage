@@ -49,8 +49,8 @@ async function world(policy: string[] = ['file', 'split', 'link', 'dates', 'stat
   return { t, p, delegation: s.number, fires, runtime };
 }
 
-describe('a routine that stamps a plan', () => {
-  test('on its schedule it stamps a copy dated from its anchor rule, as its agent, which names the routine; no agent runs', async () => {
+describe('a delegation job that stamps a plan', () => {
+  test('on its schedule it stamps a copy dated from its anchor rule, as its agent, which names the delegation job; no agent runs', async () => {
     const { t, p, delegation, fires, runtime } = await world();
     const r = await makeRoutine(t.ctx, p, { delegation, name: 'Monthly close', on: 'schedule', cron: '0 6 1 * *', stamp: 'ADA-1', days: 2 });
     expect(r.stamp).toEqual({ item: 'ADA-1', anchor: 'start', days: 2 });

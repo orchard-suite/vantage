@@ -59,7 +59,7 @@ async function entryOf(t: T, headers: Record<string, string>, path: string, view
 
 const PAGE = '# Guide\n\nThe [[map>catalog]] answers what runs. See [the seam](view:map>seam/catalog).\n\n![The seam](view:map>seam)\n';
 
-describe('references across a workspace (VAN-3040)', () => {
+describe('references across a space (VAN-3040)', () => {
   test('a page names a box, links a view, and embeds a picture of another document', async () => {
     const { t, me, slug, create, worker } = await setup();
     expect((await create({ yaml: GUIDE, pages: { 'pages/guide.md': PAGE } })).status).toBe(201);
@@ -109,7 +109,7 @@ describe('references across a workspace (VAN-3040)', () => {
     expect(page.status).toBe(201);
   });
 
-  test('a save refuses a reference to what another document does not hold, or to a document the workspace does not hold', async () => {
+  test('a save refuses a reference to what another document does not hold, or to a document the space does not hold', async () => {
     const { create } = await setup();
     const gone = await create({ yaml: GUIDE, pages: { 'pages/guide.md': 'The [[map>nope]] and [x](view:map>missing).' } });
     expect(gone.status).toBe(422);
@@ -161,7 +161,7 @@ describe('references across a workspace (VAN-3040)', () => {
     expect(String(bad.body['error'])).toContain('box map>nope');
   });
 
-  test('a document of another workspace is out of reach', async () => {
+  test('a document of another space is out of reach', async () => {
     const { t, me, create } = await setup();
     const other = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Elsewhere' }) });
     const slug = String(other.body['slug']);

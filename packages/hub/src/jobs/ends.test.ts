@@ -54,7 +54,7 @@ describe("a job's run and email", () => {
     expect((await asRun(() => notifyPerson(t.ctx, mention))).row).toBeNull();
   });
 
-  test("a workspace's own notice a job's run causes is stored and never sent", async () => {
+  test("a space's own notice a job's run causes is stored and never sent", async () => {
     const { t, ada, wsId, install, fire, mailed } = await withJob();
     await fire('run-1', new Date());
     const n = { orgId: ada.principal.orgId, workspaceId: wsId, kind: 'publication-failed' as const, title: 'Publication failed', body: 'The target refused it.' };
@@ -96,9 +96,9 @@ describe("a job's run that ends", () => {
 });
 
 describe('the Notifications settings', () => {
-  test('show the job kind on the Desk group, starting in the inbox, with its opt in', async () => {
+  test('show the job kind in the Inbox group, starting in the inbox, with its opt in', async () => {
     const { t, bob } = await seeded();
-    const news = notifyModel(await channels(t.ctx, bob.principal.userId), null).groups.find((g) => g.title === 'On your Desk')!;
+    const news = notifyModel(await channels(t.ctx, bob.principal.userId), null).groups.find((g) => g.title === 'In your Inbox')!;
     const job = news.kinds.find((k) => k.kind === 'job')!;
     expect(job).toMatchObject({ picked: 'inbox', yours: false });
     expect(job.note).toContain('opt in');

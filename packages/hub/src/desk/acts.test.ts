@@ -35,7 +35,7 @@ async function world() {
 }
 
 describe('what jobs did for a person', () => {
-  test("a job's move is an act on its person's Desk; Undo puts the thing back as their own act, Dismiss keeps it, and both are counted per template", async () => {
+  test("a job's move is an act on its person's Inbox; Undo puts the thing back as their own act, Dismiss keeps it, and both are counted per template", async () => {
     const { t, ada, bob, fire, area, home, page, moveIn, job } = await world();
     await fire('run-1');
     const [one, two] = [await page('Salary notes'), await page('Review notes')];
@@ -81,7 +81,7 @@ describe('what jobs did for a person', () => {
     expect(about.title).toBe('a run of day-brief');
     expect(about.text).toContain('## What it moved or ticked for them');
     expect(about.text).toContain('The person already undid 1 of its moves.');
-    expect(about.text).toContain('Undo on the Desk');
+    expect(about.text).toContain('Undo in the Inbox');
     // Another person's Ask on it finds nothing.
     await expect(aboutOf(t.ctx, ada.principal, { run: 'run-1' })).rejects.toThrow();
   });

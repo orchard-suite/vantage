@@ -163,7 +163,7 @@ async function checkPosition(ctx: AppContext, p: Principal, position: Position |
   const tree = await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source);
   if (w && topicHomes(position.topic, w, tree).length) return;
   const grants = grantsOf(position.topic, tree);
-  throw badRequest(`position.topic ${position.topic}: workspace ${w?.slug ?? workspaceId} holds that topic at no scope, so its line cannot reach by it. ${grants.length ? `The tree hands it out here: ${grants.join('; ')}.` : 'No scope hands it out.'} Leave topic out to keep the line on its own scope, or have an admin hand the topic to this workspace under topics: in scopes (guide#topics)`);
+  throw badRequest(`position.topic ${position.topic}: space ${w?.slug ?? workspaceId} holds that topic at no scope, so its line cannot reach by it. ${grants.length ? `The tree hands it out here: ${grants.join('; ')}.` : 'No scope hands it out.'} Leave topic out to keep the line on its own scope, or have an admin hand the topic to this space under topics: in scopes (guide#topics)`);
 }
 
 /** A record's prose, whose citations find the seams it touches. */

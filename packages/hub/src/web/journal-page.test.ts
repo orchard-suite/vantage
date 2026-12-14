@@ -52,7 +52,7 @@ describe('the Journal tab', () => {
     await t.ctx.db.close();
   });
 
-  test("a team workspace shows its journal only once its owner turns it on, and offers no hand edit", async () => {
+  test("a team space shows its journal only once its owner turns it on, and offers no hand edit", async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team', slug: 'team' }) });

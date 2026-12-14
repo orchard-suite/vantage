@@ -12,8 +12,8 @@ async function seeded() {
   return { t, me, ws };
 }
 
-describe('workspace page', () => {
-  test('lists its documents under the frame, with the workspace marked in the sidebar', async () => {
+describe('space page', () => {
+  test('lists its documents under the frame, with the space marked in the sidebar', async () => {
     const { t, me, ws } = await seeded();
     const m = await pageModel(t, `/w/${ws.slug}`, me.headers, 'room');
     expect([m.place, m.node]).toEqual([{ kind: 'workspace', slug: ws.slug }, 'room']);

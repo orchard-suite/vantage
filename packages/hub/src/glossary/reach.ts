@@ -85,7 +85,7 @@ function depthOf(scope: string, tree: ReadonlyMap<string, ScopeNode>): number {
 
 function scopeWords(scope: string, tree: ReadonlyMap<string, ScopeNode>): string {
   if (scope === ESTATE) return 'the estate';
-  if (scope.startsWith('workspace:')) return `the workspace ${scope.slice('workspace:'.length)}`;
+  if (scope.startsWith('workspace:')) return `the space ${scope.slice('workspace:'.length)}`;
   const s = tree.get(scope);
   return s ? `${s.name} (${s.kind})` : scope;
 }

@@ -44,24 +44,24 @@ const json = (r: Routine): Record<string, unknown> => ({ number: r.number, name:
 
 const number = (raw: string): number => {
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1) throw badRequest('a routine is named by its number');
+  if (!Number.isInteger(n) || n < 1) throw badRequest('a delegation job is named by its number');
   return n;
 };
 
 export function routineRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/routines', summary: 'Routines on delegations the caller granted or their agents hold (every one for an admin), newest first', tag: 'routines', query: ['limit'] });
+  reg.add({ method: 'get', path: '/routines', summary: 'Delegation jobs on delegations the caller granted or their agents hold (every one for an admin), newest first', tag: 'routines', query: ['limit'] });
   app.get('/routines', async (c) => {
     const p = principal(c);
     const { rows, total } = await routinesFor(ctx.db, p.orgId, p.userId, can(p, 'people', 'read'), Number(c.req.query('limit') ?? 50));
     return c.json({ routines: rows.map(json), total });
   });
 
-  reg.add({ method: 'post', path: '/routines', summary: "Make a routine on a standing delegation (VAN-3054): the trigger that sets its agent to work (moved, delegated, event, or schedule) and how it hands items to runs; the delegation's grantor makes it", tag: 'routines', body: { delegation: 'delegation number', name: 'name', on: 'moved|delegated|event|schedule', kind: "a kind's address (moved)", to: 'state (moved)', events: 'item event types (event)', query: 'item query (event, schedule)', cron: 'five fields (schedule)', handout: HANDOUTS.join('|'), pack: 'items a run (pack)', stamp: 'a starter to stamp when it fires, in place of an agent run (VAN-0007)', anchor: 'start|end of the copy', days: 'days after the fire the anchor falls', note: 'why' }, responses: { '201': 'made' } });
+  reg.add({ method: 'post', path: '/routines', summary: "Make a delegation job on a standing delegation (VAN-3054): the trigger that sets its agent to work (moved, delegated, event, or schedule) and how it hands items to runs; the delegation's grantor makes it", tag: 'routines', body: { delegation: 'delegation number', name: 'name', on: 'moved|delegated|event|schedule', kind: "a kind's address (moved)", to: 'state (moved)', events: 'item event types (event)', query: 'item query (event, schedule)', cron: 'five fields (schedule)', handout: HANDOUTS.join('|'), pack: 'items a run (pack)', stamp: 'a starter to stamp when it fires, in place of an agent run (VAN-0007)', anchor: 'start|end of the copy', days: 'days after the fire the anchor falls', note: 'why' }, responses: { '201': 'made' } });
   app.post('/routines', async (c) => c.json(json(await makeRoutine(ctx, principal(c), await body(c, MakeBody))), 201));
 
-  reg.add({ method: 'get', path: '/routines/:routine', summary: 'One routine, with its text and the runs it fired, newest first', tag: 'routines' });
+  reg.add({ method: 'get', path: '/routines/:routine', summary: 'One delegation job, with its text and the runs it fired, newest first', tag: 'routines' });
   app.get('/routines/:routine', async (c) => {
     const p = principal(c);
     const n = number(c.req.param('routine'));
@@ -69,13 +69,13 @@ export function routineRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ ...json(r.routine), delegation: (await readableRoutine(ctx, p, n)).standing.number, text: r.text, runs: await routineRuns(ctx, p, n) });
   });
 
-  reg.add({ method: 'patch', path: '/routines/:routine', summary: 'Change a routine\'s terms ({change}), or pause, resume, or end it', tag: 'routines', body: { change: 'terms', pause: 'true', resume: 'true', end: 'true' } });
+  reg.add({ method: 'patch', path: '/routines/:routine', summary: 'Change a delegation job\'s terms ({change}), or pause, resume, or end it', tag: 'routines', body: { change: 'terms', pause: 'true', resume: 'true', end: 'true' } });
   app.patch('/routines/:routine', async (c) => {
     const r = await actOnRoutine(ctx, principal(c), number(c.req.param('routine')), await body(c, ActBody));
     return c.json({ ...json(r.routine), changed: r.changed });
   });
 
-  reg.add({ method: 'get', path: '/budgets', summary: 'The budgets on agents and routines the caller may read, as text, with what each used in its window', tag: 'routines' });
+  reg.add({ method: 'get', path: '/budgets', summary: 'The budgets on agents and delegation jobs the caller may read, as text, with what each used in its window', tag: 'routines' });
   app.get('/budgets', async (c) => c.json({ text: await readBudgets(ctx, principal(c)) }));
 
   reg.add({ method: 'put', path: '/budgets', summary: 'Set the budgets a text names, and lift each one the caller may set that it leaves out', tag: 'routines', body: { text: 'the budgets text' } });

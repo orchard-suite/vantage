@@ -65,10 +65,10 @@ function lanes(text: string): Record<string, string> {
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 describe('runs at every zoom', () => {
-  test('runs/~ lists the runs in every workspace the reader may open, holding only items they may open', async () => {
+  test('runs/~ lists the runs in every space the reader may open, holding only items they may open', async () => {
     const { t, ada } = await estate();
     const text = await runsThing(t.ctx, ada.principal, '~', undefined);
-    expect(text.split('\n')[0]).toContain('in your workspaces');
+    expect(text.split('\n')[0]).toContain('in your spaces');
     expect(lanes(text)).toEqual({ 'run-bob22222': 'SX-2', 'run-ada11111': 'ADA-1, SX-1' });
     expect(text).not.toContain('BW-');
     expect(text).not.toContain('run-solo3333');
@@ -85,7 +85,7 @@ describe('runs at every zoom', () => {
     expect(lanes(await runsThing(t.ctx, cy.principal, 'estate', 'mine'))).toEqual({});
   });
 
-  test('a member never sees a run from a workspace they cannot open, nor the estate', async () => {
+  test('a member never sees a run from a space they cannot open, nor the estate', async () => {
     const { t, ada, theirs } = await estate();
     expect((await refusal(runsThing(t.ctx, ada.principal, 'estate', undefined))).status).toBe(403);
     expect((await refusal(runsThing(t.ctx, ada.principal, theirs, undefined))).status).toBe(404);
@@ -94,7 +94,7 @@ describe('runs at every zoom', () => {
     expect(api.status).toBe(403);
   });
 
-  test('runs/estate answers Platform admins and org readers, over every workspace', async () => {
+  test('runs/estate answers Platform admins and org readers, over every space', async () => {
     const { t, root, cy } = await estate();
     for (const who of [root.principal, cy.principal]) {
       const text = await runsThing(t.ctx, who, 'estate', undefined);

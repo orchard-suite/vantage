@@ -33,7 +33,7 @@ describe('what an item waits on its asker to do', () => {
     expect(waitsOn(def, asked, ada, new Map())).toEqual(['approve', 'decline']);
   });
 
-  test('where the workspace turns self approval off, it waits on them only to decline it', () => {
+  test('where the space turns self approval off, it waits on them only to decline it', () => {
     expect(waitsOn(def, { ...asked, askerAgent: null }, ada, new Map(), true)).toEqual(['decline']);
   });
 

@@ -101,7 +101,7 @@ export function ScopeFrontView({ view: f }: { readonly view: ViewOf<'scope-front
         <aside className="sd-side" aria-label={`About ${f.title}`}>
           <Names title="People" items={f.people} none="Nobody signs in through its groups yet." people />
           <Names title="Programs" items={f.programs} none="No program." />
-          <Names title="Workspaces" items={f.workspaces} none="No workspace." />
+          <Names title="Spaces" items={f.workspaces} none="No space." />
         </aside>
       </div>
     </div>

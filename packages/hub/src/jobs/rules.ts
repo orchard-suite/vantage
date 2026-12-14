@@ -77,11 +77,11 @@ async function applyTo(ctx: AppContext, p: Principal, rule: Rule, template: JobT
 
 /** Makes a rule and installs its template into every live workspace of its kind (admin). */
 export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput): Promise<{ rule: Rule; applied: Applied[] }> {
-  if (!can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room installs a job into every workspace of a kind (VAN-3112)');
+  if (!can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room installs a job into every space of a kind (VAN-3112)');
   if (!isFit(input.fit)) throw badRequest('fit is personal, team, program, program:<key>, scope:<key>, or workspace:<slug>');
   const fit = input.fit.toLowerCase() as Fit;
   const template = await templateOf(ctx, p, input.template);
-  if (template.mode === 'live') throw badRequest(`${template.name} is a live template: it is installed into one workspace, on request, or switched on for the whole organization (ORC-0067)`);
+  if (template.mode === 'live') throw badRequest(`${template.name} is a live template: it is installed into one space, on request, or switched on for the whole organization (ORC-0067)`);
   if (template.fits.length && !template.fits.includes(fit)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}, not ${fit}`);
   // A trigger the template cannot take is refused here, once, and never skipped workspace by workspace.
   triggerOf(input.trigger, template);
@@ -90,7 +90,7 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   try {
     await ctx.db.query('insert into job_rules (id, org_id, template, fit, settings, made_by) values ($1, $2, $3, $4, $5, $6)', [id, p.orgId, template.name, fit, JSON.stringify(settings), p.userId]);
   } catch (err) {
-    if ((err as { code?: string }).code === '23505') throw conflict(`${template.name} is already installed into every ${fit} workspace`);
+    if ((err as { code?: string }).code === '23505') throw conflict(`${template.name} is already installed into every ${fit} space`);
     throw err;
   }
   const rule = (await liveRules(ctx.db, p.orgId)).find((r) => r.id === id)!;
@@ -104,7 +104,7 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
 
 /** Takes a rule away (admin), and with it the installs it made. */
 export async function removeRule(ctx: AppContext, p: Principal, id: string): Promise<{ removed: number }> {
-  if (!can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room removes a job from every workspace of a kind');
+  if (!can(p, 'jobs', 'act')) throw forbidden('only whoever acts in the Jobs room removes a job from every space of a kind');
   const r = await ctx.db.query<{ id: string }>('update job_rules set removed_at = now(), removed_by = $3 where org_id = $1 and id = $2 and removed_at is null returning id', [p.orgId, id, p.userId]);
   if (!r.length) throw notFound(`rule ${id}`);
   const made = await ctx.db.query<{ id: string }>('select id from job_installs where org_id = $1 and rule = $2 and removed_at is null', [p.orgId, id]);

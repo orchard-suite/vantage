@@ -73,7 +73,7 @@ export function AdminData({ view: m }: { readonly view: ViewOf<'admin-data'> }) 
           ))}
         </dl>
       </AdmSec>
-      <AdmSec title="Archived and deleted workspaces" count={m.spaces.rows.length} note={m.spaces.rows.length ? `Largest first, ${m.spaces.total} in all. Restore brings one back as it was; Delete starts its purge date.` : undefined}>
+      <AdmSec title="Archived and deleted spaces" count={m.spaces.rows.length} note={m.spaces.rows.length ? `Largest first, ${m.spaces.total} in all. Restore brings one back as it was; Delete starts its purge date.` : undefined}>
         {m.spaces.rows.length ? (
           <ul className="lc-spaces">
             {m.spaces.rows.map((r) => (
@@ -81,7 +81,7 @@ export function AdminData({ view: m }: { readonly view: ViewOf<'admin-data'> }) 
             ))}
           </ul>
         ) : (
-          <p className="none-line">No workspace is archived or deleted.</p>
+          <p className="none-line">No space is archived or deleted.</p>
         )}
       </AdmSec>
       <AdmSec title="Free space now" note="Both go each night on their own. Each says what it would free before you press it.">

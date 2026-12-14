@@ -26,7 +26,7 @@ async function starred(t: TestApp, headers: H): Promise<Favorite[]> {
   return favoriteList(f.user.favorites!, new Set(f.workspaces.map((w) => w.slug)));
 }
 
-describe('favorite workspaces', () => {
+describe('favorite spaces', () => {
   test('a person keeps their own in order; the sidebar shows them first and leaves them in Spaces', async () => {
     const { t, pat } = await seeded();
     const saved = await put(t, '/api/v1/me/favorites', pat, { mine: ['web', 'shop'] });
@@ -77,7 +77,7 @@ describe('favorite workspaces', () => {
     const hub = (await pageModel(t, '/admin/settings', admin, 'admin-hub')).view;
     expect(hub.favorites.pinned).toEqual([{ workspace: 'shop', at: 1 }]);
     expect(hub.targets.map((w) => w.slug)).toContain('shop');
-    expect(hub.rules.map(([k]) => k)).toContain('Team workspaces');
+    expect(hub.rules.map(([k]) => k)).toContain('Team spaces');
     await t.ctx.db.close();
   });
 

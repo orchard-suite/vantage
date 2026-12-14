@@ -41,11 +41,11 @@ function rowText(r: Row): string {
   return `- ${r.name}${r.machine ? ` on ${r.machine}` : ''}: ${plural(r.runs, 'run')}, ${r.shipped} shipped${r.ship50 !== null ? ` (median ${took(r.ship50)})` : ''}, ${r.cameBack} came back, ${r.asks + r.approvals ? `${plural(r.asks + r.approvals, 'wait')} (${took(r.waited)} in all)` : 'no waits'}${r.commits ? `, ${plural(r.commits, 'commit')}` : ''}`;
 }
 
-const TITLES: Readonly<Record<Breakdown, string>> = { agents: 'By agent', people: 'By person', scopes: 'By scope', workspaces: 'By workspace' };
+const TITLES: Readonly<Record<Breakdown, string>> = { agents: 'By agent', people: 'By person', scopes: 'By scope', workspaces: 'By space' };
 
 /** What a reader who sees not everyone's numbers by person is told, under each table by person (VAN-3094). */
 export const reachNote = (a: Pick<AnalyticsAnswer, 'reach' | 'zoom'>): string | undefined =>
-  a.reach.everyone ? undefined : `Numbers by person here are yours, your reports', and everyone's in ${a.reach.workspaces.length} of ${a.zoom.workspaces.length} workspaces where you hold an analytics grant; the workspace's owner or a scope's steward gives one (guide#analytics).`;
+  a.reach.everyone ? undefined : `Numbers by person here are yours, your reports', and everyone's in ${a.reach.workspaces.length} of ${a.zoom.workspaces.length} spaces where you hold an analytics grant; the space's owner or a scope's steward gives one (guide#analytics).`;
 
 function breakdownText(a: AnalyticsAnswer, b: Breakdown, address: string): string[] {
   const rows = a[b];
@@ -70,7 +70,7 @@ export function analyticsText(a: AnalyticsAnswer): string {
   const address = `analytics/${a.zoom.id}`;
   const whose = a.lens.mine ? 'your own runs and agents' : 'everyone';
   const head = [
-    `${address}#${lensPart(a.lens)}: ${a.zoom.name}, ${whose}, the week from ${dayText(a.lens.week)} to ${dayText(addDays(a.lens.week, 6))}; counted over ${plural(a.zoom.workspaces.length, 'workspace')} you may open`,
+    `${address}#${lensPart(a.lens)}: ${a.zoom.name}, ${whose}, the week from ${dayText(a.lens.week)} to ${dayText(addDays(a.lens.week, 6))}; counted over ${plural(a.zoom.workspaces.length, 'space')} you may open`,
     `earlier: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, -7), part: null })}; later: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, 7), part: null })}; ${a.lens.mine ? 'everyone' : 'yours'}: vantage_read ${address}#${lensPart(a.lens, { mine: !a.lens.mine, part: null })}`,
   ];
   if (a.lens.part === 'load') return [...head, '', ...loadSection(a, address)].join('\n');
@@ -100,6 +100,6 @@ export function analyticsText(a: AnalyticsAnswer): string {
 
 /** `analytics/<zoom>` with its part. */
 export async function analyticsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
-  if (!id) throw badRequest('analytics/<scope> reads a week of counted facts; name a scope id, a workspace slug, ~ for your workspaces, or estate (Platform admins and org readers)');
+  if (!id) throw badRequest('analytics/<scope> reads a week of counted facts; name a scope id, a space slug, ~ for your spaces, or estate (Platform admins and org readers)');
   return analyticsText(await analyticsOf(ctx, p, await zoomOf(ctx, p, id), lensOf(part)));
 }

@@ -57,7 +57,7 @@ const NAMED_MAX = 5;
  */
 async function builtOn(tx: Db, input: Registering, name: string, base: string): Promise<KindRow | undefined> {
   if (isShipped(base)) return undefined;
-  const unknown = badRequest(`kind ${name} builds on ${base}, which is no kind you can read; name a shipped kind (${BASE_KINDS.join(', ')}) or a kind in a workspace you can open, by its address (space/kind)`);
+  const unknown = badRequest(`kind ${name} builds on ${base}, which is no kind you can read; name a shipped kind (${BASE_KINDS.join(', ')}) or a kind in a space you can open, by its address (space/kind)`);
   const row = await kindNamed(tx, input.orgId, base);
   if (!row) throw unknown;
   if (row.workspace_id !== input.workspaceId && !(input.writer && (await workspaceRole(tx, input.writer, row.workspace_id)))) throw unknown;

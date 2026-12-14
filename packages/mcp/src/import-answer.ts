@@ -134,7 +134,7 @@ type Counted = Readonly<Record<string, Readonly<Record<string, number>>>>;
  */
 export function starterMapping(names: FieldNames, kind: string, u: Counted, states: Readonly<Record<string, readonly string[]>>, connector: string | undefined, resolved: Counted = {}): string {
   const q = (v: string): string => JSON.stringify(v);
-  const lines = ['# What each field of the tickets becomes in the hub. Fill in every "" and check every ~, then dry-run again.', `connector: ${connector ?? '~  # the connector ticket links back name: save one in the kind\'s workspace first'}`];
+  const lines = ['# What each field of the tickets becomes in the hub. Fill in every "" and check every ~, then dry-run again.', `connector: ${connector ?? '~  # the connector ticket links back name: save one in the kind\'s space first'}`];
   if (names.type) {
     const types = Object.keys(u[`${names.type} (went to ${kind})`] ?? {});
     lines.push(`type: ${q(names.type)}`, types.length ? `kinds:  # each value to a kind, by its address; one left out goes to ${kind}` : 'kinds: {}', ...types.map((t) => `  ${q(t)}: ${kind}`));

@@ -3,7 +3,7 @@ import type { Detector } from '../detector.ts';
 
 export const noOutcome: Detector = {
   id: 'no-outcome',
-  about: 'an item serves no outcome',
+  about: 'an item serves no initiative',
   endsWhenGone: 'reason',
   detect: (f) =>
     f.health.roadmaps
@@ -14,8 +14,8 @@ export const noOutcome: Detector = {
           .map((x) => ({
             subject: x.key,
             scope: r.scope,
-            title: `${x.key} serves no outcome`,
-            lead: `Other ${r.name} items sit under an outcome; this one sits under none. Put it under the outcome it serves.`,
+            title: `${x.key} serves no initiative`,
+            lead: `Other ${r.name} items sit under an initiative; this one sits under none. Put it under the initiative it serves.`,
             severity: 'low' as const,
             evidence: [{ line: `${x.key} ${x.title} has no parent and no parts`, address: x.key }],
             facts: { kind: r.kind },

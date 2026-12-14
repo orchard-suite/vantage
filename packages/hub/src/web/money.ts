@@ -114,12 +114,12 @@ function loadGroup(load: readonly LoadBudgetUse[]): MeterGroup {
     const used = b.used ?? 0;
     return { name: `${word(b.kind)}: ${b.label}`, used: b.used === null ? 'Not counted yet' : `${used.toLocaleString('en-US')} of ${of.toLocaleString('en-US')} ${unit(b.kind)}${b.limit === null ? ', a warning only' : ''}`, pct: meter(used, of).pct, tone: b.limit !== null && used >= b.limit ? 'bad' : b.warn !== null && used >= b.warn ? 'warn' : 'ok' };
   });
-  return { id: 'load', title: 'Load budgets', about: 'What a caller, a source, or a workspace may use of the hub before it warns or refuses.', set: { label: 'Set in Health', href: '/admin/health#budgets' }, meters, none: 'No load budget is set.' };
+  return { id: 'load', title: 'Load budgets', about: 'What a caller, a source, or a space may use of the hub before it warns or refuses.', set: { label: 'Set in Health', href: '/admin/health#budgets' }, meters, none: 'No load budget is set.' };
 }
 
 function outcomeGroup(f: MoneyFacts): MeterGroup {
   const meters = f.outcomes.map((o): Meter => ({ name: o.key, detail: o.title, href: o.href, used: `${money({ currency: o.currency, amount: o.spent })} of ${money({ currency: o.currency, amount: o.amount })}`, ...meter(o.spent, o.amount) }));
-  return { id: 'outcomes', title: 'Outcome budgets', about: "Each outcome against what its hours and runs spent so far. Each is set on its outcome's page.", meters, none: 'No outcome has a budget.' };
+  return { id: 'outcomes', title: 'Initiative budgets', about: "Each initiative against what its hours and runs spent so far. Each is set on its initiative's page.", meters, none: 'No initiative has a budget.' };
 }
 
 export function moneyModel(f: MoneyFacts, spend: SpendView, load: readonly LoadBudgetUse[], zone: string): MoneyModel {

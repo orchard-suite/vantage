@@ -60,7 +60,7 @@ describe("Sprout's personas", () => {
     expect(await admin.call('vantage_read', { addresses: ['instructions/persona/engineer'] })).toContain('teams:\n  - lab');
     const audits = await t.ctx.db.query<{ what: string }>("select what from audit where target = 'persona:engineer' order by at");
     expect(audits.map((a) => a.what)).toEqual(['sprout.persona.set', 'sprout.instructions.save', 'sprout.instructions.save', 'sprout.instructions.save', 'sprout.persona.set']);
-    expect((await admin.attempt('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\nteams: [nowhere]\n---\nx' }] })).text).toContain('nowhere is not a team workspace');
+    expect((await admin.attempt('vantage_write', { writes: [{ address: 'instructions/persona/engineer', text: '---\nteams: [nowhere]\n---\nx' }] })).text).toContain('nowhere is not a team space');
   });
 
   test('a new estate text is live at once beside the personas that are on', async () => {

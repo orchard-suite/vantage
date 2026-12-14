@@ -68,14 +68,14 @@ async function leadsScope(ctx: Pick<AppContext, 'db'>, p: Principal, tree: reado
 
 /** A home binding is an admin's, on a scope of a kind that gets a home, to a workspace that scope owns (VAN-3093). */
 async function checkHome(ctx: AppContext, p: Principal, chart: readonly Scope[], scope: string, slug: string | null): Promise<void> {
-  if (!can(p, 'organization', 'act')) throw forbidden('only whoever acts in the Organization room binds a home workspace');
+  if (!can(p, 'organization', 'act')) throw forbidden('only whoever acts in the Organization room binds a home space');
   if (slug === null) return;
   const s = chart.find((x) => x.id === scope)!;
   const kinds = (await scopeSetting(ctx.db, p.orgId)).homes ?? [];
   if (!kinds.includes(s.kind)) throw badRequest(`scope ${scope} is ${s.kind === '' ? 'of no kind' : `a ${s.kind}`}, and the tree gives a home to ${kinds.join(', ') || 'no kind'} (homes: in scopes)`);
   const ws = await ctx.db.query<{ scope: string | null }>("select scope from workspaces where org_id = $1 and slug = $2 and kind = 'team'", [p.orgId, slug]);
-  if (!ws[0]) throw badRequest(`no team workspace ${slug} to be the home of ${scope}`);
-  if (ws[0].scope !== scope) throw badRequest(`workspace ${slug} belongs to ${ws[0].scope ?? 'the whole estate'}; a home is a workspace its scope owns, so name it under workspaces: as ${slug}: ${scope} first`);
+  if (!ws[0]) throw badRequest(`no team space ${slug} to be the home of ${scope}`);
+  if (ws[0].scope !== scope) throw badRequest(`space ${slug} belongs to ${ws[0].scope ?? 'the whole estate'}; a home is a space its scope owns, so name it under \`workspaces:\` as \`${slug}: ${scope}\` first`);
 }
 
 /** The changes from one tree's governance to another's, for the scopes both hold. */
@@ -133,7 +133,7 @@ export async function changeGovernance(ctx: AppContext, p: Principal, changes: r
   const byId = new Map(tree.map((s) => [s.id, s]));
   for (const s of tree) checkGovernance(s, byId);
   for (const c of todo) if (c.what === 'home') await checkHome(ctx, p, chart, c.scope, c.workspace);
-  for (const c of todo) if (c.what === 'topic' && c.grant?.workspace !== undefined && !(await workspaceBySlug(ctx.db, p.orgId, c.grant.workspace))) throw badRequest(`scope ${c.scope} hands topic ${c.topic} to workspace ${c.grant.workspace}, which is not there`);
+  for (const c of todo) if (c.what === 'topic' && c.grant?.workspace !== undefined && !(await workspaceBySlug(ctx.db, p.orgId, c.grant.workspace))) throw badRequest(`scope ${c.scope} hands topic ${c.topic} to space ${c.grant.workspace}, which is not there`);
   const who = await personOf(ctx.db, p);
   const said = todo.map(changeText);
   try {

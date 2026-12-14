@@ -183,7 +183,7 @@ async function library(ctx: AppContext, p: Principal): Promise<string> {
     [p.orgId, p.userId],
   );
   const shown = rows.filter((b) => reads.has(b.id) || listedInLibrary(b) || stewards(b, p));
-  if (!shown.length) return 'no bundles yet; save one to share chosen knowledge outside its workspaces';
+  if (!shown.length) return 'no bundles yet; save one to share chosen knowledge outside its spaces';
   return shown
     .map((b) => {
       const state = stewards(b, p) ? 'you steward it' : reads.has(b.id) ? (b.mine.includes('joined') ? 'joined' : 'you may read it') : b.mine.includes('asked') ? 'asked' : 'ask its stewards';

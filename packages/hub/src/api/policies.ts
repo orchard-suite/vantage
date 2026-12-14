@@ -121,7 +121,7 @@ export function policyRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.json(await changePolicies(ctx, p, { ...doc, deputies: (doc.deputies ?? []).filter((d) => !(d.for === me && d.deputy === gone)) }, p.surface));
   });
 
-  reg.add({ method: 'get', path: '/governance', summary: 'Every layer and its policy, who rules each workspace, proposals waiting, policy changes, and findings (VAN-2017); admins only', tag: 'admin' });
+  reg.add({ method: 'get', path: '/governance', summary: 'Every layer and its policy, who rules each space, proposals waiting, policy changes, and findings (VAN-2017); admins only', tag: 'admin' });
   app.get('/governance', async (c) => {
     const p = requireRoom(principal(c), 'organization', 'read');
     return c.json(await governance(ctx.dbRead, p.orgId));

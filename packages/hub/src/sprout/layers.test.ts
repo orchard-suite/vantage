@@ -63,7 +63,7 @@ describe("Sprout's instruction layers", () => {
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'instructions', text: '---\nrestore: 99\n---\n' }] })).text).toContain('instructions has no version 99');
   });
 
-  test("a workspace's owner changes its layer, live as it is saved; another author does not", async () => {
+  test("a space's owner changes its layer, live as it is saved; another author does not", async () => {
     await bob.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'members', slug: 'shop', members: [{ who: 'eve@example.com', role: 'author' }] } });
     expect((await eve.attempt('vantage_write', { writes: [{ address: 'instructions/shop', text: 'Call orders tickets.' }] })).text).toContain("only shop's owner or an admin changes its instructions");
     expect(await bob.call('vantage_write', { writes: [{ address: 'instructions/shop', text: 'Call orders tickets.' }] })).toContain('saved instructions/shop as version 1');
@@ -81,8 +81,8 @@ describe("Sprout's instruction layers", () => {
     const at = (s: string): number => mine.indexOf(s);
     expect(at("## Kernel: Vantage's own, in its code")).toBeGreaterThan(-1);
     expect(at('## Estate: set by its admins, at instructions\n\nAnswer in plain words, short.')).toBeGreaterThan(at('## Kernel'));
-    expect(at('## Workspace shop: set by its owners, at instructions/shop\n\nCall orders jobs.')).toBeGreaterThan(at('## Estate'));
-    expect(at('## You: your own, the sprout.instructions preference on your settings page\n\nCall me Eve.')).toBeGreaterThan(at('## Workspace shop'));
+    expect(at('## Space shop: set by its owners, at instructions/shop\n\nCall orders jobs.')).toBeGreaterThan(at('## Estate'));
+    expect(at('## You: your own, the sprout.instructions preference on your settings page\n\nCall me Eve.')).toBeGreaterThan(at('## Space shop'));
     expect((await eve.attempt('vantage_write', { writes: [{ address: 'instructions/@me', text: 'x' }] })).text).toContain('instructions/@me is read only');
   });
 });

@@ -13,8 +13,8 @@ async function personWithDiagram(t: TestApp, subject: string) {
   return { me, ws, doc: doc[0]! };
 }
 
-describe('an admin library holds only their own and shared workspaces', () => {
-  test('lists, search, and the sidebar leave out workspaces nobody shared; the console and a direct open still reach them', async () => {
+describe('an admin library holds only their own and shared spaces', () => {
+  test('lists, search, and the sidebar leave out spaces nobody shared; the console and a direct open still reach them', async () => {
     const t = await testApp();
     const admin = await t.bearer('admin', { admin: true });
     const pat = await personWithDiagram(t, 'pat');
@@ -55,7 +55,7 @@ describe('an admin library holds only their own and shared workspaces', () => {
   });
 });
 
-describe('moving a diagram between workspaces', () => {
+describe('moving a diagram between spaces', () => {
   test('carries its publications and history; needs the delete rule where it is and author where it goes; a clash is 409', async () => {
     const t = await testApp();
     const admin = await t.bearer('admin', { admin: true });

@@ -70,7 +70,7 @@ describe('item notices', () => {
     expect((await told(bob))[2]!.title).toBe('ADA-1 needs you: Read through the cache');
   });
 
-  test('a waiting notice asks only what the Desk shows: never a move that takes work back, and never on a done item (VAN-6007)', async () => {
+  test('a waiting notice asks only what the Inbox shows: never a move that takes work back, and never on a done item (VAN-6007)', async () => {
     const { t, ada, bob, kinds, told, ws } = await seeded();
     const FLOW = `title: Checked work
 kind:
@@ -111,7 +111,7 @@ views:
     expect(await kinds(bob)).toEqual(['waiting']);
   });
 
-  test('a note that names a person who may read the workspace tells them', async () => {
+  test('a note that names a person who may read the space tells them', async () => {
     const { t, ada, bob, kinds, told } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the basket' }, 'p1');
     await note(t.ctx, ada.principal, 'ADA-1', 'Asking @bob@example.com and <@nobody@example.com> to look.', 'n1');

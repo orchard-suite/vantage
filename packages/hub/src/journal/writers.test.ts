@@ -26,7 +26,7 @@ describe('who writes a journal (VAN-2018)', () => {
     await expect(write({ ...ada, token: { id: 't1', kind: 'automation', scope: { workspaceId: ws.id, role: 'author' } } }, 'a token')).rejects.toThrow('an automation token never writes a journal');
     await expect(write({ ...ada, module: { clientId: 'forms' } }, 'an app')).rejects.toThrow('an app writes none');
     await expect(write({ ...ada, agent: { id: 'a1', label: 'claude on laptop-1' }, background: { kind: 'delegation', ref: '3' } }, 'a delegation')).rejects.toThrow('journal: background writers');
-    await expect(write({ ...ada, background: { kind: 'routine', ref: 'nightly' } }, 'a routine')).rejects.toThrow('background run (routine nightly)');
+    await expect(write({ ...ada, background: { kind: 'routine', ref: 'nightly' } }, 'a routine')).rejects.toThrow('background run (delegation job nightly)');
     expect((await dayText(t.ctx, ws, DAY)).text).toBe('via the assistant');
     await t.ctx.db.close();
   });
@@ -77,7 +77,7 @@ describe('who writes a journal (VAN-2018)', () => {
     expect((await dayVersions(t.ctx, ws.id, DAY))[0]!.agent).toBe('helper on a server');
     await expect(write(ada, 'a viewer', { ...ws, role: 'viewer' })).rejects.toThrow('written by its authors');
     await expect(write({ ...ada, module: { clientId: 'forms' } }, 'an app')).rejects.toThrow('an app writes none');
-    await expect(write({ ...ada, background: { kind: 'routine', ref: 'nightly' } }, 'a routine')).rejects.toThrow('background run (routine nightly)');
+    await expect(write({ ...ada, background: { kind: 'routine', ref: 'nightly' } }, 'a routine')).rejects.toThrow('background run (delegation job nightly)');
     await expect(write({ ...ada, token: { id: 't1', kind: 'automation', scope: { workspaceId: ws.id, role: 'author' } } }, 'a token')).rejects.toThrow('journal: token writers');
     await t.ctx.db.close();
   });

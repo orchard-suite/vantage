@@ -16,7 +16,7 @@ export const usd = (amount: number): string => money({ currency: 'USD', amount }
 
 /** What fires a job, in words. */
 export function triggerWords(t: JobTrigger, you = true): string {
-  if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its workspace';
+  if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its space';
   if (t.on === 'stale') return 'runs once for each change that puts approved work here out of date';
   if (t.on === 'released') return 'runs when work here ships and nobody closed it';
   if (t.on === 'showcase') return 'makes one showcase page for each finished item here that is owed one';
@@ -130,7 +130,7 @@ export function personalRow(i: MeteredInstall, person: string, reader: string, c
     id: i.id,
     template: i.template,
     ...(you ? {} : { person }),
-    lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you)}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the workspace stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`],
+    lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you)}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the space stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`],
     last: lastRunOf(last),
     pills: pillsOf(i, theirs.values),
     meter: meterOf({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, catalog, scale),

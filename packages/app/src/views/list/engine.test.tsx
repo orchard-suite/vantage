@@ -199,7 +199,7 @@ describe('Focus', () => {
     expect(texts(container, '.fc-sec > h2')).toEqual(['Waiting on you7', 'Moving now1', 'Not started0']);
     expect(container.querySelector('.fc-yours .ls-row')?.getAttribute('data-key')).toBe('SW-3');
     expect(container.querySelector('.fc-yours .ls-row')?.textContent).toContain('Which bank settles it?');
-    expect(container.querySelector('.fc-yours .fc-all')?.textContent).toBe('All 7 on your Desk');
+    expect(container.querySelector('.fc-yours .fc-all')?.textContent).toBe('All 7 in your Inbox');
     expect(container.querySelector('.fc-moving .fc-all')).toBeNull();
     expect(container.querySelector('.fc-up .fc-none')?.textContent).toBe('Nothing waits to start.');
     expect(texts(container, '.fc-shelf a')).toEqual(['325done']);

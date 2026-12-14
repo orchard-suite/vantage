@@ -36,11 +36,11 @@ export function approvalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json({ message });
   });
   const ActBody = z.object({ key: z.string().min(1).max(500), action: z.string().min(1).max(200), inputs: z.record(z.string(), z.union([z.string().max(2_000), z.boolean()])).default({}) }).strict();
-  reg.add({ method: 'post', path: '/approvals/act', summary: "Decide an approval that waits on you in another system, from the Desk (VAN-5013): run one of the row actions the catalog opens to you on its record, for you. A person in the hub's own pages only; an agent names it to its person instead", tag: 'approvals', body: { key: "the record's key in the estate's approvals inbox", action: 'the id of one of its row actions, as the Desk lists them', inputs: 'the inputs that action asks' }, auth: 'user', responses: { '200': '{ state, message, link? }: failed carries the owning system\'s reason', '403': 'not open to you, or asked by an agent', '404': 'it no longer waits on you' } });
+  reg.add({ method: 'post', path: '/approvals/act', summary: "Decide an approval that waits on you in another system, from the Inbox (VAN-5013): run one of the row actions the catalog opens to you on its record, for you. A person in the hub's own pages only; an agent names it to its person instead", tag: 'approvals', body: { key: "the record's key in the estate's approvals inbox", action: 'the id of one of its row actions, as the Inbox lists them', inputs: 'the inputs that action asks' }, auth: 'user', responses: { '200': '{ state, message, link? }: failed carries the owning system\'s reason', '403': 'not open to you, or asked by an agent', '404': 'it no longer waits on you' } });
   app.post('/approvals/act', async (c) => {
     const p = principal(c);
     // Only a person decides an approval (VAN-5013): a browser session or the front door, never a token an agent holds.
-    if (p.via !== 'session' && p.via !== 'proxy') throw new HttpError(403, 'only your person decides an approval, on the Desk');
+    if (p.via !== 'session' && p.via !== 'proxy') throw new HttpError(403, 'only your person decides an approval, in the Inbox');
     const b = await body(c, ActBody);
     const acted = await actOn(ctx, p, b.key, b.action, b.inputs);
     // What waits on them moved; the copy their pages draw is read again before the answer.

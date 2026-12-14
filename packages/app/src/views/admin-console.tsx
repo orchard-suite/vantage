@@ -23,7 +23,7 @@ function FindBox({ q }: { readonly q: string }) {
       }}
     >
       <label className="sr-only" htmlFor="adm-q">
-        Find a workspace, person, or diagram
+        Find a space, person, or diagram
       </label>
       <input className="field" id="adm-q" name="q" type="search" placeholder="Find anything" defaultValue={q} autoComplete="off" />
       <button className="btn sm">Find</button>
@@ -36,8 +36,8 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
     const f = m.find;
     return (
       <div className="adm">
-        <PageHeader tile={{ form: 'search' }} title={`Found for “${f.query}”`} sub={[<a key="b" className="link" href="/admin/workspaces">Back to every workspace</a>]} actions={<FindBox q={f.query} />} />
-        <AdmSec title="Workspaces" count={f.workspaces.length}>
+        <PageHeader tile={{ form: 'search' }} title={`Found for “${f.query}”`} sub={[<a key="b" className="link" href="/admin/workspaces">Back to every space</a>]} actions={<FindBox q={f.query} />} />
+        <AdmSec title="Spaces" count={f.workspaces.length}>
           <WsList rows={f.workspaces} />
         </AdmSec>
         <AdmSec title="People" count={f.people.length}>
@@ -77,7 +77,7 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
     <div className="adm">
       <PageHeader
         tile={{ form: 'icon', icon: 'spaces' }}
-        title="Workspaces"
+        title="Spaces"
         sub={[
           <span key="b">
             <b className="a-num">{m.total}</b> on disk
@@ -91,14 +91,14 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
       {m.purging ? (
         <p className="attn">
           <a className="pill bad" href="#s-off">
-            {m.purging} workspace{m.purging === 1 ? ' deleted, purges' : 's deleted, purge'} soon
+            {m.purging} space{m.purging === 1 ? ' deleted, purges' : 's deleted, purge'} soon
           </a>
         </p>
       ) : null}
       <section className="adm-sec" aria-label="Map of the deployment">
         {m.map.tiles.length ? (
           <>
-            <Treemap tiles={m.map.tiles} label="Workspaces sized by what they hold on disk" />
+            <Treemap tiles={m.map.tiles} label="Spaces sized by what they hold on disk" />
             <p className="map-key">
               <span>
                 <i className="tone-team" />
@@ -121,7 +121,7 @@ export function AdminWorkspaces({ view: m }: { readonly view: ViewOf<'admin-work
           </p>
         )}
       </section>
-      <AdmSec id="s-ws" title="In service" count={m.live.length} note="Biggest first. People counts everyone who can open it. Your Spaces panel holds only what you own or were shared; every workspace in service is here.">
+      <AdmSec id="s-ws" title="In service" count={m.live.length} note="Biggest first. People counts everyone who can open it. Your Spaces panel holds only what you own or were shared; every space in service is here.">
         <WsList rows={m.live} />
       </AdmSec>
       {m.off.length ? (

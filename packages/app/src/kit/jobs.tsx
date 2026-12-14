@@ -165,7 +165,7 @@ function Acts({ r }: { readonly r: Pick<JobRow, 'id' | 'toggle' | 'state' | 'per
   const run = (): void => {
     setBusy(true);
     send<{ held?: string }>('POST', `${install(r.id)}/run`, forWhom(r))
-      .then((j) => say(j.held ? `Held back: ${j.held}` : r.person ? `Started for ${r.person}. Its work shows on their Desk when it is done.` : 'Started. Its work shows on your Desk when it is done.'))
+      .then((j) => say(j.held ? `Held back: ${j.held}` : r.person ? `Started for ${r.person}. Its work shows in their Inbox when it is done.` : 'Started. Its work shows in your Inbox when it is done.'))
       .catch((e: unknown) => say(words(e, 'That did not start.')))
       .finally(() => setBusy(false));
   };

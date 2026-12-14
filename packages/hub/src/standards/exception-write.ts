@@ -138,7 +138,7 @@ async function departuresLeft(tx: Db, orgId: string, e: ExceptionRow, why: strin
 
 /** Asks for a new exception from its text. */
 export async function askException(ctx: AppContext, p: Principal, text: string, surface: Surface): Promise<{ number: number; message: string }> {
-  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('asking for an exception needs the author role in a workspace');
+  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('asking for an exception needs the author role in a space');
   const f = readExceptionText(text);
   if (!f.line) throw badRequest('line: names the record whose line the exception bends: line: PAY-3001');
   if (!f.scope) throw badRequest('covers: { scope: <scope> } names where it stands, with every scope below');
@@ -309,7 +309,7 @@ export interface ImportEntry {
  * lacks any arrives incomplete, as a steward item. One seen before is skipped.
  */
 export async function importExceptions(ctx: AppContext, p: Principal, entries: readonly ImportEntry[], dryRun: boolean): Promise<string> {
-  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('importing exceptions needs the author role in a workspace');
+  if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('importing exceptions needs the author role in a space');
   const byId = await treeOf(ctx.db, p.orgId);
   const today = dayOf();
   const out: string[] = [];

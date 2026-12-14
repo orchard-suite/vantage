@@ -39,9 +39,9 @@ export function actText(r: Pick<Routine, 'stamp' | 'handout' | 'pack'>): string 
 /** The routines the caller may read, newest first. */
 export async function routinesOutline(ctx: AppContext, p: Principal): Promise<string[]> {
   const { rows, total } = await routinesFor(ctx.db, p.orgId, p.userId, can(p, 'people', 'read'));
-  if (!total) return [`no routines on delegations you granted or your agents hold; a vantage_write to ${ROUTINES} makes one (guide#routines)`];
+  if (!total) return [`no delegation jobs on delegations you granted or your agents hold; a vantage_write to ${ROUTINES} makes one (guide#routines)`];
   const numbers = new Map((await ctx.db.query<{ id: string; number: number }>('select id, number from standing_delegations where id = any($1::text[])', [rows.map((r) => r.delegationId)])).map((d) => [d.id, d.number]));
-  return [`${total} routine${total === 1 ? '' : 's'} you may read, newest first:`, ...rows.map((r) => `${ROUTINES}/${r.number}  ${routineState(r)}  ${r.name}  ${triggerText(r)}  ${actText(r)}  on ${DELEGATIONS}/${numbers.get(r.delegationId) ?? '?'}`)];
+  return [`${total} delegation job${total === 1 ? '' : 's'} you may read, newest first:`, ...rows.map((r) => `${ROUTINES}/${r.number}  ${routineState(r)}  ${r.name}  ${triggerText(r)}  ${actText(r)}  on ${DELEGATIONS}/${numbers.get(r.delegationId) ?? '?'}`)];
 }
 
 /** One routine as text: its terms in a header, its note, its budgets, and how many runs it fired. */
@@ -103,14 +103,14 @@ export async function routineRuns(ctx: AppContext, p: Principal, n: number): Pro
 
 function header(text: string): { head: Record<string, unknown>; body: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text.replace(/^﻿/, ''));
-  if (!m) throw badRequest('a routine is a header between two --- lines (delegation, name, on, and its trigger fields), then an optional note (guide#routines)');
+  if (!m) throw badRequest('a delegation job is a header between two --- lines (delegation, name, on, and its trigger fields), then an optional note (guide#routines)');
   let raw: unknown;
   try {
     raw = parse(m[1]!) ?? {};
   } catch (err) {
-    throw badRequest(`the routine's header does not parse: ${(err as Error).message}`);
+    throw badRequest(`the delegation job's header does not parse: ${(err as Error).message}`);
   }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw badRequest("the routine's header is a map of fields");
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw badRequest("the delegation job's header is a map of fields");
   return { head: raw as Record<string, unknown>, body: m[2]!.trim() };
 }
 
@@ -160,7 +160,7 @@ const FIXED = ['routine', 'agent', 'made_by', 'made'] as const;
 export async function writeRoutine(ctx: AppContext, p: Principal, n: number | undefined, text: string): Promise<{ number: number; status: 'created' | 'saved' | 'unchanged'; message: string }> {
   const input = inputOfText(text);
   if (n === undefined) {
-    if (input.state !== undefined && input.state !== 'on') throw badRequest('a new routine starts on; pause it once it is made');
+    if (input.state !== undefined && input.state !== 'on') throw badRequest('a new delegation job starts on; pause it once it is made');
     const r = await makeRoutine(ctx, p, input);
     return { number: r.number, status: 'created', message: r.stamp ? `made ${ROUTINES}/${r.number}: it fires ${triggerText(r)} and ${actText(r)}, as its agent within ${DELEGATIONS}/${input.delegation}` : `made ${ROUTINES}/${r.number}: it fires ${triggerText(r)}, and its agent works within ${DELEGATIONS}/${input.delegation}` };
   }

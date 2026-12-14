@@ -30,7 +30,7 @@ export interface RunNow {
 async function itemFor(ctx: AppContext, p: Principal, i: Install, ref: string): Promise<string> {
   if (i.trigger.on !== 'showcase') throw badRequest(`${i.template} is not started by finished work, so a run by hand takes no item; say what you want in ask`);
   const { item } = await findItem(ctx, p, ref);
-  if (item.workspaceId !== i.workspaceId || item.class !== 'done') throw badRequest(`${item.key} is not finished work in this job's workspace; its run is for a done item there`);
+  if (item.workspaceId !== i.workspaceId || item.class !== 'done') throw badRequest(`${item.key} is not finished work in this job's space; its run is for a done item there`);
   return item.key;
 }
 
@@ -42,11 +42,11 @@ export async function runNow(ctx: AppContext, p: Principal, id: string, input: R
   if (i.mode === 'personal') {
     person = input.person ? await userByAddress(ctx, p.orgId, input.person) : p.userId;
     if (person !== p.userId && !can(p, 'jobs', 'act')) throw forbidden('only the person a personal job serves runs it for themselves, or whoever acts in the Jobs room');
-    if (!i.people.some((x) => x.user === person)) throw forbidden(`${i.template} in this workspace does not name ${input.person ?? 'you'}; a Platform admin names whom it serves`);
+    if (!i.people.some((x) => x.user === person)) throw forbidden(`${i.template} in this space does not name ${input.person ?? 'you'}; a Platform admin names whom it serves`);
   } else {
-    if (input.person) throw badRequest('a workspace job runs for the whole workspace; it takes no person');
+    if (input.person) throw badRequest('a space job runs for the whole space; it takes no person');
     const ws = (await ctx.db.query<WorkspaceRow>('select * from workspaces where id = $1', [i.workspaceId]))[0]!;
-    if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room runs its workspace jobs`);
+    if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room runs its space jobs`);
   }
   const ask = input.ask?.trim();
   const item = input.item ? await itemFor(ctx, p, i, input.item) : undefined;

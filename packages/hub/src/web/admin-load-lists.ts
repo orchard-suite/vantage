@@ -181,11 +181,11 @@ function data(c: CensusView): LoadBlock[] {
       s.files ? small(count(s.files), bytes(s.fileBytes)) : '',
       bytes(s.disk),
     ]),
-    'No workspace counted.',
+    'No space counted.',
   );
   const perDay = (list: CensusView['eventsPerDay'], label: string): LoadBlock => ({ spark: spark(label, list, (d) => d.count, count, `most ${count(Math.max(1, ...list.map((d) => d.count)))} a day`) });
   const types = grid('minmax(200px,2fr) repeat(3,minmax(80px,1fr))', ['Event type', 'Events', 'Data', 'From mirrors'], c.eventTypes.slice(0, LIMIT).map((t) => [name(t.type), count(t.count), bytes(t.bytes), pct(t.mirrored, t.count)]), 'No item events.');
-  return [{ h3: 'By source' }, bySource, { h3: 'Each day, the last 30' }, perDay(c.eventsPerDay, 'Item events'), perDay(c.itemsPerDay, 'Items made'), { h3: 'By workspace' }, bySpace, { h3: 'Item events by type' }, types];
+  return [{ h3: 'By source' }, bySource, { h3: 'Each day, the last 30' }, perDay(c.eventsPerDay, 'Item events'), perDay(c.itemsPerDay, 'Items made'), { h3: 'By space' }, bySpace, { h3: 'Item events by type' }, types];
 }
 
 function store(c: CensusView): LoadBlock[] {
@@ -222,8 +222,8 @@ export function everyList(v: LoadView, zone: string): LoadFold[] {
     fold('writes', 'Item changes by source', 'Who wrote item events: people, agents, the hub, and each connector.', v.writes.length, writes(v)),
     fold('processes', 'Processes', 'Each web pod, worker, and connector pool: CPU, memory, and its limit, and memory day by day.', v.processes.length, processes(v, zone)),
     fold('database', 'Database', 'Its size, and each table: rows, size with its indexes, growth in a week, and dead rows.', c ? c.tables.length : '', c ? database(c) : none),
-    fold('data', 'Data', 'What each source and workspace holds, and what is written each day.', c ? c.spaces.length : '', c ? data(c) : none),
-    fold('store', 'File store holdings', 'What each workspace keeps on the file store, by kind.', '', c ? store(c) : none),
+    fold('data', 'Data', 'What each source and space holds, and what is written each day.', c ? c.spaces.length : '', c ? data(c) : none),
+    fold('store', 'File store holdings', 'What each space keeps on the file store, by kind.', '', c ? store(c) : none),
     fold('cleanup', 'Cleanup', 'What could go, and what it would free.', c ? c.cleanup.length : '', c ? cleanup(c) : none, Boolean(c?.cleanup.length)),
   ];
 }

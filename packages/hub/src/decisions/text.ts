@@ -35,7 +35,7 @@ export function listLine(d: Decision): string {
 }
 
 export function registryLine(r: Registry): string {
-  return `${r.prefix}  ${r.name}  (workspace ${r.workspace}; categories ${schemeText(r.categories)})`;
+  return `${r.prefix}  ${r.name}  (space ${r.workspace}; categories ${schemeText(r.categories)})`;
 }
 
 export function importText(r: ImportReport, publicUrl: string): string {

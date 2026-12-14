@@ -27,7 +27,7 @@ const view = (): ViewOf<'admin-money'> => ({
       { id: 'caps', title: 'Agent and house caps', about: 'Caps.', set: { label: 'Set under Limits', href: '#limits' }, meters: [{ name: 'harbor-bot', used: '25 USD of 20 USD this month', pct: 100, tone: 'bad' }], none: 'None.' },
       { id: 'installs', title: 'Job budgets', about: 'Jobs.', set: { label: 'Set in Jobs', href: '/admin/jobs' }, meters: [], none: 'No job has a budget.' },
       { id: 'load', title: 'Load budgets', about: 'Load.', set: { label: 'Set in Health', href: '/admin/health#budgets' }, meters: [{ name: 'Calls: Every one', used: '850 of 1,000 calls this hour', pct: 85, tone: 'warn' }], none: 'None.' },
-      { id: 'outcomes', title: 'Outcome budgets', about: 'Outcomes.', meters: [{ name: 'PLN-4', detail: 'Ship the shop', href: '/w/harbor/work/PLN-4', used: '$400 of $4,000', pct: 10, tone: 'ok' }], none: 'None.' },
+      { id: 'outcomes', title: 'Initiative budgets', about: 'Outcomes.', meters: [{ name: 'PLN-4', detail: 'Ship the shop', href: '/w/harbor/work/PLN-4', used: '$400 of $4,000', pct: 10, tone: 'ok' }], none: 'None.' },
     ],
     unpriced: { line: '175 pieces of work by 1 agent ended without saying what they cost.', agents: [{ agent: 'harbor-bot', runs: '175 pieces of work', last: 'Dec 10, 2:00 PM', key: 'PLN-9', href: '/w/harbor/work/PLN-9', people: 'user@example.com' }] },
   },
@@ -56,7 +56,7 @@ describe('the Money room', () => {
 
   test('every budget system draws as meters in its tone, with where it is set', () => {
     const c = drawIn(<AdminMoney view={view()} />).container;
-    expect(texts(c, '.mn-group h3').map((t) => t.split('Set')[0])).toEqual(['Model limits', 'Agent and house caps', 'Job budgets', 'Load budgets', 'Outcome budgets']);
+    expect(texts(c, '.mn-group h3').map((t) => t.split('Set')[0])).toEqual(['Model limits', 'Agent and house caps', 'Job budgets', 'Load budgets', 'Initiative budgets']);
     expect([...c.querySelectorAll('.mn-meters li')].map((l) => l.className)).toEqual(['ok', 'bad', 'warn', 'ok']);
     expect(c.querySelector('#mn-caps [role=meter]')?.getAttribute('aria-valuenow')).toBe('100');
     expect(c.querySelector('#mn-installs .mn-none')?.textContent).toBe('No job has a budget.');

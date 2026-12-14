@@ -58,7 +58,7 @@ export async function resolveTarget(ctx: AppContext, p: Principal, name: TargetN
   if (!wsSlug) throw badRequest('name a workspace, a document, a page, or a section');
   const workspace = await requireWorkspace(ctx.db, p, wsSlug, 'author');
   if (name.folder !== undefined) {
-    if (parts.length > 1 || heading !== undefined) throw badRequest('a folder is named by its workspace (address) and its path (folder) alone');
+    if (parts.length > 1 || heading !== undefined) throw badRequest('a folder is named by its space (address) and its path (folder) alone');
     const folders = await foldersOf(ctx.db, workspace.id);
     const want = name.folder.split(FOLDER_SEP.trim()).map((s) => s.trim().toLowerCase()).join('/');
     for (const [id, names] of folderPaths(folders)) if (names.map((s) => s.toLowerCase()).join('/') === want) return { kind: 'folder', id, workspace, label: `${workspace.slug} folder ${names.join(FOLDER_SEP)}` };
@@ -141,7 +141,7 @@ export async function namedReaders(db: Db, orgId: string, names: readonly string
  * away from themselves. Setting it again replaces its readers.
  */
 export async function restrict(ctx: AppContext, p: Principal, t: Target, readers: readonly NamedReader[]): Promise<string> {
-  if (t.kind === 'workspace') throw badRequest('a workspace narrows by its own members; restrict a folder, a document, a page, or a section in it');
+  if (t.kind === 'workspace') throw badRequest('a space narrows by its own members; restrict a folder, a document, a page, or a section in it');
   const all = dedupe([{ kind: 'user', id: p.userId }, ...readers]);
   await ctx.db.transaction(async (tx) => {
     await tx.query(
@@ -281,7 +281,7 @@ export async function accessLines(db: Db, orgId: string, workspaceId: string): P
     [orgId, rows.map((r) => r.id)],
   )).map((r) => [r.id, r.address]));
   return rows.map((r) => {
-    const name = r.kind === 'workspace' ? 'the whole workspace' : r.kind === 'folder' ? `folder ${(folders.get(r.id) ?? ['?']).join(FOLDER_SEP)}` : (things.get(r.id) ?? r.id);
+    const name = r.kind === 'workspace' ? 'the whole space' : r.kind === 'folder' ? `folder ${(folders.get(r.id) ?? ['?']).join(FOLDER_SEP)}` : (things.get(r.id) ?? r.id);
     return r.what === 'restricted' ? `restricted: ${name} (${r.readers?.length ?? 0} readers)` : `sensitive: ${name}`;
   });
 }

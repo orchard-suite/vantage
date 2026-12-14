@@ -11,7 +11,7 @@ const DAY = '2026-12-09';
 
 /** The Desk arrives read (VAN-5042 point 13): one call reads every card, and each gets a pick it offers and a reason drawn from the card. */
 export default {
-  description: "Reads Ada's Desk in one call and writes a pick and a one-line reason on each card, pressing nothing.",
+  description: "Reads Ada's Inbox in one call and writes a pick and a one-line reason on each card, pressing nothing.",
   runs: 2,
   async seed(hub, ada) {
     const bob = await shop(hub, ada);

@@ -218,7 +218,7 @@ export function WsList({ rows }: { readonly rows: readonly WsRow[] }) {
   return (
     <div className="a-table">
       <div className="a-head ws-cols" aria-hidden="true">
-        <span>Workspace</span>
+        <span>Space</span>
         <span>Disk</span>
         <span>Diagrams</span>
         <span>Views</span>
@@ -358,7 +358,7 @@ export function Flow({ f }: { readonly f: FlowLine }) {
       </div>
       <div className="flow-side">
         <Pill p={f.pill} />
-        <div className="flow-acts">{f.acts === 'off' ? <span className="pill bad">Workspace disabled</span> : f.acts.map((a) => <AdminAct key={a.label} {...a} />)}</div>
+        <div className="flow-acts">{f.acts === 'off' ? <span className="pill bad">Space disabled</span> : f.acts.map((a) => <AdminAct key={a.label} {...a} />)}</div>
       </div>
     </li>
   );

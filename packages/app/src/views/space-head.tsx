@@ -10,7 +10,7 @@ import { SCOPE_AXIS } from '../../../hub/src/web/room-words.ts';
 import { Icon } from '../kit/icon.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 
-const KIND_WORD: Record<SpaceHead['kind'], string> = { personal: 'personal space', team: 'workspace', area: 'restricted area' };
+const KIND_WORD: Record<SpaceHead['kind'], string> = { personal: 'personal space', team: 'team space', area: 'restricted area' };
 
 const SpaceA = ({ s }: { readonly s: SpaceLink }) => (
   <a className="link" href={`/w/${encodeURIComponent(s.slug)}`}>
@@ -31,7 +31,7 @@ export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
     <>
       {h.visiting ? (
         <div className="banner">
-          <span>You see this {KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span>
+          <span>You see this {KIND_WORD[h.kind]} as a Platform admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Spaces.</span>
         </div>
       ) : null}
       {h.lock ? (
@@ -87,7 +87,7 @@ export function SpaceBadges({ h }: { readonly h: SpaceHead }) {
             <li key={x.slug}>
               {x.from ? <TrackerMark tracker={x.from.tracker} /> : null}
               <SpaceA s={x} />
-              <span>{x.from ? `${x.from.live ? 'copied from' : 'moved from'} ${x.from.tracker} project ${x.from.project}` : 'a workspace under this one'}</span>
+              <span>{x.from ? `${x.from.live ? 'copied from' : 'moved from'} ${x.from.tracker} project ${x.from.project}` : 'a space under this one'}</span>
             </li>
           ))}
         </ul>

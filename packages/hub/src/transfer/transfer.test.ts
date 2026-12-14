@@ -66,7 +66,7 @@ async function hub(): Promise<{ t: TestApp; headers: Record<string, string>; org
 
 const idAt = async (t: TestApp, orgId: string, address: string): Promise<string | undefined> => (await resolve(t.ctx.db, orgId, address))?.thing.id;
 
-describe('a workspace exports whole and imports into another hub with its ids (VAN-3045)', () => {
+describe('a space exports whole and imports into another hub with its ids (VAN-3045)', () => {
   test('documents, parts, records, items, comments, and every old address keep their ids', async () => {
     const a = await hub();
     const created = await a.t.json(`/api/v1/workspaces/${a.ws}/documents`, { method: 'POST', headers: a.headers, body: JSON.stringify({ yaml: GUIDE, pages: { 'pages/guide.md': PAGE } }) });

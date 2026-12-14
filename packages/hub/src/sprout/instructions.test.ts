@@ -46,7 +46,7 @@ describe("Sprout's instructions", () => {
     expect(sproutLayers(ADA).map((l) => l.layer)).toEqual(['kernel']);
   });
 
-  test('come in order, kernel, estate, each workspace, then the person, each named for whoever set it, the upper holding', () => {
+  test('come in order, kernel, estate, each space, then the person, each named for whoever set it, the upper holding', () => {
     const person: Person = { ...ADA, standing: 'Answer in French.', layers: { estate: 'Answer in English.', workspaces: [{ slug: 'shop', name: 'Shop', text: 'Call orders tickets.' }, { slug: 'empty', name: 'Empty', text: '  ' }] } };
     expect(sproutLayers(person).map((l) => (l.layer === 'workspace' ? `workspace:${l.workspace}` : l.layer))).toEqual(['kernel', 'estate', 'workspace:shop', 'person']);
     const text = sproutInstructions(person);

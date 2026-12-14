@@ -37,7 +37,7 @@ describe("an organization names who its notices reach (VAN-6004)", () => {
     expect(await s.told()).toEqual([s.ada.principal.userId, s.bob.principal.userId]);
   });
 
-  test("a workspace's own list reaches only its people on the organization's list, never a group, and sends nothing when no one is left", async () => {
+  test("a space's own list reaches only its people on the organization's list, never a group, and sends nothing when no one is left", async () => {
     const s = await seeded();
     await s.t.json(`/api/v1/workspaces/${s.ws.slug}`, { method: 'PATCH', headers: s.ada.headers, body: JSON.stringify({ settings: { notifications: { to: [{ person: 'ada@example.com' }, { person: 'bob@example.com' }, { group: 'architects' }] } } }) });
     const failed = () => notify(s.t.ctx, { orgId: DEFAULT_ORG, workspaceId: s.ws.id, kind: 'publication-failed', title: 'A publication failed', body: 'It did.' });

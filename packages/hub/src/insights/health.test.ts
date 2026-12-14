@@ -33,7 +33,7 @@ async function world() {
 }
 
 describe('roadmap health facts', () => {
-  test('a roadmap reads each open item with its horizon, size, outcome, parts, and waits, and the detectors raise what is wrong', async () => {
+  test('a roadmap reads each open item with its horizon, size, initiative, parts, and waits, and the detectors raise what is wrong', async () => {
     const { t, p, ws } = await world();
     let n = 0;
     const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
@@ -58,7 +58,7 @@ describe('roadmap health facts', () => {
     const titles = (await Promise.all(raised.map(async (key) => (await findItem(t.ctx, p, key)).item.title))).sort();
     expect(titles).toContain(`${form} is in now but waits on ${cache}, in later`);
     expect(titles).toContain(`${loose} waits on ${old}, which is dropped`);
-    expect(titles).toContain(`${loose} serves no outcome`);
+    expect(titles).toContain(`${loose} serves no initiative`);
     expect(titles).toContain(`${loose} is planned for now but has no size`);
     expect(titles).toContain('Roadmap has 3 items in now and no order');
   });

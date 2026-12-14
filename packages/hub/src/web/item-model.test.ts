@@ -92,7 +92,7 @@ describe('an item page in plain words', () => {
     expect(says({ resume: { agent: 'shop on laptop-1', until: '2026-12-01T21:00:00Z' } })).toBe('Building since Sun, Nov 29. Paused: shop on laptop-1 can pick it up again until today, 3:00 PM CST.');
     expect(says({})).toBe('Building since Sun, Nov 29. User is on it.');
     expect(says({}, 'user@example.com')).toBe('Building since Sun, Nov 29. You are on it.');
-    expect(says({ holders: [], state: 'resting', stateText: 'started, at rest', since: '2026-11-29' })).toBe('Started, at rest since Sun, Nov 29. Nobody works on it now.');
+    expect(says({ holders: [], state: 'resting', stateText: 'started, paused', since: '2026-11-29' })).toBe('Started, paused since Sun, Nov 29. Nobody works on it now.');
     expect(says({ holders: [], state: 'planned', stateText: 'planned', class: 'not-started' })).toBe('Planned since Sun, Nov 29. Nobody has started it.');
     expect(says({ holders: [], state: 'shipped', stateText: 'shipped', class: 'done', since: '2026-11-29' })).toBe('Shipped on Sun, Nov 29.');
     expect(page(card({ holders: [] })).state.says).toBe('Building since Sun, Nov 29. Nobody works on it now.');
@@ -209,7 +209,7 @@ describe("an item's place among the others (VAN-5011)", () => {
     expect(prop(m, 'Parent')?.kind).toBe('parent');
   });
 
-  test('parts list each part with its state, owner, forecast, and workspace, with done of total', () => {
+  test('parts list each part with its state, owner, forecast, and space, with done of total', () => {
     const p = page(card({ related: TREE }), WS).parts;
     expect([p?.done, p?.total, p?.hidden]).toEqual([1, 2, 1]);
     expect(p?.rows[1]).toEqual({ key: 'OPS-7', url: 'https://hub.example.com/w/ops/work/OPS-7', title: 'Run the kit in the cluster', cls: 'not-started', state: 'Planned', owner: 'No owner', when: '85% by 2026-12-10', setsDate: true, away: 'ops' });

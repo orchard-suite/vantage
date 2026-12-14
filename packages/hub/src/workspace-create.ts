@@ -25,10 +25,10 @@ export interface CreatedWorkspace {
 /** Slugs an address reads as the hub's own things, never as a workspace. */
 
 export async function createTeamWorkspace(ctx: AppContext, p: Principal, who: string, input: { name: string; slug?: string | undefined }, opts: { lists?: boolean } = {}): Promise<CreatedWorkspace> {
-  if (!(await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p))) throw forbidden('only admins and people an admin lets may make team workspaces here');
+  if (!(await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p))) throw forbidden('only admins and people an admin lets may make team spaces here');
   const slug = input.slug ?? slugOf(input.name);
-  if (HUB_ROOTS.has(slug)) throw badRequest(`workspace slug ${slug} is an address of the hub itself; pick another`);
-  if (await workspaceBySlug(ctx.db, p.orgId, slug)) throw badRequest(`workspace slug ${slug} is taken`);
+  if (HUB_ROOTS.has(slug)) throw badRequest(`space slug ${slug} is an address of the hub itself; pick another`);
+  if (await workspaceBySlug(ctx.db, p.orgId, slug)) throw badRequest(`space slug ${slug} is taken`);
   const id = randomId();
   await ctx.db.transaction(async (tx) => {
     await tx.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id) values ($1, $2, 'team', $3, $4, $5)", [id, p.orgId, input.name, slug, p.userId]);

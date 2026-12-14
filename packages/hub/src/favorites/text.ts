@@ -40,7 +40,7 @@ export async function favoritesOutline(ctx: AppContext, p: Principal): Promise<s
   const names = new Map(spaces.map((w) => [w.slug, w.name]));
   const list = favoriteList(state, new Set(names.keys()));
   const lines = list.map((f, i) => `${i}  ${f.slug}  ${names.get(f.slug) ?? ''}${f.pinned ? `  pinned for everyone${f.removable ? ', you may hide it' : ''}` : ''}`);
-  return [`${FAVORITES}  your Favorites, above Spaces in the sidebar; vantage_read ${FAVORITES} for the text`, ...(lines.length ? lines : ['none yet: add a workspace slug to mine']), `organization pins ${state.setting.pinned.length}, hideable ${state.setting.hideable}`];
+  return [`${FAVORITES}  your Favorites, above Spaces in the sidebar; vantage_read ${FAVORITES} for the text`, ...(lines.length ? lines : ['none yet: add a space slug to mine']), `organization pins ${state.setting.pinned.length}, hideable ${state.setting.hideable}`];
 }
 
 export async function writeFavoritesText(ctx: AppContext, p: Principal, text: string, surface: Surface): Promise<FavoritesWrite & { version: string }> {

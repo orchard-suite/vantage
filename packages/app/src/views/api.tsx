@@ -125,7 +125,7 @@ export function ApiView({ view: m }: { readonly view: Api }) {
             <Icon name="layers" />
             Roles
           </b>
-          <p>Each endpoint says who may call it. A viewer can see a workspace. An author can change it. An admin runs the hub.</p>
+          <p>Each endpoint says who may call it. A viewer can see a space. An author can change it. An admin runs the hub.</p>
         </div>
         <div>
           <b>

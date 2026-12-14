@@ -25,7 +25,7 @@ describe('a hub tool call as a sentence', () => {
   test('the sentence names what the call names', () => {
     expect(hubToolSentence('vantage_read', { addresses: ['shop/till#lines'] }, 'inProgress')).toBe('Reading shop/till#lines');
     expect(hubToolSentence('vantage_read', { addresses: ['shop/till', 'shop/counter', 'SHOP-2001'] }, 'completed')).toBe('Read shop/till +2 more');
-    expect(hubToolSentence('vantage_outline', {}, 'completed')).toBe('Outlined your workspaces');
+    expect(hubToolSentence('vantage_outline', {}, 'completed')).toBe('Outlined your spaces');
     expect(hubToolSentence('vantage_outline', { address: 'shop' }, 'inProgress')).toBe('Outlining shop');
     expect(hubToolSentence('vantage_find', { query: 'till tax', in: 'shop' }, 'completed')).toBe('Searched till tax in shop');
     expect(hubToolSentence('vantage_find', { query: 'till tax' }, 'inProgress')).toBe('Searching till tax');

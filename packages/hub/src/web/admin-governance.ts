@@ -72,7 +72,7 @@ export function adminGovernanceModel(g: Governance, deputies: readonly DeputyRow
   const s = g.standard;
   const ex = Object.entries(s.exceptions.rules);
   return {
-    sum: `${plural(g.findings.length, 'finding')}${high ? `, ${high} high` : ''}. ${plural(g.workspaces.length, 'workspace')} keep records, and ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'}.`,
+    sum: `${plural(g.findings.length, 'finding')}${high ? `, ${high} high` : ''}. ${plural(g.workspaces.length, 'space')} keep records, and ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'}.`,
     findings: g.findings,
     workspaces: g.workspaces.map((w) => ({ slug: w.slug, name: w.name, registries: w.registries.join(', '), rulers: w.rulers, needs: w.records.needs, separate: w.records.separate, agents: w.records.agents, lines: w.lineRulers.join() === w.rulers.join() ? 'The same' : w.lineRulers.join(', ') || 'Nobody' })),
     layers: layers(g),

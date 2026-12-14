@@ -179,7 +179,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'delegated':
       return d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : d.held ? 'held it back from the agents' : 'took it back from the agents';
     case 'scoped':
-      return d.scope ? `moved it to area ${d.scope}` : 'moved it back to its workspace';
+      return d.scope ? `moved it to area ${d.scope}` : 'moved it back to its space';
     case 'timed':
       return d.hours ? `logged ${d.hours} h for ${d.day}${d.note ? `: ${line(d.note)}` : ''}` : `took back the time logged for ${d.day}`;
     case 'checkpoint':

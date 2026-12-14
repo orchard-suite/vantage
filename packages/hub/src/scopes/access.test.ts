@@ -133,7 +133,7 @@ describe('the hub keeps grants from the tree', () => {
     await t.ctx.db.close();
   });
 
-  test('a workspace that names its place is shared with its owner, department, and program at once', async () => {
+  test('a space that names its place is shared with its owner, department, and program at once', async () => {
     const said = await owner.call('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: 'workspaces:\n  tills: { owner: checkout, program: "program:tills", work: tw }\n  vault: { owner: checkout, level: restricted }' }] });
     expect(said).toContain('tills keeps its work in TW');
     expect(said).toContain('vault is restricted');
@@ -159,7 +159,7 @@ describe('the hub keeps grants from the tree', () => {
     expect(members.rows.filter((r) => 'owner' in r.how)).toHaveLength(1);
   });
 
-  test("a person in a group opens the workspace at the group's role, and only that", async () => {
+  test("a person in a group opens the space at the group's role, and only that", async () => {
     const tester = await agent(t, (await t.bearer('tess', { groups: ['till-testers'] })).headers);
     expect(await tester.call('vantage_outline', { address: 'tills' })).toContain('you are viewer');
     expect((await tester.attempt('vantage_outline', { address: 'vault' })).text).toContain('not found');
@@ -167,12 +167,12 @@ describe('the hub keeps grants from the tree', () => {
     expect(await dev.call('vantage_outline', { address: 'vault' })).toContain('you are author');
   });
 
-  test('the program answers its workspaces and their work kinds in one read', async () => {
+  test('the program answers its spaces and their work kinds in one read', async () => {
     expect(await owner.call('vantage_read', { addresses: ['scopes/program:tills'] })).toContain('work:\n  tills: TW');
     expect(await owner.call('vantage_outline', { address: 'scopes' })).toContain('served by tills (work TW)');
   });
 
-  test('a work kind must be a kind of the workspace', async () => {
+  test('a work kind must be a kind of the space', async () => {
     expect((await owner.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'level: restricted', new: 'level: restricted\n    work: TW' }] })).text).toContain('vault names work kind TW, which is not a kind in it (it has none)');
   });
 
@@ -189,9 +189,9 @@ describe('the hub keeps grants from the tree', () => {
     expect(after).not.toContain('from the tree');
   });
 
-  test('a document never moves to a workspace below its level', async () => {
+  test('a document never moves to a space below its level', async () => {
     const refused = await owner.attempt('vantage_tool', { tool: 'vantage_move', arguments: { address: 'vault/keys', to: 'tills' } });
-    expect(refused.text).toContain('keys sits in vault, which is restricted; tills is internal, and a thing goes only into a workspace at its level or higher (VAN-2015)');
+    expect(refused.text).toContain('keys sits in vault, which is restricted; tills is internal, and a thing goes only into a space at its level or higher (VAN-2015)');
   });
 
   test('turning access off takes back every tree grant and keeps the hand-set ones', async () => {

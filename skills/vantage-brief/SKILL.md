@@ -41,7 +41,7 @@ correct the story while it is still cheap.
    section names, and its anchors. Usual pages: an overview, a guide per
    main flow, a runbook, a reference. A page never repeats a box's facts;
    it names the box. Say where each page lives: every page is in a
-   pages document of its own in the diagram's workspace, and one that
+   pages document of its own in the diagram's space, and one that
    walks a picture names it (`beside: diagram>view`); a deck is always a
    document of its own (`guide#where-a-page-or-deck-lives`).
 7. Show the brief to the operator as two short tables: views (view,
@@ -59,5 +59,5 @@ Hand it to `vantage-author`.
 - A view that needs two sentences is two views, or a page.
 - Facts beat labels. A subscription box that says its cost center and
   address space is worth a whole table elsewhere.
-- Color means one thing per view: a path, a role, a kind. Never decoration.
+- Color means one thing per view: a path, a role, a type. Never decoration.
 - The operator's phrasing is the title. Their question is `question:`.

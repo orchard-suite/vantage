@@ -61,7 +61,7 @@ function personPills(p: PersonRow): Pill[] {
   return [
     ...(p.system ? [{ text: ROLE_WORDS[p.system], tone: 'info' }] : []),
     ...(p.reader && p.system !== 'platform' ? [{ text: 'Org reader', tone: 'info' }] : []),
-    ...(p.makesWorkspaces ? [{ text: 'Makes team workspaces' }] : []),
+    ...(p.makesWorkspaces ? [{ text: 'Makes team spaces' }] : []),
     ...(p.disabled ? [{ text: 'Disabled', tone: 'bad' }] : []),
     ...(p.pending ? [{ text: 'Not signed in yet' }] : []),
   ];

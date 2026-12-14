@@ -35,14 +35,14 @@ describe('the Data lifecycle room', () => {
     const m = await room();
     const keep = Object.fromEntries(m.keeps.map((k) => [k.what, [k.keep, k.by]]));
     expect(keep['Versions of a document']![0]).toStartWith(`The newest ${t.ctx.config.RETENTION_VERSIONS} of each`);
-    expect(keep['Deleted workspaces']).toEqual([`${t.ctx.config.PURGE_GRACE_DAYS} days, then purged with everything in them.`, 'The nightly purge']);
-    expect(keep['Archived workspaces']![1]).toBe('Nothing on its own');
+    expect(keep['Deleted spaces']).toEqual([`${t.ctx.config.PURGE_GRACE_DAYS} days, then purged with everything in them.`, 'The nightly purge']);
+    expect(keep['Archived spaces']![1]).toBe('Nothing on its own');
     expect(keep['Sprout conversations']![0]).toStartWith('90 days');
   });
 
-  test('lists archived and deleted workspaces with size and purge date, each with Restore', async () => {
+  test('lists archived and deleted spaces with size and purge date, each with Restore', async () => {
     const m = await room();
-    expect(m.sum).toContain('1 archived workspace and 1 deleted workspace keep');
+    expect(m.sum).toContain('1 archived space and 1 deleted space keep');
     const harbor = m.spaces.rows.find((r) => r.name === 'Harbor')!;
     const beacon = m.spaces.rows.find((r) => r.name === 'Beacon')!;
     expect(harbor).toMatchObject({ state: 'archived', purge: 'None: kept until someone deletes it', holds: '0 items, 1 document' });
@@ -61,7 +61,7 @@ describe('the Data lifecycle room', () => {
     const cleanup = m.sweeps.find((s) => s.id === 'cleanup')!;
     expect(cleanup.frees).toContain('3 finished jobs');
     expect(cleanup.confirm).toContain('3 finished jobs');
-    expect(m.sweeps.find((s) => s.id === 'purge')!.frees).toEqual(['No deleted workspace is past its purge date.']);
+    expect(m.sweeps.find((s) => s.id === 'purge')!.frees).toEqual(['No deleted space is past its purge date.']);
     const sent = await t.json(m.url, { method: 'POST', headers: ada.headers, body: JSON.stringify(cleanup.body) });
     expect(sent.status).toBe(202);
     const jobs = sent.body['jobs'] as { gc: string | null; purge: string | null };

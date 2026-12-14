@@ -67,7 +67,7 @@ describe('what an act on a card will cause', () => {
     expect(await s.end('ADA-1', { kind: 'agent', name: 'runner on box-1', live: false })).toEqual({ where: 'stopped', line: 'runner on box-1 asked this, then stopped working on ADA-1.' });
   });
 
-  test('a routine: a move a routine in force fires on names the routine and the agent it hands the item to', async () => {
+  test('a routine: a move a delegation job in force fires on names the delegation job and the agent it hands the item to', async () => {
     const s = await seeded();
     const st = await grantStanding(s.t.ctx, s.ada.principal, { agent: s.agentId, scope: 'payments', policy: ['file', 'link', 'status'], ends: nextYear });
     await makeRoutine(s.t.ctx, s.ada.principal, { delegation: st.number, name: 'Start building', on: 'moved', kind: 'SW', to: 'doing' });

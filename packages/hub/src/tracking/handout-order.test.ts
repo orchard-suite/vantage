@@ -51,8 +51,8 @@ async function world() {
   return { t, p, own, agent, session, goals, handout, outcome, lease, stock, price };
 }
 
-describe("a hand-out's items run as an order", () => {
-  test('handing items to a session writes an order whose goals are those items, in the order given, and the hand-out keeps its words and who gave it', async () => {
+describe("an order's items run as an order", () => {
+  test('handing items to a session writes an order whose goals are those items, in the order given, and the order keeps its words and who gave it', async () => {
     const w = await world();
     const said = await claim(w.t.ctx, w.session('run-aaaa1111'), w.lease, undefined, 'c1', { name: 'Open the shop', words: 'go: price and stock the shop', items: [w.price, w.stock] });
     const h = await w.handout('run-aaaa1111');
@@ -89,7 +89,7 @@ describe("a hand-out's items run as an order", () => {
     expect((await leftOf(w.t.ctx, w.p, 'run-aaaa1111')).next.map((x) => x.key)).toEqual([before[1]!, before[0]!]);
   });
 
-  test("a routine's run gets its order as it fires", async () => {
+  test("a delegation job's run gets its order as it fires", async () => {
     const w = await world();
     const s = await grantStanding(w.t.ctx, w.p, { agent: w.agent.id, scope: 'shop', policy: ['file', 'link', 'status'], ends: `${new Date().getUTCFullYear() + 1}-06-30` });
     await makeRoutine(w.t.ctx, w.p, { delegation: s.number, name: 'Take what is handed', on: 'delegated' });

@@ -73,8 +73,8 @@ async function reach(s: Awaited<ReturnType<typeof seeded>>) {
   };
 }
 
-describe('archived workspaces (VAN-3077)', () => {
-  test('an archived workspace reaches no one outside the admin console, and a restore brings it back as it was', async () => {
+describe('archived spaces (VAN-3077)', () => {
+  test('an archived space reaches no one outside the admin console, and a restore brings it back as it was', async () => {
     const s = await seeded();
     const { t, owner, viewer, admin, ws } = s;
     const before = await reach(s);
@@ -108,7 +108,7 @@ describe('archived workspaces (VAN-3077)', () => {
     expect(await reach(s)).toEqual(before);
   });
 
-  test('a personal space is never archived, and deleting an archived workspace gives it a purge date', async () => {
+  test('a personal space is never archived, and deleting an archived space gives it a purge date', async () => {
     const t = await testApp();
     const admin = await t.bearer('admin', { admin: true });
     const owner = await t.bearer('owner', { admin: false });
@@ -122,8 +122,8 @@ describe('archived workspaces (VAN-3077)', () => {
   });
 });
 
-describe('purging a deleted workspace (VAN-3077)', () => {
-  test('a deleted workspace with tracked work and files purges, and its files leave the store', async () => {
+describe('purging a deleted space (VAN-3077)', () => {
+  test('a deleted space with tracked work and files purges, and its files leave the store', async () => {
     const t = await testApp();
     const admin = await t.bearer('admin', { admin: true });
     const owner = await t.bearer('owner', { admin: false });
@@ -144,7 +144,7 @@ describe('purging a deleted workspace (VAN-3077)', () => {
   });
 });
 
-describe('what else an archived workspace holds (VAN-3077)', () => {
+describe('what else an archived space holds (VAN-3077)', () => {
   const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
   const REQUESTS = 'title: Old requests\nkind: { prefix: OLDQ, name: Old requests, base: request }\nviews: []\n';
 

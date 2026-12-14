@@ -91,7 +91,7 @@ function personText(v: PersonGoals, workspace: string, years: readonly number[])
   const drafts = v.readOnly ? [] : v.checkpoints.filter((c) => [...c.goal, ...c.person].some((f) => f.drafted));
   const group = (label: string, rows: readonly PersonGoalRow[]): string[] => [`${label} (${rows.length})${rows.length ? ':' : ': none'}`, ...rows.map(line)];
   return [
-    `${v.readOnly ? `${v.person.name}'s goals` : 'my goals'} for ${v.year}, in every workspace: review weights ${v.weight} of 100${v.weights ? ` (${v.weights})` : ''}; ${checkpointsText(v.checkpoints)}${v.readOnly ? '; you read them as their manager and change nothing' : ''}`,
+    `${v.readOnly ? `${v.person.name}'s goals` : 'my goals'} for ${v.year}, in every space: review weights ${v.weight} of 100${v.weights ? ` (${v.weights})` : ''}; ${checkpointsText(v.checkpoints)}${v.readOnly ? '; you read them as their manager and change nothing' : ''}`,
     ...group('Department', v.department),
     ...group('Personal', v.personal),
     ...(v.dropped.length ? group('Dropped', v.dropped) : []),

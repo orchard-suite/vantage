@@ -88,7 +88,7 @@ describe('an answer as formatted text', () => {
     expect(container.querySelector('.chat-markdown-table-container table td')?.textContent).toBe('1');
   });
 
-  test('while it streams, a finished block is not drawn again and the answer says it is streaming', () => {
+  test('while it initiatives, a finished block is not drawn again and the answer says it is streaming', () => {
     const first = 'First paragraph.\n\n';
     const { container, rerender } = render(<ChatMarkdown text={`${first}Second par`} isStreaming streamingId="m1" />);
     const root = rootOf(container);

@@ -58,7 +58,7 @@ export const SproutSettingsSchema = z
     skills: z
       .object({
         marketplace: MarketplaceSchema.optional().describe('A Claude Code plugin marketplace. Sprout loads the skills and commands of each plugin in it, never a tool server, a hook, or an agent'),
-        workspaces: z.array(z.string().min(1).max(100)).max(500).default([]).describe('The team workspaces whose owners write skills of their own, at skills/<workspace>/<name>'),
+        workspaces: z.array(z.string().min(1).max(100)).max(500).default([]).describe('The team spaces whose owners write skills of their own, at skills/<space>/<name>'),
         chief: z.string().regex(SKILL_NAME, 'plugin:name, such as estate:chief-of-staff').optional().describe("The skill that fills the chief of staff slot in a person's conversation for the day; none is the one that ships with Vantage"),
       })
       .strict()
@@ -93,12 +93,12 @@ export const SproutSettingsSchema = z
       .describe("The bought seat Sprout is measured against (VAN-5032); the hub cannot see a vendor's seats, so an admin writes them here"),
     desk_read: z
       .object({
-        on: z.boolean().default(false).describe("Sprout reads each person's Desk once each morning, for those who turn it on, and writes its pick and reason on each card; off by default"),
+        on: z.boolean().default(false).describe("Sprout reads each person's Inbox once each morning, for those who turn it on, and writes its pick and reason on each card; off by default"),
         usd_max: z.number().positive().max(5).default(DESK_READ_USD).describe("The most one person's morning read may cost, in US dollars; the cards past it go unread"),
       })
       .strict()
       .default({ on: false, usd_max: DESK_READ_USD })
-      .describe("The Desk's morning read (VAN-5042 point 13); it presses nothing, and each read counts in its person's use"),
+      .describe("The Inbox's morning read (VAN-5042 point 13); it presses nothing, and each read counts in its person's use"),
     records: RecordsSchema.optional().describe('How conversations are kept: private, or as records with a floor, holds, and compliance readers (VAN-5029)'),
     keep_days: z.number().int().min(1).max(3650).optional().describe('Days a conversation untouched is kept before it is deleted, with its history'),
     persona: z.string().regex(PERSONA_NAME, 'a persona by its name, such as default').default(DEFAULT_PERSONA).describe("The persona a conversation follows when its person picked none and keeps no default of their own (VAN-5046); each persona is at instructions/persona/<name>"),
@@ -223,7 +223,7 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
   const market = new Set(live.map((r) => r.namespace));
   const ids = parsed.data.skills.workspaces.map((slug) => {
     const w = teams.find((t) => t.slug === slug);
-    if (!w) throw badRequest(`${slug} is not a team workspace; workspace skills are for team workspaces`);
+    if (!w) throw badRequest(`${slug} is not a team space; space skills are for team spaces`);
     // A skill's name says its one source, so a workspace never shares one with the estate or a marketplace plugin.
     const taken = reservedName(slug) ?? (market.has(slug) ? `the marketplace plugin ${slug} has skills under that name` : undefined);
     if (taken && !was.has(w.id)) throw badRequest(`${slug} cannot write skills: ${taken}`);

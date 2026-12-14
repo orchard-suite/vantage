@@ -25,7 +25,7 @@ export function journalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   const app = new Hono<HubEnv>();
   const day = (raw: string | undefined): string => requireDay(raw ?? '');
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/journal', summary: "The days a workspace's journal has a page for, newest first, inside a range of days", tag: 'journal', params: ['workspace'], query: ['from', 'to', 'limit'], auth: 'viewer', responses: { '200': '{ days: [{ day, size, revision, updatedAt }] }', '404': 'the workspace keeps no journal' } });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/journal', summary: "The days a space's journal has a page for, newest first, inside a range of days", tag: 'journal', params: ['workspace'], query: ['from', 'to', 'limit'], auth: 'viewer', responses: { '200': '{ days: [{ day, size, revision, updatedAt }] }', '404': 'the space keeps no journal' } });
   app.get('/workspaces/:workspace/journal', async (c) => {
     const ws = await journalWorkspace(ctx, principal(c), c.req.param('workspace'), 'viewer');
     const from = c.req.query('from');
@@ -71,7 +71,7 @@ export function journalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json(json, status);
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/journal/:day/move', summary: 'Move one passage of a journal day into the same day of another workspace of its person, in one act; the passage must read exactly as sent and be on the day once', tag: 'journal', params: ['workspace', 'day'], body: { passage: 'the passage, exactly as it reads on the day', to: "optional: the slug of the workspace it goes to; default the restricted area of the day's workspace" }, auth: 'author', responses: { '200': '{ moved: the characters moved, to }', '400': 'the passage is not on the day, or is there more than once', '403': 'the workspace named does not take it', '409': 'the day changed while the passage moved' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/journal/:day/move', summary: 'Move one passage of a journal day into the same day of another space of its person, in one act; the passage must read exactly as sent and be on the day once', tag: 'journal', params: ['workspace', 'day'], body: { passage: 'the passage, exactly as it reads on the day', to: "optional: the slug of the space it goes to; default the restricted area of the day's space" }, auth: 'author', responses: { '200': '{ moved: the characters moved, to }', '400': 'the passage is not on the day, or is there more than once', '403': 'the space named does not take it', '409': 'the day changed while the passage moved' } });
   app.post('/workspaces/:workspace/journal/:day/move', async (c) => {
     const p = principal(c);
     const input = await body(c, z.object({ passage: z.string().min(1).max(100_000), to: z.string().min(1).max(200).optional() }));

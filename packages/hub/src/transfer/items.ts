@@ -74,7 +74,7 @@ export async function importItems(ctx: AppContext, orgId: string, workspaceId: s
       .map((k) => JSON.parse(dec.decode(entries[k]!)) as ItemFile);
     const kind = await kindNamed(ctx.db, orgId, kindFile.prefix, home?.slug);
     if (!kind || kind.workspace_id !== workspaceId) {
-      const why = kind ? `the kind ${kindFile.prefix} here is another workspace's` : `no document here defines the kind ${kindFile.prefix}`;
+      const why = kind ? `the kind ${kindFile.prefix} here is another space's` : `no document here defines the kind ${kindFile.prefix}`;
       for (const i of items) lines.push({ kind: 'item', name: i.key, status: 'refused', why });
       continue;
     }

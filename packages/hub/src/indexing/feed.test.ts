@@ -31,7 +31,7 @@ async function seeded(opts: { index?: boolean } = {}) {
 }
 
 describe('the index feed (VAN-3084)', () => {
-  test('each page, record, and item becomes one indexed item with its fields, its text, and its workspace members as its access', async () => {
+  test('each page, record, and item becomes one indexed item with its fields, its text, and its space members as its access', async () => {
     const s = await seeded();
     const r = await s.push();
     expect(r).toMatchObject({ status: 'pushed', failed: 0 });
@@ -57,7 +57,7 @@ describe('the index feed (VAN-3084)', () => {
     expect(s.index.items.size).toBe(3);
   });
 
-  test("a personal workspace's things grant only its owner", async () => {
+  test("a personal space's things grant only its owner", async () => {
     const s = await seeded();
     const personal = (await s.t.ctx.db.query<{ slug: string; id: string }>("select slug, id from workspaces where kind = 'personal' and owner_user_id = $1", [s.ada.principal.userId]))[0]!;
     expect((await s.t.json(`/api/v1/workspaces/${personal.slug}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ ...NOTES, name: 'Mine' }) })).status).toBe(201);
@@ -80,7 +80,7 @@ describe('the index feed (VAN-3084)', () => {
     expect((await s.t.ctx.db.query('select 1 from index_feed')).length).toBe(0);
   });
 
-  test('archiving a workspace removes each of its items and builds nothing for it; restoring brings them back', async () => {
+  test('archiving a space removes each of its items and builds nothing for it; restoring brings them back', async () => {
     const s = await seeded();
     await s.push();
     expect((await s.t.json(`/api/v1/workspaces/${s.shop}/archive`, { method: 'POST', headers: s.ada.headers })).status).toBe(200);
