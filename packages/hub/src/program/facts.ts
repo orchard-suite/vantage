@@ -352,7 +352,7 @@ const IN_STREAM = `with recursive t(id) as (
 async function stray(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
   const under = "(select u.key || ' ' || u.title || case when u.class in ('done', 'parked') then ', which is closed' else '' end from items u where u.id = i.parent_id)";
   const r = await page(ctx, w, ITEMS, `${OPEN} and ${WORK} and i.id not in (${IN_STREAM})`, 'i.created_at, i.key', `${BASIC}, ${under} as under`);
-  return { rows: r.rows.map((x) => line(x, x['under'] ? `under ${String(x['under'])}` : 'under no outcome')), total: r.total };
+  return { rows: r.rows.map((x) => line(x, x['under'] ? `under ${String(x['under'])}` : 'under no initiative')), total: r.total };
 }
 
 /** What a program holds past an order's own goals: the next goal to hand out, and the open work no stream reaches. An order that closes says both (VAN-5049 point 15). */

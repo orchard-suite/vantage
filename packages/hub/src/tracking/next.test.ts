@@ -184,7 +184,7 @@ describe('the one order', () => {
     const next = await w.plan('Show prices on the board', { horizon: 'now' });
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
     expect(program).toContain('2 open items off the roadmap, which no initiative reaches');
-    expect(program).toMatch(new RegExp(`- off the roadmap: \\[${loose}\\]\\(\\S+\\) Try the board on two phones \\(todo\\), under no outcome`));
+    expect(program).toMatch(new RegExp(`- off the roadmap: \\[${loose}\\]\\(\\S+\\) Try the board on two phones \\(todo\\), under no initiative`));
     expect(program).toContain(`next item to hand out: ${next} Show prices on the board`);
     const { key } = await put(w.t.ctx, w.session, { kind: `${w.own.slug}/orders`, title: 'Price the shipping', scope: 'shop' }, 'o-scoped');
     await link(w.t.ctx, w.session, key, { rel: 'waits-on', target: goal }, 'l-scoped');
