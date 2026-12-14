@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.45.1](https://github.com/orchard-suite/vantage/compare/v6.45.0...v6.45.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** stop a walk-in its session left ([77bea90](https://github.com/orchard-suite/vantage/commit/77bea90958a71806ea87ab8c2c0bbf9b41dad423))
+
 ## [6.45.0](https://github.com/orchard-suite/vantage/compare/v6.44.1...v6.45.0) (2026-12-14)
 
 ### Features
