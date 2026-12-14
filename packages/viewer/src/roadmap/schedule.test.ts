@@ -93,6 +93,18 @@ describe('the schedule drawn', () => {
     expect(dock.querySelector('.sc-hand')).toBeNull();
   });
 
+  test('a limit that names what ends it links it, in the header and on the held slot', async () => {
+    const { renderSchedule } = await import('./schedule.ts');
+    const until = { key: 'SW-70', title: 'The audit closes', url: 'https://hub.example/w/shop/work/SW-70' };
+    const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [{ ...shop, until }, ...SCHEDULE_FIXTURE.programs.slice(1)] };
+    const el = renderSchedule({ data, phone: false, now: Date.parse(SCHEDULE_FIXTURE.now), open: () => undefined });
+    const slot = el.querySelector('.sc-free.held')!;
+    expect(slot.textContent).toContain('It lifts when SW-70 (The audit closes) ends.');
+    expect(slot.textContent).not.toContain('Nothing new starts here');
+    expect(slot.querySelector('a')!.getAttribute('href')).toBe(until.url);
+    expect(el.querySelector('.sc-limit')!.textContent).toContain('It lifts when SW-70 (The audit closes) ends.');
+  });
+
   test('a click hands a line out: from the free slot it picks a line, and from the dock it goes to the next free slot', async () => {
     const { renderDock, renderSchedule } = await import('./schedule.ts');
     const handed: string[] = [];

@@ -13,6 +13,7 @@ import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
 import { nudgeRanOut, orderPass } from '../tracking/order-check.ts';
+import { liftEnded } from '../steering/lift.ts';
 import { stalePass } from '../jobs/stale.ts';
 import { releasedPass } from '../jobs/released.ts';
 import { showcasePass } from '../jobs/showcase.ts';
@@ -183,6 +184,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
     // Orders (VAN-5049): a pass over the item events carries each open order they touch, or one nudge of a quiet run ran out.
     if (job.kind === 'order-pass') return typeof job.payload['order'] === 'string' ? nudgeRanOut(ctx, job.org_id, job.payload['order'], String(job.payload['goal'])) : orderPass(ctx, job.org_id);
+    // A cap that names what ends it lifts once that ends (VAN-3173).
+    if (job.kind === 'steering-lift') return liftEnded(ctx, job.org_id);
     if (job.kind === 'job-stale') return stalePass(ctx, job.org_id);
     if (job.kind === 'job-released') return releasedPass(ctx, job.org_id);
     if (job.kind === 'job-showcase') return showcasePass(ctx, job.org_id);

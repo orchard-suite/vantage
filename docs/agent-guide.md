@@ -8192,6 +8192,7 @@ scopes:
   delivery:            # the steering scope, by its id
     cap: 2             # every program under it: at most 2 items in progress at once
     why: one chain until the audit lifts   # optional: why the cap holds, which the Schedule says on a slot it holds
+    until: PLAN-9      # optional: what ends the cap, an item or a decision record; the hub lifts the cap when it ends
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
     programs:          # a program under it, at any depth, by its scope id, over the defaults
@@ -8211,6 +8212,14 @@ scopes:
   milestones, risks, requests, proposals, or insights) in an in-progress
   state or under a live claim. Served is a program's newest claim; share
   is its part of the scope's claims this month, in the estate's time zone.
+- A cap that names `until` lifts itself (VAN-3173). `until` is an item
+  key or a record's citation; a write that names neither is refused. When
+  the item is done, or the record is deprecated, superseded, or declined,
+  the hub takes the cap, its `why`, and its `until` off in one write of
+  its own, keeps an audit line that names what ended it, and tells the
+  person who last set the steering. The Schedule names what ends a held
+  limit, with its title and link. A cap with no `until` stays until a
+  person lifts it.
 - An item under a lined-up item takes its place, so lining up a feature
   lines up its parts. Each reader sees only the open items they may see
   in a lineup; a write keeps the ones it could not see where they stood,

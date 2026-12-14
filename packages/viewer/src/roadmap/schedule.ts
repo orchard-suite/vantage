@@ -100,7 +100,11 @@ function programHead(p: ScheduleProgram): HTMLElement {
   el.appendChild(h('b', 'sc-pname', p.name));
   const at = p.lanes.filter((l) => l.builder?.live).length;
   el.appendChild(h('span', 'sc-sum', `${p.open} open · ${at} builder${at === 1 ? '' : 's'} at work`));
-  if (p.cap !== undefined) el.appendChild(h('span', 'sc-limit', p.why ? `Limit ${p.cap}: ${p.why}` : `Runs ${p.cap} builder${p.cap === 1 ? '' : 's'} at once`));
+  if (p.cap !== undefined) {
+    const limit = h('span', 'sc-limit', p.why ? `Limit ${p.cap}: ${p.why}` : `Runs ${p.cap} builder${p.cap === 1 ? '' : 's'} at once`);
+    if (p.until) limit.append(document.createTextNode(/[.!?]$/.test(limit.textContent ?? '') ? ' ' : '. '), untilWords(p.until));
+    el.appendChild(limit);
+  }
   return el;
 }
 
@@ -167,13 +171,23 @@ function handOutOf(host: ScheduleHost, p: ScheduleProgram, t: ScheduleLine, slot
   return d.kind === 'handout' ? d : undefined;
 }
 
+/** What ends a program's limit, as words with its link: it lifts by itself when that ends (VAN-3173). */
+function untilWords(u: NonNullable<ScheduleProgram['until']>): HTMLElement {
+  const el = h('span', 'sc-until', 'It lifts when ');
+  const a = h('a', undefined, `${u.key} (${u.title})`);
+  if (a instanceof HTMLAnchorElement) a.href = u.url;
+  el.append(a, document.createTextNode(' ends.'));
+  return el;
+}
+
 /** A free slot: one short row; a click on it picks a line from the tray to hand out. */
 function freeSlot(host: ScheduleHost, p: ScheduleProgram, l: ScheduleLane): HTMLElement {
   const hand = host.hand;
   const tray = linesOf(host, p);
   const lines = tray.filter((t) => handOutOf(host, p, t, l));
   if (l.held || !hand || !lines.length) {
-    const slot = h('div', `sc-free${l.held ? ' held' : ''}`, l.held ? `Free slot. ${l.held} Nothing new starts here until it lifts.` : hand && p.steer ? `Free slot. ${tray[0] ? dropLine(p, tray[0], l).says : 'Nothing in the tray is ready to hand out.'}` : 'Free slot.');
+    const slot = h('div', `sc-free${l.held ? ' held' : ''}`, l.held ? `Free slot. ${l.held} ` : hand && p.steer ? `Free slot. ${tray[0] ? dropLine(p, tray[0], l).says : 'Nothing in the tray is ready to hand out.'}` : 'Free slot.');
+    if (l.held) slot.append(p.until ? untilWords(p.until) : 'Nothing new starts here until it lifts.');
     slot.dataset['free'] = l.id;
     return slot;
   }

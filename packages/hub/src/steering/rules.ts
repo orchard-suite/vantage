@@ -18,12 +18,15 @@ const floor = z.number().int().min(0).max(1000).describe('At least this many mov
 
 const why = z.string().trim().min(1).max(200).describe('Why the cap holds, in words a person reads on the roadmap: the record that set it, and when it lifts');
 
+const until = z.string().trim().regex(/^[A-Za-z][A-Za-z0-9]*-\d+$/, 'an item key or a record citation').describe('What ends the cap: an item, lifted when it is done, or a decision record, lifted when it is deprecated, superseded, or declined (VAN-3173)');
+
 export const ProgramLimitsSchema = z
   .object({
     cap: cap.optional(),
     floor: floor.optional(),
     share: z.number().min(0).max(100).optional().describe("Its target share of the department's work this month, in percent"),
     why: why.optional(),
+    until: until.optional(),
   })
   .strict();
 export type ProgramLimits = z.output<typeof ProgramLimitsSchema>;
@@ -33,6 +36,7 @@ export const RulesSchema = z
     cap: cap.optional().describe('The cap of every program under the scope that names none of its own'),
     floor: floor.optional().describe('The floor of every program under the scope that names none of its own'),
     why: why.optional(),
+    until: until.optional().describe('What ends the default cap'),
     quiet_days: z.number().int().min(1).max(365).optional().describe('A program untouched this many days is flagged quiet'),
     programs: z.record(z.string().min(1), ProgramLimitsSchema).optional().describe('A program by its scope id, over the defaults'),
   })
@@ -58,7 +62,8 @@ export function limitsOf(rules: Rules, program: string): ProgramLimits {
   const cap = own.cap ?? rules.cap;
   const floor = own.floor ?? rules.floor;
   const why = own.cap !== undefined ? own.why : (own.why ?? rules.why);
-  return { ...(cap !== undefined ? { cap } : {}), ...(floor !== undefined ? { floor } : {}), ...(own.share !== undefined ? { share: own.share } : {}), ...(why ? { why } : {}) };
+  const until = own.cap !== undefined ? own.until : (own.until ?? rules.until);
+  return { ...(cap !== undefined ? { cap } : {}), ...(floor !== undefined ? { floor } : {}), ...(own.share !== undefined ? { share: own.share } : {}), ...(why ? { why } : {}), ...(until ? { until } : {}) };
 }
 
 /** The scope tree: each scope's parent, for walking up, and its kind. */

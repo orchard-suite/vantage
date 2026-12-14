@@ -38,6 +38,7 @@ import { applyMarks, requireMarks } from '../tracking/shaken.ts';
 import type { Marks } from '../tracking/footing.ts';
 import { changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
+import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { recordFields } from './citations.ts';
 import { codeTaken } from '../tracking/codes.ts';
@@ -242,6 +243,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
   // A record write can leave or end a stale reference (VAN-3072).
   await queueDetectors(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
+  await queueLift(ctx.db, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, id))!]))[0]!;
 }
 
@@ -336,6 +338,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   for (const r of [row, replaces, link?.old]) if (r?.status === 'proposed') await recordRuled(ctx, p.orgId, r.id, r === row ? v.message : undefined);
   await queueDetectors(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
+  await queueLift(ctx.db, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
 }
 
@@ -440,6 +443,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
   if (old.status === 'proposed') await recordRuled(ctx, p.orgId, old.id);
   await queueDetectors(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
+  await queueLift(ctx.db, p.orgId);
   const [a, b] = await present(ctx, p, [(await placedById(ctx.db, p.orgId, old.id))!, (await placedById(ctx.db, p.orgId, id))!]);
   return { old: a!, new: b! };
 }
