@@ -8,8 +8,9 @@ import { replaceScopes } from '../scopes/repo.ts';
 import { write } from '../text/change.ts';
 import { scopeFacts } from '../steering/load.ts';
 import { findItem } from './access.ts';
-import { move, put } from './write.ts';
+import { move, put, release } from './write.ts';
 import { claim } from './work.ts';
+import { createWorker } from '../worker/loop.ts';
 
 const WORK = `title: Work
 kind: { prefix: WK, name: Work, lifecycle: flow }
@@ -80,6 +81,18 @@ describe('a walk-in', () => {
     expect(more).toEqual([]);
     expect(order).toMatchObject({ state: 'open', goals: [w.cache, w.show] });
     expect(said.line).toContain(`it runs as the walk-in order ${order!.key}`);
+  });
+
+  test('a session that lets go of its walk-in stops it, the worker comes to rest, and the limit has room again', async () => {
+    const w = await world();
+    await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        walkins: 1\n');
+    await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
+    await release(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'r1');
+    // The check never starts a walk-in's goal for its person, so a pass finds nothing new and the worker drains.
+    expect(await createWorker(w.t.ctx).drain()).toBeLessThan(20);
+    expect((await w.orders())[0]).toMatchObject({ state: 'stopped', goals: [w.cache] });
+    await claim(w.t.ctx, w.session('run-bbbb2222'), w.show, undefined, 'c2');
+    expect((await w.orders()).map((o) => o.state)).toEqual(['stopped', 'open']);
   });
 
   test('a walk-in counts against walkins, never the cap', async () => {

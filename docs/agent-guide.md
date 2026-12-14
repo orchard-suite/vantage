@@ -8242,7 +8242,9 @@ scopes:
   opens none. A session walks in once: its next item outside any order
   joins its walk-in order as another goal. The hub files the order for
   the person, so it is never the run's own work, spend, or filing; agents
-  are offered its goals, never the order. `walkins` counts a program's running walk-in orders, each
+  are offered its goals, never the order. The hub never starts a walk-in's
+  goals for its person: once nobody holds any of them, the session has
+  left it, and it stops, freeing its place under `walkins`. `walkins` counts a program's running walk-in orders, each
   once; its goals never count toward `cap`. A program with no `walkins`
   has no walk-in limit. A walk-in past it waits: its order is filed in
   the state Held, with why, and the claim is refused with the reason and

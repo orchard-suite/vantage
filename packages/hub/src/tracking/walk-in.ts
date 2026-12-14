@@ -124,14 +124,36 @@ export async function fileWalkIn(ctx: AppContext, p: Principal, f: Found, w: Exc
 /** Moves a walk-in order to held, as the hub, with why. */
 async function hold(ctx: AppContext, orgId: string, key: string, why: string): Promise<void> {
   const row = await maybe<{ id: string }>(ctx.db, 'select id from items where org_id = $1 and key = $2', [orgId, key]);
-  if (!row) return;
+  if (row) await moveOpen(ctx, orgId, row.id, HELD, `Held: ${why}.`);
+}
+
+/** The order's state for a walk-in whose session left it. */
+const STOPPED = 'stopped';
+
+/**
+ * Carries a walk-in order with goals still open (VAN-3172). A walk-in is
+ * its session's own work, so the check never starts its goals; once nobody
+ * holds any of them, its session has left it, and it stops, so it no
+ * longer counts against the walk-in limit. A session that takes the work
+ * again walks in anew.
+ */
+export async function carryWalkIn(ctx: AppContext, orgId: string, orderId: string, held: boolean): Promise<void> {
+  if (!held) await moveOpen(ctx, orgId, orderId, STOPPED, 'Its session left its work open, so the walk-in stopped; a session that takes it again walks in anew.');
+}
+
+/** Whether an order is a walk-in. */
+export const isWalkIn = (labels: Readonly<Record<string, unknown>>): boolean => labels[WALK_IN] === YES;
+
+/** Moves a working order, as the hub, to a state its kind has, with a note. */
+async function moveOpen(ctx: AppContext, orgId: string, id: string, to: string, note: string): Promise<void> {
   await itemTransaction(ctx.db, async (tx) => {
-    const s = await stateById(tx, row.id, true);
-    if (!s || s.state === HELD || s.class !== 'in-progress') return;
+    const s = await stateById(tx, id, true);
+    if (!s || s.state === to || s.class !== 'in-progress') return;
     const kind = await kindById(tx, s.kindId);
-    if (!kind?.definition.states.some((x) => x.id === HELD)) return;
+    const state = kind?.definition.states.find((x) => x.id === to);
+    if (!kind || !state) return;
     const members = await membersOf(tx, orgId, kind.definition);
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to: HELD, class: 'not-started', note: `Held: ${why}.` }, actor: HUB, key: undefined, answer: `${s.key} is held`, named: (x) => namedBy(kind.definition, x, members) });
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: state.class, note }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}`, named: (x) => namedBy(kind.definition, x, members) });
   });
 }
 

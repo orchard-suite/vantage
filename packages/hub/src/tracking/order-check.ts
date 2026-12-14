@@ -55,6 +55,7 @@ import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
 import { standsOf, type Stand } from './order-stands.ts';
 import { standingFor } from './standing-run.ts';
+import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 
@@ -87,7 +88,11 @@ interface PassEvent {
   readonly item_id: string;
   readonly type: EventData['type'];
   readonly data: EventData;
+  readonly actor_kind: string;
 }
+
+/** What the check itself writes on an order: news of a pass is never news to the next one, or a start that fails would wake it forever. */
+const OWN_WRITES = new Set<string>(['told', 'woke', 'changed']);
 
 /** One pass over the item events since the bookmark: each open order they touch is worked out again. Answers how many events it read and orders it carried. */
 export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read: number; orders: number }> {
@@ -103,14 +108,15 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
       [orgId],
     ))?.p ??
     bound;
-  const events = await ctx.db.query<PassEvent>(`select e.position, e.item_id, e.type, e.data from item_events e where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`, [orgId, from, bound]);
+  const events = await ctx.db.query<PassEvent>(`select e.position, e.item_id, e.type, e.data, e.actor_kind from item_events e where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`, [orgId, from, bound]);
   const ids = [...new Set(events.map((e) => e.item_id))];
-  const touched = ids.length
+  const news = [...new Set(events.filter((e) => !(e.actor_kind === 'system' && OWN_WRITES.has(e.type))).map((e) => e.item_id))];
+  const touched = news.length
     ? await ctx.db.query<{ id: string }>(
         `select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER}
            and (o.id = any($2::text[]) or exists (select 1 from item_links l where l.item_id = o.id and l.rel = 'waits-on' and l.target = any($2::text[])))
          order by o.key`,
-        [orgId, ids],
+        [orgId, news],
       )
     : [];
   for (const o of touched) {
@@ -349,6 +355,9 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   const kind = await kindById(ctx.db, order.kindId);
   if (!kind) return;
   const goals = await goalsOf(ctx, ctx.db, orderId, order.owner?.kind === 'user' ? order.owner.id : null);
+  // A walk-in's goals are its session's to work, never the check's to start; it finishes like any order once they close.
+  const open = goals.filter((g) => !closed(g));
+  if (isWalkIn(order.labels) && open.length) return carryWalkIn(ctx, orgId, orderId, open.some((g) => g.held));
   const ids = new Set([orderId, ...goals.map((g) => g.id)]);
   const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut);
   if (c.none) return;
