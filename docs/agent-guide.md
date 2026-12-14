@@ -1338,8 +1338,10 @@ forecast, and a link to its page. Its looks:
   or one run's item, and its cards run in the program's one order from
   now, each as wide as its likely time, with the lane's likely and late
   end after them. Left of now a strip shows what the lane shipped today,
-  with its release; what builders that finished shipped folds to one row
-  per program that opens to the list. A tray docked beside the schedule
+  and what builders that finished shipped sits on its program's row. The
+  column is a thin strip of counts until the reader opens it; open, each
+  item is a chip that names its title and release on hover, and the page
+  remembers the choice. A tray docked beside the schedule
   holds each program's lines no builder carries, in view while the page
   scrolls: their count, likely time, first ready item, and what blocks
   them. A program with no builder folds to one row. A card shows its

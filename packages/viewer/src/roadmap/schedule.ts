@@ -2,8 +2,9 @@
  * The Schedule look (VAN-3166): a program's builders as lanes, each card
  * placed from now by its likely time in the program's one order, with
  * each lane's likely and late end; left of now a strip of what each lane
- * shipped today, and what finished builders shipped folded to one row per
- * program; a free slot for the room the limit leaves, one short row; the
+ * shipped today, and what finished builders shipped on its program's row,
+ * in a column that stays a thin strip of counts until the reader opens it
+ * to chips; a free slot for the room the limit leaves, one short row; the
  * tray of lines no builder carries, docked beside the schedule so a slot
  * and a line are on screen together; and a program with no builder folded
  * to one row. A click on a free slot picks a line to hand out, and a
@@ -12,7 +13,7 @@
  * stay pinned left and the hours on top; text keeps its size and the page
  * pans in time.
  */
-import { HOUR, minutesText, scheduleSpan, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram } from '@vantage/layout/core';
+import { HOUR, minutesText, scheduleSpan, type ScheduleData, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { dropLine, type Drop } from './drag.ts';
 import { laneHead, scheduleCard, type CardHost } from './schedule-card.ts';
@@ -34,6 +35,10 @@ export interface ScheduleHost extends CardHost {
   /** Only cards and lines whose key or title holds these words. */
   readonly words?: string;
   readonly phone: boolean;
+  /** The shipped column opened to chips; else a thin strip of counts. */
+  readonly shippedOpen?: boolean;
+  /** Opens or closes the shipped column. */
+  readonly toggleShipped?: () => void;
   /** Hands a line out; none when the reader may not steer. */
   readonly hand?: (d: HandOut) => void;
 }
@@ -65,17 +70,23 @@ function desk(host: ScheduleHost, open: readonly ScheduleProgram[], folded: read
     t.style.left = `${m * PER_MINUTE}px`;
     axis.appendChild(t);
   }
-  grid.append(h('div', 'sc-c sc-ah', 'Builders · scroll for later'), h('div', 'sc-c sc-shiphead', 'Shipped today'), axis);
+  const wide = host.shippedOpen === true;
+  if (wide) grid.classList.add('ship-open');
+  const total = open.reduce((n, p) => n + p.shipped.length + p.lanes.reduce((m, l) => m + l.done.length, 0), 0);
+  const shipHead = h('button', 'sc-c sc-shiphead', wide ? 'Shipped today ‹' : `✓ ${total}`);
+  shipHead.type = 'button';
+  shipHead.title = wide ? 'Close the shipped column' : `${total} shipped today. Open the column.`;
+  shipHead.setAttribute('aria-expanded', String(wide));
+  const toggle = host.toggleShipped;
+  if (toggle) shipHead.addEventListener('click', () => toggle());
+  grid.append(h('div', 'sc-c sc-ah', 'Builders · scroll for later'), shipHead, axis);
   for (const p of open) {
-    const shipped = h('div', 'sc-c sc-pd');
-    const fold = shippedFold(p);
-    if (fold) shipped.appendChild(fold);
-    grid.append(programHead(p), shipped, h('div', 'sc-c sc-pt'));
+    grid.append(programHead(p), shippedCell('sc-pd', p.shipped, wide), h('div', 'sc-c sc-pt'));
     for (const l of p.lanes) {
       const free = l.kind === 'free' ? ' free' : '';
       const head = h('div', `sc-c sc-head${free}`);
       head.appendChild(laneHead(l, p));
-      grid.append(head, doneStrip(l), laneTrack(host, p, l));
+      grid.append(head, shippedCell('sc-done', l.done, wide), laneTrack(host, p, l));
     }
   }
   const wrap = h('div', 'sc-wrap');
@@ -93,28 +104,23 @@ function programHead(p: ScheduleProgram): HTMLElement {
   return el;
 }
 
-/** What the program shipped today that no builder at work carries, folded to its count. */
-function shippedFold(p: ScheduleProgram): HTMLElement | undefined {
-  if (!p.shipped.length) return undefined;
-  const el = h('details', 'sc-shipfold');
-  const more = p.lanes.some((l) => l.done.length) ? ' more' : '';
-  el.appendChild(h('summary', undefined, `${p.shipped.length}${more} shipped today`));
-  for (const d of p.shipped) el.appendChild(shippedRow(d));
-  return el;
-}
-
-function shippedRow(d: ScheduleLane['done'][number]): HTMLElement {
-  const row = h(d.url ? 'a' : 'div', 'sc-dn');
-  if (d.url && row instanceof HTMLAnchorElement) row.href = d.url;
-  const what = h('span');
-  what.append(h('span', 'rm-key', d.key), document.createTextNode(` ${d.title}`));
-  row.append(what, h('span', 'sc-shipped', d.release ? `Shipped · ${d.release}` : 'Shipped'));
-  return row;
-}
-
-function doneStrip(l: ScheduleLane): HTMLElement {
-  const el = h('div', 'sc-c sc-done');
-  for (const d of l.done) el.appendChild(shippedRow(d));
+/** What a row shipped today: its count in the thin strip, or a chip for each item, its title and release on hover. */
+function shippedCell(cls: string, done: readonly ScheduleShipped[], wide: boolean): HTMLElement {
+  const el = h('div', `sc-c ${cls}`);
+  if (!done.length) return el;
+  const says = (d: ScheduleShipped): string => `${d.key} ${d.title} · Shipped${d.release ? ` · ${d.release}` : ''}`;
+  if (!wide) {
+    const n = h('span', 'sc-count', `✓ ${done.length}`);
+    n.title = done.map(says).join('\n');
+    el.appendChild(n);
+    return el;
+  }
+  for (const d of done) {
+    const chip = h(d.url ? 'a' : 'span', 'sc-chip', d.key);
+    if (d.url && chip instanceof HTMLAnchorElement) chip.href = d.url;
+    chip.title = says(d);
+    el.appendChild(chip);
+  }
   return el;
 }
 

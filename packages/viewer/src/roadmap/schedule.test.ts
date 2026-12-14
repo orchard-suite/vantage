@@ -81,7 +81,7 @@ describe('the schedule drawn', () => {
     expect(cards[1]!.style.width).toBe(`${120 * 4 - 8}px`);
     expect(cards[0]!.classList.contains('stuck')).toBe(true);
     expect(cards[1]!.textContent).toContain('waits on SW-12 · frees 1');
-    expect(el.querySelector('.sc-done')!.textContent).toContain('Shipped · v1.4.0');
+    expect(el.querySelector<HTMLElement>('.sc-done .sc-count')!.title).toContain('Shipped · v1.4.0');
     expect(el.querySelector('.sc-free.held')!.textContent).toContain('one chain until the audit lifts');
     expect(el.querySelector('.sc-line-card')).toBeNull();
     expect(el.querySelector('.sc-fold')!.textContent).toContain('3 open');
@@ -116,14 +116,26 @@ describe('the schedule drawn', () => {
     expect(button.disabled).toBe(true);
   });
 
-  test('what finished builders shipped folds to one row that opens to the list', async () => {
+  test('the shipped column is a thin strip of counts until opened, then a chip for each item with its words on hover', async () => {
     const { renderSchedule } = await import('./schedule.ts');
-    const shipped = [{ key: 'SW-9', title: 'Cart', release: 'v1.2.0' }, { key: 'SW-8', title: 'Other' }];
+    const shipped = [{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0' }, { key: 'SW-8', title: 'Other' }];
     const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [{ ...shop, shipped }, ...SCHEDULE_FIXTURE.programs.slice(1)] };
-    const fold = renderSchedule({ data, phone: false, now: Date.parse(data.now), open: () => undefined }).querySelector<HTMLDetailsElement>('.sc-pd details.sc-shipfold')!;
-    expect(fold.open).toBe(false);
-    expect(fold.querySelector('summary')!.textContent).toBe('2 more shipped today');
-    expect(fold.querySelectorAll('.sc-dn')).toHaveLength(2);
+    let toggled = 0;
+    const draw = (shippedOpen: boolean) => renderSchedule({ data, phone: false, now: Date.parse(data.now), open: () => undefined, shippedOpen, toggleShipped: () => void toggled++ });
+    const thin = draw(false);
+    expect(thin.querySelector('.sc-grid')!.classList.contains('ship-open')).toBe(false);
+    // Two the program shipped and one its lane at work shipped.
+    expect(thin.querySelector('.sc-shiphead')!.textContent).toBe('✓ 3');
+    expect(thin.querySelector('.sc-pd .sc-count')!.textContent).toBe('✓ 2');
+    expect(thin.querySelector<HTMLElement>('.sc-pd .sc-count')!.title).toContain('SW-9 Cart · Shipped · v1.2.0');
+    expect(thin.querySelector('.sc-chip')).toBeNull();
+    thin.querySelector<HTMLButtonElement>('.sc-shiphead')!.click();
+    expect(toggled).toBe(1);
+    const wide = draw(true);
+    expect(wide.querySelector('.sc-grid')!.classList.contains('ship-open')).toBe(true);
+    const chips = [...wide.querySelectorAll<HTMLElement>('.sc-pd .sc-chip')];
+    expect(chips.map((c) => [c.textContent, c.title])).toEqual([['SW-9', 'SW-9 Cart · Shipped · v1.2.0'], ['SW-8', 'SW-8 Other · Shipped']]);
+    expect((chips[0] as HTMLAnchorElement).getAttribute('href')).toBe('/w/shop/work/SW-9');
   });
 
   test('a drag scrolls the page only near its edge, faster the closer it gets', () => {

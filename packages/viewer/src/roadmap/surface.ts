@@ -13,6 +13,7 @@
 import type { RoadmapLook } from '@vantage/model';
 import { isOpen, type RoadmapData, type RoadmapItem, type ScheduleData } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { recall, remember } from '../storage.ts';
 import { fillCardSheet } from './card-sheet.ts';
 import { installDrag, type Drop } from './drag.ts';
 import { LookBar, type BarLook } from './look-bar.ts';
@@ -62,6 +63,8 @@ function css(): void {
 
 /** The width a phone reads under, where the Schedule stacks its lanes. */
 const PHONE = '(max-width: 760px)';
+/** Where the page keeps whether the Schedule's shipped column is open. */
+const SHIPPED_KEY = 'vantage.schedule.shipped';
 const NO_SCHEDULE: ScheduleData = { now: new Date(0).toISOString(), programs: [], moves: [], times: '' };
 
 export class RoadmapSurface {
@@ -245,7 +248,9 @@ export class RoadmapSurface {
     const kind = this.opts.view?.kind;
     const order = this.source.steer ? { place: (k: string, horizon: string | undefined, place: Place) => void this.place(k, horizon, place) } : {};
     const hand = this.source.steer ? { hand: (d: Exclude<Drop, { kind: 'refused' }>) => void this.drop(d) } : {};
-    const host = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, ...hand, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
+    const open = recall(SHIPPED_KEY) === 'open';
+    const shipped = { shippedOpen: open, toggleShipped: () => (remember(SHIPPED_KEY, open ? 'closed' : 'open'), this.drawSchedule()) };
+    const host = { data: d, ...shipped, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, ...hand, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
     this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
     this.body.replaceChildren(this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
     const docked = this.look === 'schedule' && !this.phone ? renderDock(host) : undefined;

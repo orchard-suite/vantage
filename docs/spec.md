@@ -3770,8 +3770,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   lanes, from its stream limit and the freeze (steering's `cap` and its
   `why`), each card in the program's one order from now as wide as its
   likely agent time, each lane's likely and late end, a strip of what it
-  shipped today with its release (what finished builders shipped folds
-  to one row per program), free slots for the room the limit leaves, a
+  shipped today with its release (what finished builders shipped on its
+  program's row, in a column of counts that opens to chips), free slots for the room the limit leaves, a
   tray of the lines no builder carries docked beside the schedule, and a
   program with no builder folded to one row. Each program holds only
   the items whose scope falls in it, though its spaces serve others too.

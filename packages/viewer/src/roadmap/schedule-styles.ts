@@ -32,17 +32,24 @@ export const SC_CSS = `
 .sc-act:disabled{opacity:.6;cursor:default}
 
 .sc-wrap{width:max-content;min-width:100%}
-.sc-grid{display:grid;grid-template-columns:260px 280px var(--sc-w);width:max-content}
+.sc-grid{--sc-ship:64px;display:grid;grid-template-columns:260px var(--sc-ship) var(--sc-w);width:max-content}
+.sc-grid.ship-open{--sc-ship:200px}
 .sc-c{box-sizing:border-box;border-bottom:1px solid var(--line);min-width:0}
 .sc-ah,.sc-ph,.sc-head{grid-column:1}.sc-shiphead,.sc-pd,.sc-done{grid-column:2}.sc-axis,.sc-pt,.sc-track{grid-column:3}
 .sc-ah,.sc-shiphead,.sc-axis{position:sticky;top:0;z-index:4;height:34px;background:var(--panel);color:var(--muted);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--line)}
 .sc-ah,.sc-shiphead{display:flex;align-items:center;padding:0 14px}
+.sc-shiphead{width:100%;border-top:0;border-left:0;font:inherit;cursor:pointer;white-space:nowrap}.sc-grid:not(.ship-open) .sc-shiphead{justify-content:center;padding:0}
+.sc-shiphead:hover{color:var(--ink)}
 .sc-ah,.sc-ph,.sc-head{position:sticky;left:0;z-index:3;border-right:1px solid var(--line);background:var(--panel)}
 .sc-ah{z-index:5}
 .sc-shiphead,.sc-pd,.sc-done{border-right:1px solid var(--line);background:var(--sunken)}
 .sc-axis{position:sticky;border-bottom:1px solid var(--line)}
 .sc-tick{position:absolute;bottom:8px;padding-left:5px;border-left:1px solid var(--line2);color:var(--ink2);text-transform:none;letter-spacing:0;white-space:nowrap}
 .sc-ph,.sc-pd,.sc-pt{padding:12px 14px;background:var(--sunken)}
+.sc-grid:not(.ship-open) .sc-pd,.sc-grid:not(.ship-open) .sc-done{padding:12px 0;text-align:center}
+.sc-count{color:var(--ok-ink);font:590 var(--fs-xs) var(--mono);cursor:default}
+.sc-chip{display:inline-flex;align-items:center;height:20px;margin:0 4px 4px 0;padding:0 6px;border:1px solid var(--ok-line);border-radius:var(--r-s);background:var(--ok-bg);color:var(--ok-ink);font:590 var(--fs-xs) var(--mono);text-decoration:none;white-space:nowrap}
+.sc-chip:hover{border-color:var(--ok-ink)}
 .sc-ph{display:flex;flex-direction:column;gap:4px}
 .sc-pd{color:var(--ink2);font-size:var(--fs-xs);line-height:1.4}
 .sc-pname{font-size:var(--fs-m);font-weight:700}
@@ -53,8 +60,7 @@ export const SC_CSS = `
 .sc-kind{color:var(--faint);font-size:var(--fs-xs);letter-spacing:.06em;text-transform:uppercase}
 .sc-name{font-size:var(--fs-m);font-weight:650;line-height:1.3;color:var(--ink);text-decoration:none}
 .sc-who{color:var(--ok-ink);font-size:var(--fs-xs)}.sc-who.bad{color:var(--bad-ink);font-weight:650}
-.sc-done{display:flex;flex-direction:column;gap:8px;padding:12px}
-.sc-dn{display:flex;flex-direction:column;gap:2px;color:var(--ink);font-size:var(--fs-xs);line-height:1.35;text-decoration:none}
+.sc-done{padding:12px}
 .sc-shipped{color:var(--ok-ink)}
 .sc-track{position:relative;display:grid;justify-items:start;align-items:start;min-height:132px;padding:12px 0}
 .sc-track.free{min-height:0;padding:8px 0}
@@ -92,8 +98,6 @@ export const SC_CSS = `
 .sc-pick-line{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 8px;padding:6px 8px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--panel);color:var(--ink);font:inherit;font-size:var(--fs-s);text-align:left;cursor:pointer}
 .sc-pick-line:hover,.sc-pick-line:focus-visible{border-color:var(--accent)}
 .sc-pick-line .sc-line{grid-column:2}
-.sc-shipfold summary{color:var(--ok-ink);font-weight:590;cursor:pointer}
-.sc-shipfold .sc-dn{margin-top:8px}
 .sc-mark{position:absolute;top:6px;bottom:6px;width:3px;border-radius:var(--r-pill);background:var(--accent)}.sc-mark.refused{background:var(--bad-ink)}
 .sc-ghost{position:fixed;z-index:50;width:240px;pointer-events:none;box-shadow:var(--shadow2);opacity:.92}
 .sc-note{position:fixed;z-index:51;max-width:360px;padding:10px 12px;border:1px solid var(--accent);border-radius:var(--r-m);background:var(--panel);color:var(--ink);font-size:var(--fs-s);line-height:1.4;box-shadow:var(--shadow2);pointer-events:none}
