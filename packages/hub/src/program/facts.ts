@@ -99,6 +99,8 @@ export interface ProgramFacts {
   readonly next: readonly NextLine[];
   /** The next goal to hand out: the first stream that runs nothing yet, its outcome or its item, and the item it starts at. */
   readonly goal?: { readonly key: string; readonly title: string; readonly first: ItemLine };
+  /** Open work no stream reaches: under no open roadmap item and in no kind the one order reads, so no next answer names it (VAN-5041). */
+  readonly stray: Page<ItemLine>;
   readonly roadmap: readonly RoadmapHorizon[];
   readonly milestones: Page<MilestoneLine>;
   readonly waits: Page<ItemLine>;
@@ -340,12 +342,33 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'ne
   return { next, ...shown };
 }
 
+/** Every open item in a stream of the organization: each open top of a kind with a start limit, and every open part under one, as `next.ts` lays them out. `$1` is the organization. */
+const IN_STREAM = `with recursive t(id) as (
+    select x.id from items x join item_kinds xk on xk.id = x.kind_id where x.org_id = $1 and coalesce((xk.definition ->> 'startLimit')::int, 0) > 0 and x.parent_id is null and x.class in ('not-started', 'in-progress')
+    union all select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
+  select id from t`;
+
+/** Open work in the scope that no stream reaches, oldest first, each with what it sits under. */
+async function stray(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
+  const under = "(select u.key || ' ' || u.title || case when u.class in ('done', 'parked') then ', which is closed' else '' end from items u where u.id = i.parent_id)";
+  const r = await page(ctx, w, ITEMS, `${OPEN} and ${WORK} and i.id not in (${IN_STREAM})`, 'i.created_at, i.key', `${BASIC}, ${under} as under`);
+  return { rows: r.rows.map((x) => line(x, x['under'] ? `under ${String(x['under'])}` : 'under no outcome')), total: r.total };
+}
+
+/** What a program holds past an order's own goals: the next goal to hand out, and the open work no stream reaches. An order that closes says both (VAN-5049 point 15). */
+export async function programAhead(ctx: AppContext, p: Principal, scope: string): Promise<Pick<ProgramFacts, 'goal' | 'stray'>> {
+  const w = await inScope(ctx, p, scope);
+  const [up, loose] = await Promise.all([nextUp(ctx, w), stray(ctx, w)]);
+  return { ...(up.goal ? { goal: up.goal } : {}), stray: loose };
+}
+
 /** Everything the program read says of one scope and the scopes under it. */
 export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
   const today = dayOf(now);
   const w = await inScope(ctx, p, scope);
-  const [up, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+  const [up, loose, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
     nextUp(ctx, w),
+    stray(ctx, w),
     roadmap(ctx, w),
     milestones(ctx, p, w, today),
     waits(ctx, w),
@@ -363,5 +386,5 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
   ]);
-  return { today, ...up, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, orphan: shipped, closing: closed, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, ...up, stray: loose, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, orphan: shipped, closing: closed, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
 }

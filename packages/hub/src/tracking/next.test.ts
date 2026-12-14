@@ -16,6 +16,8 @@ import { queue } from './queue.ts';
 import { kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
 import { programPartText } from '../program/thing.ts';
+import { listenerBeat } from './wake.ts';
+import { aheadLines } from './order-check.ts';
 import { deskParts } from '../desk/read.ts';
 import type { EventData } from './state.ts';
 
@@ -68,7 +70,7 @@ async function world() {
     for (const g of goals) await link(t.ctx, session, key, { rel: 'waits-on', target: g }, `l-${key}-${g}`);
     return key;
   };
-  return { t, p, session, plan, item, rest, happen, answer, order, pass: () => orderPass(t.ctx, p.orgId) };
+  return { t, p, own, session, plan, item, rest, happen, answer, order, pass: () => orderPass(t.ctx, p.orgId) };
 }
 
 describe('the one order', () => {
@@ -174,5 +176,27 @@ describe('the one order', () => {
     const told = (await w.t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [o])).map((r) => r.news);
     expect(told.at(-1)).toContain(`${b} (Show prices on the board) is next`);
     expect(told.at(-1)).not.toContain(`${a} (Read prices through the cache) is next`);
+  });
+  test('open work no stream reaches shows in the program\'s next part, and an order that closes names it with the roadmap\'s next goal (VAN-5041)', async () => {
+    const w = await world();
+    const goal = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me', scope: 'shop' }, 'goal')).key;
+    const loose = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Try the board on two phones', owner: 'me', scope: 'shop' }, 'loose')).key;
+    const next = await w.plan('Show prices on the board', { horizon: 'now' });
+    const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
+    expect(program).toContain('2 open items off the roadmap, which no stream reaches');
+    expect(program).toMatch(new RegExp(`- off the roadmap: \\[${loose}\\]\\(\\S+\\) Try the board on two phones \\(todo\\), under no outcome`));
+    expect(program).toContain(`next goal to hand out: ${next} Show prices on the board`);
+    const { key } = await put(w.t.ctx, w.session, { kind: `${w.own.slug}/orders`, title: 'Price the shipping', scope: 'shop' }, 'o-scoped');
+    await link(w.t.ctx, w.session, key, { rel: 'waits-on', target: goal }, 'l-scoped');
+    await w.pass();
+    await w.happen(goal, { type: 'moved', from: 'todo', to: 'done', class: 'done' });
+    await w.pass();
+    const woke = (await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] })).find((x) => x.item === key);
+    const said = woke!.message!.split('\n').find((l) => l.startsWith('Next: '))!;
+    expect(said).toContain(`${next} (Show prices on the board) is the roadmap's next goal.`);
+    expect(said).toContain(`One open item sits off the roadmap, where no stream reaches: ${loose} (Try the board on two phones).`);
+    expect(said).not.toContain('nothing starts now');
+    // A program that holds nothing says so, never a list of ideas.
+    expect(aheadLines({ stray: { rows: [], total: 0 } })).toEqual(['The roadmap holds no open goal, and no open work sits off it.']);
   });
 });
