@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.46.0](https://github.com/orchard-suite/vantage/compare/v6.45.1...v6.46.0) (2026-12-14)
+
+### Features
+
+* **vantage:** drop on every schedule lane ([d9ee3c1](https://github.com/orchard-suite/vantage/commit/d9ee3c1d86cabf656f3829f37d52ab866ad91af7))
+
 ## [6.45.1](https://github.com/orchard-suite/vantage/compare/v6.45.0...v6.45.1) (2026-12-14)
 
 ### Bug Fixes
