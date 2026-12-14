@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.48.0](https://github.com/orchard-suite/vantage/compare/v6.47.0...v6.48.0) (2026-12-14)
+
+### Features
+
+* **vantage:** admins see a viewed person's day ([a4242bd](https://github.com/orchard-suite/vantage/commit/a4242bdc08709b767d4704fee872f7e3479c07db))
+
 ## [6.47.0](https://github.com/orchard-suite/vantage/compare/v6.46.0...v6.47.0) (2026-12-14)
 
 ### Features
