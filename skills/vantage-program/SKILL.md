@@ -86,13 +86,16 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
   nothing should follow.
   Found something no detector did? File an insight with its evidence.
 - **Triage a new item** on the event that files it. Place it under the
-  outcome it serves (`split`: a `part-of` link), link what it waits on
+  parent it serves (`split`: a `part-of` link), link what it waits on
   and the record that decided it (`link`), set its place in its horizon
   (`order`). Then write one proposal (`PROP`) with what your policy does
   not let you set: its size, and its horizon when it has none and your
   policy does not list `horizon`; never try a change first to see. Never
-  leave a new item unsized. An item with no outcome that fits is a
-  question for the owner, never a guess.
+  leave a new item unsized. A parent is an outcome, or an item under
+  one: find it before you weigh the outcomes. Read the item's body for
+  the items it names or builds on, and their parents; an item that
+  extends another goes under it. Only when no item and no outcome fits
+  is it a question for the owner, never a guess.
 - **Act on a roadmap health insight**, one of the nine below
   (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
@@ -101,7 +104,8 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
     `decision` to it (`file`). Work already done is a note to the owner.
   - `shipped-open`: read its proof; ask its holder or owner to report it
     done, or what is still open. Reporting another's work done is theirs.
-  - `no-outcome`: link it `part-of` the outcome it serves (`split`).
+  - `no-outcome`: link it `part-of` the parent it serves, found as
+    triage finds one (`split`).
   - `big-unsplit`: split it into parts that each fit one sitting
     (`split`).
   - `wait-order`: move the waited-on item up, or the waiting one back
@@ -158,7 +162,11 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
   `ask` naming the move in `steering`), never write `steering` under
   your delegation.
 - **Ask only what the data cannot answer**, on the item it is about
-  (`ask`), one question per decision. Never ask leave to propose: the
+  (`ask`), one question per decision. Write it for an owner who opens it
+  cold: name each item by its title, say in `why` what their answer
+  changes for them, never which insight it ends, and offer only answers
+  that settle it. A pick that leaves the owner a warning to clear is no
+  pick: when every answer does, you have not found the parent yet. Never ask leave to propose: the
   proposal is the question, and its owner answers it by accepting or
   declining. A date, a promise, a priority
   between outcomes, and a dismissal are the owner's; a forecast, a count,
@@ -167,5 +175,10 @@ week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
 ## Finish
 
 Each act names the delegation in the item's history, and the owner reads
-it at `delegations/<n>#acts`. Leave proposals, status drafts, and asks to
+it at `delegations/<n>#acts`. Before you end, withdraw each open question
+your side asked that the data now answers, with the fact that settled it
+(`withdraw`): a card that says `next turn` names the person a question
+waits on, and a write's answer names your side's question still open on
+the item it changed. A question that waits on nothing never stays on the
+owner's Desk. Leave proposals, status drafts, and asks to
 the people they wait on, and say in your note which ones wait.

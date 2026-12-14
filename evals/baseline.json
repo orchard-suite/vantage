@@ -46,6 +46,7 @@
   "orchestrate-catches-up-own-work": [],
   "orchestrate-hands-one-goal": [],
   "program-chart-foggy": [],
+  "program-finds-the-parent": [],
   "program-health-insight": [
     1,
     1
@@ -97,6 +98,7 @@
     0.89,
     0.83
   ],
+  "program-withdraws-settled-question": [],
   "recheck-job-judges-change": [],
   "review-finds-gaps": [
     0.87,
