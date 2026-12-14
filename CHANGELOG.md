@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.43.0](https://github.com/orchard-suite/vantage/compare/v6.42.0...v6.43.0) (2026-12-14)
+
+### Features
+
+* **vantage:** lift a limit when what it names ends ([359a4ef](https://github.com/orchard-suite/vantage/commit/359a4efa163edc180759e6f79730d2f236b5be75))
+
 ## [6.42.0](https://github.com/orchard-suite/vantage/compare/v6.41.0...v6.42.0) (2026-12-14)
 
 ### Features
