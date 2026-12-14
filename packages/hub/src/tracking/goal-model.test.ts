@@ -172,7 +172,7 @@ describe("a person's goals page (VAN-3108)", () => {
     const shown = (await pageModel(t, `/w/${mine}/goals?year=2027&dropped=1`, ada.headers, 'goals')).view.body;
     expect(shown.kind === 'person' && shown.dropped && 'rows' in shown.dropped ? shown.dropped.rows.map((g) => g.title) : []).toEqual(['Old idea']);
     expect((await readText(t.ctx, a, [`${mine}#goals:2027`])).text).toContain('Department (1):\n  DEPT-1');
-    expect((await readText(t.ctx, a, ['~#goals:2027'])).text).toContain('my goals for 2027, in every workspace: review weights 110 of 100');
+    expect((await readText(t.ctx, a, ['~#goals:2027'])).text).toContain('my goals for 2027, in every space: review weights 110 of 100');
     // The manager reads the same goals, read only; the department goal sits in a workspace they may not open, so it is counted.
     const theirs = (await goalsView(t.ctx, bob.principal, mine, 2027)).person!;
     expect(theirs.readOnly).toBe(true);

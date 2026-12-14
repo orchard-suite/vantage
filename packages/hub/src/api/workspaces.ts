@@ -134,7 +134,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ id: ws.id, slug: ws.slug, name: input.name ?? ws.name, settings });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/archive', summary: 'Archive a team workspace: kept whole and read-only, out of every list, search, and answer for everyone until a Platform admin restores it (VAN-3077). Its owner and Platform admins only', tag: 'workspaces', params: ['workspace'], auth: 'author', responses: { '200': 'archived', '403': 'not the owner or a Platform admin' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/archive', summary: 'Archive a team space: kept whole and read-only, out of every list, search, and answer for everyone until a Platform admin restores it (VAN-3077). Its owner and Platform admins only', tag: 'workspaces', params: ['workspace'], auth: 'author', responses: { '200': 'archived', '403': 'not the owner or a Platform admin' } });
   app.post('/workspaces/:workspace/archive', async (c) => {
     const p = principal(c);
     return c.json(await archiveWorkspace(ctx, p, who(p), c.req.param('workspace')));

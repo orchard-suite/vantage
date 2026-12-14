@@ -21,7 +21,7 @@ export const TopicGrantSchema = z
     applies: z.string().trim().min(1).max(200).optional().describe('One sentence that says when a reader is in the domain, such as "when you build on or change the cloud platform" (VAN-3092)'),
   })
   .strict()
-  .refine((g) => (g.owner === undefined) !== (g.workspace === undefined), 'a topic is handed to an owner: <scope> or a workspace: <slug>, one of the two');
+  .refine((g) => (g.owner === undefined) !== (g.workspace === undefined), 'a topic is handed to `owner: <scope>` or `workspace: <slug>`, one of the two');
 
 export type TopicGrant = z.output<typeof TopicGrantSchema>;
 

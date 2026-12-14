@@ -75,7 +75,7 @@ async function checkHome(ctx: AppContext, p: Principal, chart: readonly Scope[],
   if (!kinds.includes(s.kind)) throw badRequest(`scope ${scope} is ${s.kind === '' ? 'of no kind' : `a ${s.kind}`}, and the tree gives a home to ${kinds.join(', ') || 'no kind'} (homes: in scopes)`);
   const ws = await ctx.db.query<{ scope: string | null }>("select scope from workspaces where org_id = $1 and slug = $2 and kind = 'team'", [p.orgId, slug]);
   if (!ws[0]) throw badRequest(`no team space ${slug} to be the home of ${scope}`);
-  if (ws[0].scope !== scope) throw badRequest(`space ${slug} belongs to ${ws[0].scope ?? 'the whole estate'}; a home is a space its scope owns, so name it under workspaces: as ${slug}: ${scope} first`);
+  if (ws[0].scope !== scope) throw badRequest(`space ${slug} belongs to ${ws[0].scope ?? 'the whole estate'}; a home is a space its scope owns, so name it under \`workspaces:\` as \`${slug}: ${scope}\` first`);
 }
 
 /** The changes from one tree's governance to another's, for the scopes both hold. */

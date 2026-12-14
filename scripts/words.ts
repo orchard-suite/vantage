@@ -25,12 +25,13 @@ export function glossary(guide: string): string {
  * Every word a `Replaces:` line retires. A word written with a capital (a
  * page's name, such as Desk) matches only that case; the rest match any. A
  * word joined to a path, a field, or a hyphenated name (`workspace/document`,
- * `workspace:shop`, `outcome:`) is a name a file or a call types, and stays.
+ * `workspace:shop`, `outcome:`), or written in code font, is a name a file
+ * or a call types, and stays.
  */
 export function retired(guide: string): Retired[] {
   const words = new Set<string>();
   for (const m of glossary(guide).matchAll(/^- \*\*Replaces:\*\* (.+)$/gm)) for (const w of m[1]!.split(',')) words.add(w.trim());
-  return [...words].sort().map((word) => ({ word, pattern: new RegExp(`(?<![/.$#:_\\w?=-])${word.replace(/[-]/g, '\\-')}s?(?![:/=_\\w-]|\\.\\w|\\. …)`, /^[A-Z]/.test(word) ? '' : 'i') }));
+  return [...words].sort().map((word) => ({ word, pattern: new RegExp(`(?<![/.$#:_\\w?=\`-])${word.replace(/[-]/g, '\\-')}s?(?![/=_\\w\`-]|:\\S|\\.\\w|\\.\\$|\\. …)`, /^[A-Z]/.test(word) ? '' : 'i') }));
 }
 
 /** One line of prose, where it sits. */

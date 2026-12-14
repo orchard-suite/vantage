@@ -29,6 +29,12 @@ async function files(globs: readonly string[]): Promise<string[]> {
 /** A noun handed to the helper that counts it into a sentence. */
 const PLURAL = /\bplural\([^,()]+,\s*['"]([^'"]+)['"]/g;
 
+/**
+ * A string as a reader takes its words: code font is a name typed, and an
+ * outline row's first column (`routines  what it holds`) is an address.
+ */
+const said = (text: string): string => text.replace(/^['"`]|['"`]$/g, '').replace(/`[^`]*`/g, '').replace(/^[\w#./:-]+ {2}/, '');
+
 const guide = await Bun.file(join(ROOT, GUIDE)).text();
 const words = retired(guide);
 
@@ -41,8 +47,10 @@ describe("Vantage's words", () => {
   test('no retired word is shown or answered in code', async () => {
     const found: string[] = [];
     for (const f of await files(CODE)) {
-      for (const s of shownNodes(f, await Bun.file(join(ROOT, f)).text(), true)) {
-        const hit = words.find((w) => w.pattern.test(s.text));
+      const src = await Bun.file(join(ROOT, f)).text();
+      for (const s of shownNodes(f, src, true)) {
+        const raw = s.spans.map(([from, to]) => said(src.slice(from, to))).join(' … ');
+        const hit = words.find((w) => w.pattern.test(raw));
         if (hit) found.push(`${f}:${s.line} "${s.text}": "${hit.word}" retired (guide#vantages-words)`);
       }
       // A lone noun counted into a sentence is shown too: plural(n, 'outcome').

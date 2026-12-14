@@ -169,7 +169,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens revisions, generations, and Sprout's turns spent on the organization's model API, by model and direction." }),
     sproutTurns: meter.createCounter('vantage.sprout.turns', { description: 'Sprout turns that ended, by initiative and model.' }),
     aiAsks: meter.createCounter('vantage.ai.asks', { description: 'Small asks on a page (reword, title, summary) that ended, by ask and initiative.' }),
-    sproutSkillReads: meter.createCounter('vantage.sprout.skill_reads', { description: "Reads of the estate's skill marketplace, by outcome: read or failed." }),
+    sproutSkillReads: meter.createCounter('vantage.sprout.skill_reads', { description: "Reads of the estate's skill marketplace, by `outcome`: read or failed." }),
     sproutSkillUses: meter.createCounter('vantage.sprout.skill_uses', { description: 'Skills a Sprout turn used, by where each came from: marketplace, estate, space, or unknown.' }),
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by initiative.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
@@ -197,10 +197,10 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     mentions: meter.createCounter('vantage.mentions', { description: 'People a comment newly mentioned and told, by surface.' }),
     reactions: meter.createCounter('vantage.reactions', { description: 'Reactions put on or taken off boxes, by kind and change.' }),
     agentCalls: meter.createCounter('vantage.agent.calls', { description: 'Agent tool calls, by tool, initiative, and whether the tool is in the core list.' }),
-    journalTurns: meter.createCounter('vantage.journal.turns', { description: 'Finished turns the hub took in for a journal job, and how the job settled them, by source and outcome: received, written, passed (JNL-5002).' }),
+    journalTurns: meter.createCounter('vantage.journal.turns', { description: 'Finished turns the hub took in for a journal job, and how the job settled them, by source and `outcome`: received, written, passed (JNL-5002).' }),
     journalTurnLag: meter.createHistogram('vantage.journal.turn_lag', { unit: 's', description: "Seconds from a turn's end until its journal job settled it, by source and initiative (JNL-5002).", advice: { explicitBucketBoundaries: [60, 300, 600, 1800, 3600, 7200, 21600, 86400] } }),
-    jobActs: meter.createCounter('vantage.job.acts', { description: 'What jobs did for people and what became of it, by template and outcome: made, moved, undone, dismissed (VAN-5022).' }),
-    indexPushes: meter.createCounter('vantage.index.pushes', { description: 'Things the search index took or refused, by outcome: put, removed, failed (VAN-3084).' }),
+    jobActs: meter.createCounter('vantage.job.acts', { description: 'What jobs did for people and what became of it, by template and `outcome`: made, moved, undone, dismissed (VAN-5022).' }),
+    indexPushes: meter.createCounter('vantage.index.pushes', { description: 'Things the search index took or refused, by `outcome`: put, removed, failed (VAN-3084).' }),
     agentChars: meter.createCounter('vantage.agent.chars', { unit: '{character}', description: 'Characters agent tool calls took and answered, by tool and direction.' }),
   };
 }
@@ -333,7 +333,7 @@ export function observeSproutMeasures(db: Db, meter: Meter = hubMeter()): void {
   const g = (name: string, description: string, unit?: string) => meter.createObservableGauge(`vantage.sprout.measure.${name}`, { description, ...(unit ? { unit } : {}) });
   const people = g('people', 'People by window: week (took a turn in the last 7 days), may (may use the hub), kept (still using it 30 days after their first turn), kept_of (whose first turn was 30 days ago or more), month (took a turn this month).');
   const turns = g('turns', 'Sprout turns in the last 30 days, by whether they called a tool outside the hub: outside or all.');
-  const acts = g('acts', "Acts kept for a person's Send in the last 30 days, by outcome: held or sent.");
+  const acts = g('acts', "Acts kept for a person's Send in the last 30 days, by `outcome`: held or sent.");
   const cost = g('cost_per_person', "This month's Sprout cost for each person who took a turn in it.", 'USD');
   meter.addBatchObservableCallback(async (r) => {
     const all = await measureCounts(db, monthStart()).catch(() => undefined);

@@ -35,7 +35,7 @@ export async function scopesOutline(ctx: AppContext, p: Principal): Promise<stri
   }
   const unscoped = (await memberWorkspaces(ctx.db, p)).filter((w) => !s.workspaces.has(w.slug)).length;
   lines.push(`${unscoped} space${unscoped === 1 ? '' : 's'} name no scope and belong to the whole estate`);
-  lines.push(`parts: ${SCOPES}#scopes.<id>, ${SCOPES}#workspaces; a space names its scope by a line under spaces (slug: <scope>, or slug: { owner: <scope>, program: <scope>, level: general|internal|restricted, work: <kind prefix> }); a scope hands out a topic under its topics: (topic: { owner: <scope> } or { workspace: <slug> }, with a steward; guide#topics)`);
+  lines.push(`parts: ${SCOPES}#scopes.<id>, ${SCOPES}#workspaces; a space names its scope by a line under \`workspaces:\` (slug: <scope>, or slug: { owner: <scope>, program: <scope>, level: general|internal|restricted, work: <kind prefix> }); a scope hands out a topic under its topics: (topic: { owner: <scope> } or \`{ workspace: <slug> }\`, with a steward; guide#topics)`);
   return lines;
 }
 

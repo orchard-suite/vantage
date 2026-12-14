@@ -137,7 +137,7 @@ async function asking(ctx: AppContext, f: Found): Promise<string | undefined> {
 export async function askNow(ctx: AppContext, p: Principal, f: Found, key: string | undefined): Promise<WriteAnswer> {
   const s = f.item;
   const outcome = s.links.find((l) => l.rel === 'part-of');
-  const cost = outcome ? `A part of an outcome: it carries the cost its initiative names.` : seenInUse(await bodyOf(ctx, s));
+  const cost = outcome ? `A part of an initiative: it carries the cost its initiative names.` : seenInUse(await bodyOf(ctx, s));
   if (!cost) throw badRequest(`${s.key} names no cost seen in use, so nobody may ask for it in now (ORC-0072); write its Seen in use section, then ask again`);
   if (!s.owner) throw badRequest(`${s.key} has no owner to say yes; give it one (owner: me) before it is asked into now`);
   const already = await asking(ctx, f);

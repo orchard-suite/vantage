@@ -150,7 +150,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/disable', summary: 'Delete a workspace: out of service now, purged after the grace period unless an admin restores it', tag: 'admin', params: ['workspace'], auth: 'admin' });
+  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/disable', summary: 'Delete a space: out of service now, purged after the grace period unless an admin restores it', tag: 'admin', params: ['workspace'], auth: 'admin' });
   app.post('/admin/workspaces/:workspace/disable', async (c) => {
     const p = principal(c);
     const done = await deleteWorkspace(ctx, p, who(p), c.req.param('workspace'));

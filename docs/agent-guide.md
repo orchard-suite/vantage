@@ -4121,21 +4121,21 @@ to no item. It is one HTML file on the item, and the item holds one
 verdict about it. Nobody decides when to make one: the hub works out
 which done items are owed a page.
 
-**Which items get one.** Only an outcome: a done item of a kind that
+**Which items get one.** Only an initiative: a done item of a kind that
 delivers, with no item of a kind that delivers above it (nothing above
 it, or only a goal or a milestone). An item's pieces are its parts that
 are not steps, and the items it names as proof.
 
-- An outcome with pieces gets one page that tells the whole initiative:
+- An initiative with pieces gets one page that tells the whole initiative:
   its direct pieces, with what their own pieces did folded in. A
-  quarter's phase initiative is an outcome, and its page tells the
+  quarter's phase initiative is an initiative, and its page tells the
   quarter.
-- An item under an outcome, at any depth, is told in the outcome's page
+- An item under an initiative, at any depth, is told in the initiative's page
   and gets none of its own, with a picture or without. Its pictures are
-  the outcome's page's to use.
-- An outcome with no pieces gets a small page only when it holds a
+  the initiative's page's to use.
+- An initiative with no pieces gets a small page only when it holds a
   picture.
-- A page is made once, when the outcome is done and the work under it
+- A page is made once, when the initiative is done and the work under it
   rests. A piece that finishes later, or a release that lands under it,
   makes no new edition. A run started by hand for the item makes one.
 - Done is done: an item reported done on a person's word counts. Its
@@ -7035,7 +7035,7 @@ its install's space alone. Run now runs it at once.
   confident and warm about the product, never louder than the facts.
   Small words, short sentences, no dashes for pauses, no first person.
   It names no person: the work is told by what it does.
-- **Small.** One outcome, the tree under it, and the pictures it uses.
+- **Small.** One initiative, the tree under it, and the pictures it uses.
   Stop at the budget: with no verdict given, the hub fires it once
   more.
 
