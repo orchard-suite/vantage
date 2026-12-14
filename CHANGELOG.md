@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.45.0](https://github.com/orchard-suite/vantage/compare/v6.44.1...v6.45.0) (2026-12-14)
+
+### Features
+
+* **vantage:** run a walk-in as an order of its own ([bfda28d](https://github.com/orchard-suite/vantage/commit/bfda28dbb16752afacf1df554e901bdd932a37b8))
+
 ## [6.44.1](https://github.com/orchard-suite/vantage/compare/v6.44.0...v6.44.1) (2026-12-14)
 
 ### Bug Fixes
