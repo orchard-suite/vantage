@@ -12,6 +12,8 @@ import { acts } from '../models/agent-acts.ts';
 /** Kinds whose items never count as work in flight: outcomes move from their parts, and the rest are not work. */
 const NOT_FLIGHT = [...NOT_WORK, 'roadmap-item'];
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
+/** The item (aliased `i`) is the goal of a running walk-in order: it counts against `walkins`, never the cap (VAN-3172 point 4). */
+const IN_WALK_IN = `exists (select 1 from item_links wl join items wo on wo.id = wl.item_id where wl.target = i.id and wl.rel = 'waits-on' and wo.class = 'in-progress' and wo.labels ->> 'walk_in' = 'yes')`;
 const SCOPE = '(coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)))';
 /** How deep a lineup reaches below a lined-up item. */
 const DEPTH = 8;
@@ -37,7 +39,7 @@ export async function scopeFacts(db: Db, orgId: string, vis?: { readonly sql: st
   const extra = params.length + 1;
   const items = await db.query<{ scope: string; load: number; touched: Date | null }>(
     `select ${SCOPE} as scope,
-            count(*) filter (where (i.class = 'in-progress' or (i.class = 'not-started' and i.claim_until > now())) and ${ROOT} <> all($${extra}::text[]))::int as load,
+            count(*) filter (where (i.class = 'in-progress' or (i.class = 'not-started' and i.claim_until > now())) and ${ROOT} <> all($${extra}::text[]) and not ${IN_WALK_IN})::int as load,
             max(i.updated_at) as touched
        from items i join item_kinds k on k.id = i.kind_id where ${where} group by 1`,
     [...params, NOT_FLIGHT],

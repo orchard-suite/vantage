@@ -114,7 +114,8 @@ describe('runs', () => {
     expect(r.name).toBe('Cache bundle');
     expect([r.agent, r.client, r.machine, r.person]).toEqual(['claude-code', 'claude-code', 'laptop-1', 'author@example.com']);
     expect(r.items.map((i) => [i.key, i.size, i.proof, !!i.shipped])).toEqual([['AUTH-1', 'medium', ['commit abc1234', '12 tests'], true]]);
-    expect(r.filed.map((f) => f.key)).toEqual(['AUTH-4']);
+    // AUTH-4 and AUTH-5 are the walk-in orders its claims opened, the hub's and never the run's own filing.
+    expect(r.filed.map((f) => f.key)).toEqual(['AUTH-6']);
     expect(r.before?.id).toBe('run-bbbb2222');
     expect(r.after).toBeNull();
     const text = await runsThing(t.ctx, me.principal, 'run-aaaa1111', undefined);
@@ -123,7 +124,7 @@ describe('runs', () => {
     expect(text).toContain('earlier run: runs/run-bbbb2222');
     expect(text).toContain('Handed out by author@example.com');
     expect(text).toMatch(/- AUTH-1 Cache the prices \(size medium\): took (under a minute|\d+ m), shipped .* checked: commit abc1234; 12 tests/);
-    expect(text).toContain('## Items filed (1)\n\n- AUTH-4 Warm the cache on deploy');
+    expect(text).toContain('## Items filed (1)\n\n- AUTH-6 Warm the cache on deploy');
     // Renewals move the claim's end and leave no line of their own; the claim's line says it was extended (VAN-3121).
     expect(text).toMatch(/AUTH-1: started working on it, until [^,\n]*, extended\n/);
     expect(text).not.toContain('kept working on it');

@@ -116,8 +116,8 @@ export async function weighRows(ctx: AppContext, p: Principal, itemKeys: readonl
         select d.seed, l.item_id, d.depth + 1 from down d join item_links l on l.target = d.id and l.rel = 'waits-on' where d.depth < ${DEPTH}
       )
       select d.seed, i.id, min(d.depth)::int as depth, i.key, i.title, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, ${URGENCY_SQL} as urgency
-        from down d join items i on i.id = d.id
-       where i.org_id = $3 and (d.depth = 0 or i.class not in ('done', 'parked')) and ${vis.sql}
+        from down d join items i on i.id = d.id join item_kinds k on k.id = i.kind_id
+       where i.org_id = $3 and (d.depth = 0 or (i.class not in ('done', 'parked') and coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> 'order')) and ${vis.sql}
        group by d.seed, i.id, i.key, i.title, i.workspace_id, i.labels`,
     [itemKeys, recordIds, p.orgId, ...vis.params],
   );

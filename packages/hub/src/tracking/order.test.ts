@@ -69,8 +69,8 @@ async function world(env?: Record<string, string>) {
 describe('the order kind', () => {
   test('is working, done, or stopped, keeps whose move it is, and is not work', () => {
     const def = shippedDef('order');
-    expect(def.states.map((s) => `${s.id}:${s.class}`)).toEqual(['open:in-progress', 'done:done', 'stopped:parked']);
-    expect(def.labels.map((l) => l.name)).toEqual(expect.arrayContaining(['move', 'seat', 'together', 'from', 'tries']));
+    expect(def.states.map((s) => `${s.id}:${s.class}`)).toEqual(['open:in-progress', 'held:not-started', 'done:done', 'stopped:parked']);
+    expect(def.labels.map((l) => l.name)).toEqual(expect.arrayContaining(['move', 'seat', 'together', 'from', 'tries', 'walk_in']));
     expect(def.labels.find((l) => l.name === 'move')?.choices).toEqual(['run', 'machine', 'person']);
     // Only the hub finishes it; its person stops it with a note.
     expect(def.moves.find((m) => m.to === 'done')?.who).toEqual(['proof']);

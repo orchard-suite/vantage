@@ -112,6 +112,8 @@ export interface ScheduleLane {
   readonly held?: string;
   /** The order's id, for a drag that moves a goal to it. */
   readonly order?: string;
+  /** Its order is a walk-in (VAN-3172): it counts against the walk-in limit, never the cap. */
+  readonly walkIn?: true;
 }
 
 /** A line no builder carries: a stream of the program waiting in its tray. */
@@ -144,6 +146,8 @@ export interface ScheduleProgram {
   readonly why?: string;
   /** What ends the limit, when it names one (VAN-3173). */
   readonly until?: { readonly key: string; readonly title: string; readonly url: string };
+  /** How many walk-in orders may run at once, when its steering says (VAN-3172). */
+  readonly walkins?: number;
   readonly lanes: readonly ScheduleLane[];
   readonly tray: readonly ScheduleLine[];
   /** What it finished today that no lane carried. */

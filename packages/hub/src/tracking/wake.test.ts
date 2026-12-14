@@ -123,15 +123,15 @@ describe('a wake names the session that waited', () => {
 
   test('a question the session asked wakes it when the person answers', async () => {
     const w = await world();
-    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2');
-    await claim(w.t.ctx, w.a, 'ADA-2', undefined, 'c4');
-    await ask(w.t.ctx, w.a, 'ADA-2', '**How large is the cache?**', 'a1', { choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'A question', why: 'The work waits on it.' });
-    await release(w.t.ctx, w.a, 'ADA-2', undefined, 'r2');
-    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.waiter).toMatchObject({ run: 'run-a' });
+    const key = (await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2')).key;
+    await claim(w.t.ctx, w.a, key, undefined, 'c4');
+    await ask(w.t.ctx, w.a, key, '**How large is the cache?**', 'a1', { choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'A question', why: 'The work waits on it.' });
+    await release(w.t.ctx, w.a, key, undefined, 'r2');
+    expect((await findItem(w.t.ctx, w.ada.principal, key)).item.waiter).toMatchObject({ run: 'run-a' });
     expect(await wakePass(w.t.ctx)).toBe(0);
-    await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-2', { option: 'Large' }, 'q1');
+    await answerQuestion(w.t.ctx, w.ada.principal, key, { option: 'Large' }, 'q1');
     expect(await wakePass(w.t.ctx)).toBe(1);
-    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.resume).toMatchObject({ run: 'run-a', woke: true });
+    expect((await findItem(w.t.ctx, w.ada.principal, key)).item.resume).toMatchObject({ run: 'run-a', woke: true });
   });
 
   test('a run that only plans an item, holding no claim, waits on nothing, and its wait ending wakes no session', async () => {

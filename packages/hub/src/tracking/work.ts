@@ -30,6 +30,7 @@ import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { startWait } from './streams.ts';
 import { keepOrder, orderHandout } from './handout-order.ts';
+import { fileWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
 
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -63,6 +64,9 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const stop = await budgetStop(ctx, p);
     if (stop) throw new HttpError(409, `${f.item.key} not claimed: ${stop}; note on each item you hold what you did so far, and stop. Your owner is told.`);
   }
+  // A session's claim outside any order is a walk-in (VAN-3172): past its program's walk-in limit it waits, with its order held.
+  const walk = await walkInOf(ctx, p, f, !!given?.items?.length || !!given?.query);
+  if (walk.kind === 'held') throw heldRefusal(f.item.key, walk.order ?? (await fileWalkIn(ctx, p, f, walk, `walk-in:${actor.run}:${f.item.key}`).catch(() => undefined)), walk.why);
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
@@ -105,8 +109,17 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
     return { events, line: `${s.key} is claimed by you ${term}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}${card}`, key: s.key, named };
   });
+  if (answer.status === 'repeat' || !actor.run) return answer;
+  if (walk.kind === 'open') {
+    // The claim holds either way: a walk-in order that could not be filed is logged, never a lost claim.
+    const order = await fileWalkIn(ctx, p, f, walk, `walk-in:${actor.run}:${f.item.key}`).catch((err: unknown) => {
+      ctx.log.warn('order.walk-in.failed', { item: f.item.key, error: err as Error })
+      return undefined;
+    });
+    return order ? { ...answer, line: `${answer.line}; it runs as the walk-in order ${order}, outside the program's planned work` } : answer;
+  }
   // The hand-out's items run as an order (VAN-3172 point 2), written once the claim that carried it holds.
-  if (!given || !actor.run || answer.status === 'repeat') return answer;
+  if (!given) return answer;
   const order = await orderHandout(ctx, p, given, `handout:${actor.run}:${given.at}`);
   if (!order) return answer;
   await keepOrder(ctx.db, p.orgId, actor.run, order);

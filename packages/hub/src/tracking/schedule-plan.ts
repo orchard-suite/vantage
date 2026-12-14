@@ -70,6 +70,8 @@ export interface PlanOrder {
   readonly title: string;
   readonly url: string;
   readonly goals: readonly string[];
+  /** A walk-in order (VAN-3172): it counts against the walk-in limit, never the cap. */
+  readonly walkIn?: true;
 }
 
 /** An item finished today, and the run that last claimed it. */
@@ -78,7 +80,7 @@ export interface PlanDone extends ScheduleShipped {
 }
 
 export interface PlanInput {
-  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'steer' | 'orders'>;
+  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'orders'>;
   readonly items: readonly PlanItem[];
   readonly runs: readonly PlanRun[];
   readonly orders: readonly PlanOrder[];
@@ -154,7 +156,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       const goals = order.goals.filter((g) => byKey.has(g));
       // The goal under way stands for the item its builder claims.
       const cards = take(goals.map((g) => (claimed && ancestorOf(byKey, claimed, g) ? claimed.key : g)));
-      lanes.push({ lane: { id: `run:${r.id}`, kind: 'order', key: order.key, title: order.title, url: order.url, builder, cards, done: [], order: order.id }, run: r });
+      lanes.push({ lane: { id: `run:${r.id}`, kind: 'order', key: order.key, title: order.title, url: order.url, builder, cards, done: [], order: order.id, ...(order.walkIn ? { walkIn: true as const } : {}) }, run: r });
     } else if (r.handout.some((k) => byKey.has(k))) {
       const cards = take(r.handout.flatMap((k) => (hasParts.has(byKey.get(k)?.id ?? '') ? leavesUnder(k).map((l) => l.key) : [k])));
       const first = byKey.get(r.handout.find((k) => byKey.has(k)) ?? '');
@@ -163,7 +165,8 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       lanes.push({ lane: { id: `run:${r.id}`, kind: 'run', key: claimed.key, title: claimed.title, url: claimed.url, builder, cards: take([claimed.key]), done: [] }, run: r });
     }
   }
-  const working = lanes.length;
+  // A walk-in counts against its own limit, never the cap (VAN-3172 point 4).
+  const working = lanes.filter((l) => !l.lane.walkIn).length;
   // A free slot is room to start work, never a builder that finished (VAN-3166 point 2): the limit less the builders at work, one held slot at the limit, or one slot where no limit holds.
   const held = program.cap !== undefined && working >= program.cap ? (program.why ? sentence(program.why) : `The program runs ${program.cap} builder${program.cap === 1 ? '' : 's'} at once.`) : undefined;
   const room = program.cap === undefined ? 1 : held ? 1 : program.cap - working;

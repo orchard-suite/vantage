@@ -114,8 +114,8 @@ describe('a step a person must do', () => {
     const { t, ada, session, today, item } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
-    await fileStep(t.ctx, session, 'ADA-1', { title: 'Swap the disk in the change window', start: addDays(today, 2), due: addDays(today, 3) }, 's1');
-    const step = await item('ADA-2');
+    const filed = await fileStep(t.ctx, session, 'ADA-1', { title: 'Swap the disk in the change window', start: addDays(today, 2), due: addDays(today, 3) }, 's1');
+    const step = await item(/waits on (ADA-\d+)/.exec(filed.line)![1]!);
     expect(step.labels).toMatchObject({ start: addDays(today, 2), due: addDays(today, 3) });
     expect(await hasFact(t.ctx.db, step.id, 'blocked')).toBe(true);
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: 'Another step', start: 'Thursday' }, 's2'))).status).toBe(400);
