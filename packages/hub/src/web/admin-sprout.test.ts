@@ -47,7 +47,7 @@ describe("Sprout's admin page", () => {
     expect((await t.app.request('/api/v1/admin/sprout-use.csv', { headers: bob.headers })).status).toBe(403);
   });
 
-  test('splits use and spend by person, workspace, model, and skill, by day and month, and counts health', async () => {
+  test('splits use and spend by person, space, model, and skill, by day and month, and counts health', async () => {
     const m = (await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view;
     expect(m.use.total).toStartWith('$0.04 for 3 turns');
     expect(m.use.byPerson.map((r) => [r.name, r.turns])).toEqual([['bob', '3 turns']]);
@@ -66,7 +66,7 @@ describe("Sprout's admin page", () => {
     expect(m.powers.lacks).toContain('searching or reading the web');
   });
 
-  test('exports the month as CSV, a line per day, person, workspace, and model', async () => {
+  test('exports the month as CSV, a line per day, person, space, and model', async () => {
     const csv = await (await t.app.request(`/api/v1/admin/sprout-use.csv?month=${monthKey(new Date())}`, { headers: admin.headers })).text();
     const lines = csv.trim().split('\n');
     expect(lines[0]).toBe('day,person,workspace,model,turns,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,usd');

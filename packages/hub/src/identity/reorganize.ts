@@ -51,14 +51,14 @@ import { resolve } from './resolve.ts';
 
 export const StepSchema = z
   .object({
-    thing: z.string().trim().min(1).max(300).describe('The thing, by any address it has had: a record (SHOP-2001) or a document (workspace/document), or x/<id>; for a folder step, the workspace'),
-    workspace: z.string().trim().min(1).max(64).optional().describe('For a document: the slug of the workspace it goes to'),
+    thing: z.string().trim().min(1).max(300).describe('The thing, by any address it has had: a record (SHOP-2001) or a document (workspace/document), or x/<id>; for a folder step, the space'),
+    workspace: z.string().trim().min(1).max(64).optional().describe('For a document: the slug of the space it goes to'),
     slug: z.string().trim().min(1).max(80).optional().describe('For a document: the slug it takes'),
     registry: PrefixSchema.optional().describe('For a record: the registry it goes to'),
     number: z.number().int().min(1).max(9999).optional().describe('For a record: its exact new number'),
     category: z.number().int().min(0).max(9).optional().describe('For a record: its new category; it takes the next number there'),
     folder: z.string().trim().max(800).optional().describe('For a document: the folder it goes in, by its names from the top split by /, made when missing; empty for the top. For a folder step: where the folder goes, its own name last'),
-    from: z.string().trim().min(1).max(800).optional().describe('A folder step: the folder that moves, by its path or x/<id>, in the workspace thing names'),
+    from: z.string().trim().min(1).max(800).optional().describe('A folder step: the folder that moves, by its path or x/<id>, in the space thing names'),
     drop: z.boolean().optional().describe('With from: remove the folder, which must be empty as the plan leaves it'),
   })
   .strict();
@@ -115,7 +115,7 @@ async function modelOf(ctx: AppContext, p: Principal, models: Models, ws: { read
 
 /** A folder step: make (no from), move (from and folder), or drop (from and drop). */
 async function planFolder(ctx: AppContext, p: Principal, s: Step, models: Models): Promise<FolderStep> {
-  if (s.workspace !== undefined || s.slug !== undefined || s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`a folder step names its workspace (thing), the folder (from), and where it goes (folder) or drop`);
+  if (s.workspace !== undefined || s.slug !== undefined || s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`a folder step names its space (thing), the folder (from), and where it goes (folder) or drop`);
   const ws = await requireWorkspace(ctx.db, p, s.thing, 'author');
   const model = await modelOf(ctx, p, models, ws);
   if (s.from === undefined) {
@@ -151,7 +151,7 @@ interface Source {
 
 async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>, models: Models): Promise<Planned> {
   if (phaseOf(s) !== 1) return planFolder(ctx, p, s, models);
-  if (s.from !== undefined || s.drop !== undefined) throw badRequest(`${s.thing}: from and drop name a folder step, whose thing is a workspace`);
+  if (s.from !== undefined || s.drop !== undefined) throw badRequest(`${s.thing}: from and drop name a folder step, whose thing is a space`);
   const found = await resolve(ctx.db, p.orgId, s.thing);
   if (!found || found.thing.deleted_at) throw notFound(s.thing);
   if (found.thing.kind === 'record') {
@@ -169,8 +169,8 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     return { kind: 'record', row, workspace: toWorkspace, m: { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number } };
   }
   if (found.thing.kind === 'document') {
-    if (s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`${s.thing} is a document: move it with workspace, slug, or both`);
-    if (s.workspace === undefined && s.slug === undefined && s.folder === undefined) throw badRequest(`${s.thing}: name a workspace, a slug, a folder, or more than one`);
+    if (s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`${s.thing} is a document: move it with space, slug, or both`);
+    if (s.workspace === undefined && s.slug === undefined && s.folder === undefined) throw badRequest(`${s.thing}: name a space, a slug, a folder, or more than one`);
     const doc = await documentById(ctx.db, found.thing.id);
     if (!doc || (await documentHidden(ctx.db, p, doc.id))) throw notFound(s.thing);
     const from = await requireWorkspaceById(ctx.db, p, doc.workspace_id, 'author');
@@ -263,7 +263,7 @@ async function namingSources(ctx: AppContext, p: Principal, steps: readonly Docu
       }
       const place: MovePlace = { kind: 'document', source: `${ws.slug}/${src.slug}`, title: src.name, url: documentUrl(ws.slug, src.slug), places: r.places };
       // A page names documents of its own workspace by slug: one that leaves the workspace cannot be named there.
-      if (s.to.id !== s.from.id) cannot.push({ ...place, reason: `names ${s.from.slug}/${s.doc.slug}, which moves to ${s.to.slug}; a page names only documents of its own workspace` });
+      if (s.to.id !== s.from.id) cannot.push({ ...place, reason: `names ${s.from.slug}/${s.doc.slug}, which moves to ${s.to.slug}; a page names only documents of its own space` });
       else if (ws.role !== 'author') cannot.push({ ...place, reason: `you can read ${ws.slug} but not write it` });
       else into.set(`d:${src.id}`, { kind: 'document', id: src.id, place });
     }

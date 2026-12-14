@@ -130,7 +130,7 @@ describe('chat math parsing', () => {
     expect(formulas('Pasted: $a\u001bb + c$')).toEqual([['inline', 'a\u001bb + c']]);
   });
 
-  it('shows unfinished formulas as text while a response streams', () => {
+  it('shows unfinished formulas as text while a response initiatives', () => {
     const message = 'Energy \\(E = mc^2\\) and $$\\sum_i x_i$$ done.';
     for (let end = 0; end <= message.length; end++) {
       expect(() => markdownTree(message.slice(0, end), { math: true })).not.toThrow();

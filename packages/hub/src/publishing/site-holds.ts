@@ -30,8 +30,8 @@ export function heldOf(holds: readonly Hold[], doc: { readonly id: string; reado
 /** Holds a thing the bundle carries off its sites; answers the address as kept. */
 export async function hold(db: Db, bundle: { readonly id: string; readonly org_id: string }, address: string, who: string): Promise<string> {
   const parts = address.split('/').filter(Boolean);
-  if (!parts.length) throw badRequest('pull names a workspace, a document, or a page: shop, shop/guide, or shop/guide/pages/x.md');
-  if (parts.length > 2 && parts[2] !== 'pages') throw badRequest(`${address} is not a page: a page is <workspace>/<document>/pages/<file>.md`);
+  if (!parts.length) throw badRequest('pull names a space, a document, or a page: shop, shop/guide, or shop/guide/pages/x.md');
+  if (parts.length > 2 && parts[2] !== 'pages') throw badRequest(`${address} is not a page: a page is <space>/<document>/pages/<file>.md`);
   const held = (await documentsIn(db, bundle.id)).filter((d) => d.workspace === parts[0] && (parts.length === 1 || d.slug === parts[1]));
   if (!held.length) throw notFound(`${parts.slice(0, 2).join('/')} in this bundle`);
   const ws = (await db.query<{ id: string }>('select id from workspaces where org_id = $1 and slug = $2', [bundle.org_id, parts[0]]))[0]!;

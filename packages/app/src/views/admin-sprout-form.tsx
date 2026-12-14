@@ -43,7 +43,7 @@ function Shipped({ text, own, pick }: { readonly text: string; readonly own: boo
       <span>What the one that ships with Vantage is told, in every person's conversation for the day</span>
       <pre>{text}</pre>
       <div className="spf-shipped-acts">
-        <small>{own ? `estate:${OWN_CHIEF} is already a skill here; change it on the Skills tab.` : `Copies it to estate:${OWN_CHIEF}, picks it, and leaves Save to you. Change it on the Skills tab; workspace and personal instructions tailor it further.`}</small>
+        <small>{own ? `estate:${OWN_CHIEF} is already a skill here; change it on the Skills tab.` : `Copies it to estate:${OWN_CHIEF}, picks it, and leaves Save to you. Change it on the Skills tab; space and personal instructions tailor it further.`}</small>
         <button className="btn sm" type="button" disabled={busy || own} onClick={start}>
           Start a skill from this
         </button>
@@ -144,7 +144,7 @@ export function SettingsForm({ f }: { readonly f: SproutForm }) {
             <input className="field" type="number" min={1} max={2000} step={1} value={backSteps} onChange={(e) => setBackSteps(e.target.value)} />
           </Field>
         </div>
-        <Check label="Read each person's Desk each morning" hint="For those who turn it on. It presses nothing." on={desk} set={setDesk} />
+        <Check label="Read each person's Inbox each morning" hint="For those who turn it on. It presses nothing." on={desk} set={setDesk} />
         <Field label="Most one morning read may cost, USD">
           <input className="field spf-short" type="number" min={0.01} max={5} step="any" value={deskMax} disabled={!desk} onChange={(e) => setDeskMax(e.target.value)} />
         </Field>
@@ -174,8 +174,8 @@ export function SettingsForm({ f }: { readonly f: SproutForm }) {
         </div>
         {chief === '' ? <Shipped text={f.skills.shipped} own={f.skills.chiefs.includes(`estate:${OWN_CHIEF}`)} pick={() => setChief(`estate:${OWN_CHIEF}`)} /> : null}
         {f.skills.teams.length ? (
-          <div className="spf-teams" role="group" aria-label="Team workspaces that write their own skills">
-            <span>Team workspaces that write their own skills</span>
+          <div className="spf-teams" role="group" aria-label="Team spaces that write their own skills">
+            <span>Team spaces that write their own skills</span>
             {f.skills.teams.map((t) => (
               <label key={t.slug} className="spf-chip">
                 <input type="checkbox" checked={writers.includes(t.slug)} onChange={(e) => setWriters(e.target.checked ? [...writers, t.slug] : writers.filter((x) => x !== t.slug))} />

@@ -14,11 +14,11 @@ export const HUB_BLUEPRINTS: readonly Blueprint[] = [
     id: `${PREFIX}run`,
     title: 'Run',
     group: GROUP,
-    description: inventory('one working session of one agent the hub tracks, wherever it ran: what it was handed, its agent, the machine it sat on, its state, how it ended, what it spent, and the work items it worked. What it was handed is named only when it worked a team workspace\'s items.'),
+    description: inventory('one working session of one agent the hub tracks, wherever it ran: what it was handed, its agent, the machine it sat on, its state, how it ended, what it spent, and the work items it worked. What it was handed is named only when it worked a team space\'s items.'),
     fields: {
       person: person('For'),
       agent: { type: 'string', title: 'Agent' },
-      handed: { type: 'string', title: 'Handed', description: "The hand-out's name, or its first line." },
+      handed: { type: 'string', title: 'Handed', description: "The order's name, or its first line." },
       machine: { type: 'string', title: 'Machine', description: 'The machine it sat on, as its bridge said.' },
       app: { type: 'string', title: 'App', description: 'The app it ran in, as its bridge said.' },
       state: { type: 'enum', title: 'State', values: ['live', 'ended'] },
@@ -37,7 +37,7 @@ export const HUB_BLUEPRINTS: readonly Blueprint[] = [
     id: `${PREFIX}team`,
     title: 'Team',
     group: GROUP,
-    description: inventory('a team the hub grants workspaces to, and its people.'),
+    description: inventory('a team the hub grants spaces to, and its people.'),
     fields: {
       slug: { type: 'string', title: 'Slug' },
       group: { type: 'string', title: 'Directory group', description: 'The directory group it follows, where it follows one.' },
@@ -106,7 +106,7 @@ export const HUB_BLUEPRINTS: readonly Blueprint[] = [
     id: `${PREFIX}bundle`,
     title: 'Bundle',
     group: GROUP,
-    description: inventory('a bundle: documents and records gathered from several workspaces for one audience, and its stewards.'),
+    description: inventory('a bundle: documents and records gathered from several spaces for one audience, and its stewards.'),
     fields: {
       slug: { type: 'string', title: 'Slug' },
       stewards: { type: 'array', title: 'Stewards' },
@@ -138,7 +138,7 @@ export const HUB_BLUEPRINTS: readonly Blueprint[] = [
     id: `${PREFIX}mirror`,
     title: 'Mirror',
     group: GROUP,
-    description: inventory('a workspace that mirrors another tracker: the tracker, its site and project, and whether it still runs or was cut over.'),
+    description: inventory('a space that mirrors another tracker: the tracker, its site and project, and whether it still runs or was cut over.'),
     fields: {
       tracker: { type: 'string', title: 'Tracker' },
       site: { type: 'string', title: 'Site' },

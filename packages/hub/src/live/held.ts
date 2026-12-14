@@ -74,16 +74,16 @@ export async function hubCard(ctx: Pick<AppContext, 'db'>, p: Principal, tool: s
     const ws = await requireWorkspace(ctx.db, p, workspace, 'author').catch(() => undefined);
     const pub = ws ? await publicationById(ctx.db, str(args, 'publication')) : undefined;
     if (!ws || !pub || pub.workspace_id !== ws.id) return card(`Publish ${str(args, 'publication')} from ${workspace}`, [], []);
-    return card(`Publish ${pub.name}`, [], [`It goes to ${pub.target}, for ${AUDIENCE[pub.audience] ?? pub.audience}.`, `From the workspace ${workspace}, as ${pub.formats.join(', ')}.`]);
+    return card(`Publish ${pub.name}`, [], [`It goes to ${pub.target}, for ${AUDIENCE[pub.audience] ?? pub.audience}.`, `From the space ${workspace}, as ${pub.formats.join(', ')}.`]);
   }
   if (tool === 'vantage_access') {
     const where = [str(args, 'address'), str(args, 'folder')].filter(Boolean).join(', folder ');
     const readers = strs(args['readers']);
     switch (args['act']) {
       case 'restrict':
-        return card(`Keep ${where} to the readers named`, readers, ['Everyone else in its workspace stops seeing it. The readers named, and you, see it.']);
+        return card(`Keep ${where} to the readers named`, readers, ['Everyone else in its space stops seeing it. The readers named, and you, see it.']);
       case 'open':
-        return card(`Open ${where} to everyone in its workspace`, [], ['Its restriction is lifted: every member of the workspace reads it.']);
+        return card(`Open ${where} to everyone in its space`, [], ['Its restriction is lifted: every member of the space reads it.']);
       case 'mark':
         return card(`Mark ${where} as sensitive`, [], ['It is kept out of every bundle.']);
       case 'unmark':
@@ -98,9 +98,9 @@ export async function hubCard(ctx: Pick<AppContext, 'db'>, p: Principal, tool: s
     const slug = str(args, 'slug');
     if (args['action'] === 'members') {
       const members = (Array.isArray(args['members']) ? args['members'] : []).flatMap((m: unknown) => (m !== null && typeof m === 'object' && 'who' in m && typeof m.who === 'string' ? [{ who: m.who, role: 'role' in m && typeof m.role === 'string' ? m.role : '' }] : []));
-      return card(`Set who is in the workspace ${slug}`, members.map((m) => m.who), [...members.map((m) => `${m.who} as ${m.role}`), ...(args['replace'] === true ? ['Every other person, team, and waiting invite is removed.'] : [])]);
+      return card(`Set who is in the space ${slug}`, members.map((m) => m.who), [...members.map((m) => `${m.who} as ${m.role}`), ...(args['replace'] === true ? ['Every other person, team, and waiting invite is removed.'] : [])]);
     }
-    if (args['action'] === 'owner') return card(`Hand the workspace ${slug} to ${str(args, 'owner')}`, [str(args, 'owner')].filter(Boolean), ['They become its owner. You keep it as an author.']);
+    if (args['action'] === 'owner') return card(`Hand the space ${slug} to ${str(args, 'owner')}`, [str(args, 'owner')].filter(Boolean), ['They become its owner. You keep it as an author.']);
     if (args['action'] === 'unmark') return card(`Clear the restricted mark on ${slug}`, [], str(args, 'why') ? [`Why: ${str(args, 'why')}`] : []);
   }
   return card(tool, peopleIn(args), outline(args));

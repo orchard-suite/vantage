@@ -60,7 +60,7 @@ export async function siteAct(ctx: AppContext, p: Principal, b: BundleRow, verb:
   const record = (what: string, details: Record<string, unknown>): Promise<void> => audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: `bundle.site.${what}`, surface: p.surface, target: `bundle:${b.id}`, details });
   switch (verb) {
     case 'pull': {
-      if (!a.address) throw badRequest('pull names what to take off: a workspace, a document, or a page (shop/guide/pages/x.md)');
+      if (!a.address) throw badRequest('pull names what to take off: a space, a document, or a page (shop/guide/pages/x.md)');
       const kept = await hold(ctx.db, b, a.address, p.userId);
       for (const s of sites) await queue(s, 'pull');
       await record('pull', { address: kept, sites: sites.map((s) => s.id) });

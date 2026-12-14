@@ -32,7 +32,7 @@ async function seeded() {
 }
 
 describe("an assistant keeps a person's goals", () => {
-  test('finds them by base at any depth, and reads the workspace year with progress', async () => {
+  test('finds them by base at any depth, and reads the space year with progress', async () => {
     const { hub, team } = await seeded();
     const mine = await hub.call('vantage_outline', { address: '?base: goal owner: me label: year=2026' });
     expect(mine).toContain('MY-1');

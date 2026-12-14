@@ -81,7 +81,7 @@ describe('viewer, guest links, embed, live', () => {
     await t.ctx.db.close();
   });
 
-  test('guest links: signed url, passcode, every open audited, revoke, rate limit, disabled by workspace setting', async () => {
+  test('guest links: signed url, passcode, every open audited, revoke, rate limit, disabled by space setting', async () => {
     const { t, me, ws } = await seeded();
     const base = `/api/v1/workspaces/${ws.slug}/documents/sample/guest-links`;
     const link = await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ expiresInHours: 24, view: 'context' }) });

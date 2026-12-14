@@ -52,7 +52,7 @@ export async function fenceWrite(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'l
   const first = areas[0];
   if (!first) return;
   const read = areas.map((a) => (a.read ? `${a.slug} (by ${a.read})` : a.slug)).join(', ');
-  throw forbidden(`this run read ${read}, a restricted area, so it writes only there: write it in ${first.slug}, or move a thing there (a move into a restricted workspace is still allowed). Nothing waits on the app: your person clears the mark when they agree, in their own session, with vantage_workspaces action unmark, slug ${first.slug}, and why (guide#${MARK_TOPIC})`);
+  throw forbidden(`this run read ${read}, a restricted area, so it writes only there: write it in ${first.slug}, or move a thing there (a move into a restricted space is still allowed). Nothing waits on the app: your person clears the mark when they agree, in their own session, with vantage_workspaces action unmark, slug ${first.slug}, and why (guide#${MARK_TOPIC})`);
 }
 
 /** Clears a run's mark from one area: its person only, in their own session, saying why. */

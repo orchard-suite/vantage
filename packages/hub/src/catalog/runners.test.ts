@@ -20,7 +20,7 @@ const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 type Sent = { blueprint: string; key: string; title: string; fields: Record<string, unknown>; relations: Record<string, unknown> };
 
 describe('what runs on its own, in the catalog', () => {
-  test('each workspace, agent, routine, job install, connector, and publication is pushed with its settings and what it is tied to', async () => {
+  test('each space, agent, delegation job, job install, connector, and publication is pushed with its settings and what it is tied to', async () => {
     const { t, net, ada, bob, wsId } = await seeded({ CATALOG_PUSH: JSON.stringify(PUSH) });
     const org = ada.principal.orgId;
     await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, org, 'catalog-push', 'push-123');

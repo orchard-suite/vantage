@@ -50,7 +50,7 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
   const label = (ids: readonly string[]): string[] => ids.map((id) => users.get(id) ?? id).sort();
   const scopes = new Map((await db.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((s) => [s.id, s.name]));
   const layerNames: Record<string, string> = {};
-  for (const l of chain) layerNames[l] = l === 'estate' ? 'the estate' : l.startsWith('kind:') ? `every ${l.slice(5)}` : l.startsWith('scope:') ? `the scope ${scopes.get(l.slice(6)) ?? l.slice(6)}` : 'this workspace';
+  for (const l of chain) layerNames[l] = l === 'estate' ? 'the estate' : l.startsWith('kind:') ? `every ${l.slice(5)}` : l.startsWith('scope:') ? `the scope ${scopes.get(l.slice(6)) ?? l.slice(6)}` : 'this space';
   const grants = await db.query<{ role: 'viewer' | 'author'; who: string }>(
     `select g.role, case g.subject_kind when 'org' then 'everyone in the organization' when 'team' then coalesce((select 'team ' || t.name from teams t where t.id = g.subject_id), g.subject_id)
        else coalesce((select coalesce(lower(u.email), u.subject) from users u where u.id = g.subject_id), g.subject_id) end as who

@@ -110,7 +110,7 @@ describe('the queue', () => {
     expect(page().getByText('retries: 3', { exact: false }).textContent).toBe(fragment);
   });
 
-  test('does not draw again while the answer streams and the queue stays as it was', () => {
+  test('does not draw again while the answer initiatives and the queue stays as it was', () => {
     const { props } = setup();
     // The handle is made again each time the queue draws, so it counts the draws.
     const ref = createRef<QueuedRunsControlHandle>();

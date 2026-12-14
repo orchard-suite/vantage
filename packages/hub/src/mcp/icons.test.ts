@@ -9,7 +9,7 @@ import { laptop } from './testing.ts';
 const SVG_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#123456"/></svg>';
 
 /** A picture never passes through the model on its way to the hub (VAN-5003). */
-describe('a workspace icon on the laptop', () => {
+describe('a space icon on the laptop', () => {
   test('is put by its path, and the bridge sends the bytes', async () => {
     const t = await testApp();
     const me = await t.bearer('agent');

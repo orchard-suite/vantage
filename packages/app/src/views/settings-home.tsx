@@ -59,8 +59,8 @@ export function SettingsHomeView({ view: m }: { readonly view: ViewOf<'settings-
 }
 
 const CHANNELS: readonly (readonly [Channel, string])[] = [
-  ['email', 'Desk and email'],
-  ['inbox', 'Desk only'],
+  ['email', 'Inbox and email'],
+  ['inbox', 'Inbox only'],
   ['off', 'Off'],
 ];
 
@@ -70,7 +70,7 @@ export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
   const pick = (kind: string, value: string): void => void w.run('PUT', '/api/v1/me/notifications', { channels: { [kind]: value } }).then((ok) => ok && say('Saved.'));
   return (
     <>
-      <PageHeader tile={{ form: 'icon', icon: 'bell' }} title="Notifications" sub={['The Desk holds everything. This says what else reaches you.']} />
+      <PageHeader tile={{ form: 'icon', icon: 'bell' }} title="Notifications" sub={['The Inbox holds everything. This says what else reaches you.']} />
       <WriteError text={w.error} />
       {m.groups.map((g) => (
         <Sec key={g.start} id={`n-${g.start}`} title={g.title} count={g.kinds.length} lead={g.line}>
@@ -86,12 +86,12 @@ export function NotifyView({ view: m }: { readonly view: ViewOf<'notify'> }) {
       <Sec id="where" title="Where each one goes">
         <Row label="Inbox" small="Every notice lands in your Inbox, whatever you pick here, unless you turn it off.">
           <a className="btn" href="/">
-            Open the Desk
+            Open the Inbox
           </a>
         </Row>
         <Row label="Email" small={m.email ? `Sent to ${m.email}.` : 'Your account has no email address, so nothing is emailed.'} />
         <Row label="Your own agents" small="What your agents do never notifies you, unless they ask you something or wait for your review." />
-        <Row label="Your jobs" small="A job's run tells you on the Desk, and never by email, unless you pick email for your jobs above." />
+        <Row label="Your jobs" small="A job's run tells you in the Inbox, and never by email, unless you pick email for your jobs above." />
       </Sec>
     </>
   );

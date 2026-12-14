@@ -35,7 +35,7 @@ export function writingTopic(w: Writing): string {
   return [
     TOPIC_HEADING,
     '',
-    'An item is read by people before any agent works it: on the Desk, on a',
+    'An item is read by people before any agent works it: in the Inbox, on a',
     'phone, by someone outside the team. Write its top for any person, and',
     `keep what only the worker needs in its last section (VAN-3150). Plain is`,
     "not talking down: keep the work's real words, and never explain a",

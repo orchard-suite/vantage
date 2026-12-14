@@ -84,7 +84,7 @@ describe('firing jobs', () => {
     expect((await pageModel(t, '/settings/jobs', bob.headers, 'jobs')).view.personal.find((r) => r.id === coach.id)?.runs).toBe(true);
   });
 
-  test('item events in the workspace check after a quiet spell, and the job never fires on history or on its own changes', async () => {
+  test('item events in the space check after a quiet spell, and the job never fires on history or on its own changes', async () => {
     const { t, ada, bob, org, fires, checks } = await withWork();
     const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'item', events: ['created'], kinds: ['sw'] } });
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Before it was on', owner: 'me' }, 'w0');
@@ -115,7 +115,7 @@ describe('firing jobs', () => {
     expect((await scheduleDue(t.ctx, org, tidy.id, '2026-12-14T15:00'))[0]!.skipped).toContain('nothing changed');
     expect((await t.json('/api/v1/workspaces/shop-floor/jobs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ stopped: true }) })).status).toBe(200);
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Mend the gate', owner: 'me' }, 'w4');
-    expect((await scheduleDue(t.ctx, org, tidy.id, '2026-12-14T15:00'))[0]!.skipped).toBe("the workspace's jobs are stopped");
+    expect((await scheduleDue(t.ctx, org, tidy.id, '2026-12-14T15:00'))[0]!.skipped).toBe("the space's jobs are stopped");
   });
 
   test("a fire past its install's budget or the organization's cap holds back and says why, and goes nowhere", async () => {

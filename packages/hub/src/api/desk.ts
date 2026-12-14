@@ -27,7 +27,7 @@ export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ state: 'undone', ...(await undoAct(ctx, p, c.req.param('act'), who(p))) });
   });
 
-  reg.add({ method: 'post', path: '/desk/acts/:act/dismiss', summary: 'Dismiss a move a job made for you: it stays as the job left it and leaves your Desk (VAN-5022)', tag: 'jobs', params: ['act'], auth: 'viewer', responses: { '200': 'dismissed', '404': 'not your act', '409': 'already undone or dismissed' } });
+  reg.add({ method: 'post', path: '/desk/acts/:act/dismiss', summary: 'Dismiss a move a job made for you: it stays as the job left it and leaves your Inbox (VAN-5022)', tag: 'jobs', params: ['act'], auth: 'viewer', responses: { '200': 'dismissed', '404': 'not your act', '409': 'already undone or dismissed' } });
   app.post('/desk/acts/:act/dismiss', async (c) => {
     await dismissAct(ctx, principal(c), c.req.param('act'));
     return c.json({ state: 'dismissed' });
@@ -36,7 +36,7 @@ export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   reg.add({ method: 'post', path: '/desk/upkeep/:form', summary: `Clear one kind of upkeep in one call (VAN-5044 point 3): every row of it in your Inbox's Upkeep tab, each by its own act as yours. form is one of ${UPKEEP_FORMS.join(', ')}: start what is free, close what shipped, give back stopped runs, update old links, dismiss what Vantage noticed, or snooze unproven and due work`, tag: 'desk', params: ['form'], auth: 'viewer', responses: { '200': 'how many cleared, and a line for each that would not', '400': 'not a kind of upkeep' } });
   app.post('/desk/upkeep/:form', async (c) => c.json(await clearUpkeep(ctx, principal(c), c.req.param('form'), c.req.header('idempotency-key')?.trim() || randomId())));
 
-  reg.add({ method: 'post', path: '/desk/look', summary: 'Say you have seen your job runs: your Desk lists only later ones (VAN-5022)', tag: 'jobs', auth: 'viewer', responses: { '200': 'kept' } });
+  reg.add({ method: 'post', path: '/desk/look', summary: 'Say you have seen your job runs: your Inbox lists only later ones (VAN-5022)', tag: 'jobs', auth: 'viewer', responses: { '200': 'kept' } });
   app.post('/desk/look', async (c) => {
     await look(ctx.db, principal(c));
     return c.json({ state: 'seen' });

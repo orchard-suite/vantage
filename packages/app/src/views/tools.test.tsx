@@ -12,7 +12,7 @@ withWire();
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 
 const view = (o: Partial<ToolsPage> = {}): ToolsPage => ({
-  summary: '1 of 2 personal templates on for everyone; 0 of 1 workspace install on.',
+  summary: '1 of 2 personal templates on for everyone; 0 of 1 space install on.',
   notes: [],
   personal: [
     { template: 'mail', title: 'Mail', lines: ['The catalog offers version 3.', 'Never turned on.'], on: false, offers: 3, behind: false },
@@ -82,7 +82,7 @@ describe("Sprout's tools, for an admin", () => {
     }
   });
 
-  test('installs a workspace template, switches it, and removes it through the jobs API', async () => {
+  test('installs a space template, switches it, and removes it through the jobs API', async () => {
     const sent = wire();
     const q = asking([true]);
     try {
@@ -108,6 +108,6 @@ describe("Sprout's tools, for an admin", () => {
   test('says why nothing is held yet, and what is missing', () => {
     const { offer: _, ...bare } = view({ notes: ["This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here."], personal: [], installs: [] });
     const c = drawIn(<ToolsBody m={bare} />).container;
-    expect(texts(c, '.st-note')).toEqual(["This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here.", 'The catalog offers no personal template.', 'No workspace template is installed.', 'The catalog offers no workspace template to install.']);
+    expect(texts(c, '.st-note')).toEqual(["This hub names no gate (JOB_RUNNER's gate), so Sprout holds no outside tool yet, whatever is on here.", 'The catalog offers no personal template.', 'No space template is installed.', 'The catalog offers no space template to install.']);
   });
 });

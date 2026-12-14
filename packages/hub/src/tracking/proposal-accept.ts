@@ -140,7 +140,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   for (const r of resolved) {
     if (r.target) requireAuthor(r.target);
     if (r.reshape) await requireWrites(ctx, p, r.reshape);
-    if (r.kind && !writes.has(r.kind.workspace_id)) throw forbidden(`change ${r.change.id}: a new ${r.kind.address} item needs the author role in the workspace that holds the kind`);
+    if (r.kind && !writes.has(r.kind.workspace_id)) throw forbidden(`change ${r.change.id}: a new ${r.kind.address} item needs the author role in the space that holds the kind`);
   }
   const members = await membersByKind(ctx.db, p.orgId, [def, ...resolved.flatMap((r) => [r.target?.kind.definition, r.kind?.definition].filter((d): d is KindDef => !!d))]);
   const parents = new Map<string, string>();

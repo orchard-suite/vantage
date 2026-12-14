@@ -26,18 +26,18 @@ const disk = { bar: { parts: [{ part: 'history' as const, pct: 60 }, { part: 're
 
 const ws = (o: Partial<WsRow> = {}): WsRow => ({ slug: 'harbor', name: 'Harbor', tone: 'team', sub: 'Team, owned by Ada · 1 grant', marks: [{ text: '1 in' }], disk: disk.bar, bytes: '10 KB', diagrams: 2, views: 3, people: 2, changed: 'Today', ...o });
 
-describe('admin Workspaces', () => {
+describe('admin Spaces', () => {
   test('draws the map with its tiles, the ranked list, and what is out of service', () => {
-    const m: ViewOf<'admin-workspaces'> = { kind: 'admin-workspaces', total: '10 KB', count: 2, diagrams: 2, disk, purging: 1, map: { tiles: [{ href: '/admin/w/harbor', bytes: 10, tone: 'team', name: 'Harbor', lines: [['10 KB', ' · 2 diagrams']], tags: [{ text: '1 in' }], title: 'Harbor: 10 KB' }], rest: 'Only in the list below: 1 empty workspace.' }, live: [ws()], off: [ws({ slug: 'old', name: 'Old', tone: 'off', marks: [{ text: 'Deleted, purges 2026-12-20', tone: 'bad' }] })] };
+    const m: ViewOf<'admin-workspaces'> = { kind: 'admin-workspaces', total: '10 KB', count: 2, diagrams: 2, disk, purging: 1, map: { tiles: [{ href: '/admin/w/harbor', bytes: 10, tone: 'team', name: 'Harbor', lines: [['10 KB', ' · 2 diagrams']], tags: [{ text: '1 in' }], title: 'Harbor: 10 KB' }], rest: 'Only in the list below: 1 empty space.' }, live: [ws()], off: [ws({ slug: 'old', name: 'Old', tone: 'off', marks: [{ text: 'Deleted, purges 2026-12-20', tone: 'bad' }] })] };
     const c = drawIn(<AdminWorkspaces view={m} />).container;
     expect(c.querySelectorAll('.a-map')).toHaveLength(2);
     expect(c.querySelector('.map-wide .a-tile.team')?.getAttribute('href')).toBe('/admin/w/harbor');
-    expect(c.querySelector('.attn .pill.bad')?.textContent).toBe('1 workspace deleted, purges soon');
+    expect(c.querySelector('.attn .pill.bad')?.textContent).toBe('1 space deleted, purges soon');
     expect(texts(c, 'section[aria-labelledby=s-off] .l-name b')).toEqual(['Old']);
-    expect(c.querySelector('.map-key')?.textContent).toContain('Only in the list below: 1 empty workspace.');
+    expect(c.querySelector('.map-key')?.textContent).toContain('Only in the list below: 1 empty space.');
   });
 
-  test('a search draws what it found in workspaces, people, and diagram names', () => {
+  test('a search draws what it found in spaces, people, and diagram names', () => {
     const m: ViewOf<'admin-workspaces'> = { kind: 'admin-workspaces', find: { query: 'map', workspaces: [ws()], people: [], diagrams: [{ name: 'Port map', href: '/w/harbor/port-map', space: { name: 'Harbor', href: '/admin/w/harbor' }, maker: 'user@example.com', changed: 'today' }] } };
     const c = drawIn(<AdminWorkspaces view={m} />).container;
     expect(c.querySelector('.phead h1')?.textContent).toBe('Found for “map”');

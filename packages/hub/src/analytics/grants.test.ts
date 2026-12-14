@@ -71,7 +71,7 @@ describe('the analytics grant', () => {
     expect(analyticsText(after)).not.toContain('where you hold an analytics grant');
   });
 
-  test('only the owner gives a workspace grant, and only a steward or one above gives a scope grant and its sharing', async () => {
+  test('only the owner gives a space grant, and only a steward or one above gives a scope grant and its sharing', async () => {
     const { ada, bob, a, b, grants, t } = await seeded();
     expect((await grants(bob.principal, `workspaces:\n  ${a.slug}: [bob@example.com]\n`))[0]).toMatchObject({ status: 'refused' });
     expect((await grants(bob.principal, `workspaces:\n  ${b.slug}: [nobody@example.com]\n`))[0]!.message).toContain('no person nobody@example.com');
@@ -82,7 +82,7 @@ describe('the analytics grant', () => {
     expect(text).toContain('share: true');
   });
 
-  test("a scope grant covers every workspace the scope owns; a manager sees their report's numbers and no one else's", async () => {
+  test("a scope grant covers every space the scope owns; a manager sees their report's numbers and no one else's", async () => {
     const { ada, bob, carol, grants, read, t } = await seeded();
     expect(owners(await read(carol.principal, '~'))).toEqual([]);
     await grants(ada.principal, 'scopes:\n  payments: { grants: [carol@example.com] }\n');

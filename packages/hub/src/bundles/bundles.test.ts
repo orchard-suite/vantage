@@ -49,7 +49,7 @@ async function shop() {
 }
 
 describe('a bundle shares chosen things', () => {
-  test('its reader reads a member live and nothing else in the workspace, and loses it at once', async () => {
+  test('its reader reads a member live and nothing else in the space, and loses it at once', async () => {
     const { a, c, doc, ledger } = await shop();
     expect(await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Guides', summary: 'How the shop sells', audience: ['cy@example.com'], members: [{ address: doc }] })).toContain('made');
 
@@ -66,7 +66,7 @@ describe('a bundle shares chosen things', () => {
     expect((await c.attempt('vantage_read', { addresses: [doc] })).text).toMatch(/cannot open/);
   });
 
-  test('a folder member shares what is in it, and nothing at the top of the workspace', async () => {
+  test('a folder member shares what is in it, and nothing at the top of the space', async () => {
     const { t, ada, a, c, doc, ledger } = await shop();
     const folder = (await t.json('/api/v1/workspaces/shop/folders', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Guides' }) })).body['id'] as string;
     const docId = (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [doc.split('/')[1]]))[0]!.id;
@@ -82,7 +82,7 @@ describe('a bundle shares chosen things', () => {
     expect((await c.attempt('vantage_read', { addresses: [ledger] })).text).toMatch(/no document|not found|may not/i);
   });
 
-  test('a workspace in a bundle keeps every document in the index', async () => {
+  test('a space in a bundle keeps every document in the index', async () => {
     const { t, a, doc } = await shop();
     await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Guides', audience: ['cy@example.com'], members: [{ address: doc }] });
     const ws = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
@@ -91,7 +91,7 @@ describe('a bundle shares chosen things', () => {
     expect(indexed.sort()).toEqual(all.sort());
   });
 
-  test('only an author of a member workspace adds it, and only a steward changes a bundle', async () => {
+  test('only an author of a member space adds it, and only a steward changes a bundle', async () => {
     const { a, b, c, doc } = await shop();
     expect((await b.attempt('vantage_bundle', { act: 'save', bundle: 'mine', name: 'Mine', members: [{ address: doc }] })).text).toMatch(/author|forbidden|may not/i);
     await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Guides', audience: ['org'] });
@@ -114,7 +114,7 @@ describe('a bundle shares chosen things', () => {
     expect(await c.call('vantage_read', { addresses: [doc] })).not.toContain('plans.md');
   });
 
-  test("a site's reader holds that bundle alone, even where the organization reads the workspace", async () => {
+  test("a site's reader holds that bundle alone, even where the organization reads the space", async () => {
     const { t, a, doc, ledger } = await shop();
     // The whole organization reads the shop; the public is not in it.
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select 'g-org', w.org_id, w.id, 'viewer', 'org', w.org_id from workspaces w where w.slug = 'shop'");

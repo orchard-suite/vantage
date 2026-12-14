@@ -49,7 +49,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
 export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   drift: 'A diagram no longer matches what is real',
-  review: 'A workspace review changed something',
+  review: 'A space review changed something',
   'publication-failed': 'Something failed to publish',
   status: 'A status update you follow is out',
   job: 'A job of yours finished, with its report',

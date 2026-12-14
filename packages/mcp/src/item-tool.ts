@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 const link = z.object({
   rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'follows', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires']),
-  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, a box a connector should see, or a commit with no Work trailer, commit:<host/owner/name>@<sha> (the git connector checks it on its next run and links it with its landing time), or the release pipeline of a commit, pipeline:<host/owner/name>@<sha> (linked, and done proof, once a green pipeline passed release-damnit verify for it). toward: a milestone or a goal. part-of: a parent; a goal sits under a goal in any workspace, and under several, each with its share. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. From a goal, follows: the goal of an earlier year it carries on. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>. waits-on: also a run in the catalog, run:<catalog>#<id> (guide#waiting-on-a-run), or a proposed record (SHOP-2001), until it is ruled (guide#waiting-on-a-record)'),
+  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, a box a connector should see, or a commit with no Work trailer, commit:<host/owner/name>@<sha> (the git connector checks it on its next run and links it with its landing time), or the release pipeline of a commit, pipeline:<host/owner/name>@<sha> (linked, and done proof, once a green pipeline passed release-damnit verify for it). toward: a milestone or a goal. part-of: a parent; a goal sits under a goal in any space, and under several, each with its share. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. From a goal, follows: the goal of an earlier year it carries on. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>. waits-on: also a run in the catalog, run:<catalog>#<id> (guide#waiting-on-a-run), or a proposed record (SHOP-2001), until it is ruled (guide#waiting-on-a-record)'),
   share: z.number().min(0).max(100).optional().describe('part-of from a goal to a goal only: its share of that parent, 0 to 100; the parent rolls up its children by share. Linking the same parent again changes it'),
 });
 
@@ -32,7 +32,7 @@ const action = {
     .object({ id: z.string().min(1).max(40).describe("The checkpoint's id, as the pack names it"), round: z.string().max(10).optional().describe('Its year, or the Monday of its week; this one when absent'), fields: z.record(z.string(), z.string()).describe('Drafted fields by id, each with its words') })
     .strict()
     .optional()
-    .describe("Keep drafted fields of a round of a goal's checkpoint (VAN-3161), for the goal's owner: read the fields at <their workspace>#goals.<checkpoint>. A job's words are a draft and never take the place of words the owner wrote; only the owner marks a round sent"),
+    .describe("Keep drafted fields of a round of a goal's checkpoint (VAN-3161), for the goal's owner: read the fields at <their space>#goals.<checkpoint>. A job's words are a draft and never take the place of words the owner wrote; only the owner marks a round sent"),
   revision: z.string().optional().describe('With move: the content revision the move is about'),
   on: z
     .string()
@@ -50,10 +50,10 @@ const action = {
   claim: z.union([z.boolean(), z.number().int().min(1).max(240)]).optional().describe('Take the item. On a laptop the claim lasts while your session beats; with no bridge, for a while (true: 20 minutes, or a number of minutes), and any call you make on it renews it'),
   handout: z
     .object({
-      name: z.string().max(80, tooLongError('name', `a hand-out's name is at most 80 characters`)).optional().describe('A short name for what this run was handed, shown on its lane'),
-      words: z.string().max(2000, tooLongError('hand-out', `a hand-out's words are at most 2000 characters`)).describe('What the run was handed, in the words it was given'),
+      name: z.string().max(80, tooLongError('name', `an order's name is at most 80 characters`)).optional().describe('A short name for what this run was handed, shown on its lane'),
+      words: z.string().max(2000, tooLongError('order', `an order's words are at most 2000 characters`)).describe('What the run was handed, in the words it was given'),
       items: z.array(z.string()).max(50).optional().describe('The items it named, by key'),
-      query: z.string().max(2000, tooLongError('query', `a hand-out's query is at most 2000 characters`)).optional().describe('The item query it named, in place of items'),
+      query: z.string().max(2000, tooLongError('query', `an order's query is at most 2000 characters`)).optional().describe('The item query it named, in place of items'),
       by: z.string().optional().describe('Who handed it out: me (the default) or a person by email'),
       from: z.string().max(200).optional().describe('The run that handed it out, when another agent did'),
     })
@@ -99,7 +99,7 @@ const action = {
       title: z.string().max(WRITTEN_TITLE_MAX, tooLongError('step', WRITTEN_TITLE_RULE)).describe('The step, as what the person does: "Run the setup script elevated on the build host"'),
       body: z.string().optional().describe('How to do it, when the title is not enough'),
       to: z.string().optional().describe('Who does it: an email, or team:<slug>; else whoever a question on the item would ask'),
-      start: z.string().optional().describe('YYYY-MM-DD: the day it may start; until then it waits on the date and is on nobody\'s Desk (VAN-3140)'),
+      start: z.string().optional().describe('YYYY-MM-DD: the day it may start; until then it waits on the date and is on nobody\'s Inbox (VAN-3140)'),
       due: z.string().optional().describe('YYYY-MM-DD: the day it should be done; past it, open, it is overdue'),
     })
     .strict()
@@ -122,7 +122,7 @@ const action = {
     .optional()
     .describe("In place of item, on your person's word only: this conversation stands for a program (ORC-1025). An order they start for it in a browser wakes this conversation, which opens the worker. One for each person and program; naming another replaces it. Only a conversation on their own machine"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
-  snooze: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Take it off your person's own Desk and lists until a choice of its workspace (Later today, Tomorrow, Next week) or a day YYYY-MM-DD; a question, a task, a mention, a stopped run, or going overdue brings it back sooner. false brings it back now (VAN-3141)"),
+  snooze: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Take it off your person's own Inbox and lists until a choice of its space (Later today, Tomorrow, Next week) or a day YYYY-MM-DD; a question, a task, a mention, a stopped run, or going overdue brings it back sooner. false brings it back now (VAN-3141)"),
   discard: z
     .object({
       note: z.string().describe('Why it was a mistake'),
@@ -131,7 +131,7 @@ const action = {
     })
     .strict()
     .optional()
-    .describe("Discard a closed item made by mistake (guide#discarding-an-item): kept whole and read only, out of every list, count, rollup, and view; its key answers one line. Its owner, its kind's workspace owner, or an org admin, in a session; never a background run. Refused only while a live item needs it; a citation is history, never blocks, and reads as the pointer. Dry run first: it names what cites it"),
+    .describe("Discard a closed item made by mistake (guide#discarding-an-item): kept whole and read only, out of every list, count, rollup, and view; its key answers one line. Its owner, its kind's space owner, or an org admin, in a session; never a background run. Refused only while a live item needs it; a citation is history, never blocks, and reads as the pointer. Dry run first: it names what cites it"),
   restore: z.object({ note: z.string().optional() }).strict().optional().describe('Bring a discarded item back as it was'),
   holds: z
     .object({
@@ -225,7 +225,7 @@ const action = {
     })
     .strict()
     .optional()
-    .describe("Change a note's words: its author, the item's owner, or a workspace owner. The history keeps what it said before. Fix a wrong note here; never add a correction note"),
+    .describe("Change a note's words: its author, the item's owner, or a space owner. The history keeps what it said before. Fix a wrong note here; never add a correction note"),
   note_retract: z
     .object({
       id: z.number().int().min(1).describe('The note, by the id vantage_read VAN-12#notes shows'),
@@ -239,7 +239,7 @@ const action = {
       move: z.string().describe('The move, by its label or the state it reaches, such as triage'),
       values: z.record(z.string(), z.string()).optional().describe('A value for each need of the move, by the need\'s name: owner (an email), scope, label:<name>, link:<rel>; a number as its digits'),
       why: z.record(z.string(), z.string()).optional().describe('One line of why for each value, by the same names'),
-      duplicate: z.string().optional().describe('An item in the same workspace this one looks like a repeat of'),
+      duplicate: z.string().optional().describe('An item in the same space this one looks like a repeat of'),
       unsure: z.string().optional().describe('For a need you could not fill: what you would need to know'),
     })
     .strict()
@@ -264,7 +264,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), name this conversation the one an order for a program wakes (stand), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it off your Desk, place it in order, delegate it to agents, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), name this conversation the one an order for a program wakes (stand), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it out of your Inbox, place it in order, delegate it to agents, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())

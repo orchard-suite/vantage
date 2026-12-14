@@ -135,7 +135,7 @@ export interface AdminJobsPage {
 }
 
 /** A kind of space, in words. */
-const fitWords = (f: string): string => (f === 'personal' ? 'every personal workspace' : f === 'team' ? 'every team workspace' : f === 'program' ? "every program's workspace" : f.startsWith('program:') ? `program ${f.slice(8)}'s workspaces` : f.startsWith('scope:') ? `${f.slice(6)}'s workspaces` : `workspace ${f.slice(10)}`);
+const fitWords = (f: string): string => (f === 'personal' ? 'every personal space' : f === 'team' ? 'every team space' : f === 'program' ? "every program's space" : f.startsWith('program:') ? `program ${f.slice(8)}'s spaces` : f.startsWith('scope:') ? `${f.slice(6)}'s spaces` : `workspace ${f.slice(10)}`);
 
 const pctOf = (n: number, of: number): number => Math.round((n / Math.max(1, of)) * 1000) / 10;
 

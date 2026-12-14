@@ -74,7 +74,7 @@ async function world() {
 }
 
 describe('the one order', () => {
-  test('outcomes go horizon first, then place; parts go by place; an item with open parts is never next, its first open part is', async () => {
+  test('initiatives go horizon first, then place; parts go by place; an item with open parts is never next, its first open part is', async () => {
     const w = await world();
     const later = await w.plan('Retire the old API', { horizon: 'later' });
     await w.plan('Remove the old routes', { parent: later });
@@ -88,7 +88,7 @@ describe('the one order', () => {
     expect(await w.answer()).toEqual([`${now}:${read}`]);
   });
 
-  test('an item held, blocked, or past its stream\'s limit is skipped, and the answer says why', async () => {
+  test('an item held, blocked, or past its initiative\'s limit is skipped, and the answer says why', async () => {
     const w = await world();
     const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const held = await w.plan('Cache the price list', { parent: outcome });
@@ -102,11 +102,11 @@ describe('the one order', () => {
     expect(s?.skipped.map((x) => [x.key, x.why])).toEqual([
       [held, expect.stringMatching(/^held by /)],
       [blocked, `waits on ${other}`],
-      [waiting, `its stream starts 1 item at a time, and ${held} is started`],
+      [waiting, `its initiative starts 1 item at a time, and ${held} is started`],
     ]);
   });
 
-  test('two running streams: the board, the queue, the program read, the Desk, and an order all name the same next item of each', async () => {
+  test('two running streams: the board, the queue, the program read, the Inbox, and an order all name the same next item of each', async () => {
     const w = await world();
     const cache = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const list = await w.plan('Cache the price list', { parent: cache });
@@ -127,7 +127,7 @@ describe('the one order', () => {
     for (const k of [read, pick, labels]) await put(w.t.ctx, w.p, { item: k, delegate: true }, `d-${k}`);
     // The board, as an agent and as a person reads it.
     const board = await kindOutline(w.t.ctx, w.p, 'PLAN', undefined);
-    const nextAt = board.indexOf('next, by running stream');
+    const nextAt = board.indexOf('next, by running initiative');
     expect(board.indexOf(`[${list} (Cache the price list)]`, nextAt)).toBeGreaterThan(nextAt);
     expect(board.indexOf(`[${pick} (Pick orders by aisle)]`, nextAt)).toBeGreaterThan(nextAt);
     expect((await roadmapOf(w.t.ctx, w.p, 'PLAN')).next?.map((s) => `${s.stream?.key}:${s.item?.key}`)).toEqual(expected);
@@ -141,7 +141,7 @@ describe('the one order', () => {
     expect(program).toContain(`Prices answer from a cache: [${list}]`);
     expect(program).toContain(`Orders ship the same day: [${pick}]`);
     // The outcome that runs nothing yet is the next goal to hand out; the running streams' next items are their runs'.
-    expect(program).toContain('the next goal to hand out is');
+    expect(program).toContain('the next item to hand out is');
     expect(program).toContain('Retire the old API');
     // The Desk's free to start.
     const desk = (await deskParts(w.t.ctx, w.p)).parts.freed.map((r) => r.key);
@@ -183,9 +183,9 @@ describe('the one order', () => {
     const loose = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Try the board on two phones', owner: 'me', scope: 'shop' }, 'loose')).key;
     const next = await w.plan('Show prices on the board', { horizon: 'now' });
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
-    expect(program).toContain('2 open items off the roadmap, which no stream reaches');
-    expect(program).toMatch(new RegExp(`- off the roadmap: \\[${loose}\\]\\(\\S+\\) Try the board on two phones \\(todo\\), under no outcome`));
-    expect(program).toContain(`next goal to hand out: ${next} Show prices on the board`);
+    expect(program).toContain('2 open items off the roadmap, which no initiative reaches');
+    expect(program).toMatch(new RegExp(`- off the roadmap: \\[${loose}\\]\\(\\S+\\) Try the board on two phones \\(todo\\), under no initiative`));
+    expect(program).toContain(`next item to hand out: ${next} Show prices on the board`);
     const { key } = await put(w.t.ctx, w.session, { kind: `${w.own.slug}/orders`, title: 'Price the shipping', scope: 'shop' }, 'o-scoped');
     await link(w.t.ctx, w.session, key, { rel: 'waits-on', target: goal }, 'l-scoped');
     await w.pass();
@@ -193,8 +193,8 @@ describe('the one order', () => {
     await w.pass();
     const woke = (await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] })).find((x) => x.item === key);
     const said = woke!.message!.split('\n').find((l) => l.startsWith('Next: '))!;
-    expect(said).toContain(`${next} (Show prices on the board) is the roadmap's next goal.`);
-    expect(said).toContain(`One open item sits off the roadmap, where no stream reaches: ${loose} (Try the board on two phones).`);
+    expect(said).toContain(`${next} (Show prices on the board) is the roadmap's next item.`);
+    expect(said).toContain(`One open item sits off the roadmap, where no initiative reaches: ${loose} (Try the board on two phones).`);
     expect(said).not.toContain('nothing starts now');
     // A program that holds nothing says so, never a list of ideas.
     expect(aheadLines({ stray: { rows: [], total: 0 } })).toEqual(['The roadmap holds no open goal, and no open work sits off it.']);

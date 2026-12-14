@@ -51,7 +51,7 @@ describe('job templates by kind of space', () => {
     expect(checkValues(options, { color: ['red'] })).toContain('no setting color');
   });
 
-  test('a template goes only where it fits, a rule installs it into every workspace of its kind, now and later, and taking the rule away takes those installs', async () => {
+  test('a template goes only where it fits, a rule installs it into every space of its kind, now and later, and taking the rule away takes those installs', async () => {
     const { t, ada, bob } = await seeded();
     expect((await refusal(installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'day-brief', people: ['bob@example.com'] }))).message).toContain('fits personal');
     expect((await refusal(makeRule(t.ctx, bob.principal, { template: 'day-brief', fit: 'personal' }))).status).toBe(403);
@@ -75,9 +75,9 @@ describe('job templates by kind of space', () => {
     expect((await liveInstalls(t.ctx.db, ada.principal.orgId)).filter((i) => i.template === 'day-brief')).toHaveLength(0);
   });
 
-  test("a rule carries what fires its installs, into each workspace now and later, and refuses a trigger its template cannot take", async () => {
+  test("a rule carries what fires its installs, into each space now and later, and refuses a trigger its template cannot take", async () => {
     const { t, ada } = await seeded();
-    expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'goal-coach', fit: 'personal', trigger: { on: 'showcase' } }))).message).toContain('only a workspace job');
+    expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'goal-coach', fit: 'personal', trigger: { on: 'showcase' } }))).message).toContain('only a space job');
     expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal', trigger: { on: 'journal' } }))).message).toContain('takes no trigger');
     expect(await t.ctx.db.query('select 1 from job_rules')).toHaveLength(0);
 

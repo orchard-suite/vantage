@@ -40,15 +40,15 @@ const run = (id: string, over: Partial<PlanRun> = {}): PlanRun => ({ id, name: `
 const program = { id: 'shop', name: 'Shop', open: 6, steer: true };
 
 describe('the plan of one program', () => {
-  test("a builder's lane runs its hand-out in the program's order, from the card it works now", () => {
+  test("a builder's lane runs its order in the program's order, from the card it works now", () => {
     const items = [
       item('SW-1', 0, { title: 'Outcome' }),
       item('SW-2', 1, { parentId: 'sw-1', claimRun: 'r1', claimedAt: ago(20), class: 'in-progress' }),
       item('SW-3', 2, { parentId: 'sw-1', waits: ['SW-2'] }),
       item('SW-4', 3, { title: 'Another', time: { likely: 30, late: 45, from: 'clock' } }),
     ];
-    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The outcome' })], orders: [], done: [], now: NOW });
-    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['order', 'The outcome', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
+    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The initiative' })], orders: [], done: [], now: NOW });
+    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['order', 'The initiative', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
     // Its card at work took 20 of its likely 60 minutes; the next starts when it likely ends.
     expect([p.cards['SW-2']!.start, p.cards['SW-2']!.end, p.cards['SW-3']!.start]).toEqual([0, 40, 40]);
     expect(p.lanes[0]!.likely).toBe(100);
@@ -56,7 +56,7 @@ describe('the plan of one program', () => {
     // SW-3 waits on SW-2, so the chain is critical; SW-4 stands alone.
     expect([p.cards['SW-2']!.critical, p.cards['SW-3']!.critical, p.cards['SW-4']!.critical]).toEqual([true, true, false]);
     // No builder carries SW-4: it waits in the tray, and starts when the one builder frees up.
-    expect(p.tray).toEqual([{ title: 'Work under no outcome', open: 1, likely: 30, atRest: 0, first: { key: 'SW-4', title: 'Another', rank: 4, url: '/w/shop/work/SW-4' }, frees: 0 }]);
+    expect(p.tray).toEqual([{ title: 'Work under no initiative', open: 1, likely: 30, atRest: 0, first: { key: 'SW-4', title: 'Another', rank: 4, url: '/w/shop/work/SW-4' }, frees: 0 }]);
     expect(p.cards['SW-4']!.start).toBe(100);
     expect(p.folded).toBe(false);
   });

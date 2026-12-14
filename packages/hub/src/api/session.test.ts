@@ -76,7 +76,7 @@ describe('a session reports its own run', () => {
     expect((await hook('commits', 'session-1', KEY, { shas: ['main'] })).status).toBe(400);
   });
 
-  test('a stop while a piece of the hand-out is the run\'s own answers the hook\'s block', async () => {
+  test('a stop while a piece of the order is the run\'s own answers the hook\'s block', async () => {
     const { t, me, run, connect, hook } = await seeded();
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) });

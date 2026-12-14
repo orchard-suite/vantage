@@ -19,7 +19,7 @@ async function hub() {
 
 const waitingRefs = async (s: Awaited<ReturnType<typeof hub>>, p: Principal): Promise<string[]> => (await mine(s.t.ctx, p)).waiting.records.rows.map((r) => r.ref);
 
-describe('proposed records on the Desk', () => {
+describe('proposed records in the Inbox', () => {
   test('wait on each decision maker who is a person on the hub, matched by name or email, and say what they amend', async () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['bob example'], amends: [s.base.ref] });
@@ -43,7 +43,7 @@ describe('proposed records on the Desk', () => {
     expect(await waitingRefs(s, s.bob.principal)).toEqual([byEmail.ref, proposed.ref]);
   });
 
-  test('wait on the workspace owner when no decision maker is a person on the hub', async () => {
+  test('wait on the space owner when no decision maker is a person on the hub', async () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['nobody@example.com'] });
     expect(await waitingRefs(s, s.me.principal)).toEqual([proposed.ref]);
@@ -86,7 +86,7 @@ describe('proposed records on the Desk', () => {
     expect(mine?.what).toContain('As an admin, you can accept or decline it for them');
   });
 
-  test('the Desk and the workspace list offer accept and decline, only to a person it waits on, and the row accepts it', async () => {
+  test('the Inbox and the space list offer accept and decline, only to a person it waits on, and the row accepts it', async () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
     const api = `/api/v1/decisions/${proposed.ref}/rule`;

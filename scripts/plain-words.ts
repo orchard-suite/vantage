@@ -56,13 +56,33 @@ function code(n: ts.Node): boolean {
   return false;
 }
 
-/** Every piece of text a person may read in one source file. */
-export function shownText(file: string, source: string): Shown[] {
+/** One node whose text a person may read, and the spans of its source that hold words, never a template's code. */
+export interface ShownNode extends Shown {
+  readonly spans: readonly (readonly [number, number])[];
+}
+
+function wordSpans(n: ts.Node, sf: ts.SourceFile): (readonly [number, number])[] {
+  if (ts.isTemplateExpression(n)) return [n.head, ...n.templateSpans.map((s) => s.literal)].map((l) => [l.getStart(sf), l.getEnd()] as const);
+  return [[n.getStart(sf), n.getEnd()]];
+}
+
+/** Styles, never words. */
+const CSS = /[.#][\w-]+[^{]*\{[^}]*:[^}]*;/;
+
+/** A query to the database, never words. */
+const SQL = /\bselect\b[\s\S]*\bfrom\b|\binsert into\b|\bdelete from\b|\bupdate\s+\w+(\s+\w+)?\s+set\b|\bjoin\s+\w+\b[\s\S]*\bon\b|\breturning\b|\bon conflict\b|\b(create|alter) (table|index|view)\b|\b\w\.\w+ as \w+,/i;
+
+/**
+ * Every node whose text a person may read in one source file, with its place in the source.
+ * `wide` takes every string with a space in it that is not code, SQL, or a hidden attribute:
+ * a line an agent reads often mixes words with a call's shape.
+ */
+export function shownNodes(file: string, source: string, wide = false): ShownNode[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const out: Shown[] = [];
+  const out: ShownNode[] = [];
   const add = (n: ts.Node, text: string): void => {
     const t = text.replace(/\s+/g, ' ').trim();
-    if (t) out.push({ line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, text: t });
+    if (t) out.push({ line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, text: t, spans: wordSpans(n, sf) });
   };
   const visit = (n: ts.Node): void => {
     if (ts.isJsxText(n)) add(n, n.text);
@@ -70,11 +90,17 @@ export function shownText(file: string, source: string): Shown[] {
       const text = literalText(n);
       if (text !== undefined && !code(n)) {
         const where = inJsx(n);
-        if (where === 'shown' ? /[a-z]{2,}/i.test(text) && !/^[\w-]+$/.test(text.trim()) || /^[A-Z][a-z]+$/.test(text.trim()) : where !== 'hidden' && prose(text)) add(n, text);
+        const shown = where === 'shown' ? /[a-z]{2,}/i.test(text) && !/^[\w-]+$/.test(text.trim()) || /^[A-Z][a-z]+$/.test(text.trim()) : where !== 'hidden' && prose(text);
+        if (wide ? where !== 'hidden' && (shown || /[a-z]{2,}\s+[a-z]{2,}/i.test(text)) && !SQL.test(text) && !CSS.test(text) : shown) add(n, text);
       }
     }
     ts.forEachChild(n, visit);
   };
   visit(sf);
   return out;
+}
+
+/** Every piece of text a person may read in one source file. */
+export function shownText(file: string, source: string): Shown[] {
+  return shownNodes(file, source).map(({ line, text }) => ({ line, text }));
 }

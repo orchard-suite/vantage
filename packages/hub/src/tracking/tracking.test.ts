@@ -93,7 +93,7 @@ describe('tracked items', () => {
     expect((await move(t.ctx, boss, 'AUTH-1', { to: 'approved' }, 'm4')).line).toBe('AUTH-1 moved asked → approved (approve)');
   });
 
-  test('the person who asked approves their own request when a role names them, unless the workspace turns self approval off (VAN-2031)', async () => {
+  test('the person who asked approves their own request when a role names them, unless the space turns self approval off (VAN-2031)', async () => {
     const { t, boss, ws, headers } = await seeded();
     // The boss writes the workspace too, so the boss may ask.
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $2, 'author' from workspaces where slug = $1", [ws.slug, boss.userId]);
@@ -103,7 +103,7 @@ describe('tracked items', () => {
     expect((await move(t.ctx, boss, 'AUTH-1', { to: 'approved' }, 'm1')).line).toContain('approved');
     await t.ctx.db.query(`update workspaces set settings = jsonb_set(coalesce(settings, '{}'::jsonb), '{approvals}', '{"self_approve": false}'::jsonb) where slug = $1`, [ws.slug]);
     const own = await refused(move(t.ctx, boss, 'AUTH-2', { to: 'approved' }, 'm2'));
-    expect(own.message).toContain('the workspace turns self approval off');
+    expect(own.message).toContain('the space turns self approval off');
   });
 
   test('a person named on an item sees that item and nothing else; a person named nowhere sees nothing', async () => {

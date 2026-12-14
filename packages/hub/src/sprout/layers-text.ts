@@ -83,7 +83,7 @@ function versionLine(r: LayerRow): string {
 
 async function layerOf(ctx: AppContext, p: Principal, workspace: string, role: 'viewer' | 'author'): Promise<AccessibleWorkspace> {
   const ws = await workspaceAt(ctx, p, workspace, role);
-  if (ws.kind === 'personal') throw badRequest(`${workspace} is a personal workspace; its owner's own layer is their sprout.instructions preference`);
+  if (ws.kind === 'personal') throw badRequest(`${workspace} is a personal space; its owner's own layer is their sprout.instructions preference`);
   return ws;
 }
 
@@ -120,13 +120,13 @@ async function layerThing(ctx: AppContext, p: Principal, t: Exclude<Target, { ki
   const all = t.kind === 'estate' ? await personas(ctx.db, p.orgId) : [];
   const lives = t.kind === 'estate' ? await livePersonaVersions(ctx.db, p.orgId) : new Map<string, number>();
   const header = {
-    layer: ws ? `workspace ${ws.slug}` : row ? `persona ${row.name}` : 'estate',
+    layer: ws ? `space ${ws.slug}` : row ? `persona ${row.name}` : 'estate',
     ...persona,
     live: live ? `version ${live.version}` : row ? 'none; it says nothing, and the layers above hold alone' : 'none, the kernel alone',
     writes: ws
-      ? "this workspace's owner, or an admin; live as it is saved"
+      ? "this space's owner, or an admin; live as it is saved"
       : row
-        ? "an admin; live as it is saved. on and teams (team workspaces by slug; none is everyone) change no text"
+        ? "an admin; live as it is saved. on and teams (team spaces by slug; none is everyone) change no text"
         : "an admin; live as it is saved",
     'going back': 'write restore: <version> in this header, and nothing below it',
     ...(t.kind === 'estate' ? { personas: all.map((r) => personaLine(r, slugs, lives.get(r.name), settings!.persona)), 'a persona': `read and write ${personaAddress('<name>')}; writing a new name makes it` } : {}),
@@ -150,7 +150,7 @@ async function mineThing(ctx: AppContext, p: Principal): Promise<{ address: stri
         : l.layer === 'persona'
           ? `Persona ${l.persona}: set by its admins, at ${personaAddress(l.persona)}`
           : l.layer === 'workspace'
-            ? `Workspace ${l.workspace}: set by its owners, at ${instructionsAddress(l.workspace)}`
+            ? `Space ${l.workspace}: set by its owners, at ${instructionsAddress(l.workspace)}`
             : 'You: your own, the sprout.instructions preference on your settings page';
   const follows = layers.persona ? `A new conversation of yours follows the ${layers.persona.name} persona; pick another in a conversation, or set your default (the sprout.persona preference) on your settings page.` : 'No persona is open to you, so the layers above yours hold alone.';
   const text = [`# What Sprout is told when a conversation of yours opens`, '', 'Each part names the layer it came from. A lower layer narrows or adds within the ones above it and never undoes them.', '', follows, '', ...parts.flatMap((l) => [`## ${title(l)}`, '', l.text, ''])].join('\n');
@@ -185,7 +185,7 @@ export function layerBody(text: string): LayerWrite {
   if (restore !== undefined && !(Number.isInteger(restore) && restore > 0)) throw badRequest('restore names a version by its number: restore: 3');
   if ('on' in h && typeof h.on !== 'boolean') throw badRequest('on is true or false');
   const teams = 'teams' in h ? (h.teams ?? []) : undefined;
-  if (teams !== undefined && !(Array.isArray(teams) && teams.every((x) => typeof x === 'string'))) throw badRequest('teams lists team workspaces by slug: teams: [shop]');
+  if (teams !== undefined && !(Array.isArray(teams) && teams.every((x) => typeof x === 'string'))) throw badRequest('teams lists team spaces by slug: teams: [shop]');
   return { body: text.slice(m[0].length).trim(), ...(restore !== undefined ? { restore } : {}), ...(typeof h.on === 'boolean' ? { on: h.on } : {}), ...(teams !== undefined ? { teams: teams as string[] } : {}) };
 }
 
@@ -197,7 +197,7 @@ async function writePersonaState(ctx: AppContext, p: Principal, name: string, w:
     const all = await orgTeams(ctx, p.orgId);
     teams = w.teams.map((slug) => {
       const ws = all.find((t) => t.slug === slug);
-      if (!ws) throw badRequest(`teams: ${slug} is not a team workspace`);
+      if (!ws) throw badRequest(`teams: ${slug} is not a team space`);
       return ws.id;
     });
   }

@@ -9,7 +9,7 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-describe('find across a workspace or the hub', () => {
+describe('find across a space or the hub', () => {
   test('words find tracked items by the search index, a few at a time; a pattern reads the first page of them', async () => {
     const t = await testApp();
     const me = await t.bearer('reader', { admin: true });

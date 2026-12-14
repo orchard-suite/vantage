@@ -164,7 +164,7 @@ describe('the room model', () => {
     const legal = { id: 'legal', text: 'Legal check', class: 'in-progress' as const };
     const copy = kind('k2', 'w2', 'fin/work', { base: 'pay/work', baseId: 'k1', states: [...work.states.filter((s) => s.class !== 'parked'), legal] });
     const m = recordsRoomModel(facts({ kinds: [own, copy] }), 'kinds').kinds!;
-    expect(m.sum).toBe('2 kinds of work across 2 workspaces.');
+    expect(m.sum).toBe('2 kinds of work across 2 spaces.');
     const parked = work.states.filter((s) => s.class === 'parked');
     // One stage added and each parked stage left out; a move to a stage it leaves out narrows nothing.
     const far = 1 + parked.length;

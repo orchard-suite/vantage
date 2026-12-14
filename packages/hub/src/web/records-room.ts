@@ -198,7 +198,7 @@ function kinds(f: RecordsFacts): NonNullable<RecordsRoomModel['kinds']> {
       const far = kinds[0]?.moved ?? 0;
       return { base, kinds, line: `${plural(list.length, 'kind')}${off ? `, ${off} moved from what ${off === 1 ? 'it builds' : 'they build'} on, the furthest by ${plural(far, 'change')}` : ', each as its base'}` };
     });
-  return { sum: `${plural(f.kinds.length, 'kind')} of work across ${plural(f.spaces.length, 'workspace')}.`, groups: out };
+  return { sum: `${plural(f.kinds.length, 'kind')} of work across ${plural(f.spaces.length, 'space')}.`, groups: out };
 }
 
 export function recordsRoomModel(f: RecordsFacts, tab: RecordsTab, now = Date.now()): RecordsRoomModel {

@@ -53,15 +53,15 @@ export const ProfileFieldsSchema = z
  */
 export const AccessSettingSchema = z
   .object({
-    viewers: z.array(z.string().min(1)).default([]).describe("Kinds above a workspace's owner whose whole subtree reads it, such as [department]"),
-    programs: z.array(z.string().min(1)).default([]).describe('Kinds that are programs, such as [program]: their people read a workspace only through the program it serves, never as its owner or its department'),
+    viewers: z.array(z.string().min(1)).default([]).describe("Kinds above a space's owner whose whole subtree reads it, such as [department]"),
+    programs: z.array(z.string().min(1)).default([]).describe('Kinds that are programs, such as [program]: their people read a space only through the program it serves, never as its owner or its department'),
   })
   .strict();
 
 export type AccessSetting = z.output<typeof AccessSettingSchema>;
 
 /** The kinds of scope that get a home workspace, such as [department] (VAN-3093). */
-export const HomesSchema = z.array(z.string().min(1)).max(20).describe('The kinds of scope that get a home workspace with a front page every signed-in person reads, such as [department]');
+export const HomesSchema = z.array(z.string().min(1)).max(20).describe('The kinds of scope that get a home space with a front page every signed-in person reads, such as [department]');
 
 export type ScopeSetting = ({ readonly source: 'hub' } | { readonly source: 'catalog'; readonly catalog: CatalogSetting }) & { readonly profile: readonly string[]; readonly access?: AccessSetting; readonly homes?: readonly string[] };
 

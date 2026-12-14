@@ -78,7 +78,7 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = await session(c);
     return c.json(await reportSpend(ctx, p, p.run, await body(c, SpendSchema)));
   });
-  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its hand-out is the run's own, it answers the stop hook's own words, a block with the next pieces; otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', responses: { '200': '{ decision: block, reason } | {}' } });
+  reg.add({ method: 'post', path: '/session/stop', summary: `The session's turn is ending (VAN-3131). While an open piece of its order is the run's own, it answers the stop hook's own words, a block with the next pieces; otherwise the turn is its person's and it answers an empty object. ${who}`, tag: 'floor', auth: 'none', responses: { '200': '{ decision: block, reason } | {}' } });
   app.post('/session/stop', async (c) => {
     const p = await session(c);
     const reason = leftReason(await leftOf(ctx, p, p.run));

@@ -80,7 +80,7 @@ describe('Your jobs', () => {
 describe("a space's Jobs", () => {
   const space = (o: Partial<ViewOf<'space-jobs'>> = {}): ViewOf<'space-jobs'> => ({ kind: 'space-jobs', slug: 'harbor', name: 'Harbor', summary: '1 of 2 jobs on.', holds: false, admin: false, space: [], mine: [], people: [], tools: [], ...o });
 
-  test('a member reads a workspace job with no switch, and is told who adds one', () => {
+  test('a member reads a space job with no switch, and is told who adds one', () => {
     const { toggle: _, settings: __, ...read } = job({ state: 'On', runs: false, pills: [] });
     const c = drawIn(<SpaceJobsView view={space({ space: [read] })} />).container;
     expect(c.querySelector('#space .st-td.end')?.textContent).toBe('On');
@@ -142,7 +142,7 @@ describe("the admin's Jobs room", () => {
   const base = { kind: 'admin-jobs', summary: '1 of 1 install on. $4.00 spent this month.' } as const;
   const installs: ViewOf<'admin-jobs'> = { ...base, tab: 'installs', tabs: tabs('installs'), installs: { groups: [{ slug: 'harbor', name: 'Harbor', rows: [job({ remove: { url: '/api/v1/installs/i-1', confirm: 'Remove tidy-up from harbor? It fires no more.' } })], stop: { slug: 'harbor', name: 'Every job in Harbor', stopped: false } }] } };
 
-  test('each install by workspace has its switch, Run now, last run, Remove, and the stop on every job there', async () => {
+  test('each install by space has its switch, Run now, last run, Remove, and the stop on every job there', async () => {
     const sent = wire(() => ({}));
     const c = drawIn(<AdminJobsView view={installs} />).container;
     expect(texts(c, '#in-harbor .st-row b')).toEqual(['Every job in Harbor']);
@@ -175,7 +175,7 @@ describe("the admin's Jobs room", () => {
 
   test('installs into the space that sent the admin, by kind, and sets the models and cap', async () => {
     const sent = wire();
-    const add: ViewOf<'admin-jobs'> = { ...base, tab: 'add', tabs: tabs('add'), add: { offer: { kind: 'offer', templates: [{ name: 'tidy-up', title: 'Tidy up', mode: 'workspace', fits: ['team'] }], targets: [{ slug: 'me', name: 'A User' }, { slug: 'harbor', name: 'Harbor' }], into: 'harbor' }, rules: [{ id: 'r-1', template: 'tidy-up', fit: 'every team workspace', since: '2026-11-01' }] } };
+    const add: ViewOf<'admin-jobs'> = { ...base, tab: 'add', tabs: tabs('add'), add: { offer: { kind: 'offer', templates: [{ name: 'tidy-up', title: 'Tidy up', mode: 'workspace', fits: ['team'] }], targets: [{ slug: 'me', name: 'A User' }, { slug: 'harbor', name: 'Harbor' }], into: 'harbor' }, rules: [{ id: 'r-1', template: 'tidy-up', fit: 'every team space', since: '2026-11-01' }] } };
     const c = drawIn(<AdminJobsView view={add} />).container;
     const [one, each] = [...c.querySelectorAll('form.st-jf')] as HTMLFormElement[];
     expect((one!.querySelector('[name=workspace]') as HTMLSelectElement).value).toBe('harbor');

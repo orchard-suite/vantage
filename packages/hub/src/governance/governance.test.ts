@@ -50,7 +50,7 @@ describe('governance', () => {
     await t.ctx.db.close();
   });
 
-  test('each workspace that keeps records shows who rules it now, and the findings say what is wrong', async () => {
+  test('each space that keeps records shows who rules it now, and the findings say what is wrong', async () => {
     const g = await governance(t.ctx.db, ada.principal.orgId);
     const shop = g.workspaces.find((w) => w.slug === 'shop')!;
     const games = g.workspaces.find((w) => w.slug === 'games')!;
@@ -90,7 +90,7 @@ describe('governance', () => {
     expect(b.rules).toEqual([]);
   });
 
-  test('the admin pages are for admins, show the same, and the workspace Settings tab shows its own authority to its owner', async () => {
+  test('the admin pages are for admins, show the same, and the space Settings tab shows its own authority to its owner', async () => {
     // A steward opens the room, never its Access tab; approvals live in Records and standards.
     const asSteward = (await pageModel(t, '/admin/organization?tab=access', bob.headers, 'admin-organization')).view;
     expect([asSteward.org.tab, asSteward.org.tabs.map((x) => x.id)]).toEqual(['scope', ['scope', 'rules', 'move']]);
@@ -102,7 +102,7 @@ describe('governance', () => {
     expect(acc.reach).toMatchObject({ id: bob.principal.userId, name: 'bob', viewAs: true });
     const settings = (await spaceSettings(t, 'games', ada.headers)).authority!;
     expect(settings).toMatchObject({ layer: 'workspace:games', canEdit: true });
-    expect(settings.fields.map((f) => f.from)).toContain('set by this workspace');
+    expect(settings.fields.map((f) => f.from)).toContain('set by this space');
     // A reader who may not change it sees who rules and no form.
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select 'g2', org_id, id, 'viewer', 'user', $1 from workspaces where slug = 'games'", [bob.principal.userId]);
     const asBob = (await spaceSettings(t, 'games', bob.headers)).authority!;

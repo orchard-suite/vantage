@@ -11,7 +11,7 @@ import type { Act } from '../../../hub/src/web/desk-stage-model.ts';
 import { actBody } from '../../../hub/src/web/desk-stage-model.ts';
 import { deskHref, detailOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
-import type { AskLane, TodayAsk, WidgetData } from '../../../hub/src/web/today-model.ts';
+import { askLane as laneOf, type AskLane, type TodayAsk, type WidgetData } from '../../../hub/src/web/today-model.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -22,9 +22,6 @@ import { ItemQuestion } from '../views/item-question.tsx';
 import { Head } from './frame.tsx';
 
 const LANES: readonly AskLane[] = ['approve', 'answer', 'decide', 'do'];
-
-/** The lane an ask's row sits in; the asks widget holds no other. */
-const laneOf = (a: TodayAsk): AskLane => (a.row.lane === 'start' || a.row.lane === 'check' ? 'do' : a.row.lane);
 
 /** An act Today can press in place: one that needs no words, no values, and nothing only the item's page gives. */
 const inPlace = (a: Act): boolean => !a.needsNote && !a.ticks && !a.needs?.inputs.length && !a.needs?.elsewhere.length;
@@ -81,10 +78,10 @@ function Next({ a, total }: { readonly a: TodayAsk; readonly total: number }) {
   const open = deskHref('needs', r.id);
   const question = a.stage?.form === 'question' ? a.stage : undefined;
   return (
-    <article className={`ak-next dl-${laneOf(a)}`} data-row={r.id}>
+    <article className={`ak-next dl-${laneOf(a.row)}`} data-row={r.id}>
       <p className="ak-k">
         <i className="ak-dia" />
-        <b>{LANE_WORD[laneOf(a)]}</b>
+        <b>{LANE_WORD[laneOf(a.row)]}</b>
         <span>{total > 1 ? `Next of ${total}` : 'The one ask'}</span>
         <WhyTokens w={r.weight} />
       </p>
@@ -128,8 +125,8 @@ function Row({ a }: { readonly a: TodayAsk }) {
   const open = deskHref('needs', r.id);
   const question = a.stage?.form === 'question' ? a.stage : undefined;
   return (
-    <li className={`ak-row dl-${laneOf(a)}`} data-row={r.id}>
-      <i className="ak-dia" title={LANE_WORD[laneOf(a)]} />
+    <li className={`ak-row dl-${laneOf(a.row)}`} data-row={r.id}>
+      <i className="ak-dia" title={LANE_WORD[laneOf(a.row)]} />
       <div className="ak-rb">
         <a className="ak-rt" href={open}>
           {r.title}
@@ -162,10 +159,11 @@ function Row({ a }: { readonly a: TodayAsk }) {
 export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; readonly size: WidgetSize }) {
   const [lane, setLane] = useState<AskLane | undefined>();
   const [next, ...rest] = data.rows;
-  const shown = lane ? rest.filter((a) => laneOf(a) === lane) : rest;
-  const more = data.total > data.rows.length;
-  /** How many the filter holds past the rows read, which the Inbox lists. */
-  const past = (lane ? data.lanes[lane] - (next && laneOf(next) === lane ? 1 : 0) : data.total - 1) - shown.length;
+  // The rows hold the queue's first asks and each lane's own first asks past them (VAN-5057 point 3).
+  const shown = (lane ? rest.filter((a) => laneOf(a.row) === lane) : rest).slice(0, data.shown);
+  const more = data.total > 1 + data.shown;
+  /** How many the filter holds past the rows listed, which the Inbox lists. */
+  const past = (lane ? data.lanes[lane] - (next && laneOf(next.row) === lane ? 1 : 0) : data.total - 1) - shown.length;
   return (
     <section className={`wg wg-asks wg-${size}`} id="asks" aria-label="Clear these first">
       <Head kind="asks" size={size} icon="inbox" count={data.total} more={{ href: deskHref('needs'), text: more ? `All ${data.total} in the Inbox` : 'Inbox' }} />
@@ -182,7 +180,7 @@ export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; 
                 {LANES.filter((l) => data.lanes[l]).map((l) => (
                   <button key={l} type="button" className={`ak-lane dl-${l}`} aria-pressed={lane === l} onClick={() => setLane(lane === l ? undefined : l)}>
                     <i className="ak-dia" />
-                    {LANE_WORD[l]} <b>{data.lanes[l] - (laneOf(next) === l ? 1 : 0)}</b>
+                    {LANE_WORD[l]} <b>{data.lanes[l] - (laneOf(next.row) === l ? 1 : 0)}</b>
                   </button>
                 ))}
               </div>
@@ -202,7 +200,7 @@ export function AsksWidget({ data, size }: { readonly data: WidgetData['asks']; 
                 </>
               ) : (
                 <p className="ak-none">
-                  None in the first {rest.length}. <a href={deskHref('needs', undefined, { lane })}>Open {lane ? LANE_WORD[lane] : 'them'} in the Inbox</a>
+                  None past the one above. <a href={deskHref('needs', undefined, { lane })}>Open {lane ? LANE_WORD[lane] : 'them'} in the Inbox</a>
                 </p>
               )}
             </div>

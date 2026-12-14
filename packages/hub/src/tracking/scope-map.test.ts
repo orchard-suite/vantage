@@ -57,7 +57,7 @@ describe('a person’s map', () => {
     expect(m.whose.kind).toBe('person');
   });
 
-  test('Everything draws the top outcomes of every program they belong to, and counts the work under each', async () => {
+  test('Everything draws the top initiatives of every program they belong to, and counts the work under each', async () => {
     const { t, ada, personal } = await world();
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything' });
     expect(keysIn(m)).toEqual(['DKR-1', 'SHR-1']);
@@ -66,7 +66,7 @@ describe('a person’s map', () => {
     expect(lane('space:loose')).toMatchObject({ kind: 'space', drawn: 0, work: 1 });
   });
 
-  test('an opened lane draws its outcomes at every level, and only that lane', async () => {
+  test('an opened lane draws its initiatives at every level, and only that lane', async () => {
     const { t, ada, personal } = await world();
     const m = await mapOf(t.ctx, ada.principal, personal, { mode: 'everything', open: 'p-ships' });
     expect(keysIn(m)).toEqual(['SHR-1', 'SHR-2', 'SHR-3']);
@@ -122,7 +122,7 @@ describe('a person’s map', () => {
 });
 
 describe('a space’s map', () => {
-  test('Everything draws the outcomes under its scope; Ours draws all the work that serves it, never its members\' work elsewhere', async () => {
+  test('Everything draws the initiatives under its scope; Ours draws all the work that serves it, never its members\' work elsewhere', async () => {
     const { t, ada, bob } = await world();
     const all = await mapOf(t.ctx, ada.principal, 'team', { mode: 'everything' });
     expect(keysIn(all)).toEqual(['DKR-1', 'SHR-1']);
@@ -143,7 +143,7 @@ describe('the map as text and over the API', () => {
     const { t, ada, personal } = await world();
     const text = (await read(t.ctx, ada.principal, [`${personal}#map:everything`])).text;
     expect(text).toContain('Your map, Everything: 2 items in 3 lanes');
-    expect(text).toContain('Loose (space:loose): 0 drawn, 1 open items of any kind; work with no outcome over it');
+    expect(text).toContain('Loose (space:loose): 0 drawn, 1 open items of any kind; work with no initiative over it');
     expect(text).toContain('SHR-1');
     const lane = (await read(t.ctx, ada.principal, [`${personal}#map:everything:p-ships`])).text;
     expect(lane).toContain('SHR-2');
@@ -181,7 +181,7 @@ describe('the map on the rail and in a space', () => {
 });
 
 describe('the gaps in a plan', () => {
-  test('marks an outcome with no parts, a quiet program, a decision that owes work, and a goal nothing moves', async () => {
+  test('marks an initiative with no parts, a quiet program, a decision that owes work, and a goal nothing moves', async () => {
     const { t, ada, personal } = await world();
     const send = (path: string, body: unknown) => t.json(`/api/v1${path}`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
     expect((await send('/workspaces/docks/registries', { prefix: 'DOC', name: 'Docking decisions' })).status).toBe(201);

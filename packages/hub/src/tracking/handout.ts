@@ -50,21 +50,21 @@ const KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 /** Checks a hand-out and names who gave it; refuses one no run could carry. */
 export async function handoutOf(ctx: AppContext, p: Principal, input: HandOutInput, now = new Date()): Promise<HandOut> {
   const words = input.words.trim();
-  if (!words) throw badRequest('a hand-out says in words what the run was handed');
-  if (words.length > HANDOUT_WORDS_MAX) throw badRequest(tooLong('hand-out', words.length, `a hand-out's words are at most ${HANDOUT_WORDS_MAX} characters; name the items or the query, and keep the brief where it was written`));
+  if (!words) throw badRequest('an order says in words what the run was handed');
+  if (words.length > HANDOUT_WORDS_MAX) throw badRequest(tooLong('order', words.length, `an order's words are at most ${HANDOUT_WORDS_MAX} characters; name the items or the query, and keep the brief where it was written`));
   const name = input.name?.trim();
-  if (name && name.length > HANDOUT_NAME_MAX) throw badRequest(tooLong('name', name.length, `a hand-out's name is at most ${HANDOUT_NAME_MAX} characters`));
+  if (name && name.length > HANDOUT_NAME_MAX) throw badRequest(tooLong('name', name.length, `an order's name is at most ${HANDOUT_NAME_MAX} characters`));
   const items = [...new Set((input.items ?? []).map((k) => k.trim().toUpperCase()))];
-  if (items.length > HANDOUT_ITEMS_MAX) throw badRequest(`a hand-out names at most ${HANDOUT_ITEMS_MAX} items; name a query instead`);
+  if (items.length > HANDOUT_ITEMS_MAX) throw badRequest(`an order names at most ${HANDOUT_ITEMS_MAX} items; name a query instead`);
   const bad = items.find((k) => !KEY.test(k));
-  if (bad) throw badRequest(`${bad} is not an item key; a hand-out names items as VAN-12`);
+  if (bad) throw badRequest(`${bad} is not an item key; an order names items as VAN-12`);
   const query = input.query?.trim();
-  if (query && query.length > HANDOUT_WORDS_MAX) throw badRequest(tooLong('query', query.length, `a hand-out's query is at most ${HANDOUT_WORDS_MAX} characters`));
+  if (query && query.length > HANDOUT_WORDS_MAX) throw badRequest(tooLong('query', query.length, `an order's query is at most ${HANDOUT_WORDS_MAX} characters`));
   const byWho = input.by?.trim();
   let by = p.userId;
   if (byWho && byWho !== 'me') {
     const u = await userByEmail(ctx.db, p.orgId, byWho);
-    if (!u) throw new HttpError(404, `no person ${byWho} in this organization; a hand-out is given by a person`);
+    if (!u) throw new HttpError(404, `no person ${byWho} in this organization; an order is given by a person`);
     by = u.id;
   }
   const from = input.from?.trim();
@@ -77,7 +77,7 @@ export async function handoutOf(ctx: AppContext, p: Principal, input: HandOutInp
  * A run belongs to the person it first acted for; another's is refused.
  */
 export async function keepHandout(tx: Db, orgId: string, actor: Actor, h: HandOut): Promise<void> {
-  if (!actor.run) throw badRequest("a hand-out belongs to an agent's run; a person's own claim has none");
+  if (!actor.run) throw badRequest("an order belongs to an agent's run; a person's own claim has none");
   const row = await maybe<{ id: string }>(
     tx,
     `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, handout, background) values ($1, $2, $3, $4, $5, $5, 0, $6, $7)
@@ -86,5 +86,5 @@ export async function keepHandout(tx: Db, orgId: string, actor: Actor, h: HandOu
      returning id`,
     [orgId, actor.run, actor.userId, actor.agentId, h.at, JSON.stringify(h), actor.background ?? null],
   );
-  if (!row) throw new HttpError(409, `run ${actor.run} belongs to another person; a run's hand-out is its own`);
+  if (!row) throw new HttpError(409, `run ${actor.run} belongs to another person; a run's order is its own`);
 }

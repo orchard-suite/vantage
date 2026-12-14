@@ -106,7 +106,7 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return download(c, `${document.slug}.${q.data.format}.zip`, 'application/zip', zip);
   });
 
-  reg.add({ method: 'get', path: `${DOC}/share`, summary: 'What the share dialog shows: guest links (authors), whether links are allowed, the embed address, the workspace', tag: 'guest-links', params: ['id'], auth: 'viewer' });
+  reg.add({ method: 'get', path: `${DOC}/share`, summary: 'What the share dialog shows: guest links (authors), whether links are allowed, the embed address, the space', tag: 'guest-links', params: ['id'], auth: 'viewer' });
   app.get(`${DOC}/share`, async (c) => {
     const { workspace, document } = await scopedDocumentById(ctx, c, 'viewer');
     const author = workspace.role === 'author';
@@ -124,7 +124,7 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'post', path: `${DOC}/guest-links`, summary: 'Create a guest link by document id', tag: 'guest-links', params: ['id'], body: { expiresInHours: 'default 168', passcode: 'optional', view: 'optional view id' }, auth: 'author', responses: { '201': 'created with url' } });
   app.post(`${DOC}/guest-links`, async (c) => {
     const { p, workspace, document } = await scopedDocumentById(ctx, c, 'author');
-    if (!guestLinksAllowed(ctx.config, workspace)) throw forbidden(ctx.config.GUEST_LINKS ? 'guest links are disabled for this workspace' : 'guest links are turned off on this hub');
+    if (!guestLinksAllowed(ctx.config, workspace)) throw forbidden(ctx.config.GUEST_LINKS ? 'guest links are disabled for this space' : 'guest links are turned off on this hub');
     const input = await body(c, z.object({ expiresInHours: z.number().min(1).max(24 * 365).default(168), passcode: z.string().min(4).max(100).optional(), view: z.string().optional() }));
     const { row, token } = await createGuestLink(ctx.db, ctx.log, ctx.config.SESSION_SECRET, { orgId: p.orgId, documentId: document.id, viewId: input.view, createdBy: p.userId, expiresAt: new Date(Date.now() + input.expiresInHours * 3_600_000), passcode: input.passcode }, p.surface);
     return c.json({ ...publicGuestLink(row), url: `${ctx.config.PUBLIC_URL}/g/${token}` }, 201);

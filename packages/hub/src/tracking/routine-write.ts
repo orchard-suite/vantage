@@ -55,7 +55,7 @@ export interface RoutineInput {
 export async function triggerOf(ctx: AppContext, orgId: string, i: RoutineInput): Promise<Trigger> {
   switch (i.on) {
     case 'moved': {
-      if (!i.kind || !i.to) throw badRequest('a routine on moved names the kind and the state a card moves into: kind: VAN, to: building');
+      if (!i.kind || !i.to) throw badRequest('a delegation job on moved names the kind and the state a card moves into: kind: VAN, to: building');
       const kind = await kindNamed(ctx.db, orgId, i.kind);
       if (!kind) throw new HttpError(404, `no kind ${i.kind}`);
       if (!stateOf(kind.definition, i.to)) throw badRequest(`${kind.address} has no state ${i.to}; its states are ${kind.definition.states.map((s) => s.id).join(', ')}`);
@@ -65,11 +65,11 @@ export async function triggerOf(ctx: AppContext, orgId: string, i: RoutineInput)
       return { on: 'delegated' };
     case 'event': {
       const events = [...new Set(i.events ?? [])];
-      if (!events.length) throw badRequest(`a routine on event names the item events it starts on: events: [${ROUTINE_EVENTS.slice(0, 3).join(', ')}]`);
+      if (!events.length) throw badRequest(`a delegation job on event names the item events it starts on: events: [${ROUTINE_EVENTS.slice(0, 3).join(', ')}]`);
       const bad = events.find((e) => !(ROUTINE_EVENTS as readonly string[]).includes(e));
-      if (bad) throw badRequest(`${bad} is not an item event a routine starts on; it starts on ${ROUTINE_EVENTS.join(', ')}`);
+      if (bad) throw badRequest(`${bad} is not an item event a delegation job starts on; it starts on ${ROUTINE_EVENTS.join(', ')}`);
       const query = (i.query ?? '').trim();
-      if (!query) throw badRequest('a routine on event names the items it starts on with a query: query: "kind: VAN label size: S" (guide#queries)');
+      if (!query) throw badRequest('a delegation job on event names the items it starts on with a query: query: "kind: VAN label size: S" (guide#queries)');
       parseQuery(query);
       return { on: 'event', events: events as EventType[], query };
     }
@@ -82,13 +82,13 @@ export async function triggerOf(ctx: AppContext, orgId: string, i: RoutineInput)
       return { on: 'schedule', cron, ...(query ? { query } : {}) };
     }
     default:
-      throw badRequest(`on: ${i.on ?? '(none)'} is not a trigger; a routine starts on moved (a card into a state), delegated (an item handed to its agent), event (item events whose item matches a query), or schedule (a cron)`);
+      throw badRequest(`on: ${i.on ?? '(none)'} is not a trigger; a delegation job starts on moved (a card into a state), delegated (an item handed to its agent), event (item events whose item matches a query), or schedule (a cron)`);
   }
 }
 
 function handoutOf(i: RoutineInput, was?: Pick<Routine, 'handout' | 'pack'>): { handout: HandoutRule; pack: number } {
   const handout = (i.handout ?? was?.handout ?? 'one') as HandoutRule;
-  if (!HANDOUTS.includes(handout)) throw badRequest(`handout: ${handout} is not a rule; a routine hands ${HANDOUTS.join(' or ')}`);
+  if (!HANDOUTS.includes(handout)) throw badRequest(`handout: ${handout} is not a rule; a delegation job hands ${HANDOUTS.join(' or ')}`);
   const pack = handout === 'one' ? 1 : (i.pack ?? (was?.handout === 'pack' ? was.pack : 10));
   if (!Number.isInteger(pack) || pack < 1 || pack > PACK_MAX) throw badRequest(`pack is a whole number of items, 1 to ${PACK_MAX}`);
   return { handout, pack };
@@ -96,10 +96,10 @@ function handoutOf(i: RoutineInput, was?: Pick<Routine, 'handout' | 'pack'>): { 
 
 function words(i: RoutineInput, was?: Pick<Routine, 'name' | 'note'>): { name: string; note: string } {
   const name = (i.name ?? was?.name ?? '').trim();
-  if (!name) throw badRequest(`a routine's name is 1 to ${ROUTINE_NAME_MAX} characters`);
-  if (name.length > ROUTINE_NAME_MAX) throw badRequest(tooLong('name', name.length, `a routine's name is 1 to ${ROUTINE_NAME_MAX} characters`));
+  if (!name) throw badRequest(`a delegation job's name is 1 to ${ROUTINE_NAME_MAX} characters`);
+  if (name.length > ROUTINE_NAME_MAX) throw badRequest(tooLong('name', name.length, `a delegation job's name is 1 to ${ROUTINE_NAME_MAX} characters`));
   const note = (i.note ?? was?.note ?? '').trim();
-  if (note.length > ROUTINE_NOTE_MAX) throw badRequest(tooLong('note', note.length, `a routine's note is at most ${ROUTINE_NOTE_MAX} characters`));
+  if (note.length > ROUTINE_NOTE_MAX) throw badRequest(tooLong('note', note.length, `a delegation job's note is at most ${ROUTINE_NOTE_MAX} characters`));
   return { name, note };
 }
 
@@ -113,7 +113,7 @@ async function stampOf(ctx: AppContext, p: Principal, i: RoutineInput, trigger: 
     if (i.anchor !== undefined || i.days !== undefined) throw badRequest('anchor and days set when a stamp falls; name the plan to stamp too: stamp: INST-1');
     return null;
   }
-  if (trigger.on === 'delegated') throw badRequest('a routine that stamps a plan fires on moved, event, or schedule; delegated hands its agent work, and a stamp runs no agent');
+  if (trigger.on === 'delegated') throw badRequest('a delegation job that stamps a plan fires on moved, event, or schedule; delegated hands its agent work, and a stamp runs no agent');
   const anchor = i.anchor ?? was?.stamp?.anchor ?? 'start';
   if (anchor !== 'start' && anchor !== 'end') throw badRequest(`anchor: ${anchor} is not an end of a plan; the copy's start or end falls on the anchor`);
   const days = i.days ?? was?.stamp?.days ?? 0;
@@ -129,7 +129,7 @@ const answers = (p: Principal, s: Pick<Standing, 'grantedBy'>): boolean => overr
 /** Makes a routine on a delegation in force and answers it. */
 export async function makeRoutine(ctx: AppContext, p: Principal, i: RoutineInput): Promise<Routine> {
   person(p, 'making a routine');
-  if (!i.delegation) throw badRequest(`a routine sits on a standing delegation: delegation: <number> (vantage_outline ${DELEGATIONS})`);
+  if (!i.delegation) throw badRequest(`a delegation job sits on a standing delegation: delegation: <number> (vantage_outline ${DELEGATIONS})`);
   const s = await standingByNumber(ctx.db, p.orgId, i.delegation);
   if (!s || !(answers(p, s) || s.agentUser === p.userId)) throw new HttpError(404, `no ${DELEGATIONS}/${i.delegation} that you may read`);
   if (!answers(p, s)) throw forbidden(`only the person who granted ${DELEGATIONS}/${s.number}, or an admin, sets its agent to work on its own`);

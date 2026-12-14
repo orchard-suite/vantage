@@ -87,7 +87,7 @@ describe('a glossary at a scope', () => {
     await t.ctx.db.close();
   });
 
-  test('the outline lists the terms that reach a workspace, nearest scope first', async () => {
+  test('the outline lists the terms that reach a space, nearest scope first', async () => {
     const o = await bob.call('vantage_outline', { address: 'glossary/estimating' });
     expect(o).toContain('glossary/estimating: 4 terms reach estimating');
     expect(o.indexOf('Estimating (department):')).toBeGreaterThan(-1);
@@ -95,7 +95,7 @@ describe('a glossary at a scope', () => {
     expect(o).toContain('Burden Rate  at Estimating (department)  not yet defined  steward bob@example.com  estimating/glossary/pages/words.md#burden-rate');
   });
 
-  test('a word reads the nearest definition first, then the others; a wider workspace sees only its own', async () => {
+  test('a word reads the nearest definition first, then the others; a wider space sees only its own', async () => {
     const near = await bob.call('vantage_read', { addresses: ['glossary/estimating#CP'] });
     expect(near.indexOf("The job's cost")).toBeGreaterThan(-1);
     expect(near.indexOf("The job's cost")).toBeLessThan(near.indexOf('Any price above cost'));
@@ -106,11 +106,11 @@ describe('a glossary at a scope', () => {
     expect(await bob.call('vantage_read', { addresses: ['glossary/words#nothing'] })).toContain('No term you may see answers to "nothing"');
   });
 
-  test('find looks through the glossary as it reaches a workspace', async () => {
+  test('find looks through the glossary as it reaches a space', async () => {
     expect(await bob.call('vantage_find', { query: 'fixed markup', in: 'glossary/estimating' })).toContain('fixed markup');
   });
 
-  test('a term key links the nearest term from the workspace it is read in, with its definition on hover', async () => {
+  test('a term key links the nearest term from the space it is read in, with its definition on hover', async () => {
     const r = await t.json('/api/v1/links?keys=term:cp,term:margin,term:nothing&at=estimating', { headers: bobHeaders });
     const links = r.body['links'] as Record<string, { url: string; title: string }>;
     expect(links['term:cp']!.url).toEndWith('/w/estimating/glossary#words/cost-plus');
@@ -139,14 +139,14 @@ describe('a glossary at a scope', () => {
   });
 });
 
-describe('the scopes that reach a workspace', () => {
+describe('the scopes that reach a space', () => {
   const tree = new Map([
     ['acme', { id: 'acme', name: 'Acme', kind: 'organization', parent: null }],
     ['estimating', { id: 'estimating', name: 'Estimating', kind: 'department', parent: 'acme' }],
     ['bids', { id: 'bids', name: 'Bids', kind: 'program', parent: 'acme' }],
   ]);
 
-  test('the workspace, its owner, its program, the owner above, the estate', () => {
+  test('the space, its owner, its program, the owner above, the estate', () => {
     expect(chainOf({ slug: 'est', scope: 'estimating', program: 'bids' }, tree)).toEqual(['workspace:est', 'estimating', 'bids', 'acme', 'estate']);
     expect(chainOf({ slug: 'loose', scope: null, program: null }, tree)).toEqual(['workspace:loose', 'estate']);
   });

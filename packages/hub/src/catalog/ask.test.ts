@@ -70,7 +70,7 @@ async function seeded(opts: { ask?: boolean; down?: boolean; ran?: string; kept?
 }
 
 describe('approvals from other systems', () => {
-  test('wait on the reader on the Desk under Approve, read for them, beside nothing of Vantage twice', async () => {
+  test('wait on the reader in the Inbox under Approve, read for them, beside nothing of Vantage twice', async () => {
     const s = await seeded();
     const home = await s.desk();
     expect(home.desk.rows).toMatchObject([{ id: 'approval:orrery/run/r1', lane: 'approve', title: 'Apply: shop network', where: '1 of 2 approvals', who: { name: 'cy@example.com' } }]);
@@ -84,7 +84,7 @@ describe('approvals from other systems', () => {
     expect(work.headers.get('location')).toBe('/mine');
   });
 
-  test('are never asked for by a page, and the rail counts them beside the Desk rows the hub keeps', async () => {
+  test('are never asked for by a page, and the rail counts them beside the Inbox rows the hub keeps', async () => {
     const s = await seeded();
     const asks = s.asks;
     // The rail's count: in the frame the app boots with, or the rail a page the server still draws.
@@ -158,7 +158,7 @@ describe('approvals from other systems', () => {
     expect((await s.desk()).desk.rows.map((r) => r.title)).toEqual(['Apply: shop gateway']);
   });
 
-  test('are decided on the Desk stage with the acts it can draw; the rest open in the owning system', async () => {
+  test('are decided in the Inbox stage with the acts it can draw; the rest open in the owning system', async () => {
     const s = await seeded();
     const m = (await (await s.t.app.request(`/inbox?open=${encodeURIComponent('approval:orrery/run/r1')}`, { headers: { ...s.browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
     const at = m.view.kind === 'desk' ? m.view.stage : undefined;
@@ -253,7 +253,7 @@ describe('approvals from other systems', () => {
     expect(s.net.calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
-  test('leave the Desk whole when the catalog does not answer, and say so', async () => {
+  test('leave the Inbox whole when the catalog does not answer, and say so', async () => {
     const s = await seeded({ down: true });
     expect((await s.desk()).elsewhere).toBe('down for upkeep');
   });

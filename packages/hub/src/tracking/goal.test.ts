@@ -83,7 +83,7 @@ describe('goals', () => {
     expect((await refusal(measure(t.ctx, a, 'ADA-2', { value: 1 }, 'm3'))).message).toContain('ADA-2 is not a goal');
   });
 
-  test('a goal sits under a goal in another workspace, and children with no share count the same, whatever their weight (VAN-3108)', async () => {
+  test('a goal sits under a goal in another space, and children with no share count the same, whatever their weight (VAN-3108)', async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
     // Owned by nobody, so its owner keeps no share of its own work (VAN-3105).
@@ -276,7 +276,7 @@ describe('goals', () => {
     expect(await read('base: goal owner: me (label: year=2028 or label: year=2029 state: draft)')).toEqual(await read('base: goal owner: me label: year=2028'));
   });
 
-  test("the goals view reads a workspace's year, nested under parents", async () => {
+  test("the goals view reads a space's year, nested under parents", async () => {
     const { t, ada, ws } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027, weight: 70 } }, 'd1');

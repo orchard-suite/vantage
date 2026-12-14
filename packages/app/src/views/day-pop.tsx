@@ -155,7 +155,7 @@ function Ask({ a, now, clock }: { readonly a: Activity; readonly now: string | u
       {a.href ? (
         <div className="rb-pa">
           <a className={`btn${a.settled ? '' : ' primary'}`} href={a.href}>
-            {a.settled ? 'Open the item' : 'Open it on your Desk'}
+            {a.settled ? 'Open the item' : 'Open it in your Inbox'}
           </a>
         </div>
       ) : null}

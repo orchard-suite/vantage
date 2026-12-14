@@ -85,14 +85,14 @@ export function sourceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   reg.add({ method: 'get', path: '/targets', summary: 'Publish targets a publication may name', tag: 'publications', auth: 'user' });
   app.get('/targets', (c) => c.json({ targets: ctx.targets.list() }));
 
-  reg.add({ method: 'get', path: base, summary: 'Connectors of a workspace with their last run', tag: 'connectors', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: base, summary: 'Connectors of a space with their last run', tag: 'connectors', params: ['workspace'], auth: 'viewer' });
   app.get(base, async (c) => {
     const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'viewer');
     const on = await required(principal(c).orgId);
     return c.json({ approvalRequired: on, connectors: (await workspaceConnectors(ctx.db, ws.id)).map((s) => sourceJson(s, on)) });
   });
 
-  reg.add({ method: 'post', path: base, summary: 'Add a connector to a workspace; it pushes once an admin approves it when CONNECTOR_APPROVAL is on', tag: 'connectors', params: ['workspace'], body: { name: 'label', slug: 'prefix of every observed key, unique in the workspace; defaults from the name', connector: 'connector kind, or push', config: 'settings the runner reads; no secrets', clientId: 'the OAuth client id the connector signs in as', enabled: 'default true' }, auth: 'author', responses: { '201': 'created', '400': 'invalid kind, settings, or slug taken' } });
+  reg.add({ method: 'post', path: base, summary: 'Add a connector to a space; it pushes once an admin approves it when CONNECTOR_APPROVAL is on', tag: 'connectors', params: ['workspace'], body: { name: 'label', slug: 'prefix of every observed key, unique in the space; defaults from the name', connector: 'connector kind, or push', config: 'settings the runner reads; no secrets', clientId: 'the OAuth client id the connector signs in as', enabled: 'default true' }, auth: 'author', responses: { '201': 'created', '400': 'invalid kind, settings, or slug taken' } });
   app.post(base, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');

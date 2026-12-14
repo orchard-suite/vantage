@@ -38,7 +38,7 @@ async function pinnable(ctx: AppContext, orgId: string, slugs: readonly string[]
   const rows = await ctx.db.query<{ slug: string }>('select slug from workspaces where org_id = $1 and slug = any($2::text[]) and disabled_at is null', [orgId, [...slugs]]);
   const found = new Set(rows.map((r) => r.slug));
   const missing = slugs.filter((s) => !found.has(s));
-  if (missing.length) throw badRequest(`pinned: no workspace ${missing.join(', ')} in the organization`);
+  if (missing.length) throw badRequest(`pinned: no space ${missing.join(', ')} in the organization`);
 }
 
 export async function writeFavorites(ctx: AppContext, p: Principal, change: FavoritesChange, surface: Surface): Promise<FavoritesWrite> {
@@ -61,12 +61,12 @@ export async function writeFavorites(ctx: AppContext, p: Principal, change: Favo
     if (!keepsFavorites(p)) throw forbidden('only a person keeps favorites; an automation token, a connector, or a module has none');
     const open = new Map((await memberWorkspaces(ctx.db, p)).map((w) => [w.slug, w.id]));
     const shut = [...mine, ...hidden].filter((s) => !open.has(s));
-    if (shut.length) throw badRequest(`no workspace ${shut.join(', ')} that you may open`);
+    if (shut.length) throw badRequest(`no space ${shut.join(', ')} that you may open`);
     if (hidden.length) {
-      if (!setting.hideable) throw forbidden('the organization does not let a person hide a pinned workspace');
+      if (!setting.hideable) throw forbidden('the organization does not let a person hide a pinned space');
       const pins = new Set(setting.pinned.map((x) => x.workspace));
       const stray = hidden.filter((s) => !pins.has(s));
-      if (stray.length) throw badRequest(`hidden: ${stray.join(', ')} is not pinned; only a pinned workspace is hidden, and your own are taken out of mine`);
+      if (stray.length) throw badRequest(`hidden: ${stray.join(', ')} is not pinned; only a pinned space is hidden, and your own are taken out of mine`);
     }
     ids = { mine: mine.map((s) => open.get(s)!), hidden: hidden.map((s) => open.get(s)!) };
     said.push(`yours ${mine.length ? mine.join(', ') : 'none'}${hidden.length ? `, hiding ${hidden.join(', ')}` : ''}`);

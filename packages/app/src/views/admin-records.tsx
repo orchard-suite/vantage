@@ -169,7 +169,7 @@ function KindsPart({ m }: { readonly m: NonNullable<RecordsRoomModel['kinds']> }
           />
         </AdmSec>
       ))}
-      {m.groups.length ? null : <p className="none-line">No workspace keeps tracked work yet.</p>}
+      {m.groups.length ? null : <p className="none-line">No space keeps tracked work yet.</p>}
     </div>
   );
 }

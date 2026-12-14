@@ -195,7 +195,7 @@ and five tools reach all of it:
 | `vantage_write` | The whole text of something new |
 
 On the laptop the bridge adds a working copy. `vantage_checkout` writes a
-document, a registry, or a workspace into a folder as files; the agent
+document, a registry, or a space into a folder as files; the agent
 edits them with its own tools; `vantage_sync` sends what changed and
 brings back what moved. Wherever a tool takes content it takes a path, so
 no file passes through the model. Rendering, export, and import stay on
@@ -219,7 +219,7 @@ time. A command that fails, takes more than ten seconds, or prints no
 cost leaves both out and never holds the finish. The remote plugin, which
 runs no bridge, does the same from its hook on the item call, with the
 same rule (`packages/mcp/src/run-meter.mjs`). With `VANTAGE_HANDOUT` set, the
-session's first claim carries it as the run's hand-out (VAN-3074): JSON
+session's first claim carries it as the run's order (VAN-3074): JSON
 with `words` and optional `name`, `items`, `query`, `by`, and `from`, or
 plain words.
 
@@ -239,7 +239,7 @@ refined in place, with every revision kept, or superseded by a new record.
 The hub indexes every citation, so a record's page lists what cites it,
 and a record can be renumbered, recategorized, or moved to another
 registry with every citation following and its old number kept as an
-alias. The workspace's Decisions tab lists them; each has its own page.
+alias. The space's Decisions tab lists them; each has its own page.
 A record is text at its citation: an agent finds, reads, patches, and
 writes it with the five tools above, one sentence at a time. The record
 tools behind `vantage_tool` do what is not text: `vantage_registries`,
@@ -261,7 +261,7 @@ built on a kind the hub ships (`work-item`, `roadmap-item`, or
 Items keep an order inside each horizon (`place`), carry a `start` and an
 `end`, and a parent's span is worked out from its parts. A milestone is a
 dated point that items of any kind link `toward`; it ships when they all
-have, and says whether it is on track. The workspace's Work tab shows a
+have, and says whether it is on track. The space's Work tab shows a
 kind as a list, a board a person reorders by dragging, and a timeline of
 bars, points, and milestone markers. `docs/agent-guide.md`, "Kinds and
 items", has the details.

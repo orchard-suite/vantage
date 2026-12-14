@@ -1,13 +1,13 @@
 ---
 name: roadmap
-description: "Plan a roadmap in Vantage at your level and the ones above and below it: outcomes, sizes, order, parts. Use to plan or sequence work, check a roadmap's health (--review), or map what this conversation's work waits on (here)."
-argument-hint: "[here | --review | --chart <item>] [kind or program]"
+description: "Plan a roadmap in Vantage at your level and the ones above and below it: initiatives, sizes, order, parts. Use to plan or sequence work, check a roadmap's health (--review), or map what this conversation's work waits on (here)."
+argument-hint: "[here | --review | --chart <item>] [type or program]"
 ---
 
 # Roadmap
 
-A roadmap is items of a kind built on the hub's roadmap item, in a
-workspace. Read `guide#roadmaps` and `guide#working-with-items` once per
+A roadmap is items of a type built on the hub's roadmap item, in a
+space. Read `guide#roadmaps` and `guide#working-with-items` once per
 session: they hold the text form, the labels, and the links. Vantage is
 the ledger. There is no local copy to sync and no tracker to write.
 
@@ -15,7 +15,7 @@ Four modes, never mixed in one pass:
 
 - **Plan** (`/roadmap`, the default): shape what the roadmap should say,
   show it, and write it once the person says yes.
-- **Chart** (`/roadmap --chart <item>`): map an outcome too big for one
+- **Chart** (`/roadmap --chart <item>`): map an initiative too big for one
   session before anyone plans its parts (step 9). It also answers a
   card whose `for the next run:` note says to plan the item.
 - **Review** (`/roadmap --review`): read only. Report what is unhealthy and
@@ -41,30 +41,30 @@ no file, use this skill alone.
 ## 2. Find where you stand
 
 1. `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pointer.sh"` names the hub, the
-   workspace, and what `vantage.yaml` holds. `roadmap:` is this
-   repository's roadmap kind, `work:` its work kind.
+   space, and what `vantage.yaml` holds. `roadmap:` is this
+   repository's roadmap type, `work:` its work type.
 1. **Read what is in flight before you shape anything** (VAN-5023). The
-   session hook names each claimed item of those kinds and the records it
-   follows; with no hook line, `vantage_outline "?kind: <KIND> state: open
+   session hook names each claimed item of those types and the records it
+   follows; with no hook line, `vantage_outline "?type: <KIND> state: open
    -holder: none"`. Read the Decision of every record a claimed item
    follows. A plan that touches the same ground builds on that direction,
    or names where it departs and asks the run that holds it.
-2. `vantage_outline <KIND>` lists the kind: its labels, its items, the
-   kinds it takes as parts (`parts may be`), and the kinds that take it as
+2. `vantage_outline <KIND>` lists the type: its labels, its items, the
+   types it takes as parts (`parts may be`), and the types that take it as
    a part (`part of`). That is the ladder:
-   - **Up**: each kind in `part of` is the roadmap above. Outline it, and
-     read its kind document's `description`: it states who may add an
+   - **Up**: each type in `part of` is the roadmap above. Outline it, and
+     read its type document's `description`: it states who may add an
      item there and from what (a decision record, a portfolio review).
      Follow that rule.
-   - **Down**: each kind in `parts may be` is a level below, often in
-     another program's workspace.
-3. An argument names a kind or a program: start there instead. In a
+   - **Down**: each type in `parts may be` is a level below, often in
+     another program's space.
+3. An argument names a type or a program: start there instead. In a
    repository that only holds a suite's or a platform's documents, the
    pointer's `roadmap:` is the top of the ladder.
 4. No `roadmap:` and no argument: say what is missing and offer to make
-   the kind (step 6). Never guess a kind from a repository's name.
+   the type (step 6). Never guess a type from a repository's name.
 
-A level you cannot see (no grant to its workspace) is normal. Say which,
+A level you cannot see (no grant to its space) is normal. Say which,
 and plan around it.
 
 ## 3. Read before you plan
@@ -76,8 +76,8 @@ and plan around it.
   be, and the level below for the parts of the items you will touch.
 - Read the conversation and anything the person gave you (notes, a
   strategy, a stale list). Never ask again for what is already there.
-- Search before you make anything: `vantage_find` the outcome's key words
-  `in:` the kind. Running the skill twice must never make an item twice.
+- Search before you make anything: `vantage_find` the initiative's key words
+  `in:` the type. Running the skill twice must never make an item twice.
 - When the work repeats a plan that ran before (a store install, an
   onboarding, a month-end close), start from it instead of shaping anew:
   one `vantage_item` action, `{"item": "PLAN-4", "stamp": {"start":
@@ -89,23 +89,23 @@ and plan around it.
 
 Each step is a proposal the person can change, never a silent choice.
 
-1. **Place each item at its level, in its owner's kind.** A suite or
+1. **Place each item at its level, in its owner's type.** A suite or
    platform item says what the suite owes and who owes it. A program item
    says what the program delivers. Work items are what an agent picks up.
    Apply the estate's ownership rules first when it has them.
-2. **Give every item an outcome.** The body says what done looks like, in
+2. **Give every item an initiative.** The body says what done looks like, in
    words a person outside the team could check: what they see, count, or
    can now do. When an item has none, ask until it does, or cut it: What
    does done look like? Who notices when it lands? What breaks if it
    never does? Write it as a `## Done when` list: on an agentic work
-   kind, approval into ready needs one, a `size`, and every unknown the
+   type, approval into ready needs one, a `size`, and every unknown the
    item waits on answered (VAN-0007). Write the whole item as
    `guide#writing-an-item` says, read once a session: an opening that
    says what changes and for whom, why, then Done when in plain lines
    with each exact check nested under its line.
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
-   duplicates. Cut scope the outcome does not need. Name an item larger
-   than its outcome. Flag one that boils the ocean.
+   duplicates. Cut scope the initiative does not need. Name an item larger
+   than its initiative. Flag one that boils the ocean.
 4. **Size the leaves.** `size` is `XS` to `XL` on the agent path: `XS` one
    known edit; `S` a contained change in one surface; `M` several moving
    parts, or one unknown first; `L` a feature across a service and its
@@ -116,12 +116,12 @@ Each step is a proposal the person can change, never a silent choice.
    bands. A parent's size is its parts', so a parent with parts carries
    none. Read `<WORKKIND>#sizes` first: what each size took in runs
    there. A size most of whose items took more than one run no longer
-   fits one sitting; size down, or split. With nothing better: an undecomposed outcome is `XL`.
-5. **Break up every `XL`.** It is an outcome wearing a task's name.
-   Propose its parts, in the kind below, as rows of the table you show,
-   each sized. Propose them even while its outcome is still a question:
+   fits one sitting; size down, or split. With nothing better: an undecomposed initiative is `XL`.
+5. **Break up every `XL`.** It is an initiative wearing a task's name.
+   Propose its parts, in the type below, as rows of the table you show,
+   each sized. Propose them even while its initiative is still a question:
    a draft the person corrects shows what the size means. Two
-   exceptions: it already has parts in another program's kind, or the
+   exceptions: it already has parts in another program's type, or the
    level is a register of whole commitments by its own rule.
 6. **Order it.** A `waits-on` link says an item cannot start before
    another. `horizon` says when: `now` is being worked or next to start,
@@ -153,22 +153,22 @@ Each step is a proposal the person can change, never a silent choice.
    `end` a person did not give.
 8. **Phases are milestones.** Where a set of items must land together by
    a date, propose a milestone: its `date`, and a body saying what must be
-   true by then. Link each item `toward` it, from any kind or program. Its
+   true by then. Link each item `toward` it, from any type or program. Its
    card says on track or at risk, and which items put it at risk; its
    forecast says when it will land (`PLANM-2#forecast`, with the critical
    path and each item's slack). Never copy a forecast into `start` or
    `end`: it is the hub's reading, not a plan. A
    milestone's date comes from a person, like every date. A program with
-   no milestone kind gets one in its workspace (step 6).
+   no milestone type gets one in its space (step 6).
 9. **Tie it to the picture and the record.** Link the decision an item
    came from (`decision`), the boxes it `adds`, `changes`, or `retires`,
    and its proof once work exists. A suite item becomes `part-of` nothing;
    a program item is `part-of` the suite item it serves.
-10. **Point the work at its goal.** Where the workspace keeps goals (a
-   kind built on `goal`, `guide#goals`), link each outcome `toward` the
+10. **Point the work at its goal.** Where the space keeps goals (a
+   type built on `goal`, `guide#goals`), link each initiative `toward` the
    goal it serves, so the goal shows what works toward it. Read the year
    with `vantage_outline GOAL#2027`. A goal sits under its parent goal in
-   another workspace with `part-of`. A goal that serves several parents
+   another space with `part-of`. A goal that serves several parents
    links each with its `share` of that parent; the shares under one
    parent should sum to 100. Measure a goal only with the `measure`
    action and a note that names the evidence; never patch `current`.
@@ -191,9 +191,9 @@ A cell with nothing to say holds `none`, never a dash.
 Then the items that still need an answer from the person, and why. Write
 only after the person says yes, and only what they agreed to:
 
-- A new item: `vantage_write` to the kind's list (`shop/work/plan`), with `title` (one
+- A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, `guide#writing-for-a-person`),
-  `labels`, `parent` (the item it is part of), and the outcome as its
+  `labels`, `parent` (the item it is part of), and the initiative as its
   body. On a laptop, many items at once: `vantage_checkout` the list
   and write files under `work/<space>/<kind>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
@@ -219,23 +219,23 @@ only after the person says yes, and only what they agreed to:
 - Never drop, remove, or reword an item the person did not name in this
   conversation. A divergence you found is reported, not fixed.
 
-## 6. A program with no roadmap kind
+## 6. A program with no roadmap type
 
-Make one in the program's workspace (a program with no workspace gets one
+Make one in the program's space (a program with no space gets one
 first, `vantage_workspaces`): a document with a `kind` block, `base:
 roadmap-item`, and the label `size` (the base brings `horizon`, `promised`, `start`, and
-`end`). Add its work kind to `parts` when it has one; a program with no work
-kind makes one on `base: agentic-work` (VAN-3071), and names it by its
-address as `work:` in `vantage.yaml`. Both take the space's code: a kind
+`end`). Add its work type to `parts` when it has one; a program with no work
+type makes one on `base: agentic-work` (VAN-3071), and names it by its
+address as `work:` in `vantage.yaml`. Both take the space's code: a type
 has no prefix of its own (VAN-3144). A
-work kind already in use on `work-item` moves onto the base in one save
+work type already in use on `work-item` moves onto the base in one save
 with a `kind.restate` map from its old states (`guide#kinds-and-items`);
-that move is its owner's, never yours unasked. Add the new kind's
-address to the `parts` of the kind above it, so the ladder holds both ways. Write
+that move is its owner's, never yours unasked. Add the new type's
+address to the `parts` of the type above it, so the ladder holds both ways. Write
 `roadmap:` into the repository's `vantage.yaml`, by its address.
 
-A program that needs a milestone and has no milestone kind gets one in
-its workspace the same way: a document with a `kind` block, `base:
+A program that needs a milestone and has no milestone type gets one in
+its space the same way: a document with a `kind` block, `base:
 milestone`, and a prefix that is the program's registry prefix plus `M`.
 
 ## 7. Review
@@ -246,7 +246,7 @@ one table per level. Start each level from its program read,
 the milestones at risk, the critical path, the waits, overdue and aging
 work, and open insights below, and names the read for each part.
 
-- items with no outcome, or an outcome no one outside could check;
+- items with no initiative, or an initiative no one outside could check;
 - `now` items with no size, or with no parts when they are `L` or `XL`;
 - an `XL` with no parts;
 - open items past one run (`program/<scope>#overruns`), and sizes that
@@ -259,14 +259,14 @@ work, and open insights below, and names the read for each part.
   forecast's 85th percentile passes its date, with its critical path
   (`<KIND>#critical-path`);
 - items no proof has moved in a long time while `now`;
-- on the work kind below: its `#backlog` (approved, with no horizon and
+- on the work type below: its `#backlog` (approved, with no horizon and
   no milestone), `#stale` (something its approval rests on moved since:
   its owner says it still holds with the `holds` action, or sends it
   back to be shaped),
   `#quiet` (no event in a long time), and `#blocked` items, each with
   the one change that would move it;
-- each `now` outcome's `#frontier`: what under it can be worked now,
-  what waits and on what, and the parts not shaped yet; an outcome
+- each `now` initiative's `#frontier`: what under it can be worked now,
+  what waits and on what, and the parts not shaped yet; an initiative
   whose frontier is empty and not done is stuck;
 - `#orphan` items on each level: their commits all shipped, and
   nothing names whose turn it is, so nothing will move them; each needs
@@ -291,17 +291,17 @@ see `vantage-program`.
 
 What changed, level by level: made, changed, linked, left alone, and what
 still needs the person. Give the board's link, the `board:` line of the
-kind's outline. Say plainly
+type's outline. Say plainly
 whether running the skill again would change anything.
 
-## 9. Chart a foggy outcome
+## 9. Chart a foggy initiative
 
-An outcome nobody can break into parts yet is charted first, never
+An initiative nobody can break into parts yet is charted first, never
 built on a guess (VAN-0007). Its owner may hand it to you with Plan this
 on its page; the card then says so for the next run.
 
-1. Read the outcome, its links, and `<ITEM>#frontier`. Find the space's
-   unknown kind (`vantage_outline` the workspace: a kind on `base:
+1. Read the initiative, its links, and `<ITEM>#frontier`. Find the space's
+   unknown type (`vantage_outline` the space: a type on `base:
    unknown`). With none, say so and stop: making one is its owner's call.
 2. **Name the destination.** Make sure the body says what done looks
    like, as a `## Done when` list. When it does not, write the draft
@@ -309,7 +309,7 @@ on its page; the card then says so for the next run.
 3. **File what you can state.** Each question the plan cannot answer yet
    is one unknown: its title is the question, and its `by` says how it
    gets answered (`talk`, `research`, `prototype`, `errand`). Search the
-   kind first, so a second run files nothing twice. Link the outcome
+   type first, so a second run files nothing twice. Link the initiative
    `waits-on` each one, and an unknown that cannot be answered before
    another `waits-on` that one.
 4. **Write the rest down.** What nobody can state as a question yet goes
@@ -330,22 +330,22 @@ hub so it is true when it is read (VAN-0002). Never draw it from memory.
 
 1. **Gather the keys.** Every item key the conversation named, by you or
    the person, from your own context; with a session claim, the items of
-   your run's hand-out (`vantage_read runs/<run>`) too. Group them by
+   your run's order (`vantage_read runs/<run>`) too. Group them by
    hub: a key from another estate's hub is read on that hub, as the
    estate's rules say.
 2. **Track what is untracked.** Work the conversation started or handed
    out (a delegated task, a thread, a job another machine runs) that has
-   no item is filed now, in the kind where its work belongs, as
+   no item is filed now, in the type where its work belongs, as
    `guide#writing-an-item` says, and linked `waits-on` where it waits.
-   Search the kind first, so a second run files nothing twice. Never file
+   Search the type first, so a second run files nothing twice. Never file
    ideas the person only weighed or declined.
 3. **Ask the hub for the work around them.** `vantage_outline "?around:
    <keys joined by commas>"` answers the items, their parents up to the
-   outcome, their parts, and up to four waits each way. Save it once per
+   initiative, their parts, and up to four waits each way. Save it once per
    conversation as `queries/<slug>` (`vantage_write`, named for what the
    conversation is about); a second run patches its text with the new
    keys. Its page, `/queries/<slug>`, opens on the flow look: a lane per
-   outcome, each item after the work it waits on, and Next to move
+   initiative, each item after the work it waits on, and Next to move
    marked. That is the link the person keeps.
 4. **Show the same picture.** Keep one document in your person's own
    space for it, `~/<slug>`, with one roadmap view: `look: flow` and

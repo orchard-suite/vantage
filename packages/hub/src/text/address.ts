@@ -224,7 +224,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'showcases') return { kind: 'showcases', ...withPart };
   if (head.startsWith('showcases/')) {
     const workspace = head.slice('showcases/'.length);
-    if (!workspace || workspace.includes('/')) throw badRequest(`${raw} is not an address; a workspace's showcases are showcases/<workspace>`);
+    if (!workspace || workspace.includes('/')) throw badRequest(`${raw} is not an address; a space's showcases are showcases/<space>`);
     return { kind: 'showcases', workspace, ...withPart };
   }
   if (head === 'delegations') return { kind: 'delegations', ...withPart };
@@ -236,7 +236,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'routines') return { kind: 'routines', ...withPart };
   if (head.startsWith('routines/')) {
     const n = Number(head.slice('routines/'.length));
-    if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a routine is routines/<number>`);
+    if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a delegation job is routines/<number>`);
     return { kind: 'routine', number: n, ...withPart };
   }
   if (head === 'installs') return { kind: 'installs', ...withPart };
@@ -257,7 +257,7 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part)) throw badRequest(`a workspace has four parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its map (${workspace}#map or ${workspace}#map:everything, guide#the-map), its documents from the nth (${workspace}#documents:61), and its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup); for anything else name a document: ${workspace}/<document>#${part}`);
+    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part)) throw badRequest(`a space has four parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its map (${workspace}#map or ${workspace}#map:everything, guide#the-map), its documents from the nth (${workspace}#documents:61), and its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup); for anything else name a document: ${workspace}/<document>#${part}`);
     return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);

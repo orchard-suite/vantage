@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { EditState } from './edit-state.ts';
 
 describe('editor bookkeeping', () => {
-  test('a head from the stream is ours, the one held, or someone else\'s to load or offer', () => {
+  test('a head from the initiative is ours, the one held, or someone else\'s to load or offer', () => {
     const s = new EditState('v1', 'text');
     expect(s.dirty('text')).toBe(false);
     expect(s.arrival('v1', 'text')).toBe('current');

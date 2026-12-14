@@ -63,7 +63,7 @@ function Fields() {
         <div className="f-row"><label className="f-label" htmlFor="k-f1">Diagram name</label><input id="k-f1" className="field" placeholder="Coffee shop ordering" /><span className="f-hint">Shown in the hub and on exports</span></div>
         <div className="f-row"><label className="f-label" htmlFor="k-f2">View id</label><input id="k-f2" className="field mono" defaultValue="requests" /><span className="f-hint">Lowercase, used in links</span></div>
         <div className="f-row"><label className="f-label" htmlFor="k-f3">Passcode</label><input id="k-f3" className="field" defaultValue="abc" aria-invalid="true" aria-describedby="k-f3e" /><span id="k-f3e" className="f-error"><Icon name="error" size={13} />Use at least 6 characters</span></div>
-        <div className="f-row"><label className="f-label" htmlFor="k-f4">Workspace</label><select id="k-f4" className="field"><option>Platform Engineering</option><option>Your space</option></select></div>
+        <div className="f-row"><label className="f-label" htmlFor="k-f4">Space</label><select id="k-f4" className="field"><option>Platform Engineering</option><option>Your space</option></select></div>
       </div>
       <label className="well"><Icon name="search" /><span className="sr-only">Search</span><input type="search" placeholder="Search diagrams, boxes, facts and questions" /><kbd>Ctrl K</kbd></label>
       <div className="f-row"><label className="f-label" htmlFor="k-f5">Steer</label><textarea id="k-f5" className="field" rows={2} placeholder="Put the stores on the right and keep Stripe next to the worker" /></div>
@@ -270,7 +270,7 @@ export function KitView() {
       </header>
       <div className="k-grid">
         <Panel id="btn" title="Buttons" hint="One primary per surface"><Buttons /></Panel>
-        <Panel id="in" title="Fields" hint="Sunken at rest, raised on focus"><Fields /></Panel>
+        <Panel id="in" title="Fields" hint="Sunken paused, raised on focus"><Fields /></Panel>
         <Panel id="ch" title="Choices" hint="These ones work"><Choices /></Panel>
         <Panel id="st" title="Status and identity" hint="Always a word with the color"><Status /></Panel>
         <Panel id="nav" title="Navigation"><Nav /></Panel>

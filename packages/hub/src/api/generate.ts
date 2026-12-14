@@ -41,7 +41,7 @@ export function generateRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json({ enabled: true, models, defaultModel: ctx.ai.defaultModel, allowance: allowed });
   });
 
-  reg.add({ method: 'post', path: '/generations', summary: "Ask the organization's model to draw a new diagram from a description; queues the generation and answers it. Nothing is saved: the draft opens in the editor", tag: 'generate', body: { workspace: 'slug of a workspace the caller edits', description: 'the system in words', notes: 'optional pasted notes: facts to use', model: 'optional model id; the default otherwise' }, auth: 'author', responses: { '202': 'queued', '403': 'an admin turned model use off for the caller', '409': 'the caller already has one being drawn', '429': "over the caller's daily or monthly limit, or the organization's monthly limit" } });
+  reg.add({ method: 'post', path: '/generations', summary: "Ask the organization's model to draw a new diagram from a description; queues the generation and answers it. Nothing is saved: the draft opens in the editor", tag: 'generate', body: { workspace: 'slug of a space the caller edits', description: 'the system in words', notes: 'optional pasted notes: facts to use', model: 'optional model id; the default otherwise' }, auth: 'author', responses: { '202': 'queued', '403': 'an admin turned model use off for the caller', '409': 'the caller already has one being drawn', '429': "over the caller's daily or monthly limit, or the organization's monthly limit" } });
   app.post('/generations', async (c) => {
     const p = principal(c);
     if (!ctx.ai) throw new HttpError(404, 'this hub has no model API configured');

@@ -39,7 +39,7 @@ async function seeded() {
 }
 
 describe('stale-reference cards for a person', () => {
-  test('one Desk row per workspace opens them one by one; the page reads in plain words with the two acts; each act ends its card', async () => {
+  test('one Inbox row per space opens them one by one; the page reads in plain words with the two acts; each act ends its card', async () => {
     const { t, ada, ws, desk, settle, record } = await seeded();
     expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual(['ADA-1', 'ADA-2']);
 

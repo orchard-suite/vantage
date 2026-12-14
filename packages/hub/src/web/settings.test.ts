@@ -41,7 +41,7 @@ describe('settings', () => {
     expect((await page(t, '/admin', me.headers)).status).toBe(403);
   });
 
-  test('old addresses redirect: the account, the console search, and the workspace tabs that are settings now', async () => {
+  test('old addresses redirect: the account, the console search, and the space tabs that are settings now', async () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });

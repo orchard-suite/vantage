@@ -44,7 +44,7 @@ function Filters({ m }: { readonly m: Changes }) {
     <div className="cg-filters" role="search" aria-label="Filter the changes">
       <Pick name="who" label="Who" all="Everyone" opts={m.options.who} f={f} />
       <Pick name="kind" label="What" all="Every kind" opts={m.options.kind} f={f} />
-      <Pick name="workspace" label="Workspace" all="Every workspace" opts={m.options.workspace} f={f} />
+      <Pick name="workspace" label="Space" all="Every space" opts={m.options.workspace} f={f} />
       <label className="cg-pick">
         <span>Day</span>
         <input className="field" type="date" value={f.day ?? ''} onChange={(e) => navigate(hrefOf({ ...f, day: e.target.value }))} />

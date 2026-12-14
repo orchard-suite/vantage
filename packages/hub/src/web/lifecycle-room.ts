@@ -73,15 +73,15 @@ export interface LifecycleModel {
 const DAY = 86_400_000;
 
 function keepLines(f: LifecycleFacts): KeepLine[] {
-  const own = f.ownVersions.length ? ` ${plural(f.ownVersions.length, 'workspace')} ${f.ownVersions.length === 1 ? 'keeps' : 'keep'} its own count: ${f.ownVersions.map((o) => `${o.name} ${o.keep}`).join(', ')}.` : '';
+  const own = f.ownVersions.length ? ` ${plural(f.ownVersions.length, 'space')} ${f.ownVersions.length === 1 ? 'keeps' : 'keep'} its own count: ${f.ownVersions.map((o) => `${o.name} ${o.keep}`).join(', ')}.` : '';
   return [
     { what: 'Versions of a document', keep: `The newest ${f.versions} of each, and always the one live.${own}`, by: 'The nightly cleanup' },
     { what: 'Pictures and files of a version', keep: 'As long as a version kept names them.', by: 'The nightly cleanup' },
     { what: 'Finished jobs, connector reads, sends, and notices', keep: `${plural(f.historyDays, 'day')}.`, by: 'The nightly cleanup' },
     { what: 'Sprout conversations', keep: `${plural(f.sprout.days, 'day')} after each was last touched${f.sprout.records ? ', and longer where the records rules keep it' : ''}.`, by: 'The nightly cleanup', href: '/admin/sprout?tab=settings' },
     { what: 'Words of a journal turn', keep: `${plural(f.turnHoldDays, 'day')} after the turn is written up.`, by: 'The nightly cleanup' },
-    { what: 'Archived workspaces', keep: 'Whole, until an admin restores or deletes them.', by: 'Nothing on its own' },
-    { what: 'Deleted workspaces', keep: `${plural(f.graceDays, 'day')}, then purged with everything in them.`, by: 'The nightly purge' },
+    { what: 'Archived spaces', keep: 'Whole, until an admin restores or deletes them.', by: 'Nothing on its own' },
+    { what: 'Deleted spaces', keep: `${plural(f.graceDays, 'day')}, then purged with everything in them.`, by: 'The nightly purge' },
     { what: 'The audit log', keep: 'For good.', by: 'Nothing' },
   ];
 }
@@ -115,7 +115,7 @@ function sweeps(f: LifecycleFacts, now: number): Sweep[] {
   const purge = due.map((w) => `${w.name}: ${plural(w.items, 'item')}, ${bytes(w.bytes)}`);
   return [
     { id: 'cleanup', title: 'Cleanup', when: 'Each night, on its own.', frees: cleanup.length ? cleanup : ['Nothing is past its time now.'], label: 'Clean up now', body: { what: 'cleanup' }, confirm: `Clean up now? It lets go of ${cleanup.length ? cleanup.join('; ') : 'nothing past its time'}. This cannot be undone.` },
-    { id: 'purge', title: 'Purge', when: 'Each night, on its own.', frees: purge.length ? purge : ['No deleted workspace is past its purge date.'], label: 'Purge now', body: { what: 'purge' }, confirm: `Purge now? It lets go of ${purge.length ? purge.join('; ') : 'no workspace'}, for good.` },
+    { id: 'purge', title: 'Purge', when: 'Each night, on its own.', frees: purge.length ? purge : ['No deleted space is past its purge date.'], label: 'Purge now', body: { what: 'purge' }, confirm: `Purge now? It lets go of ${purge.length ? purge.join('; ') : 'no space'}, for good.` },
   ];
 }
 
@@ -124,9 +124,9 @@ export function lifecycleModel(f: LifecycleFacts, now = Date.now()): LifecycleMo
   const deleted = f.spaces.filter((w) => w.purgeAfter);
   const kept = f.spaces.reduce((s, w) => s + w.bytes, 0);
   const rows = [...f.spaces].sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name)).map((w) => spaceRow(w, f.graceDays, now));
-  const out = [archived.length ? plural(archived.length, 'archived workspace') : '', deleted.length ? plural(deleted.length, 'deleted workspace') : ''].filter(Boolean).join(' and ');
+  const out = [archived.length ? plural(archived.length, 'archived space') : '', deleted.length ? plural(deleted.length, 'deleted space') : ''].filter(Boolean).join(' and ');
   return {
-    sum: out ? `${out} ${f.spaces.length === 1 ? 'keeps' : 'keep'} ${bytes(kept)}${archived.length ? `; ${archived.length === 1 ? 'the archived one has' : 'the archived ones have'} no purge date` : ''}.` : 'No workspace is archived or deleted.',
+    sum: out ? `${out} ${f.spaces.length === 1 ? 'keeps' : 'keep'} ${bytes(kept)}${archived.length ? `; ${archived.length === 1 ? 'the archived one has' : 'the archived ones have'} no purge date` : ''}.` : 'No space is archived or deleted.',
     keeps: keepLines(f),
     spaces: { rows, total: bytes(kept) },
     sweeps: sweeps(f, now),

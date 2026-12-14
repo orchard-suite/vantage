@@ -249,7 +249,7 @@ export async function ownerWeights(db: Db, orgId: string, owner: { kind: string;
 /** The weights a goal's card checks: the shares under each parent, and its owner's review weights for its year. */
 async function weightChecks(db: Db, item: Pick<ItemState, 'orgId' | 'labels' | 'links' | 'owner' | 'state'>): Promise<{ weights: (number | undefined)[]; among: string }[]> {
   const year = yearOf(item.labels);
-  const mine = item.owner && year !== undefined && item.state !== DROPPED ? [{ weights: await ownerWeights(db, item.orgId, item.owner, year), among: `its owner's review weights for ${year}, across every workspace,` }] : [];
+  const mine = item.owner && year !== undefined && item.state !== DROPPED ? [{ weights: await ownerWeights(db, item.orgId, item.owner, year), among: `its owner's review weights for ${year}, across every space,` }] : [];
   return [...(await siblingShares(db, item)), ...mine];
 }
 

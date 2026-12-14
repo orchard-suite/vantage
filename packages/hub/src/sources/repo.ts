@@ -139,7 +139,7 @@ export async function setConnectorApproval(db: Db, id: string, approval: Exclude
 
 /** Why a connector may not push now, or undefined when it may. */
 export function connectorBlocked(row: Pick<SourceRow, 'approval' | 'enabled' | 'workspace_live'>, approvalRequired: boolean): string | undefined {
-  if (!row.workspace_live) return 'its workspace is archived or deleted';
+  if (!row.workspace_live) return 'its space is archived or deleted';
   if (row.approval === 'stopped') return 'an admin stopped this connector';
   if (approvalRequired && row.approval !== 'approved') return 'this connector is waiting for an admin to approve it';
   if (!row.enabled) return 'its authors paused this connector';

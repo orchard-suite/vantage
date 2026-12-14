@@ -203,7 +203,7 @@ describe('standards built from positions', () => {
   test("a scope's standard is built, never written, and its address is the hub's own", async () => {
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'standard/payments', text: '# mine' }] })).text).toContain('is built from records and is never written');
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'standard/payments', old: 'own', new: 'mine' }] })).text).toContain('is built from records and is never written');
-    expect((await admin.attempt('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Standard' } })).text).toContain('workspace slug standard is an address of the hub itself');
+    expect((await admin.attempt('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Standard' } })).text).toContain('space slug standard is an address of the hub itself');
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '  - id: finance', new: '  - id: estate' }] })).text).toContain('the scope id estate names the whole estate');
     expect((await admin.attempt('vantage_read', { addresses: ['standard/nowhere'] })).text).toContain('no scope nowhere');
   });

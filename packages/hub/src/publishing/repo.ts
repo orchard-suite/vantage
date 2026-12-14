@@ -74,7 +74,7 @@ function live(approvalRequired: boolean): string {
 
 /** Why an admin's decision keeps a publication from running, or undefined when it may run. Every run path asks it; pausing (enabled) only holds back the automatic triggers. */
 export function blockedReason(row: Pick<PublicationRow, 'approval' | 'workspace_live'>, approvalRequired: boolean): string | undefined {
-  if (!row.workspace_live) return 'its workspace is archived or deleted';
+  if (!row.workspace_live) return 'its space is archived or deleted';
   if (row.approval === 'stopped') return 'an admin stopped this publication';
   if (approvalRequired && row.approval !== 'approved') return 'this publication is waiting for an admin to approve it';
   return undefined;

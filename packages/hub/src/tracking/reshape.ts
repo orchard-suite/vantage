@@ -267,7 +267,7 @@ export async function requireWrites(ctx: AppContext, p: Principal, plan: Plan): 
   for (const x of [plan.f, ...plan.also.map((a) => a.f)]) requireAuthor(x);
   if (!plan.kind || plan.kind.row.id === plan.f.kind.id) return;
   const writes = (await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author' && w.id === plan.kind!.row.workspace_id);
-  if (!writes) throw forbidden(`a new ${plan.kind.row.address} item needs the author role in the workspace that holds the kind`);
+  if (!writes) throw forbidden(`a new ${plan.kind.row.address} item needs the author role in the space that holds the kind`);
 }
 
 /** Reshapes an item in one act: promote a criterion, demote a part, split, or merge. */

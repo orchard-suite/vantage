@@ -13,7 +13,7 @@ views: []
 `;
 
 describe('files on items', () => {
-  test('a file past the old 25 MB cap streams in and comes back whole, and its bytes live in the store, not the database', async () => {
+  test('a file past the old 25 MB cap initiatives in and comes back whole, and its bytes live in the store, not the database', async () => {
     const t = await testApp();
     const me = await t.bearer('author');
     const hub = await agent(t, me.headers);
@@ -33,7 +33,7 @@ describe('files on items', () => {
     expect(largest!.n).toBeLessThan(1000);
   });
 
-  test('a capped stream errors past its limit, so a store keeps nothing', async () => {
+  test('a capped initiative errors past its limit, so a store keeps nothing', async () => {
     const over = capped(new Blob([new Uint8Array(11)]).stream(), 10);
     await expect(new Response(over).arrayBuffer()).rejects.toBeInstanceOf(TooLarge);
     expect((await new Response(capped(new Blob([new Uint8Array(10)]).stream(), 10)).arrayBuffer()).byteLength).toBe(10);

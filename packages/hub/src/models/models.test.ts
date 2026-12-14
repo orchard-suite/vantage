@@ -52,7 +52,7 @@ describe('counts by space and kind', () => {
   });
 });
 
-describe('the Desk and open work', () => {
+describe('the Inbox and open work', () => {
   test('two web processes give the same answer at the same moment', async () => {
     const t = await testApp();
     const { file } = await shop(t);
@@ -102,7 +102,7 @@ describe('the Desk and open work', () => {
     expect(await owned({ ...browser, cookie: cookie! })).toBe(3);
   });
 
-  test('a mention marks the Desk of whom it names, and the one who wrote it waits for their own', async () => {
+  test('a mention marks the Inbox of whom it names, and the one who wrote it waits for their own', async () => {
     const t = await testApp();
     const { ada, ws } = await shop(t);
     const bob = await t.bearer('bob');

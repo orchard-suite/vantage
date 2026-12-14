@@ -1204,7 +1204,10 @@ export interface IndexTarget {
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
   reason), work released and not reported, marked done with nothing that shows it works,
-  runs that stopped, old links, and what is due). Inside a group, and on
+  runs that stopped, old links, and what is due). On Today every approval
+  comes before every other ask; Today lists the first asks of the queue
+  and the first of each group past them, so a group's filter lists its
+  own asks. Inside a group, and on
   Today, work in flight comes before new work: an approval another system
   waits on, then an ask on work under way (an agent's question, an item in
   progress), then the rest, then a move that starts an item not yet

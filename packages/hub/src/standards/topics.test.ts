@@ -73,7 +73,7 @@ describe('topics a scope hands out', () => {
     const tree = await read('scopes');
     expect(tree).toContain('topics:\n      platform:\n        owner: platform\n        steward: pam@example.com\n      security:\n        workspace: sec');
     const outline = await admin.call('vantage_outline', { address: 'scopes' });
-    expect(outline).toContain('hands out topics platform to scope platform (steward pam@example.com), security to workspace sec (steward dee@example.com)');
+    expect(outline).toContain('hands out topics platform to scope platform (steward pam@example.com), security to space sec (steward dee@example.com)');
     expect(await admin.call('vantage_outline', { address: 'plat' })).toContain('holds topics: platform at acme (steward pam@example.com)');
     expect(await admin.call('vantage_outline', { address: 'scopes/acme' })).toContain('hands out topics: platform to scope platform');
   });
@@ -104,9 +104,9 @@ describe('topics a scope hands out', () => {
     expect(own.areas.flatMap((a) => a.lines.flatMap((l) => l.marks))).toContainEqual({ pill: 'Applies to everyone in Acme', tone: '' });
   });
 
-  test('the gate refuses a line on a topic its workspace does not hold', async () => {
+  test('the gate refuses a line on a topic its space does not hold', async () => {
     const pay = await admin.attempt('vantage_write', { writes: [{ address: 'PAY', text: record('Payments set the pipeline', line('Payments deploy by hand.', 'platform')) }] });
-    expect(pay.text).toContain('position.topic platform: workspace pay holds that topic at no scope');
+    expect(pay.text).toContain('position.topic platform: space pay holds that topic at no scope');
     expect(pay.text).toContain('acme hands it to scope platform');
     const none = await admin.attempt('vantage_write', { writes: [{ address: 'PLAT', text: record('Data rules', line('Every table has an owner.', 'data')) }] });
     expect(none.text).toContain('No scope hands it out.');
@@ -139,7 +139,7 @@ describe('topics a scope hands out', () => {
     expect(bands[0]).not.toContain('PLAT-1003');
   });
 
-  test('a line whose topic is taken back stays on its workspace scope, and says why', async () => {
+  test('a line whose topic is taken back stays on its space scope, and says why', async () => {
     const tree = await read('scopes');
     await admin.call('vantage_write', { writes: [{ address: 'scopes', text: tree.slice(tree.indexOf('\n') + 1).replace(/      platform:\n        owner: platform\n        steward: pam@example.com\n/, '') }] });
     expect(await read('standard/checkout')).toContain('- removed PLAT-1001');
@@ -151,12 +151,12 @@ describe('where a line reaches from', () => {
   const scope = (id: string, parent?: string, topics: Scope['topics'] = {}): Scope => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), facets: [], profile: {}, topics });
   const tree = [scope('acme', undefined, { platform: { owner: 'pe' } }), scope('pe', 'acme'), scope('pe-net', 'pe'), scope('lab', undefined, { platform: { workspace: 'tools' } })];
 
-  test('a grant to a scope reaches the workspaces of that scope and those below it', () => {
+  test('a grant to a scope reaches the spaces of that scope and those below it', () => {
     expect(lineHomes('platform', { slug: 'net', scope: 'pe-net' }, tree)).toEqual({ homes: [{ scope: 'acme', topic: 'platform' }], own: false });
     expect(lineHomes('platform', { slug: 'other', scope: 'acme' }, tree).homes).toEqual([]);
   });
 
-  test('a grant to a workspace reaches only it, and its own scope stays when it sits outside the grant', () => {
+  test('a grant to a space reaches only it, and its own scope stays when it sits outside the grant', () => {
     expect(lineHomes('platform', { slug: 'tools', scope: 'pe' }, tree)).toEqual({ homes: [{ scope: 'acme', topic: 'platform' }, { scope: 'lab', topic: 'platform' }], own: false });
     expect(lineHomes('platform', { slug: 'tools', scope: null }, tree).own).toBe(true);
     expect(lineHomes(undefined, { slug: 'tools', scope: 'pe' }, tree)).toEqual({ homes: [], own: true });

@@ -29,7 +29,7 @@ const type = typeInto;
 const isNewChat = (): boolean => document.querySelector('[data-chat-composer-overlay]')?.getAttribute('data-new-chat') === 'true';
 
 describe('the chat page', () => {
-  test('the new chat is a heading over the message box, and it opens no stream', async () => {
+  test('the new chat is a heading over the message box, and it opens no initiative', async () => {
     const { f } = mount();
     expect(page().getByRole('heading', { name: 'What should we work on?' })).not.toBeNull();
     expect(page().getByRole('heading', { name: 'New conversation' })).not.toBeNull();
@@ -132,7 +132,7 @@ describe('the chat page', () => {
     expect(page().getByText('Slow down: too many messages.')).not.toBeNull();
   });
 
-  test('a conversation draws from its stream, and going back to one draws it at once', async () => {
+  test('a conversation draws from its initiative, and going back to one draws it at once', async () => {
     const { f, show } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'titled', title: 'The shop' }, { kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'text', turn: 't1', block: 0, delta: 'Here it is.' }]));
     await settle(FRAME);

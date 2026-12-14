@@ -12,13 +12,13 @@ export function iconRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   const app = new Hono<HubEnv>();
   const base = '/workspaces/:workspace/icons';
 
-  reg.add({ method: 'get', path: base, summary: "The workspace's own icons; documents name them as pack/name", tag: 'icons', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: base, summary: "The space's own icons; documents name them as pack/name", tag: 'icons', params: ['workspace'], auth: 'viewer' });
   app.get(base, async (c) => {
     const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'viewer');
     return c.json({ icons: (await listWorkspaceIcons(ctx.db, ws.id)).map(iconJson) });
   });
 
-  reg.add({ method: 'get', path: `${base}/:pack/:name`, summary: 'The picture of one workspace icon', tag: 'icons', params: ['workspace', 'pack', 'name'], auth: 'viewer' });
+  reg.add({ method: 'get', path: `${base}/:pack/:name`, summary: 'The picture of one space icon', tag: 'icons', params: ['workspace', 'pack', 'name'], auth: 'viewer' });
   app.get(`${base}/:pack/:name`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
@@ -30,7 +30,7 @@ export function iconRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.body(new Uint8Array(data), 200, { 'content-type': row.content_type, 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'cache-control': 'private, max-age=60' });
   });
 
-  reg.add({ method: 'put', path: `${base}/:pack/:name`, summary: `Upload or replace a workspace icon; the body is the picture (${ICON_TYPES.join(', ')}) and the documents re-render`, tag: 'icons', params: ['workspace', 'pack', 'name'], auth: 'author', responses: { '200': 'stored', '400': 'bad id, type, or size' } });
+  reg.add({ method: 'put', path: `${base}/:pack/:name`, summary: `Upload or replace a space icon; the body is the picture (${ICON_TYPES.join(', ')}) and the documents re-render`, tag: 'icons', params: ['workspace', 'pack', 'name'], auth: 'author', responses: { '200': 'stored', '400': 'bad id, type, or size' } });
   app.put(`${base}/:pack/:name`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
@@ -42,7 +42,7 @@ export function iconRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json(iconJson(row));
   });
 
-  reg.add({ method: 'delete', path: `${base}/:pack/:name`, summary: 'Delete a workspace icon; the documents re-render without it', tag: 'icons', params: ['workspace', 'pack', 'name'], auth: 'author', responses: { '204': 'deleted' } });
+  reg.add({ method: 'delete', path: `${base}/:pack/:name`, summary: 'Delete a space icon; the documents re-render without it', tag: 'icons', params: ['workspace', 'pack', 'name'], auth: 'author', responses: { '204': 'deleted' } });
   app.delete(`${base}/:pack/:name`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');

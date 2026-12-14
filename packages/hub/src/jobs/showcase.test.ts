@@ -107,9 +107,9 @@ describe('which done items are owed a showcase', () => {
 });
 
 describe('the showcase trigger', () => {
-  test('starts only a workspace job', async () => {
+  test('starts only a space job', async () => {
     const s = await world();
-    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'showcase' } }))).message).toContain('only a workspace job');
+    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'showcase' } }))).message).toContain('only a space job');
   });
 
   test('fires once for an outcome when the work under it rests, never on its own verdict, and never again when a piece finishes', async () => {
@@ -175,7 +175,7 @@ describe('the showcase trigger', () => {
     const { db } = s.t.ctx;
     for (const n of [1, 2, 3]) {
       await put(s.t.ctx, s.p, { kind: 'PLAN', title: `Outcome ${n}` }, s.key());
-      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of outcome ${n}`, parent: `SW-${2 * n - 1}` }, s.key());
+      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of initiative ${n}`, parent: `SW-${2 * n - 1}` }, s.key());
       await s.finish(`SW-${2 * n}`);
       await s.finish(`SW-${2 * n - 1}`);
     }
@@ -224,7 +224,7 @@ describe('the showcase trigger', () => {
     for (const n of [1, 2, 3]) {
       await put(s.t.ctx, s.p, { kind: 'PLAN', title: `Outcome ${n}` }, s.key());
       // One counter for the space: outcome n is SW-(2n-1), and its part the next.
-      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of outcome ${n}`, parent: `SW-${2 * n - 1}` }, s.key());
+      await put(s.t.ctx, s.p, { kind: 'SW', title: `Part of initiative ${n}`, parent: `SW-${2 * n - 1}` }, s.key());
       await s.finish(`SW-${2 * n}`);
       await s.finish(`SW-${2 * n - 1}`);
     }
@@ -239,7 +239,7 @@ describe('the showcase trigger', () => {
     await db.query("delete from jobs where kind = 'job-showcase'");
     const run = s.job((await s.fires())[0]!.run);
     await s.page('SW-1', run);
-    await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Outcome one is here.' }, s.key());
+    await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Initiative one is here.' }, s.key());
     expect(await waiting()).toBe(1);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(33));
     expect(await fired()).toEqual(['SW-1 1', 'SW-3 1']);
@@ -360,7 +360,7 @@ describe("a showcase run's reach", () => {
     return { ...s, item, beside, piece, stranger, locked, agent };
   }
 
-  test('the run reads the direct pieces of its item in a workspace at its level, and nothing else there', async () => {
+  test('the run reads the direct pieces of its item in a space at its level, and nothing else there', async () => {
     const s = await spread();
     await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
     const fire = (await s.fires())[0]!;

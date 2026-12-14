@@ -55,7 +55,7 @@ export async function registerApp(ctx: AppContext, p: Principal, input: AppInput
   requireRoom(p, 'keys', 'act');
   const ws = await requireWorkspace(ctx.db, p, input.workspace, 'author');
   const kinds = [...new Set(input.kinds.map((k) => k.trim()))];
-  if (kinds.some((k) => !KIND_NAME.test(k))) throw badRequest("kinds are named by address (shop/forms), by slug in the app's workspace (forms), or by a code that was a kind's prefix (FORMS)");
+  if (kinds.some((k) => !KIND_NAME.test(k))) throw badRequest("kinds are named by address (shop/forms), by slug in the app's space (forms), or by a code that was a kind's prefix (FORMS)");
   if (!input.clientId.trim() || !input.name.trim()) throw badRequest('an app has a client id and a name');
   const existing = await appOf(ctx.db, p.orgId, input.clientId);
   const id = existing?.id ?? randomId();

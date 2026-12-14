@@ -99,7 +99,7 @@ describe('Agents lists the sessions that claimed an item', () => {
     expect(await runMarks(t.ctx, other.principal, ['run-a'], from, to)).toEqual([]);
   });
 
-  test('a run a routine or a delegation started is a job, on every path that first hears of it', async () => {
+  test('a run a delegation job or a delegation started is a job, on every path that first hears of it', async () => {
     const { t, me, run } = await seeded();
     const routine: Principal = { ...run('job-ins_1-01'), background: { kind: 'routine', ref: 'ins_1' } };
     await note(t.ctx, routine, 'AUTH-1', 'Nothing shipped since the last close.', 'n1');

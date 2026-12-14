@@ -52,7 +52,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
   const accessMoved = JSON.stringify(wasAccess ?? null) !== JSON.stringify(access ?? null);
   if (sourceMoved) requireAdmin(p, 'where the scope tree comes from');
   if (profileMoved) requireAdmin(p, 'the profile fields a scope carries');
-  if (accessMoved) requireAdmin(p, 'who reads a workspace from the tree');
+  if (accessMoved) requireAdmin(p, 'who reads a space from the tree');
   if (homesMoved) requireAdmin(p, 'the kinds of scope that get a home');
   if (sourceMoved || profileMoved || accessMoved || homesMoved) await setScopeSetting(ctx.db, p.orgId, next.setting);
   if (homesMoved) said.push(`homes for: ${homes?.join(', ') || 'no kind'}`);
@@ -87,7 +87,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     const ws = await workspaceAt(ctx, p, slug, 'author');
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets its scope`);
     unplaced(ws, 'scope');
-    if (want !== null && !ids.has(want)) throw badRequest(`workspace ${slug} names scope ${want}, which is not in the tree`);
+    if (want !== null && !ids.has(want)) throw badRequest(`space ${slug} names scope ${want}, which is not in the tree`);
     await setWorkspaceScope(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} belongs to the whole estate` : `${slug} belongs to ${want}`);
   }
@@ -97,8 +97,8 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     const ws = await workspaceAt(ctx, p, slug, 'author');
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets the program it serves`);
     unplaced(ws, 'program');
-    if (want !== null && !ids.has(want)) throw badRequest(`workspace ${slug} serves program ${want}, which is not in the tree`);
-    if (want !== null && want === (next.workspaces.get(slug) ?? null)) throw badRequest(`workspace ${slug} names ${want} as its owner and its program; a workspace serves a program it does not belong to, or names it only as its owner`);
+    if (want !== null && !ids.has(want)) throw badRequest(`space ${slug} serves program ${want}, which is not in the tree`);
+    if (want !== null && want === (next.workspaces.get(slug) ?? null)) throw badRequest(`space ${slug} names ${want} as its owner and its program; a space serves a program it does not belong to, or names it only as its owner`);
     await setWorkspaceProgram(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} serves no program` : `${slug} serves ${want}`);
   }
@@ -109,7 +109,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets its level`);
     unplaced(ws, 'level of its own');
     await setWorkspaceLevel(ctx.db, p.orgId, ws.id, want);
-    said.push(want === null ? `${slug} is internal, the level a workspace has when it states none` : `${slug} is ${want}`);
+    said.push(want === null ? `${slug} is internal, the level a space has when it states none` : `${slug} is ${want}`);
   }
   for (const slug of new Set([...now.work.keys(), ...next.work.keys()])) {
     const want = next.work.get(slug) ?? null;
@@ -118,7 +118,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin names its work kind`);
     if (want !== null) {
       const kinds = await kindsIn(ctx.db, p.orgId, [ws.id]);
-      if (!(await kindAmong(ctx.db, p.orgId, kinds, want, slug))) throw badRequest(`workspace ${slug} names work kind ${want}, which is not a kind in it (${kinds.map((k) => k.address).join(', ') || 'it has none'}); a work kind is a kind the workspace defines`);
+      if (!(await kindAmong(ctx.db, p.orgId, kinds, want, slug))) throw badRequest(`space ${slug} names work kind ${want}, which is not a kind in it (${kinds.map((k) => k.address).join(', ') || 'it has none'}); a work kind is a kind the space defines`);
     }
     await setWorkspaceWorkKind(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} names no work kind` : `${slug} keeps its work in ${want}`);
@@ -132,7 +132,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
   // Who reads each workspace follows the tree, its places, and its levels.
   if (said.length) {
     const synced = await syncAccess(ctx, p.orgId);
-    if (synced.added || synced.changed || synced.removed) said.push(`access: ${synced.added} grants added, ${synced.changed} changed, ${synced.removed} taken back, in ${synced.workspaces} workspaces`);
+    if (synced.added || synced.changed || synced.removed) said.push(`access: ${synced.added} grants added, ${synced.changed} changed, ${synced.removed} taken back, in ${synced.workspaces} spaces`);
   }
   const version = await scopesVersion(scopesText(await scopesState(ctx, p)));
   if (!said.length) return { status: 'unchanged', version, message: `unchanged: ${SCOPES} is still version ${version}` };

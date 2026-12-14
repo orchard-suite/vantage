@@ -174,7 +174,7 @@ export async function runPurge(ctx: AppContext, orgId: string, jlog: JobLog): Pr
       return keys;
     });
     const released = await releaseItemFiles(ctx, files);
-    jlog.add('info', `purged workspace ${w.slug}`, { workspaceId: w.id, files: released });
+    jlog.add('info', `purged space ${w.slug}`, { workspaceId: w.id, files: released });
     log.info('purge.workspace', { workspaceId: w.id, slug: w.slug });
   }
   if (due.length) {

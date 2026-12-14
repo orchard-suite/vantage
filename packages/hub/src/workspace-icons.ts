@@ -43,7 +43,7 @@ export const ICON_TYPES = ['image/svg+xml', 'image/png', 'image/jpeg', 'image/gi
 export function iconIdProblem(id: string): string | undefined {
   if (!ICON_ID.test(id)) return `icon id ${id} is not pack/name in lowercase letters, digits, and dashes`;
   const pack = id.slice(0, id.indexOf('/'));
-  if (defaultIcons().list(pack).length) return `pack ${pack} ships with Vantage; give the workspace pack its own name`;
+  if (defaultIcons().list(pack).length) return `pack ${pack} ships with Vantage; give the space pack its own name`;
   return undefined;
 }
 

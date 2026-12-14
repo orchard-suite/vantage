@@ -6,8 +6,8 @@ import { testApp } from '../testing.ts';
 const PLAN = 'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item }\nviews: []\n';
 const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
 
-describe('a program moves into a workspace of its own', () => {
-  test('an agent makes the workspace, then moves the roadmap with its items and the registry with its records; the old address sends it on', async () => {
+describe('a program moves into a space of its own', () => {
+  test('an agent makes the space, then moves the roadmap with its items and the registry with its records; the old address sends it on', async () => {
     const t = await testApp();
     const me = await t.bearer('author');
     const home = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
@@ -16,7 +16,7 @@ describe('a program moves into a workspace of its own', () => {
     await client.connect(new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: fetchViaApp, requestInit: { headers: me.headers } }));
     const call = async (name: string, args: Record<string, unknown>): Promise<string> => ((await client.callTool({ name, arguments: args })) as { content: { text: string }[] }).content[0]!.text;
 
-    expect(await call('vantage_workspaces', { action: 'create', name: 'Shop' })).toBe('made workspace shop (Shop); you are its author');
+    expect(await call('vantage_workspaces', { action: 'create', name: 'Shop' })).toBe('made space shop (Shop); you are its author');
     expect(await call('vantage_workspaces', {})).toContain('shop  Shop  (team, author)');
 
     await call('vantage_write', { writes: [{ address: `${home}/shop-roadmap`, text: PLAN }] });
@@ -47,7 +47,7 @@ describe('a program moves into a workspace of its own', () => {
     await t.ctx.db.close();
   });
 
-  test('a document takes a new slug in its own workspace or with a move; the old address names the new one, a rename back reclaims it, and a taken slug is refused', async () => {
+  test('a document takes a new slug in its own space or with a move; the old address names the new one, a rename back reclaims it, and a taken slug is refused', async () => {
     const t = await testApp();
     const me = await t.bearer('author');
     const home = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
@@ -59,7 +59,7 @@ describe('a program moves into a workspace of its own', () => {
     await call('vantage_workspaces', { action: 'create', name: 'Shop' });
     await call('vantage_write', { writes: [{ address: `${home}/shop-roadmap`, text: PLAN }, { address: 'shop/billing', text: 'title: Billing\nviews: []\n' }] });
 
-    expect(await call('vantage_move', { address: `${home}/shop-roadmap` })).toContain('name the workspace it goes to (to), a new slug (slug), or both');
+    expect(await call('vantage_move', { address: `${home}/shop-roadmap` })).toContain('name the space it goes to (to), a new slug (slug), or both');
     expect(await call('vantage_move', { address: `${home}/shop-roadmap`, slug: 'Shop Plan' })).toContain('Shop Plan is not a slug');
 
     expect(await call('vantage_move', { address: `${home}/shop-roadmap`, slug: 'shop-plan' })).toBe(`renamed ${home}/shop-roadmap to ${home}/shop-plan; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/${home}/shop-plan`);

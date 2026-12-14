@@ -89,7 +89,7 @@ describe('the journal tool contract on the hub', () => {
     expect(await a.call('estate')).toContain(`Section journals: ${String(crew.body['slug'])}`);
     const team = await a.attempt('write_journal', { journal: String(crew.body['slug']), date: '2026-11-30', revision: 'e3b0c44298fc', page: 'x' });
     expect(team).toMatchObject({ isError: true });
-    expect(team.text).toContain("workspace agent's journal job");
+    expect(team.text).toContain("space agent's journal job");
     await t.ctx.db.close();
   });
 

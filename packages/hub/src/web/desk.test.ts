@@ -66,7 +66,7 @@ async function seeded() {
   return { t, ada, browser, desk, stage, send, run, call };
 }
 
-describe('the Desk', () => {
+describe('the Inbox', () => {
   test('is home: the queue by what the reader must do, the first row on the stage, the Floor beside it', async () => {
     const s = await seeded();
     const home = await s.desk('/inbox');
@@ -92,7 +92,7 @@ describe('the Desk', () => {
     }
   });
 
-  test('is the Inbox at its own address: the tab an old Desk link names, the view the reader keeps, and the asks alone in its count', async () => {
+  test('is the Inbox at its own address: the tab an old Inbox link names, the view the reader keeps, and the asks alone in its count', async () => {
     const s = await seeded();
     const inbox = await s.desk('/inbox');
     expect(inbox).toMatchObject({ tab: 'needs', view: 'inbox', upkeep: [] });
@@ -173,7 +173,7 @@ describe('the Desk', () => {
     expect(made.map((r) => r.title)).not.toContain('Expire the cache');
   });
 
-  test('a plan change already true leaves the Desk on its own, and a stale one is approved as it reads now (VAN-3177)', async () => {
+  test('a plan change already true leaves the Inbox on its own, and a stale one is approved as it reads now (VAN-3177)', async () => {
     const s = await seeded();
     const link = (remove: boolean) => s.t.json('/api/v1/items/ADA-1/links', { method: 'POST', headers: { ...s.ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ rel: 'relates', target: 'ADA-3', ...(remove ? { remove } : {}) }) });
     const relate = 'Relate them.\n\n```proposal\nreason: They share the cache.\nevidence: []\nchanges:\n  - { id: c1, do: link, item: ADA-1, rel: relates, target: ADA-3 }\n```\n';

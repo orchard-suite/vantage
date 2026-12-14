@@ -8,7 +8,7 @@ import type { Rest } from '@vantage/mcp';
 
 export const BUNDLE_HELP = `  bundle <act> <bundle> [address]  Act on a bundle on the hub this machine is signed in to, as the bundle verb does.
                   show; a reader's join, ask, follow, leave; a steward's site (each public site, its sends, its holds),
-                  pull <address> (a workspace, a document, or a page, off every site at once until released),
+                  pull <address> (a space, a document, or a page, off every site at once until released),
                   release <address>, dark (one page says the site is down), back (the send before the last, or --manifest <id>).
                   --site <id> names one site when the bundle has several. --note <text> with ask or join.`;
 
@@ -18,7 +18,7 @@ const ADDRESSED = new Set(['pull', 'release']);
 export function bundleRequest(positional: readonly string[], flags: Readonly<Record<string, string | boolean>>): { path: string; body: Record<string, string> } {
   const [act, bundle, address] = positional;
   if (!act || !bundle) throw new Error('bundle needs an act and a bundle: vantage bundle pull guides shop/guide');
-  if (ADDRESSED.has(act) && !address) throw new Error(`${act} needs an address: a workspace, a document, or a page (shop/guide/pages/x.md)`);
+  if (ADDRESSED.has(act) && !address) throw new Error(`${act} needs an address: a space, a document, or a page (shop/guide/pages/x.md)`);
   const body: Record<string, string> = { act };
   if (address) body['address'] = address;
   for (const k of ['site', 'manifest', 'note'] as const) if (typeof flags[k] === 'string') body[k] = flags[k] as string;

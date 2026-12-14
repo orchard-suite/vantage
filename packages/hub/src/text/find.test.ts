@@ -65,7 +65,7 @@ describe('find across the hub', () => {
     expect(lines.filter((l) => l.includes('http://hub.test/w/platform/decisions/PLAT-2001'))).toHaveLength(1);
   });
 
-  test("the caller's own personal workspace is looked in after the shared ones, and another person's never is", async () => {
+  test("the caller's own personal space is looked in after the shared ones, and another person's never is", async () => {
     const found = (await a.call('vantage_find', { query: 'apps sign in' })).split('\n');
     const own = found.findIndex((l) => l.startsWith(`${mine}/scratch/pages/guide.md:`));
     expect(own).toBeGreaterThan(found.findIndex((l) => l.startsWith('platform/shop/pages/guide.md:')));

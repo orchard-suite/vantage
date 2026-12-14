@@ -45,7 +45,7 @@ async function world() {
 }
 
 describe('the Showcases list', () => {
-  test('lists a workspace\'s showcases newest done first, each with its day, release, first sentence, and page; every workspace in one list; never one the reader may not open', async () => {
+  test('lists a space\'s showcases newest done first, each with its day, release, first sentence, and page; every space in one list; never one the reader may not open', async () => {
     const s = await world();
     const old = await s.shipped('PLAN', 'Prices answer fast', '2026-11-03', 'Prices now answer from a cache.');
     const mid = await s.shipped('PLAN', 'Orders print labels', '2026-11-20', 'Each order prints its own label.');
@@ -73,7 +73,7 @@ describe('the Showcases list', () => {
     expect((await showcasesOf(s.t.ctx, s.p, { limit: 1, offset: 1 })).rows.map((r) => r.key)).toEqual([side]);
   });
 
-  test('reads as text for an agent, and draws as a page of the workspace and of the hub', async () => {
+  test('reads as text for an agent, and draws as a page of the space and of the hub', async () => {
     const s = await world();
     const old = await s.shipped('PLAN', 'Prices answer fast', '2026-11-03', 'Prices now answer from a cache.');
     const side = await s.shipped('SIDE', 'Invoices send themselves', '2026-11-25', 'Invoices go out the day an order ships.');

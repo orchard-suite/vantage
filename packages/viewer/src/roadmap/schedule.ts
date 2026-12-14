@@ -256,7 +256,7 @@ export function lineCard(host: Pick<ScheduleHost, 'open' | 'hand'>, t: ScheduleL
   const top = h('div', 'sc-top');
   top.append(h('span', 'rm-key', t.key ?? 'Mixed'), ...(t.horizon ? [h('span', 'sc-when', capital(t.horizon))] : []));
   el.append(top, h('b', 'sc-title', t.title));
-  el.appendChild(h('span', 'sc-line', [`${t.open} open`, `likely ${minutesText(t.likely)}`, t.atRest ? `${t.atRest} at rest` : ''].filter(Boolean).join(' · ')));
+  el.appendChild(h('span', 'sc-line', [`${t.open} open`, `likely ${minutesText(t.likely)}`, t.atRest ? `${t.atRest} paused` : ''].filter(Boolean).join(' · ')));
   if (t.first) el.appendChild(h('span', 'sc-line', `First: #${t.first.rank} ${t.first.key} ${t.first.title}`));
   if (t.blocks) el.appendChild(h('span', 'sc-line bad', t.blocks));
   if (t.frees > 1) el.appendChild(h('span', 'sc-line', `Frees up to ${t.frees} at once`));
@@ -302,8 +302,8 @@ function foldedRows(folded: readonly ScheduleProgram[]): HTMLElement {
 /** How to read the Schedule, or Ranked, behind the bar's help button. */
 export function scheduleLegend(d: ScheduleData, ranked: boolean): string {
   const look = ranked
-    ? "Ranked lists open work in each program's one order. #n is an item's rank in its program."
-    : "A lane is a builder slot, carrying an order or a hand-out in the program's one order. Right of now, a card is as wide as its likely time; the hatched end runs to its late time. #n is an item's rank in its program.";
+    ? "Ranked lists open work in each program's lineup. #n is an item's rank in its program."
+    : "A lane is a builder slot, carrying an order in the program's lineup. Right of now, a card is as wide as its likely time; the hatched end runs to its late time. #n is an item's rank in its program.";
   return `${look} ${d.times}`;
 }
 

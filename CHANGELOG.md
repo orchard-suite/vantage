@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.52.0](https://github.com/orchard-suite/vantage/compare/v6.51.1...v6.52.0) (2026-12-14)
+
+### Features
+
+* **vantage:** one word for each idea (VAN-0013) ([18e7d1f](https://github.com/orchard-suite/vantage/commit/18e7d1f0d8d58492088639b71141cfbd50161cb1))
+
+### Bug Fixes
+
+* **vantage:** catch retired words the check missed ([b0c64f9](https://github.com/orchard-suite/vantage/commit/b0c64f92295e24757be469ae91b090d82bd57a65))
+* **vantage:** main's new next text uses initiative ([d6dbd89](https://github.com/orchard-suite/vantage/commit/d6dbd89eb1045f3e9a2fadfd84c1d38d3822b88e))
+* **vantage:** main's newest text says inbox ([34ce996](https://github.com/orchard-suite/vantage/commit/34ce996a3b39390a1bb41df29f23cb1671eae23b))
+
+## [6.51.1](https://github.com/orchard-suite/vantage/compare/v6.51.0...v6.51.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** today leads with every approval ([9f6986a](https://github.com/orchard-suite/vantage/commit/9f6986a0606144ce8a9e6f0059a6493654155299))
+
 ## [6.51.0](https://github.com/orchard-suite/vantage/compare/v6.50.0...v6.51.0) (2026-12-14)
 
 ### Features

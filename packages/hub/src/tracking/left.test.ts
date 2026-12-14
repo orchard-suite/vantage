@@ -59,8 +59,8 @@ async function world() {
 
 const keys = (xs: readonly { key: string }[]): string[] => xs.map((x) => x.key);
 
-describe("what is left of a run's hand-out", () => {
-  test('an outcome handed out brings its parts and the work it waits on; each piece stands as next, after, or a person’s', async () => {
+describe("what is left of a run's order", () => {
+  test('an initiative handed out brings its parts and the work it waits on; each piece stands as next, after, or a person’s', async () => {
     const { t, me, a } = await world();
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { name: 'Open the shop', words: 'go: build all of ADA-1', items: ['ADA-1'] });
     await claim(t.ctx, me.principal, 'ADA-6', undefined, 'c4');
@@ -89,9 +89,9 @@ describe("what is left of a run's hand-out", () => {
     expect(await runsThing(t.ctx, me.principal, 'run-aaaa1111', 'left')).toBe(text.replace('runs/this#left', 'runs/run-aaaa1111#left'));
     // A run with no hand-out, and a session that has not acted yet, hold nothing open.
     await claim(t.ctx, b, 'ADA-2', undefined, 'c2');
-    expect(await runsThing(t.ctx, b, 'this', 'left')).toContain('keeps no hand-out, so nothing holds its turn open');
+    expect(await runsThing(t.ctx, b, 'this', 'left')).toContain('keeps no order, so nothing holds its turn open');
     const fresh = { ...a, run: 'run-cccc3333' };
-    expect(await runsThing(t.ctx, fresh, 'this', 'left')).toContain('keeps no hand-out');
+    expect(await runsThing(t.ctx, fresh, 'this', 'left')).toContain('keeps no order');
     expect(await runsThing(t.ctx, fresh, 'this', undefined)).toContain('has acted on no item yet');
   });
 
@@ -106,7 +106,7 @@ describe("what is left of a run's hand-out", () => {
     expect(text).not.toContain('Yours now');
   });
 
-  test('a piece another run holds is not this run’s; a run with no hand-out, or another person’s, has nothing left', async () => {
+  test('a piece another run holds is not this run’s; a run with no order, or another person’s, has nothing left', async () => {
     const { t, me, bob, a, b } = await world();
     await claim(t.ctx, a, 'ADA-3', undefined, 'c1', { words: 'all of ADA-1', items: ['ADA-1'] });
     await claim(t.ctx, b, 'ADA-2', undefined, 'c2', { words: 'ADA-2 alone', items: ['ADA-2'] });

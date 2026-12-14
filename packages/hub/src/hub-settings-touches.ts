@@ -53,7 +53,7 @@ async function keeping(db: Db, orgId: string, before: number, after: number): Pr
 async function grace(db: Db, orgId: string, after: number): Promise<string> {
   const rows = await db.query<{ n: number }>('select count(*)::int as n from workspaces where org_id = $1 and purge_after is not null', [orgId]);
   const waiting = Number(rows[0]?.n ?? 0);
-  return `A workspace deleted from now waits ${plural(after, 'day')} before the purge.${waiting ? ` The ${plural(waiting, 'deleted workspace')} waiting now ${waiting === 1 ? 'keeps its' : 'keep their'} date.` : ''}`;
+  return `A space deleted from now waits ${plural(after, 'day')} before the purge.${waiting ? ` The ${plural(waiting, 'deleted space')} waiting now ${waiting === 1 ? 'keeps its' : 'keep their'} date.` : ''}`;
 }
 
 /** What saving `after` over `before` would touch, a line for each setting that moves; none when nothing moves. */
@@ -63,6 +63,6 @@ export async function hubSettingsTouches(db: Db, orgId: string, before: HubPolic
   if (moved.has('CONNECTOR_APPROVAL')) out.push({ what: 'Connectors', line: await approvals(db, orgId, after.CONNECTOR_APPROVAL, 'sources') });
   if (moved.has('PUBLICATION_APPROVAL')) out.push({ what: 'Publications', line: await approvals(db, orgId, after.PUBLICATION_APPROVAL, 'publications') });
   if (moved.has('RETENTION_VERSIONS')) out.push({ what: 'Versions', line: await keeping(db, orgId, before.RETENTION_VERSIONS, after.RETENTION_VERSIONS) });
-  if (moved.has('PURGE_GRACE_DAYS')) out.push({ what: 'Deleted workspaces', line: await grace(db, orgId, after.PURGE_GRACE_DAYS) });
+  if (moved.has('PURGE_GRACE_DAYS')) out.push({ what: 'Deleted spaces', line: await grace(db, orgId, after.PURGE_GRACE_DAYS) });
   return out;
 }

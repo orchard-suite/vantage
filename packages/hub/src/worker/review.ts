@@ -52,7 +52,7 @@ export interface ReviewOutcome {
 export async function runReview(ctx: AppContext, job: JobRow, jlog: JobLog): Promise<ReviewOutcome> {
   const workspaceId = String(job.payload['workspaceId'] ?? '');
   const ws = await maybe<{ id: string; org_id: string; name: string; slug: string }>(ctx.db, 'select id, org_id, name, slug from workspaces where id = $1 and disabled_at is null', [workspaceId]);
-  if (!ws) throw new Error(`workspace ${workspaceId} not found or disabled`);
+  if (!ws) throw new Error(`space ${workspaceId} not found or disabled`);
   const log = ctx.log.child({ job: job.id, workspaceId, task: 'review' });
   const started = new Date();
   log.info('review.start', {});

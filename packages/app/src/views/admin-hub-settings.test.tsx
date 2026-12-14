@@ -48,10 +48,10 @@ describe('the Hub settings room', () => {
     expect((sent.at(-1)!.body as Record<string, unknown>)['dry']).toBeUndefined();
   });
 
-  test('pins a workspace, moves it, lets people hide pins, and saves the whole setting', async () => {
+  test('pins a space, moves it, lets people hide pins, and saves the whole setting', async () => {
     const sent = wire();
     const c = drawIn(<AdminHub view={view('pins')} />).container;
-    fireEvent.click(button(c, 'Pin a workspace'));
+    fireEvent.click(button(c, 'Pin a space'));
     const pins = c.querySelectorAll('.fav-pin');
     expect(pins).toHaveLength(2);
     fireEvent.change(pins[1]!.querySelector('select')!, { target: { value: 'dock' } });

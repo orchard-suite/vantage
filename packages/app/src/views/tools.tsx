@@ -95,11 +95,11 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
           <Note>The catalog offers no personal template.</Note>
         )}
       </Sec>
-      <Sec id="workspaces" title="In a workspace" lead="A workspace template names a system a team uses. Installed into a workspace, it gives Sprout its tools for each person who belongs there. It starts off, and the workspace's owner turns it on.">
+      <Sec id="workspaces" title="In a space" lead="A space template names a system a team uses. Installed into a space, it gives Sprout its tools for each person who belongs there. It starts off, and the space's owner turns it on.">
         {m.installs.length ? (
           <ToolTable rows={m.installs} more={(i) => <AdminAct label="Remove" method="DELETE" url={`/api/v1/installs/${encodeURIComponent(i.id)}`} tone="danger" confirm={`Remove ${i.template} from ${i.workspace}? Sprout holds its tools there no more.`} />} />
         ) : (
-          <Note>No workspace template is installed.</Note>
+          <Note>No space template is installed.</Note>
         )}
         {m.offer ? (
           <CallForm className="st-jf" method="POST" url="/api/v1/installs" button="Install, off" body={(f) => ({ template: String(f.get('template') ?? ''), workspace: String(f.get('workspace') ?? '') })}>
@@ -114,7 +114,7 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
               </select>
             </label>
             <label>
-              <span>Workspace</span>
+              <span>Space</span>
               <select className="field" name="workspace" required>
                 {m.offer.targets.map((w) => (
                   <option key={w.slug} value={w.slug}>
@@ -125,7 +125,7 @@ export function ToolsBody({ m }: { readonly m: ToolsPage }) {
             </label>
           </CallForm>
         ) : (
-          <Note>The catalog offers no workspace template to install.</Note>
+          <Note>The catalog offers no space template to install.</Note>
         )}
       </Sec>
     </>

@@ -62,7 +62,7 @@ export function WelcomeView({ view: m }: { readonly view: ViewOf<'welcome'> }) {
             </a>
           ) : null}
         </Move>
-        <Move icon="layers" title="Start a project" text="Name it and pick how it starts: a task list, or a plan with outcomes and the tasks under them. Vantage sets up the rest.">
+        <Move icon="layers" title="Start a project" text="Name it and pick how it starts: a task list, or a plan with initiatives and the tasks under them. Vantage sets up the rest.">
           <button type="button" className="btn" onClick={() => act('create:project')}>
             New project
           </button>
@@ -85,7 +85,7 @@ export function WelcomeView({ view: m }: { readonly view: ViewOf<'welcome'> }) {
       <p className="st-note">
         {frame.user.makesWorkspaces ? 'To work with a team, make a team space from the Spaces panel. Then invite people from its settings. ' : ''}
         <button type="button" className="btn sm" onClick={skip}>
-          Skip to an empty Desk
+          Skip to an empty Inbox
         </button>
       </p>
     </div>

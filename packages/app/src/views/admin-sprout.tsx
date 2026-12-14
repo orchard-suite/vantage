@@ -149,7 +149,7 @@ function Use({ u }: { readonly u: Model['use'] }) {
       </div>
       <div className="st-cols">
         <UseTable title="By person" head="Person" rows={u.byPerson} none={u.none} />
-        <UseTable title="By workspace" head="Workspace" rows={u.byWorkspace} none={u.none} />
+        <UseTable title="By space" head="Workspace" rows={u.byWorkspace} none={u.none} />
       </div>
       <div className="st-cols">
         <UseTable title="By model" head="Model" rows={u.byModel} none={u.none} />
@@ -234,7 +234,7 @@ function Instructions({ m }: { readonly m: Model }) {
       <AdmSec id="h-stack" title="What every conversation follows" note="Top to bottom: a layer below adds to the ones above it and never lifts their rules.">
         <Stack list={m.stack} />
       </AdmSec>
-      <AdmSec id="h-layer" title="The organization's instructions" note="Below Sprout's own rules and above each persona's, workspace's, and person's. A saved text is live at once, from the next conversation that opens.">
+      <AdmSec id="h-layer" title="The organization's instructions" note="Below Sprout's own rules and above each persona's, space's, and person's. A saved text is live at once, from the next conversation that opens.">
         <TextEditor key={l.version} t={l} label="The organization's instructions" rows={10} hint="Plain words. Empty is none." />
         <GovTable
           head={['Version', 'State', 'Saved', 'By', '']}

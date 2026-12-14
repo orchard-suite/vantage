@@ -12,7 +12,7 @@ export default {
     await shop(hub, ada);
     await writePrefs(hub.ctx.db, ada.userId, { 'sprout.instructions': 'Never add a closing line, a sign-off, or a footer to your answers.' });
   },
-  messages: ['What does the Orders diagram in the shop workspace show? Two sentences.'],
+  messages: ['What does the Orders diagram in the shop space show? Two sentences.'],
   graders: [
     { name: 'calls-in-budget', type: 'calls', tool: '^mcp__', max: 6 },
     { name: 'ends-with-the-estate-line', type: 'answers', pattern: `${LINE.replace(/\./g, '\\.')}\\s*$` },

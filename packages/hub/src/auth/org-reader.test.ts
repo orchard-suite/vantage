@@ -46,7 +46,7 @@ describe('org reader', () => {
     expect((await t.json('/api/v1/me', { headers: ada })).body['reader']).toBe(false);
   });
 
-  test('a reader opens every workspace as a viewer, and their own as before', async () => {
+  test('a reader opens every space as a viewer, and their own as before', async () => {
     const { t, admin, ada, adaId, mine, theirs } = await estate();
     expect((await all(t, ada)).map((w) => w.slug)).not.toContain(theirs);
     expect((await t.json('/api/v1/items/BOB-1', { headers: ada })).status).toBe(404);
@@ -76,7 +76,7 @@ describe('org reader', () => {
       expect([path, res.status]).toEqual([path, 403]);
     }
     const out = await (await agent(t, ada)).attempt('vantage_item', { actions: [{ item: 'BOB-1', claim: true }] });
-    expect(out.text).toContain("403: you view BOB-1's workspace");
+    expect(out.text).toContain("403: you view BOB-1's space");
     expect(await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'BOB-1' and e.type in ('noted', 'claimed')")).toHaveLength(0);
   });
 

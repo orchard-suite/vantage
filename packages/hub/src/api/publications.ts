@@ -32,7 +32,7 @@ import { hubPolicy } from '../hub-settings.ts';
 const PublicationBody = z
   .object({
     name: Name,
-    document: z.string().min(1).optional().describe('Document slug in this workspace'),
+    document: z.string().min(1).optional().describe('Document slug in this space'),
     bundle: z.string().min(1).optional().describe('Bundle slug, published as a static site'),
     site: SiteOptionsSchema.optional(),
     views: z.array(z.string().min(1)).optional(),
@@ -92,7 +92,7 @@ export function publicationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
     return { document_id: doc.id, bundle_id: null, slug: doc.slug };
   };
 
-  reg.add({ method: 'get', path: base, summary: 'Publications of a workspace (?document= filters by slug)', tag: 'publications', params: ['workspace'], query: ['document'], auth: 'viewer' });
+  reg.add({ method: 'get', path: base, summary: 'Publications of a space (?document= filters by slug)', tag: 'publications', params: ['workspace'], query: ['document'], auth: 'viewer' });
   app.get(base, async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const slug = c.req.query('document');

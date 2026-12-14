@@ -26,7 +26,7 @@ export function observeModels(db: Db, meter: Meter = hubMeter()): void {
   meter.createObservableGauge('vantage.model.behind', { description: 'Feed positions a read model has not folded, by model.' }).addCallback(async (r) => {
     for (const l of (await lags(db, MODELS).catch(() => undefined)) ?? []) r.observe(l.behind, { model: l.model });
   });
-  meter.createObservableGauge('vantage.model.desks_wanted', { description: 'People whose Desk row waits to be built.' }).addCallback(async (r) => {
+  meter.createObservableGauge('vantage.model.desks_wanted', { description: 'People whose Inbox row waits to be built.' }).addCallback(async (r) => {
     const rows = await db.query<{ n: string }>('select count(*)::text as n from desk_wanted').catch(() => undefined);
     if (rows) r.observe(Number(rows[0]?.n ?? '0'));
   });

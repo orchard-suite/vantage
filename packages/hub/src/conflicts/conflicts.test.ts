@@ -84,7 +84,7 @@ describe('conflicts between records', () => {
     expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, title: 'Questions are open', decision: 'A plain bullet citing nothing on a seam.' }) })).status).toBe(201);
   });
 
-  test('a long hand-out comes in pages that each fit one read and name the read that goes on', () => {
+  test('a long order comes in pages that each fit one read and name the read that goes on', () => {
     const blocks = Array.from({ length: 30 }, (_, i) => `### ARC-${3000 + i}\n${'x'.repeat(2_000)}`);
     const first = paged('ARC sweep', blocks, 'ARC#sweep', 1);
     expect(first.length).toBeLessThan(24_000);
@@ -97,7 +97,7 @@ describe('conflicts between records', () => {
     expect(() => paged('ARC sweep', blocks, 'ARC#sweep', 4)).toThrow('has 3 pages');
   });
 
-  test("the sweep's hand-out names its pages and hands every accepted record oldest first, with what it decides and the records it names", async () => {
+  test("the sweep's order names its pages and hands every accepted record oldest first, with what it decides and the records it names", async () => {
     await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', amends: ['ARC-3003'], changes: 'none' });
     const head = await bot.call('vantage_outline', { address: 'ARC#sweep' });
     expect(head).toMatch(/^ARC sweep: \d+ accepted records, oldest first, .* in 1 page: vantage_read ARC#sweep\./);

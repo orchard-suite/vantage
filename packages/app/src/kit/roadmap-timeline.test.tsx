@@ -18,7 +18,7 @@ function draw(data: RoadmapData, more: Partial<TimelineHost> = {}) {
 }
 
 describe('the timeline page', () => {
-  test("shades an outcome's plan and forecast band behind its parts", () => {
+  test("shades an initiative's plan and forecast band behind its parts", () => {
     const d: RoadmapData = { ...DATA, items: DATA.items.map((i) => (i.key === 'CMT-40' ? { ...i, planned: { start: '2026-02-02', end: '2026-03-18' } } : i)) };
     const { el } = draw(d);
     expect(el.querySelectorAll('.rm-tl-plan').length).toBe(1);

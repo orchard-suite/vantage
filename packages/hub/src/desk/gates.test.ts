@@ -30,7 +30,7 @@ async function space(t: TestApp, who: Bearer): Promise<string> {
 const gates = async (t: TestApp, who: Bearer): Promise<string[]> => (await readDesk(t.ctx, who.principal, (s) => s)).desk.rows.filter((r) => r.form === 'gate').map((r) => r.title);
 
 describe('connectors and publications at the gate', () => {
-  test('a non-admin edit sends one back to every admin Desk, and an admin edit keeps it running', async () => {
+  test('a non-admin edit sends one back to every admin Inbox, and an admin edit keeps it running', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-gate-'));
     try {
       const t = await testApp({ env: { CONNECTOR_APPROVAL: 'true', PUBLICATION_APPROVAL: 'true' } });

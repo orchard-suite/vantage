@@ -158,7 +158,7 @@ export function flowsModel(conns: readonly AdminConnector[], pubs: readonly Admi
     in: {
       lines: conns.map((c) => connectorLine(c, policy, now, where)),
       waiting: policy.CONNECTOR_APPROVAL ? conns.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0,
-      note: `Connectors read a system outside the hub and send what they find to one workspace. ${policy.CONNECTOR_APPROVAL ? 'A new or changed one sends only once you approve it.' : 'They send without approval here; you can stop any of them.'}`,
+      note: `Connectors read a system outside the hub and send what they find to one space. ${policy.CONNECTOR_APPROVAL ? 'A new or changed one sends only once you approve it.' : 'They send without approval here; you can stop any of them.'}`,
       none: empty.in,
     },
     out: {

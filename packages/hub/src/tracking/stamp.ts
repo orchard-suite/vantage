@@ -103,7 +103,7 @@ async function requireKinds(ctx: AppContext, p: Principal, nodes: readonly Node[
   for (const n of nodes) {
     if (n.f.locked) throw forbidden(n.f.locked);
     if (n.f.kind.definition.owner) throw badRequest(`${n.f.item.key} is kept by ${n.f.kind.definition.owner}, so a copy of it cannot be made here`);
-    if (!writes.has(n.f.kind.workspace_id)) throw forbidden(`a copy makes new ${n.f.kind.address} items, which needs the author role in the workspace that holds the kind`);
+    if (!writes.has(n.f.kind.workspace_id)) throw forbidden(`a copy makes new ${n.f.kind.address} items, which needs the author role in the space that holds the kind`);
   }
 }
 

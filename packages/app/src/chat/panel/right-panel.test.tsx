@@ -79,7 +79,7 @@ const tabs = (): string[] => page().queryAllByRole('tab').map((t) => t.textConte
 describe('the panel', () => {
   test('is closed until asked for, and open with no tab it offers a side chat on its key', async () => {
     draw();
-    expect(page().queryByLabelText('Workspace panel')).toBeNull();
+    expect(page().queryByLabelText('Space panel')).toBeNull();
     act(() => rightPanelStore.show('c1'));
     expect(page().getByText('Open a surface')).not.toBeNull();
     await act(async () => void fireEvent.keyDown(document.body, { key: 's', code: 'KeyS' }));
@@ -123,7 +123,7 @@ describe('the panel', () => {
     await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Restore panel size' })));
     expect(rightPanelStore.getState().c1?.maximized).toBe(false);
     await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Close panel' })));
-    expect(page().queryByLabelText('Workspace panel')).toBeNull();
+    expect(page().queryByLabelText('Space panel')).toBeNull();
   });
 
   test('deleting a side chat asks first, then takes its tab away', async () => {

@@ -40,11 +40,11 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
   const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
   const who = p.token ? `${p.userId} via token ${p.token.id}` : p.userId;
   const guarded = guardFor(log);
-  const ref = { workspace: z.string().describe('Workspace slug'), document: z.string().describe('Document slug') };
+  const ref = { workspace: z.string().describe('Space slug'), document: z.string().describe('Document slug') };
 
   server.registerTool(
     'vantage_connectors',
-    { description: 'Connector kinds a workspace connector may name, with their settings schema, how a connector signs in, and publish targets a publication may use.', inputSchema: {} },
+    { description: 'Connector kinds a space connector may name, with their settings schema, how a connector signs in, and publish targets a publication may use.', inputSchema: {} },
     guarded('vantage_connectors', async () => {
       const connectors = ctx.connectors.list().map((c) => `${c.id}\n  config: ${JSON.stringify(z.toJSONSchema(c.configSchema, { target: 'draft-2020-12', io: 'input', unrepresentable: 'any' }))}`);
       const targets = ctx.targets.list().map((t) => `${t.id}: ${t.description}`);
@@ -55,7 +55,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
 
   server.registerTool(
     'vantage_sources',
-    { description: "A workspace's connectors with kind, OAuth client, interval, approval, and last run; with a connector slug, its settings and recent runs. Readers of the workspace only.", inputSchema: { workspace: z.string().describe('Workspace slug'), connector: z.string().optional().describe('Connector slug or id for run history') } },
+    { description: "A space's connectors with kind, OAuth client, interval, approval, and last run; with a connector slug, its settings and recent runs. Readers of the space only.", inputSchema: { workspace: z.string().describe('Space slug'), connector: z.string().optional().describe('Connector slug or id for run history') } },
     guarded<{ workspace: string; connector?: string | undefined }>('vantage_sources', async ({ workspace, connector }) => {
       const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
       const required = (await hubPolicy(ctx, p.orgId)).CONNECTOR_APPROVAL;
@@ -66,14 +66,14 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
         return text(`${s.slug} (${s.connector}) client=${s.client_id} ${runsText(s)} approval=${s.approval}${connectorBlocked(s, required) ? ` blocked: ${connectorBlocked(s, required)}` : ''}\nconfig: ${JSON.stringify(s.config)}\n${runs.map((r) => `${clockOf(r.started_at)}  ${r.status}  entities=${r.counts.entities ?? 0} appeared=${r.counts.appeared ?? 0} vanished=${r.counts.vanished ?? 0} overlaid=${r.counts.documentsOverlaid ?? 0}${r.error ? `  error: ${r.error}` : ''}${r.warnings.length ? `  warnings: ${r.warnings.length}` : ''}`).join('\n') || 'no runs yet'}`);
       }
       const rows = await workspaceConnectors(ctx.db, ws.id);
-      return text(rows.map((s) => `${s.slug}: ${s.name} (${s.connector}) client=${s.client_id} ${runsText(s)} approval=${s.approval} enabled=${s.enabled} lastRun=${s.last_run ? `${s.last_run.status} at ${s.last_run.at}` : 'never'}`).join('\n') || 'no connectors in this workspace');
+      return text(rows.map((s) => `${s.slug}: ${s.name} (${s.connector}) client=${s.client_id} ${runsText(s)} approval=${s.approval} enabled=${s.enabled} lastRun=${s.last_run ? `${s.last_run.status} at ${s.last_run.at}` : 'never'}`).join('\n') || 'no connectors in this space');
     }),
   );
 
   server.registerTool(
     'vantage_connector_save',
     {
-      description: "Add a connector to a workspace, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; 0 leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval, unless you act for a Platform admin. Authors of the workspace only.",
+      description: "Add a connector to a space, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; 0 leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval, unless you act for a Platform admin. Authors of the space only.",
       inputSchema: {
         workspace: ref.workspace,
         connector: z.string().optional().describe('Slug or id of the connector to change; omit to add one'),
@@ -110,7 +110,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
 
   server.registerTool(
     'vantage_connector_run',
-    { description: 'Run a connector now in the hub\'s shared runner pool, instead of waiting for its interval. Authors of the workspace only. A run that already waits stands for this one.', inputSchema: { workspace: ref.workspace, connector: z.string().describe('Connector slug or id') } },
+    { description: 'Run a connector now in the hub\'s shared runner pool, instead of waiting for its interval. Authors of the space only. A run that already waits stands for this one.', inputSchema: { workspace: ref.workspace, connector: z.string().describe('Connector slug or id') } },
     guarded<{ workspace: string; connector: string }>('vantage_connector_run', async ({ workspace, connector }) => {
       const own = await steeredMirrorConnector(ctx, p, workspace, connector);
       const s = own?.s ?? (await connectorIn(ctx.db, (await requireWorkspace(ctx.db, p, workspace, 'author')).id, connector));
@@ -145,7 +145,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
 
   server.registerTool(
     'vantage_publications',
-    { description: 'Publications of a workspace with target, trigger, and last run; with a publication id, its recent runs.', inputSchema: { workspace: ref.workspace, publication: z.string().optional().describe('Publication id for run history') } },
+    { description: 'Publications of a space with target, trigger, and last run; with a publication id, its recent runs.', inputSchema: { workspace: ref.workspace, publication: z.string().optional().describe('Publication id for run history') } },
     guarded<{ workspace: string; publication?: string | undefined }>('vantage_publications', async ({ workspace, publication }) => {
       const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
       if (publication) {
@@ -183,7 +183,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
 
   server.registerTool(
     'vantage_publish',
-    { description: 'Queue a publication run now. Authors of the workspace only.', inputSchema: { workspace: ref.workspace, publication: z.string().describe('Publication id') } },
+    { description: 'Queue a publication run now. Authors of the space only.', inputSchema: { workspace: ref.workspace, publication: z.string().describe('Publication id') } },
     guarded<{ workspace: string; publication: string }>('vantage_publish', async ({ workspace, publication }) => {
       const ws = await requireWorkspace(ctx.db, p, workspace, 'author');
       const pub = await publicationById(ctx.db, publication);

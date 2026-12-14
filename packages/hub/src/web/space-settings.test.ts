@@ -76,7 +76,7 @@ describe('where a space sits', () => {
     ws = (await t.json('/api/v1/workspaces/shop', { headers: ada.headers })).body;
     expect(ws).toMatchObject({ level: 'internal', workKind: 'ORD' });
     expect((await put({})).status).toBe(400);
-    expect((await page(t, ada.headers)).activity.map((a) => a.verb)).toContain('changed where the workspace sits');
+    expect((await page(t, ada.headers)).activity.map((a) => a.verb)).toContain('changed where the space sits');
   });
 
   test('an author who is not the owner is refused, and sees no controls for it', async () => {
