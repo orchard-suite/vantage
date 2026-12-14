@@ -24,18 +24,27 @@ interface Version {
   readonly agent: string | null;
 }
 
-/** The journal's versions as stretches of writing: one mark each, at its last version, with how many it holds. */
-export function journalMarks(versions: readonly Version[]): Activity[] {
+/** A page's day as a person reads it in a title: Jul 21. */
+const dayWord = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/**
+ * The journal's versions as stretches of writing on one page: one mark each, at its last version, with how many it
+ * holds. A page of another day than `day`, such as a job filling in an older page, says which day it is.
+ */
+export function journalMarks(versions: readonly Version[], day: string): Activity[] {
   const runs: Version[][] = [];
   for (const v of [...versions].sort((a, b) => a.at.getTime() - b.at.getTime())) {
-    const run = runs.at(-1);
+    const run = runs.findLast((r) => r[0]!.day === v.day);
     if (run && v.at.getTime() - run.at(-1)!.at.getTime() <= JOURNAL_GAP_MIN * 60_000) run.push(v);
     else runs.push([v]);
   }
-  return runs.map((r) => {
-    const last = r.at(-1)!;
-    return { id: `journal:${last.id}`, kind: 'made', made: 'journal', at: last.at.toISOString(), title: r.length === 1 ? 'Your journal, written' : `Your journal, written ${r.length} times`, who: [], by: last.agent ?? 'you', href: journalHref(last.slug, { day: last.day }) };
-  });
+  return runs
+    .map((r) => {
+      const last = r.at(-1)!;
+      const page = last.day === day ? 'Your journal' : `Your journal for ${dayWord(last.day)}`;
+      return { id: `journal:${last.id}`, kind: 'made' as const, made: 'journal' as const, at: last.at.toISOString(), title: r.length === 1 ? `${page}, written` : `${page}, written ${r.length} times`, who: [], by: last.agent ?? 'you', href: journalHref(last.slug, { day: last.day }) };
+    })
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
 export const madeSource: DaySource = {
@@ -74,7 +83,7 @@ export const madeSource: DaySource = {
     ]);
     return {
       activity: [
-        ...journalMarks(journal),
+        ...journalMarks(journal, w.day),
         ...reports.map((r): Activity => ({ id: `report:${r.run}`, kind: 'made', made: 'report', at: r.at.toISOString(), title: `${r.template} report`, who: [], by: r.template, href: `/w/${encodeURIComponent(r.area)}/${encodeURIComponent(r.report)}` })),
         ...showcases.map((r): Activity => ({ id: `showcase:${r.id}`, kind: 'made', made: 'showcase', at: r.at.toISOString(), title: r.sentence || r.title, who: [], key: r.key, by: r.by === 'job' ? 'the showcase job' : 'you', href: r.file ? showcaseHref(r.key, r.file) : itemHref(r.slug, r.key) })),
       ],
