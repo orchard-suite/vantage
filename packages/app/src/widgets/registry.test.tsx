@@ -39,7 +39,7 @@ describe('the widget registry', () => {
   });
 
   test('the asks and Ask Sprout draw at every size they offer', () => {
-    const asks: WidgetSlot = { kind: 'asks', size: 'm', place: 'main', data: { rows: [], total: 0, lanes: { approve: 0, answer: 0, decide: 0, do: 0 } } };
+    const asks: WidgetSlot = { kind: 'asks', size: 'm', place: 'main', data: { rows: [], shown: 5, total: 0, lanes: { approve: 0, answer: 0, decide: 0, do: 0 } } };
     const sprout: WidgetSlot = { kind: 'sprout', size: 'm', place: 'main', data: { questions: ['What stopped?'] } };
     for (const slot of [asks, sprout])
       for (const s of WIDGETS[slot.kind].sizes) expect(at(slot, s).querySelector(`.wg-${slot.kind}.wg-${s}`)).not.toBeNull();
