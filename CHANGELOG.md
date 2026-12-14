@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.49.0](https://github.com/orchard-suite/vantage/compare/v6.48.1...v6.49.0) (2026-12-14)
+
+### Features
+
+* **vantage:** judge main once a day, not per landing ([be11179](https://github.com/orchard-suite/vantage/commit/be11179ecc9b69e5fbfb6fa2df83a457e72d7f50))
+
 ## [6.48.1](https://github.com/orchard-suite/vantage/compare/v6.48.0...v6.48.1) (2026-12-14)
 
 ### Bug Fixes
