@@ -45,6 +45,7 @@ import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
+import { settleProposals } from './proposal-settle.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { startWait } from './streams.ts';
@@ -199,10 +200,10 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
-    const acted = await actOnInsights(tx, c.p.orgId, out.events);
+    const acted = [...(await actOnInsights(tx, c.p.orgId, out.events)).map((a) => `${a} acted on`), ...(await settleProposals(tx, c.p.orgId, [...touched], appended))];
     // A question the agent's own side asked, still open after it changed the item, is named with its withdraw (VAN-3137).
     const asked = before ? stillAsked(c.p, states.get(before.id), out.events) : '';
-    const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')} acted on` : ''}${asked}`;
+    const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')}` : ''}${asked}`;
     return { status: 'done' as const, line, key: out.key };
   });
 }
@@ -417,7 +418,7 @@ function ownership(s: ItemState, owner: ItemState['owner'] | undefined, scope: s
 }
 
 /** The plan a proposal is made against: each item it changes, at the position of its last event now. */
-async function against(tx: Db, ids: readonly string[]): Promise<EventData> {
+export async function against(tx: Db, ids: readonly string[]): Promise<EventData> {
   const items: Record<string, number> = {};
   for (const id of ids) items[id] = (await stateById(tx, id))?.position ?? 0;
   return { type: 'against', items };

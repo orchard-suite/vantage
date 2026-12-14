@@ -172,6 +172,30 @@ describe('the Desk', () => {
     expect(made.map((r) => r.title)).not.toContain('Expire the cache');
   });
 
+  test('a plan change already true leaves the Desk on its own, and a stale one is approved as it reads now (VAN-3177)', async () => {
+    const s = await seeded();
+    const link = (remove: boolean) => s.t.json('/api/v1/items/ADA-1/links', { method: 'POST', headers: { ...s.ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ rel: 'relates', target: 'ADA-3', ...(remove ? { remove } : {}) }) });
+    const relate = 'Relate them.\n\n```proposal\nreason: They share the cache.\nevidence: []\nchanges:\n  - { id: c1, do: link, item: ADA-1, rel: relates, target: ADA-3 }\n```\n';
+    const bob = await s.t.bearer('bob');
+    const file = async () => (await s.t.json('/api/v1/items', { method: 'PUT', headers: { ...bob.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ kind: 'PROP', title: 'Relate the cache work', owner: 'ada@example.com', body: relate }) })).body['key'] as string;
+    // Ada makes the change by hand: the proposal is withdrawn in the same write and leaves her Desk.
+    const first = await file();
+    expect(ids(await s.desk('/inbox'))).toContain(`item:${first}`);
+    expect(((await link(false)).body['line'] as string)).toContain(`${first} withdrawn, every change it makes is already so`);
+    expect(ids(await s.desk('/inbox'))).not.toContain(`item:${first}`);
+    // The link it reads moves after the next one is made: it is stale, and the card approves it as it reads now.
+    const second = await file();
+    await link(true);
+    const st = (await s.stage(`item:${second}`))!;
+    if (st.form !== 'proposal') throw new Error('not a proposal');
+    expect(st.stale).toEqual(['ADA-1']);
+    const approve = st.acts.find((a) => a.ticks)!;
+    expect(approve.label).toBe('Approve as it reads now');
+    expect((await s.send(approve, '', ['c1'], 1)).status).toBe(200);
+    expect(((await s.t.json(`/api/v1/items/${second}`, { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('accepted');
+    expect(((await link(false)).body['line'] as string)).toContain('unchanged');
+  });
+
   test('stops an agent from the Floor', async () => {
     const s = await seeded();
     // The card's Stop posts to the run's own route.

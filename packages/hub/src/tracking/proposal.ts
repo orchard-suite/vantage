@@ -4,7 +4,8 @@
  * and the evidence for it. The hub resolves each change against the plan
  * now and shows it as a diff, with what it does to the milestones the
  * changed items gather toward. A proposal records the plan it was made
- * against, and goes stale when an item it changes moves first.
+ * against, and goes stale when what one of its changes reads moves first
+ * (VAN-3177); its owner then accepts it as it reads now, or declines it.
  */
 import { tooLongError, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { parse } from 'yaml';
@@ -23,7 +24,7 @@ import { bodyOf } from './read.ts';
 import { groundOf, type Ground } from './ground.ts';
 import { horizonOf, type Place } from './rank.ts';
 import { checkLabels } from './labels.ts';
-import { LINK_RELS, WRITTEN_TITLE_MAX, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
 import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
@@ -223,7 +224,7 @@ export function changeLine(r: Resolved): string {
   }
 }
 
-/** The event types that change an item's place in the plan; a proposal goes stale when one lands on an item it changes. */
+/** The event types that change an item's place in the plan; only these can make a change stale. */
 const PLAN_EVENTS = ['changed', 'moved', 'placed', 'linked', 'unlinked', 'assigned', 'scoped', 'erased'];
 
 /** The plan a proposal was made against: its last `against` event. */
@@ -231,13 +232,53 @@ export async function againstOf(db: Db, proposalId: string): Promise<Readonly<Re
   return (await maybe<{ data: { items: Record<string, number> } }>(db, "select data from item_events where item_id = $1 and type = 'against' order by position desc limit 1", [proposalId]))?.data.items ?? {};
 }
 
-/** The keys of the items, among `ids`, that moved after the plan the proposal was made against. */
-export async function staleKeys(db: Db, against: Readonly<Record<string, number>>, ids: readonly string[]): Promise<string[]> {
+const sameTarget = (a: string, b: string): boolean => a === b || a.toUpperCase() === b.trim().toUpperCase();
+
+/** Whether a later event on an item moves what a change reads there (VAN-3177): a label its value, an order its place, a link that link, a reshape the item's state and body. */
+function reads(r: Resolved, e: EventData): boolean {
+  if (e.type === 'erased') return true;
+  const label = (name: string): boolean => e.type === 'changed' && !!e.labels && name in e.labels;
+  const c = r.change;
+  switch (c.do) {
+    case 'create':
+      return false;
+    case 'label':
+      return label(c.label);
+    case 'horizon':
+      return label('horizon');
+    case 'order':
+      return e.type === 'placed' || label('horizon');
+    case 'link':
+      return (e.type === 'linked' || e.type === 'unlinked') && e.rel === c.rel && (sameTarget(e.target, c.target) || (!!r.linked && e.target === r.linked));
+    default:
+      return e.type === 'moved' || (e.type === 'changed' && e.bodyId !== undefined);
+  }
+}
+
+/** A reshape's other items read their state and body. */
+const shaken = (e: EventData): boolean => e.type === 'erased' || e.type === 'moved' || (e.type === 'changed' && e.bodyId !== undefined);
+
+/** The keys of the items where what a change reads moved after the plan the proposal was made against. */
+export async function staleKeys(db: Db, against: Readonly<Record<string, number>>, resolved: readonly Resolved[]): Promise<string[]> {
+  const byItem = new Map<string, { key: string; tests: ((e: EventData) => boolean)[] }>();
+  const add = (id: string, key: string, t: (e: EventData) => boolean): void => {
+    const at = byItem.get(id) ?? { key, tests: [] };
+    at.tests.push(t);
+    byItem.set(id, at);
+  };
+  for (const r of resolved) {
+    if (r.target) add(r.target.item.id, r.target.item.key, (e) => reads(r, e));
+    for (const a of r.reshape?.also ?? []) add(a.f.item.id, a.f.item.key, shaken);
+  }
   const out: string[] = [];
-  for (const id of ids) {
+  for (const [id, { key, tests }] of byItem) {
     const at = against[id];
-    const moved = await maybe<{ key: string }>(db, 'select i.key from item_events e join items i on i.id = e.item_id where e.item_id = $1 and e.type = any($2::text[]) and e.position > $3 limit 1', [id, PLAN_EVENTS, at ?? 0]);
-    if (moved || at === undefined) out.push(moved?.key ?? (await maybe<{ key: string }>(db, 'select key from items where id = $1', [id]))?.key ?? 'an item');
+    if (at === undefined) {
+      out.push(key);
+      continue;
+    }
+    const later = await db.query<{ type: EventData['type']; data: object }>('select type, data from item_events where item_id = $1 and type = any($2::text[]) and position > $3 order by position', [id, PLAN_EVENTS, at]);
+    if (later.some((x) => tests.some((t) => t({ ...x.data, type: x.type } as EventData)))) out.push(key);
   }
   return out;
 }
@@ -247,7 +288,7 @@ export interface ProposalView {
   readonly reason: string;
   readonly evidence: readonly string[];
   readonly changes: readonly { readonly id: string; readonly line: string }[];
-  /** The items that moved since it was made; while any has, it cannot be accepted. */
+  /** The items where what a change reads moved since it was made; its owner accepts it as it reads now. */
   readonly stale: readonly string[];
   /** What each lens reads in it: the milestones before and after, and a forecast once one joins. */
   readonly lenses: readonly { readonly name: string; readonly lines: readonly string[] }[];
@@ -263,7 +304,7 @@ export async function proposalView(ctx: AppContext, p: Principal, item: ItemStat
   } catch (err) {
     return { reason: '', evidence: [], changes: [{ id: '-', line: `it does not resolve against the plan now: ${(err as Error).message}` }], stale: [], lenses: [] };
   }
-  const stale = item.class === 'not-started' ? await staleKeys(ctx.db, await againstOf(ctx.db, item.id), changedIds(resolved)) : [];
+  const stale = item.class === 'not-started' ? await staleKeys(ctx.db, await againstOf(ctx.db, item.id), resolved) : [];
   const read: { name: string; lines: string[] }[] = [];
   for (const l of lenses) {
     const lines = await l.read(ctx, resolved);
@@ -276,7 +317,7 @@ export async function proposalView(ctx: AppContext, p: Principal, item: ItemStat
 export function proposalText(key: string, v: ProposalView, open: boolean): string {
   const lines = [`${key} proposes ${v.changes.length} change${v.changes.length === 1 ? '' : 's'} to the plan as it stands now`, ...(v.reason ? [`reason: ${v.reason.split('\n')[0]}`] : []), ...(v.evidence.length ? [`evidence: ${v.evidence.join(', ')}`] : []), ...v.changes.map((c) => `  ${c.line}`)];
   for (const l of v.lenses) lines.push(`${l.name}:`, ...l.lines.map((x) => `  ${x}`));
-  if (v.stale.length) lines.push(`stale: ${v.stale.join(', ')} moved since it was proposed, so it cannot be accepted; propose it again against the plan now`);
+  if (v.stale.length) lines.push(`stale: ${v.stale.join(', ')} moved since it was proposed; each change above reads against the plan now, and its owner accepts it as it reads, or declines it (VAN-3177)`);
   else if (open) lines.push(`its owner answers: vantage_item {"actions":[{"item":"${key}","accept":true}]}, or "accept":["${v.changes[0]?.id ?? 'c1'}"] for some, or {"item":"${key}","move":"declined","note":"why"}`);
   return lines.join('\n');
 }

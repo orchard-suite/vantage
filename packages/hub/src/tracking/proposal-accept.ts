@@ -28,7 +28,7 @@ import { stateById, type Named } from './store.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { againstOf, changedIds, parseProposal, resolveProposal, staleKeys, type Resolved } from './proposal.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
-import { commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
+import { against, commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
 
 /** The state a proposal is accepted to: the move out of where it stands to a done state. */
 export function acceptState(def: KindDef, item: Pick<ItemState, 'state' | 'key'>): string {
@@ -132,7 +132,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   const unknown = ids.filter((id) => !block.changes.some((c) => c.id === id));
   if (unknown.length) throw badRequest(`${f.item.key} has no change ${unknown.join(', ')}; its changes: ${block.changes.map((c) => c.id).join(', ')}`);
   if (!ids.length) throw badRequest('accept names at least one change; to accept none, decline it with a note');
-  // The whole proposal goes stale when any item it changes moves, though only some of it is accepted.
+  // The whole proposal is judged against the plan now, though only some of it is accepted.
   const all = await resolveProposal(ctx, p, block);
   const resolved = all.filter((r) => ids.includes(r.change.id));
   // The person who accepts writes every item a change touches, as the put, link, or move it makes would need.
@@ -157,9 +157,9 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     const s = before!;
     const gate = checkMove(def, s, to, f.caller, members.get(def.name)!, { note: input.note, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} was not accepted: ${gate.why}`, { open: gate.open, say: gate.say });
-    const stale = await staleKeys(tx, await againstOf(tx, s.id), changedIds(all));
-    if (stale.length) throw new HttpError(409, `${s.key} is stale: ${stale.join(', ')} moved since it was proposed, so it cannot be accepted; it must be proposed again against the plan now`);
-    const events: Pending[] = [];
+    // A stale proposal is accepted as it reads now (VAN-3177): the owner judged each change against the plan now, so that plan becomes its footing.
+    const stale = await staleKeys(tx, await againstOf(tx, s.id), all);
+    const events: Pending[] = stale.length ? [{ id: s.id, data: await against(tx, changedIds(all)) }] : [];
     const states = new Map<string, ItemState>();
     const labels = new Map<string, Record<string, LabelValue>>();
     const made: string[] = [];
@@ -181,7 +181,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
       if (!labels.has(id)) labels.set(id, { ...states.get(id)!.labels });
       events.push(...(await eventsOf(tx, r, states.get(id)!, labels.get(id)!, members.get(r.target!.kind.definition.name)!, s.id)));
     }
-    const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})`;
+    const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})${stale.length ? ` as it reads now, after ${stale.join(', ')} moved` : ''}`;
     // The owner's acceptance is a person's approval (VAN-3079).
     events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: ids, ...(classOf(def, to) === 'done' ? { grade: 'approved' as const } : {}) } });
     return { events, line: `${s.key} ${words}; each landed as its own event naming ${s.key}${made.length ? `, and made ${made.join(', ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members.get(def.name)!) };

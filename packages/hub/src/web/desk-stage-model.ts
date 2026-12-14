@@ -214,7 +214,8 @@ export function needsBatch(a: Act, item: string, note: string, vals: NeedValues,
   };
 }
 
-/** The label on an act that keeps ticked parts: Approve, Approve all 3 parts, Approve 2 of 3. */
-export function tickLabel(on: number, all: number): string {
-  return on === all ? (all === 1 ? 'Approve' : `Approve all ${all} parts`) : `Approve ${on} of ${all}`;
+/** The label on an act that keeps ticked parts: Approve, Approve all 3 parts, Approve 2 of 3, with what the act's own label adds (as it reads now). */
+export function tickLabel(on: number, all: number, label = 'Approve'): string {
+  const rest = label.replace(/^Approve/, '');
+  return `${on === all ? (all === 1 ? 'Approve' : `Approve all ${all} parts`) : `Approve ${on} of ${all}`}${rest}`;
 }

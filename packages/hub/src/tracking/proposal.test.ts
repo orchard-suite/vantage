@@ -98,18 +98,35 @@ describe('proposals', () => {
     expect(named[0]!.n).toBe(3);
   });
 
-  test('a proposal goes stale when an item it changes moves first, and refuses acceptance until it is made again', async () => {
+  test('a change goes stale only when what it reads moves, and its owner accepts it as it reads now (VAN-3177)', async () => {
     const { t, ada, bot } = await seeded();
     await put(t.ctx, bot, { kind: 'PROP', title: 'Later end', body: proposal('  - { id: c1, do: label, item: ADA-2, label: end, to: 2026-12-20 }\n  - { id: c2, do: horizon, item: ADA-3, to: next }') }, 'p1');
+    // A link, a title, or another label on the item leaves the change fresh.
+    await link(t.ctx, ada.principal, 'ADA-2', { rel: 'relates', target: 'ADA-3' }, 'l1');
+    await put(t.ctx, ada.principal, { item: 'ADA-3', title: 'Warm the cache sooner' }, 'x0');
+    expect((await itemPart(t.ctx, ada.principal, 'ADA-5', 'diff'))!).not.toContain('stale');
+    // The label the change reads moving makes it stale, and the diff says so with the value now.
     await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { end: '2026-12-12' } }, 'x1');
-    expect((await itemPart(t.ctx, ada.principal, 'ADA-5', 'diff'))!).toContain('stale: ADA-2 moved since it was proposed');
-    const stale = await refusal(runAction(t.ctx, ada.principal, { item: 'ADA-5', accept: ['c2'] }));
-    expect(stale.message).toContain('ADA-5 is stale: ADA-2 moved since it was proposed');
-    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe('later');
-    // Made again against the plan now, it is accepted.
-    const body = proposal('  - { id: c1, do: label, item: ADA-2, label: end, to: 2026-12-20 }\n  - { id: c2, do: horizon, item: ADA-3, to: next }', 'The end moved again.');
-    await put(t.ctx, bot, { item: 'ADA-5', body }, 'p2');
-    expect((await runAction(t.ctx, ada.principal, { item: 'ADA-5', accept: true })).line).toContain('accepted 2 of 2 changes');
+    const diff = (await itemPart(t.ctx, ada.principal, 'ADA-5', 'diff'))!;
+    expect(diff).toContain('c1  ADA-2 end: 2026-12-12 → 2026-12-20');
+    expect(diff).toContain('stale: ADA-2 moved since it was proposed; each change above reads against the plan now');
+    // Its owner accepts it as it reads now, in one act: the plan now becomes its footing.
+    expect((await runAction(t.ctx, ada.principal, { item: 'ADA-5', accept: true })).line).toContain('accepted 2 of 2 changes (c1, c2) as it reads now, after ADA-2 moved');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.labels['end']).toBe('2026-12-20');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe('next');
+    const p = await findItem(t.ctx, ada.principal, 'ADA-5');
+    expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events where item_id = $1 and type = 'against'", [p.item.id]))[0]!.n).toBe(2);
+  });
+
+  test('a proposal whose every change is already so withdraws itself (VAN-3177)', async () => {
+    const { t, ada, bot } = await seeded();
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Sooner', body: proposal('  - { id: c1, do: horizon, item: ADA-3, to: next }\n  - { id: c2, do: label, item: ADA-2, label: end, to: 2026-12-20 }') }, 'p1');
+    // One change made by hand leaves it open; the last one withdraws it in the same write.
+    await put(t.ctx, ada.principal, { item: 'ADA-3', labels: { horizon: 'next' } }, 'x1');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.state).toBe('open');
+    expect((await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { end: '2026-12-20' } }, 'x2')).line).toContain('ADA-5 withdrawn, every change it makes is already so');
+    const p = (await findItem(t.ctx, ada.principal, 'ADA-5')).item;
+    expect(p.state).toBe('withdrawn');
   });
 
   test('a person declines with a note; an agent may not', async () => {

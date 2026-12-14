@@ -4383,8 +4383,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (create, a label or a date, a horizon, an order, a link, a drop) with
   a reason and evidence addresses, each resolved against the plan when
   it is written. It records the plan it was made against, as an event,
-  and goes stale, refusing acceptance, when an item it changes moves
-  first. The hub shows it as a diff against the plan now, on the item
+  and goes stale only when what one of its changes reads moves first:
+  that label, that place, that link, or the item's state and body. Its
+  owner accepts a stale proposal as it reads now, in one act, and the
+  hub withdraws one whose every change is already so (VAN-3177). The hub shows it as a diff against the plan now, on the item
   page and at `#diff`, through lenses: the milestones its changes reach,
   before and after, where their risk changes; a forecast joins as
   another lens. Its owner hears that it waits for them, and accepts all
