@@ -1,9 +1,9 @@
-/** An eval run judges only the cases a change touches (VAN-5047). */
+/** An eval run judges only the cases a change touches (VAN-5047, VAN-5061). */
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { casesIn, HOOK_SCRIPTS, isInput, pick, skillsOf, SPROUT_DIR, type Case } from './eval-pick.ts';
+import { basename, dirname, join } from 'node:path';
+import { casesIn, HOOK_PARTS, HOOK_SCRIPTS, isInput, pick, skillsOf, SPROUT_DIR, type Case } from './eval-pick.ts';
 
 const SHOP = 'evals/worlds/shop.ts';
 const FLOOR = 'evals/worlds/floor.ts';
@@ -40,7 +40,7 @@ describe('which cases a change touches', () => {
     expect(names(['evals/scaffold.sh'])).toEqual(harness);
     expect(names(['.mcp.json'])).toEqual(harness);
     expect(names(['hooks/hooks.json'])).toEqual(harness);
-    expect(names(['scripts/key-titles.sh'])).toEqual(harness);
+    expect(names(['scripts/eval-reply.sh'])).toEqual(harness);
     expect(names(['scripts/eval-hub.ts'])).toEqual(harness);
     expect(names(['packages/hub/src/evals/case-hub.ts'])).toEqual(harness);
     expect(names(['packages/hub/src/sprout/evals/surface.json'])).toEqual(['says-cannot', 'send-waits']);
@@ -50,6 +50,19 @@ describe('which cases a change touches', () => {
   test('the hook scripts that count are the ones the plugin\'s hooks name', () => {
     const named = [...readFileSync(join(import.meta.dir, '..', 'hooks', 'hooks.json'), 'utf8').matchAll(/scripts\/[a-z0-9-]+\.sh/g)].map((m) => m[0]);
     expect([...new Set(named)].sort()).toEqual([...HOOK_SCRIPTS]);
+  });
+
+  test('a hook script is proven by its tests, so its change alone runs no case (VAN-5061)', () => {
+    const plain = [...HOOK_SCRIPTS, ...HOOK_PARTS].filter((p) => p !== 'scripts/eval-reply.sh');
+    expect(plain.length).toBeGreaterThan(0);
+    expect(names(plain)).toEqual([]);
+  });
+
+  test('every script a hook runs, and every part one reads, is run by a test', () => {
+    const tests = Bun.spawnSync(['git', 'ls-files', '*.test.ts'], { cwd: join(import.meta.dir, '..') }).stdout.toString().split('\n').filter((t) => t && !t.endsWith('eval-pick.test.ts'));
+    const said = tests.map((t) => readFileSync(join(import.meta.dir, '..', t), 'utf8')).join('\n');
+    const untested = [...HOOK_SCRIPTS, ...HOOK_PARTS].filter((p) => !said.includes(basename(p)));
+    expect(untested).toEqual([]);
   });
 
   test('no change to an eval input runs none', () => {
