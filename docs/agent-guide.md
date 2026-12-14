@@ -4200,6 +4200,10 @@ note you may change has Edit or retract under it.
   - Or `"words": true` in place of choices, when the answer is a fact
     only the person holds, such as a name or a number.
 
+  The hub names what a question names: each key in its words becomes
+  `[KEY (Title)](url)`, and each key in its why and its choices reads
+  `KEY (Title)`, so the person reads what a key is without opening it.
+
   A question with neither choices nor words, with no pick, or with a pick
   that gives no reason is refused with the shape. So is one that lists
   choices in its words (two or more lines that start `-`, `1.`, or
@@ -4250,7 +4254,9 @@ note you may change has Edit or retract under it.
   your person owns; `question` names one by id, else it takes the newest
   your side asked. Only the person asked ever answers, and an agent never
   answers for them. Withdraw rather than leave a question that waits on
-  nothing.
+  nothing: when your write changes an item (a move, a link, a label, a
+  body) that still holds a question your side asked, its answer names
+  that question and says to withdraw it if the write settled it.
 - `finish` ends a run in one action: `{"item": "SW-12", "finish": {"move":
   "review", "summary": "...", "proof": ["commit abc1234"], "handoff":
   "...", "seconds": 640, "cost": {"amount": 0.42, "currency": "USD"}}}`.

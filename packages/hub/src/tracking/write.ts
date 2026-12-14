@@ -57,6 +57,7 @@ import { readsHard } from '../writing/on-write.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import type { MoveInput } from './move-shape.ts';
 import { judgeNow, landsIn, throughNow } from './now-gate.ts';
+import { stillAsked } from './still-asked.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -109,11 +110,7 @@ export interface Pending {
   readonly named?: (s: ItemState) => ReturnType<typeof namedBy>;
 }
 
-/**
- * Runs one write: a repeat answered as before, the item read
- * again under its row lock, and the events `act` makes appended. `act`
- * answers no events when nothing would change.
- */
+/** Runs one write: a repeat answered as before, the item read again under its row lock, and the events `act` makes appended; `act` answers none when nothing would change. */
 export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: Pending[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
   const appended: Appended[] = [];
   const answer = await written(c, itemId, act, appended).catch(async (err: unknown) => {
@@ -203,7 +200,9 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
     const acted = await actOnInsights(tx, c.p.orgId, out.events);
-    const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')} acted on` : ''}`;
+    // A question the agent's own side asked, still open after it changed the item, is named with its withdraw (VAN-3137).
+    const asked = before ? stillAsked(c.p, states.get(before.id), out.events) : '';
+    const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')} acted on` : ''}${asked}`;
     return { status: 'done' as const, line, key: out.key };
   });
 }

@@ -207,6 +207,27 @@ export function linkKeys(text: string, links: KeyLinks, seen: Set<string> = new 
     .join('');
 }
 
+/**
+ * Plain words with the first mention of each key that resolved followed by
+ * its title, `KEY (Title)`, for a line drawn as text where a link cannot go
+ * (a question's why, a choice), so a person reads what a key names
+ * (VAN-0005). A title the line already says is not repeated.
+ */
+export function titleKeys(text: string, links: KeyLinks): string {
+  const seen = new Set<string>();
+  const pieces = splitKeys(text);
+  return pieces
+    .map((p, n) => {
+      if ('text' in p) return p.text;
+      const hit = links.get(p.key);
+      if (!hit || seen.has(p.key)) return p.key;
+      seen.add(p.key);
+      const next = pieces[n + 1];
+      return `${p.key}${noteOf(hit, next && 'text' in next ? next.text : '')}`;
+    })
+    .join('');
+}
+
 /** A Markdown link back to the key it names, its title or aside dropped, so a text the hub linked compares with the text it holds. */
 export function unlinkKeys(text: string): string {
   return text.replace(/\[([A-Z][A-Z0-9]{1,11}-\d{1,9})(?: \((?:[^()\]\n]|\([^()\]\n]*\))*\))?\]\(https?:\/\/[^)\s]+\)/g, '$1');

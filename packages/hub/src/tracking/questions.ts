@@ -19,6 +19,9 @@ import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+import { askingSide } from './still-asked.ts';
+import { keysIn } from '@vantage/model';
+import { linkKeys, linksFor, titleKeys } from '../text/links.ts';
 
 /** The most answers a question offers, and the longest one. */
 export const OPTIONS_MAX = 8;
@@ -180,6 +183,22 @@ function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text:
 }
 
 /**
+ * A question names each item and record by its title (VAN-0005): the
+ * person opens it cold, and a key alone tells them nothing. Its words link
+ * each key as `[KEY (Title)](url)`; its why and its choices, drawn as
+ * plain text, read `KEY (Title)`. Only what the asker may open resolves.
+ */
+async function titled(ctx: AppContext, p: Principal, text: string, shape: QuestionShape): Promise<{ readonly text: string; readonly shape: QuestionShape }> {
+  const choices = shape.choices ?? [];
+  const links = await linksFor(ctx, p, keysIn(text, shape.why ?? '', ...choices.flatMap((c) => [c.label, c.line])));
+  if (!links.size) return { text, shape };
+  return {
+    text: linkKeys(text, links),
+    shape: { ...shape, ...(shape.why ? { why: titleKeys(shape.why, links) } : {}), ...(shape.choices ? { choices: shape.choices.map((c) => ({ ...c, label: titleKeys(c.label, links), line: titleKeys(c.line, links) })) } : {}) },
+  };
+}
+
+/**
  * Asks a person on the item (VAN-3137): any kind, in any state, in the
  * chat's question shape (VAN-3142, VAN-3147). It moves nothing. The item
  * reads as waiting on the person it asks until they answer. With reword,
@@ -194,8 +213,8 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (!q) throw badRequest('a question has words');
   plainQuestion(q);
   refuseRunQuestion(q);
-  const asked = shapeOf(q, shape);
   const f = await findItem(ctx, p, ref);
+  const { text: named, shape: asked } = await titled(ctx, p, q, shapeOf(q, shape));
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
@@ -209,11 +228,11 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
       const old = reword === true ? [...s.questions].reverse().find((x) => askingSide(x, s, p)) : s.questions.find((x) => x.id === reword);
       if (!old) throw new HttpError(409, reword === true ? `${s.key} has no open question your side asked` : `${s.key} has no open question ${reword}`);
       if (!askingSide(old, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked rewords it, or the item's owner one the hub asked`);
-      const data: EventData = { type: 'reworded', asked: old.id, text: q, ...asked };
+      const data: EventData = { type: 'reworded', asked: old.id, text: named, ...asked };
       return { events: [{ id: s.id, data }], line: `${s.key} reworded its question; it still asks the same people and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
     }
     const to = askedOf(def, s, p.userId);
-    const data = askedEvent(p, q, to, asked);
+    const data = askedEvent(p, named, to, asked);
     return { events: [{ id: s.id, data }], line: `${s.key} asks a person${asked.choices ? `: ${asked.choices.map((c) => c.label).join(', ')}` : ''}; it stays in ${s.state} and waits on their answer`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
@@ -260,12 +279,6 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}) };
     return { events: [{ id: s.id, data }], line: `${s.key} answered${picked.length ? `: ${picked.join(', ')}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
-}
-
-/** Whether the caller is the side that asked: the one who asked, an agent acting for that person, or, for a question the hub asked, the item's owner and their agents, for whom the hub asked it. */
-function askingSide(q: Question, s: Pick<ItemState, 'owner'>, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
-  if (q.by) return q.by === p.userId;
-  return s.owner ? (s.owner.kind === 'user' ? s.owner.id === p.userId : p.teamIds.includes(s.owner.id)) : false;
 }
 
 /**
