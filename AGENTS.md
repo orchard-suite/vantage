@@ -129,16 +129,20 @@ through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). It runs
 every pull request, and on every push to main as a witness in a run of
 its own, so the release run never waits for it; a red witness is fixed
 forward. A landing calls no model (VAN-5047): the evals judge the plugin
-agents load, never a landing. Once a landing is pushed, `make land` starts
-an eval run of main (`scripts/eval-run.ts`) apart from it and returns at
-once. The run judges main in a tree of its own, with main's own code, on
+agents load, never a landing, and they judge main once a day (VAN-5061),
+whoever landed and however. `make land` starts no eval run. The runner's
+machine keeps a schedule (`make eval-schedule`, `scripts/eval-schedule.ts`)
+that starts an eval run of main (`scripts/eval-run.ts --main`) each day,
+so a day's landings cost one run. The run judges main in a tree of its own, with main's own code, on
 the runner's Claude credential, which CI does not hold. It picks only the
 cases the change touches since the last commit that passed
 (`scripts/eval-pick.ts`): a changed case, the cases that load a changed
 skill (a case names its skill in a `tool_used` grader on the `Skill`
 tool), the cases whose seed imports a changed world, or every case when
-what they share changed (a hook, the plugin's manifest or server config,
-the eval hub). The hub's own code and the guide are no input: they change
+what they share changed (the wiring of the hooks, the plugin's manifest
+or server config, the eval hub). The scripts the hooks run are plain code:
+each has a test that every landing runs, and they are no input. The hub's
+own code and the guide are no input: they change
 many times a day, and a case would run on each. A hub change is judged
 with the next input that changes, or by hand. No case picked is a pass
 with no model call. Agents load the branch `evaluated`: after a pass
@@ -157,7 +161,7 @@ hub the eval hub could not seed) is never a score: the run counts as none
 and its case runs again. A fault on that second look, or a suite cut
 short, stops the run before it judges a case; it keeps no score, moves
 nothing, and exits 75, and the next run judges the same change
-(`bun scripts/eval-run.ts --landed` starts one). The judge keeps each
+(`bun scripts/eval-run.ts --main` starts one). The judge keeps each
 case's scores on the runner's machine, in
 `~/.cache/vantage/eval-scores.json`, and never writes the
 tree; `evals/baseline.json` is only the seed for a case that file lacks. Every case in
