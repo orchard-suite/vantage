@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.50.0](https://github.com/orchard-suite/vantage/compare/v6.49.1...v6.50.0) (2026-12-14)
+
+### Features
+
+* **vantage:** name work off the roadmap in next ([96342cf](https://github.com/orchard-suite/vantage/commit/96342cf9fe1d3d4081dd3a687ec09985499818ab))
+* **vantage:** chief of staff answers next with a pick ([0e23db2](https://github.com/orchard-suite/vantage/commit/0e23db2abdf2d81ac4545e6cc88d1f78fbdd4e09))
+
 ## [6.49.1](https://github.com/orchard-suite/vantage/compare/v6.49.0...v6.49.1) (2026-12-14)
 
 ### Bug Fixes
