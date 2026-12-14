@@ -289,8 +289,13 @@ you; these are the ones that differ:
   (what the answer unblocks), and `"choices": [{"label": "East", "line":
   "Closer to the shop."}, {"label": "West", "line": "Cheaper.", "pick":
   true, "because": "The shop reads prices once a day."}]`: every choice
-  needs a line, and one is your pick with its reason. When the answer is
-  a fact only they hold, send `"words": true` in place of choices. The
+  needs a line, and one is your pick with its reason. Choices are the
+  norm: send them whenever the answers can be listed (people, items,
+  dates, yes or no). Only when the answer is a fact nobody but they
+  hold, send `"words": true` in place of choices. The reader is a
+  person back from a month away (VAN-0014): the hub adds what led
+  here, what each answer starts, and what stays stuck with no answer,
+  so never write those, and never let `why` say the question again. The
   hub refuses any other shape. A question that reads badly is reworded
   in place with `"reword": true`, never withdrawn and asked
   again. It moves nothing: the item stays in its state, reads as

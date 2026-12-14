@@ -158,7 +158,9 @@ async function seed(t: TestApp): Promise<void> {
   for (let i = 12; i < 34; i++) if (i < 32) await start(keys[i]!, holders[i % holders.length]!);
   for (let i = 20; i < 24; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'review', note: 'Ready for a look.' });
   const questions = ['Should a handed topic keep the old lines until the team writes its own?', 'Is a week the right window for the Floor\'s spend?', 'Do mirrors count toward the space\'s item total?'];
-  for (let i = 24; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], header: 'A question for you', why: 'The work waits on the answer.', words: true });
+  // The first offers three choices with a pick, as most questions do; the others ask for a fact in words.
+  await call(t, holders[0]!.headers, 'POST', `/items/${keys[24]}/move`, { ask: `**${questions[0]}**`, header: 'Keep the old lines?', why: 'The handover is half done, and the next step differs for each answer.', choices: [{ label: 'Keep them', line: 'The team sees the old lines until it writes its own.', pick: true, because: 'A page with no lines reads as broken.' }, { label: 'Drop them', line: 'The topic starts empty for the new team.' }, { label: 'Keep them a month', line: 'The old lines show for 30 days, then go.' }] });
+  for (let i = 25; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], header: 'A question for you', why: 'The work waits on the answer.', words: true });
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
   for (const k of partKeys.slice(0, 3)) await start(k, ada);

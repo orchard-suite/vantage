@@ -4445,6 +4445,52 @@ note you may change has Edit or retract under it.
   `[KEY (Title)](url)`, and each key in its why and its choices reads
   `KEY (Title)`, so the person reads what a key is without opening it.
 
+  The reader is a person back from a month away (VAN-0014): the work
+  moved under them, and they know nothing of it. They decide from the
+  card alone. The hub writes three lines on every card from its own
+  facts, so you never write them:
+  - **What led here**: the reader's own last act on the item, and what
+    moved since (the states it went through, how often an agent worked
+    on it, the notes added).
+  - **What each answer starts**: where the answer goes and who goes on,
+    such as the session that asked waking, or the item waiting first in
+    your queue.
+  - **With no answer**: who keeps waiting, where the item stays, and
+    what waits behind it.
+
+  You write the rest: the question, the choices, your pick, and why.
+  Choices are the norm. Send them whenever the answers can be listed:
+  people, items, dates, and yes or no are choices. `"words": true` is
+  only for a fact nobody but the person holds. A `why` never says the
+  question again: it says what the answer unblocks.
+
+  ```text
+  Bad card:
+    Who owns it?
+    Why now: Nobody moves it until it has an owner.
+    Who answers for SW-12? It waits on its owner, and it has none.
+    [ an empty box ]
+  ```
+
+  The reader cannot tell how the item got here, who could own it, or
+  what a name typed in the box would do.
+
+  ```text
+  Good card:
+    Cache life
+    What led here: You last acted on SW-12 on Wed, Dec 2: you approved
+      it. Since then it went from Ready to Building and an agent worked
+      on it twice.
+    Why now: The deploy waits on it.
+    How long should a price live in the cache?
+    1. A day (Recommended): prices stay fresh; twice the calls.
+    2. A week: the fewest calls; a price can be six days old.
+    Why A day: prices change daily during a sale.
+    Your answer wakes the session that asked, and it goes on with SW-12.
+    With no answer, the agent keeps waiting, and SW-12 stays in
+      Building. SW-14 (Show the cached prices) waits on it.
+  ```
+
   A question with neither choices nor words, with no pick, or with a pick
   that gives no reason is refused with the shape. So is one that lists
   choices in its words (two or more lines that start `-`, `1.`, or

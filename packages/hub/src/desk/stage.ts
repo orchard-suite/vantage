@@ -18,6 +18,7 @@ import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
+import { cardFactsOf } from './card-facts.ts';
 import { askedOf, cardOf, questionFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf, type Resolved } from '../tracking/proposal.ts';
@@ -199,7 +200,8 @@ export async function questionOf(ctx: AppContext, who: { readonly userId: string
   const agent = q.agent ? (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) : undefined;
   const person = q.by ? (await people(ctx, [q.by])).get(q.by) : undefined;
   const by: Asker = agent ? { kind: 'agent', name: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
-  return { card: cardOf(q), by, at: q.at };
+  // The hub writes what led here, what each answer starts, and what stays stuck (VAN-0014 point 2).
+  return { card: { ...cardOf(q), ...(await cardFactsOf(ctx, f, q, who.userId)) }, by, at: q.at };
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */
@@ -291,7 +293,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     // An answer clears the question and moves nothing (VAN-3137); the chat's question card takes it, a choice or words (VAN-3142).
     const q = await questionOf(ctx, p, f);
     const acts: Act[] = f.item.claim ? [{ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} }] : [];
-    const said = await outcomeOf(ctx, f, { type: 'answered' }, 'answer');
+    const said = q.card.id ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : undefined;
     const card: AskCard = { ...q.card, id: q.card.id || null, api: itemApi(row.key, 'answer'), ...(said ? { outcome: said } : {}) };
     return { form: 'question', row, card, by: q.by, at: q.at, item, note: await lastNoteOf(ctx, f), acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, q.by)) };
   }
