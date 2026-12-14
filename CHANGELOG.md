@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.51.0](https://github.com/orchard-suite/vantage/compare/v6.50.0...v6.51.0) (2026-12-14)
+
+### Features
+
+* **vantage:** redraw your day as an elastic ribbon ([d43f81e](https://github.com/orchard-suite/vantage/commit/d43f81e66fb613b79db275b050eff575398a08da))
+
 ## [6.50.0](https://github.com/orchard-suite/vantage/compare/v6.49.1...v6.50.0) (2026-12-14)
 
 ### Features
