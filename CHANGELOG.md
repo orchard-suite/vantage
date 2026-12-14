@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.52.1](https://github.com/orchard-suite/vantage/compare/v6.52.0...v6.52.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** name the journal page a job filled in ([0350abb](https://github.com/orchard-suite/vantage/commit/0350abb92880b8103492b4c3eaf8d1f7a455218a))
+
 ## [6.52.0](https://github.com/orchard-suite/vantage/compare/v6.51.1...v6.52.0) (2026-12-14)
 
 ### Features
