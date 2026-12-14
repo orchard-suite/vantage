@@ -40,7 +40,7 @@ export async function setupBreaks(db: Db, save: KindSave): Promise<Broken[]> {
 /** The space a kind is in, as a reader needs it. */
 export async function spaceOf(db: Db, kind: Pick<KindRow, 'workspace_id'>): Promise<SetupSpace> {
   const rows = await db.query<SetupSpace>('select id, slug, settings from workspaces where id = $1', [kind.workspace_id]);
-  if (!rows[0]) throw new Error(`no workspace ${kind.workspace_id}`);
+  if (!rows[0]) throw new Error(`no space ${kind.workspace_id}`);
   return rows[0];
 }
 

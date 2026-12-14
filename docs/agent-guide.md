@@ -2032,7 +2032,7 @@ that fails with its errors: a broken link, a box that names nothing. A
 large space answers a part and names the call that checks on from
 where it stopped (`platform#documents:121`).
 
-A workspace with kinds also reads `<workspace>#unused`: its stages,
+A space with kinds also reads `<space>#unused`: its stages,
 board views, and shared saved queries nobody used in 90 days
 (guide#unused-setup).
 

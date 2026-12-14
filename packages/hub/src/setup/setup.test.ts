@@ -154,6 +154,11 @@ describe("a space's unused setup (VAN-3179 point 8)", () => {
     expect(entered).toEqual(['Flow']);
     await settleModels(t.ctx);
     expect((await unusedSetup(t.ctx.db, ada.principal.orgId, space)).lines.map((l) => l.name)).toEqual(entered);
+    // A rebuild from the whole log keeps what the folds kept.
+    const kept = await t.ctx.db.query('select kind_id, state, last_at from stage_entries order by kind_id, state');
+    await t.ctx.db.query("update feed_bookmarks set version = -1 where name = 'stage-entries'");
+    await settleModels(t.ctx);
+    expect(await t.ctx.db.query('select kind_id, state, last_at from stage_entries order by kind_id, state')).toEqual(kept);
     // An agent reads the same list at the space's address.
     const read = await t.json(`/api/v1/text/read?address=${encodeURIComponent(`${ws.slug}#unused`)}`, { headers: ada.headers });
     expect(String(read.body['text'])).toContain('board view  Flow  never used');
