@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.44.0](https://github.com/orchard-suite/vantage/compare/v6.43.0...v6.44.0) (2026-12-14)
+
+### Features
+
+* **vantage:** run a hand-out's items as an order ([440cdff](https://github.com/orchard-suite/vantage/commit/440cdff2cbd0d20a235afc548d2fd36cab6c879c))
+
+### Bug Fixes
+
+* **vantage:** load the wake's sql without a loop ([95015fd](https://github.com/orchard-suite/vantage/commit/95015fd387ab4a18d08c6dd2f93099468a96dfef))
+
 ## [6.43.0](https://github.com/orchard-suite/vantage/compare/v6.42.0...v6.43.0) (2026-12-14)
 
 ### Features
