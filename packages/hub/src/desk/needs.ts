@@ -2,16 +2,18 @@
  * What a Desk act needs before it can land (VANR-392, VAN-5039): the
  * move's `needs` in the kind, less what the item already meets, as inputs
  * the card shows. Nothing here names a kind or a move: a choice label is
- * a choice, an owner is a person, a scope is a scope, a link is a key. A
- * need no card can meet (a Done when list, an answered unknown) is said in
- * one line, and the act waits on it, so no press ends in a refusal the
- * card could have known.
+ * a choice, an owner is a person, a scope is a scope, a link is a key, and
+ * a Done when list is lines of text, started from what the body says. A
+ * need no card can meet (an answered unknown, ticked lines) is a page
+ * need: it names its fix, and the act waits on it, so no press ends in a
+ * refusal the card could have known.
  */
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import type { LabelType } from '../../../model/src/schema-labels.ts';
 import type { Ground } from '../tracking/ground.ts';
-import { unmetNeeds, type Members } from '../tracking/gate.ts';
+import { moveNeeds, unmetNeeds, type Members } from '../tracking/gate.ts';
+import { bodyOf } from '../tracking/item-turn.ts';
 import { listScopes, workspaceScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { suggestionOn } from '../tracking/suggest.ts';
@@ -22,7 +24,23 @@ export type NeedInput = (
   | { readonly need: 'owner'; readonly kind: 'owner'; readonly title: string; readonly options: readonly Option[] }
   | { readonly need: 'scope'; readonly kind: 'scope'; readonly title: string; readonly options: readonly Option[] }
   | { readonly need: string; readonly kind: 'link'; readonly rel: string; readonly title: string }
+  /** Its Done when list, one line each; `base` is the body the lines join, so a body changed since is refused, never overwritten. */
+  | { readonly need: 'criteria'; readonly kind: 'criteria'; readonly title: string; readonly base: string }
 ) & { readonly suggested?: Suggested };
+
+/** The needs only the item's own page meets. Each names its fix, so a card never shows one without the step that meets it. */
+export type PageNeedName = 'ticked' | 'answered' | 'revision' | 'aligned' | 'cited';
+
+/** A need only the item's page meets: what it is, in a line and in a few words, and the step that meets it. */
+export interface PageNeed {
+  readonly need: string;
+  readonly words: string;
+  readonly short: string;
+  /** The step that meets it, as a button says it. */
+  readonly fix: string;
+  /** The part of the item's page where it is met, as its anchor. */
+  readonly section?: string;
+}
 
 /** A value proposed for a need (VANR-391), which the card fills in and its reader may change. */
 export interface Suggested {
@@ -39,20 +57,38 @@ export interface Option {
 export interface ActNeeds {
   readonly inputs: readonly NeedInput[];
   readonly note: boolean;
-  /** Needs the card cannot meet, in plain words; while any is here, the act waits. */
-  readonly elsewhere: readonly string[];
+  /** Needs the card cannot meet, each with its fix; while any is here, the act waits. */
+  readonly elsewhere: readonly PageNeed[];
+  /** The move's needs the item meets already, in a few words each. */
+  readonly met: readonly string[];
   /** Who proposed the values filled in, the item it may repeat, and what it could not tell (VANR-391). */
   readonly suggestion?: { readonly by: string; readonly duplicate?: string; readonly unsure?: string; /** The note it wrote for the move: its analysis and why it picks it (VAN-3134). */ readonly note?: string };
 }
 
-const ELSEWHERE: Readonly<Record<string, string>> = {
-  criteria: 'a Done when list, written on its page',
-  ticked: 'every line of its Done when ticked with its evidence',
-  answered: 'every unknown it waits on answered or dropped',
-  revision: 'the version of the content it is about',
-  aligned: "an alignment: it is weighed against what the program wrote down first",
-  cited: 'the line it goes against, quoted',
+const PAGE: Readonly<Record<PageNeedName, Omit<PageNeed, 'need'>>> = {
+  ticked: { words: 'every line of its Done when ticked with its evidence', short: 'every line ticked', fix: 'Tick its Done when', section: 'criteria' },
+  answered: { words: 'every unknown it waits on answered or dropped', short: 'its unknowns answered', fix: 'Answer what it waits on', section: 'unknowns' },
+  revision: { words: 'the version of the content it is about', short: 'its version', fix: 'Name the version' },
+  aligned: { words: 'an alignment: it is weighed against what the program wrote down first', short: 'an alignment', fix: 'Weigh it against the program', section: 'alignment' },
+  cited: { words: 'the line it goes against, quoted', short: 'the line quoted', fix: 'Quote the line it goes against', section: 'alignment' },
 };
+
+const pageNeed = (n: string): PageNeed => (n in PAGE ? { need: n, ...PAGE[n as PageNeedName] } : { need: n, words: n, short: n, fix: 'Add it on its page' });
+
+/** The title of a Done when input. */
+const DONE_WHEN = 'Done when';
+
+/**
+ * What a body says done is, where it says it in a sentence and not as a
+ * list ("Done when built and shipped."): the words after it, as one line
+ * to start the list from. A body with a Done when heading says it as a list.
+ */
+export function doneWhenSaid(body: string): string | undefined {
+  if (/^#{1,2} done when\b/im.test(body)) return undefined;
+  const m = /(?:^|[.!?]\s+|\n)done when:?\s+([^.\n]+)/i.exec(body);
+  const words = m?.[1]?.trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : undefined;
+}
 
 /** What a link need asks for, in a person's words: the item, never its key. */
 const LINK_TITLE: Readonly<Record<string, string>> = { duplicates: 'The item it repeats', 'part-of': 'The item it is part of', 'waits-on': 'The item it waits on', relates: 'A related item', decision: 'The decision behind it', 'came-from': 'Where it came from', follows: 'The goal it carries on' };
@@ -78,7 +114,7 @@ async function scopes(ctx: AppContext, f: Found): Promise<Option[]> {
 }
 
 /** One need as the card meets it, or the words for one it cannot. */
-async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInput | string | 'note'> {
+async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInput | PageNeed | 'note'> {
   const alts = need.split('|');
   if (alts.includes('note')) return 'note';
   const n = alts.find((a) => a === 'owner' || a === 'scope' || a.startsWith('label:') || a.startsWith('link:')) ?? alts[0]!;
@@ -86,11 +122,28 @@ async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInp
   if (n === 'scope') return { need: 'scope', kind: 'scope', title: 'Scope', options: await scopes(ctx, f) };
   if (n.startsWith('label:')) {
     const l = f.kind.definition.labels.find((x) => x.name === n.slice(6));
-    if (!l) return `the label ${n.slice(6)}`;
+    if (!l) return pageNeed(`the label ${n.slice(6)}`);
     return { need: n, kind: 'label', name: l.name, title: l.title ?? l.name.charAt(0).toUpperCase() + l.name.slice(1), type: l.type, ...(l.choices ? { choices: l.choices } : {}) };
   }
   if (n.startsWith('link:')) return { need: n, kind: 'link', rel: n.slice(5), title: LINK_TITLE[n.slice(5)] ?? `Its ${n.slice(5)} link` };
-  return ELSEWHERE[n] ?? n;
+  if (n === 'criteria' && !f.kind.definition.owner) {
+    const base = await bodyOf(ctx, f.item);
+    const said = doneWhenSaid(base);
+    return { need: 'criteria', kind: 'criteria', title: DONE_WHEN, base, ...(said ? { suggested: { value: said, why: 'From its description. Put each line on its own row.' } } : {}) };
+  }
+  return pageNeed(n);
+}
+
+/** A need in a few words, for the list of what a move has. */
+function shortOf(f: Found, n: string): string | undefined {
+  const x = n.split('|').find((a) => a !== 'note');
+  if (!x) return undefined;
+  if (x === 'owner') return 'an owner';
+  if (x === 'scope') return 'a scope';
+  if (x === 'criteria') return 'a Done when list';
+  if (x.startsWith('label:')) return (f.kind.definition.labels.find((l) => l.name === x.slice(6))?.title ?? x.slice(6)).toLowerCase();
+  if (x.startsWith('link:')) return (LINK_TITLE[x.slice(5)] ?? `its ${x.slice(5)} link`).toLowerCase();
+  return pageNeed(x).short;
 }
 
 /** What the move to `to` needs that the item does not meet, as the card asks for it. */
@@ -103,17 +156,18 @@ export async function needsOf(ctx: AppContext, f: Found, to: string, members: Me
   const mine = g?.to === to ? g : undefined;
   if (!unmet.length && !mine) return undefined;
   const inputs: NeedInput[] = [];
-  const elsewhere: string[] = [];
+  const elsewhere: PageNeed[] = [];
   let note = false;
   for (const n of unmet) {
     const i = await inputOf(ctx, f, n);
     const v = mine && typeof i === 'object' ? mine.values[i.need] : undefined;
     if (i === 'note') note = true;
-    else if (typeof i === 'string') elsewhere.push(i);
+    else if (!('kind' in i)) elsewhere.push(i);
     else inputs.push(v !== undefined ? { ...i, suggested: { value: String(v), why: mine!.why[i.need] ?? '' } } : i);
   }
   // Every move takes a note, so the agent's analysis rides along on one that needs none too.
   const said = mine?.values['note'];
   const suggestion = mine ? { by: mine.by, ...(typeof said === 'string' ? { note: said } : {}), ...(mine.duplicate ? { duplicate: mine.duplicate } : {}), ...(mine.unsure ? { unsure: mine.unsure } : {}) } : undefined;
-  return { inputs, note, elsewhere, ...(suggestion ? { suggestion } : {}) };
+  const met = moveNeeds(def, move, f.item, f.caller, members).filter((n) => !unmet.includes(n)).flatMap((n) => shortOf(f, n) ?? []);
+  return { inputs, note, elsewhere, met, ...(suggestion ? { suggestion } : {}) };
 }

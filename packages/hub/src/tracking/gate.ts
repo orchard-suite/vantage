@@ -286,8 +286,11 @@ function needsOf(def: KindDef, move: LifecycleMove, item: ItemState, caller: Cal
  * given: each as the kind writes it (`label:size`, `owner`, `note|link:decision`).
  */
 export function unmetNeeds(def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members, ground: Ground): string[] {
-  return weighed(def, move, needsOf(def, move, item, caller, members)).filter((n) => !n.split('|').some((x) => met(x, item, { ground })));
+  return moveNeeds(def, move, item, caller, members).filter((n) => !n.split('|').some((x) => met(x, item, { ground })));
 }
+
+/** Every need of a move for this mover, met or not, with the hub's own: what a card lists beside a move. */
+export const moveNeeds = (def: KindDef, move: LifecycleMove, item: ItemState, caller: Caller, members: Members): readonly string[] => weighed(def, move, needsOf(def, move, item, caller, members));
 
 /**
  * Whether the hub weighs a move (VAN-3148, VAN-3151), whatever its kind

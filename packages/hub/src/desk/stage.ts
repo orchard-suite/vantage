@@ -373,7 +373,7 @@ function approvalActs(a: Approval): Act[] {
 
 /** A record's two rulings; where a suggested ruling stands, its act leads with the note it wrote filled in (VAN-3158). */
 function rulingActs(api: string, g: RulingSuggestion | undefined): Act[] {
-  const pick = (r: 'accept' | 'decline'): Pick<Act, 'needs' | 'primary'> => (g?.ruling === r ? { primary: true, needs: { inputs: [], note: r === 'decline', elsewhere: [], suggestion: { by: g.by, note: g.note } } } : {});
+  const pick = (r: 'accept' | 'decline'): Pick<Act, 'needs' | 'primary'> => (g?.ruling === r ? { primary: true, needs: { inputs: [], note: r === 'decline', elsewhere: [], met: [], suggestion: { by: g.by, note: g.note } } } : {});
   const accept: Act = { label: 'Accept', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', result: 'it binds from now on', ...(g ? pick('accept') : { primary: true }) };
   const decline: Act = { label: 'Decline with a note', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'back to its writer', ...(g ? pick('decline') : {}) };
   return g?.ruling === 'decline' ? [decline, accept] : [accept, decline];

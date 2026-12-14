@@ -3,7 +3,10 @@
  * color, the question as the headline, who asks and since when, the thing
  * it is about, and the verdicts in one strip, each saying where it leads.
  * A verdict that needs words or values opens its own short form first;
- * one that needs nothing goes at once. Where the hub found an item the
+ * one that needs nothing goes at once. A verdict that waits on what only
+ * the item's page gives is never a button: it is a line of what it needs,
+ * and where it is the one the card would lead with, the card leads with
+ * the step that meets the wait instead (VANW-1492). Where the hub found an item the
  * card's item may repeat, a line says so and opens the two side by side.
  * Why it sits here and how it got here fold away under the strip. An act
  * sends its call once with its own key until it fails. On a desktop, a, d,
@@ -16,7 +19,7 @@ import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Act, StageAt, StageView } from '../../../hub/src/web/desk-stage-model.ts';
-import { VERB, actBody, needsBatch, noteLabel, openWord, tickLabel, type NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
+import { VERB, actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, waits, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import { send } from '../lib/api.ts';
@@ -27,7 +30,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
-import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues } from './desk-stage-needs.tsx';
+import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
 import { History, Why } from './desk-stage-folds.tsx';
 import { Compare, RepeatLine } from './desk-compare.tsx';
 
@@ -55,12 +58,31 @@ function leadOf(s: StageView): string | null {
 /** Where the other end is worth a line on the card's face: an agent at work, waiting, or gone. */
 const endShows = (s: StageView): boolean => 'end' in s && ['running', 'waiting', 'stopped', 'ended'].includes(s.end.where);
 
-/** The verdicts in one strip: each its label, its key, and where it leads. */
-function Verdicts({ s, on, all, busy, picked, can, choose }: { readonly s: StageView; readonly on: number; readonly all: number; readonly busy: boolean; readonly picked: Act | null; readonly can: (a: Act) => boolean; readonly choose: (a: Act) => void }) {
-  if (!s.acts.length) return null;
+/** The step that meets the wait the card leads with: Sprout's work on the item's step where it has one, and the part of its page that meets it. */
+function FixStrip({ s, first }: { readonly s: StageView; readonly first: NonNullable<NextStep['first']> }) {
+  const r = s.row;
+  const step = 'step' in s ? s.step : undefined;
+  return (
+    <div className="sg-verdicts" role="group" aria-label="What it needs first">
+      {step ? <AskButton about={{ item: r.key }} step={step} verdict="In a chat beside this card" /> : null}
+      <a className={`sg-v${step ? '' : ' primary'}`} href={first.need.section ? `${r.href}#${first.need.section}` : r.href}>
+        <span className="sg-vl">
+          {first.need.fix}
+          <Icon name="out" size={12} />
+        </span>
+        <span className="sg-vr">On its page</span>
+      </a>
+    </div>
+  );
+}
+
+/** The verdicts open now in one strip: each its label, its key, and where it leads. */
+function Verdicts({ s, on, all, busy, picked, choose }: { readonly s: StageView; readonly on: number; readonly all: number; readonly busy: boolean; readonly picked: Act | null; readonly choose: (a: Act) => void }) {
+  const open = s.acts.filter((a) => !waits(a));
+  if (!open.length) return null;
   return (
     <div className="sg-verdicts" role="group" aria-label="Your answer">
-      {s.acts.map((a) =>
+      {open.map((a) =>
         a.href ? (
           <a key={a.label} className={`sg-v${a.primary ? ' primary' : ''}`} href={a.href} target="_blank" rel="noopener">
             <span className="sg-vl">
@@ -70,7 +92,7 @@ function Verdicts({ s, on, all, busy, picked, can, choose }: { readonly s: Stage
             {a.result ? <span className="sg-vr">{a.result}</span> : null}
           </a>
         ) : (
-        <button key={a.label} type="button" className={`sg-v${a.primary ? ' primary' : ''}`} aria-pressed={picked === a} disabled={busy || Boolean(a.ticks && !on) || !can(a)} onClick={() => choose(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
+        <button key={a.label} type="button" className={`sg-v${a.primary ? ' primary' : ''}`} aria-pressed={picked === a} disabled={busy || Boolean(a.ticks && !on)} onClick={() => choose(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
           <span className="sg-vl">
             {a.ticks ? tickLabel(on, all) : a.label}
             {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}
@@ -102,7 +124,8 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
   const look = lookOf(r);
   const said = (text: string, a?: Act): Said => ({ text, ...(a?.outcome?.href ? { href: a.outcome.href } : {}), key: r.key, ...(r.keyHref ? { keyHref: r.keyHref } : {}) });
   // A verdict is pressable unless the item lacks what only its page gives; the words and values it needs, its form asks for.
-  const can = (a: Act): boolean => !(a.needs?.elsewhere.length ?? 0);
+  const can = (a: Act): boolean => !waits(a);
+  const next = nextStep(s);
   // A note already written, such as the one an agent's pick fills in (VAN-3158), asks nothing more: one press.
   const asks = (a: Act): boolean => Boolean(a.needs?.inputs.length) || (Boolean(a.needsNote) && !noted);
 
@@ -179,7 +202,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           {at} of {of}
         </span>
       </header>
-      <h2 className="sg-ask">{s.ask}</h2>
+      <h2 className="sg-ask">{next.ask}</h2>
       <p className="sg-by">
         <AskerLine a={s.form === 'question' ? s.by : r.who} />
         <span>{VERB[r.form]}</span>
@@ -196,7 +219,9 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
           <SproutPickLine s={s} />
           {picked ? null : <SuggestionLines acts={s.acts} />}
-          <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} can={can} choose={choose} />
+          {next.first ? <FixStrip s={s} first={next.first} /> : null}
+          <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} choose={choose} />
+          <WaitLines acts={s.acts} lead={next.first?.act} />
           {picked ? (
             <section className="sg-pick" aria-label={picked.label}>
               <SuggestionLines acts={[picked]} />
@@ -211,7 +236,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           ) : null}
           {picked ? (
             <>
-              <NeedLines acts={[picked]} vals={vals} open={openWord(r)} wordsSaid={noted} />
+              <NeedLines acts={[picked]} vals={vals} wordsSaid={noted} />
               <div className="sg-confirm">
                 <button type="button" className="btn primary" disabled={busy || !ready(picked, vals) || (Boolean(picked.needsNote) && !noted)} onClick={() => run(picked)}>
                   <Icon name={picked.icon} size={14} />
@@ -223,7 +248,6 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
               </div>
             </>
           ) : null}
-          <NeedLines acts={s.acts.filter((a) => a.needs?.elsewhere.length)} vals={vals} open={openWord(r)} wordsSaid />
         </>
       )}
       {err ? (
@@ -239,7 +263,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           </button>
         ) : null}
         {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone(said(`Snoozed: off your Desk until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`))} /> : null}
-        {'end' in s ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
+        {'end' in s && !(next.first && s.step) ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
         <a className="btn ghost sm" href={r.href}>
           <Icon name="out" size={13} />
           <span className="lbl">{openWord(r)}</span>

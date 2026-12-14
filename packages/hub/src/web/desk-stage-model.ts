@@ -11,7 +11,8 @@ import type { Act, ChangeCard, Ends } from '../desk/stage.ts';
 import type { AskCard } from '../tracking/questions.ts';
 import type { FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
-import type { Criterion } from '../tracking/criteria.ts';
+import { withCriterion, type Criterion } from '../tracking/criteria.ts';
+import type { PageNeed } from '../desk/needs.ts';
 import type { Gate } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
 import type { SproutPick } from '../sprout/desk-read.ts';
@@ -151,8 +152,32 @@ export type NeedValues = Readonly<Record<string, string>>;
 export function missingOf(a: Act, vals: NeedValues): { readonly inputs: readonly string[]; readonly elsewhere: readonly string[] } {
   const n = a.needs;
   if (!n) return { inputs: [], elsewhere: [] };
-  return { inputs: n.inputs.filter((i) => !vals[i.need]?.trim()).map((i) => i.title), elsewhere: n.elsewhere };
+  return { inputs: n.inputs.filter((i) => !vals[i.need]?.trim()).map((i) => i.title), elsewhere: n.elsewhere.map((e) => e.words) };
 }
+
+/** Whether an act waits on what only the item's page gives: it is never a button then. */
+export const waits = (a: Act): boolean => Boolean(a.needs?.elsewhere.length);
+
+/**
+ * What the card leads with (VANW-1492). Where the act it would lead with
+ * waits on its page, the card leads with the step that meets the wait:
+ * its headline names that step, and the act stays a line under it.
+ */
+export interface NextStep {
+  readonly ask: string;
+  /** The act whose wait the card leads with, and the first thing it waits on. */
+  readonly first?: { readonly act: Act; readonly need: PageNeed };
+}
+
+export function nextStep(s: StageView): NextStep {
+  const lead = s.acts.find((a) => a.primary) ?? s.acts[0];
+  const need = lead?.needs?.elsewhere[0];
+  if (!lead || !need) return { ask: s.ask };
+  return { ask: `Before you ${lead.label.toLowerCase()}: ${need.fix.charAt(0).toLowerCase()}${need.fix.slice(1)}`, first: { act: lead, need } };
+}
+
+/** The lines a Done when field holds, one criterion each, without list marks. */
+export const criteriaIn = (text: string): string[] => text.split('\n').map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').trim()).filter(Boolean);
 
 /**
  * An act whose move needs values, as one request to the batch route: the
@@ -171,6 +196,12 @@ export function needsBatch(a: Act, item: string, note: string, vals: NeedValues,
     if (i.kind === 'label') labels[i.name] = v;
     else if (i.kind === 'owner') put['owner'] = v;
     else if (i.kind === 'scope') put['scope'] = v;
+    else if (i.kind === 'criteria') {
+      const body = criteriaIn(v).reduce(withCriterion, i.base);
+      // The whole body it joins is the edit's anchor, so a body changed since the card was read is refused, never overwritten.
+      if (i.base) put['edits'] = [{ old: i.base, new: body }];
+      else put['body'] = body;
+    }
     else links.push({ verb: 'link', key: `${key}:link:${i.rel}`, item, rel: i.rel, target: v });
   }
   const set = Object.keys(labels).length ? { ...put, labels } : put;

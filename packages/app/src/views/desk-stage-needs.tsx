@@ -2,10 +2,12 @@
  * What a card's acts need before they can land (VANR-392): one input for
  * each need the item does not meet yet, read from the move's `needs` in
  * the kind, shared by every act that needs it; and one line for each act
- * that still waits, so no button is pressed only to be refused.
+ * that still waits, so no button is pressed only to be refused. An act that
+ * waits on its page is a line of what it needs, never a button (VANW-1492).
  */
 import type { Act, NeedValues } from '../../../hub/src/web/desk-stage-model.ts';
-import { missingOf } from '../../../hub/src/web/desk-stage-model.ts';
+import { missingOf, waits } from '../../../hub/src/web/desk-stage-model.ts';
+import { Icon } from '../kit/icon.tsx';
 import type { NeedInput } from '../../../hub/src/desk/needs.ts';
 import { useEffect, useId, useState } from 'react';
 import { get } from '../lib/api.ts';
@@ -61,6 +63,7 @@ function inputsOf(acts: readonly Act[]): NeedInput[] {
 }
 
 function Field({ i, value, set }: { readonly i: NeedInput; readonly value: string; readonly set: (v: string) => void }) {
+  if (i.kind === 'criteria') return <textarea className="field" rows={3} value={value} onChange={(e) => set(e.target.value)} aria-label={i.title} placeholder="One line for each thing that must be true when it is done" />;
   const options = i.kind === 'owner' || i.kind === 'scope' ? i.options : i.kind === 'label' && i.type === 'choice' ? (i.choices ?? []).map((c) => ({ value: c, name: c })) : null;
   if (options)
     return (
@@ -130,10 +133,9 @@ export const ready = (a: Act, vals: NeedValues): boolean => {
  * One line for each act that still waits, saying what it waits on. An act
  * that waits for words says so here unless the note box's own label does.
  */
-export function NeedLines({ acts, vals, open, wordsSaid }: { readonly acts: readonly Act[]; readonly vals: NeedValues; readonly open: string; readonly wordsSaid: boolean }) {
+export function NeedLines({ acts, vals, wordsSaid }: { readonly acts: readonly Act[]; readonly vals: NeedValues; readonly wordsSaid: boolean }) {
   const lines = acts.flatMap((a) => {
     const m = missingOf(a, vals);
-    if (m.elsewhere.length) return [`${a.label} needs ${m.elsewhere.join(', and ')}. ${open} to add it.`];
     if (m.inputs.length) return [`${a.label} needs ${m.inputs.join(', and ')} first.`];
     if (a.needsNote && !wordsSaid) return [`${a.label} needs a note first.`];
     return [];
@@ -143,6 +145,46 @@ export function NeedLines({ acts, vals, open, wordsSaid }: { readonly acts: read
     <ul className="sg-wait">
       {lines.map((l) => (
         <li key={l}>{l}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Each act that waits on its page, as a line: where it leads, what it
+ * still needs, and what the item has already. The act the card leads with
+ * reads as the step after the fix.
+ */
+export function WaitLines({ acts, lead }: { readonly acts: readonly Act[]; readonly lead: Act | undefined }) {
+  const waiting = acts.filter(waits);
+  if (!waiting.length) return null;
+  return (
+    <ul className="sg-then" aria-label="Waits on its page">
+      {waiting.map((a) => (
+        <li key={a.label}>
+          <span className="sg-then-act">
+            {a === lead ? 'Then: ' : ''}
+            <b>{a.label}</b> {a.result ?? ''}
+          </span>
+          {a.needs!.elsewhere.map((e) => (
+            <span key={e.need} className="sg-then-need" title={e.words}>
+              <Icon name="close" size={11} />
+              {e.short}
+            </span>
+          ))}
+          {a.needs!.inputs.map((i) => (
+            <span key={i.need} className="sg-then-need">
+              <Icon name="close" size={11} />
+              {i.title.toLowerCase()}
+            </span>
+          ))}
+          {a.needs!.met.map((m) => (
+            <span key={m} className="sg-then-need met">
+              <Icon name="check" size={11} />
+              {m}
+            </span>
+          ))}
+        </li>
       ))}
     </ul>
   );
