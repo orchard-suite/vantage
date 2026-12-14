@@ -14,6 +14,10 @@ import { link, move, put } from './write.ts';
 import { faultsBySpace, moversOf } from './movers.ts';
 import { mendMovers } from './mover-mend.ts';
 import { orderPass } from './order-check.ts';
+import { hubAsksOf } from './questions.ts';
+import { itemTransaction } from './feed.ts';
+import { stateById } from './store.ts';
+import { seeded as mirrorSeeded, ticket } from '../sources/mirror-kit.ts';
 
 const AGENTIC = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
 
@@ -94,5 +98,24 @@ describe('who moves next', () => {
     // The question makes its person the mover, so the next pass raises nothing more.
     expect((await moversOf(t.ctx, p.orgId, [item.id]))[0]!.mover).toMatchObject({ kind: 'person', who: p.userId });
     expect((await mendMovers(t.ctx, p.orgId, [item.id])).size).toBe(0);
+  });
+
+  test('a ticket a tracker mirrors is never asked who owns it, and an owner question left open on one is withdrawn', async () => {
+    const s = await mirrorSeeded();
+    const p = s.ada.principal;
+    await s.push([ticket('SHOP-1', { fields: { 'Issue Type': { type: 'choice', values: ['Task'] }, Status: { type: 'choice', values: ['To Do'] } } })]);
+    const item = (await findItem(s.t.ctx, p, 'SHOP-1')).item;
+    expect(item.owner).toBeNull();
+    await orderPass(s.t.ctx, p.orgId);
+    expect((await findItem(s.t.ctx, p, 'SHOP-1')).item.questions).toEqual([]);
+
+    // A question raised before the rule: the next pass withdraws it, though nothing touched the item.
+    await itemTransaction(s.t.ctx.db, async (tx) => {
+      const before = (await stateById(tx, item.id, true))!;
+      await hubAsksOf(tx, p.orgId, before, [{ kind: 'user', id: p.userId }], 'Who answers for SHOP-1?', () => [], { header: 'Who owns it?', why: 'Nobody moves it until it has an owner.', words: true });
+    });
+    expect((await findItem(s.t.ctx, p, 'SHOP-1')).item.questions).toHaveLength(1);
+    expect((await mendMovers(s.t.ctx, p.orgId, [])).get('SHOP-1')).toBe('withdrawn');
+    expect((await findItem(s.t.ctx, p, 'SHOP-1')).item.questions).toEqual([]);
   });
 });
