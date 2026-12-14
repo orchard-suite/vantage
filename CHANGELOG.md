@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.51.1](https://github.com/orchard-suite/vantage/compare/v6.51.0...v6.51.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** today leads with every approval ([9f6986a](https://github.com/orchard-suite/vantage/commit/9f6986a0606144ce8a9e6f0059a6493654155299))
+
 ## [6.51.0](https://github.com/orchard-suite/vantage/compare/v6.50.0...v6.51.0) (2026-12-14)
 
 ### Features
