@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.48.1](https://github.com/orchard-suite/vantage/compare/v6.48.0...v6.48.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** showcase only a finished outcome ([f8ffe54](https://github.com/orchard-suite/vantage/commit/f8ffe54a556a761c782f32a56368119c5cb190a2))
+
 ## [6.48.0](https://github.com/orchard-suite/vantage/compare/v6.47.0...v6.48.0) (2026-12-14)
 
 ### Features
