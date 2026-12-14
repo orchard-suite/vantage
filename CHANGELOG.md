@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.40.1](https://github.com/orchard-suite/vantage/compare/v6.40.0...v6.40.1) (2026-12-14)
+
+### Bug Fixes
+
+* **vantage:** tie a session kept after its start ([0394f24](https://github.com/orchard-suite/vantage/commit/0394f24e71061ffbf000bc795c77fa7eb72a992b))
+
 ## [6.40.0](https://github.com/orchard-suite/vantage/compare/v6.39.0...v6.40.0) (2026-12-14)
 
 ### Features
