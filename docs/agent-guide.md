@@ -4950,6 +4950,24 @@ day is `day/<YYYY-MM-DD>`.
   recorded`. Teams posts a transcript a few minutes after the meeting
   ends; read the day again to see it. A transcript reads as one line per
   turn, with who spoke and when.
+- A meeting names the app it is joined on (Teams, Zoom, Google Meet,
+  Webex, or a meeting link) with its `join:` link, and how it shows the
+  person's time when that is not busy (`tentative`). A calendar entry
+  with no one else in it and nothing to join, an entry for the whole
+  day, and time out of office are no meeting: they sit under `On your
+  calendar, not meetings` with how each shows the person's time (`out of
+  office`, `free`, `working elsewhere`).
+- A mail says its marks after its subject: `from your manager`, `from
+  outside` (a domain the organization does not own), `important`,
+  `sorted into Other`, `replied` or `forwarded`, and `deleted since`,
+  `archived since`, or `filed to <folder>` when it left the inbox after
+  it came. A mail the person sent says the mail it answers (`replying to
+  "<subject>"`).
+- Under `Asks you settled`, each ask the person answered, approved, or
+  declined that day: when it came, how it was settled, and how long it
+  sat. Under `Made for you`, what was written for the person that day:
+  their journal, each report a job of theirs published, and each
+  showcase on an item they own, each with its link.
 - A day that cannot see the person's mail says why in a `Note:` line:
   the template is off, they have not signed in for their tools, or the
   tools did not answer.
@@ -4958,11 +4976,17 @@ day is `day/<YYYY-MM-DD>`.
   agents that worked for them, are counted on the day's first line and
   drawn on Today, but sit in no chapter: an ask is read in the Inbox, a
   run on Agents.
-- Today draws the same day as a ribbon across the top of the page, with
-  the asks as they came marked on the Work lane, and a lane for the
-  agents' runs at their length (three rows at most, the live ones first), and a full day view a press away (VAN-5056, VAN-5057). On a
-  phone the day is a small card: its numbers, the working hours as one
-  strip, and the meeting just ended. A person downloads a
+- Today draws the same day as a ribbon across the top of the page
+  (VAN-5056, VAN-5057, amended for the ribbon's marks): a Now and Next
+  line over it with Join while a meeting is on or about to start, and
+  what came since the person last looked; past hours that held nothing
+  fold to a sliver and the hours outside work to a cap a press opens; a
+  calendar lane of each meeting and entry, a mail lane with each mail's
+  marks, a Work lane where each ask spans from when it came to when it
+  was settled, a Made for you lane, and the agents' runs. A mark opens a
+  card over the ribbon where it was pressed, and the full day is a press
+  away. On a phone the day is a small card: its numbers, the working
+  hours as one strip, and the meeting just ended. A person downloads a
   transcript there as a text file; you read it with
   `day#transcript:<ref>`.
 - The day is read only. A phone call outside Teams is not in it.
@@ -7286,6 +7310,13 @@ document.
   it: `set aside`, with a note, moves it to `aside` (class
   `not-started`). A part stands started as long as it began, so its
   parent reads it as under way.
+- When the roadmap's shape is wrong, change the shape: file the new
+  outcomes, move the parts under them (`unlink` then `link part-of`),
+  and discard what was made by mistake. Never file an item about
+  regrouping, sorting, or filing other items; the regroup is the work.
+  Move an outcome's open parts in before its done ones: an outcome whose
+  every part is done the moment it has one ships at once, and proof never
+  takes it back.
 - A stream is a top level outcome and every part under it; work under
   no outcome is one stream of its own, per kind (VAN-3165). A stream
   starts at most its kind's `start_limit` items at a time (1 on the

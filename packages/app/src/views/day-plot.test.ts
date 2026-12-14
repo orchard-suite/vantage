@@ -1,7 +1,7 @@
 /** Where Your day's marks sit (VAN-5056): minutes in the hub's zone, overlapping talk in rows, points in bins and tiers. */
 import { describe, expect, test } from 'bun:test';
 import type { Activity } from '../../../hub/src/day/activity.ts';
-import { DAY_MIN, hourWord, lineOf, minutesIn, overlaps, ribbonOf } from './day-plot.ts';
+import { DAY_MIN, hourWord, lineOf, minutesIn, overlaps } from './day-plot.ts';
 import { spanOf } from './day-bits.tsx';
 
 const ZONE = 'America/Chicago';
@@ -27,14 +27,6 @@ describe('Your day on the ribbon', () => {
     expect(span(at(11, 30), at(12, 10))).toBe('11:30 AM to 12:10 PM');
     expect(span(at(15), at(15))).toBe('3:00 PM');
   });
-
-  test('back to back stays on one row, an overlap takes a second, and points fall in their bins', () => {
-    const r = ribbonOf([talk('a', 10, 0, 30), talk('b', 10, 30, 30), talk('c', 10, 45, 30), point('m1', 'mail-in', 10, 2), point('m2', 'mail-in', 10, 14), point('m3', 'mail-in', 10, 16), point('s1', 'mail-out', 10, 5), point('k1', 'closed', 10, 29), point('k2', 'closed', 10, 1)], min);
-    expect(r.bars.map((b) => [b.a.id, b.row])).toEqual([['a', 0], ['b', 0], ['c', 1]]);
-    expect(r.rows).toBe(2);
-    expect(r.bins.map((b) => [b.id, b.items.length])).toEqual([['mail-in@600', 2], ['mail-out@600', 1], ['closed@600', 2], ['mail-in@615', 1]]);
-    expect(r.busiest).toBe(2);
-  });
 });
 
 describe('Your day on the full line', () => {
@@ -52,7 +44,7 @@ describe('Your day on the full line', () => {
   });
 
   test('a long stretch of the working hours with nothing in it is quiet', () => {
-    expect(lineOf([talk('a', 9, 0, 60), talk('b', 13, 0, 30)], min, 2).quiet).toEqual([{ from: 420, to: 540 }, { from: 600, to: 780 }, { from: 810, to: 1140 }]);
+    expect(lineOf([talk('a', 9, 0, 60), talk('b', 13, 0, 30)], min, 2).quiet).toEqual([{ from: 600, to: 780 }, { from: 810, to: 1080 }]);
     expect(overlaps([talk('a', 9, 0, 60), talk('b', 9, 30, 30)])).toBe(true);
     expect(overlaps([talk('a', 9, 0, 60), talk('b', 10, 0, 30)])).toBe(false);
   });

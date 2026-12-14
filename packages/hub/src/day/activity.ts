@@ -10,11 +10,26 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { GateSaid } from '../live/gate.ts';
 
-/** The kinds a day holds: two of mail, two of talk, the work closed, the asks that came to the person, and their agents' runs (VAN-5057). */
-export type ActivityKind = 'mail-in' | 'mail-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run';
+/**
+ * The kinds a day holds: two of mail, two of talk, the work closed, the asks that came to the person, their agents' runs
+ * (VAN-5057), the calendar entries that are no meeting (time off, a block of focus), and what was made for them: a journal
+ * day, a job's report, a showcase.
+ */
+export type ActivityKind = 'mail-in' | 'mail-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run' | 'entry' | 'made';
 
 /** The kinds the fold tells as chapters; an ask and a run sit beside them, on lanes of their own. */
 export const CHAPTERED: readonly ActivityKind[] = ['mail-in', 'mail-out', 'meeting', 'call', 'closed'];
+
+/** How a calendar entry shows the person's time, as Outlook says it. */
+export type ShowAs = 'free' | 'tentative' | 'busy' | 'oof' | 'elsewhere';
+/** Where a meeting is joined: the app its join link opens, or a link of some other kind. */
+export type JoinsOn = 'teams' | 'zoom' | 'meet' | 'webex' | 'link';
+/** Where a mail went after it came: the bin, the archive, or a folder of the person's own. */
+export type MovedTo = 'deleted' | 'archived' | 'filed';
+/** How an ask came off the person's plate. */
+export type Settled = 'approved' | 'declined' | 'answered';
+/** What was made for the person. */
+export type MadeKind = 'journal' | 'report' | 'showcase';
 
 /** Where a meeting's transcript is: ready to open, not posted yet, or never made. */
 export type TranscriptState = 'ready' | 'waiting' | 'none';
@@ -49,6 +64,31 @@ export interface Activity {
   readonly lane?: 'approve' | 'answer' | 'decide' | 'do';
   /** A run: how it stands, and its row on the agents' lane when two ran at once is the page's to work out. */
   readonly run?: 'working' | 'waiting' | 'stopped' | 'finished';
+  /** A meeting or an entry: how it shows the person's time. */
+  readonly show?: ShowAs;
+  /** An entry that fills the whole day. */
+  readonly allDay?: boolean;
+  /** A meeting: the app it is joined on, and its join link. `href` is the entry in the calendar. */
+  readonly joins?: JoinsOn;
+  readonly join?: string;
+  /** A mail in: sent from outside the person's organization, by their manager, marked important, or sorted out of Focused. */
+  readonly outside?: boolean;
+  readonly manager?: boolean;
+  readonly important?: boolean;
+  readonly other?: boolean;
+  /** A mail in: what the person last did with it, and the id of the sent mail of the day that answers it. */
+  readonly answered?: 'replied' | 'forwarded';
+  readonly answer?: string;
+  /** A mail in: where it went since it came, and the folder's name when it was filed. */
+  readonly moved?: MovedTo;
+  readonly folder?: string;
+  /** A mail out: the id of the mail of the day it answers. */
+  readonly replyTo?: string;
+  /** An ask: how it came off the person's plate; `end` is when. */
+  readonly settled?: Settled;
+  /** What was made for the person, and who made it. */
+  readonly made?: MadeKind;
+  readonly by?: string;
 }
 
 /** The instants a day runs between, in the estate's calendar, and the day it is. */

@@ -1,8 +1,8 @@
 /**
  * The day widget (VAN-5056, VAN-5057 point 2). At its large size, on a wide
- * screen, it is the stage across the top of Today: the ribbon with Talk,
- * Mail, Work, the asks as they came, and the agents' runs, to scale, with
- * the meeting that just ended and its transcript above it. At its small
+ * screen, it is the stage across the top of Today: what is on now and next,
+ * what came since the person last looked, and the ribbon with Calendar,
+ * Mail, Work, Made for you, and Agents on an elastic axis. At its small
  * size, and at its large size on a phone, it is an instrument: how many
  * conversations, a strip of the working hours, and the meeting just
  * ended. The full day is a press away at either size. The hub's own rows
@@ -16,7 +16,7 @@ import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import type { DayGap } from '../../../hub/src/day/read.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
-import { get } from '../lib/api.ts';
+import { get, send } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
 import { WORK_FROM, WORK_TO, activityOf, hourWord, isTalk, minutesIn } from '../views/day-plot.ts';
 import { FullDay } from '../views/day-full.tsx';
@@ -37,7 +37,7 @@ const GAP_SAYS: Readonly<Record<DayGap['gap'], string>> = {
 };
 
 /** The kinds a live source fills: while the tools are read, the page says so only when the day draws one of them. */
-const LIVE: readonly Activity['kind'][] = ['mail-in', 'mail-out', 'meeting', 'call'];
+const LIVE: readonly Activity['kind'][] = ['mail-in', 'mail-out', 'meeting', 'call', 'entry'];
 
 function Gaps({ gaps, own, sees }: { readonly gaps: readonly DayGap[]; readonly own: boolean; readonly sees: DayModel['sees'] }) {
   if (own) return sees.some((k) => LIVE.includes(k)) ? <p className="td-note">Reading your mail, meetings, and calls…</p> : null;
@@ -69,7 +69,7 @@ function JustEnded({ a, m, read }: { readonly a: Activity; readonly m: DayModel;
         <span className="dd-jw">{spanOf(m.zone)(a.at, a.end ?? a.at)}</span>
         <TalkState a={a} just={false} now={undefined} />
       </p>
-      <TalkActs a={a} read={read} small />
+      <TalkActs a={a} read={read} now={undefined} small />
     </div>
   );
 }
@@ -133,6 +133,8 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
   const [full, setFull] = useState(false);
   const own = useQuery({ queryKey: ['day', day ?? 'today', 'own'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, true), signal), staleTime: 30_000, retry: false });
   const all = useQuery({ queryKey: ['day', day ?? 'today', 'all'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, false), signal), staleTime: 30_000, retry: false, refetchInterval: (q) => (q.state.data?.today ? AGAIN_MS : false), refetchOnWindowFocus: true });
+  // Where the person was last away: told once per minute the page is open, so a reload never counts as a look.
+  const look = useQuery({ queryKey: ['day-look'], queryFn: () => send<{ since: string | null }>('POST', '/api/v1/day/look'), staleTime: Infinity, refetchInterval: AGAIN_MS, refetchIntervalInBackground: false, retry: false });
   const m = all.data ?? own.data;
   const now = m?.today ? new Date().toISOString() : undefined;
   const c = m?.fold.counts;
@@ -159,8 +161,7 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
         <>
           {wide ? (
             <div className="dw-wide">
-              {just ? <JustEnded a={just} m={m} read={setReading} /> : null}
-              <Ribbon m={m} now={now} read={setReading} />
+              <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} />
             </div>
           ) : null}
           <div className={wide ? 'dw-narrow' : 'dw-small'}>

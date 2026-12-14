@@ -18,9 +18,11 @@ import { asksSource } from './sources/asks.ts';
 import { itemsSource } from './sources/items.ts';
 import { runsSource } from './sources/runs.ts';
 import { microsoftSource } from './sources/microsoft.ts';
+import { settledSource } from './sources/settled.ts';
+import { madeSource } from './sources/made.ts';
 
 /** Every source of a day, in the order their gaps are told. */
-export const SOURCES: readonly DaySource[] = [itemsSource, asksSource, runsSource, microsoftSource];
+export const SOURCES: readonly DaySource[] = [itemsSource, asksSource, settledSource, runsSource, madeSource, microsoftSource];
 
 /** How long one person's day is held in memory. */
 export const HELD_MS = 30_000;

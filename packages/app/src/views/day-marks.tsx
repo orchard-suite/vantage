@@ -1,0 +1,242 @@
+/**
+ * Your day's lanes, each a track on the elastic axis (`day-axis.ts`).
+ * Calendar: a strip of what the calendar says the person is (out of
+ * office, busy, tentative) for each entry that is no meeting, and under it
+ * each meeting and call, as wide as its title needs. Mail: a dot for each
+ * mail that came, above the line, and each sent, below it, a dashed arc
+ * from a reply to what it answers; a dot's ring, size, halo, and corner say
+ * where it came from and what became of it. Work: each ask a span from when
+ * it came to when it was settled, or to now while it waits, and each close a
+ * pin. Made for you: a pin for each journal stretch, job report, and
+ * showcase. Agents: a bar for each run. Each lane is drawn by a plain
+ * call, not as a component, so the ribbon knows every mark before it
+ * draws the card one of them opens.
+ */
+import type { CSSProperties, ReactNode } from 'react';
+import type { Activity } from '../../../hub/src/day/activity.ts';
+import { Icon } from '../kit/icon.tsx';
+import { columnsOf, dodge, rowsByPixels } from './day-axis.ts';
+import { isTalk } from './day-plot.ts';
+import { APP, JOIN_EARLY_MIN, MADE, SHOW, calWord, minutesWord, talkName } from './day-bits.tsx';
+
+/** What a mark carries: what it opens, and the words its tip and a reader say. */
+export type MarkOf = (id: string, items: readonly Activity[], label: string) => Record<string, unknown>;
+
+export interface LaneIn {
+  readonly x: (m: number) => number;
+  readonly min: (at: string) => number;
+  /** Now, in minutes and as an instant, on today alone. */
+  readonly nowAt: number | undefined;
+  readonly now: string | undefined;
+  readonly width: number;
+  readonly mark: MarkOf;
+  readonly clock: (at: string) => string;
+}
+
+/** The calendar's strip, and each meeting's row, in pixels. */
+const STRIP_H = 24;
+const MEET_ROW = 48;
+const MEET_MIN = 150;
+/** About how wide one letter of a title is, the room a meeting's icon and padding take, and its Join chip's. */
+const LETTER = 6.8;
+const MEET_PAD = 44;
+const JOIN_W = 56;
+/** The mail lane: its height, the line between what came and what was sent, a column's width, and a dot's step up its column. */
+export const MAIL_H = 72;
+const MID = 46;
+const COL = 18;
+const STEP = 13;
+/** The most dots a column of mail draws before the rest are a count. */
+const IN_STACK = 3;
+const OUT_STACK = 2;
+/** The work lane: an ask's row, and the least width an ask is drawn at, waiting or settled. */
+const ASK_ROW = 24;
+const ASK_WAIT_W = 140;
+const ASK_DONE_W = 92;
+/** A pin's room, so pins step aside instead of covering each other. */
+const PIN_ROOM = 26;
+/** The agents' lane: a run's row, and the rows it holds at most. */
+const RUN_ROW = 18;
+export const RUN_ROWS = 3;
+
+const px = (n: number): string => `${Math.round(n)}px`;
+
+export function calendarLane({ cal, l }: { readonly cal: readonly Activity[]; readonly l: LaneIn }): ReactNode {
+  const entries = cal.filter((a) => a.kind === 'entry').sort((p, q) => l.min(q.end ?? q.at) - l.min(q.at) - (l.min(p.end ?? p.at) - l.min(p.at)));
+  const talks = cal
+    .filter(isTalk)
+    .map((a) => {
+      const left = l.x(l.min(a.at));
+      const soon = !!a.join && l.nowAt !== undefined && l.min(a.at) - l.nowAt <= JOIN_EARLY_MIN && l.min(a.end ?? a.at) > l.nowAt;
+      const need = talkName(a).length * LETTER + MEET_PAD + (soon ? JOIN_W : 0);
+      return { a, left, right: left + Math.max(l.x(l.min(a.end ?? a.at)) - left - 3, need, MEET_MIN), soon };
+    })
+    .sort((p, q) => p.left - q.left);
+  const rows = rowsByPixels(talks.map((t) => ({ l: t.left, r: t.right })));
+  const top = entries.length ? STRIP_H + 4 : 6;
+  const height = talks.length ? top + rows.count * MEET_ROW : top + 2;
+  return (
+    <div className="rb-track rb-cal" style={{ width: px(l.width), height }}>
+      {entries.map((a) => {
+        const left = l.x(l.min(a.at));
+        const w = Math.max(6, l.x(l.min(a.end ?? a.at)) - left - 2);
+        const show = SHOW[a.show ?? 'busy'];
+        return (
+          <button key={a.id} type="button" className={`rb-st s-${a.show ?? 'busy'}`} style={{ left: px(left), width: px(w) }} {...l.mark(a.id, [a], `${show}, ${a.title}${a.allDay ? ', all day' : ''}`)}>
+            <span>{w > 70 ? `${show} · ${a.title}` : ''}</span>
+          </button>
+        );
+      })}
+      {talks.map(({ a, left, right, soon }, i) => {
+        const later = l.nowAt !== undefined && l.min(a.at) > l.nowAt;
+        const where = a.kind === 'call' ? minutesWord(l.min(a.end ?? a.at) - l.min(a.at)) : `${a.joins ? APP[a.joins] : 'In person'}${a.show === 'tentative' ? ' · Tentative' : ''}`;
+        return (
+          <button key={a.id} type="button" className={`rb-ev dk-${a.kind}${later ? ' later' : ''}${a.show === 'tentative' ? ' tent' : ''}`} style={{ left: px(left), width: px(right - left), top: top + rows.rows[i]! * MEET_ROW }} {...l.mark(a.id, [a], `${calWord(a)}: ${talkName(a)}, ${l.clock(a.at)} to ${l.clock(a.end ?? a.at)}`)}>
+            <span className="rb-r1">
+              <Icon name={a.kind === 'call' ? 'phone' : 'video'} size={13} />
+              <span className="rb-et">{talkName(a)}</span>
+              {soon ? <span className="rb-join">Join</span> : null}
+              {a.transcript === 'ready' ? (
+                <span className="rb-tx" title="Transcript ready">
+                  <Icon name="quote" size={10} />
+                </span>
+              ) : null}
+            </span>
+            <span className="rb-r2">
+              {l.clock(a.at)} to {l.clock(a.end ?? a.at)} · {where}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function mailLane({ ins, outs, l }: { readonly ins: readonly Activity[]; readonly outs: readonly Activity[]; readonly l: LaneIn }): ReactNode {
+  const came = columnsOf(ins.map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
+  const sent = columnsOf(outs.map((a) => ({ a, x: l.x(l.min(a.at)) })), COL);
+  const at = new Map<string, { x: number; y: number }>();
+  const dots: ReactNode[] = [];
+  const lay = (s: ReturnType<typeof columnsOf>, up: boolean, stack: number) => {
+    for (const m of s.marks) {
+      const col = s.columns.get(m.col)!;
+      const y = up ? MID - 16 - m.n * STEP : MID + 6 + m.n * STEP;
+      at.set(m.a.id, { x: m.x, y: y + 6 });
+      if (m.n >= stack) continue;
+      if (col.length > stack && m.n === stack - 1) {
+        const rest = col.slice(stack - 1);
+        dots.push(
+          <button key={`n:${m.a.id}`} type="button" className={`rb-many dk-${m.a.kind}`} style={{ left: px(m.x), top: y - 2 }} {...l.mark(`col:${m.a.kind}:${m.col}`, col, `${col.length} ${up ? 'came in' : 'sent'} from ${l.clock(col[0]!.at)}`)}>
+            +{rest.length}
+          </button>,
+        );
+        continue;
+      }
+      const a = m.a;
+      const cls = up ? `${a.outside ? ' m-ext' : ''}${a.other ? ' m-small' : ''}${a.manager ? ' m-mgr' : ''}${a.important ? ' m-imp' : ''}${a.moved === 'deleted' || a.moved === 'archived' ? ' m-gone' : ''}` : '';
+      const said = up ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}` : `To ${a.who.join(', ') || 'nobody named'}: ${a.title}`;
+      dots.push(<button key={a.id} type="button" className={`rb-dot dk-${a.kind}${cls}`} style={{ left: px(m.x), top: y }} {...l.mark(a.id, [a], said)} />);
+    }
+  };
+  lay(came, true, IN_STACK);
+  lay(sent, false, OUT_STACK);
+  const arcs = outs.flatMap((o) => {
+    const a = o.replyTo ? at.get(o.replyTo) : undefined;
+    const b = at.get(o.id);
+    return a && b ? [<path key={o.id} d={`M${a.x} ${a.y} C ${a.x} ${b.y}, ${b.x} ${a.y}, ${b.x} ${b.y - 6}`} />] : [];
+  });
+  return (
+    <div className="rb-track rb-mail" style={{ width: px(l.width), height: MAIL_H }}>
+      <i className="rb-mid" style={{ top: MID }} />
+      {arcs.length ? (
+        <svg className="rb-arcs" width={l.width} height={MAIL_H} aria-hidden="true">
+          {arcs}
+        </svg>
+      ) : null}
+      {dots}
+    </div>
+  );
+}
+
+export function workLane({ asks, closes, l }: { readonly asks: readonly Activity[]; readonly closes: readonly Activity[]; readonly l: LaneIn }): ReactNode {
+  const spans = [...asks]
+    .sort((p, q) => l.min(p.at) - l.min(q.at))
+    .map((a) => {
+      const left = l.x(l.min(a.at));
+      const end = a.settled ? l.x(l.min(a.end ?? a.at)) : l.nowAt !== undefined ? l.x(l.nowAt) : l.width;
+      // A span too short to read grows back from its end, so an ask that waits never reaches past now.
+      const w = a.settled ? ASK_DONE_W : ASK_WAIT_W;
+      return end - left >= w ? { a, left, right: end } : a.settled ? { a, left, right: left + w } : { a, left: end - w, right: end };
+    });
+  const rows = rowsByPixels(spans.map((s) => ({ l: s.left, r: s.right })));
+  const pinTop = 8 + rows.count * ASK_ROW;
+  const sorted = [...closes].sort((p, q) => l.min(p.at) - l.min(q.at));
+  const xs = dodge(sorted.map((a) => l.x(l.min(a.at))), PIN_ROOM, l.nowAt !== undefined ? l.x(l.nowAt) - PIN_ROOM / 2 : undefined);
+  const height = pinTop + (closes.length ? 30 : 0) + (rows.count || closes.length ? 0 : 24);
+  return (
+    <div className="rb-track rb-work" style={{ width: px(l.width), height }}>
+      {spans.map(({ a, left, right }, i) => {
+        const sat = (a.settled ? l.min(a.end ?? a.at) : (l.nowAt ?? 1440)) - l.min(a.at);
+        const word = sat < 1 ? (a.settled ? 'settled at once' : 'just came') : a.settled ? `sat ${minutesWord(sat)}` : l.nowAt !== undefined ? `waits ${minutesWord(sat)}` : 'still waits';
+        return (
+          <button key={a.id} type="button" className={`rb-ask ${a.settled ? `done s-${a.settled}` : 'open'}`} style={{ left: px(left), width: px(right - left), top: 8 + rows.rows[i]! * ASK_ROW }} {...l.mark(a.id, [a], `${a.key ? `${a.key} ` : ''}${a.title} · came ${l.clock(a.at)}, ${a.settled ? `${a.settled} ${l.clock(a.end ?? a.at)}` : 'waits on you'}`)}>
+            <span className="rb-aw">{word}</span>
+            <span className="rb-end">
+              <Icon name={a.settled === 'declined' ? 'close' : a.settled ? 'check' : 'inbox'} size={10} />
+            </span>
+          </button>
+        );
+      })}
+      {sorted.map((a, i) => (
+        <button key={a.id} type="button" className="rb-pin dk-closed" style={{ left: px(xs[i]!), top: pinTop }} {...l.mark(a.id, [a], `Closed ${a.key ? `${a.key} ` : ''}${a.title}, ${l.clock(a.at)}`)}>
+          <Icon name="check" size={12} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function madeLane({ made, l }: { readonly made: readonly Activity[]; readonly l: LaneIn }): ReactNode {
+  const sorted = [...made].sort((p, q) => l.min(p.at) - l.min(q.at));
+  const xs = dodge(sorted.map((a) => l.x(l.min(a.at))), PIN_ROOM, l.nowAt !== undefined ? l.x(l.nowAt) - PIN_ROOM / 2 : undefined);
+  return (
+    <div className="rb-track rb-made" style={{ width: px(l.width) }}>
+      {sorted.map((a, i) => {
+        const m = MADE[a.made ?? 'report'];
+        return (
+          <button key={a.id} type="button" className="rb-pin dk-made" style={{ left: px(xs[i]!), top: 7 }} {...l.mark(a.id, [a], `${m.word}: ${a.title}, ${l.clock(a.at)}`)}>
+            <Icon name={m.icon} size={12} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The runs the agents' lane draws, a few rows at most: one that needs the person takes a row before one that finished. */
+export function runsOf(runs: readonly Activity[], l: Pick<LaneIn, 'x' | 'min' | 'nowAt'>): { drawn: { a: Activity; left: number; right: number; row: number }[]; rows: number; more: number } {
+  const done = (a: Activity): number => (a.run === 'finished' ? 1 : 0);
+  const spans = [...runs]
+    .sort((p, q) => done(p) - done(q) || l.min(p.at) - l.min(q.at))
+    .map((a) => {
+      const left = l.x(l.min(a.at));
+      return { a, left, right: Math.max(left + 6, l.x(l.min(a.end ?? a.at))) };
+    });
+  const placed = rowsByPixels(spans.map((s) => ({ l: s.left, r: s.right })), 2);
+  const all = spans.map((s, i) => ({ ...s, row: placed.rows[i]! }));
+  const drawn = all.filter((s) => s.row < RUN_ROWS);
+  return { drawn, rows: Math.min(placed.count, RUN_ROWS), more: all.length - drawn.length };
+}
+
+export function agentsLane({ runs, l }: { readonly runs: ReturnType<typeof runsOf>; readonly l: LaneIn }): ReactNode {
+  return (
+    <div className="rb-track rb-runs" style={{ width: px(l.width), height: Math.max(1, runs.rows) * RUN_ROW + 8 }}>
+      {runs.drawn.map(({ a, left, right, row }) => (
+        <button key={a.id} type="button" className={`rb-run dr-${a.run ?? 'finished'}${a.run === 'waiting' ? ' r-waits' : ''}`} style={{ left: px(left), width: px(right - left), top: 4 + row * RUN_ROW } as CSSProperties} {...l.mark(a.id, [a], `${a.title}${a.key ? ` on ${a.key}` : ''}, ${a.run ?? 'finished'}`)}>
+          <i />
+          <span aria-hidden="true">{right - left > 70 ? a.title : ''}</span>
+        </button>
+      ))}
+    </div>
+  );
+}

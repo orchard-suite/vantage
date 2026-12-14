@@ -33,18 +33,36 @@ const GAP_WORDS: Readonly<Record<SourceGap, string>> = {
   failed: 'mail, meetings, and calls could not be read just now',
 };
 
-function talkLine(a: Activity, ref: string, base: string, justEnded: string | undefined): string {
-  const what = a.kind === 'call' ? `Call ${a.dir === 'out' ? 'to' : 'from'} ${a.title}` : a.title;
-  const people = a.people && a.people > a.who.length ? `${a.who.join(', ')} and ${a.people - a.who.length} more` : a.who.join(', ');
-  const t = a.transcript === 'ready' ? `transcript ready, read it at ${ref}#transcript:${encodeURIComponent(a.transcriptRef ?? '')}` : a.transcript === 'waiting' ? 'transcript not posted yet' : a.transcript === 'none' ? 'not recorded' : '';
-  return `- ${hm(a.at)} to ${hm(a.end ?? a.at)} ${what}${a.id === justEnded ? ' (just ended)' : ''}${people ? `, with ${people}` : ''}${t ? `. ${t}` : ''}${link(a, base)}`;
+const SHOW_WORDS: Readonly<Record<NonNullable<Activity['show']>, string>> = { free: 'free', tentative: 'tentative', busy: 'busy', oof: 'out of office', elsewhere: 'working elsewhere' };
+const APP_WORDS: Readonly<Record<NonNullable<Activity['joins']>, string>> = { teams: 'Teams', zoom: 'Zoom', meet: 'Google Meet', webex: 'Webex', link: 'a meeting link' };
+const MOVED_WORDS: Readonly<Record<NonNullable<Activity['moved']>, string>> = { deleted: 'deleted since', archived: 'archived since', filed: 'filed' };
+
+/** A mail's marks, in the words a person reads: who sent it, how it was marked, and what became of it. */
+export function mailMarks(a: Activity, subjects: ReadonlyMap<string, string>): string {
+  const marks = [
+    a.manager ? 'from your manager' : '',
+    a.outside ? 'from outside' : '',
+    a.important ? 'marked important' : '',
+    a.other ? 'in Other' : '',
+    a.answer ? 'you replied today' : a.answered ? `you ${a.answered} to it` : '',
+    a.moved ? `${MOVED_WORDS[a.moved]}${a.folder ? ` to ${a.folder}` : ''}` : '',
+    a.replyTo && subjects.has(a.replyTo) ? `replying to "${subjects.get(a.replyTo)}"` : '',
+  ].filter(Boolean);
+  return marks.length ? ` (${marks.join(', ')})` : '';
 }
 
-function groupLine(g: Group, ref: string, base: string): string {
+function talkLine(a: Activity, ref: string, base: string, justEnded: string | undefined): string {
+  const what = a.kind === 'call' ? `Call ${a.dir === 'out' ? 'to' : 'from'} ${a.title}` : `${a.title}${a.joins ? ` on ${APP_WORDS[a.joins]}` : ''}${a.show && a.show !== 'busy' ? `, ${SHOW_WORDS[a.show]}` : ''}`;
+  const people = a.people && a.people > a.who.length ? `${a.who.join(', ')} and ${a.people - a.who.length} more` : a.who.join(', ');
+  const t = a.transcript === 'ready' ? `transcript ready, read it at ${ref}#transcript:${encodeURIComponent(a.transcriptRef ?? '')}` : a.transcript === 'waiting' ? 'transcript not posted yet' : a.transcript === 'none' ? 'not recorded' : '';
+  return `- ${hm(a.at)} to ${hm(a.end ?? a.at)} ${what}${a.id === justEnded ? ' (just ended)' : ''}${people ? `, with ${people}` : ''}${t ? `. ${t}` : ''}${a.join ? `  join: ${a.join}` : ''}${link(a, base)}`;
+}
+
+function groupLine(g: Group, ref: string, base: string, subjects: ReadonlyMap<string, string>): string {
   const a = g.items[0]!;
   if (!g.folded) {
-    if (a.kind === 'mail-in') return `- ${hm(a.at)} mail from ${a.who[0] ?? 'someone'}: ${a.title}${link(a, base)}`;
-    if (a.kind === 'mail-out') return `- ${hm(a.at)} sent to ${a.who.join(', ') || 'nobody named'}: ${a.title}${link(a, base)}`;
+    if (a.kind === 'mail-in') return `- ${hm(a.at)} mail from ${a.who[0] ?? 'someone'}: ${a.title}${mailMarks(a, subjects)}${link(a, base)}`;
+    if (a.kind === 'mail-out') return `- ${hm(a.at)} sent to ${a.who.join(', ') || 'nobody named'}: ${a.title}${mailMarks(a, subjects)}${link(a, base)}`;
     return `- ${hm(a.at)} closed ${a.key} ${a.title}${a.byAgent ? ' (by your agent)' : ''}${link(a, base)}`;
   }
   const n = g.items.length;
@@ -54,7 +72,7 @@ function groupLine(g: Group, ref: string, base: string): string {
   return `- ${hm(g.at)} to ${hm(g.end)} closed ${g.items.map((i) => i.key).join(', ')}; ${read}`;
 }
 
-function chapterText(c: Chapter, ref: string, base: string, justEnded: string | undefined): string[] {
+function chapterText(c: Chapter, ref: string, base: string, justEnded: string | undefined, subjects: ReadonlyMap<string, string>): string[] {
   if (c.kind === 'talk') {
     const head = c.talks.length > 1 ? `${c.talks.length} back to back` : c.talks[0]!.kind === 'call' ? 'Call' : 'Meeting';
     const ins = c.during.filter((a) => a.kind === 'mail-in').length;
@@ -62,10 +80,26 @@ function chapterText(c: Chapter, ref: string, base: string, justEnded: string | 
     const during = c.during.length ? [`- While you talked: ${[ins ? plural(ins, 'mail') + ' came in' : '', outs ? `you sent ${outs}` : '', c.during.length - ins - outs ? `you closed ${c.during.length - ins - outs}` : ''].filter(Boolean).join(', ')}; read them at ${ref}#${hm(c.at)}`] : [];
     return [`## ${hm(c.at)} to ${hm(c.end)}, ${head}, ${span(c.at, c.end)}`, '', ...c.talks.map((a) => talkLine(a, ref, base, justEnded)), ...during, ''];
   }
-  return [`## ${hm(c.at)} to ${hm(c.end)}, mail and work`, '', ...[...c.in, ...c.out, ...c.closed].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((g) => groupLine(g, ref, base)), ''];
+  return [`## ${hm(c.at)} to ${hm(c.end)}, mail and work`, '', ...[...c.in, ...c.out, ...c.closed].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((g) => groupLine(g, ref, base, subjects)), ''];
 }
 
-const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed, ${plural(f.counts.asked, 'ask')} came to you and still wait, ${plural(f.counts.runs, 'agent run')}`;
+const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed, ${plural(f.counts.asked, 'ask')} came to you and still wait, ${f.counts.settled} settled, ${plural(f.counts.runs, 'agent run')}, ${f.counts.made} made for you`;
+
+/** The subject of each mail of the day, by id, so a reply names what it answers. */
+const subjectsOf = (activity: readonly Activity[]): Map<string, string> => new Map(activity.filter((a) => a.kind === 'mail-in').map((a) => [a.id, a.title]));
+
+/** The lanes beside the chapters: the calendar's entries, the asks settled, and what was made, each a short list. */
+function besideText(f: DayFold, base: string): string[] {
+  const entries = f.beside.filter((a) => a.kind === 'entry');
+  const settled = f.beside.filter((a) => a.kind === 'asked' && a.settled);
+  const made = f.beside.filter((a) => a.kind === 'made');
+  const when = (a: Activity): string => (a.allDay ? 'all day' : `${hm(a.at)} to ${hm(a.end ?? a.at)}`);
+  return [
+    ...(entries.length ? ['## On your calendar, not meetings', '', ...entries.map((a) => `- ${when(a)} ${a.title}${a.show ? `, ${SHOW_WORDS[a.show]}` : ''}${link(a, base)}`), ''] : []),
+    ...(settled.length ? ['## Asks you settled', '', ...settled.map((a) => `- ${a.key} ${a.title}: came ${hm(a.at)}, ${a.settled} ${hm(a.end ?? a.at)} after ${span(a.at, a.end ?? a.at)}${link(a, base)}`), ''] : []),
+    ...(made.length ? ['## Made for you', '', ...made.map((a) => `- ${hm(a.at)} ${a.made}: ${a.title}${a.by ? `, by ${a.by}` : ''}${link(a, base)}`), ''] : []),
+  ];
+}
 
 async function folded(ctx: AppContext, p: Principal, day: string | undefined) {
   const read = await readDay(ctx, p, day ?? dayOf());
@@ -78,8 +112,9 @@ export async function yourDayThing(ctx: AppContext, p: Principal, day: string | 
   const ref = dayAddress(day);
   const base = ctx.config.PUBLIC_URL;
   const gaps = read.gaps.map((g) => `Note: ${GAP_WORDS[g.gap]}.`);
-  const body = fold.chapters.length ? fold.chapters.flatMap((c) => chapterText(c, ref, base, fold.justEnded)) : ['Nothing yet.'];
-  const text = [`# Your day, ${read.day}`, '', `${countLine(fold)}. Read at ${hm(read.at)}; it reads again each time you ask.`, ...gaps, '', ...body].join('\n');
+  const subjects = subjectsOf(read.activity);
+  const body = fold.chapters.length ? fold.chapters.flatMap((c) => chapterText(c, ref, base, fold.justEnded, subjects)) : ['Nothing yet.'];
+  const text = [`# Your day, ${read.day}`, '', `${countLine(fold)}. Read at ${hm(read.at)}; it reads again each time you ask.`, ...gaps, '', ...body, ...besideText(fold, base)].join('\n');
   return { address: ref, version: read.at, text };
 }
 
@@ -94,13 +129,14 @@ export async function yourDayOutline(ctx: AppContext, p: Principal, day: string 
 export async function yourDayPart(ctx: AppContext, p: Principal, day: string | undefined, part: string): Promise<string> {
   if (part.startsWith('transcript:')) return transcriptText(await readTranscript(ctx, p, decodeURIComponent(part.slice('transcript:'.length))));
   if (!/^\d{2}:\d{2}$/.test(part)) throw badRequest(`${dayAddress(day)}#${part} is no part of a day; a part is a chapter's first time (#08:00) or a transcript (#transcript:<ref>)`);
-  const { fold } = await folded(ctx, p, day);
+  const { read, fold } = await folded(ctx, p, day);
   const base = ctx.config.PUBLIC_URL;
+  const subjects = subjectsOf(read.activity);
   const c = fold.chapters.find((x) => hm(x.at) === part || (x.kind === 'gap' && [...x.in, ...x.out, ...x.closed].some((g) => hm(g.at) === part)));
   if (!c) return `No chapter of ${dayAddress(day)} starts at ${part}; vantage_outline ${dayAddress(day)} lists them.`;
   const all = c.kind === 'talk' ? [...c.talks, ...c.during] : [...c.in, ...c.out, ...c.closed].flatMap((g) => g.items);
   return all
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    .map((a) => (a.kind === 'meeting' || a.kind === 'call' ? talkLine(a, dayAddress(day), base, fold.justEnded) : groupLine({ at: a.at, end: a.at, items: [a], folded: false }, dayAddress(day), base)))
+    .map((a) => (a.kind === 'meeting' || a.kind === 'call' ? talkLine(a, dayAddress(day), base, fold.justEnded) : groupLine({ at: a.at, end: a.at, items: [a], folded: false }, dayAddress(day), base, subjects)))
     .join('\n');
 }
