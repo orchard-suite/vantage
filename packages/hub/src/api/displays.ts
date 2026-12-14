@@ -4,8 +4,8 @@
  * density, set by a person who may author the space. A reader's own
  * display (their preferences, prefs/display.ts) still wins over it. And a
  * board's shared named views (VAN-3101), which belong to the space: how a
- * space is set up, so its authors keep them while a mirror locks its
- * content (VAN-3076).
+ * space is set up, so its leads keep them while a mirror locks its content
+ * (VAN-3076), and another author proposes a change to them (VAN-3179).
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -15,12 +15,10 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
-import { badRequest } from '../http.ts';
-import { kindAmong, kindSlug, kindsIn } from '../tracking/kinds.ts';
-import { placeOf, PlaceDisplaySchema, SpaceDisplaysSchema, ViewDisplaySchema, VIEWS } from '../prefs/display.ts';
-import { BOARD_VIEWS_MAX, BoardViewInputSchema, boardViewsAt, columnsProblem, keepBoardViews, ViewIdSchema, type BoardView } from '../prefs/board-views.ts';
-import { parseQuery } from '../tracking/query.ts';
-import type { AccessibleWorkspace } from '../authz.ts';
+import { PlaceDisplaySchema, SpaceDisplaysSchema, ViewDisplaySchema, VIEWS } from '../prefs/display.ts';
+import { BoardViewInputSchema, boardViewsAt, ViewIdSchema } from '../prefs/board-views.ts';
+import { boardAt, checkBoardView, writeBoardView } from '../prefs/board-view-write.ts';
+import { leadOrPropose } from '../tracking/setup-propose.ts';
 
 const SharedBody = z.object({ view: z.enum(VIEWS), display: ViewDisplaySchema }).strict();
 
@@ -39,7 +37,7 @@ export function displayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const list = c.req.param('list');
-    const { place } = await boardOf(ws, p.orgId, list);
+    const { place } = await boardAt(ctx, p.orgId, ws, list);
     const input = await body(c, SharedBody);
     // One place changes in one statement, so two authors setting two lists never undo each other.
     const current = PlaceDisplaySchema.parse((SpaceDisplaysSchema.safeParse(ws.settings['displays'] ?? {}).data ?? {})[place] ?? {});
@@ -49,53 +47,39 @@ export function displayRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ place, display: next });
   });
 
-  /** The place of one of the space's boards, a kind's slug or all, and that kind. */
-  const boardOf = async (ws: AccessibleWorkspace, orgId: string, list: string) => {
-    const kinds = await kindsIn(ctx.db, orgId, [ws.id]);
-    const kind = list === 'all' ? undefined : await kindAmong(ctx.db, orgId, kinds, list, ws.slug);
-    if (list !== 'all' && !kind) throw badRequest(`${ws.slug} holds no kind ${list}; name one of its kinds (${kinds.map((k) => kindSlug(k)).join(', ') || 'none'}) or all`);
-    return { place: placeOf(ws.slug, kind?.address), kind };
-  };
-  const keepViews = (wsId: string, place: string, views: readonly BoardView[]) => keepBoardViews(ctx.db, wsId, place, views);
 
   reg.add({ method: 'get', path: '/workspaces/:workspace/boards/:list', summary: "A board's shared named views (VAN-3101), a kind's slug or all: each with its query, swimlanes, card fields, order, density, the states it folds into named columns, who made it, and the day it was last opened. The board's columns are always the lifecycle", tag: 'workspaces', params: ['workspace', 'list'], auth: 'viewer', responses: { '200': '{ views: [...] }' } });
   app.get('/workspaces/:workspace/boards/:list', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
-    const { place } = await boardOf(ws, p.orgId, c.req.param('list'));
+    const { place } = await boardAt(ctx, p.orgId, ws, c.req.param('list'));
     return c.json({ place, views: boardViewsAt(ws.settings, place) });
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/boards/:list/views/:view', summary: "Make or change one of a board's shared views (VAN-3101): everyone who opens the board picks from the same views. It sets the slice and the look, never the columns, though it may fold states into named columns that hold every state once. Anyone who may author the space, also while a mirror locks its content", tag: 'workspaces', params: ['workspace', 'list', 'view'], body: { name: 'its name', query: 'optional: the items it shows', lanes: 'optional: owner, holder, or l-<label>', props: 'optional: the fields cards show', order: 'optional', density: 'optional: comfortable or compact', columns: 'optional: [{ name, states: [...] }]' }, auth: 'author', responses: { '200': 'saved', '400': 'a query or columns that do not stand' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/boards/:list/views/:view', summary: "Make or change one of a board's shared views (VAN-3101): everyone who opens the board picks from the same views. It sets the slice and the look, never the columns, though it may fold states into named columns that hold every state once. Only the space's leads (VAN-3179), also while a mirror locks its content; another author's view is kept as a proposal for them, and the answer is 403 naming the leads and the proposal", tag: 'workspaces', params: ['workspace', 'list', 'view'], body: { name: 'its name', query: 'optional: the items it shows', lanes: 'optional: owner, holder, or l-<label>', props: 'optional: the fields cards show', order: 'optional', density: 'optional: comfortable or compact', columns: 'optional: [{ name, states: [...] }]' }, auth: 'author', responses: { '200': 'saved', '400': 'a query or columns that do not stand', '403': 'not a lead: names the leads and the proposal it was kept as' } });
   app.put('/workspaces/:workspace/boards/:list/views/:view', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     const id = ViewIdSchema.parse(c.req.param('view'));
-    const { place, kind } = await boardOf(ws, p.orgId, c.req.param('list'));
+    const list = c.req.param('list');
     const input = await body(c, BoardViewInputSchema);
-    if (input.query) parseQuery(input.query);
-    const problem = columnsProblem(kind?.definition, input.columns);
-    if (problem) throw badRequest(problem);
-    const views = boardViewsAt(ws.settings, place);
-    const was = views.find((v) => v.id === id);
-    if (!was && views.length >= BOARD_VIEWS_MAX) throw badRequest(`a board keeps at most ${BOARD_VIEWS_MAX} views; remove one first`);
-    const view: BoardView = { ...input, id, by: was?.by ?? p.userId, made: was?.made ?? new Date().toISOString(), ...(was?.opened ? { opened: was.opened } : {}) };
-    await keepViews(ws.id, place, was ? views.map((v) => (v.id === id ? view : v)) : [...views, view]);
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.board-view', surface: p.surface, target: `workspace:${ws.id}`, details: { place, view: id, made: !was } });
-    return c.json({ place, view });
+    checkBoardView((await boardAt(ctx, p.orgId, ws, list)).kind, input);
+    await leadOrPropose(ctx, p, ws, { id: 'c1', do: 'board', space: ws.slug, board: list, view: id, set: input });
+    const r = await writeBoardView(ctx, p, ws, list, id, input);
+    return c.json({ place: r.place, view: r.view });
   });
 
-  reg.add({ method: 'delete', path: '/workspaces/:workspace/boards/:list/views/:view', summary: "Remove one of a board's shared views (VAN-3101); a person who had it open sees the whole board", tag: 'workspaces', params: ['workspace', 'list', 'view'], auth: 'author', responses: { '200': 'removed', '404': 'no such view' } });
+  reg.add({ method: 'delete', path: '/workspaces/:workspace/boards/:list/views/:view', summary: "Remove one of a board's shared views (VAN-3101); a person who had it open sees the whole board. Only the space's leads; another author's removal is kept as a proposal for them (VAN-3179)", tag: 'workspaces', params: ['workspace', 'list', 'view'], auth: 'author', responses: { '200': 'removed', '404': 'no such view' } });
   app.delete('/workspaces/:workspace/boards/:list/views/:view', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     const id = c.req.param('view');
-    const { place } = await boardOf(ws, p.orgId, c.req.param('list'));
-    const views = boardViewsAt(ws.settings, place);
-    if (!views.some((v) => v.id === id)) return c.json({ error: `${place} has no view ${id}` }, 404);
-    await keepViews(ws.id, place, views.filter((v) => v.id !== id));
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.board-view.remove', surface: p.surface, target: `workspace:${ws.id}`, details: { place, view: id } });
-    return c.json({ place, removed: id });
+    const list = c.req.param('list');
+    const { place } = await boardAt(ctx, p.orgId, ws, list);
+    if (!boardViewsAt(ws.settings, place).some((v) => v.id === id)) return c.json({ error: `${place} has no view ${id}` }, 404);
+    await leadOrPropose(ctx, p, ws, { id: 'c1', do: 'board', space: ws.slug, board: list, view: id, remove: true });
+    const r = await writeBoardView(ctx, p, ws, list, id, null);
+    return c.json({ place: r.place, removed: r.removed });
   });
 
   return app;

@@ -25,6 +25,7 @@ import { connectorChanged, connectorIn, type SourceRow } from './sources/repo.ts
 import type { ConnectorInput } from './sources/save.ts';
 import { setMembers, type Member } from './workspace-members.ts';
 import { archiveWorkspace } from './workspace-lifecycle.ts';
+import { leadsText, setLeads } from './leads.ts';
 import { ownerText, transferOwner } from './workspace-owner.ts';
 import { whoOf } from './decisions/write.ts';
 import { once } from './load/loader.ts';
@@ -180,7 +181,7 @@ export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<{
 }
 
 /** One act on a workspace's setup, as an agent asks for it through MCP, answered in a line or two. */
-export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'owner' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly owner?: string | undefined; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined }): Promise<string> {
+export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'owner' | 'leads' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly owner?: string | undefined; readonly leads?: readonly string[] | undefined; readonly remove?: boolean | undefined; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined }): Promise<string> {
   switch (a.action) {
     case 'members': {
       if (!a.members?.length) throw badRequest('members lists who, each { who: email, team:<slug>, or group:<name>, role: viewer|author }');
@@ -190,6 +191,9 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
     case 'owner':
       if (!a.owner) throw badRequest('owner names the new owner by email');
       return ownerText(await transferOwner(ctx, p, whoOf(p), slug, a.owner));
+    case 'leads':
+      if (!a.leads?.length) throw badRequest('leads names the people, by email');
+      return leadsText(await setLeads(ctx, p, whoOf(p), slug, a.remove ? { remove: a.leads } : { add: a.leads }));
     case 'mirror': {
       if (!a.connector || !a.kind || !a.mapping) throw badRequest('mirror needs connector, kind, and mapping');
       const { mirror: m, declared } = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}), ...(a.once ? { once: a.once } : {}) });
