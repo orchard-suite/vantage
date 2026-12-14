@@ -105,6 +105,10 @@ function programHead(p: ScheduleProgram): HTMLElement {
     if (p.until) limit.append(document.createTextNode(/[.!?]$/.test(limit.textContent ?? '') ? ' ' : '. '), untilWords(p.until));
     el.appendChild(limit);
   }
+  if (p.walkins !== undefined) {
+    const walking = p.lanes.filter((l) => l.walkIn && l.builder?.live).length;
+    el.appendChild(h('span', 'sc-limit', `Walk-ins: ${walking} of ${p.walkins}, outside the limit`));
+  }
   return el;
 }
 

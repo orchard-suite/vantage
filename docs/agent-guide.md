@@ -8198,6 +8198,7 @@ scopes:
     cap: 2             # every program under it: at most 2 items in progress at once
     why: one chain until the audit lifts   # optional: why the cap holds, which the Schedule says on a slot it holds
     until: PLAN-9      # optional: what ends the cap, an item or a decision record; the hub lifts the cap when it ends
+    walkins: 1         # optional: at most 1 walk-in order running at once, counted apart from the cap
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
     programs:          # a program under it, at any depth, by its scope id, over the defaults
@@ -8225,6 +8226,21 @@ scopes:
   person who last set the steering. The Schedule names what ends a held
   limit, with its title and link. A cap with no `until` stays until a
   person lifts it.
+- A walk-in is an order of its own (VAN-3172). A session that claims an
+  item outside any order, with no hand-out that names items, opens a
+  walk-in order: one goal, the item it claimed, owned by the person the
+  session acts for, labelled `walk_in: yes`, and the claim's answer names
+  it. A claim on an item an open order holds, itself or an item above it,
+  opens none. A session walks in once: its next item outside any order
+  joins its walk-in order as another goal. The hub files the order for
+  the person, so it is never the run's own work, spend, or filing; agents
+  are offered its goals, never the order. `walkins` counts a program's running walk-in orders, each
+  once; its goals never count toward `cap`. A program with no `walkins`
+  has no walk-in limit. A walk-in past it waits: its order is filed in
+  the state Held, with why, and the claim is refused with the reason and
+  the order's key. Its owner lets it through by moving it to Working (`let
+  through`); its history keeps who did, and the session's next claim
+  holds, inside that order.
 - An item under a lined-up item takes its place, so lining up a feature
   lines up its parts. Each reader sees only the open items they may see
   in a lineup; a write keeps the ones it could not see where they stood,

@@ -105,6 +105,15 @@ describe('the schedule drawn', () => {
     expect(el.querySelector('.sc-limit')!.textContent).toContain('It lifts when SW-70 (The audit closes) ends.');
   });
 
+  test('a walk-in limit shows beside the limit, counting the walk-ins at work', async () => {
+    const { renderSchedule } = await import('./schedule.ts');
+    const lanes = shop.lanes.map((l, n) => (n === 0 && l.builder ? { ...l, walkIn: true as const } : l));
+    const data: ScheduleData = { ...SCHEDULE_FIXTURE, programs: [{ ...shop, lanes, walkins: 2 }, ...SCHEDULE_FIXTURE.programs.slice(1)] };
+    const el = renderSchedule({ data, phone: false, now: Date.parse(SCHEDULE_FIXTURE.now), open: () => undefined });
+    const said = [...el.querySelectorAll('.sc-limit')].map((x) => x.textContent);
+    expect(said).toContain(`Walk-ins: ${lanes[0]!.builder?.live ? 1 : 0} of 2, outside the limit`);
+  });
+
   test('a click hands a line out: from the free slot it picks a line, and from the dock it goes to the next free slot', async () => {
     const { renderDock, renderSchedule } = await import('./schedule.ts');
     const handed: string[] = [];

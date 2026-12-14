@@ -82,6 +82,14 @@ describe('the plan of one program', () => {
     expect(p.shipped).toEqual([{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0' }, { key: 'SW-8', title: 'Other', release: 'v1.1.0' }]);
   });
 
+  test('a walk-in lane counts against the walk-in limit, never the cap', () => {
+    const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1)];
+    const orders = [{ id: 'o1', key: 'SO-1', title: 'Walk-in: Item SW-1', url: '/w/shop/work/SO-1', goals: ['SW-1'], walkIn: true as const }];
+    const p = planProgram({ program: { ...program, cap: 1, walkins: 1 }, items, runs: [run('r1', { claimed: 'SW-1' })], orders, done: [], now: NOW });
+    expect(p.lanes.map((l) => [l.kind, l.walkIn, l.held])).toEqual([['order', true, undefined], ['free', undefined, undefined]]);
+    expect(p.walkins).toBe(1);
+  });
+
   test('free slots count room to start work, never the builders that finished', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1)];
     const done = ['a', 'b', 'c', 'd', 'e'].map((r, n) => ({ key: `SW-${10 + n}`, title: `Shipped ${n}`, run: r }));

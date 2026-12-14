@@ -3769,7 +3769,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   opens on the Schedule (VAN-3166): each program's builder slots as
   lanes, from its stream limit and the freeze (steering's `cap`, its
   `why`, and its `until`, the item or record whose end lifts the cap by
-  itself, VAN-3173, named with its title and link on a held slot), each card in the program's one order from now as wide as its
+  itself, VAN-3173, named with its title and link on a held slot; a walk-in
+  lane counts against `walkins`, never the cap, VAN-3172, and the header
+  says how many walk-ins run of how many), each card in the program's one order from now as wide as its
   likely agent time, each lane's likely and late end, a strip of what it
   shipped today with its release (what finished builders shipped on its
   program's row, in a column of counts that opens to chips), free slots for the room the limit leaves, a

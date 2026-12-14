@@ -24,8 +24,7 @@ async function seeded() {
     return { ...who.principal, agent: { id: a.id, label: `${who.principal.subject}-agent on laptop-1` }, surface: 'mcp', run };
   };
   const ship = async (p: Principal, owner: Principal, prefix: string, n: number): Promise<void> => {
-    await put(t.ctx, owner, { kind: prefix, title: `Item ${n}` }, `p-${prefix}${n}`);
-    const key = `${owner.subject.toUpperCase()}-${n}`;
+    const key = (await put(t.ctx, owner, { kind: prefix, title: `Item ${n}` }, `p-${prefix}${n}`)).key;
     await claim(t.ctx, p, key, undefined, `c-${key}`);
     await move(t.ctx, p, key, { to: 'doing' }, `d-${key}`);
     await finish(t.ctx, p, key, { move: 'done', run: { summary: 'Done.', proof: ['commit abc1234'] } }, `f-${key}`);

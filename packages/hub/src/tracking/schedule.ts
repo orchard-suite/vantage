@@ -78,16 +78,19 @@ function timesLine(kinds: ReadonlyMap<string, readonly SizeRow[]>): string {
 }
 
 /** A program's limit and why, from the steering above it (VAN-3086): the lowest cap any scope sets. */
-async function limitOf(ctx: AppContext, orgId: string): Promise<(program: string) => { cap?: number; why?: string; until?: string }> {
+async function limitOf(ctx: AppContext, orgId: string): Promise<(program: string) => { cap?: number; why?: string; until?: string; walkins?: number }> {
   const [steering, tree] = await Promise.all([steeringOf(ctx.dbRead, orgId), treeOf(ctx.dbRead, orgId)]);
   return (program) => {
     let out: { cap?: number; why?: string; until?: string } = {};
+    let walkins: number | undefined;
     for (const seat of seatsOf(program, tree, steering)) {
       const rules = steering.get(seat.dept)!.rules;
-      const l = seat.dept === program ? { cap: rules.cap, why: rules.why, until: rules.until } : seat.program === program ? limitsOf(rules, program) : undefined;
+      const l = seat.dept === program ? { cap: rules.cap, why: rules.why, until: rules.until, walkins: rules.walkins } : seat.program === program ? limitsOf(rules, program) : undefined;
       if (l?.cap !== undefined && (out.cap === undefined || l.cap < out.cap)) out = { cap: l.cap, ...(l.why ? { why: l.why } : {}), ...(l.until ? { until: l.until } : {}) };
+      // The walk-in limit is the nearest steering's that sets one, as the claim reads it (walk-in.ts).
+      if (walkins === undefined && l?.walkins !== undefined) walkins = l.walkins;
     }
-    return out;
+    return { ...out, ...(walkins !== undefined ? { walkins } : {}) };
   };
 }
 
@@ -141,8 +144,8 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         order by i.state_since desc limit 100`,
       [p.orgId, spaces, ...vis.params, today],
     ),
-    ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; goals: string[] }>(
-      `select i.id, i.key, i.title, w.slug as workspace, array(select t.key from item_links l join items t on t.id = l.target where l.item_id = i.id and l.rel = 'waits-on' order by l.ord) as goals
+    ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; walk_in: boolean; goals: string[] }>(
+      `select i.id, i.key, i.title, w.slug as workspace, coalesce(i.labels ->> 'walk_in' = 'yes', false) as walk_in, array(select t.key from item_links l join items t on t.id = l.target where l.item_id = i.id and l.rel = 'waits-on' order by l.ord) as goals
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
         where i.org_id = $1 and i.class = 'in-progress' and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order' and ${visOrders.sql}`,
       [p.orgId, ...visOrders.params],
@@ -221,7 +224,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         time: timeOf(sized.get(i.kind_id) ?? [], i.size ?? undefined),
       };
     });
-    const planOrders: PlanOrder[] = orders.filter((o) => o.goals.some((g) => keys.has(g))).map((o) => ({ id: o.id, key: o.key, title: o.title, url: itemUrl(o.workspace, o.key), goals: o.goals }));
+    const planOrders: PlanOrder[] = orders.filter((o) => o.goals.some((g) => keys.has(g))).map((o) => ({ id: o.id, key: o.key, title: o.title, url: itemUrl(o.workspace, o.key), goals: o.goals, ...(o.walk_in ? { walkIn: true as const } : {}) }));
     const planDone: PlanDone[] = done.filter(owns).map((d) => {
       const rel = releaseUnder(d.release);
       return { key: d.key, title: d.title, url: itemUrl(d.workspace, d.key), ...(rel ? { release: rel.tag } : {}), ...(d.run ? { run: d.run } : {}) };
@@ -230,7 +233,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     const l = limit(place.id);
     const ends = l.until ? untils.get(l.until) : undefined;
     return planProgram({
-      program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
+      program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
       items: planItems,
       runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || (r.order !== undefined && planOrders.some((o) => o.key === r.order)) || planDone.some((d) => d.run === r.id)),
       orders: planOrders,

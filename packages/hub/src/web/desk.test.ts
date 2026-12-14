@@ -115,12 +115,12 @@ describe('the Desk', () => {
 
   test('names the agent that asked and let go as stopped, and says what answering frees', async () => {
     const s = await seeded();
-    // The agent asks on ADA-3, then lets go; ADA-4 waits on ADA-3.
+    // The agent asks on ADA-3, then lets go (its claim opened the walk-in order ADA-4); ADA-5 waits on ADA-3.
     await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?', header: 'A question', why: 'The work waits on it.', words: true });
     await s.call(s.run, 'POST', '/items/ADA-3/notes', { text: 'What is left: save the draft.' });
     await s.call(s.run, 'POST', '/items/ADA-3/release', {});
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
-    await s.call(s.ada.headers, 'POST', '/items/ADA-4/links', { rel: 'waits-on', target: 'ADA-3' });
+    await s.call(s.ada.headers, 'POST', '/items/ADA-5/links', { rel: 'waits-on', target: 'ADA-3' });
     const home = await s.desk('/inbox?tab=answer');
     const answers = home.desk.rows.filter((r) => r.lane === 'answer');
     // The heavier question comes first in its lane.
@@ -210,15 +210,15 @@ describe('the Desk', () => {
     const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'The cache misses half its reads', owner: 'ada@example.com' });
-    expect(ids(await s.desk('/inbox'))).toContain('check:ADA-4');
-    const st = (await s.stage('check:ADA-4'))!;
+    expect(ids(await s.desk('/inbox'))).toContain('check:ADA-5');
+    const st = (await s.stage('check:ADA-5'))!;
     expect(st.form).toBe('insight');
     const [dismiss] = st.acts;
-    expect(dismiss).toMatchObject({ api: '/api/v1/items/ADA-4/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
+    expect(dismiss).toMatchObject({ api: '/api/v1/items/ADA-5/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
     expect(noteLabel(st)?.label).toBe('Why it is fine');
     expect((await s.send(dismiss!)).status).toBe(409);
     expect((await s.send(dismiss!, 'The misses are the warm-up after a deploy.')).status).toBe(200);
-    expect(((await s.t.json('/api/v1/items/ADA-4', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('dismissed');
+    expect(((await s.t.json('/api/v1/items/ADA-5', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('dismissed');
   });
 
   test('an insight about an item shows that item, in plain words, and following up in it ends the insight as acted on', async () => {
@@ -227,17 +227,17 @@ describe('the Desk', () => {
     await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
     const body = 'It was marked done, then opened again.\n\n## Evidence\n\n- reopened on 2026-12-01 (`ADA-3#history`)\n\n## Facts\n\n- item: ADA-3\n';
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'ADA-3 was reopened after it was done', owner: 'ada@example.com', labels: { subject: 'ADA-3' }, body });
-    const st = (await s.stage('check:ADA-4'))!;
+    const st = (await s.stage('check:ADA-5'))!;
     if (st.form !== 'insight') throw new Error('not an insight');
     expect(st.lead).toBe('It was marked done, then opened again.');
     expect(st.about?.title).toBe('Read through the cache');
     expect(st.seen).toEqual(['reopened on 2026-12-01']);
     expect(JSON.stringify(st)).not.toContain('item: ADA-3');
     const [follow, dismiss] = st.acts;
-    expect(follow).toMatchObject({ api: '/api/v1/items/ADA-3/links', body: { rel: 'came-from', target: 'ADA-4' } });
+    expect(follow).toMatchObject({ api: '/api/v1/items/ADA-3/links', body: { rel: 'came-from', target: 'ADA-5' } });
     expect(dismiss).toMatchObject({ body: { to: 'dismissed' }, needsNote: true });
     expect((await s.send(follow!)).status).toBe(200);
-    expect(((await s.t.json('/api/v1/items/ADA-4', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('acted');
+    expect(((await s.t.json('/api/v1/items/ADA-5', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('acted');
   });
 
   test('says a row that stopped waiting no longer waits', async () => {

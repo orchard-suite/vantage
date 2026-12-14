@@ -55,8 +55,9 @@ describe('a step a person must do', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
     const filed = await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host' }, 's1');
-    expect(filed.line).toBe('ADA-1 waits on ADA-2: Run the setup script elevated on the build host, a step for its person to do and mark done; it stays in open');
-    const step = await item('ADA-2');
+    // The claim opened a walk-in order, so the step is the next key after it.
+    expect(filed.line).toBe('ADA-1 waits on ADA-3: Run the setup script elevated on the build host, a step for its person to do and mark done; it stays in open');
+    const step = await item('ADA-3');
     expect([step.state, step.owner, step.links.find((l) => l.rel === 'part-of')?.target]).toEqual(['todo', { kind: 'user', id: ada.principal.userId }, (await item('ADA-1')).id]);
     const work = await item('ADA-1');
     expect(work.links.some((l) => l.rel === 'waits-on' && l.target === step.id)).toBe(true);
@@ -64,7 +65,7 @@ describe('a step a person must do', () => {
     expect(await hasFact(t.ctx.db, work.id, 'blocked')).toBe(true);
     // The same step again changes nothing; the step's turn is its person's, never an agent's.
     expect((await fileStep(t.ctx, session, 'ADA-1', { title: 'Run the setup script elevated on the build host' }, 's2')).status).toBe('unchanged');
-    expect((await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-2'))).turn).toContain('to do it and mark it done');
+    expect((await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-3'))).turn).toContain('to do it and mark it done');
     // Words are a question's; a step needs words too, and done work takes no step.
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: '  ' }, 's3'))).status).toBe(400);
   });

@@ -59,6 +59,9 @@ describe("the Desk's side panel", () => {
     expect(list.map((e) => [e.kind, e.who.kind])).toEqual([
       ['change', 'you'],
       ['move', 'agent'],
+      // The walk-in order the runner's claim opened is the reader's: filed, then given its goal.
+      ['change', 'you'],
+      ['change', 'you'],
       ['run', 'agent'],
       ['change', 'you'],
     ]);
