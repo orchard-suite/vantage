@@ -32,7 +32,7 @@ import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
 import { badRequest } from '../http.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
-import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
+import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, UNUSED_PART, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
@@ -75,6 +75,7 @@ import { countDays, JOURNAL } from '../journal/store.ts';
 import { isGoal } from '../tracking/goal.ts';
 import { showcasesText } from '../tracking/showcases.ts';
 import { workspaceGoalsText } from './goal-text.ts';
+import { UNUSED_DAYS, workspaceUnused } from '../setup/unused.ts';
 import { dayAddress, yourDayOutline } from '../day/text.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
@@ -161,6 +162,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
   for (const k of kinds) tail.push(`  kind ${k.name}  (outline ${listAddress(k.address)} for its items)${gatesLine(k.definition) ? `; ${gatesLine(k.definition)}` : ''}`);
   if (kinds.some((k) => isGoal(k.definition))) tail.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
+  if (kinds.length) tail.push(`  ${ws.slug}#unused  its stages, board views, and shared saved queries nobody used in ${UNUSED_DAYS} days`);
   // Its documents fill the room the rest leaves, and a page that stops names the call for the next.
   const room = BUDGET.outlineChars - [...lines, ...tail].join('\n').length - 200;
   return fit([...lines, ...pageOf(docs.map(docLine), 1, Math.max(1000, room), ws.slug), ...tail], `vantage_find with in: ${ws.slug}`);
@@ -396,6 +398,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
       if (a.part && DOCUMENTS_PART.test(a.part)) return workspace(ctx, p, a.workspace, Number(DOCUMENTS_PART.exec(a.part)![1] ?? 1));
+      if (a.part && UNUSED_PART.test(a.part)) return fit((await workspaceUnused(ctx, p, a.workspace, a.part)).split('\n'), `vantage_read ${a.workspace}#unused`);
       return a.part ? fit((await workspaceGoalsText(ctx, p, a.workspace, a.part)).split('\n'), `vantage_outline "?workspace: ${a.workspace} base: goal"`) : workspace(ctx, p, a.workspace);
     case 'document':
       return withLinks(ctx, p, `${thingAddress(a)}${a.part !== undefined ? `#${a.part}` : ''}`, await document(ctx, p, a));

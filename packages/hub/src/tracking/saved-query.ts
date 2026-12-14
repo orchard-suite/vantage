@@ -60,10 +60,11 @@ export async function savedQuery(ctx: AppContext, p: Principal, slug: string): P
   return shaped(p, r);
 }
 
-/** The text a `saved:` clause reads in place. */
+/** The text a `saved:` clause reads in place. Every run of a saved query reads it here, so this keeps the day it was last run, once a day. */
 export async function savedText(ctx: AppContext, p: Principal, slug: string): Promise<string> {
   const q = await savedQuery(ctx, p, slug);
   if (parseQuery(q.text).change.length) throw badRequest(`saved query ${slug} carries a change; a saved query only names items`);
+  await ctx.db.query("update saved_queries set opened_at = now() where org_id = $1 and slug = $2 and (opened_at is null or opened_at < now() - interval '1 day')", [p.orgId, slug]);
   return q.text;
 }
 

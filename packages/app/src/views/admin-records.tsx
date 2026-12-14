@@ -155,13 +155,14 @@ function KindsPart({ m }: { readonly m: NonNullable<RecordsRoomModel['kinds']> }
       {m.groups.map((g) => (
         <AdmSec key={g.base} title={`Built on ${g.base}`} count={g.kinds.length} note={g.line}>
           <GovTable
-            head={['Kind', 'Workspace', 'Stages', 'Against its base']}
+            head={['Kind', 'Workspace', 'Stages', 'Moved', 'Against its base']}
             rows={g.kinds.map((k) => [
               <a key="k" className="link" href={k.href}>
                 <b>{k.name}</b>
               </a>,
               k.space,
               k.stages,
+              k.moved ? `${k.moved} change${k.moved === 1 ? '' : 's'}` : 'None',
               <span key="d" className={k.same ? 'rr-same' : 'rr-differs'}>{k.differs}</span>,
             ])}
             none="No kinds."

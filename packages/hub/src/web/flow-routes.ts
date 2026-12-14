@@ -11,13 +11,15 @@ import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { workCrumbs } from './work-head.ts';
 import { HttpError, unauthorized } from '../http.ts';
-import { spaceName } from './library.ts';
+import { spaceName, when } from './library.ts';
+import { listVersions } from '../documents/repo.ts';
+import { userLabels } from '../mentions.ts';
 import { kindNamed, kindsIn, type KindRow } from '../tracking/kinds.ts';
 import { find } from '../tracking/read.ts';
 import { specOf } from '../flow/shape.ts';
 import { selfOf } from '../api/flow.ts';
 import { levelOf, spaceSteps } from '../tracking/steps.ts';
-import { flowView } from './flow-page.ts';
+import { flowView, type FlowVersions } from './flow-page.ts';
 import { sendPage } from './app-page.ts';
 
 /** Environments a person may pick for a deployment: those the catalog's deployments ran in, and those any kind names. */
@@ -26,6 +28,17 @@ export async function knownEnvironments(ctx: AppContext, orgId: string, kinds: r
   const named = kinds.flatMap((k) => k.definition.states.flatMap((s) => (s.evidence ?? []).flatMap((e) => (evidenceOf(e).kind === 'deployment' ? [evidenceOf(e).value.toLowerCase()] : []))));
   return [...new Set([...seen, ...named])].sort();
 }
+
+/** The newest saved versions of a kind's document, each with who saved it, for an author to put one back. */
+async function versionsOf(ctx: AppContext, documentId: string, head: string): Promise<FlowVersions> {
+  const rows = await listVersions(ctx.dbRead, documentId, VERSIONS_SHOWN);
+  const labels = await userLabels(ctx.dbRead, rows.map((v) => v.author_user_id));
+  const now = Date.now();
+  return { document: documentId, head, list: rows.map((v) => ({ id: v.id, when: when(v.created_at, now), at: v.created_at.toISOString(), by: (v.author_user_id && labels.get(v.author_user_id)) || 'the hub', message: v.message })) };
+}
+
+/** How many saved versions the flow page lists; the document's history holds the rest. */
+const VERSIONS_SHOWN = 20;
 
 export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -47,6 +60,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
     const counts = (await find(ctx, p, { kinds: [kind.address], countBy: 'state' })).counts ?? {};
     const doc = await maybe<{ slug: string; head: string | null }>(ctx.db, 'select slug, head_version_id as head from documents where id = $1', [kind.document_id]);
     const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === ws.id)?.role === 'author';
+    const versions = author && kind.document_id && doc?.head ? await versionsOf(ctx, kind.document_id, doc.head) : undefined;
     const follows = def.drawnIn.shipped?.startsWith('delivery-') ? def.drawnIn.shipped : undefined;
     const view = flowView(ws, spaceName(ws, p.userId), {
       kind,
@@ -59,6 +73,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
       version: doc?.head ?? undefined,
       plan: levelOf('plan', def.steps, spaceSteps(ws.settings)),
       documentUrl: doc ? `/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(doc.slug)}` : undefined,
+      versions,
     });
     return sendPage(ctx, c, { title: `How ${kind.name} flows`, place: { kind: 'workspace', slug: ws.slug }, node: `work:${kind.address}`, crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, ...workCrumbs(ws, { address: kind.address, name: kind.name }, 'Lifecycle')], view: { kind: 'flow', ...view } });
   });

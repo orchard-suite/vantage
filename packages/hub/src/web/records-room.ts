@@ -18,6 +18,7 @@ import { isShipped, rootOf, shippedDef } from '../tracking/kinds.ts';
 import { itemHref } from './item-href.ts';
 import { dayOf } from '../day.ts';
 import { plural } from './library.ts';
+import { diffWords, distance, kindDiff } from '../setup/kind-diff.ts';
 import { RECORDS_TABS, recordsHref, type RecordsTab } from './records-paths.ts';
 
 const TAB_WORDS: Readonly<Record<RecordsTab, string>> = { rulers: 'Rulers and proposals', findings: 'Findings', standards: 'Standards', kinds: 'Kinds of work' };
@@ -63,6 +64,8 @@ export interface KindCopy extends KindLine {
   readonly space: string;
   readonly differs: string;
   readonly same: boolean;
+  /** How far it moved from its base: stages added, renamed, or left out, moves narrowed, and fields added. */
+  readonly moved: number;
 }
 
 /** Kinds that build on one base, side by side. */
@@ -166,19 +169,12 @@ function baseOf(def: KindDef, byId: ReadonlyMap<string, KindRow>): { name: strin
   return undefined;
 }
 
-/** The states a kind adds and drops against its base, in words. */
-function differs(def: KindDef, base: { name: string; def: KindDef } | undefined): { line: string; same: boolean } {
-  if (!base) return { line: 'Builds on nothing; its own flow', same: true };
-  const has = new Set(def.states.map((s) => s.id));
-  const had = new Set(base.def.states.map((s) => s.id));
-  const added = def.states.filter((s) => !had.has(s.id)).map((s) => s.text);
-  const dropped = base.def.states.filter((s) => !has.has(s.id)).map((s) => s.text);
-  const gates = (d: KindDef): number => d.moves.filter((m) => m.approval).length;
-  const gate = gates(def) - gates(base.def);
-  const parts = [added.length ? `adds ${added.join(', ')}` : '', dropped.length ? `drops ${dropped.join(', ')}` : '', gate ? `${gate > 0 ? `${plural(gate, 'more approval step')}` : `${plural(-gate, 'fewer approval step')}`}` : ''].filter(Boolean);
-  if (!parts.length) return { line: `The same stages as ${base.name}`, same: true };
-  const text = parts.join('; ');
-  return { line: `Against ${base.name}: ${text}`, same: false };
+/** How a kind differs from its base (VAN-3179 point 8): each change in words, and how far it moved. */
+function differs(def: KindDef, base: { name: string; def: KindDef } | undefined): { line: string; moved: number } {
+  if (!base) return { line: 'Builds on nothing; its own flow', moved: 0 };
+  const d = kindDiff(base.def, def);
+  const words = diffWords(d);
+  return words ? { line: `Against ${base.name}: ${words}`, moved: distance(d) } : { line: `The same as ${base.name}`, moved: 0 };
 }
 
 function kinds(f: RecordsFacts): NonNullable<RecordsRoomModel['kinds']> {
@@ -191,13 +187,16 @@ function kinds(f: RecordsFacts): NonNullable<RecordsRoomModel['kinds']> {
     const [line] = kindLines(s.slug, [k], s.selfApprove);
     const d = differs(k.definition, baseOf(k.definition, byId));
     const root = rootOf(k.definition) ?? 'its own';
-    groups.set(root, [...(groups.get(root) ?? []), { ...line!, space: s.name, differs: d.line, same: d.same }]);
+    groups.set(root, [...(groups.get(root) ?? []), { ...line!, space: s.name, differs: d.line, same: d.moved === 0, moved: d.moved }]);
   }
   const out = [...groups]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([base, list]) => {
-      const off = list.filter((k) => !k.same).length;
-      return { base, kinds: list, line: `${plural(list.length, 'kind')}${off ? `, ${off} differing from what ${off === 1 ? 'it builds' : 'they build'} on` : ', each as its base'}` };
+      // The kind that moved furthest from its base first: where a fix to the base reaches least.
+      const kinds = [...list].sort((a, b) => b.moved - a.moved || a.address.localeCompare(b.address));
+      const off = kinds.filter((k) => !k.same).length;
+      const far = kinds[0]?.moved ?? 0;
+      return { base, kinds, line: `${plural(list.length, 'kind')}${off ? `, ${off} moved from what ${off === 1 ? 'it builds' : 'they build'} on, the furthest by ${plural(far, 'change')}` : ', each as its base'}` };
     });
   return { sum: `${plural(f.kinds.length, 'kind')} of work across ${plural(f.spaces.length, 'workspace')}.`, groups: out };
 }

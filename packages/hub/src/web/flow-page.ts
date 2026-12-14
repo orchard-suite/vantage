@@ -35,6 +35,26 @@ export interface FlowPageModel {
   readonly plan?: StepLevel<'plan'> | undefined;
   /** The kind's document, to read or edit its YAML. */
   readonly documentUrl?: string | undefined;
+  /** The kind document's saved versions, for an author to put one back. */
+  readonly versions?: FlowVersions | undefined;
+}
+
+/** A kind document's saved versions, newest first, each one a person may put back (VAN-3179 point 6). */
+export interface FlowVersions {
+  /** The document's id, which the restore call names. */
+  readonly document: string;
+  /** The version it holds now, which a put back starts from. */
+  readonly head: string;
+  readonly list: readonly FlowVersion[];
+}
+
+export interface FlowVersion {
+  readonly id: string;
+  /** When it was saved, as a card says it; `at` is the exact time. */
+  readonly when: string;
+  readonly at: string;
+  readonly by: string;
+  readonly message: string;
 }
 
 /** A kind's flow page: its space and its slug there. */
@@ -87,6 +107,8 @@ export interface FlowView {
   readonly editor?: FlowEditorModel;
   /** Sprout's work at each step a person does with it (VAN-5043 point 7). */
   readonly sprout?: SproutStepsModel;
+  /** The saved versions an author may put back. */
+  readonly versions?: FlowVersions;
 }
 
 /** Sprout's work at the steps of a kind, as its flow page shows and edits it. */
@@ -158,6 +180,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
           },
         }
       : {}),
+    ...(m.author && m.versions && m.versions.list.length > 1 ? { versions: m.versions } : {}),
     ...(steps.length ? { sprout: { address: k.address, version: k.document_id ? (m.version ?? null) : null, author: m.author, steps } } : {}),
   };
 }
@@ -183,7 +206,14 @@ export const FLOW_CSS = `
 .fl-row-acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .fl-row-extra:empty{display:none}
 .fl-problems{margin:0;color:var(--warn-ink)}
+.fl-impact{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:var(--r-m);padding:8px 14px}
+.fl-impact h3{margin:0 0 4px;font-size:var(--fs-m)}
+.fl-impact ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.fl-impact li.bad{color:var(--bad-ink)}
 .fl-edit .work-error{color:var(--bad-ink);background:var(--bad-bg);border:1px solid var(--bad-line);border-radius:var(--r-m);padding:8px 12px}
+.fl-versions ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-width:820px}
+.fl-versions li{display:grid;grid-template-columns:minmax(120px,160px) minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.fl-versions li span{color:var(--muted);font-size:var(--fs-s)}
 .fl-new{display:flex;flex-direction:column;gap:12px;max-width:640px}
 .fl-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 .fl-pick{display:flex;gap:10px;border:1px solid var(--line);border-radius:var(--r-m);padding:12px;background:var(--panel);cursor:pointer}

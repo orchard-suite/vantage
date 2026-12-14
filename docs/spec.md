@@ -1639,8 +1639,9 @@ export interface IndexTarget {
     scope's published edition, the next one waiting with its problems,
     and every exception, asked ones first. Kinds of work: every kind,
     grouped by the shipped kind it ends at, with its workspace, its
-    stages, and the stages and gates it adds or drops against what it
-    builds on. Admins and org readers read the whole organization; a
+    stages, and the stages it adds, renames, or leaves out, the moves it
+    narrows, and the fields it adds against what it builds on, with how
+    many changes that is; the kind that moved furthest is listed first. Admins and org readers read the whole organization; a
     steward opens it narrowed to the scopes they lead, with no estate or
     kind layer, policy history, or deputies. `/admin/governance` and
     `/admin/organization?tab=approvals` send here. Access and Rulers
@@ -3378,6 +3379,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   history keeps the rest. A label the kind no longer has moves the same
   way with `kind.relabel`, to another label or `drop`, by a `relabeled`
   event; a save that would leave items holding one is refused. A save
+  that takes a stage or field away is refused while a board view, a
+  list default, or a saved query names it, and the refusal names each
+  (VAN-3179 point 6); each kind of setup is one reader in
+  `packages/hub/src/setup/`, so a new kind of setup adds one file. The
+  flow page previews the items a save moves or strands and the setup it
+  breaks, and lists the kind's saved versions, any of which a person
+  puts back through the same checks. A space's unused setup (stages no
+  item entered, board views nobody opened, shared saved queries nobody
+  ran, over a window of 90 days or one it reads) is read at
+  `<space>#unused` and raises the `unused-setup` insight, whose act is a
+  clean-up proposal to the space's leads (VAN-3179 point 8). When an item
+  last entered each stage is the `stage-entries` read model; a saved
+  query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
 - **Facts the hub works out.** Backlog (a state not started that an
