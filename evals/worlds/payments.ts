@@ -129,6 +129,8 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
   // Six tasks the storefront team finished over the last weeks, one every three days, each four days from its start to done: the pace the forecast reads.
   await lead.call('vantage_workspaces', { action: 'create', name: 'Storefront', slug: 'storefront' });
   await lead.call('vantage_workspaces', { action: 'members', slug: 'storefront', members: [{ who: bob.email, role: 'author' }] });
+  // Bob leads the storefront, and sets up how it tracks its tasks (VAN-3179).
+  await lead.call('vantage_workspaces', { action: 'leads', slug: 'storefront', leads: [bob.email] });
   await bob.call('vantage_write', { writes: [{ address: 'storefront/tasks', text: kind('Storefront tasks', 'work-item') }], message: 'How the storefront tracks its tasks' });
   for (let i = 1; i <= 6; i++) {
     const done = keyOf(await bob.call('vantage_write', { writes: [{ address: 'storefront/work/tasks', text: item(`Tidy the product page, part ${i}`, 'A small fix to the product page.') }] }));

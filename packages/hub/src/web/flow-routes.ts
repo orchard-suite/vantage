@@ -1,7 +1,8 @@
 /**
  * The flow pages (VAN-3062): /w/:workspace/flow/:address draws how a kind's
- * work flows and, for the workspace's authors, edits it; /w/:workspace/flow/new
- * makes a new kind from a template. Both read the kind as the gate does.
+ * work flows and, for the space's leads (VAN-3179), edits it;
+ * /w/:workspace/flow/new makes a new kind from a template, for its leads.
+ * Both read the kind as the gate does.
  */
 import { Hono } from 'hono';
 import { evidenceOf } from '@vantage/model';
@@ -21,6 +22,7 @@ import { selfOf } from '../api/flow.ts';
 import { levelOf, spaceSteps } from '../tracking/steps.ts';
 import { flowView, type FlowVersions } from './flow-page.ts';
 import { sendPage } from './app-page.ts';
+import { leadNames, leads, leadsOf, requireLead } from '../leads.ts';
 
 /** Environments a person may pick for a deployment: those the catalog's deployments ran in, and those any kind names. */
 export async function knownEnvironments(ctx: AppContext, orgId: string, kinds: readonly KindRow[]): Promise<string[]> {
@@ -47,6 +49,7 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    await requireLead(ctx.db, p, ws, 'kinds');
     return sendPage(ctx, c, { title: 'A new kind of work', place: { kind: 'workspace', slug: ws.slug }, node: 'part:settings', crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, { label: 'New kind of work' }], view: { kind: 'new-kind', workspace: ws.slug } });
   });
 
@@ -62,9 +65,12 @@ export function flowRoutes(ctx: AppContext): Hono<HubEnv> {
     const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === ws.id)?.role === 'author';
     const versions = author && kind.document_id && doc?.head ? await versionsOf(ctx, kind.document_id, doc.head) : undefined;
     const follows = def.drawnIn.shipped?.startsWith('delivery-') ? def.drawnIn.shipped : undefined;
+    const lead = author && (await leads(ctx.db, p, ws));
     const view = flowView(ws, spaceName(ws, p.userId), {
       kind,
       author,
+      lead,
+      leads: author && !lead ? leadNames(await leadsOf(ctx.db, ws)) : '',
       spec: specOf(def.states, def.moves, def.roles),
       follows,
       counts,

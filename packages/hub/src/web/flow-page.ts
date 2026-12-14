@@ -1,7 +1,8 @@
 /**
  * How a kind's work flows, on one page (VAN-3062): the path drawn first,
- * then each stage as the sentence the hub enforces, then, for the
- * workspace's authors, the editor that writes the kind's own document. A
+ * then each stage as the sentence the hub enforces, then, for the space's
+ * leads (VAN-3179), the editor that writes the kind's own document; another
+ * author reads who the leads are, and proposes a change to them. A
  * new kind starts from a template on its own page. The picture is drawn on
  * the server from the same states and moves the gate reads; the app draws
  * the page and runs the editor. Last, the steps a person does with
@@ -20,7 +21,12 @@ import type { Prose } from './desk-stage-model.ts';
 
 export interface FlowPageModel {
   readonly kind: KindRow;
+  /** The reader writes the space. */
   readonly author: boolean;
+  /** The reader leads the space, so they change its kinds (VAN-3179). */
+  readonly lead: boolean;
+  /** The space's leads by address, for an author who does not lead it. */
+  readonly leads: string;
   /** The path as the editor holds it, when the lifecycle is one it writes. */
   readonly spec?: FlowSpec | undefined;
   /** The shipped path the kind follows while it names no lifecycle of its own. */
@@ -93,7 +99,7 @@ export function flowSummaryText(states: readonly LifecycleState[], moves: readon
   return { text: `Work is ${done.text.toLowerCase()} when ${join(ships)} carries every commit${who.length ? `, after ${join(who)}` : ''}.`, nobody: Object.entries(roles).some(([, v]) => !v.length) && gates.length > 0 };
 }
 
-/** How a kind's work flows, as the app draws it: its head, the five-second answer, where its steps come from, the picture, each stage in words, and the editor for an author. */
+/** How a kind's work flows, as the app draws it: its head, the five-second answer, where its steps come from, the picture, each stage in words, and the editor for a lead of the space. */
 export interface FlowView {
   readonly head: WorkHeadModel;
   readonly summary: { readonly text: string; readonly nobody: boolean };
@@ -105,6 +111,8 @@ export interface FlowView {
   /** Each stage after the first as the rule the hub keeps; the stage names are bold. */
   readonly rules: readonly Prose[];
   readonly editor?: FlowEditorModel;
+  /** For an author who does not lead the space: who changes these steps, and that a change they save is kept as a proposal (VAN-3179). */
+  readonly leads?: string;
   /** Sprout's work at each step a person does with it (VAN-5043 point 7). */
   readonly sprout?: SproutStepsModel;
   /** The saved versions an author may put back. */
@@ -167,7 +175,8 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
     self: m.workspaceSelf ? 'Here, people can approve their own work unless a check turns it off.' : 'Here, nobody approves their own work at any check.',
     picture: railSvg({ states: def.states, moves: def.moves, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf }),
     rules: stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((html) => ({ html })),
-    ...(m.author
+    ...(m.author && !m.lead ? { leads: `Only the leads of this space change these steps: ${m.leads}. A change you save to its document is kept as a proposal for them.` } : {}),
+    ...(m.lead
       ? {
           editor: {
             address: k.address,
@@ -181,7 +190,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
         }
       : {}),
     ...(m.author && m.versions && m.versions.list.length > 1 ? { versions: m.versions } : {}),
-    ...(steps.length ? { sprout: { address: k.address, version: k.document_id ? (m.version ?? null) : null, author: m.author, steps } } : {}),
+    ...(steps.length ? { sprout: { address: k.address, version: k.document_id ? (m.version ?? null) : null, author: m.lead, steps } } : {}),
   };
 }
 

@@ -3832,8 +3832,8 @@ the item that replaced it.
   carries shared named views that everyone picks from: each sets a query,
   swimlanes, card fields, order, and density, and may fold states into
   named columns that together hold every state once. Read them with
-  `GET /api/v1/workspaces/<ws>/boards/<KIND>`; an author of the space
-  (also of a locked mirror) saves one with `PUT .../boards/<KIND>/views/<id>`
+  `GET /api/v1/workspaces/<ws>/boards/<KIND>`; a lead of the space
+  (guide#a-space-s-leads; also of a locked mirror) saves one with `PUT .../boards/<KIND>/views/<id>`
   and `{"name": "Waiting on people", "query": "is: waiting", "columns":
   [{"name": "Working", "states": ["doing", "review"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
@@ -5434,6 +5434,7 @@ policy.
     - { id: c7, do: report, item: SW-12, note: The cache warms on deploy and its release shipped., proof: [SW-9] }
     - { id: c8, do: split, item: SW-14, into: [{ title: Cache the list prices }, { title: Cache the sale prices }] }
     - { id: c9, do: merge, item: SW-16, into: SW-15 }
+    - { id: c10, do: board, space: shop, board: work, view: blocked, set: { name: Blocked, query: "is: blocked" } }
   ```
   ````
 
@@ -5451,7 +5452,13 @@ policy.
   proof certifies it. `promote` (`criterion`, `kind`), `demote`,
   `split` (`into`, `note`), and `merge` (`into`, `note`) reshape work as
   the `vantage_item` actions of the same names do (guide#working-with-items),
-  each as its events naming the proposal.
+  each as its events naming the proposal. `kind` (`space`, `document`,
+  `base`: the version it was written on or null for a new one, and the
+  whole `yaml`) and `board` (`space`, `board`, `view`, and `set` or
+  `remove: true`) change a space's setup, which only its leads do
+  (guide#a-space-s-leads): the hub writes these when an author who does
+  not lead the space saves one, and accepting one saves it as the lead's
+  own change.
   Each change resolves against the plan when it is written,
   and one that names nothing there, or a value its type refuses, is
   refused with its id.
@@ -7671,7 +7678,8 @@ document.
   with no evidence anywhere ships on a release, as above. Pipelines
   never call the hub. People draw and change a type's path at
   `/w/<workspace>/flow/<space>:<kind>`, which saves the type's own document
-  (VAN-3062); write the same YAML yourself.
+  (VAN-3062); write the same YAML yourself. Only the space's leads change
+  a type (guide#a-space-s-leads).
 - A move the hub makes from proof is placed when the proof landed, never
   when the hub noticed: a release found on a later run still ships the
   item on its release day, and flow measures from it.
@@ -9048,6 +9056,28 @@ nobody holds yet is refused, so invite them as a member first and hand it
 over once they have signed in. The old owner keeps the space as an
 author. A personal space stays with its person and is never handed
 over. The change shows in the space's activity.
+
+### A space's leads
+
+Only a space's leads change its setup (VAN-3179): its kinds, the rules a
+kind holds, and its boards' shared views. Its owner always leads it, and
+names or removes the others:
+`vantage_workspaces {"action": "leads", "slug": "shop", "leads": ["ada@example.com"]}`,
+with `"remove": true` to take them off (`PUT
+/api/v1/workspaces/<ws>/leads` with `add` and `remove`). A lead must have
+signed in here. `GET /api/v1/workspaces/<ws>` answers `leads`, its owner
+first. A person's agent leads where its person does; an app loading its
+own kinds, a connector, and a mirror write setup for the hub.
+
+Any other author works the space's items and proposes a change of setup.
+A save of a kind's document, a new kind, or a board view by an author who
+does not lead the space saves nothing: the answer is 403, naming the
+leads, and the hub keeps the change as a proposal in the space's
+Proposals list, owned by its owner, with its key in `details.proposal`.
+Read it like any proposal; a lead accepts it, and it lands as their own
+save, merged with what changed since, or they decline it with a note.
+The flow page shows its editor to leads only. Starting a project in a
+space adds kinds, so it is for the space's leads too.
 
 ### Archived spaces {#archived-workspaces}
 

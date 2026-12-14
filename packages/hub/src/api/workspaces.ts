@@ -17,6 +17,7 @@ import { audit } from '../audit.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { archiveWorkspace } from '../workspace-lifecycle.ts';
 import { transferOwner } from '../workspace-owner.ts';
+import { leadsOf, LEADS_MAX, setLeads } from '../leads.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
 import { turnsSaved } from '../jobs/fire.ts';
@@ -85,13 +86,13 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json(await startProject(ctx, p, who(p), input), 201);
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One space (`~` is the caller's own personal one), with its owner's email, the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One space (`~` is the caller's own personal one), with its owner's email, its leads (VAN-3179: the people who change its kinds and boards, its owner first), the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await workspaceAt(ctx, principal(c), c.req.param('workspace'), 'viewer');
     const grants = ws.granted === 'author' ? await ctx.db.query("select id, role, subject_kind, subject_id, origin, via, created_at from grants where workspace_id = $1 union all select id, 'filer', subject_kind, subject_id, 'hand', null, created_at from filers where workspace_id = $1 order by created_at", [ws.id]) : undefined;
     const standard = `${STANDARD}/${scopeName(await bindingOf(ctx.db, principal(c).orgId, ws.id))}`;
     const owner = ws.owner_user_id ? await maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [ws.owner_user_id]) : undefined;
-    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
+    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, leads: (await leadsOf(ctx.db, ws)).map((l) => l.email).filter((e): e is string => !!e), settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
   reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a space or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal, the board its Boards line opens, who does each step of its work). Only the space owner and Platform admins change deleteDiagrams, journal, and steps', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'steps: { plan: agent|person, check: proof|agent|person } (who approves the plan and who checks built work, VAN-3135; proof and agent are the defaults, and a kind may turn one up), retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team space), journalMemberWriters and journalTokenWriters: off|on (who writes a team journal, VAN-2030; its owner and Platform admins only), journalBackgroundWriters: off|on (a personal space, its owner only), board: a kind of the space by its slug, or null, snooze: [{label, hours | days | weekday}] the snooze choices its items offer (VAN-3141), or null for the hub defaults, its owner and Platform admins only, status: { word: on track|watch|at risk, story } how it is going, shown atop its Overview (VAN-5044), null on either for the drafted one, its owner and Platform admins only, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or a Platform admin' } });
@@ -145,6 +146,14 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     const p = principal(c);
     const input = await body(c, z.object({ owner: z.string().trim().min(1).max(254) }).strict());
     return c.json(await transferOwner(ctx, p, who(p), c.req.param('workspace'), input.owner));
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/:workspace/leads', summary: "Name or remove a space's leads, by email (VAN-3179): only leads change its kinds, the rules they hold, and its boards' shared views, and every other author proposes a change to them. Its owner leads while they own it. Its owner and Platform admins only; a lead must have signed in and not be disabled", tag: 'workspaces', params: ['workspace'], body: { add: 'emails to name as leads', remove: 'emails to take off' }, auth: 'user', responses: { '200': '{ slug, leads, added, removed }', '400': 'nobody named, a person who has not signed in, or the owner taken off', '403': 'not the owner or a Platform admin' } });
+  app.put('/workspaces/:workspace/leads', async (c) => {
+    const p = principal(c);
+    const Emails = z.array(z.string().trim().min(1).max(254)).max(LEADS_MAX).optional();
+    const input = await body(c, z.object({ add: Emails, remove: Emails }).strict());
+    return c.json(await setLeads(ctx, p, who(p), c.req.param('workspace'), input));
   });
 
   reg.add({ method: 'put', path: '/workspaces/:workspace/code', summary: "Rename a team space's key code (VAN-3144): every key in it follows, and each key an item held still finds it. Its owner and Platform admins only. 409 for a code other work or a registry holds. A retired code that never named an item is free; one that did answers 409 with details.ends, the old keys taking it would end, until release is true. A personal space and a space that mirrors a tracker keep theirs", tag: 'workspaces', params: ['workspace'], body: { code: '2 to 12 letters and digits, starting with a letter', release: 'true to take a retired code that named items, ending its old keys' }, auth: 'author', responses: { '200': 'slug, code, from, changed, and ended when old keys ended' } });

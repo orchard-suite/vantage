@@ -15,6 +15,7 @@ import { movedAct, passageAct } from '../desk/acts.ts';
 import { movePassage } from '../journal/passage.ts';
 import { inSession } from '../areas/area.ts';
 import { workspaceAct } from '../workspace-mirror.ts';
+import { LEADS_MAX } from '../leads.ts';
 import { MEMBERS_MAX, MemberSchema, type Member } from '../workspace-members.ts';
 import { moveDocument } from '../documents/move.ts';
 import { reorganize, reorganizeText, undoReorganization } from '../identity/reorganize.ts';
@@ -180,14 +181,16 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_workspaces',
     {
       description:
-        "The spaces you may open, or make a team space you author. A program gets a space of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a space's members in bulk (each person by email, team:<slug>, or a sign-in group as group:<name>, given exactly that role, up or down; a Platform admin grants a group before anyone in it signs in; replace sets the whole roster). A tracker mirror (VAN-3076) is a space a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the space takes writes, sister names the native space it sits under, readOnly locks any space that is not a live mirror. archive takes a team space out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until a Platform admin restores it; a live mirror is cut over first. owner hands a team space to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. Only the space's owner or a Platform admin sets owner, mirror, cutover, sister, readOnly, and archive. unmark clears the mark a refusal names, in your own session, with why.",
+        "The spaces you may open, or make a team space you author. A program gets a space of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a space's members in bulk (each person by email, team:<slug>, or a sign-in group as group:<name>, given exactly that role, up or down; a Platform admin grants a group before anyone in it signs in; replace sets the whole roster). A tracker mirror (VAN-3076) is a space a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the space takes writes, sister names the native space it sits under, readOnly locks any space that is not a live mirror. archive takes a team space out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until a Platform admin restores it; a live mirror is cut over first. owner hands a team space to another person by email (owner): they must have signed in here, and the old owner keeps it as an author. leads names a space's leads by email (leads; remove true takes them off): only leads change its kinds and their rules and its boards' shared views, and another author's change is kept as a proposal to them (VAN-3179); its owner always leads. Only the space's owner or a Platform admin sets owner, leads, mirror, cutover, sister, readOnly, and archive. unmark clears the mark a refusal names, in your own session, with why.",
       inputSchema: {
-        action: z.enum(['list', 'create', 'members', 'owner', 'mirror', 'cutover', 'sister', 'readOnly', 'archive', 'unmark']).default('list'),
+        action: z.enum(['list', 'create', 'members', 'owner', 'leads', 'mirror', 'cutover', 'sister', 'readOnly', 'archive', 'unmark']).default('list'),
         name: z.string().min(1).max(120).optional().describe('For create: the display name'),
         slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name. For every other action but list: the space'),
         members: z.array(MemberSchema).max(MEMBERS_MAX).optional().describe('For members: who and their role'),
         replace: z.boolean().optional().describe('For members: true removes every other person and team grant and waiting invite'),
         owner: z.string().min(1).max(254).optional().describe('For owner: the new owner, by email'),
+        leads: z.array(z.string().min(1).max(254)).max(LEADS_MAX).optional().describe('For leads: the people, by email'),
+        remove: z.boolean().optional().describe('For leads: true takes the people named off'),
         connector: z.string().min(1).optional().describe('For mirror: the slug of a jira-mirror connector in the space'),
         kind: z.string().min(1).optional().describe("For mirror: the prefix of the space's kind its tickets become"),
         mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
@@ -197,7 +200,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); once every ticket is pushed and written and no file is owed, the hub cuts it over, and with archive archives it. A push that failed for good makes the next run read every ticket again. An archived Jira project is read issue by issue by key'),
       },
     },
-    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | 'unmark' | undefined; why?: string | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
+    guarded<{ action?: 'list' | 'create' | 'members' | 'owner' | 'leads' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | 'unmark' | undefined; why?: string | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; owner?: string | undefined; leads?: string[] | undefined; remove?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
       if (args.action === 'create') {
         if (!args.name) return text('name is required to make a space', true);
         const made = await createTeamWorkspace(ctx, p, who, { name: args.name, slug: args.slug });

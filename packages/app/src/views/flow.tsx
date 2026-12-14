@@ -2,7 +2,7 @@
  * How a kind's work flows (VAN-3062): the head every view of the kind wears,
  * the five-second answer, where its steps come from, the path drawn by the
  * hub, each stage as the rule the hub keeps, and the editor for the space's
- * authors. A new kind of work starts from a template on its own page.
+ * leads; another author reads who they are (VAN-3179). A new kind of work starts from a template on its own page.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -75,6 +75,7 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
       {m.sprout ? <SproutSteps m={m.sprout} /> : null}
       {m.editor ? <FlowEditor key={m.editor.version ?? ''} m={m.editor} onPicture={redraw} /> : null}
       {m.versions ? <FlowVersions key={m.versions.head} m={m.versions} /> : null}
+      {m.leads ? <p className="none">{m.leads}</p> : null}
     </div>
   );
 }

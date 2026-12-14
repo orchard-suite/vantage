@@ -48,10 +48,19 @@ describe('the settled and made sources', () => {
 
   test('a journal written turn after turn is one mark per stretch of writing, at its last version', () => {
     const v = (id: string, hm: string) => ({ id, at: new Date(`2026-12-11T${hm}:00Z`), day: '2026-12-11', slug: 'ada', agent: 'journal' });
-    const got = journalMarks([v('a', '13:00'), v('b', '13:40'), v('c', '14:30'), v('d', '17:00')]);
+    const got = journalMarks([v('a', '13:00'), v('b', '13:40'), v('c', '14:30'), v('d', '17:00')], '2026-12-11');
     expect(got.map((a) => [a.id, a.at, a.title, a.href])).toEqual([
       ['journal:c', '2026-12-11T14:30:00.000Z', 'Your journal, written 3 times', '/w/ada?tab=journal&day=2026-12-11'],
       ['journal:d', '2026-12-11T17:00:00.000Z', 'Your journal, written', '/w/ada?tab=journal&day=2026-12-11'],
+    ]);
+  });
+
+  test("a job filling in an older page is its own mark, named for that page's day", () => {
+    const v = (id: string, hm: string, day: string) => ({ id, at: new Date(`2026-12-11T${hm}:00Z`), day, slug: 'ada', agent: 'journal' });
+    const got = journalMarks([v('a', '02:00', '2026-07-21'), v('b', '02:10', '2026-12-11'), v('c', '02:20', '2026-07-21')], '2026-12-11');
+    expect(got.map((a) => [a.id, a.title, a.href])).toEqual([
+      ['journal:b', 'Your journal, written', '/w/ada?tab=journal&day=2026-12-11'],
+      ['journal:c', 'Your journal for Jul 21, written 2 times', '/w/ada?tab=journal&day=2026-07-21'],
     ]);
   });
 });
