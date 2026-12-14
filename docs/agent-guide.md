@@ -1334,8 +1334,9 @@ forecast, and a link to its page. Its looks:
   its stream limit and the freeze (`cap` and `why` in steering). Free
   slots count room to start work, never builders that finished: the
   limit less the builders at work, one held slot at the limit (it says
-  why), or one slot where no limit holds. Each lane carries an order, a hand-out,
-  or one run's item, and its cards run in the program's one order from
+  why), or one slot where no limit holds. Each lane reads Order, Walk-in,
+  or Free slot (VAN-3172): a builder at work runs an order, planned or a
+  walk-in, and its cards run in the program's one order from
   now, each as wide as its likely time, with the lane's likely and late
   end after them. Left of now a strip shows what the lane shipped today,
   and what builders that finished shipped sits on its program's row. The
@@ -1352,10 +1353,11 @@ forecast, and a link to its page. Its looks:
   where five or more runs of the size were timed, else clock time marked
   `*`, else 45 minutes likely and 90 late. A person who may steer the
   program drags: along a lane it writes the card's place, and its horizon
-  when it lands among another horizon's cards; onto another order's lane
-  it moves the goal to that order; a line from the tray onto a free slot
-  hands it out as a new order that waits on it, unless the limit holds
-  the slot. A hand-out needs no drag: a click on a free slot picks a
+  when it lands among another horizon's cards; onto any other lane, an
+  order or a walk-in, it moves the goal to that lane's order; a card or a
+  line from the tray onto a free slot opens a new order that waits on it
+  (a card leaves the order it was on), unless the limit holds the slot. A
+  card at work stays where it is. A hand-out needs no drag: a click on a free slot picks a
   line, and a line's Hand out sends it to the program's next free slot.
   A drag near the page's edge scrolls it. Before the drop, a note says
   what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its

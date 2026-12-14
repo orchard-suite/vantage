@@ -108,7 +108,7 @@ export function laneHead(l: ScheduleLane, p: ScheduleProgram): HTMLElement {
     el.append(h('b', 'sc-name', 'Free slot'), h('span', 'sc-who', l.held ? 'Held by the limit.' : 'No builder now.'));
     return el;
   }
-  const kind = l.kind === 'order' ? 'Order' : l.kind === 'handout' ? 'Hand-out' : 'Builder';
+  const kind = l.kind === 'order' ? 'Order' : 'Walk-in';
   el.appendChild(h('span', 'sc-kind', [kind, l.key].filter(Boolean).join(' · ')));
   const name = h(l.url ? 'a' : 'b', 'sc-name', l.title);
   if (l.url && name instanceof HTMLAnchorElement) name.href = l.url;

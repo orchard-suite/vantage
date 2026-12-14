@@ -137,7 +137,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   const rank = new Map(all.map((i, n) => [i.key, n + 1]));
   const leavesUnder = (key: string): PlanItem[] => leaves.filter((l) => l.key === key || stream.get(l.key) === key || ancestorOf(byKey, l, key));
 
-  // Each builder at work is a lane: an order's goals, a hand-out's items, or the one item it claims.
+  // Each builder at work is a lane (VAN-3172 point 1): the order it runs, planned or a walk-in. A builder with no order on file still shows: a hand-out as planned work, one claimed item as a walk-in.
   const lanes: { lane: Omit<ScheduleLane, 'likely' | 'late'>; run?: PlanRun }[] = [];
   const carried = new Set<string>();
   for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k)) || input.orders.some((o) => o.key === x.order)))) {
@@ -156,17 +156,17 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       const goals = order.goals.filter((g) => byKey.has(g));
       // The goal under way stands for the item its builder claims.
       const cards = take(goals.map((g) => (claimed && ancestorOf(byKey, claimed, g) ? claimed.key : g)));
-      lanes.push({ lane: { id: `run:${r.id}`, kind: 'order', key: order.key, title: order.title, url: order.url, builder, cards, done: [], order: order.id, ...(order.walkIn ? { walkIn: true as const } : {}) }, run: r });
+      lanes.push({ lane: { id: `run:${r.id}`, kind: order.walkIn ? 'walk-in' : 'order', key: order.key, title: order.title, url: order.url, builder, cards, done: [], order: order.id }, run: r });
     } else if (r.handout.some((k) => byKey.has(k))) {
       const cards = take(r.handout.flatMap((k) => (hasParts.has(byKey.get(k)?.id ?? '') ? leavesUnder(k).map((l) => l.key) : [k])));
       const first = byKey.get(r.handout.find((k) => byKey.has(k)) ?? '');
-      lanes.push({ lane: { id: `run:${r.id}`, kind: 'handout', ...(first ? { key: first.key, url: first.url } : {}), title: r.handoutName ?? first?.title ?? r.name, builder, cards, done: [] }, run: r });
+      lanes.push({ lane: { id: `run:${r.id}`, kind: 'order', ...(first ? { url: first.url } : {}), title: r.handoutName ?? first?.title ?? r.name, builder, cards, done: [] }, run: r });
     } else if (claimed) {
-      lanes.push({ lane: { id: `run:${r.id}`, kind: 'run', key: claimed.key, title: claimed.title, url: claimed.url, builder, cards: take([claimed.key]), done: [] }, run: r });
+      lanes.push({ lane: { id: `run:${r.id}`, kind: 'walk-in', title: claimed.title, url: claimed.url, builder, cards: take([claimed.key]), done: [] }, run: r });
     }
   }
   // A walk-in counts against its own limit, never the cap (VAN-3172 point 4).
-  const working = lanes.filter((l) => !l.lane.walkIn).length;
+  const working = lanes.filter((l) => l.lane.kind !== 'walk-in').length;
   // A free slot is room to start work, never a builder that finished (VAN-3166 point 2): the limit less the builders at work, one held slot at the limit, or one slot where no limit holds.
   const held = program.cap !== undefined && working >= program.cap ? (program.why ? sentence(program.why) : `The program runs ${program.cap} builder${program.cap === 1 ? '' : 's'} at once.`) : undefined;
   const room = program.cap === undefined ? 1 : held ? 1 : program.cap - working;
