@@ -1,0 +1,236 @@
+/**
+ * The host contract (ORC-0077 point 3): what the hub says to a host that
+ * runs agent conversations, and what a host says back. A host is a Graft
+ * sandbox, a person's own machine, or an agent app behind an adapter; the
+ * hub speaks to each the same way. `docs/host-contract.md` is the contract
+ * in words, and the suite beside this file holds a host to it.
+ *
+ * A frame is one JSON object on one line. The hub sends commands. A host
+ * answers each with a reply, and sends what its conversations do as
+ * numbered events. The hub and a host both import this file, so it imports
+ * nothing and checks its own shapes.
+ */
+
+/** The contract's version. A host says it in its hello, and a hub that speaks another refuses the host. */
+export const HOST_CONTRACT = 1;
+
+/**
+ * Why a host refuses a command.
+ * `not-yours`: the conversation runs for a person this host does not run for.
+ * `no-conversation`: the conversation is not open on this host.
+ * `no-session`: the host does not hold the session a resume names.
+ * `busy`: a turn of the conversation runs already.
+ * `cannot`: the host has no way to do this verb, and said so in its hello.
+ * `bad-frame`: the frame is not a command of this contract.
+ */
+export type Refusal = 'not-yours' | 'no-conversation' | 'no-session' | 'busy' | 'cannot' | 'bad-frame';
+
+export const REFUSALS: readonly Refusal[] = ['not-yours', 'no-conversation', 'no-session', 'busy', 'cannot', 'bad-frame'];
+
+interface Named {
+  /** The command's own id: its reply names it. */
+  readonly id: string;
+  /** The conversation, by the id the hub keeps it under. */
+  readonly conversation: string;
+}
+
+interface Opens extends Named {
+  /** Who the conversation runs for, by sign-in address. A host runs only its own person's. */
+  readonly person: string;
+  /** What the conversation is called where its person sees it on the host. */
+  readonly name: string;
+}
+
+/** What the hub says to a host. */
+export type Command =
+  /** Opens a conversation in a new session. One that is open already answers as it stands. */
+  | (Opens & { readonly do: 'start' })
+  /** Opens a conversation in a session the host kept: it goes on knowing what was said. */
+  | (Opens & { readonly do: 'resume'; readonly session: string })
+  /** One message of the person's, which begins the turn the hub named. Refused while a turn runs: the hub keeps the line. */
+  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string })
+  /** Stops the turn under way. The session stays open. */
+  | (Named & { readonly do: 'interrupt' })
+  /** Sends again every event after `after`, then goes on live: how a hub that lost its line catches up. */
+  | (Named & { readonly do: 'stream'; readonly after: number })
+  /** Ends the session's process. What the host keeps of it stays, for a resume. */
+  | (Named & { readonly do: 'stop' });
+
+export type Verb = Command['do'];
+
+/** How a turn id the host made begins: a turn the agent began itself. */
+export const OWN_TURN = 'own_';
+
+export const VERBS: readonly Verb[] = ['start', 'send', 'interrupt', 'stream', 'resume', 'stop'];
+
+/** A host's answer to one command. */
+export type Reply =
+  | {
+      readonly re: string;
+      readonly ok: true;
+      /** The session a start or a resume opened: what a later resume names. */
+      readonly session?: string;
+      /** The number of the conversation's newest event when the host answered: 0 before any. On a start, a resume, and a stream. */
+      readonly at?: number;
+      /** A stream could not send every event asked for: the oldest were let go. */
+      readonly gap?: true;
+    }
+  | { readonly re: string; readonly ok: false; readonly why: Refusal; readonly says: string };
+
+export interface Tokens {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+}
+
+export interface Todo {
+  readonly content: string;
+  readonly status: 'pending' | 'in_progress' | 'completed';
+  readonly activeForm: string;
+}
+
+/** How a turn ended: by itself, stopped by an interrupt, or failed. */
+export type Outcome = 'done' | 'stopped' | 'failed';
+
+/** One thing a conversation did, as the hub keeps it. */
+export type HostEvent =
+  /**
+   * A turn began. One the hub sent names the hub's turn and its message. One the agent began itself (a background
+   * task woke it) has a turn id the host made, which starts `own_`, and an empty message. `model` is the one that
+   * answers, or empty before the host knows.
+   */
+  | { readonly kind: 'turn.started'; readonly turn: string; readonly message: string; readonly model: string }
+  /** More of the answer's text, or of its thinking: `block` counts the answer's parts from 0. */
+  | { readonly kind: 'text'; readonly turn: string; readonly block: number; readonly delta: string }
+  | { readonly kind: 'thinking'; readonly turn: string; readonly block: number; readonly delta: string }
+  /** A tool call; `parent` is the call of the subagent it runs under. */
+  | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
+  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean }
+  | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
+  | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string }
+  /** The session's process is gone: a stop ended it, it rested too long, or it fell over. The next message needs a resume. */
+  | { readonly kind: 'session.ended'; readonly why: 'stopped' | 'idle' | 'exited'; readonly error?: string };
+
+export type HostEventKind = HostEvent['kind'];
+
+/** An event on the wire: its conversation, and its place, which counts from 1 each time the conversation is opened. */
+export interface EventFrame {
+  readonly conversation: string;
+  readonly n: number;
+  readonly event: HostEvent;
+}
+
+/** A verb a host may lack: its agent app gives no way to stop a turn part way, or to send events again. Every host does the other four. */
+export type Optional = 'interrupt' | 'stream';
+
+export const OPTIONAL: readonly Optional[] = ['interrupt', 'stream'];
+
+/** A host's first frame: the contract it speaks, the agent it runs, the person it runs for, and the verbs it cannot do, which it refuses as `cannot`. */
+export interface Hello {
+  readonly hello: number;
+  readonly agent: string;
+  readonly person: string;
+  readonly cannot?: readonly Optional[];
+}
+
+export type FromHost = Hello | Reply | EventFrame;
+
+type Fields = Readonly<Record<string, unknown>>;
+
+const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (o: Fields, k: string): boolean => typeof o[k] === 'string';
+const filled = (o: Fields, k: string): boolean => typeof o[k] === 'string' && o[k] !== '';
+const num = (o: Fields, k: string): boolean => typeof o[k] === 'number' && Number.isFinite(o[k]);
+const count = (o: Fields, k: string): boolean => Number.isInteger(o[k]) && (o[k] as number) >= 0;
+const optStr = (o: Fields, k: string): boolean => o[k] === undefined || str(o, k);
+
+function json(line: string): Fields | undefined {
+  try {
+    const v: unknown = JSON.parse(line);
+    return isObject(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function commandFits(o: Fields): boolean {
+  if (!filled(o, 'id') || !filled(o, 'conversation')) return false;
+  switch (o['do']) {
+    case 'start':
+      return filled(o, 'person') && str(o, 'name');
+    case 'resume':
+      return filled(o, 'person') && str(o, 'name') && filled(o, 'session');
+    case 'send':
+      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
+    case 'stream':
+      return count(o, 'after');
+    case 'interrupt':
+    case 'stop':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Reads one command off the wire; anything that is not one, whole, answers undefined. */
+export function parseCommand(line: string): Command | undefined {
+  const o = json(line);
+  return o && commandFits(o) ? (o as unknown as Command) : undefined;
+}
+
+/** The id of a frame that is not a command, when it names one: the refusal answers it. */
+export function frameId(line: string): string {
+  const o = json(line);
+  return o && typeof o['id'] === 'string' ? o['id'] : '';
+}
+
+const isTokens = (v: unknown): boolean => isObject(v) && num(v, 'input') && num(v, 'output') && num(v, 'cacheRead') && num(v, 'cacheWrite');
+const isTodo = (v: unknown): boolean => isObject(v) && str(v, 'content') && str(v, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(v['status']));
+
+function eventFits(o: Fields): boolean {
+  switch (o['kind']) {
+    case 'turn.started':
+      return filled(o, 'turn') && str(o, 'message') && str(o, 'model');
+    case 'text':
+    case 'thinking':
+      return filled(o, 'turn') && count(o, 'block') && str(o, 'delta');
+    case 'tool.started':
+      return filled(o, 'turn') && filled(o, 'call') && str(o, 'name') && 'input' in o && optStr(o, 'parent');
+    case 'tool.ended':
+      return filled(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean';
+    case 'todos':
+      return filled(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every(isTodo);
+    case 'turn.ended':
+      return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error');
+    case 'session.ended':
+      return ['stopped', 'idle', 'exited'].includes(String(o['why'])) && optStr(o, 'error');
+    default:
+      return false;
+  }
+}
+
+function replyFits(o: Fields): boolean {
+  if (!str(o, 're')) return false;
+  if (o['ok'] === true) return optStr(o, 'session') && (o['at'] === undefined || count(o, 'at')) && (o['gap'] === undefined || o['gap'] === true);
+  return o['ok'] === false && (REFUSALS as readonly unknown[]).includes(o['why']) && str(o, 'says');
+}
+
+const lacksFit = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((x) => (OPTIONAL as readonly unknown[]).includes(x)));
+
+/** Reads one frame a host sent; anything that is not one, whole, answers undefined. */
+export function parseFromHost(line: string): FromHost | undefined {
+  const o = json(line);
+  if (!o) return undefined;
+  if ('hello' in o) return count(o, 'hello') && filled(o, 'agent') && filled(o, 'person') && lacksFit(o['cannot']) ? (o as unknown as Hello) : undefined;
+  if ('re' in o) return replyFits(o) ? (o as unknown as Reply) : undefined;
+  if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event']) || !eventFits(o['event'])) return undefined;
+  return o as unknown as EventFrame;
+}
+
+export const isHello = (f: FromHost): f is Hello => 'hello' in f;
+export const isReply = (f: FromHost): f is Reply => 're' in f;
+export const isEvent = (f: FromHost): f is EventFrame => 'n' in f;
+
+/** A frame as its line on the wire. */
+export const encode = (f: Command | FromHost): string => JSON.stringify(f);

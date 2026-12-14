@@ -1,0 +1,186 @@
+/**
+ * The reference host: the contract in the fewest lines, in one process,
+ * with the scripted agent. The hub's own tests talk to it in place of a
+ * machine, and the suite's tests use it to show the suite passes a host
+ * that keeps the contract and fails one that breaks it (`flaw`).
+ */
+import { HOST_CONTRACT, OWN_TURN, encode, frameId, parseCommand, type Command, type EventFrame, type FromHost, type HostEvent, type Optional, type Refusal } from './contract.ts';
+import { LATER_SECONDS, scripted } from './test-agent.ts';
+import { Lines, type Wire } from './wire.ts';
+
+/** A way a host breaks the contract, for the suite's own tests. */
+export type Flaw = 'runs-anyone' | 'skips-a-number' | 'forgets-what-was-said' | 'never-busy';
+
+export interface ReferenceOptions {
+  /** The person the host runs for. */
+  readonly person: string;
+  readonly flaw?: Flaw;
+  /** Verbs this host says it cannot do, as an agent app with no way to do them would. */
+  readonly cannot?: readonly Optional[];
+  /** How long the `later` ask's command really runs, in milliseconds; a test makes it short. */
+  readonly laterMs?: number;
+}
+
+/** A session the host keeps past its process: its id, and what its person said in it. */
+interface Kept {
+  readonly session: string;
+  readonly said: string[];
+}
+
+/** A conversation open in one process of the host. */
+interface Open {
+  readonly kept: Kept;
+  n: number;
+  readonly log: EventFrame[];
+  /** Ends the turn under way as stopped; none while no turn runs. */
+  halt?: (() => void) | undefined;
+  /** Whether the conversation is open still: work left running wakes no agent once it is not. */
+  live: boolean;
+}
+
+const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+/** The scripted agent's pause between two pieces of a long answer. */
+const TICK_MS = 2;
+
+export class ReferenceHost {
+  /** What the host keeps on its disk: a conversation's session outlives the process that ran it. */
+  private readonly disk = new Map<string, Kept>();
+  private sessions = 0;
+
+  constructor(private readonly o: ReferenceOptions) {}
+
+  /** Starts one process of the host and answers the wire to it. */
+  open(): Wire {
+    const lines = new Lines();
+    const open = new Map<string, Open>();
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    let owned = 0;
+    const out = (f: FromHost): void => lines.push(encode(f));
+    const later = (ms: number, run: () => void): ReturnType<typeof setTimeout> => {
+      const t = setTimeout(() => {
+        timers.delete(t);
+        run();
+      }, ms);
+      timers.add(t);
+      return t;
+    };
+    const emit = (conversation: string, c: Open, event: HostEvent): void => {
+      c.n += this.o.flaw === 'skips-a-number' && c.n === 1 ? 2 : 1;
+      const frame = { conversation, n: c.n, event };
+      c.log.push(frame);
+      out(frame);
+    };
+    const refuse = (re: string, why: Refusal, says: string): void => out({ re, ok: false, why, says });
+    const mine = (c: Extract<Command, { person: string }>): boolean => this.o.flaw === 'runs-anyone' || c.person === this.o.person;
+
+    const cannot = (verb: Optional): boolean => this.o.cannot?.includes(verb) ?? false;
+    const no = (re: string, verb: Optional): void => refuse(re, 'cannot', `This host has no way to ${verb}.`);
+
+    /** The agent begins a turn of its own once no turn runs: the work it left running ended. */
+    const wake = (conversation: string, at: Open, word: string): void => {
+      if (!at.live) return;
+      if (at.halt) return void later(TICK_MS, () => wake(conversation, at, word));
+      const turn = `${OWN_TURN}${++owned}`;
+      emit(conversation, at, { kind: 'turn.started', turn, message: '', model: 'scripted' });
+      emit(conversation, at, { kind: 'text', turn, block: 0, delta: word });
+      emit(conversation, at, { kind: 'turn.ended', turn, outcome: 'done', model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: 0 });
+    };
+
+    const run = (c: Extract<Command, { do: 'send' }>, at: Open): void => {
+      const started = Date.now();
+      // The turn's own flag: a step that wakes after its turn ended does nothing, whatever turn runs by then.
+      let live = true;
+      const end = (outcome: 'done' | 'stopped'): void => {
+        live = false;
+        at.halt = undefined;
+        emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: Date.now() - started });
+      };
+      const say = (words: string): void => {
+        const half = Math.ceil(words.length / 2);
+        emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: words.slice(0, half) });
+        if (words.length > half) emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: words.slice(half) });
+      };
+      const script = scripted(c.words, this.o.flaw === 'forgets-what-was-said' ? [] : at.kept.said);
+      at.kept.said.push(c.words);
+      at.halt = () => end('stopped');
+      emit(c.conversation, at, { kind: 'turn.started', turn: c.turn, message: c.message, model: 'scripted' });
+      const step = (next: number): void => {
+        if (!live) return;
+        if ('say' in script) {
+          say(script.say);
+          return end('done');
+        }
+        if ('echo' in script) {
+          const call = `call_${c.turn}`;
+          emit(c.conversation, at, { kind: 'tool.started', turn: c.turn, call, name: 'Bash', input: { command: `echo ${script.echo}` } });
+          emit(c.conversation, at, { kind: 'tool.ended', call, output: `${script.echo}\n`, error: false });
+          say(script.echo);
+          return end('done');
+        }
+        if ('later' in script) {
+          const call = `call_${c.turn}`;
+          emit(c.conversation, at, { kind: 'tool.started', turn: c.turn, call, name: 'Bash', input: { command: `sleep ${LATER_SECONDS} && echo ${script.later}`, run_in_background: true } });
+          emit(c.conversation, at, { kind: 'tool.ended', call, output: 'Command running in background.', error: false });
+          say('STARTED');
+          const word = script.later;
+          later(this.o.laterMs ?? LATER_SECONDS * 1000, () => wake(c.conversation, at, word));
+          return end('done');
+        }
+        if (next > script.count) return end('done');
+        emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: `${next}\n` });
+        later(TICK_MS, () => step(next + 1));
+      };
+      later(TICK_MS, () => step(1));
+    };
+
+    const handle = (line: string): void => {
+      const c = parseCommand(line);
+      if (!c) return refuse(frameId(line), 'bad-frame', 'That frame is not a command of this contract.');
+      const at = open.get(c.conversation);
+      if (c.do === 'start' || c.do === 'resume') {
+        if (!mine(c)) return refuse(c.id, 'not-yours', `This host runs only for ${this.o.person}.`);
+        if (at && (c.do === 'start' || at.kept.session === c.session)) return out({ re: c.id, ok: true, session: at.kept.session, at: at.n });
+        const kept = c.do === 'resume' ? this.disk.get(c.conversation) : { session: `ses_${++this.sessions}`, said: [] };
+        if (!kept || (c.do === 'resume' && kept.session !== c.session)) return refuse(c.id, 'no-session', 'This host does not hold that session.');
+        this.disk.set(c.conversation, kept);
+        open.set(c.conversation, { kept, n: 0, log: [], live: true });
+        return out({ re: c.id, ok: true, session: kept.session, at: 0 });
+      }
+      if (!at) return refuse(c.id, 'no-conversation', 'That conversation is not open on this host.');
+      if (c.do === 'send') {
+        if (at.halt && this.o.flaw !== 'never-busy') return refuse(c.id, 'busy', 'A turn of this conversation runs already.');
+        out({ re: c.id, ok: true });
+        return run(c, at);
+      }
+      if (c.do === 'interrupt') {
+        if (cannot('interrupt')) return no(c.id, 'interrupt');
+        out({ re: c.id, ok: true });
+        return at.halt?.();
+      }
+      if (c.do === 'stream') {
+        if (cannot('stream')) return no(c.id, 'stream');
+        out({ re: c.id, ok: true, at: at.n });
+        for (const frame of at.log) if (frame.n > c.after) out(frame);
+        return;
+      }
+      at.halt?.();
+      at.live = false;
+      emit(c.conversation, at, { kind: 'session.ended', why: 'stopped' });
+      open.delete(c.conversation);
+      out({ re: c.id, ok: true });
+    };
+
+    out({ hello: HOST_CONTRACT, agent: 'scripted', person: this.o.person, ...(this.o.cannot?.length ? { cannot: this.o.cannot } : {}) });
+    return {
+      send: (line) => handle(line),
+      lines,
+      close: async () => {
+        for (const t of timers) clearTimeout(t);
+        timers.clear();
+        for (const at of open.values()) at.live = false;
+        open.clear();
+        lines.end();
+      },
+    };
+  }
+}
