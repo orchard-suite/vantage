@@ -3291,6 +3291,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   state can be worked out from its parts. A state can have a page, and
   the view shows a live count per state. The hub ships work item,
   roadmap item, and milestone (VAN-3015).
+- **A space's leads change its setup.** Its owner names and removes its
+  leads, and leads it while they own it. Only a lead saves a kind of the
+  space (with the rules it holds), makes a new one, or sets one of its
+  boards' shared views. Another author's save of one saves nothing: it
+  is refused, naming the leads, and kept as a proposal in the space's
+  Proposals list, which a lead accepts as their own save, merged with
+  what changed since, or declines. The flow editor shows to leads only.
+  An app loading its own kinds, a connector, and a mirror write setup
+  for the hub (VAN-3179).
 - **The base for agentic work.** The hub ships `agentic-work`, built on
   the work item: triage, shaping, ready, building, verifying, shipping,
   releasing (optional), done, declined, duplicate (VAN-3071). It has no
