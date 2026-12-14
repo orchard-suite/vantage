@@ -5141,9 +5141,17 @@ policy.
   and one that names nothing there, or a value its kind refuses, is
   refused with its id.
 - It records the plan it was made against: each item it changes, at its
-  last event then. When one of them moves first (a change, a move, a
-  place, a link), the proposal is stale and is refused whole until it is
-  written again against the plan now.
+  last event then. It goes stale only when what a change reads moves
+  first (VAN-3177): a label or horizon change, that label; an order, the
+  item's place; a link, that same link; a drop, a report, or a reshape,
+  the item's state or body. A link or a title added beside it leaves it
+  fresh. A stale proposal is not refused: its diff reads against the plan
+  now, and its owner accepts it as it reads, in one press ("Approve as it
+  reads now"), or declines it.
+- When every change it makes is already so (a person made them by hand),
+  the hub withdraws it in the same write, with a note that says so, and
+  it leaves the Desk. A create, an order, or a reshape is never already
+  so, so such a proposal waits for its owner.
 - `vantage_read PROP-3#diff` is the diff: each change beside the value
   it replaces (`c2  PLAN-1 end: 2026-12-10 → 2026-12-20`), then each
   milestone the changes reach whose risk they change, before and after

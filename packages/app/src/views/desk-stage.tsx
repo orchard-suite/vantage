@@ -94,7 +94,7 @@ function Verdicts({ s, on, all, busy, picked, choose }: { readonly s: StageView;
         ) : (
         <button key={a.label} type="button" className={`sg-v${a.primary ? ' primary' : ''}`} aria-pressed={picked === a} disabled={busy || Boolean(a.ticks && !on)} onClick={() => choose(a)} {...(a.outcome ? { title: a.outcome.before } : {})}>
           <span className="sg-vl">
-            {a.ticks ? tickLabel(on, all) : a.label}
+            {a.ticks ? tickLabel(on, all, a.label) : a.label}
             {a.key ? <kbd>{KEYS[a.key]}</kbd> : null}
           </span>
           {a.result ? <span className="sg-vr">{a.result}</span> : null}

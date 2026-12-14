@@ -20,7 +20,7 @@ import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { askedOf, cardOf, questionFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
-import { parseProposal, resolveProposal, staleKeys, againstOf, changedIds, type Resolved } from '../tracking/proposal.ts';
+import { parseProposal, resolveProposal, staleKeys, againstOf, type Resolved } from '../tracking/proposal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
@@ -304,13 +304,14 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
       cards = resolved.map(changeCard);
       reason = block.reason;
       evidence = block.evidence;
-      stale = f.item.class === 'not-started' ? await staleKeys(ctx.dbRead, await againstOf(ctx.dbRead, f.item.id), changedIds(resolved)) : [];
+      stale = f.item.class === 'not-started' ? await staleKeys(ctx.dbRead, await againstOf(ctx.dbRead, f.item.id), resolved) : [];
     } catch {
       reason = 'This plan change no longer fits the plan.';
     }
     const decline = moves.find((m) => classOf(f.kind.definition, m.to) === 'parked');
     const acts: Act[] = [
-      ...(cards.length && !stale.length && doneMove(f, moves) ? [{ label: 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true, result: 'the plan changes' }] : []),
+      // A stale one is approved as it reads now (VAN-3177): each card shows its change against the plan now.
+      ...(cards.length && doneMove(f, moves) ? [{ label: stale.length ? 'Approve as it reads now' : 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true, result: 'the plan changes' }] : []),
       ...(decline ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: decline.to }, note: 'note', needsNote: true }] : []),
       { label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' },
     ];

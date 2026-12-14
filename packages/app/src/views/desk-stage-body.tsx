@@ -281,7 +281,7 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
           {s.stale.length ? (
             <p className="sg-warn">
               <Icon name="warn" size={14} />
-              <span>{`${s.stale.join(', ')} moved since this was proposed, so it cannot be accepted. Send it back to be proposed again.`}</span>
+              <span>{`${s.stale.join(', ')} changed since this was proposed. Each change below reads against the plan as it is now, so approve it as it reads, or send it back.`}</span>
             </p>
           ) : null}
           <section className="sg-board">
