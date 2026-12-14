@@ -142,6 +142,8 @@ export interface ScheduleProgram {
   readonly cap?: number;
   /** Why the limit holds, in words. */
   readonly why?: string;
+  /** What ends the limit, when it names one (VAN-3173). */
+  readonly until?: { readonly key: string; readonly title: string; readonly url: string };
   readonly lanes: readonly ScheduleLane[];
   readonly tray: readonly ScheduleLine[];
   /** What it finished today that no lane carried. */

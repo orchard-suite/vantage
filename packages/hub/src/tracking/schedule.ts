@@ -21,6 +21,7 @@ import { floorRuns, startOfToday } from '../floor/read.ts';
 import { NEWEST_RELEASE, releaseUnder } from './showcase-rules.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
+import { untilOf, type Until } from '../steering/lift.ts';
 import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun } from './schedule-plan.ts';
 import { START_IT, waitingOnMe } from './mine.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
@@ -76,14 +77,14 @@ function timesLine(kinds: ReadonlyMap<string, readonly SizeRow[]>): string {
 }
 
 /** A program's limit and why, from the steering above it (VAN-3086): the lowest cap any scope sets. */
-async function limitOf(ctx: AppContext, orgId: string): Promise<(program: string) => { cap?: number; why?: string }> {
+async function limitOf(ctx: AppContext, orgId: string): Promise<(program: string) => { cap?: number; why?: string; until?: string }> {
   const [steering, tree] = await Promise.all([steeringOf(ctx.dbRead, orgId), treeOf(ctx.dbRead, orgId)]);
   return (program) => {
-    let out: { cap?: number; why?: string } = {};
+    let out: { cap?: number; why?: string; until?: string } = {};
     for (const seat of seatsOf(program, tree, steering)) {
       const rules = steering.get(seat.dept)!.rules;
-      const l = seat.dept === program ? { cap: rules.cap, why: rules.why } : seat.program === program ? limitsOf(rules, program) : undefined;
-      if (l?.cap !== undefined && (out.cap === undefined || l.cap < out.cap)) out = { cap: l.cap, ...(l.why ? { why: l.why } : {}) };
+      const l = seat.dept === program ? { cap: rules.cap, why: rules.why, until: rules.until } : seat.program === program ? limitsOf(rules, program) : undefined;
+      if (l?.cap !== undefined && (out.cap === undefined || l.cap < out.cap)) out = { cap: l.cap, ...(l.why ? { why: l.why } : {}), ...(l.until ? { until: l.until } : {}) };
     }
     return out;
   };
@@ -176,6 +177,12 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   };
   const allRuns = runs.filter((r) => r.state === 'working' && r.live).map(planRun);
   const steerable = new Set([...reach.roles.entries()].filter(([, role]) => role === 'author').map(([id]) => id));
+  // What ends each limit, by its title and link, while it has not ended (VAN-3173).
+  const untils = new Map<string, Until>();
+  for (const u of new Set(places.flatMap((x) => limit(x.id).until ?? []))) {
+    const read = await untilOf(ctx, p.orgId, u);
+    if (read && !read.ended) untils.set(u, read);
+  }
   const programs: ScheduleProgram[] = places.map((place) => {
     const mine = new Set(place.workspaces);
     const owns = (i: { readonly workspace_id: string; readonly scope: string | null }): boolean => mine.has(i.workspace_id) && (place.holds?.(i.workspace_id, i.scope) ?? true);
@@ -215,8 +222,9 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     });
     const ordersKind = kindRows.find((k) => mine.has(k.workspace_id) && rootOf(k.definition as KindDef) === 'order');
     const l = limit(place.id);
+    const ends = l.until ? untils.get(l.until) : undefined;
     return planProgram({
-      program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
+      program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
       items: planItems,
       runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || planDone.some((d) => d.run === r.id)),
       orders: planOrders,

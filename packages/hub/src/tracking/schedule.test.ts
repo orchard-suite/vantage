@@ -72,7 +72,7 @@ describe('the plan of one program', () => {
     const orders = [{ id: 'o1', key: 'SO-1', title: 'Ship the shop', url: '/w/shop/work/SO-1', goals: ['SW-3', 'SW-1'] }];
     const runs = [run('r1', { claimed: 'SW-1' })];
     const done = [{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0', run: 'r0' }, { key: 'SW-8', title: 'Other', release: 'v1.1.0' }];
-    const p = planProgram({ program: { ...program, cap: 1, why: 'One chain until SHOP-0011 lifts.' }, items, runs, orders, done, now: NOW });
+    const p = planProgram({ program: { ...program, cap: 1, why: 'one chain until SHOP-0011 lifts' }, items, runs, orders, done, now: NOW });
     // The claimed goal first, then the rest of the order's goals by rank.
     expect(p.lanes.map((l) => [l.kind, l.key, l.cards, l.held])).toEqual([
       ['order', 'SO-1', ['SW-1', 'SW-3'], undefined],

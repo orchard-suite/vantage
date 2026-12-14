@@ -24,6 +24,7 @@ import { whoOf } from '../decisions/write.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { LINEUP_MAX, limitsOf, programsOf, RulesSchema, steeringOf, treeOf, type Rules, type Steering } from './rules.ts';
 import { overrides } from '../roles.ts';
+import { checkUntils } from './lift.ts';
 
 /** The address of every scope's steering. */
 export const STEERING = 'steering';
@@ -172,6 +173,7 @@ export async function changeSteering(ctx: AppContext, p: Principal, given: Steer
     }
     const { lineup, ...rules } = x;
     checkRules(id, rules, programsOf(id, tree));
+    await checkUntils(ctx, p.orgId, id, rules);
     writes.push({ id, rules, lineup: await lineupIds(ctx, p, id, lineup ?? [], stored.get(id)?.lineup ?? [], tree.parents) });
   }
   await ctx.db.transaction(async (tx) => {

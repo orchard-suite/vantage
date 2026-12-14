@@ -11,6 +11,7 @@ import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
 import { queueOrderPass } from './order-check.ts';
+import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { queueReleasedPass } from '../jobs/released-queue.ts';
 import { queueShowcasePass } from '../jobs/showcase-queue.ts';
@@ -301,6 +302,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   await queueJobPass(tx, input.orgId);
   // An open order the event touches is carried once this transaction commits (VAN-5049).
   await queueOrderPass(tx, input.orgId);
+  // A cap that waits on this item lifts once it ends (VAN-3173).
+  await queueLift(tx, input.orgId);
   // An install on stale work reads it once this transaction commits (VAN-3111).
   await queueStalePass(tx, input.orgId);
   // An install on released work reads it once this transaction commits (VAN-3129).

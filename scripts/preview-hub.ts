@@ -195,6 +195,8 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', '/delegations', { agent: vantageId, scope: 'beacon', policy: ['file', 'link', 'order', 'status'], never: ['close'], ends: `${new Date().getUTCFullYear() + 1}-01-15` });
   // The runs that still work beat while the preview runs, as a bridge would.
   setInterval(() => void Promise.all(['run-live', 'run-paused', 'sess-ask'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
+  // Beacon runs one builder until an open item ends: the Schedule's held slot names it, and the cap lifts itself when it ships (VAN-3173).
+  await call(t, ada.headers, 'PUT', '/steering', { text: `scopes:\n  platform:\n    programs:\n      beacon:\n        cap: 1\n        why: one chain until the audit lifts\n        until: ${keys[3]}\n` });
   // One of Ada's agents stopped before it finished: the Desk's Check and its Floor show it held for a resume.
   await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/hold`, { claim: 60 });
   await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/move`, { to: 'doing' });

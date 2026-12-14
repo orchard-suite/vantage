@@ -76,13 +76,19 @@ export interface PlanDone extends ScheduleShipped {
 }
 
 export interface PlanInput {
-  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'steer' | 'orders'>;
+  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'steer' | 'orders'>;
   readonly items: readonly PlanItem[];
   readonly runs: readonly PlanRun[];
   readonly orders: readonly PlanOrder[];
   readonly done: readonly PlanDone[];
   readonly now: number;
 }
+
+/** Words a person typed as one sentence: a capital first, a stop last. */
+const sentence = (s: string): string => {
+  const t = s.trim();
+  return `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? '' : '.'}`;
+};
 
 const minutes = (ms: number): number => Math.max(0, Math.round(ms / 60_000));
 
@@ -156,7 +162,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   }
   const working = lanes.length;
   // A free slot is room to start work, never a builder that finished (VAN-3166 point 2): the limit less the builders at work, one held slot at the limit, or one slot where no limit holds.
-  const held = program.cap !== undefined && working >= program.cap ? (program.why ?? `The program runs ${program.cap} builder${program.cap === 1 ? '' : 's'} at once.`) : undefined;
+  const held = program.cap !== undefined && working >= program.cap ? (program.why ? sentence(program.why) : `The program runs ${program.cap} builder${program.cap === 1 ? '' : 's'} at once.`) : undefined;
   const room = program.cap === undefined ? 1 : held ? 1 : program.cap - working;
   for (let n = 0; n < room; n++) lanes.push({ lane: { id: `slot:${n}`, kind: 'free', title: 'Free slot', cards: [], done: [], ...(held ? { held } : {}) } });
   const shippedBy = new Map<string, PlanDone[]>();
