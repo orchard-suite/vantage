@@ -3401,7 +3401,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item entered, board views nobody opened, shared saved queries nobody
   ran, over a window of 90 days or one it reads) is read at
   `<space>#unused` and raises the `unused-setup` insight, whose act is a
-  clean-up proposal to the space's leads (VAN-3179 point 8). When an item
+  clean-up proposal to the space's leads, whose changes remove board
+  views, take stages out of a kind, and stop sharing saved queries
+  (VAN-3179 point 8). When an item
   last entered each stage is the `stage-entries` read model; a saved
   query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a

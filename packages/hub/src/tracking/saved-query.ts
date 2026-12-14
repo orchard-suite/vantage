@@ -15,7 +15,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { parseQuery } from './query.ts';
@@ -126,4 +126,14 @@ export async function writeSaved(ctx: AppContext, p: Principal, slug: string, te
   }
   await ctx.db.query('insert into saved_queries (id, org_id, slug, name, text, owner_id, workspace_id) values ($1, $2, $3, $4, $5, $6, $7)', [randomId(), p.orgId, slug, name, given.query, p.userId, space]);
   return { status: 'created', message: `saved ${QUERIES}/${slug}${where}; whoever opens it reads its items as themselves` };
+}
+
+/** A saved query shared in a space, by its slug, or undefined when the space shares none of that slug. */
+export async function sharedIn(db: Db, orgId: string, spaceId: string, slug: string): Promise<{ readonly name: string; readonly owner: string } | undefined> {
+  return maybe<{ name: string; owner: string }>(db, `select q.name, coalesce(u.email, u.display_name, 'a person') as owner from saved_queries q left join users u on u.id = q.owner_id where q.org_id = $1 and q.workspace_id = $2 and q.slug = $3`, [orgId, spaceId, slug]);
+}
+
+/** Stops sharing a saved query in a space, a lead's act on the space's setup (VAN-3179): its owner keeps it as their own. Answers whether the space shared it. */
+export async function unshareSaved(db: Db, orgId: string, spaceId: string, slug: string): Promise<boolean> {
+  return (await db.query('update saved_queries set workspace_id = null, updated_at = now() where org_id = $1 and workspace_id = $2 and slug = $3 returning id', [orgId, spaceId, slug])).length > 0;
 }

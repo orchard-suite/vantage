@@ -3077,8 +3077,12 @@ up to 730 days. The outline of a space with kinds names the part.
 The hub raises one `unused-setup` insight for each space that has any,
 in the insight kind that serves the space's scope. It is the program's
 agent's to act on: propose the clean-up to the space's leads as one
-setup proposal that takes the pieces away, linked `came-from` the
-insight, and leave the insight to end itself. A lead accepts or declines
+proposal in the space's Proposals list, owned by the space's owner and
+linked `came-from` the insight, and leave the insight to end itself. Each piece is one change
+(guide#delegations-and-proposals): a board view is `{ do: board, space, board, view,
+remove: true }`; a shared saved query is `{ do: query, space, query,
+unshare: true }`; stages are one `kind` change, the kind's document
+without them, written on its version now. A lead accepts or declines
 each change. Never take a piece away yourself: a stage, a view, or a
 query a team keeps for a season is theirs to keep, and the leads say
 so by declining. Once every piece is used or gone, the hub ends the
@@ -5435,6 +5439,7 @@ policy.
     - { id: c8, do: split, item: SW-14, into: [{ title: Cache the list prices }, { title: Cache the sale prices }] }
     - { id: c9, do: merge, item: SW-16, into: SW-15 }
     - { id: c10, do: board, space: shop, board: work, view: blocked, set: { name: Blocked, query: "is: blocked" } }
+    - { id: c11, do: query, space: shop, query: old-open, unshare: true }
   ```
   ````
 
@@ -5455,7 +5460,10 @@ policy.
   each as its events naming the proposal. `kind` (`space`, `document`,
   `base`: the version it was written on or null for a new one, and the
   whole `yaml`) and `board` (`space`, `board`, `view`, and `set` or
-  `remove: true`) change a space's setup, which only its leads do
+  `remove: true`), and `query` (`space`, `query`: a saved query's
+  slug, and `unshare: true`, so the space stops sharing it and its
+  owner keeps it as their own) change a space's setup, which only its
+  leads do
   (guide#a-space-s-leads): the hub writes these when an author who does
   not lead the space saves one, and accepting one saves it as the lead's
   own change.
