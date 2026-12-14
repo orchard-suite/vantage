@@ -111,10 +111,12 @@ function Band({ m }: { readonly m: ItemModel }) {
   const moves = m.state.moves;
   // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
   const asking = !!m.agents?.runs?.question;
-  const shown = asking ? moves.filter((o) => o.way !== 'on') : moves;
+  // A move an approval card offers is made on the card alone (VAN-0014 point 11).
+  const carded = m.agents?.runs?.decides ?? [];
+  const shown = (asking ? moves.filter((o) => o.way !== 'on') : moves).filter((o) => !carded.includes(o.to));
   // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
   const leadSprout = !asking && !!m.sprout?.lead;
-  const lead = asking || leadSprout ? undefined : moves.find((o) => o.way === 'on');
+  const lead = asking || leadSprout ? undefined : shown.find((o) => o.way === 'on');
   const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout} /> : null;
   const note = moves.find((o) => o.to === open);
   const press = (o: MoveModel): void => {
@@ -130,7 +132,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           {m.state.says}
         </span>
         {m.state.yours && !asking ? <b>Your move.</b> : null}
-        {m.state.ask && !asking ? <span>{m.state.ask}</span> : null}
+        {m.state.ask && !asking && !carded.length ? <span>{m.state.ask}</span> : null}
       </p>
       <div className="it-moves">
         {leadSprout ? step : null}
@@ -139,7 +141,7 @@ function Band({ m }: { readonly m: ItemModel }) {
             {o.button}
           </button>
         ))}
-        {m.sendBack ? (
+        {m.sendBack && !carded.length ? (
           <button type="button" className="btn" disabled={w.busy} aria-expanded={open === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(open === SEND_BACK ? null : SEND_BACK)}>
             Send back
           </button>

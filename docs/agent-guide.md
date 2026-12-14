@@ -3387,7 +3387,14 @@ the least friction to the most (VAN-3134, VAN-3135):
   whoever asked for the check, graded attested.
 - An item that waits on a person's gate names them as its next turn,
   shows under Waits on you, and they are told once when the hub's own
-  move brought it there. An approval or a review is never a task: when
+  move brought it there. The person reads the approval as a card on the
+  item, first on its page (VAN-0014): what is approved, the choices
+  (approve, or send back with what to change), the pick of whoever sent
+  it, and the hub's three lines. Picking a choice is the approval. An
+  approval in another system that the item waits on is a card there
+  too, with that system's own actions as its choices. So write the
+  item's first paragraph for that reader: it is what the card says is
+  approved. An approval or a review is never a task: when
   your move is refused because it is a person's, name the item in your
   reply as waiting on them, with its link; the Stop hook lets go of it.
 - When the hub started passing the check on proof, it judged every item
