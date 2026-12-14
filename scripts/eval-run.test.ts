@@ -1,6 +1,6 @@
 /** An eval run of main decides the plugin agents load (VAN-5047, VAN-5061). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
@@ -209,5 +209,15 @@ describe('an eval run of main', () => {
     expect(text).toContain('found 5 cases below their own recent scores');
     expect(text).toContain('- `a` scored nothing over 0 runs. Its bar is 0.50.');
     expect(text).toContain('short: Evals fell at 12345678');
+  });
+});
+
+describe('a run an older checkout\'s landing starts', () => {
+  test('judges nothing, and takes its tree away (VAN-5061)', () => {
+    const tree = mkdtempSync(join(tmpdir(), 'eval-run-landing-'));
+    const run = Bun.spawnSync(['bun', join(import.meta.dir, 'eval-run.ts'), '--after', '1234567', tmpdir()], { cwd: tree, stdout: 'pipe', stderr: 'pipe' });
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.toString()).toContain('a landing starts no eval run');
+    expect(existsSync(tree)).toBe(false);
   });
 });

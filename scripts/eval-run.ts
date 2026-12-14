@@ -35,6 +35,8 @@ import { dirname, join } from 'node:path';
 import { build, Fault, FAULT_EXIT, historyOf, judged, keepReports, oneAtATime, ownScores, recorded, SCORES, suiteIn, table, treeCopy, type Baseline, type Judged, type Take, type Verdict } from './eval-gate.ts';
 import { casesIn, isInput, pick, INPUTS, MANIFEST, type Case } from './eval-pick.ts';
 
+/** What a run of main passes its tree, so a run an older checkout's landing starts is told apart and judges nothing (VAN-5061). */
+export const OF_MAIN = 'of-main';
 /** The branch agents load the plugin from. */
 export const BRANCH = 'evaluated';
 /** How long a run that passed waits for the release that carries it, and how often it looks. */
@@ -288,7 +290,7 @@ export function start(repo: Repo, commit: string, home: string): string {
   mkdirSync(dirname(log), { recursive: true });
   const out = openSync(log, 'a');
   // The tree is bare: it gets its packages before the run's own code loads.
-  spawn('sh', ['-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1"', commit, repo.dir], { cwd: tree, detached: true, stdio: ['ignore', out, out] }).unref();
+  spawn('sh', ['-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1" "$2"', commit, repo.dir, OF_MAIN], { cwd: tree, detached: true, stdio: ['ignore', out, out] }).unref();
   return log;
 }
 
@@ -393,6 +395,16 @@ async function after(commit: string, gitDir: string): Promise<number> {
   return record?.outcome === 'fault' ? FAULT_EXIT : record?.outcome === 'held' ? 1 : 0;
 }
 
+/** A run an older checkout's landing started: a landing starts no eval run, and the daily run judges what it landed. */
+function fromLanding(gitDir: string): number {
+  // The run's tree is where it started; nothing may run from a folder that is gone.
+  const tree = process.cwd();
+  process.chdir(gitDir);
+  rmSync(tree, { recursive: true, force: true });
+  console.log('eval run: a landing starts no eval run (VAN-5061); the daily run of main judges what it landed');
+  return 0;
+}
+
 /** Starts a run of main as it stands now, and returns: what the daily schedule runs. */
 function ofMain(root: string): number {
   const repo: Repo = { dir: git({ dir: root, remote: 'origin' }, 'rev-parse', '--path-format=absolute', '--git-common-dir'), remote: 'origin' };
@@ -437,6 +449,6 @@ async function hand(root: string, argv: readonly string[]): Promise<number> {
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   const root = join(import.meta.dir, '..');
-  const code = argv[0] === '--main' ? ofMain(root) : argv[0] === '--after' ? await after(argv[1]!, argv[2]!) : await hand(root, argv);
+  const code = argv[0] === '--main' ? ofMain(root) : argv[0] === '--after' ? (argv[3] === OF_MAIN ? await after(argv[1]!, argv[2]!) : fromLanding(argv[2]!)) : await hand(root, argv);
   process.exit(code);
 }
