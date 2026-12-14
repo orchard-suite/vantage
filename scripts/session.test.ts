@@ -125,6 +125,42 @@ describe("a session's run and key", () => {
     expect(await helper(m)).toEqual({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': first['x-vantage-run-key']! });
   });
 
+  test('a process whose first hook never kept its session keeps it at its next hook, and reports before the tool runs', async () => {
+    const m = machine();
+    // The connection came with no run: a process that outlived the plugin it started with.
+    const first = await helper(m);
+    expect(first['x-vantage-run']).toBeUndefined();
+    expect(m.file('run')).toBeUndefined();
+    const from = calls.length;
+    await m.hook('turn', { session_id: 'session-1', hook_event_name: 'PreToolUse', tool_name: 'mcp__vantage__vantage_item' });
+    expect(m.file('run')).toBe('session-1');
+    expect(m.file('key')).toBe(first['x-vantage-run-key']!);
+    // Sent before the hook returned, with the key the connection sent, so the hub ties the two before the tool's call.
+    const turns = calls.slice(from).filter((c) => c.path === '/api/v1/session/turn');
+    expect(turns).toHaveLength(1);
+    expect(turns[0]!.headers).toMatchObject({ 'x-vantage-run': 'session-1', authorization: `Bearer vrk_${first['x-vantage-run-key']!}` });
+    expect(await helper(m)).toEqual({ 'x-vantage-run': 'session-1', 'x-vantage-run-key': first['x-vantage-run-key']! });
+  });
+
+  test('a prompt keeps a session no first hook kept, and reports before the turn goes on', async () => {
+    const m = machine();
+    await helper(m);
+    const from = calls.length;
+    await m.hook('prompt', { session_id: 'session-1', hook_event_name: 'UserPromptSubmit', prompt: 'File what you did' });
+    expect(m.file('run')).toBe('session-1');
+    expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/turn')).toHaveLength(1);
+  });
+
+  test('a hook with no session it can keep sends nothing', async () => {
+    const m = machine();
+    await helper(m);
+    const from = calls.length;
+    await m.hook('turn', { hook_event_name: 'PreToolUse' });
+    await Bun.sleep(200);
+    expect(m.file('run')).toBeUndefined();
+    expect(calls.slice(from)).toHaveLength(0);
+  });
+
   test('the helper and the first hook at the same moment keep one key', async () => {
     const m = machine();
     const [sent] = await Promise.all([helper(m), m.hook('start', { session_id: 'session-1', source: 'startup' })]);
