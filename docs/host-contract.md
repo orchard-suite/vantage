@@ -52,12 +52,18 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 
 | `do` | More fields | What the host does |
 |---|---|---|
-| `start` | `person`, `name` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
-| `resume` | `person`, `name`, `session` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
+| `start` | `person`, `name`, `template` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
+| `resume` | `person`, `name`, `session`, `template` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
 | `send` | `turn`, `message`, `words` | Hands the agent one message. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
 | `stream` | `after` | Sends again every event after place `after`, then goes on live. |
 | `stop` | | Ends the session's process and closes the conversation. What the host keeps of the session stays, for a resume. |
+
+`template`, on a shared host alone, is the agent template the conversation
+runs on (ORC-0077 point 10): the hub held it to one its person may use.
+The host runs that template's model, instructions, and tools, and refuses
+a template it does not know as `failed`. A person's own machine runs its
+own agent and gets no `template`.
 
 `person` is the sign-in address the conversation runs for. `name` is what
 the conversation is called where its person sees it on the host: a session's

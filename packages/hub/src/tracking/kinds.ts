@@ -58,6 +58,8 @@ export interface KindDef {
   readonly steps?: SomeLevels;
   /** How this program does each step it gives Sprout (VAN-5043 point 7), by state id, laid over its base's. */
   readonly stepRules?: Readonly<Record<string, string>>;
+  /** The agent template Start runs an item of this kind on when its person picks none: the program's default (ORC-0077 point 10). */
+  readonly template?: string;
 }
 
 /** What a goal kind may tailor (VAN-3108, VAN-3161, VAN-5054): its review categories, whether personal goals roll up into it, its words for a goal by shape, and its checkpoints, or the review months read as two of them. */
@@ -189,6 +191,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   const staleDays = k.stale_days ?? base?.staleDays;
   const startLimit = k.start_limit ?? base?.startLimit;
   const nowLimit = k.now_limit ?? base?.nowLimit;
+  const template = k.template ?? base?.template;
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
   // A kind may turn a step up from its base's level, never down (VAN-3135).
@@ -220,6 +223,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(goals ? { goals } : {}),
     ...(steps ? { steps } : {}),
     ...(Object.keys(stepRules).length ? { stepRules } : {}),
+    ...(template ? { template } : {}),
   };
   checkKind(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.

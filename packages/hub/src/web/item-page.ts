@@ -3,7 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
-import type { StartOffer } from '../tracking/order-start.ts';
+import type { StartOffer } from '../sprout/item-start.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import type { Snoozed } from '../desk/snooze.ts';
 import type { Card } from '../tracking/read.ts';
@@ -88,7 +88,7 @@ export interface ItemPageModel {
   readonly alignment?: Alignment | undefined;
   /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
   readonly agents?: ItemAgents | undefined;
-  /** Start, for a reader who may order it (ORC-1025). */
+  /** Start, for the owner, who may run it on an agent template or a machine of theirs (ORC-0077). */
   readonly start?: StartOffer | undefined;
   /** The reader's user id, to say a run's question waits on them. */
   readonly reader?: string | undefined;

@@ -11,10 +11,15 @@ import { findItem } from '../tracking/access.ts';
 import { endRun } from '../tracking/liveness.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { itemPart } from '../text/items.ts';
+import { advance } from '../sprout/hosted.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 const WORK = `title: Customer work
-kind: { prefix: CR, name: Customer request, base: work-item }
+kind: { prefix: CR, name: Customer request, base: work-item, template: brief-writer }
+views: []
+`;
+const FIXES = `title: Fixes
+kind: { prefix: FX, name: Fix, base: work-item, template: code-fixer }
 views: []
 `;
 const entity = (key: string, offered: string, extra: Record<string, unknown> = {}) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 3, owner: 'lead@example.com', discipline: 'work', model: 'a-model', offered, tested: 'passed', ...extra } });
@@ -52,7 +57,7 @@ const customers = world(async (t) => {
   const cy = await t.bearer('cy@example.com');
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  for (const yaml of [WORK, FIXES]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   for (const [n, who] of [bob, vera, cy].entries()) await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, 'author', 'user', $4)", [`g${n}`, ada.principal.orgId, wsId, who.principal.userId]);
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('customers', undefined, 'ada@example.com')]);
@@ -66,6 +71,7 @@ const customers = world(async (t) => {
   }
   await put(t.ctx, bob.principal, { kind: 'CR', title: 'A brief for Example Ltd', owner: 'me' }, 'p1');
   await put(t.ctx, vera.principal, { kind: 'CR', title: 'A brief for Acme', owner: 'me' }, 'p2');
+  await put(t.ctx, bob.principal, { kind: 'FX', title: 'Fix the order form', owner: 'me' }, 'p3');
   return { ada, bob, vera, cy, ws, agents };
 }, { env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
 
@@ -173,5 +179,30 @@ describe('agent templates on an item', () => {
     const down = await seeded({ down: true });
     expect(await itemPart(down.t.ctx, down.bob.principal, 'ACOM-1', 'templates')).toContain('the catalog did not answer (down for upkeep)');
     await expect(runAction(down.t.ctx, down.bob.principal, { item: 'ACOM-1', delegate: 'brief-writer' })).rejects.toThrow(/The catalog did not answer for its agent templates: down for upkeep/);
+  });
+
+  test('Start runs each kind of item on the template its kind names, on the shared host, and a second press answers the run that works', async () => {
+    const s = await seeded();
+    const text = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
+    expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: text.replace('shared: false', 'shared: true') }] }) })).status).toBe(200);
+    const keyOf = async (title: string) => (await s.t.ctx.db.query<{ key: string }>('select key from item_rows where title = $1', [title]))[0]!.key;
+    const start = (who: string, key: string, pick: Record<string, string> = {}) => s.t.app.request(`/api/v1/items/${key}/start`, { method: 'POST', headers: s.browser(who), body: JSON.stringify(pick) });
+    const ran: Record<string, string> = {};
+    for (const [title, template] of [['A brief for Example Ltd', 'brief-writer'], ['Fix the order form', 'code-fixer']] as const) {
+      const r = await start('bob@example.com', await keyOf(title));
+      expect(r.status).toBe(200);
+      const b = (await r.json()) as { conversation: { id: string; host: string; template: string }; started: boolean };
+      expect(b).toMatchObject({ started: true, conversation: { host: 'sandbox', template } });
+      await advance(s.t.ctx, b.conversation.id);
+      const sent = await s.t.ctx.db.query<{ command: { do: string; template?: string } }>('select command from sprout_host_commands where conversation_id = $1 order by id', [b.conversation.id]);
+      expect(sent[0]?.command).toMatchObject({ do: 'start', template });
+      ran[template] = b.conversation.id;
+    }
+    const brief = await keyOf('A brief for Example Ltd');
+    const again = (await (await start('bob@example.com', brief)).json()) as { conversation: { id: string }; started: boolean };
+    expect(again).toMatchObject({ started: false, conversation: { id: ran['brief-writer'] } });
+    // A template held from its person is no place to run, and only the owner starts an item.
+    expect((await start('bob@example.com', await keyOf('Fix the order form'), { template: 'new-writer' })).status).toBe(200);
+    expect((await start('bob@example.com', await keyOf('A brief for Acme'))).status).toBe(403);
   });
 });

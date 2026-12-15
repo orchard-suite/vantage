@@ -3855,16 +3855,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   line. An order is not work to a forecast. The hub's
   telemetry counts open orders by whose move, their tries, and the
   longest wait on a machine.
-  A person starts an item from its page with Start with agents
-  (ORC-1025): `POST
-  /items/:item/start` makes it the last goal of their open order for its
-  program (the item's scope) at that seat, or opens one in the item's
-  space, else their own, with no `from`. A `machine` order with no `from`
-  wakes the standing conversation its person named for the program
-  (`standing_runs`, one for each person and scope; a run on their machine
-  names itself with `stand` on the item tool or `POST /runs/stand`, and
-  naming another replaces it). With none named, Start is refused with
-  what to do and the agent templates the item offers.
+  A `machine` order with no `from` wakes the standing conversation its
+  person named for the program (`standing_runs`, one for each person and
+  scope; a run on their machine names itself with `stand` on the item
+  tool or `POST /runs/stand`, and naming another replaces it).
+- **Start on an item.** A run on an item is a conversation whose first
+  message is its item (ORC-0077 points 1, 10, 11). Its owner presses
+  Start on its page, or calls `POST /items/:item/start` with `template`
+  or `host`: an agent template they may use, which runs on the shared
+  host, or a machine of their own. With neither, the run takes the
+  template the item's kind names (`template:` on the kind, the program's
+  default), else their first machine. The hub sends the first message,
+  so the run acts from go. A press while a run of the item still works
+  answers that run. An order is not started from its page.
 - **Start one like this.** Any item with parts copies as a new plan
   (VAN-0007): the item and its parts, with titles, bodies and criteria,
   labels, owners, and the waits among them, and none of their history,

@@ -505,6 +505,7 @@ export const KindSchema = z
     goals: GoalsSchema.optional().describe('For a kind built on goal (VAN-3108, VAN-3161): its review categories, whether personal goals may roll up into its goals, and its checkpoints'),
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     sprout: KindSproutSchema.optional(),
+    template: z.string().regex(/^[a-z0-9][a-z0-9._@-]*$/).max(120).optional().describe("The agent template Start runs this kind's items on when its person picks none (ORC-0077 point 10): a template from the estate's catalog, by name. The program's default for this kind of item"),
     start_limit: z.number().int().min(0).max(50).optional().describe('Items one stream starts at a time (VAN-3165): a stream is a top level outcome and its parts, and work under no outcome is one stream. A start past it waits and says why. 0 turns it off. Taken from the base unless named here'),
     now_limit: z.number().int().min(0).max(50).optional().describe('Top level outcomes a program holds in now at a time (VAN-3164 point 5): a move into now past it waits and says why. 0 turns it off. Taken from the base unless named here'),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),

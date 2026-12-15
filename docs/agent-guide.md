@@ -6006,6 +6006,21 @@ space, and that the catalog lets the reader see. A template held for
 vetting is seen by its vetting audience alone, so only they are offered
 it.
 
+Start runs an item as a conversation on a template (ORC-0077). Its owner
+presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
+`{"template": "<name>"}` or `{"host": "<machine>"}`. Every template the
+catalog lets the owner see may run any item, on the shared host; Start
+also offers each machine the owner named as a host. With no pick, the run
+takes the template the item's type names:
+
+```yaml
+kind: { prefix: CR, name: Customer request, base: work-item, template: brief-writer }
+```
+
+else the owner's first machine. The hub sends the run its first message,
+so it starts work at once. A second press while the run still works
+answers that run, with `started: false`.
+
 - On the item's page its owner picks one under Hand to an agent.
 - `vantage_read SW-12#templates` lists them for an agent, one line each,
   with the action that hands the item to one:
@@ -6497,15 +6512,13 @@ it.
   on what is yours (on a machine, open the worker for the item that
   is next), and tell the person in a few lines, in that order, what
   shipped, what is next, and what waits on them.
-- A person starts an item from its page in a browser (ORC-1025): Start
-  with agents makes it the last item of their open order for its program where it
-  runs, or opens one, with no `from`. On their machine it wakes the
-  conversation they named there for the program: when they say a
-  conversation stands for a program, it names itself with
+- An order a person writes in a browser for their machine wakes the
+  conversation they named there for the program (ORC-1025): when they say
+  a conversation stands for a program, it names itself with
   `{"stand": {"scope": "<scope id>"}}` on `vantage_item`, and naming
   another replaces it. That conversation's woken turn opens the worker,
-  as for an order it wrote. With none named, the button says so and offers
-  the agent templates the item may run on.
+  as for an order it wrote. Start on an item's page runs the item itself,
+  as a conversation (see Agent templates), never as an order.
 - A person changes an order in words: you edit its items or links. They
   stop it with the `stop` move and a note.
 - Their open orders across spaces: `vantage_outline {"address": "?base: order owner: me state: open"}`.

@@ -25,7 +25,7 @@ import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
-import { startConversation } from './start.ts';
+import { defaultModel, startConversation } from './start.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -436,11 +436,6 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   return app;
-}
-
-function defaultModel(ctx: AppContext): string {
-  const m = ctx.config.AI_MODEL;
-  return m && /^claude/i.test(m) ? m : '';
 }
 
 function placeOf(v: string | undefined): number {

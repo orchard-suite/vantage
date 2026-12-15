@@ -146,7 +146,8 @@ export interface About {
  * id. `step` opens it on the work of the step the item stands in (VAN-5043):
  * what the step asks, its guide, and the move that ends it.
  */
-export type AboutRef = { readonly item: string; readonly step?: true | undefined } | { readonly run: string };
+/** What a conversation is opened from: an item; a step of one, whose button the person pressed; an item the person started, whose work it does from go; or a job's run. */
+export type AboutRef = { readonly item: string; readonly step?: true | undefined; readonly start?: true | undefined } | { readonly run: string };
 
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =
