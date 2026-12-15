@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.84.0](https://github.com/orchard-suite/vantage/compare/v6.83.1...v6.84.0) (2026-12-15)
+
+### Features
+
+* **vantage:** start an order's next goal on a host ([45a229b](https://github.com/orchard-suite/vantage/commit/45a229ba37860148f81ee37f103b4b91c68e0653))
+
 ## [6.83.1](https://github.com/orchard-suite/vantage/compare/v6.83.0...v6.83.1) (2026-12-15)
 
 ### Bug Fixes
