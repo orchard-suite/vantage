@@ -5,7 +5,7 @@
  * packages/hub/src/api/session.ts.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,6 +40,14 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
+// The start hook sets up the machine's listener: a test's never reaches the real login agents.
+const fakes = join(scratch, 'bin');
+mkdirSync(fakes, { recursive: true });
+for (const name of ['launchctl', 'systemctl']) {
+  writeFileSync(join(fakes, name), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(fakes, name), 0o755);
+}
+
 let n = 0;
 /** One Claude process: a live process to stand for it, and a home of its own. */
 function machine(opts: { readonly link?: string } = {}) {
@@ -48,7 +56,7 @@ function machine(opts: { readonly link?: string } = {}) {
   if (opts.link) writeFileSync(join(home, 'config', 'vantage', 'hub.json'), JSON.stringify({ url: opts.link, token: 'vt_saved' }, null, 2));
   const claude = Bun.spawn(['sleep', '120']);
   sleepers.push(claude);
-  const env = { PATH: process.env['PATH'] ?? '', HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'), CLAUDE_PID: String(claude.pid), CLAUDE_PROJECT_DIR: home, VANTAGE_BEAT_SECONDS: '1' };
+  const env = { PATH: `${fakes}:${process.env['PATH'] ?? ''}`, HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'), CLAUDE_PID: String(claude.pid), CLAUDE_PROJECT_DIR: home, VANTAGE_BEAT_SECONDS: '1' };
   const dir = join(home, 'state', 'vantage', 'sessions', String(claude.pid));
   const run = async (script: string, args: readonly string[], input?: unknown, from = HERE, more: Record<string, string> = {}): Promise<string> => {
     const p = Bun.spawn(['sh', join(from, script), ...args], { env: { ...env, ...more }, stdin: input === undefined ? 'ignore' : Buffer.from(JSON.stringify(input)), stdout: 'pipe', stderr: 'ignore' });
@@ -71,7 +79,9 @@ async function helper(m: ReturnType<typeof machine>, from = HERE): Promise<Recor
   const p = Bun.spawn(['sh', join(from, 'mcp-headers.sh')], { env: m.helperEnv, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' });
   const out = await new Response(p.stdout).text();
   await p.exited;
-  return JSON.parse(out) as Record<string, string>;
+  // The machine's listener key rides beside the run's (mcp-headers.test.ts).
+  const { 'x-vantage-listener-key': _listener, ...sent } = JSON.parse(out) as Record<string, string>;
+  return sent;
 }
 /** Waits for the calls to a route, since a hook sends in the background. */
 async function called(path: string, count = 1, from = 0): Promise<Call[]> {

@@ -56,6 +56,13 @@ async function grace(db: Db, orgId: string, after: number): Promise<string> {
   return `A space deleted from now waits ${plural(after, 'day')} before the purge.${waiting ? ` The ${plural(waiting, 'deleted space')} waiting now ${waiting === 1 ? 'keeps its' : 'keep their'} date.` : ''}`;
 }
 
+async function listeners(db: Db, orgId: string, on: boolean): Promise<string> {
+  if (on) return "Each person's listener resumes their sessions again on its next beat, except for the people an admin turned off one by one.";
+  const rows = await db.query<{ n: number }>('select count(*)::int as n from listeners where org_id = $1', [orgId]);
+  const n = Number(rows[0]?.n ?? 0);
+  return `${n ? `${plural(n, 'listener')} go${n === 1 ? 'es' : ''} quiet` : 'Every listener goes quiet'} on its next beat. A person's answer then waits until they go back to the conversation by hand.`;
+}
+
 /** What saving `after` over `before` would touch, a line for each setting that moves; none when nothing moves. */
 export async function hubSettingsTouches(db: Db, orgId: string, before: HubPolicy, after: HubPolicy): Promise<readonly Touch[]> {
   const moved = new Set(POLICY_KEYS.filter((k) => before[k] !== after[k]));
@@ -64,5 +71,6 @@ export async function hubSettingsTouches(db: Db, orgId: string, before: HubPolic
   if (moved.has('PUBLICATION_APPROVAL')) out.push({ what: 'Publications', line: await approvals(db, orgId, after.PUBLICATION_APPROVAL, 'publications') });
   if (moved.has('RETENTION_VERSIONS')) out.push({ what: 'Versions', line: await keeping(db, orgId, before.RETENTION_VERSIONS, after.RETENTION_VERSIONS) });
   if (moved.has('PURGE_GRACE_DAYS')) out.push({ what: 'Deleted spaces', line: await grace(db, orgId, after.PURGE_GRACE_DAYS) });
+  if (moved.has('LISTENERS')) out.push({ what: 'Listeners', line: await listeners(db, orgId, after.LISTENERS) });
   return out;
 }

@@ -13,7 +13,7 @@ withWire();
 const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => (e.textContent ?? '').trim());
 const button = (root: ParentNode, label: string): HTMLButtonElement => [...root.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
 
-const settings: HubSettings = { approvals: { connectors: false, publications: false }, keeping: { versions: 50, purge_grace_days: 30 } };
+const settings: HubSettings = { approvals: { connectors: false, publications: false }, keeping: { versions: 50, purge_grace_days: 30 }, listeners: { on: true } };
 
 const view = (tab: ViewOf<'admin-hub'>['tab']): ViewOf<'admin-hub'> => ({
   kind: 'admin-hub',

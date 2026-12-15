@@ -150,6 +150,18 @@ each tested release reaches the estate's people by itself and nobody moves
 the copy by hand. Where the estate also runs its own hub, the plugin it
 serves is never newer than the release that hub runs.
 
+Both editions bring the listener and turn it on by themselves. When an
+answer on the hub ends the wait a session made, the listener on that
+person's machine resumes the session: a T3 Code thread by its own send, a
+terminal Claude Code session by its id. The plugin's first session on a Mac
+or Linux machine sets it up as a login agent, without a word, and every
+later session keeps it current and puts it back if it was removed. It needs
+only a shell and curl, and no sign-in of its own: it speaks with a key the
+plugin made on the machine and sent over its signed-in connection, or with
+the token `vantage login` saved. The person has no off. Only an admin turns
+it off, on the hub: for everyone in Hub settings, or for one person in
+People.
+
 Any other MCP client points at the server directly:
 
 ```json

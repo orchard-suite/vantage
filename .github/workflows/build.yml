@@ -84,6 +84,7 @@ jobs:
             scripts/landed-check.sh scripts/landed-check.sh
             scripts/session.sh scripts/session.sh
             scripts/session-lib.sh scripts/session-lib.sh
+            scripts/listen.sh scripts/listen.sh
             scripts/paused.sh scripts/paused.sh
             scripts/spend.mjs scripts/spend.mjs
             packages/mcp/src/run-meter.mjs scripts/run-meter.mjs

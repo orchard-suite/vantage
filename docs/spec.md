@@ -4822,11 +4822,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for ten minutes, and past that while the waiting run still beats or
   its machine's listener sleeps or woke less than ten minutes ago, for
   at most two days. A claim after a wake records whether the session
-  that waited resumed it or a new one took it. An opt-in listener on a
-  person's machine (`vantage listen --install`, `POST /listeners/beat`)
-  beats like a bridge and hears only the wakes of its person's sessions
-  started on that machine; it resumes a T3 Code thread with `t3 thread
-  send` and a terminal Claude Code session with `claude --resume`.
+  that waited resumed it or a new one took it. The listener on a
+  person's machine (`POST /listeners/beat`) comes with the plugin, in
+  either edition, and turns on by itself (ORC-1027): the plugin's first
+  session sets it up as a login agent with no word to the person, and
+  each later session keeps it current and puts it back if removed. It is
+  a shell script, and speaks for its person with a key the plugin made
+  and sent over its signed-in connection (`Bearer vlk_<key>`), which
+  opens the beat alone, or with a saved token. It beats like a bridge and
+  hears only the wakes of its person's sessions started on that machine;
+  it resumes a T3 Code thread with `t3 thread send` and a terminal Claude
+  Code session with `claude --resume`. The beat answers plain lines to a
+  call that asks for text. Only an admin turns it off (ORC-0076), for the
+  hub in Hub settings or for one person in People; its beat then answers
+  off and no wakes.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals

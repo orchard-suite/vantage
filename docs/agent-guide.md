@@ -7841,10 +7841,10 @@ and the broker carries it as `vantage.item.woke`.
   days). Then a new session may take it, and the history says the one
   that waited was gone.
 - A session on a person's machine resumes there, never in a sandbox.
-  A person who opts in runs `vantage listen --install` on that
-  machine: the listener resumes a T3 Code thread by its own send and a
-  terminal Claude Code session by its id, and only sessions started on
-  that machine. A wake that came while the machine slept resumes when
+  The plugin brings a listener and turns it on by itself, with nothing
+  for the person to run: it resumes a T3 Code thread by its own send and
+  a terminal Claude Code session by its id, and only sessions started on
+  that machine. Only an admin turns it off, on the hub. A wake that came while the machine slept resumes when
   it wakes. A session you start from your own shell is a terminal
   session of its own: its wake resumes it, never your thread.
 
