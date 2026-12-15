@@ -17,6 +17,19 @@
  *          the bar, and the hub's own split of each surface's time.
  *   drop   drops the database and its files.
  *
+ * Against a twin (DEV-3003), a dev environment of a hub in real use with
+ * its own database restored from production's backups, `--hub` names its
+ * address in place of `--server`, and nothing starts on this machine:
+ *
+ *   pad    pads the twin to `--times` its own size: it reads the twin's
+ *          census (counts only), and builds the rest with the scenario
+ *          script through the twin's API, `--times` minus one more of the
+ *          same shape, all made up. `--database-url` is the twin's own
+ *          Postgres: the bench's lead, person-1, is made the twin's admin
+ *          there, since a twin restored from production already has one.
+ *   run    as above, against the twin. `--statements` needs `--database-url`.
+ *   drop   refuses: the twin is removed with dev, with its database.
+ *
  *   bun scripts/scenario/counts.ts --hub https://hub.example.com --out shape.json
  *   bun scripts/bench/perf.ts build --shape shape.json \
  *     --server postgres://postgres:pw@localhost:5432/postgres [--scale 10] [--database vantage_perf]
@@ -32,10 +45,10 @@ import { join } from 'node:path';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { makeScenario } from '../scenario/make.ts';
-import { totals, type Shape } from '../scenario/shape.ts';
+import { shapeOf, totals, type Census, type Shape } from '../scenario/shape.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
 import { runBench } from './perf/run.ts';
-import { startHub } from './hub-process.ts';
+import { remoteHub, startHub } from './hub-process.ts';
 
 const [verb, ...args] = process.argv.slice(2);
 const opt = (name: string, fallback?: string): string => {
@@ -45,17 +58,36 @@ const opt = (name: string, fallback?: string): string => {
   return v;
 };
 const log = (line: string): void => console.error(`${new Date().toISOString().slice(11, 19)} ${line}`);
+const TWIN = args.includes('--hub') ? opt('hub').replace(/\/$/, '') : undefined;
+const TWIN_DB = args.includes('--database-url') ? opt('database-url') : undefined;
 const DATABASE = opt('database', 'vantage_perf');
-const SERVER = opt('server');
+const SERVER = TWIN ? (TWIN_DB ?? '') : opt('server');
 const DIR = join(homedir(), '.cache', 'vantage', 'perf');
-const MANIFEST = join(DIR, `${DATABASE}.json`);
+const MANIFEST = join(DIR, TWIN ? `twin-${new URL(TWIN).host.replace(/[^a-z0-9.-]/gi, '_')}.json` : `${DATABASE}.json`);
 /** The deployed shape (deploy/helm/vantage/values.yaml): two web processes, each with the deployed pool. */
 const SHAPE = { webs: 2, database: DATABASE } as const;
 /** A build only writes, so it takes more web processes than the run's deployed shape. */
 const BUILD_SHAPE = { webs: 6, database: DATABASE } as const;
 const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_POOL: '10' };
 
-if (verb === 'build') {
+if (TWIN && verb === 'pad') {
+  if (!TWIN_DB) throw new Error("--database-url is needed: the bench's lead is made the twin's admin in its database");
+  const times = Number(opt('times', '10'));
+  const lead = 'person-1@example.com';
+  await promote(TWIN, TWIN_DB, lead);
+  const shape = shapeOf(await censusOf(TWIN, lead));
+  const t = totals(shape, times - 1);
+  log(`pad: the twin holds ${totals(shape).items} items; adding ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records, ${t.people} people to reach ${times} times`);
+  const built = await makeScenario([TWIN], shape, times - 1, { log, origin: TWIN });
+  log(`pad: ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents in ${Math.round(built.seconds)} s; ${built.refused.length} writes refused`);
+  for (const r of built.refused.slice(0, 10)) log(`  refused: ${r}`);
+  mkdirSync(DIR, { recursive: true });
+  writeFileSync(MANIFEST, JSON.stringify(manifestOf(built, shape, times), null, 1));
+  log(`pad: manifest ${MANIFEST}`);
+} else if (TWIN && verb === 'drop') {
+  console.error('a twin is removed with dev, with its database: dev env remove <twin>');
+  process.exit(2);
+} else if (verb === 'build') {
   const shape = JSON.parse(readFileSync(opt('shape'), 'utf8')) as Shape;
   const scale = Number(opt('scale', '10'));
   const t = totals(shape, scale);
@@ -75,7 +107,8 @@ if (verb === 'build') {
 } else if (verb === 'run') {
   if (!existsSync(MANIFEST)) throw new Error(`no manifest at ${MANIFEST}; run build first`);
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as Manifest;
-  const hub = await startHub(SERVER, ENV, undefined, SHAPE);
+  if (TWIN && args.includes('--statements') && !TWIN_DB) throw new Error('--statements reads the twin\'s Postgres: give --database-url');
+  const hub = TWIN ? remoteHub(TWIN, TWIN_DB) : await startHub(SERVER, ENV, undefined, SHAPE);
   let failed = false;
   try {
     const result = await runBench(hub, SERVER, manifest, {
@@ -83,6 +116,7 @@ if (verb === 'build') {
       seconds: Number(opt('seconds', '60')),
       only: args.includes('--only') ? opt('only').split(',') : undefined,
       statements: args.includes('--statements'),
+      redrawsPerMinute: Number(opt('redraws', '1')),
       log,
     });
     failed = result.over.length > 0;
@@ -99,7 +133,7 @@ if (verb === 'build') {
 } else if (verb === 'drop') {
   await drop();
 } else {
-  console.error('perf.ts build | run | drop; see the top of the file');
+  console.error('perf.ts build | pad | run | drop; see the top of the file');
   process.exit(2);
 }
 
@@ -112,3 +146,37 @@ async function drop(): Promise<void> {
   rmSync(MANIFEST, { force: true });
 }
 
+/** Signs the bench's lead in to the twin, then makes them its admin in the twin's own database: the twin is a copy, and nothing of production's changes. */
+async function promote(hub: string, databaseUrl: string, lead: string): Promise<void> {
+  await call(hub, lead, 'GET', '/me');
+  const db = connectPostgres(databaseUrl, silentLogger, { max: 1 });
+  try {
+    const rows = await db.query<{ id: string }>("update users set system_role = 'platform' where lower(email) = $1 returning id", [lead]);
+    if (!rows.length) throw new Error(`${lead} signed in but has no row in the twin's database; is --database-url the twin's?`);
+  } finally {
+    await db.close();
+  }
+  log(`pad: ${lead} is the twin's admin`);
+}
+
+/** The twin's newest census, counted now when it has none. */
+async function censusOf(hub: string, lead: string): Promise<Census> {
+  const read = async (): Promise<Census | null> => (await call<{ view: { census: Census | null } }>(hub, lead, 'GET', '/admin/load?hours=1')).view.census;
+  const had = await read();
+  if (had) return had;
+  await call(hub, lead, 'POST', '/admin/load/census');
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 10_000));
+    const got = await read();
+    if (got) return got;
+  }
+  throw new Error('the twin did not count itself within ten minutes');
+}
+
+/** One call to a hub as a person, signed in by the proxy's headers. */
+async function call<T = unknown>(hub: string, email: string, method: string, path: string): Promise<T> {
+  const res = await fetch(`${hub}/api/v1${path}`, { method, headers: { 'x-forwarded-user': email, 'x-forwarded-email': email, origin: hub, accept: 'application/json' } });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${text.slice(0, 200)}`);
+  return JSON.parse(text) as T;
+}
