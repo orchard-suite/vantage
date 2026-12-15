@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.93.0](https://github.com/orchard-suite/vantage/compare/v6.92.0...v6.93.0) (2026-12-15)
+
+### Features
+
+* **vantage:** measure a twin's bench in stages ([4210592](https://github.com/orchard-suite/vantage/commit/4210592446f76bc4b03250857de1e0c2a553a100))
+
 ## [6.92.0](https://github.com/orchard-suite/vantage/compare/v6.91.0...v6.92.0) (2026-12-15)
 
 ### Features
