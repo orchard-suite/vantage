@@ -5,9 +5,9 @@
  * and standards the hub holds. A save over its budget fails here; lower a
  * budget when a save needs fewer.
  */
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Db } from '../db/db.ts';
 import { rebuildNow } from '../standards/publish.ts';
@@ -38,11 +38,10 @@ const statementsOf = async (call: () => Promise<unknown>): Promise<number> => {
   return sent;
 };
 
-beforeAll(async () => {
-  t = await testApp();
+/** An estate of many stewarded scopes with standards to carry, and Ada's Shop of notes and a small and a large book. */
+const estate = world(async (t) => {
   const admin = await agent(t, (await t.bearer('root', { admin: true })).headers);
-  ada = await agent(t, (await t.bearer('ada')).headers);
-  // An estate of many scopes, each with a steward, and lines its standards carry.
+  const shop = await agent(t, (await t.bearer('ada')).headers);
   const teams = Array.from({ length: SCOPES }, (_, i) => `  - id: team-${i}\n    name: Team ${i}\n    kind: team\n    parent: acme\n    steward: lead${i}@example.com\n`).join('');
   await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Org' } });
   await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'org', prefix: 'ORG', name: 'Org decisions' } });
@@ -51,14 +50,19 @@ beforeAll(async () => {
     const header = stringify({ title: `Rule ${i}`, status: 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], position: { line: `Rule ${i} holds.`, binding: 'must', binds: ['people'] } });
     await admin.call('vantage_write', { writes: [{ address: 'ORG', text: `---\n${header}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n` }] });
   }
-  await ada.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });
-  await ada.call('vantage_write', { writes: Array.from({ length: 20 }, (_, i) => ({ address: `shop/note-${i}`, text: `title: Note ${i}\nnodes:\n  - id: box\n    name: Box ${i}\n` })) });
-  await ada.call('vantage_write', { writes: [...book('small', 2), ...book('large', 20)] });
-  Object.assign(t.ctx, { db: counting(t.ctx.db) });
-}, 60_000);
+  await shop.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });
+  await shop.call('vantage_write', { writes: Array.from({ length: 20 }, (_, i) => ({ address: `shop/note-${i}`, text: `title: Note ${i}\nnodes:\n  - id: box\n    name: Box ${i}\n` })) });
+  await shop.call('vantage_write', { writes: [...book('small', 2), ...book('large', 20)] });
+  return {};
+});
 
-afterAll(async () => {
-  await t.ctx.db.close();
+/** The tests share one hub, its database counting every statement. */
+beforeAll(async () => {
+  t = await estate();
+  ada = await agent(t, (await t.bearer('ada')).headers);
+  // A rewrite names the version its session read.
+  await ada.call('vantage_read', { addresses: ['shop/note-3'] });
+  Object.assign(t.ctx, { db: counting(t.ctx.db) });
 });
 
 test('a patch of one line sends as many statements on a document of twenty pages as on one of two, within its budget', async () => {

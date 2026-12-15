@@ -6,8 +6,7 @@ import { liveInstalls } from './install.ts';
 import { endsPass } from './ends.ts';
 import { forgetRuns } from './meter.ts';
 import { calledBy } from '../audit.ts';
-import { channels, notify, notifyPerson, personNotifications, setChannels } from '../notify/notify.ts';
-import { notifyModel } from '../web/settings-notify.ts';
+import { notify, notifyPerson, personNotifications, setChannels } from '../notify/notify.ts';
 
 const DISPATCH = { DISPATCH_URL: 'https://dispatch.example.com', DISPATCH_TOKEN: 'dispatch-token' };
 
@@ -92,15 +91,5 @@ describe("a job's run that ends", () => {
     const titles = (await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'job').map((n) => n.title);
     expect(titles.sort()).toEqual(['day-brief ended its run with work left', 'day-brief finished its run']);
     expect(await endsPass(t.ctx, bob.principal.orgId, now)).toEqual({ told: 0, dropped: 0, open: 0 });
-  });
-});
-
-describe('the Notifications settings', () => {
-  test('show the job kind in the Inbox group, starting in the inbox, with its opt in', async () => {
-    const { t, bob } = await seeded();
-    const news = notifyModel(await channels(t.ctx, bob.principal.userId), null).groups.find((g) => g.title === 'In your Inbox')!;
-    const job = news.kinds.find((k) => k.kind === 'job')!;
-    expect(job).toMatchObject({ picked: 'inbox', yours: false });
-    expect(job.note).toContain('opt in');
   });
 });

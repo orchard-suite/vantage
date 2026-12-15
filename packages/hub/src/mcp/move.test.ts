@@ -1,20 +1,23 @@
 import { describe, expect, test } from 'bun:test';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
+import { agent } from './testing.ts';
 
 const PLAN = 'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item }\nviews: []\n';
 const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\nsaid: [decide it as written]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
 
+/** An author in their own workspace. */
+const author = world(async (t) => {
+  await t.bearer('author');
+  return {};
+});
+
 describe('a program moves into a space of its own', () => {
   test('an agent makes the space, then moves the roadmap with its items and the registry with its records; the old address sends it on', async () => {
-    const t = await testApp();
+    const t = await author();
     const me = await t.bearer('author');
     const home = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const client = new Client({ name: 'test', version: '0' });
-    const fetchViaApp = (input: string | URL, init?: RequestInit): Promise<Response> => Promise.resolve(t.app.request(String(input), init));
-    await client.connect(new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: fetchViaApp, requestInit: { headers: me.headers } }));
-    const call = async (name: string, args: Record<string, unknown>): Promise<string> => ((await client.callTool({ name, arguments: args })) as { content: { text: string }[] }).content[0]!.text;
+    const bot = await agent(t, me.headers);
+    const call = async (name: string, args: Record<string, unknown>): Promise<string> => (await bot.attempt(name, args)).text;
 
     expect(await call('vantage_workspaces', { action: 'create', name: 'Shop' })).toBe('made space shop (Shop); you are its author');
     expect(await call('vantage_workspaces', {})).toContain('shop  Shop  (team, author)');
@@ -43,19 +46,14 @@ describe('a program moves into a space of its own', () => {
     const record = await t.app.request(`/w/${home}/decisions/SHOP-2001`, { headers: me.headers });
     expect(record.headers.get('location')).toBe('/w/shop/decisions/SHOP-2001');
 
-    await client.close();
-    await t.ctx.db.close();
   });
 
   test('a document takes a new slug in its own space or with a move; the old address names the new one, a rename back reclaims it, and a taken slug is refused', async () => {
-    const t = await testApp();
+    const t = await author();
     const me = await t.bearer('author');
     const home = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const client = new Client({ name: 'test', version: '0' });
-    const fetchViaApp = (input: string | URL, init?: RequestInit): Promise<Response> => Promise.resolve(t.app.request(String(input), init));
-    await client.connect(new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: fetchViaApp, requestInit: { headers: me.headers } }));
-    const result = async (name: string, args: Record<string, unknown>) => (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
-    const call = async (name: string, args: Record<string, unknown>): Promise<string> => (await result(name, args)).content[0]!.text;
+    const bot = await agent(t, me.headers);
+    const call = async (name: string, args: Record<string, unknown>): Promise<string> => (await bot.attempt(name, args)).text;
     await call('vantage_workspaces', { action: 'create', name: 'Shop' });
     await call('vantage_write', { writes: [{ address: `${home}/shop-roadmap`, text: PLAN }, { address: 'shop/billing', text: 'title: Billing\nviews: []\n' }] });
 
@@ -72,12 +70,10 @@ describe('a program moves into a space of its own', () => {
     const page = await t.app.request(`/w/${home}/shop-roadmap`, { headers: me.headers });
     expect(page.headers.get('location')).toBe('/w/shop/roadmap');
 
-    const taken = await result('vantage_move', { address: 'shop/roadmap', slug: 'billing' });
+    const taken = await bot.attempt('vantage_move', { address: 'shop/roadmap', slug: 'billing' });
     expect(taken.isError).toBe(true);
-    expect(taken.content[0]!.text).toContain('Shop already has a diagram at billing');
+    expect(taken.text).toContain('Shop already has a diagram at billing');
     expect(await call('vantage_move', { address: 'SHOP', slug: 'x' })).toContain('to is required to move a registry');
 
-    await client.close();
-    await t.ctx.db.close();
   });
 });

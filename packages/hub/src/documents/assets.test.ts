@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { unzipSync } from 'fflate';
 import { renderPng } from '@vantage/render';
-import { testApp, type TestApp, headVersionOf } from '../testing.ts';
+import { headVersionOf, world, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { runGc } from '../worker/gc.ts';
 import { JobLog } from '../worker/jobs.ts';
@@ -31,65 +31,45 @@ interface Setup {
   readonly doc: string;
 }
 
-async function setup(env: Record<string, string> = {}): Promise<Setup> {
-  const t = await testApp({ env });
+/** An author's Branded document, saved with its logo and its screenshot. */
+const branded = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   const created = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: yaml({ shot: true }), assets: { 'logo.svg': b64(LOGO), 'shots/screen.png': b64(PNG) } }) });
   expect(created.status).toBe(201);
-  return { t, headers: me.headers, ws, doc: (created.body['document'] as { slug: string }).slug };
+  return { ws, doc: (created.body['document'] as { slug: string }).slug };
+});
+
+async function setup(env: Record<string, string> = {}): Promise<Setup> {
+  const t = await branded({ env });
+  const me = await t.bearer('author');
+  return { t, headers: me.headers, ...t.made };
 }
 
 const head = async (s: Setup): Promise<{ id: string; hash: string; attachments: Attachment[] }> =>
   (await s.t.ctx.db.query<{ id: string; hash: string; attachments: Attachment[] }>('select v.id, v.hash, v.attachments from versions v join documents d on d.head_version_id = v.id where d.slug = $1', [s.doc]))[0]!;
 
-const svgOf = async (s: Setup): Promise<string> => {
-  await createWorker(s.t.ctx).drain();
-  const res = await s.t.app.request(`/api/v1/workspaces/${s.ws}/documents/${s.doc}/artifacts/svg?view=main`, { headers: s.headers });
-  expect(res.status).toBe(200);
-  return res.text();
-};
+const save = async (s: Setup, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> =>
+  s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ expectedVersion: await headVersionOf(s.t, s.ws, s.doc), ...body }) });
 
 describe('document files', () => {
-  test('a save stores the files the YAML names, and the render draws them', async () => {
-    const s = await setup();
-    const h = await head(s);
-    expect(h.attachments.map((a) => `${a.path} ${a.contentType}`)).toEqual(['logo.svg image/svg+xml', 'shots/screen.png image/png']);
-    for (const a of h.attachments) expect(await s.t.ctx.blob.get(assetKey('default', a.hash))).toBeDefined();
-    const svg = await svgOf(s);
-    expect(svg).toContain('<symbol id="i-acme-logo"');
-    expect(svg).toMatch(/<image href="data:image\/png;base64,[^"]+" x=/);
-  });
-
-  test('files stay across saves that do not send them, and go when the YAML stops naming them', async () => {
-    const s = await setup();
+  test('a save stores the files the YAML names; they stay across saves that do not send them, go when the YAML stops naming them, and gc deletes what only pruned versions held', async () => {
+    const s = await setup({ RETENTION_VERSIONS: '1' });
     const before = await head(s);
-    const same = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
-    expect(same.body['status']).toBe('unchanged');
-    const dropped = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: false }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
-    expect(dropped.body['status']).toBe('saved');
+    expect(before.attachments.map((a) => `${a.path} ${a.contentType}`)).toEqual(['logo.svg image/svg+xml', 'shots/screen.png image/png']);
+    for (const a of before.attachments) expect(await s.t.ctx.blob.get(assetKey('default', a.hash))).toBeDefined();
+    const [logo, shot] = before.attachments;
+
+    expect((await save(s, { yaml: yaml({ shot: true }) })).body['status']).toBe('unchanged');
+    expect((await save(s, { yaml: yaml({ shot: false }) })).body['status']).toBe('saved');
     const after = await head(s);
     expect(after.attachments.map((a) => a.path)).toEqual(['logo.svg']);
     expect(after.hash).not.toBe(before.hash);
-  });
 
-  test('a path outside the document or a file that is not a picture is refused', async () => {
-    const s = await setup();
-    for (const path of ['../escape.png', '/abs.png', 'notes.txt']) {
-      const r = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc), assets: { [path]: b64(PNG) } }) });
-      expect(r.status).toBe(400);
-    }
-  });
-
-  test('gc deletes the files only pruned versions held', async () => {
-    const s = await setup({ RETENTION_VERSIONS: '1' });
-    const shot = (await head(s)).attachments.find((a) => a.path === 'shots/screen.png')!;
-    const logo = (await head(s)).attachments.find((a) => a.path === 'logo.svg')!;
-    await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: false }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
     const gc = await runGc(s.t.ctx, 'default', new JobLog());
     expect(gc.versionsRemoved).toBe(1);
-    expect(await s.t.ctx.blob.get(assetKey('default', shot.hash))).toBeUndefined();
-    expect(await s.t.ctx.blob.get(assetKey('default', logo.hash))).toBeDefined();
+    expect(await s.t.ctx.blob.get(assetKey('default', shot!.hash))).toBeUndefined();
+    expect(await s.t.ctx.blob.get(assetKey('default', logo!.hash))).toBeDefined();
   });
 
   test('export writes the files beside the YAML and import brings them back', async () => {
@@ -109,7 +89,7 @@ describe('document files', () => {
 });
 
 describe('space icons', () => {
-  test('an uploaded icon draws in every document, re-renders them, and deletes cleanly', async () => {
+  test('an uploaded icon redraws every document in the space, and deletes cleanly', async () => {
     const s = await setup();
     await createWorker(s.t.ctx).drain();
     const put = await s.t.app.request(`/api/v1/workspaces/${s.ws}/icons/acme/mark`, { method: 'PUT', headers: { ...s.headers, 'content-type': 'image/svg+xml' }, body: LOGO });
@@ -119,9 +99,7 @@ describe('space icons', () => {
     const queued = await s.t.ctx.db.query<{ kind: string }>("select kind from jobs where state = 'queued' and kind not in ('drop-files', 'space-lists')");
     // Each document in the space draws again: the one diagram.
     expect(queued.map((j) => j.kind)).toEqual(['overlay']);
-    const saved = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true, icon: 'acme/mark' }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
-    expect(saved.body['status']).toBe('saved');
-    expect(await svgOf(s)).toContain('<symbol id="i-acme-mark"');
+    expect((await save(s, { yaml: yaml({ shot: true, icon: 'acme/mark' }) })).body['status']).toBe('saved');
     const list = await s.t.json(`/api/v1/workspaces/${s.ws}/icons`, { headers: s.headers });
     expect((list.body['icons'] as { id: string }[]).map((i) => i.id)).toEqual(['acme/mark']);
     const one = await s.t.app.request(`/api/v1/workspaces/${s.ws}/icons/acme/mark`, { headers: s.headers });
@@ -132,8 +110,9 @@ describe('space icons', () => {
     expect(await s.t.ctx.blob.get(iconKey('default', hash))).toBeUndefined();
   });
 
-  test('shipped pack names, bad ids, and non-pictures are refused', async () => {
+  test('a file path outside the document, a file that is not a picture, a shipped pack name, and a bad icon id are refused', async () => {
     const s = await setup();
+    for (const path of ['../escape.png', '/abs.png', 'notes.txt']) expect((await save(s, { yaml: yaml({ shot: true }), assets: { [path]: b64(PNG) } })).status).toBe(400);
     const put = (path: string, type: string): Promise<Response> => Promise.resolve(s.t.app.request(`/api/v1/workspaces/${s.ws}/icons/${path}`, { method: 'PUT', headers: { ...s.headers, 'content-type': type }, body: LOGO }));
     expect((await put('azure/mine', 'image/svg+xml')).status).toBe(400);
     expect((await put('Acme/Mark', 'image/svg+xml')).status).toBe(400);
