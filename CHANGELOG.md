@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.3](https://github.com/orchard-suite/vantage/compare/v6.109.2...v6.109.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** a held-back job run reads as over ([b6ff65c](https://github.com/orchard-suite/vantage/commit/b6ff65c8716eb5fb24d2cb4440bde9cfa8830fb2))
+
 ## [6.109.2](https://github.com/orchard-suite/vantage/compare/v6.109.1...v6.109.2) (2026-12-15)
 
 ### Bug Fixes
