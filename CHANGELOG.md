@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.87.3](https://github.com/orchard-suite/vantage/compare/v6.87.2...v6.87.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** show an orrery widget's times as times ([6e744be](https://github.com/orchard-suite/vantage/commit/6e744be62e6f8f001cc772e884c3869ad52a1a04))
+
 ## [6.87.2](https://github.com/orchard-suite/vantage/compare/v6.87.1...v6.87.2) (2026-12-15)
 
 ### Bug Fixes
