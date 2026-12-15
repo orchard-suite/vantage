@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.72.0](https://github.com/orchard-suite/vantage/compare/v6.71.0...v6.72.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the listener comes with the plugin ([ca64e5f](https://github.com/orchard-suite/vantage/commit/ca64e5fd23179e9becaa3a187e09f238e24e4bea))
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin to main's tools ([9d20f0c](https://github.com/orchard-suite/vantage/commit/9d20f0c97874d2f76ee277a809e6cea832de4873))
+* **vantage:** move sprout's pin for supersede ([ac8fff3](https://github.com/orchard-suite/vantage/commit/ac8fff3e0033a5ec889553c44f056e0b844764a9))
+* **vantage:** keep listener keys out of the catalog ([3ff47c2](https://github.com/orchard-suite/vantage/commit/3ff47c29acc60d27806cd8983b032336e9aa0443))
+
 ## [6.71.0](https://github.com/orchard-suite/vantage/compare/v6.70.1...v6.71.0) (2026-12-15)
 
 ### Features
