@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.61.1](https://github.com/orchard-suite/vantage/compare/v6.61.0...v6.61.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** split the render pool test as it ran green ([48b731d](https://github.com/orchard-suite/vantage/commit/48b731d1a96d0f19908af3284b5028f4c119b984))
+
 ## [6.61.0](https://github.com/orchard-suite/vantage/compare/v6.60.0...v6.61.0) (2026-12-15)
 
 ### Features
