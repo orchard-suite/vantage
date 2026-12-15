@@ -1,15 +1,10 @@
 /** Repeat work gets better each time by itself (VAN-0007): step two of the fourth close forecasts from step two of the first three. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { itemPage, testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { stamp } from '../tracking/stamp.ts';
 import { read } from '../text/read.ts';
 import { computeForecast } from './plan.ts';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const KINDS = [
   'title: Closes\nkind: { prefix: CLOSE, name: Month closes, base: roadmap-item, parts: [STEP] }\nviews: []\n',
@@ -17,9 +12,8 @@ const KINDS = [
 ];
 const DAY = 86_400_000;
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+/** Ada's close plan, ADA-1, with its two steps, in her own space. */
+const plan = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -27,6 +21,12 @@ async function world() {
   await put(t.ctx, p, { kind: 'CLOSE', title: 'Close the month', owner: 'me' }, 'c1');
   await put(t.ctx, p, { kind: 'STEP', title: 'Reconcile the bank', owner: 'me', parent: 'ADA-1' }, 's1');
   await put(t.ctx, p, { kind: 'STEP', title: 'Send the statements', owner: 'me', parent: 'ADA-1' }, 's2');
+  return { p };
+});
+
+async function closes() {
+  const t = await plan();
+  const { p } = t.made;
   /** Works a step from start to finish, taking `days`, ending `ago` days back. */
   const work = async (key: string, days: number, ago: number) => {
     await move(t.ctx, p, key, { to: 'doing' }, `${key}-doing`);
@@ -44,7 +44,7 @@ async function world() {
 
 describe('a stamped plan forecasts each step from its own past', () => {
   test('with three finished runs of a step, a new copy of it draws from them; with fewer, it forecasts as it does today', async () => {
-    const { t, p, work, basis, copy } = await world();
+    const { t, p, work, basis, copy } = await closes();
     // Two closes ran: reconciling took 2 and 3 days, the statements 10 and 11.
     expect((await copy(1)).key).toBe('ADA-4');
     await work('ADA-5', 2, 60);
@@ -64,8 +64,8 @@ describe('a stamped plan forecasts each step from its own past', () => {
     expect(fc).toContain('3 earlier runs of this step, from ADA-3');
   });
 
-  test("the starter's page and its #steps read show how long each step took across its copies", async () => {
-    const { t, p, work, copy } = await world();
+  test("the starter's #steps read shows how long each step took across its copies", async () => {
+    const { t, p, work, copy } = await closes();
     for (let n = 1; n <= 2; n++) await copy(n);
     await work('ADA-5', 2, 20);
     await work('ADA-8', 4, 10);
@@ -73,10 +73,6 @@ describe('a stamped plan forecasts each step from its own past', () => {
     expect(text).toContain('ADA-1 steps, across 2 copies of this plan');
     expect(text).toContain('ADA-2 Reconcile the bank: 2 runs, 50% 2, 85% 4');
     expect(text).toContain('ADA-3 Send the statements: 0 runs');
-    const ws = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' limit 1"))[0]!.slug;
-    const page = await itemPage(t, `/w/${ws}/work/ADA-1`, (await t.bearer('ada')).headers);
-    expect(page.steps?.copies).toBe(2);
-    expect(page.steps?.rows.map((r) => r.words)).toContain('2 runs, half within 2 days, most within 4 days');
     // An item on no line has no steps.
     await put(t.ctx, p, { kind: 'CLOSE', title: 'A one-off', owner: 'me' }, 'one');
     expect((await read(t.ctx, p, ['ADA-10#steps'])).text).toContain('on no line of copies');

@@ -10,7 +10,9 @@
  * Each load is timed whole: its steps in order, a step's requests at once.
  * After each level the hub's own ledger (VAN-3107) says where each route's
  * time went: the database, files, calls out, or its own code, and how many
- * statements one request sent.
+ * statements one request sent. At the end the hub's own timings of the
+ * same routes stand beside the bench's: on a twin nobody else uses, the
+ * two measure the same loads, from outside and from inside.
  */
 import type { BenchHub } from '../hub-process.ts';
 import { connectPostgres } from '../../../packages/hub/src/db/postgres.ts';
@@ -27,6 +29,8 @@ export interface RunOptions {
   readonly only?: readonly string[] | undefined;
   /** Keep the busiest statements of each surface at level 1, from pg_stat_statements. */
   readonly statements: boolean;
+  /** Bulk redraws a minute beside the people, at each level past 1. */
+  readonly redrawsPerMinute: number;
   readonly log: (line: string) => void;
 }
 
@@ -68,6 +72,16 @@ export interface Statement {
   readonly rows: number;
 }
 
+/** A route's timings as the hub's own ledger kept them over the run's window. */
+export interface HubTiming {
+  readonly surface: string;
+  readonly route: string;
+  readonly calls: number;
+  readonly p50: number | null;
+  readonly p95: number | null;
+  readonly p99: number | null;
+}
+
 export interface RunResult {
   readonly at: string;
   readonly manifest: Pick<Manifest, 'scale' | 'counts' | 'built'>;
@@ -75,6 +89,8 @@ export interface RunResult {
   readonly timings: readonly Timing[];
   readonly splits: readonly Split[];
   readonly statements: readonly Statement[];
+  /** The hub's own timings of the surfaces' routes, beside the bench's. */
+  readonly hub: readonly HubTiming[];
   /** Each surface and level past the bar or its budget, a line each. */
   readonly over: readonly string[];
 }
@@ -102,8 +118,8 @@ class Client {
     const e = a.admin ? this.subject.admin : this.subject.email;
     const headers: Record<string, string> = a.tool
       ? { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }
-      : { 'x-forwarded-user': e, 'x-forwarded-email': e, origin: this.origin, ...(a.page ? { 'x-vantage-page': '1', accept: 'application/json' } : a.html ? { accept: 'text/html' } : { accept: 'application/json' }), ...(a.body !== undefined ? { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() } : {}) };
-    const body = a.tool ? JSON.stringify({ jsonrpc: '2.0', id: ++this.id, method: 'tools/call', params: { name: a.tool.name, arguments: a.tool.args } }) : a.body !== undefined ? JSON.stringify(a.body) : undefined;
+      : { 'x-forwarded-user': e, 'x-forwarded-email': e, origin: this.origin, ...(a.page ? { 'x-vantage-page': '1', accept: 'application/json' } : a.html ? { accept: 'text/html' } : { accept: 'application/json' }), ...(a.body !== undefined ? { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() } : a.raw ? { 'content-type': a.raw.type } : {}) };
+    const body = a.tool ? JSON.stringify({ jsonrpc: '2.0', id: ++this.id, method: 'tools/call', params: { name: a.tool.name, arguments: a.tool.args } }) : a.body !== undefined ? JSON.stringify(a.body) : a.raw?.text;
     try {
       const res = await fetch(`${this.url}${a.path}`, { method: a.method, headers, ...(body ? { body } : {}) });
       const text = await res.text();
@@ -170,7 +186,7 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
 }
 
 interface LedgerView {
-  view: { routes: { name: string; calls: number }[]; split: { work: string; count: number; ms: number; parts: Record<string, number>; statements: number; rows: number }[] };
+  view: { routes: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; tools: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; split: { work: string; count: number; ms: number; parts: Record<string, number>; statements: number; rows: number }[] };
 }
 
 /** The hub's ledger, per route, summed: read before and after a level, the difference is that level's. */
@@ -208,7 +224,8 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   };
   const splits: Split[] = [];
   const statements: Statement[] = [];
-  const pg = connectPostgres(server, silentLogger, { max: 1 });
+  // Statements are read from the hub's own database, which a twin's bench reaches only when it is given its address.
+  const pg = o.statements ? connectPostgres(server, silentLogger, { max: 1 }) : undefined;
   try {
     for (const level of o.levels) {
       const before = await ledger(hub, m.lead);
@@ -218,22 +235,29 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
         const turn = clients.slice(0, 20);
         for (const s of chosen) {
           await clients[0]!.load(s); // warm: the first load starts what a process starts once
-          if (o.statements) await pg.exec('select pg_stat_statements_reset()');
+          if (pg) await pg.exec('select pg_stat_statements_reset()');
           const runs = s.writes ? 10 : 20;
           for (let i = 0; i < runs; i++) note(level, s, await turn[i % turn.length]!.load(s));
-          if (o.statements) statements.push(...(await busiest(pg, new URL(hub.databaseUrl).pathname.slice(1), s.id, runs)));
+          if (pg) statements.push(...(await busiest(pg, new URL(hub.databaseUrl).pathname.slice(1), s.id, runs)));
           o.log(`level 1: ${s.id} ${Math.round(pct(samples.get(`1\t${s.id}`)!.ms, 95))} ms p95`);
         }
       } else {
-        await atOnce(clients.slice(0, level), chosen, model, o.seconds, level, note, o.log);
+        await atOnce(clients.slice(0, level), chosen, model, o.seconds, level, o.redrawsPerMinute, note, o.log);
       }
       // The ledger stores its counts once a minute.
       await sleep(65_000);
       splits.push(...splitsOf(before, await ledger(hub, m.lead), level));
     }
   } finally {
-    await pg.close();
+    await pg?.close();
   }
+  const hubView = (await as<LedgerView>(hub.url, m.lead, 'GET', '/admin/load?hours=24')).view;
+  const hubTimings: HubTiming[] = chosen.flatMap((s) =>
+    s.routes.flatMap((route) => {
+      const r = route.startsWith('tool ') ? hubView.tools.find((t) => t.name === route.slice(5)) : hubView.routes.find((t) => t.name === route);
+      return r ? [{ surface: s.id, route, calls: r.calls, p50: r.p50, p95: r.p95, p99: r.p99 }] : [];
+    }),
+  );
   const timings: Timing[] = [...samples].map(([k, x]) => {
     const [level, id] = k.split('\t') as [string, string];
     const errs = x.errors;
@@ -245,12 +269,14 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
     ...(t.errors ? [`${t.surface} at ${t.level}: ${t.errors} of ${t.n} failed: ${t.error}`] : []),
   ]);
   printTable(timings, o.levels);
-  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, over };
+  printHub(hubTimings);
+  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over };
 }
 
 /** `level` people at once with their agents, the organization's pollers, and a prober over every surface. */
-async function atOnce(clients: readonly Client[], chosen: readonly Surface[], model: Model, seconds: number, level: number, note: (level: number, s: Surface, r: { ms: number; error?: string }) => void, log: (line: string) => void): Promise<void> {
+async function atOnce(clients: readonly Client[], all: readonly Surface[], model: Model, seconds: number, level: number, redrawsPerMinute: number, note: (level: number, s: Surface, r: { ms: number; error?: string }) => void, log: (line: string) => void): Promise<void> {
   const until = Date.now() + seconds * 1000;
+  const chosen = all.filter((s) => !s.paced);
   const pick = (who: 'person' | 'agent'): Surface => {
     const pool = chosen.filter((s) => s.who === who);
     const total = pool.reduce((n, s) => n + (model.mix[s.id] ?? 0), 0);
@@ -284,8 +310,17 @@ async function atOnce(clients: readonly Client[], chosen: readonly Surface[], mo
       await sleep(2000);
     }
   }) : [];
-  log(`level ${level}: ${clients.length} people and their agents for ${seconds} s`);
-  await Promise.all([...clients.map((c) => loop(c, 'person', personGap)), ...clients.map((c) => loop(c, 'agent', agentGap)), prober(), prober(), ...pollers]);
+  // Work too heavy for a person's pace (a bulk redraw) runs at its own named rate, on its own clock.
+  const paced = all.filter((s) => s.paced).map(async (s, i) => {
+    if (redrawsPerMinute <= 0) return;
+    await sleep(10_000);
+    for (let n = i; Date.now() < until; n++) {
+      note(level, s, await clients[n % clients.length]!.load(s));
+      await sleep(60_000 / redrawsPerMinute);
+    }
+  });
+  log(`level ${level}: ${clients.length} people and their agents for ${seconds} s${redrawsPerMinute > 0 ? `, ${redrawsPerMinute} bulk redraws a minute` : ''}`);
+  await Promise.all([...clients.map((c) => loop(c, 'person', personGap)), ...clients.map((c) => loop(c, 'agent', agentGap)), prober(), prober(), ...pollers, ...paced]);
 }
 
 /** The statements one surface's loads sent, busiest first, from pg_stat_statements since it was reset. */
@@ -304,4 +339,12 @@ function printTable(timings: readonly Timing[], levels: readonly number[]): void
   const cell = (t: Timing | undefined): string => (t ? `${t.p50}/${t.p95}/${t.p99}${t.errors ? '!' : ''}` : '-').padStart(20);
   console.log(`\n${'surface'.padEnd(16)}${levels.map((l) => `${l} people p50/p95/p99`.padStart(20)).join('')}   bar ${BAR.p95}/${BAR.p99}`);
   for (const id of ids) console.log(`${id.padEnd(16)}${levels.map((l) => cell(timings.find((t) => t.surface === id && t.level === l))).join('')}`);
+}
+
+/** The hub's own timings of the same routes, beside the bench's: what the server saw, without the network or the client. */
+function printHub(rows: readonly HubTiming[]): void {
+  if (!rows.length) return;
+  const ms = (x: number | null): string => (x === null ? '-' : String(Math.round(x)));
+  console.log(`\n${'surface'.padEnd(16)}${'the hub saw: route'.padEnd(48)}${'calls'.padStart(8)}${'p50/p95/p99'.padStart(20)}`);
+  for (const r of rows) console.log(`${r.surface.padEnd(16)}${r.route.padEnd(48)}${String(r.calls).padStart(8)}${`${ms(r.p50)}/${ms(r.p95)}/${ms(r.p99)}`.padStart(20)}`);
 }

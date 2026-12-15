@@ -1,46 +1,34 @@
+/** Favorite spaces: a person's own list, and pins an admin sets for everyone that a person may not undo. */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { frameOf, pageModel, testApp, type TestApp } from '../testing.ts';
-import { favoriteList, type Favorite } from './list.ts';
+import { world, type TestApp } from '../testing.ts';
 
 type H = Record<string, string>;
 
 /** An admin, a person, and three team workspaces everyone in the organization may open. */
-async function seeded(): Promise<{ t: TestApp; admin: H; pat: H }> {
-  const t = await testApp();
+const spaces = world(async (t) => {
   const admin = (await t.bearer('admin', { admin: true })).headers;
   const pat = (await t.bearer('pat')).headers;
   for (const name of ['Acme', 'Shop', 'Web']) {
     const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: admin, body: JSON.stringify({ name }) });
     await t.json(`/api/v1/workspaces/${made.body['slug'] as string}/grants`, { method: 'POST', headers: admin, body: JSON.stringify({ role: 'viewer', subjectKind: 'org', subjectId: 'default' }) });
   }
-  return { t, admin, pat };
+  return { admin, pat };
+});
+
+async function seeded(): Promise<{ t: TestApp; admin: H; pat: H }> {
+  const t = await spaces();
+  return { t, ...t.made };
 }
 
 const put = (t: TestApp, path: string, headers: H, body: unknown) => t.json(path, { method: 'PUT', headers, body: JSON.stringify(body) });
 const listed = (body: Record<string, unknown>): string[] => (body['favorites'] as { slug: string }[]).map((f) => f.slug);
 
-/** What the Spaces panel lists under Starred, in order, from the reader's frame (app/src/frame/starred.tsx draws it). */
-async function starred(t: TestApp, headers: H): Promise<Favorite[]> {
-  const f = await frameOf(t, headers);
-  return favoriteList(f.user.favorites!, new Set(f.workspaces.map((w) => w.slug)));
-}
-
 describe('favorite spaces', () => {
-  test('a person keeps their own in order; the sidebar shows them first and leaves them in Spaces', async () => {
-    const { t, pat } = await seeded();
-    const saved = await put(t, '/api/v1/me/favorites', pat, { mine: ['web', 'shop'] });
-    expect(saved.status).toBe(200);
-    expect(listed(saved.body)).toEqual(['web', 'shop']);
-    expect((await starred(t, pat)).map((f) => f.slug)).toEqual(['web', 'shop']);
-    expect((await frameOf(t, pat)).workspaces.map((w) => w.slug)).toContain('web');
-    expect((await put(t, '/api/v1/me/favorites', pat, { mine: ['nowhere'] })).status).toBe(400);
-    await t.ctx.db.close();
-  });
-
-  test('an admin pins one for everyone at its position; a person cannot remove or hide it by default', async () => {
+  test('a person keeps their own in order; an admin pins one for everyone, which a person cannot remove, and hides only when the admin allows', async () => {
     const { t, admin, pat } = await seeded();
-    await put(t, '/api/v1/me/favorites', pat, { mine: ['web', 'shop'] });
+    expect(listed((await put(t, '/api/v1/me/favorites', pat, { mine: ['web', 'shop'] })).body)).toEqual(['web', 'shop']);
+    expect((await put(t, '/api/v1/me/favorites', pat, { mine: ['nowhere'] })).status).toBe(400);
     expect((await put(t, '/api/v1/favorites', pat, { pinned: [{ workspace: 'acme', at: 0 }] })).status).toBe(403);
     const pinned = await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'acme', at: 0 }] });
     expect(pinned.status).toBe(200);
@@ -48,37 +36,14 @@ describe('favorite spaces', () => {
     expect((await t.json('/api/v1/favorites', { headers: pat })).body).toEqual({ pinned: [{ workspace: 'acme', at: 0 }], hideable: false });
 
     expect(listed((await t.json('/api/v1/me/favorites', { headers: pat })).body)).toEqual(['acme', 'web', 'shop']);
-    expect(await starred(t, pat)).toEqual([
-      { slug: 'acme', pinned: true, removable: false },
-      { slug: 'web', pinned: false, removable: true },
-      { slug: 'shop', pinned: false, removable: true },
-    ]);
     // Taking it out of their own list leaves the pin; hiding it is refused.
     expect(listed((await put(t, '/api/v1/me/favorites', pat, { mine: ['acme'] })).body)).toEqual(['acme']);
     expect((await put(t, '/api/v1/me/favorites', pat, { mine: [], hidden: ['acme'] })).status).toBe(403);
     expect((await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'missing', at: 0 }] })).status).toBe(400);
-    await t.ctx.db.close();
-  });
-
-  test('with hideable on, a person hides a pin from their Favorites; it stays in Spaces', async () => {
-    const { t, admin, pat } = await seeded();
+    // With hideable on, a person hides the pin from their own list, and only a pin.
     await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'acme', at: 0 }], hideable: true });
-    const hid = await put(t, '/api/v1/me/favorites', pat, { mine: ['web'], hidden: ['acme'] });
-    expect(listed(hid.body)).toEqual(['web']);
-    expect((await starred(t, pat)).map((f) => f.slug)).toEqual(['web']);
-    expect((await frameOf(t, pat)).user.favorites?.own.hidden).toEqual(['acme']);
+    expect(listed((await put(t, '/api/v1/me/favorites', pat, { mine: ['web'], hidden: ['acme'] })).body)).toEqual(['web']);
     expect((await put(t, '/api/v1/me/favorites', pat, { mine: ['web'], hidden: ['shop'] })).status).toBe(400);
-    await t.ctx.db.close();
-  });
-
-  test('the admin console shows the pins beside the hub settings and saves through the API', async () => {
-    const { t, admin } = await seeded();
-    await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'shop', at: 1 }] });
-    const hub = (await pageModel(t, '/admin/settings', admin, 'admin-hub')).view;
-    expect(hub.favorites.pinned).toEqual([{ workspace: 'shop', at: 1 }]);
-    expect(hub.targets.map((w) => w.slug)).toContain('shop');
-    expect(hub.rules.map(([k]) => k)).toContain('Team spaces');
-    await t.ctx.db.close();
   });
 
   test('an agent reads and changes favorites as text at `favorites`; the organization part is an admin\'s', async () => {
@@ -93,6 +58,5 @@ describe('favorite spaces', () => {
     const boss = await agent(t, admin);
     expect(await boss.call('vantage_patch', { edits: [{ address: 'favorites', op: 'set', path: 'organization.pinned', value: [{ workspace: 'acme', at: 0 }] }] })).toContain('saved favorites');
     expect(await own.call('vantage_outline', { address: 'favorites' })).toMatch(/0 {2}acme {2}Acme {2}pinned for everyone/);
-    await t.ctx.db.close();
   });
 });

@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.61.0](https://github.com/orchard-suite/vantage/compare/v6.60.0...v6.61.0) (2026-12-15)
+
+### Features
+
+* **vantage:** mark mail by who sent it ([8b76be7](https://github.com/orchard-suite/vantage/commit/8b76be7fe357df9c56925966c2f07d27027cf907))
+
+## [6.60.0](https://github.com/orchard-suite/vantage/compare/v6.59.0...v6.60.0) (2026-12-15)
+
+### Features
+
+* **vantage:** load-test a twin by its address ([aa45120](https://github.com/orchard-suite/vantage/commit/aa451200e4a8089d31f685475ef49cea267b608f))
+
 ## [6.59.0](https://github.com/orchard-suite/vantage/compare/v6.58.0...v6.59.0) (2026-12-15)
 
 ### Features
