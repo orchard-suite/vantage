@@ -21,15 +21,14 @@
  * its own database restored from production's backups, `--hub` names its
  * address in place of `--server`, and nothing starts on this machine:
  *
- *   pad    pads the twin to `--times` its own size: it reads the twin's
- *          census (counts only), and builds the rest with the scenario
- *          script through the twin's API, `--times` minus one more of the
- *          same shape, all made up. `--database-url` is the twin's own
- *          Postgres: the bench's lead, person-1, is made the twin's admin
- *          there, since a twin restored from production already has one.
- *          `--database-auth azure` signs in to it as the pod's workload
- *          identity, with no password in the URL.
- *   run    as above, against the twin. `--statements` needs `--database-url`.
+ *   step   one step of the twin's bench (VAN-0016): makes the crew the
+ *          bench acts as, fills to the next of `--stages` (default
+ *          1x,10m,10x,100x: n times production, or n million events), or
+ *          measures the stage the twin holds, as `run` does. Where it
+ *          stands is kept in the twin's own database (`--database-url`,
+ *          `--database-auth azure` for the pod's workload identity), so
+ *          the next step picks up from it. Everything it makes is made up;
+ *          it reads production's counts, never its records.
  *   drop   refuses: the twin is removed with dev, with its database.
  *
  *   bun scripts/scenario/counts.ts --hub https://hub.example.com --out shape.json
@@ -44,11 +43,11 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { databasePassword } from '../../packages/hub/src/db/auth.ts';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { makeScenario } from '../scenario/make.ts';
-import { shapeOf, totals, type Census, type Shape } from '../scenario/shape.ts';
+import { step } from './perf/step.ts';
+import { totals, type Shape } from '../scenario/shape.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
 import { runBench } from './perf/run.ts';
 import { remoteHub, startHub } from './hub-process.ts';
@@ -74,22 +73,18 @@ const SHAPE = { webs: 2, database: DATABASE } as const;
 const BUILD_SHAPE = { webs: 6, database: DATABASE } as const;
 const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_POOL: '10' };
 
-if (TWIN && verb === 'pad') {
-  if (!TWIN_DB) throw new Error("--database-url is needed: the bench's lead is made the twin's admin in its database");
-  const times = Number(opt('times', '10'));
-  const lead = 'person-1@example.com';
-  await promote(TWIN, TWIN_DB, lead);
-  const shape = shapeOf(await censusOf(TWIN, lead));
-  const t = totals(shape, times - 1);
-  log(`pad: the twin holds ${totals(shape).items} items; adding ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records, ${t.people} people to reach ${times} times`);
-  // The twin holds real data, so every key the pad makes carries a mark no real key has.
-  const mark = `Z${String.fromCharCode(65 + Math.floor(Math.random() * 26), 65 + Math.floor(Math.random() * 26))}`;
-  const built = await makeScenario([TWIN], shape, times - 1, { log, origin: TWIN, mark });
-  log(`pad: ${built.counts.items} items, ${built.counts.events} events, ${built.counts.documents} documents in ${Math.round(built.seconds)} s; ${built.refused.length} writes refused`);
-  for (const r of built.refused.slice(0, 10)) log(`  refused: ${r}`);
-  mkdirSync(DIR, { recursive: true });
-  writeFileSync(MANIFEST, JSON.stringify(manifestOf(built, shape, times), null, 1));
-  log(`pad: manifest ${MANIFEST}`);
+if (TWIN && verb === 'step') {
+  if (!TWIN_DB) throw new Error("--database-url is needed: the bench keeps its stages in the twin's own database");
+  const result = await step({
+    hub: TWIN,
+    databaseUrl: TWIN_DB,
+    databaseAuth: TWIN_DB_AUTH,
+    stages: opt('stages', '1x,10m,10x,100x').split(','),
+    run: { levels: opt('levels', '1,10,200').split(',').map(Number), seconds: Number(opt('seconds', '60')), statements: args.includes('--statements'), redrawsPerMinute: Number(opt('redraws', '1')) },
+    log,
+  });
+  log(`step: ${result.act} ${result.stage}, ${result.multiple} times production's events, in ${result.seconds} s`);
+  if (args.includes('--json')) writeFileSync(opt('json'), JSON.stringify(result, null, 1));
 } else if (TWIN && verb === 'drop') {
   console.error('a twin is removed with dev, with its database: dev env remove <twin>');
   process.exit(2);
@@ -139,7 +134,7 @@ if (TWIN && verb === 'pad') {
 } else if (verb === 'drop') {
   await drop();
 } else {
-  console.error('perf.ts build | pad | run | drop; see the top of the file');
+  console.error('perf.ts build | step | run | drop; see the top of the file');
   process.exit(2);
 }
 
@@ -150,50 +145,4 @@ async function drop(): Promise<void> {
   await admin.close();
   rmSync(join(tmpdir(), `vantage-bench-${DATABASE}`), { recursive: true, force: true });
   rmSync(MANIFEST, { force: true });
-}
-
-/** Signs the bench's lead in to the twin, then makes them its admin in the twin's own database: the twin is a copy, and nothing of production's changes. */
-async function promote(hub: string, databaseUrl: string, lead: string): Promise<void> {
-  await call(hub, lead, 'GET', '/me');
-  const db = connectPostgres(databaseUrl, silentLogger, { max: 1, password: await databasePassword({ DATABASE_AUTH: TWIN_DB_AUTH }) });
-  try {
-    // A pad that stopped part way left its people behind, and a second pad
-    // would count them as the twin's own: such a twin is made again.
-    const padded = await db.query<{ n: string }>("select count(*) as n from users where lower(email) like 'person-%@example.com' and lower(email) <> $1", [lead]);
-    if (Number(padded[0]?.n ?? 0) > 0) throw new Error(`the twin holds ${padded[0]!.n} people an earlier pad made, so its census is no longer production's: remove the twin and make a new one`);
-    const rows = await db.query<{ id: string }>("update users set system_role = 'platform' where lower(email) = $1 returning id", [lead]);
-    if (!rows.length) throw new Error(`${lead} signed in but has no row in the twin's database; is --database-url the twin's?`);
-  } finally {
-    await db.close();
-  }
-  // Each web process remembers a sign-in for a while, so the new role
-  // shows only once every process has read it again: five answers in a row.
-  for (let seen = 0, i = 0; seen < 5; i++) {
-    if (i === 60) throw new Error(`the twin did not see ${lead} as its admin within ten minutes`);
-    seen = (await call<{ system?: string }>(hub, lead, 'GET', '/me')).system === 'platform' ? seen + 1 : 0;
-    if (seen < 5) await new Promise((r) => setTimeout(r, seen ? 200 : 10_000));
-  }
-  log(`pad: ${lead} is the twin's admin`);
-}
-
-/** The twin's newest census, counted now when it has none. */
-async function censusOf(hub: string, lead: string): Promise<Census> {
-  const read = async (): Promise<Census | null> => (await call<{ view: { census: Census | null } }>(hub, lead, 'GET', '/admin/load?hours=1')).view.census;
-  const had = await read();
-  if (had) return had;
-  await call(hub, lead, 'POST', '/admin/load/census');
-  for (let i = 0; i < 60; i++) {
-    await new Promise((r) => setTimeout(r, 10_000));
-    const got = await read();
-    if (got) return got;
-  }
-  throw new Error('the twin did not count itself within ten minutes');
-}
-
-/** One call to a hub as a person, signed in by the proxy's headers. */
-async function call<T = unknown>(hub: string, email: string, method: string, path: string): Promise<T> {
-  const res = await fetch(`${hub}/api/v1${path}`, { method, headers: { 'x-forwarded-user': email, 'x-forwarded-email': email, origin: hub, accept: 'application/json' } });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${text.slice(0, 200)}`);
-  return JSON.parse(text) as T;
 }

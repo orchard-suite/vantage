@@ -213,7 +213,9 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   const chosen = SURFACES.filter((s) => !o.only || o.only.includes(s.id));
   const most = Math.max(...o.levels);
   o.log(`run: finding what ${most} people work on`);
-  const people = await subjects(hub, m, m.people.slice(0, Math.max(most, 20)));
+  // A hub with fewer made-up people than a level (a twin's crew at its smallest size) has each of them work in several sessions at once.
+  const pool = Array.from({ length: Math.max(most, 20) }, (_, i) => m.people[i % m.people.length]!);
+  const people = await subjects(hub, m, pool);
   const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token));
   const samples = new Map<string, { ms: number[]; errors: string[] }>();
   const note = (level: number, s: Surface, r: { ms: number; error?: string }): void => {
