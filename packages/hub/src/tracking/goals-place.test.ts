@@ -14,7 +14,7 @@ const scope = (id: string, name: string, kind: string, more: Partial<Scope> = {}
 
 /** A shop, its payments department, and two teams under it. */
 const TREE: readonly Scope[] = [
-  scope('shop', 'Shop', 'organization'),
+  scope('shop', 'Shop', 'organization', { steward: 'dee@example.com' }),
   scope('payments', 'Payments', 'department', { parent: 'shop', steward: 'ada@example.com' }),
   scope('checkout', 'Checkout Team', 'team', { parent: 'payments', groups: ['Checkout People'] }),
   scope('ledger', 'Ledger Team', 'team', { parent: 'payments' }),
@@ -59,17 +59,20 @@ describe('the switch of the Goals place', () => {
  * goals under that, one of them part of nothing. Ada keeps every space and
  * answers for payments. Bob signs in with the checkout team's group and
  * writes its space alone, so the goals above it are closed to him. Cy reads
- * the checkout team's space and owns no goal.
+ * the checkout team's space and owns no goal. Dee answers for the shop and
+ * holds no grant; the ledger team keeps a goal in a restricted space.
  */
 const goals = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob', { groups: ['Checkout People'] });
   const cy = await t.bearer('cy', { groups: ['Checkout People'] });
+  const dee = await t.bearer('dee');
   const a = ada.principal;
   const kinds = [
     ['Shop', 'SHOP', ''],
     ['Payments', 'PAY', ''],
     ['Checkout Team', 'TEAM', ', goals: { words: { parent: Outcome, leaf: Measure } }'],
+    ['Ledger Team', 'LED', ''],
   ] as const;
   const spaces: string[] = [];
   for (const [name, prefix, goals] of kinds) {
@@ -80,6 +83,7 @@ const goals = world(async (t) => {
   }
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', $1, id, 'user', $3, 'author' from workspaces where slug = $2", [a.orgId, spaces[2], bob.principal.userId]);
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g2', $1, id, 'user', $3, 'viewer' from workspaces where slug = $2", [a.orgId, spaces[2], cy.principal.userId]);
+  await t.ctx.db.query("update workspaces set level = 'restricted' where slug = $1", [spaces[3]]);
   await replaceScopes(t.ctx.db, a.orgId, 'hub', TREE);
   const period = { start: '2026-01-01', end: '2026-12-31' };
   await put(t.ctx, a, { kind: 'SHOP', title: 'Grow the business', owner: 'ada@example.com', scope: 'shop', labels: period }, 's1');
@@ -88,13 +92,14 @@ const goals = world(async (t) => {
   await put(t.ctx, a, { kind: 'TEAM', title: 'Deploy daily', owner: 'ada@example.com', scope: 'checkout', labels: period }, 't2');
   await put(t.ctx, a, { kind: 'TEAM', title: 'Tidy the runbooks', owner: 'bob@example.com', scope: 'checkout', labels: { ...period, weight: 40 } }, 't3');
   await put(t.ctx, a, { kind: 'TEAM', title: 'Ship from one pipeline', owner: 'ada@example.com', scope: 'checkout', labels: { ...period, baseline: 0, target: 4 } }, 't4');
+  await put(t.ctx, a, { kind: 'LED', title: 'Close the books in a day', owner: 'ada@example.com', scope: 'ledger', labels: period }, 'v1');
   await put(t.ctx, a, { kind: 'TEAM', title: 'Last year, kept', owner: 'bob@example.com', scope: 'checkout', labels: { year: 2025 } }, 't5');
   await link(t.ctx, a, 'PAY-1', { rel: 'part-of', target: 'SHOP-1', share: 100 }, 'l1');
   await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'PAY-1', share: 30 }, 'l2');
   await link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'PAY-1', share: 70 }, 'l3');
   await link(t.ctx, a, 'TEAM-4', { rel: 'part-of', target: 'TEAM-2' }, 'l4');
   await measure(t.ctx, a, 'TEAM-1', { value: 5, note: 'Half the services moved.' }, 'm1');
-  return { ada, bob, cy };
+  return { ada, bob, cy, dee };
 });
 
 async function seeded() {
@@ -104,12 +109,16 @@ async function seeded() {
 
 describe('the Goals place', () => {
   test('a cut reads its goals for a year, the line above them closed to a reader who may not open them, and refuses a cut that is not theirs', async () => {
-    const { t, ada, bob, cy } = await seeded();
+    const { t, ada, bob, cy, dee } = await seeded();
     const cs = await cutsFor(t.ctx, bob.principal, 2026);
     expect([cs.cuts.map((c) => c.id), cs.opens]).toEqual([['mine', 'checkout', 'payments', 'everyone'], 'mine']);
     expect((await cutsFor(t.ctx, ada.principal, 2026)).opens).toBe('payments');
     // A reader who owns no goal opens on the nearest goals up their line, never on an empty page (VAN-5066).
     expect([(await cutsFor(t.ctx, cy.principal, 2026)).opens, (await cutsFor(t.ctx, cy.principal, 2024)).opens]).toEqual(['checkout', 'mine']);
+    // The shop's steward holds no grant and reads every goal under the shop, short of a restricted space (VAN-5066).
+    const top = await cutsFor(t.ctx, dee.principal, 2026);
+    expect(top.opens).toBe('everyone');
+    expect((await placeGoals(t.ctx, dee.principal, cutNamed(top, 'everyone'), 2026)).goals.map((g) => g.row.key).sort()).toEqual(['PAY-1', 'SHOP-1', 'TEAM-1', 'TEAM-2', 'TEAM-3', 'TEAM-4']);
     expect(() => cutNamed(cs, 'ledger')).toThrow('ledger is not a cut of your goals');
     const team = await placeGoals(t.ctx, bob.principal, cutNamed(cs, 'checkout'), 2026);
     expect(team.goals.map((g) => [g.row.key, g.parent]).sort()).toEqual([['TEAM-1', 'PAY-1'], ['TEAM-2', 'PAY-1'], ['TEAM-3', undefined], ['TEAM-4', 'TEAM-2']]);

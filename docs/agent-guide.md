@@ -6782,6 +6782,10 @@ exception: a person's manager (the catalog's person to manager link)
 reads the goals in it, and nothing else there: not the journal, the
 pages, or any other item. The manager reads only: a note, a measure, a
 move, an edit, a link, a watch, or an attestation from them is refused.
+A scope's steward reads, the same way, every goal under the scopes they
+answer for, in any space that is not restricted (VAN-5066): an
+organization's head sees its whole tree of goals without a grant to each
+space.
 A reader of a parent goal sees each child's key, title, state, share,
 and progress, even a child they may not open; its body, notes, measures,
 and files stay with the child's own readers.

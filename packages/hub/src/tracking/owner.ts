@@ -58,8 +58,8 @@ export async function stewardOf(db: Db, orgId: string, scope: string): Promise<O
   return (await stewardsOf(db, orgId, [scope])).get(scope) ?? null;
 }
 
-/** Each scope's steward as stewardOf answers it, read in three statements however many scopes there are. */
-export async function stewardsOf(db: Db, orgId: string, scopes: readonly string[]): Promise<Map<string, Owner | null>> {
+/** Each scope's steward as stewardOf answers it, read in three statements however many scopes there are; every scope when none are named. */
+export async function stewardsOf(db: Db, orgId: string, scopes?: readonly string[]): Promise<Map<string, Owner | null>> {
   const rows = await db.query<{ id: string; steward: string | null; steward_addresses: string[] }>('select id, steward, steward_addresses from scopes where org_id = $1', [orgId]);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const names = rows.flatMap((r) => (r.steward ? [r.steward] : []));
@@ -94,7 +94,7 @@ export async function stewardsOf(db: Db, orgId: string, scopes: readonly string[
     }
     return null;
   };
-  return new Map(scopes.map((s) => [s, resolve(s)]));
+  return new Map((scopes ?? rows.map((r) => r.id)).map((s) => [s, resolve(s)]));
 }
 
 /** Where a new item sits and who answers for it when the caller names neither. */
