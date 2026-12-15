@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.9](https://github.com/orchard-suite/vantage/compare/v6.109.8...v6.109.9) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** rebuild held inboxes for order steps ([af7f2a0](https://github.com/orchard-suite/vantage/commit/af7f2a07057f75c30bad8929843dccc0ab4c7365))
+
 ## [6.109.8](https://github.com/orchard-suite/vantage/compare/v6.109.7...v6.109.8) (2026-12-15)
 
 ### Bug Fixes
