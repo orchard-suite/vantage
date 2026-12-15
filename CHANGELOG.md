@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.67.1](https://github.com/orchard-suite/vantage/compare/v6.67.0...v6.67.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin for area tools ([c0dfb2b](https://github.com/orchard-suite/vantage/commit/c0dfb2bacb01f9c7f9f678ed08df28119633ef9f))
+
 ## [6.67.0](https://github.com/orchard-suite/vantage/compare/v6.66.0...v6.67.0) (2026-12-15)
 
 ### Features
