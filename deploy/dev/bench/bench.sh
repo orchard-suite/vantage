@@ -12,4 +12,6 @@ bun -e "for (let i = 0; i < 360; i++) { if (await fetch('$HUB/readyz').then((r) 
 bun scripts/bench/perf.ts step --hub "$HUB" --database-url "$DB" --database-auth azure --stages "${STAGES:-1x,10m,10x,100x}" --levels "${LEVELS:-1,10,200}" --seconds "${SECONDS_EACH:-60}" --redraws "${REDRAWS:-1}" --json /tmp/step.json
 echo '--- step.json ---'
 cat /tmp/step.json
+# The end mark gets a line of its own, whatever the JSON ends with.
+echo
 echo '--- end step.json ---'
