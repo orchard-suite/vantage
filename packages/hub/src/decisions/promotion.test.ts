@@ -72,8 +72,9 @@ describe('a record has an author and an owner, and is promoted up the scope tree
   const move = (args: Record<string, unknown>): Promise<string> => admin.call('vantage_tool', { tool: 'vantage_decision_move', arguments: args });
 
   beforeEach(async () => {
-    t = await tree();
-    ({ ada, bob } = t.made);
+    const seeded = await tree();
+    t = seeded;
+    ({ ada, bob } = seeded.made);
     admin = await agent(t, ada.headers);
   });
 
