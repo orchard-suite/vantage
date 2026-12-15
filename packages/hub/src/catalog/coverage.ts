@@ -216,6 +216,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   live_sessions: none('machinery'),
   sprout_hosted: none('machinery'),
   sprout_host_commands: none('machinery'),
+  sprout_shared_hosts: none('machinery'),
   jobs: none('machinery'),
   all_jobs: none('machinery'),
   job_cursors: none('machinery'),

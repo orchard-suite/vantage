@@ -59,6 +59,7 @@ export interface PathInput {
 
 /** Why a step is on the path: the item itself, one of its parts, ahead of a step in its line, started in a step's line, or waited on. */
 export type StepWhy = 'target' | 'part' | 'ahead' | 'started' | 'wait';
+const RANK: Record<StepWhy, number> = { target: 0, part: 1, wait: 2, started: 3, ahead: 4 };
 
 export interface PathStep {
   readonly id: string;
@@ -138,8 +139,10 @@ export function pathOf(input: PathInput): Path {
   const outside: { name: string; for: string }[] = [];
   const followed = new Set<string>();
   const resolved = new Set<string>();
+  // A step keeps its strongest why: an item the target needs done is never only ahead of another.
   const step = (id: string, w: StepWhy): void => {
-    if (!why.has(id)) why.set(id, w);
+    const had = why.get(id);
+    if (had === undefined || RANK[w] < RANK[had]) why.set(id, w);
   };
   const say = (s: PersonStep, key: string): void => {
     if (personSeen.has(key)) return;

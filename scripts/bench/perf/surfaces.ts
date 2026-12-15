@@ -105,6 +105,7 @@ export const SURFACES: readonly Surface[] = [
   { id: 'mcp-read', name: 'MCP: read an item', who: 'agent', routes: ['tool vantage_read'], steps: (s) => [[tool('vantage_read', { addresses: [s.item] })]] },
   { id: 'mcp-find', name: 'MCP: find words in a space', who: 'agent', routes: ['tool vantage_find'], steps: (s) => [[tool('vantage_find', { query: s.word, in: s.workspace })]] },
   { id: 'mcp-outline', name: 'MCP: outline a space', who: 'agent', routes: ['tool vantage_outline'], steps: (s) => [[tool('vantage_outline', { address: s.workspace })]] },
+  { id: 'mcp-path', name: 'MCP: the path to an item', who: 'agent', routes: [], steps: (s) => [[tool('vantage_read', { addresses: [`${s.item}#path`] })]] },
   { id: 'mcp-program', name: 'MCP: read a program', who: 'agent', routes: [], steps: (s) => [[tool('vantage_read', { addresses: [`program/${s.program}`] })]] },
   { id: 'mcp-queue', name: 'MCP: the queue', who: 'agent', routes: ['tool vantage_queue'], steps: () => [[tool('vantage_tool', { tool: 'vantage_queue', arguments: { limit: 5 } })]] },
   { id: 'mcp-item', name: 'MCP: note on an item', who: 'agent', routes: ['tool vantage_item'], writes: true, steps: (s) => [[tool('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: s.item, note: 'A note from the bench agent.' }] } })]] },
