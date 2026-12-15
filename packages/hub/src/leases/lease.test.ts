@@ -1,6 +1,6 @@
 /** Many writers at once (VAN-3066): no blind rewrites, a lease on any thing shown wherever the thing is, and a note on a thing reaching its leaseholder and owner through the broker. */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { beforeEach, describe, expect, test } from 'bun:test';
+import { SAMPLE_YAML, world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 
 const KIND = `title: Shop work
@@ -34,27 +34,30 @@ One place to warm.
 
 const ITEM = `---\ntitle: Cache the price list\nlabels:\n  size: small\n---\n\nFirst line.\n\nSecond line.\n`;
 
+/** Ada's space holding a work kind, the shop document with a page, a SHOP record, and an item, written by her run-one. */
+const shop = world(async (t) => {
+  const me = await t.bearer('ada');
+  const one = await agent(t, { ...me.headers, 'x-vantage-run': 'run-one' });
+  const space = /saved (\S+)\/shop-work/.exec(await one.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] }))![1]!;
+  await one.call('vantage_write', { writes: [{ address: `${space}/shop`, text: DOC }, { address: `${space}/shop/pages/overview.md`, text: '# Overview\n\nThe shop sells.\n\nPrices are cached.\n' }] });
+  await one.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: space, prefix: 'SHOP', name: 'Shop decisions' } });
+  await one.call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD('Cache the prices.') }] });
+  await one.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
+  return { headers: me.headers, ownerId: me.principal.userId, space };
+});
+
 describe('many writers at once', () => {
-  let t: TestApp;
+  let t: TestApp & { made: { headers: Record<string, string>; ownerId: string; space: string } };
   let one: Agent;
   let two: Agent;
   let space: string;
   let ownerId: string;
-  beforeAll(async () => {
-    t = await testApp();
-    const me = await t.bearer('ada');
-    ownerId = me.principal.userId;
+  beforeEach(async () => {
+    t = await shop();
+    ({ space, ownerId } = t.made);
     // Two sessions of the same person, each its own run.
-    one = await agent(t, { ...me.headers, 'x-vantage-run': 'run-one' });
-    two = await agent(t, { ...me.headers, 'x-vantage-run': 'run-two' });
-    space = /saved (\S+)\/shop-work/.exec(await one.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] }))![1]!;
-    await one.call('vantage_write', { writes: [{ address: `${space}/shop`, text: DOC }, { address: `${space}/shop/pages/overview.md`, text: '# Overview\n\nThe shop sells.\n\nPrices are cached.\n' }] });
-    await one.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: space, prefix: 'SHOP', name: 'Shop decisions' } });
-    await one.call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD('Cache the prices.') }] });
-    await one.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
-  });
-  afterAll(async () => {
-    await t.ctx.db.close();
+    one = await agent(t, { ...t.made.headers, 'x-vantage-run': 'run-one' });
+    two = await agent(t, { ...t.made.headers, 'x-vantage-run': 'run-two' });
   });
 
   test('a rewrite of a thing the run never read is refused, for a record, an item, a page, and a document', async () => {
@@ -71,7 +74,7 @@ describe('many writers at once', () => {
   });
 
   test('pages read at one version that cover every line count as a whole read', async () => {
-    const three = await agent(t, { ...(await t.bearer('ada')).headers, 'x-vantage-run': 'run-three' });
+    const three = await agent(t, { ...t.made.headers, 'x-vantage-run': 'run-three' });
     const first = await three.call('vantage_read', { addresses: ['SHOP-3001#L1-4'] });
     const total = Number(/lines 1-4 of (\d+)/.exec(first)![1]);
     const text = RECORD('Cache the prices, read in pages.');
@@ -125,14 +128,14 @@ describe('many writers at once', () => {
     expect(await one.call('vantage_read', { addresses: ['SHOP-3001'] })).toContain('leased by you since');
     expect(await two.call('vantage_outline', { address: 'SHOP' })).toMatch(/SHOP-3001 .*; leased by .+ since/);
     expect(await two.call('vantage_outline', { address: space })).toMatch(new RegExp(`${space}/shop .*; pages/overview.md leased by .+ since`));
-    const bundle = await t.app.request(`/w/${space}/shop/api/bundle`, { headers: (await t.bearer('ada')).headers });
+    const bundle = await t.app.request(`/w/${space}/shop/api/bundle`, { headers: t.made.headers });
     // A drawn bundle carries the reader's part in a header; one still drawing carries it in its body.
     const header = bundle.headers.get('x-vantage-reader');
     const reader = (header ? JSON.parse(Buffer.from(header, 'base64url').toString()) : await bundle.json()) as { hub?: { leases?: { on: string; by: string }[] } };
     expect(reader.hub?.leases?.map((l) => l.on)).toEqual(['pages/overview.md']);
     // A write by the other run saves and names the lease.
     await two.call('vantage_read', { addresses: ['SHOP-3001'] });
-    const written = await two.call('vantage_patch', { edits: [{ address: 'SHOP-3001', old: 'per region', new: 'per region and day' }] });
+    const written = await two.call('vantage_patch', { edits: [{ address: 'SHOP-3001', old: 'Cache the prices.', new: 'Cache the prices each day.' }] });
     expect(written).toContain('saved SHOP-3001');
     expect(written).toMatch(/SHOP-3001 is leased by .+ since .+; a lease never stops a write/);
     // Any call the holder makes renews it; past its end, nobody holds it.

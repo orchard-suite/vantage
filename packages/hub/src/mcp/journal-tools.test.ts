@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { agent } from './testing.ts';
 import { journalRevision } from '../journal/store.ts';
 import { JOURNAL_TOOLS } from './journal-tools.ts';
@@ -28,10 +28,13 @@ const fill = (v: unknown): unknown => (typeof v === 'string' ? revs(v) : Array.i
 /** An answer with the lines that name the store as the fixture writes them. */
 const storeLines = (s: string): string => s.replace(/^Path: .*$/m, '{path}').replace(/^Verified (on disk|in Vantage)\.$/m, '{verified}');
 
+/** A hub where ada has signed in and written nothing. */
+const hub = world(async (t) => ({ ada: (await t.bearer('ada')).headers }));
+
 describe('the journal tool contract on the hub', () => {
   test("every step of the plugin's contract fixture answers the same", async () => {
-    const t = await testApp();
-    const me = await t.bearer('ada');
+    const t = await hub();
+    const me = { headers: t.made.ada };
     const a = await agent(t, me.headers);
     for (const step of fixture.steps) {
       const r = await a.attempt(step.tool, fill(step.args) as Record<string, unknown>);
@@ -44,12 +47,11 @@ describe('the journal tool contract on the hub', () => {
     expect(docs).toMatch(/\/career-goals-2027  2027 .* in career \/ goals/);
     expect(docs).toMatch(/\/system-my-preferences .* in Ops \/ _system/);
     expect(await a.call('vantage_read', { addresses: ['~/career-goals-2027/pages/goals/2027.md'] })).toContain('# 2027');
-    await t.ctx.db.close();
   });
 
   test('write_page writes pages that link each other in one call, each named where it is (VANW-911)', async () => {
-    const t = await testApp();
-    const me = await t.bearer('ada');
+    const t = await hub();
+    const me = { headers: t.made.ada };
     const a = await agent(t, me.headers, '?tools=journal');
     const empty = 'e3b0c44298fc';
     const pages = [
@@ -69,12 +71,11 @@ describe('the journal tool contract on the hub', () => {
     const stale = await a.attempt('write_page', { pages: [{ path: 'kb/new.md', revision: empty, page: '# New' }, { path: 'kb/plan.md', revision: empty, page: '# Plan' }] });
     expect(stale.text).toContain('the page changed since that revision');
     expect(await a.call('vantage_outline', { address: '~' })).not.toContain('/kb-new');
-    await t.ctx.db.close();
   });
 
   test('a journal client is listed the six tools, the reads marked read-only, and nobody writes a team journal', async () => {
-    const t = await testApp();
-    const me = await t.bearer('ada');
+    const t = await hub();
+    const me = { headers: t.made.ada };
     const a = await agent(t, me.headers, '?tools=journal');
     const tools = new Map((await a.client.listTools()).tools.map((x: Tool) => [x.name, x]));
     for (const name of JOURNAL_TOOLS) expect(tools.has(name)).toBe(true);
@@ -90,12 +91,11 @@ describe('the journal tool contract on the hub', () => {
     const team = await a.attempt('write_journal', { journal: String(crew.body['slug']), date: '2026-11-30', revision: 'e3b0c44298fc', page: 'x' });
     expect(team).toMatchObject({ isError: true });
     expect(team.text).toContain("space agent's journal job");
-    await t.ctx.db.close();
   });
 
   test('a long range of days answers a page at a time and names the call for the rest', async () => {
-    const t = await testApp();
-    const me = await t.bearer('ada');
+    const t = await hub();
+    const me = { headers: t.made.ada };
     const a = await agent(t, me.headers);
     const day = (i: number): string => `2026-10-${String(i).padStart(2, '0')}`;
     for (let i = 1; i <= 12; i++) await a.call('write_journal', { date: day(i), revision: 'e3b0c44298fc', page: `# Day ${i}\n\n${'w '.repeat(1500)}` });
@@ -104,12 +104,11 @@ describe('the journal tool contract on the hub', () => {
     expect(first).toStartWith('The journal from 2026-10-01 to 2026-10-31: 12 days written, oldest first; this answer holds ');
     const next = /Read them with read_journal from (\S+) to 2026-10-31\.$/.exec(first)![1]!;
     expect(await a.call('read_journal', { from: next, to: '2026-10-31' })).toContain('# Day 12');
-    await t.ctx.db.close();
   });
 
   test('a long day takes edits on the whole stored day, and refuses a page composed from a cut read', async () => {
-    const t = await testApp();
-    const me = await t.bearer('ada');
+    const t = await hub();
+    const me = { headers: t.made.ada };
     const a = await agent(t, me.headers);
     const long = `# 2026-10-01\n\n${Array.from({ length: 40 }, (_, i) => `## Subject ${i + 1}\n\n${'Words of the day. '.repeat(60)}`).join('\n\n')}\n\n## The tail\n\nThe last subject.`;
     await a.call('write_journal', { date: '2026-10-01', revision: 'e3b0c44298fc', page: long });
@@ -126,12 +125,11 @@ describe('the journal tool contract on the hub', () => {
     const newLine = await a.call('vantage_find', { query: 'Added.', in: '~/journal/2026-10-01' });
     const lineOf = (s: string): number => Number(/:(\d+): /.exec(s)![1]);
     expect(lineOf(newLine)).toBe(lineOf(tail) + 4);
-    await t.ctx.db.close();
   });
 
   test('edits land on the day as it stands with no revision or a stale one; a whole page still needs the one it read', async () => {
-    const t = await testApp();
-    const a = await agent(t, (await t.bearer('ada')).headers);
+    const t = await hub();
+    const a = await agent(t, t.made.ada);
     const day = '2026-11-30';
     await a.call('write_journal', { date: day, revision: 'e3b0c44298fc', page: '# Monday\n\n## Shipped\n\nThe store.\n\n## Decided\n\nOne page a day.' });
     expect((await a.attempt('write_journal', { date: day, edits: [{ old: 'The store.', new: 'The store and its tests.' }] })).isError).toBe(false);
@@ -147,6 +145,5 @@ describe('the journal tool contract on the hub', () => {
     expect(outline).toContain('- Decided (');
     expect(await a.call('read_journal', { date: day, subject: 'Decided' })).toContain('## Decided\n\nOne page a day, kept short.');
     expect(await a.call('read_journal', { date: day, subject: 'Nowhere' })).toContain('No subject on the page is "Nowhere".');
-    await t.ctx.db.close();
   });
 });
