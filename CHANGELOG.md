@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.70.0](https://github.com/orchard-suite/vantage/compare/v6.69.3...v6.70.0) (2026-12-15)
+
+### Features
+
+* **vantage:** dashboards as tabs beside today ([2fa48a1](https://github.com/orchard-suite/vantage/commit/2fa48a121aace2da4537181bc94cf2b0e69a815c))
+* **vantage:** shared dashboards as unused setup ([27e79d2](https://github.com/orchard-suite/vantage/commit/27e79d2c2b0b337e10762bf1b4d526b832e35575))
+
+### Bug Fixes
+
+* **vantage:** dashboard phone targets and action list ([7f88996](https://github.com/orchard-suite/vantage/commit/7f88996d0f21a5694338121f50f3219758ebf732))
+* **vantage:** give the shared host its catalog answer ([43b63bf](https://github.com/orchard-suite/vantage/commit/43b63bf277b576c2a031fdce4700c4e153f7de2d))
+* **vantage:** keep main's shared host answer ([887d9a0](https://github.com/orchard-suite/vantage/commit/887d9a0cd4b4bfeccaea83f13125ee9d8b3815ba))
+
 ## [6.69.3](https://github.com/orchard-suite/vantage/compare/v6.69.2...v6.69.3) (2026-12-15)
 
 ### Bug Fixes
