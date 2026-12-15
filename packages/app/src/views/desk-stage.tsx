@@ -13,6 +13,8 @@
  * and n pick a verdict, r opens a note, Escape closes a verdict's form, and
  * Enter opens the full page; none of them fires while the reader types.
  */
+import { useFrame } from '../lib/frame.ts';
+import { EmptyState } from '../kit/empty-state.tsx';
 import { typing } from '../lib/keys.ts';
 import { SnoozeMenu } from './snooze-menu.tsx';
 import { SproutPickLine } from './desk-sprout-pick.tsx';
@@ -339,22 +341,33 @@ const EMPTY_SAYS = "Puts the question in Sprout's open conversation, for you to 
 
 /** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
 export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDone: (said: Said) => void }) {
-  if ('empty' in at)
+  if ('empty' in at) return <Clear gone={at.gone === true} />;
+  return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
+}
+
+/** Nothing open: the row moved, all is clear, or, for a person nothing has reached yet, what the Inbox holds (VAN-5066). */
+function Clear({ gone }: { readonly gone: boolean }) {
+  const { shell } = useFrame();
+  if (!gone && !Object.values(shell.facts).some(Boolean))
     return (
       <article className="stage sg-empty">
-        <h2 className="sg-ask">{at.gone ? 'This no longer waits on you.' : 'All clear.'}</h2>
-        <p className="sg-meta">
-          <span>{at.gone ? 'Someone answered it, or it moved. The next one is below.' : 'Nothing waits on you. Your agents keep working.'}</span>
-        </p>
-        {at.gone ? null : (
-          <p className="sg-end">
-            <button type="button" className="btn sm" title={EMPTY_SAYS} onClick={() => dock.handOver(EMPTY_ASK)}>
-              <Icon name="chat" size={14} />
-              <span className="lbl">Ask Sprout what is next</span>
-            </button>
-          </p>
-        )}
+        <EmptyState spot="inbox" size="l" />
       </article>
     );
-  return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
+  return (
+    <article className="stage sg-empty">
+      <h2 className="sg-ask">{gone ? 'This no longer waits on you.' : 'All clear.'}</h2>
+      <p className="sg-meta">
+        <span>{gone ? 'Someone answered it, or it moved. The next one is below.' : `Nothing waits on you.${shell.facts.agents ? ' Your agents keep working.' : ''}`}</span>
+      </p>
+      {gone ? null : (
+        <p className="sg-end">
+          <button type="button" className="btn sm" title={EMPTY_SAYS} onClick={() => dock.handOver(EMPTY_ASK)}>
+            <Icon name="chat" size={14} />
+            <span className="lbl">Ask Sprout what is next</span>
+          </button>
+        </p>
+      )}
+    </article>
+  );
 }

@@ -967,7 +967,14 @@ export interface IndexTarget {
   rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Orchestrate (`/orchestrate`, VAN-3180), Agents (`/floor`),
   Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
   Sprout's working face while the dock is shut, and Settings and the
-  person's face at its foot; nothing floats over the content; beside it the Spaces panel, a flat list: the
+  person's face at its foot. My work, Goals, Orchestrate, and Agents
+  show once they apply to the person (VAN-5066 point 2): My work once
+  they own or hold an item, Goals once a goal they may see is set this
+  year, Orchestrate once they lead a program or an agent works for them,
+  Agents once an agent works for them; each person, or an admin for
+  everyone, may show one always or hide it (`rail.mine`, `rail.goals`,
+  `rail.orchestrate`, `rail.agents`), and the place the person is on
+  always shows. Nothing floats over the content; beside it the Spaces panel, a flat list: the
   person's own space (with no star: it always sits first), Starred, then,
   under a rule and an All spaces heading (VAN-5034), one heading per scope that owns a
   space they see, the organization first and the rest A to Z, never
@@ -996,9 +1003,21 @@ export interface IndexTarget {
   that opens create (not on Settings). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
-  page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More; More
-  opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
-  and New, and is lit on Agents, Library, and Settings.
+  page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More,
+  each of the three that shows by the same rule; More opens those that do
+  not show, Agents, Library, and Settings, then Spaces (the panel as a
+  sheet) and New, and is lit on each of them, so every place stays a
+  press away.
+- An empty spot says what would be there, how it fills, and one act
+  (VAN-5066 point 1): every widget kind, and the Inbox, My work, Goals,
+  Orchestrate, Agents, and Library, carries its words in the hub
+  (`widgets/empty.ts`), a full record over its keys so a new one cannot
+  build without them. The act hands Sprout's open conversation a question
+  for the person to send, or links a page. An empty widget never draws a
+  big zero: at zero it says its sentence alone. A read that fails says
+  what is missing and that it tries again, in the same words, never the
+  error. Platform admins change any spot's words on Hub settings, Empty
+  spots (`/api/v1/admin/empty`); they are live at once and audited.
 - The palette (Cmd K, `/`, or the search field) answers a typed phrase
   four ways in one box. Its first row asks Sprout the phrase, with `?`
   as its key; a phrase that starts with `?` or reads as a sentence has
@@ -1246,11 +1265,16 @@ export interface IndexTarget {
   flow under the asks in full rows; on a phone the asks come first, then
   the day, then the instruments. Customize hides a widget or
   picks its size among those its kind offers, kept for each person
-  (`today.widgets`: what is hidden and each size); each change saves at
-  once, Undo puts back the one before it, and Reset takes the hub's own. The start page (`start.page`) is Today
+  (`today.widgets`: what is hidden, each size, and what is shown early); each change saves at
+  once, Undo puts back the one before it, and Reset takes the hub's own.
+  A kind that does not apply to the person yet (VAN-5066 point 2: agents
+  once an agent works for them; upkeep and shipped once they hold work;
+  programs once they lead one; goals once one they may see is set) is
+  left off and never read; Customize lists it with how it fills, and Show
+  anyway keeps it. The start page (`start.page`) is Today
   by default; a person may pick the Inbox, My work, or a program's space,
-  which opens when they come from outside the hub. A person with nothing yet meets the
-  Welcome.
+  which opens when they come from outside the hub. A first visit meets
+  Today too, with what applies and each empty spot's words.
 - Dashboards are tabs beside Today (VAN-5058 as VAN-5059 points 5, 11,
   and 12 amend it), above its line: Today first, then the person's own
   (`/dashboard/<workspace>/<slug>`), then, after a rule, those of the
@@ -1528,8 +1552,9 @@ export interface IndexTarget {
     sizes its kind offers; and the
     lens My work opens in. Each pick saves at once to the account. Then
     the look (on the account), and
-    in the preference store density, Agents, and
-    Library in the rail (Agents also "when badged") and Starred in
+    in the preference store density, My work, Goals, Orchestrate, Agents,
+    and Library in the rail (the first four also "once it applies", the
+    default, and Agents "when badged") and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
     the device's, or a named one), the first day of a week, how names
     read in rows, and key hints; and the person's deputy. A person's own
@@ -1569,10 +1594,9 @@ export interface IndexTarget {
     access, and activity. The workspace page's old tabs
     (`?tab=members|connectors|publications|settings|activity`) redirect
     to their section.
-  - First run: a person with no team space and nothing saved meets the
-    Welcome (the mission and three starting moves) until they skip it,
-    and a space that holds nothing yet opens on what it can hold, each
-    with its next move.
+  - First run: a person meets Today, as everyone does (VAN-5066); a
+    space that holds nothing yet opens on what it can hold, each with its
+    next move.
 - Hub, the Control room (`/hub`, VAN-5048): a rail place after Sprout for
   org admins and org readers, under More on a phone. A headline names what
   is wrong, each number a link that opens its box. The map holds boxes in
@@ -3971,7 +3995,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   space code grows from their sign-in name, a team's from its name. A restricted area keeps none of its own, and a project
   started in a new space writes its own kinds and queues none. Every
   space's panel shows its Roadmap line, since every space has a Map. New project (the Desk,
-  the empty Desk, the Welcome, a space's Overview and pages, and create's
+  the empty Desk, a space's Overview and pages, and create's
   Project form) takes a name and a starter, blank (one task list) or a
   plan (outcomes on `roadmap-item` whose parts are a task list, and an
   unknowns kind when the space keeps none), in a new team space or one
@@ -4986,7 +5010,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   chain reaches it. A reader's chain starts at the scopes whose sign-in
   groups hold them and the scopes they steward; with no tree the switch
   is Mine and Everyone. It opens on Mine for a person and on their scope
-  for its steward. Its first lens is one picture, the goal tree the
+  for its steward; a person who owns no goal for the year opens on the
+  nearest cut up their chain that holds one (VAN-5066 point 3), so a
+  leader whose teams set goals sees them all the way down, and Today's
+  Goals reads the same cut, named by it. A person who may see no goal at
+  all reads what Goals holds and how it fills. Its first lens is one picture, the goal tree the
   layout engine draws, read from the hub at the page's own width
   (`/api/v1/goals/picture`, SVG or PNG): cut to Mine, the reader's lines
   of sight with each hop's share and the goals of other owners beside

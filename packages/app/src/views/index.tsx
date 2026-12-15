@@ -13,8 +13,6 @@ import { DashboardPage } from './dashboard.tsx';
 import { MineView } from './mine.tsx';
 import { GoalsPlaceView } from './goals-place.tsx';
 import { DeskView } from './desk.tsx';
-import { WelcomeView } from './welcome.tsx';
-import { StartView } from './start.tsx';
 import { RoomView } from './room.tsx';
 import { SpaceEmptyView } from './space-empty.tsx';
 import { JournalView } from './journal.tsx';
@@ -90,8 +88,6 @@ const VIEWS: Views = {
   analytics: AnalyticsView,
   item: ItemView,
   work: WorkView,
-  start: StartView,
-  welcome: WelcomeView,
   text: TextPageView,
   query: QueryView,
   request: RequestView,

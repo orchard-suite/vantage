@@ -2474,7 +2474,14 @@ runs on, and `POST /orrery/actions/<id>/run` with `target` and `inputs`
 asks Orrery in their name. An agent's token is refused; an agent runs
 an action through Orrery's own tools. A size the kind does not
 offer, an unknown kind, or a `ref` where none belongs is refused, never
-dropped. `vantage_outline <workspace>/dashboards/<slug>` says what each
+dropped. A kind that does not apply to a person yet stays off their
+Today (VAN-5066): `agents` until an agent works for them, `upkeep` and
+`shipped` until they hold work, `programs` until they lead one, `goals`
+until one they may see is set. On a dashboard every kind draws; one with
+nothing in it says what would be there and how it fills, in the words a
+Platform admin keeps on Hub settings (`GET` and `PUT /admin/empty`), and
+a read that fails says so in plain words while the rest of the page
+draws. `vantage_outline <workspace>/dashboards/<slug>` says what each
 widget shows; `vantage_patch` changes a size or the order; a write of
 empty text removes it. A pin, a copy, and the list of the ones a person
 changes are over HTTP: `GET /dashboards`, `POST /dashboards`,
@@ -6927,7 +6934,9 @@ the goal's own page, under Line of sight.
   chain reaches the tree's one root, everyone goes by that root's name.
   With no scope tree the switch is Mine and Everyone. `goals` alone is
   the cut the place opens on: Mine for a person, their scope for its
-  steward. `#2027` names a year; this year when absent.
+  steward, and for a person who owns no goal that year the nearest cut
+  up their chain that holds one (VAN-5066), which Today's Goals reads
+  too. `#2027` names a year; this year when absent.
 
   ```
   vantage_outline goals/checkout#2027

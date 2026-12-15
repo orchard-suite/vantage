@@ -11,7 +11,6 @@ import type { TodayModel } from './today-model.ts';
 import type { DashboardModel } from './dashboard-model.ts';
 import type { MineModel } from './mine-model.ts';
 import type { GoalsPlaceModel } from './goals-place-model.ts';
-import type { StartModel, WelcomeModel } from './home-model.ts';
 import type { EmptySpaceView, RoomView } from './room-page.ts';
 import type { SpaceHead } from './space-head.ts';
 import type { JournalModel } from './journal-page.ts';
@@ -81,8 +80,6 @@ export type View =
   | ({ readonly kind: 'dashboard' } & DashboardModel)
   | ({ readonly kind: 'mine' } & MineModel)
   | ({ readonly kind: 'goals-place' } & GoalsPlaceModel)
-  | ({ readonly kind: 'welcome' } & WelcomeModel)
-  | ({ readonly kind: 'start' } & StartModel)
   | ({ readonly kind: 'room' } & RoomView)
   | ({ readonly kind: 'space-empty' } & EmptySpaceView)
   | ({ readonly kind: 'journal'; readonly head: SpaceHead } & JournalModel)

@@ -49,8 +49,10 @@ export interface AgentsView {
   readonly owners: readonly FilterOption[];
   readonly statuses: readonly FilterOption[];
   readonly rows: readonly AgentRow[];
-  /** Why the list is empty, when it is. */
+  /** Why the list is empty, when filters leave nothing. */
   readonly empty: string | null;
+  /** No agent the reader may see exists yet: the page says what it holds and how it fills (VAN-5066). */
+  readonly none: boolean;
 }
 
 export function agentsHref(v: Pick<AgentsInput, 'owner' | 'status'>, change: Partial<Record<'owner' | 'status', string>>): string {
@@ -75,7 +77,8 @@ export function agentsView(v: AgentsInput): AgentsView {
     owners: [{ label: 'Anyone', href: agentsHref(v, { owner: '' }), pressed: !v.owner }, ...v.owners.map((o) => ({ label: o.label, href: agentsHref(v, { owner: o.value }), pressed: v.owner === o.value }))],
     statuses: (['', 'working', 'stopped', 'idle'] as const).map((s) => ({ label: s ? s.charAt(0).toUpperCase() + s.slice(1) : 'All', href: agentsHref(v, { status: s }), pressed: v.status === s })),
     rows: shown.map((a) => ({ id: a.id, name: agentName(a), client: a.client, person: userWho(a.person.id, a.person.name), host: a.host ?? 'Vantage', status: statusOf(a), statusText: statusText(a), holds: [...a.holds, ...a.handed.map((h) => h.key)].slice(0, 4), month: a.month ? money(a.month.amount, a.month.currency) : null })),
-    empty: shown.length ? null : v.cards.length ? 'No agent matches these filters.' : 'No agents yet. Connect one from Account.',
+    empty: shown.length || !v.cards.length ? null : 'No agent matches these filters.',
+    none: !v.cards.length,
   };
 }
 

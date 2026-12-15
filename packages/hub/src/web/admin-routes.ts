@@ -74,6 +74,7 @@ import { sproutAdminData } from './admin-sprout-data.ts';
 import { sproutThing } from '../sprout/text.ts';
 import { ESTATE, layerVersions } from '../sprout/layers.ts';
 import { isDefault, writingSetting } from '../writing/settings.ts';
+import { emptyChanges } from '../widgets/empty-settings.ts';
 import { followsDeployment, hubPolicy } from '../hub-settings.ts';
 
 export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -171,7 +172,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/settings', async (c) => {
     const p = reads(c, 'hub');
     const tab = HUB_SETTINGS_TABS.find((t) => t === c.req.query('tab')) ?? 'policy';
-    const [footprint, favorites, policy, follows, notices, orgPrefs, writing] = await Promise.all([
+    const [footprint, favorites, policy, follows, notices, orgPrefs, writing, empty] = await Promise.all([
       adminFootprint(ctx.dbRead, p.orgId),
       favoritesSetting(ctx.db, p.orgId),
       hubPolicy(ctx, p.orgId),
@@ -179,8 +180,9 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
       noticesSetting(ctx.db, p.orgId),
       readOrgPrefs(ctx.db, p.orgId),
       writingSetting(ctx.dbRead, p.orgId),
+      emptyChanges(ctx.dbRead, p.orgId),
     ]);
-    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), writing, custom: !isDefault(writing) });
+    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), writing, custom: !isDefault(writing), empty });
     return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...model });
   });
 

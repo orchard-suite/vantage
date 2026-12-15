@@ -1,7 +1,6 @@
 /**
  * Who reads a page the server still draws, and the frame's spaces with their
- * counts. Home is the Desk, the Welcome, or the start page, which the app
- * draws (desk-routes.ts, home-model.ts).
+ * counts. Home is Today, which the app draws (today.ts).
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';

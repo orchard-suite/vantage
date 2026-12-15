@@ -19,7 +19,6 @@ import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { firstRun } from './first-run.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
@@ -42,7 +41,7 @@ import { VIEW_TEXT } from './list/display.ts';
 import { importView } from './import-page.ts';
 import { newView } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
-import { startExamples, starter, starterPicture } from './starters.ts';
+import { starter } from './starters.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { kindAmong, kindsIn } from '../tracking/kinds.ts';
@@ -131,16 +130,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
     if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
-    const today = await todayModel(ctx, p, { workspaces, documents, widgets: prefs['today.widgets'], hiddenTabs: prefs['dashboards.hidden'] });
-    if (today) return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
-    // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
-    const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
-    const own = workspaces.find((w) => isMine(w, p.userId));
-    if (firstRun(workspaces, documents, holds, prefs['welcome.seen'])) return sendPage(ctx, c, { title: 'Welcome', place: { kind: 'home' }, crumbs: [{ label: 'Welcome' }], view: { kind: 'welcome', ...(own ? { own: own.slug } : {}) } });
-    ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: 'home' });
-    const writable = workspaces.filter((w) => w.role === 'author');
-    const first = writable.find((w) => isMine(w, p.userId)) ?? writable[0];
-    return sendPage(ctx, c, { title: 'Vantage', place: { kind: 'home' }, actions: [newProject()], view: { kind: 'start', ...(first ? { own: first.slug } : {}), examples: first ? startExamples() : [] } });
+    // A first visit meets Today too: what does not apply to the reader yet is left off, and what is empty says how it fills (VAN-5066).
+    const today = await todayModel(ctx, p, { workspaces, widgets: prefs['today.widgets'], hiddenTabs: prefs['dashboards.hidden'] });
+    return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
   });
 
   // A person's own dashboard is a tab beside Today (VAN-5058, VAN-5059 point 5); a space's opens on the space's page (point 12).
@@ -167,8 +159,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const prefs = await readPrefs(ctx.dbRead, p.userId);
     const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, documents, prefs['inbox.view']));
-    // A first run with nothing yet lands on the home page, which greets it.
-    return desk ? sendInbox(c, desk) : c.redirect('/');
+    return sendInbox(c, desk);
   });
 
   /** A space's page, open on one of its dashboards: its Overview, or another it owns (VAN-5059 point 12). */
@@ -327,14 +318,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       describe: ctx.ai ? { models: await ctx.ai.models(), defaultModel: ctx.ai.defaultModel, allowance: await allowance(ctx.db, ctx.config, p.orgId, p.userId) } : undefined,
     });
     return sendPage(ctx, c, { title: 'New diagram', place: { kind: 'other' }, view: { kind: 'new', ...view } });
-  });
-
-  // An example's card picture, drawn once per process. Signed in readers only, like the pages that show it.
-  app.get('/starters/:file', (c) => {
-    if (!c.get('principal')) throw unauthorized();
-    const svg = starterPicture(c.req.param('file').replace(/\.svg$/, ''));
-    if (!svg) throw notFound('starter');
-    return c.body(svg, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'private, max-age=3600' });
   });
 
   // The picture a card shows: the first view of the head version. Same access as the viewer.

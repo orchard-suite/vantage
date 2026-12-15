@@ -2,7 +2,8 @@
  * The world the cold reader's cases read: the shop of the eval worlds
  * (evals/worlds/shop.ts), where Bob works on the price cache and has asked
  * Ada, who owns it, one question. Ada is the reader: every page is read as
- * the hub serves it to her.
+ * the hub serves it to her, unless a case reads it as Dee, who joined the
+ * shop today and holds nothing yet.
  */
 import { pageText } from '../../packages/app/src/testing/page-text.tsx';
 import { createToken } from '../../packages/hub/src/auth/tokens.ts';
@@ -39,16 +40,17 @@ export async function coldWorld(env: Readonly<Record<string, string>> = {}): Pro
       },
     ],
   });
-  const { plaintext } = await createToken(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.userId, kind: 'personal', name: 'cold reader' });
-  const headers = { authorization: `Bearer ${plaintext}` };
+  const dee = await hub.as('dee');
+  const bearer = async (userId: string) => ({ authorization: `Bearer ${(await createToken(t.ctx.db, { orgId: ada.principal.orgId, userId, kind: 'personal', name: 'cold reader' })).plaintext}` });
+  const headers = { ada: await bearer(ada.userId), dee: await bearer(dee.userId) };
   return {
     t,
     hub,
     ada,
     reader: ada.principal,
     shop: made,
-    async page(path) {
-      const r = await t.app.request(path, { headers });
+    async page(path, as = 'ada') {
+      const r = await t.app.request(path, { headers: headers[as] });
       if (r.status !== 200) throw new Error(`${path} answered ${r.status}`);
       const boot = bootOf(await r.text());
       return pageText(boot.page, boot.frame);

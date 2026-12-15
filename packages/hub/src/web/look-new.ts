@@ -16,14 +16,6 @@ export const NEW_CSS = `
 .art .node{width:34px;height:34px;border-radius:var(--r-m);display:inline-flex;align-items:center;justify-content:center;font:590 10px var(--font);background:var(--f-fill);border:1.25px solid var(--f-stroke);color:var(--f-text)}
 .art .wire{width:30px;border-top:1.25px dashed var(--edge, var(--line2))}
 .art .s{position:absolute;border-radius:var(--r-m);border:1.25px solid var(--f-stroke);background:var(--f-fill)}
-.examples{display:flex;flex-direction:column;gap:14px}
-.examples .lib-head span{font-size:12.5px;color:var(--muted)}
-.ex-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:16px}
-.ex-card .art{height:132px}
-.ex-card .art{background:var(--bg)}
-.ex-card .art img{width:100%;height:100%;object-fit:contain}
-.ex-card .words span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.ex-card .views{font:510 11px var(--mono);color:var(--faint);margin-top:4px}
 .filters{display:flex;gap:8px;flex-wrap:wrap}
 .filters select.field{height:28px;border-radius:var(--r-pill);padding:0 28px 0 10px;font-size:var(--fs-s);font-weight:510;background-color:var(--panel);color:var(--ink2);width:auto;max-width:200px}
 .filters select.field.on{border-color:var(--accent);color:var(--accent-ink);background-color:var(--accent-soft)}

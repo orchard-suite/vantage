@@ -7,6 +7,8 @@
  * and the runs that stopped on an earlier day. Beside it, every agent as a
  * member, in a list the reader narrows by owner and status.
  */
+import { EmptyState } from '../kit/empty-state.tsx';
+import { useFrame } from '../lib/frame.ts';
 import { useRef, useState, type ReactNode } from 'react';
 import type { AgentStatus } from '../../../hub/src/web/agents-page.ts';
 import type { StoppedRow, DeliveredRow } from '../../../hub/src/web/floor-page.ts';
@@ -92,6 +94,7 @@ function Past({ m, onClose, inside }: { readonly m: ViewOf<'floor'>; readonly on
 }
 
 export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
+  const { shell } = useFrame();
   const [past, setPast] = useState(false);
   const [home, setHome] = useState(0);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -118,10 +121,15 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
         </p>
       ) : null}
       {m.cut ? <p className="fl-note fl-narrow">{`This day has more runs than one page draws. Its newest ${m.cut} are here; narrow it by owner or program for the rest.`}</p> : null}
-      <div className="fl-body">
-        <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
-        {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
-      </div>
+      {/* A person no agent has worked for reads what this page holds and how it fills, not an empty day (VAN-5066). */}
+      {!shell.facts.agents && !m.filtered && !m.day.rows.length && !m.day.jobs.length && !m.delivered.length ? (
+        <EmptyState spot="agents-page" size="l" />
+      ) : (
+        <div className="fl-body">
+          <Day key={m.pager.day} d={m.day} group={m.group} home={home} empty={`No agent worked${m.filtered ? ' here' : ''} ${m.pager.day === m.pager.today ? 'today' : 'this day'}.`} />
+          {past ? <Past m={m} onClose={() => setPast(false)} inside={toggle} /> : null}
+        </div>
+      )}
     </div>
   );
 }
@@ -130,6 +138,13 @@ export function FloorView({ view: m }: { readonly view: ViewOf<'floor'> }) {
 export const StatusDot = ({ s }: { readonly s: AgentStatus }) => <span className={`ag-dot ${s}`} aria-hidden="true" />;
 
 export function AgentsView({ view: m }: { readonly view: ViewOf<'agents'> }) {
+  if (m.none)
+    return (
+      <div className="fl-page">
+        <PageHeader tile={{ form: 'floor' }} title="Agents" />
+        <EmptyState spot="agents-page" size="l" />
+      </div>
+    );
   return (
     <div className="fl-page">
       <PageHeader tile={{ form: 'floor' }} title="Agents" sub={[m.sentence]} />

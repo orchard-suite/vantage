@@ -3,7 +3,8 @@
  * hub's own approvals, keeping, and Sprout caps, which a change shows who
  * it touches before it saves; the workspaces pinned for everyone (VAN-5012);
  * who the organization's notices reach (VAN-6004); the defaults for
- * everyone's preferences; and how work items are written (VAN-3150). What
+ * everyone's preferences; how work items are written (VAN-3150); and what
+ * each empty spot says (VAN-5066). What
  * only the deployment sets is listed under the hub's own, read only.
  */
 import type { Config } from '../config.ts';
@@ -11,6 +12,7 @@ import type { FavoritesSetting } from '../favorites/model.ts';
 import type { NoticesSetting } from '../notify/reach.ts';
 import type { Prefs, PrefName } from '../prefs/model.ts';
 import type { Writing } from '../writing/settings.ts';
+import type { EmptyChanges } from '../widgets/empty.ts';
 import type { ViewTab } from './view-tabs.ts';
 import type { Footprint } from './admin-data.ts';
 import { settingsOf, type HubPolicy, type HubSettings, type PolicyKey } from '../hub-settings.ts';
@@ -20,7 +22,7 @@ import { clockOf } from '../day.ts';
 import { nextFire } from '../worker/cron.ts';
 
 export const HUB_SETTINGS_ROOM = '/admin/settings';
-export const HUB_SETTINGS_TABS = ['policy', 'pins', 'notices', 'defaults', 'writing'] as const;
+export const HUB_SETTINGS_TABS = ['policy', 'pins', 'notices', 'defaults', 'writing', 'empty'] as const;
 export type HubSettingsTab = (typeof HUB_SETTINGS_TABS)[number];
 
 const TAB_WORDS: Readonly<Record<HubSettingsTab, string>> = {
@@ -29,6 +31,7 @@ const TAB_WORDS: Readonly<Record<HubSettingsTab, string>> = {
   notices: 'Notices',
   defaults: 'Defaults for everyone',
   writing: 'Writing',
+  empty: 'Empty spots',
 };
 
 export const hubSettingsHref = (tab: HubSettingsTab): string => (tab === 'policy' ? HUB_SETTINGS_ROOM : `${HUB_SETTINGS_ROOM}?tab=${tab}`);
@@ -61,6 +64,8 @@ export interface AdminHubModel {
   readonly writing: Writing;
   /** The writing differs from the house defaults. */
   readonly custom: boolean;
+  /** What this estate changed of the words empty spots say. */
+  readonly empty: EmptyChanges;
   /** What only the deployment sets. */
   readonly rules: readonly (readonly [string, string])[];
 }
@@ -70,6 +75,7 @@ const shown: readonly Choice[] = [
   { value: 'hide', label: 'Hidden' },
 ];
 const badged: readonly Choice[] = [{ value: 'show', label: 'Shown' }, { value: 'badged', label: 'Shown while it holds something' }, { value: 'hide', label: 'Hidden' }];
+const applies: readonly Choice[] = [{ value: 'applies', label: 'Shown once it applies to the person' }, { value: 'show', label: 'Always shown' }, { value: 'hide', label: 'Hidden' }];
 
 /** The preferences an organization may set for everyone, in the order Preferences shows them. */
 const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
@@ -79,7 +85,10 @@ const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
   ['mine.lens', 'How My work lays out', Object.entries(LENS_WORD).map(([value, label]) => ({ value, label: `By ${label.toLowerCase()}` }))],
   ['look.density', 'How tall rows are', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]],
   ['rail.inbox', 'Inbox in the rail', badged],
-  ['rail.agents', 'Agents in the rail', badged],
+  ['rail.mine', 'My work in the rail', applies],
+  ['rail.goals', 'Goals in the rail', applies],
+  ['rail.orchestrate', 'Orchestrate in the rail', applies],
+  ['rail.agents', 'Agents in the rail', [...applies, badged[1]!]],
   ['rail.library', 'Library in the rail', shown],
   ['panel.starred', 'Starred in the Spaces panel', shown],
   ['spaces.open', 'The Spaces panel', [{ value: true, label: 'Open' }, { value: false, label: 'Folded away' }]],
@@ -128,6 +137,7 @@ export interface HubSettingsFacts {
   readonly hubPrefs: Prefs;
   readonly writing: Writing;
   readonly custom: boolean;
+  readonly empty: EmptyChanges;
 }
 
 export function adminHubModel(f: HubSettingsFacts, now = Date.now()): AdminHubModel {
@@ -144,6 +154,7 @@ export function adminHubModel(f: HubSettingsFacts, now = Date.now()): AdminHubMo
     defaults: defaultRows(f.orgPrefs, f.hubPrefs),
     writing: f.writing,
     custom: f.custom,
+    empty: f.empty,
     rules: deploymentRules(f.config, now),
   };
 }

@@ -35,7 +35,8 @@ const shop = world(async (t) => {
 
 /** One widget's data from a Today model, by its kind. */
 function slot<K extends WidgetKind>(m: TodayModel, kind: K): WidgetData[K] | undefined {
-  return m.widgets.find((x) => x.kind === kind)?.data as WidgetData[K] | undefined;
+  const w = m.widgets.find((x) => x.kind === kind);
+  return w && 'data' in w ? (w.data as WidgetData[K]) : undefined;
 }
 
 describe('Today', () => {

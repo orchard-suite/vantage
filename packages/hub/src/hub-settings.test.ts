@@ -72,7 +72,7 @@ describe('Hub settings', () => {
 
   test('the room holds every tab, and the old Writing page sends to its tab', async () => {
     const room = (await pageModel(t, '/admin/settings', ada.headers, 'admin-hub')).view;
-    expect(room.tabs.map((x) => x.label)).toEqual(['Approvals and limits', 'Pinned for everyone', 'Notices', 'Defaults for everyone', 'Writing']);
+    expect(room.tabs.map((x) => x.label)).toEqual(['Approvals and limits', 'Pinned for everyone', 'Notices', 'Defaults for everyone', 'Writing', 'Empty spots']);
     expect(room.policy.settings).toEqual(base);
     expect(room.defaults.find((d) => d.name === 'start.page')).toMatchObject({ set: null, fallback: 'Today' });
     expect(room.rules.map(([k]) => k)).not.toContain('Connectors');

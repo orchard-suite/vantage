@@ -1,12 +1,10 @@
 /**
  * What a new diagram can start from: a blank file with three boxes, or one
  * of the made-up examples in the repository (the image ships `examples/`).
- * Each example's card picture is drawn once, on first ask, and kept.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { load, render } from '@vantage/server';
-import type { Example } from './home-model.ts';
+import { load } from '@vantage/server';
 
 export interface Starter {
   readonly id: string;
@@ -87,21 +85,4 @@ export function starters(): readonly Starter[] {
 export function starter(id: string | undefined): Starter {
   const all = starters();
   return all.find((s) => s.id === id) ?? all[0]!;
-}
-
-const pictures = new Map<string, string | null>();
-
-/** The first view of a starter as SVG, or null when it does not draw. */
-export function starterPicture(id: string): string | null | undefined {
-  const s = starters().find((x) => x.id === id);
-  if (!s) return undefined;
-  if (!pictures.has(id)) pictures.set(id, render({ text: s.yaml, format: 'svg', theme: 'light' }).result?.svg ?? null);
-  return pictures.get(id);
-}
-
-/** The examples the start page offers, each with its first view's picture at `/starters/<id>.svg`. */
-export function startExamples(): Example[] {
-  return starters()
-    .filter((s) => s.id !== 'blank')
-    .map((s) => ({ id: s.id, title: s.title, blurb: s.blurb, views: s.views }));
 }

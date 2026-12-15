@@ -17,6 +17,7 @@ import { Row, Sec, useCall } from '../kit/settings.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { WritingForm } from './admin-writing.tsx';
+import { EmptyForm } from './admin-empty.tsx';
 
 type Model = ViewOf<'admin-hub'>;
 
@@ -261,6 +262,7 @@ export function AdminHub({ view: m }: { readonly view: Model }) {
       {m.tab === 'notices' ? <NoticesForm m={m} /> : null}
       {m.tab === 'defaults' ? <DefaultsForm m={m} /> : null}
       {m.tab === 'writing' ? <WritingForm writing={m.writing} custom={m.custom} /> : null}
+      {m.tab === 'empty' ? <EmptyForm changes={m.empty} /> : null}
     </div>
   );
 }

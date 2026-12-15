@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { defaultPrefs } from '../../../hub/src/prefs/model.ts';
 import type { ShellSpace } from '../../../hub/src/web/shell-data.ts';
+import { emptyWords } from '../../../hub/src/widgets/empty.ts';
 import { FRAME_KEY, adopt, type FrameModel } from '../lib/frame.ts';
 
 const space = (slug: string, o: Partial<ShellSpace> = {}): ShellSpace => ({ slug, kinds: [], registries: [], author: true, journal: false, own: false, personal: false, area: false, mirror: false, held: false, ...o });
@@ -32,6 +33,8 @@ export function testFrame(o: Partial<FrameModel> = {}): FrameModel {
         harbor: space('harbor', { kinds: [{ address: 'harbor/harbor-work', name: 'Harbor work', count: 4, goal: false }], registries: [{ prefix: 'HAR', name: 'Harbor records', count: 1, categories: [{ digit: 1, name: 'Platform' }] }] }),
       },
       badges: { inbox: 0, agents: 0 },
+      facts: { agents: true, work: true, programs: true, goals: true },
+      empty: emptyWords({}),
     },
     agents: { mcpUrl: 'https://hub.example/mcp', ways: [] },
     csrf: 'token',

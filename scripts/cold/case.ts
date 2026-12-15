@@ -19,8 +19,8 @@ export interface ColdWorld {
   /** Ada as the hub's stores know her. */
   readonly reader: Principal;
   readonly shop: Shop;
-  /** A page of the hub as the words Ada sees on it. */
-  page(path: string): Promise<string>;
+  /** A page of the hub as the words Ada sees on it; `as: 'dee'` reads it as Dee, who joined the shop today and holds nothing yet (VAN-5066). */
+  page(path: string, as?: 'ada' | 'dee'): Promise<string>;
   /** Where an item's page is. */
   pathOf(key: string): Promise<string>;
 }

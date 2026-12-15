@@ -2,7 +2,8 @@
  * The instruments (VAN-5057 point 4): agents, goals, upkeep, shipped, and
  * programs. Each is a number, one sentence, and a small picture; at its
  * medium size, or opened in place, the list behind the number. Each links
- * the page that holds all of it.
+ * the page that holds all of it. One that does not apply to the reader yet,
+ * shown anyway, says what would be there and how it fills (VAN-5066).
  */
 import type { TodayGoals, TodayProgram, TodayRun, WidgetData } from '../../../hub/src/web/today-model.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
@@ -12,6 +13,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { Ago } from '../views/desk-marks.tsx';
 import { Upkeep } from '../views/desk.tsx';
 import { Few, Instrument, Spark } from './frame.tsx';
+import { useApplies } from '../kit/empty-state.tsx';
 
 /** How many rows an instrument lists before the rest wait behind a press, so the side ends near the asks. */
 const KEEP = 4;
@@ -69,10 +71,11 @@ export function AgentsWidget({ data, size }: { readonly data: WidgetData['agents
   // The number is what needs the reader when anything does, else what works now.
   const line = trouble
     ? [failed && stopped ? `${failed} failed and ${stopped} stopped` : failed ? 'failed' : 'stopped before finishing', working ? `${working} working now` : '', waiting ? `${waiting} waiting` : ''].filter(Boolean).join('; ')
-    : [working ? 'working now' : 'none working now', waiting ? `${waiting} waiting` : ''].filter(Boolean).join(', ');
+    : [working ? 'working now' : 'None working now', waiting ? `${waiting} waiting` : ''].filter(Boolean).join(', ');
   const runs = [...data.runs].sort((a, b) => RUN_FIRST[a.state] - RUN_FIRST[b.state]);
+  const applies = useApplies('agents');
   return (
-    <Instrument kind="agents" size={size} icon="bot" n={trouble || working} line={`${line}.`} warn={trouble > 0} opened={trouble > 0} viz={data.runs.length ? <RunMarks runs={runs} /> : undefined} more={{ href: '/floor', text: 'Agents' }}>
+    <Instrument kind="agents" size={size} icon="bot" empty={!applies && !data.runs.length} n={trouble || working} line={`${line}.`} warn={trouble > 0} opened={trouble > 0} viz={data.runs.length ? <RunMarks runs={runs} /> : undefined} more={{ href: '/floor', text: 'Agents' }}>
       {data.runs.length ? (
         <Few items={runs} keep={KEEP} word="runs" beyond={{ total: data.total, href: '/floor', where: 'Agents' }}>
           {(shown) => (
@@ -125,9 +128,10 @@ export function GoalsWidget({ data, size }: { readonly data: WidgetData['goals']
       kind="goals"
       size={size}
       icon="target"
+      empty={!data.rows.length}
       n={behind}
       warn={behind > 0}
-      line={data.rows.length ? `of ${data.rows.length} behind pace, ${plural(data.daysLeft, 'day', 'days')} left in ${data.year}` : `No goals for ${data.year} yet`}
+      line={`${behind ? `of ${data.rows.length} behind pace` : `${plural(data.rows.length, 'goal', 'goals')}, all on pace`}${data.across ? ` across ${data.across}` : ''}, ${plural(data.daysLeft, 'day', 'days')} left in ${data.year}.`}
       viz={
         data.rows.length ? (
           <span className="wg-dots" role="img" aria-label={`${behind} of ${data.rows.length} behind pace`}>
@@ -153,13 +157,15 @@ const UPKEEP_TONE = ['ok', 'blue', 'violet', 'slate', 'faint'] as const;
 export function UpkeepWidget({ data, size }: { readonly data: WidgetData['upkeep']; readonly size: WidgetSize }) {
   const n = data.batches.reduce((a, b) => a + b.n, 0);
   const freed = data.batches.find((b) => b.form === 'freed');
+  const applies = useApplies('upkeep');
   return (
     <Instrument
       kind="upkeep"
       size={size}
       icon="wrench"
+      empty={!applies && !n}
       n={n}
-      line={n ? `in ${plural(data.batches.length, 'batch', 'batches')}${freed ? `; ${freed.n} free to start` : ''}.` : 'Nothing to tidy.'}
+      line={n ? `in ${plural(data.batches.length, 'batch', 'batches')}${freed ? `; ${freed.n} free to start` : ''}.` : 'Nothing to clean up.'}
       viz={
         n ? (
           <span className="wg-stack" role="img" aria-label={data.batches.map((b) => `${b.n} ${b.title}`).join(', ')}>
@@ -186,13 +192,15 @@ const hourName = (h: number): string => (h % 24 === 0 ? '12 AM' : h === 12 ? 'no
 
 export function ShippedWidget({ data, size }: { readonly data: WidgetData['shipped']; readonly size: WidgetSize }) {
   const [from, to] = shipHours(data.hours);
+  const applies = useApplies('shipped');
   return (
     <Instrument
       kind="shipped"
       size={size}
       icon="check"
+      empty={!applies && !data.rows.length}
       n={data.rows.length}
-      line={data.rows[0] ? (size === 's' ? `closed with proof today, last ${data.rows[0].key}: ${data.rows[0].title}` : 'closed with proof today, the latest first.') : 'Nothing shipped yet today.'}
+      line={data.rows[0] ? (size === 's' ? `closed with proof today, last ${data.rows[0].key}: ${data.rows[0].title}` : 'closed with proof today, the latest first.') : 'Nothing finished yet today.'}
       viz={data.hours.filter(Boolean).length > 1 ? <Spark values={data.hours.slice(from, to)} label={`Shipped by hour, ${hourName(from)} to ${hourName(to)}`} tone="ok" /> : undefined}
     >
       {data.rows.length ? (
@@ -254,14 +262,13 @@ export function ProgramsWidget({ data, size }: { readonly data: WidgetData['prog
       kind="programs"
       size={size}
       icon="program"
+      empty={!data.rows.length}
       n={look.length || data.rows.length}
       warn={worst !== undefined}
       line={
         worst
           ? `${look.length === 1 ? 'needs' : 'need'} a look: ${worst.name} is ${worst.grade === 'watch' ? 'on watch' : worst.grade}${worst.why ? `, ${worst.why}` : ''}.${fine ? ` ${fine} on track.` : ''}`
-          : data.rows.length
-            ? `${data.rows.length === 1 ? 'program, on track.' : 'programs, all on track.'}`
-            : 'You steward no program.'
+          : `${data.rows.length === 1 ? 'program, on track.' : 'programs, all on track.'}`
       }
       viz={
         data.rows.length ? (

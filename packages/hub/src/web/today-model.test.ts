@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { NO_WEIGHT } from '../desk/weight.ts';
 import type { DeskRow } from '../desk/queue.ts';
-import { todayPicks } from '../prefs/today.ts';
+import { notYet, todayPicks } from '../prefs/today.ts';
+
+const ALL = { agents: true, work: true, programs: true, goals: true };
 import { WIDGET_KINDS, WIDGETS } from '../widgets/kinds.ts';
 import { questionsOf, rankAsks, todayGoal, todayRows } from './today-model.ts';
 
@@ -73,7 +75,7 @@ describe('Today', () => {
   });
 
   test('places the widgets a person keeps, each at the size they picked, the day at its large size across the top', () => {
-    expect(todayPicks({ hidden: [], sizes: {} }).map((p) => [p.kind, p.size, p.place])).toEqual([
+    expect(todayPicks({ hidden: [], sizes: {}, shown: [] }, ALL).map((p) => [p.kind, p.size, p.place])).toEqual([
       ['day', 'l', 'top'],
       ['asks', 'm', 'main'],
       ['sprout', 'm', 'main'],
@@ -84,7 +86,7 @@ describe('Today', () => {
       ['programs', 'm', 'side'],
     ]);
     // A small day is an instrument beside the asks; a size the kind does not offer falls back to its own.
-    const picked = todayPicks({ hidden: ['sprout', 'shipped'], sizes: { day: 's', agents: 's', sprout: 'l', goals: 'l' } });
+    const picked = todayPicks({ hidden: ['sprout', 'shipped'], sizes: { day: 's', agents: 's', sprout: 'l', goals: 'l' }, shown: [] }, ALL);
     expect(picked.map((p) => [p.kind, p.size, p.place])).toEqual([
       ['day', 's', 'side'],
       ['asks', 'm', 'main'],
@@ -93,5 +95,9 @@ describe('Today', () => {
       ['upkeep', 'm', 'side'],
       ['programs', 'm', 'side'],
     ]);
+    // A new person meets only what applies to them; Customize offers the rest, and a kind they show stays (VAN-5066).
+    const none = { agents: false, work: false, programs: false, goals: false };
+    const fresh = { hidden: ['sprout' as const], sizes: {}, shown: ['goals' as const] };
+    expect([todayPicks(fresh, none).map((p) => p.kind), notYet(fresh, none)]).toEqual([['day', 'asks', 'goals'], ['agents', 'upkeep', 'shipped', 'programs']]);
   });
 });

@@ -5,6 +5,8 @@
  * read takes whoever reads that room, a change whoever acts in it, and a
  * path no room names is a Platform admin's.
  */
+import { emptyChanges, emptyFor, writeEmpty } from '../widgets/empty-settings.ts';
+import { emptyWords } from '../widgets/empty.ts';
 import { MODELS } from '../models/models.ts';
 import { lags } from '../models/model.ts';
 import { renameFor } from '../tracking/roster.ts';
@@ -298,6 +300,18 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.put('/admin/writing', async (c) => {
     const p = principal(c);
     return c.json(await writeWriting(ctx, p, await c.req.json().catch(() => null), p.surface));
+  });
+
+  reg.add({ method: 'get', path: '/admin/empty', summary: "What each empty spot says (VAN-5066): for every widget kind and home page, what would be there, how it fills, one act, and what a failed read says; the hub's own words with what this estate changed laid over them", tag: 'admin', auth: 'admin' });
+  app.get('/admin/empty', async (c) => {
+    const orgId = principal(c).orgId;
+    return c.json({ words: await emptyFor(ctx.db, orgId), changes: await emptyChanges(ctx.db, orgId), defaults: emptyWords({}) });
+  });
+
+  reg.add({ method: 'put', path: '/admin/empty', summary: 'Set what empty spots say, all at once (VAN-5066): each spot names only the words it changes; {} goes back to the hub\'s words. Live at once, and audited', tag: 'admin', body: { goals: '{"what": "Our goals for the year.", "act": {"label": "Ask Sprout", "ask": "Help me set a goal."}}' }, auth: 'admin' });
+  app.put('/admin/empty', async (c) => {
+    const p = principal(c);
+    return c.json(await writeEmpty(ctx, p, await c.req.json().catch(() => null), p.surface));
   });
 
   reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by space and source, the file store, and cleanup; the Health room reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });

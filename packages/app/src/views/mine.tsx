@@ -8,6 +8,7 @@
  * fold, each opening on a tap. The reader's orders across every program
  * sit under the goals, open when one waits on them or their machine.
  */
+import { EmptyState } from '../kit/empty-state.tsx';
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { MineColumn, MineGroup, MinePile, MineRow } from '../../../hub/src/web/mine-model.ts';
@@ -34,7 +35,7 @@ function GoalLine({ g }: { readonly g: ViewOf<'mine'>['goals'] }) {
   return (
     <details className="mw-goals">
       <summary>
-        <span className="mw-gy">{`${g.year} goals`}</span>
+        <span className="mw-gy">{`${g.year} goals${g.across ? ` across ${g.across}` : ''}`}</span>
         <span className={behind ? 'mw-gb behind' : 'mw-gb'}>{behind ? `${behind} of ${g.rows.length} behind pace` : `${g.rows.length} on pace`}</span>
         <span className="mw-gm" aria-hidden="true">
           {g.rows.map((r) => (
@@ -166,8 +167,8 @@ function Column({ c, first }: { readonly c: MineColumn; readonly first: boolean 
         {c.groups.map((g) => (
           <Group key={g.title} g={g} />
         ))}
-        {c.pile ? <Pile p={c.pile} /> : null}
-        {!c.groups.length && !c.pile && !c.cluster ? <p className="mw-none">Nothing here.</p> : null}
+        {c.pile?.total ? <Pile p={c.pile} /> : null}
+        {!c.groups.length && !c.pile?.total && !c.cluster ? <p className="mw-none">Nothing here.</p> : null}
       </div>
     </section>
   );
@@ -201,11 +202,16 @@ export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
           <OrderList v={m.orders} />
         </details>
       ) : null}
-      <div className="mw-cols" data-lens={m.lens}>
-        {m.columns.map((c, i) => (
-          <Column key={c.id} c={c} first={i === 0} />
-        ))}
-      </div>
+      {/* A person who holds no work yet reads what My work holds and how it fills, not a row of empty columns (VAN-5066). */}
+      {m.orders.rows.length || m.columns.some((c) => c.groups.length || c.pile?.total || c.cluster) ? (
+        <div className="mw-cols" data-lens={m.lens}>
+          {m.columns.map((c, i) => (
+            <Column key={c.id} c={c} first={i === 0} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState spot="mine" size="l" />
+      )}
     </div>
   );
 }

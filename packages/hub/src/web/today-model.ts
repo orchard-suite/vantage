@@ -76,6 +76,8 @@ export interface TodayGoals {
   readonly year: number;
   readonly daysLeft: number;
   readonly rows: readonly TodayGoal[];
+  /** The scope whose goals these are, when they are not the reader's own: the cut the Goals place opens on for them. */
+  readonly across?: string;
 }
 
 /** The reader's runs since yesterday: the first few, what needs them first, and each count over all of them. */
@@ -206,7 +208,9 @@ export interface WidgetData {
 }
 
 /** One widget on a page: its kind, its size, what it points at, where Today puts it, and its kind's data. */
-export type WidgetSlot = { readonly [K in WidgetKind]: { readonly kind: K; readonly size: WidgetSize; readonly ref?: string; readonly place?: TodayPlace; readonly data: WidgetData[K] } }[WidgetKind];
+export type WidgetSlot =
+  | { readonly [K in WidgetKind]: { readonly kind: K; readonly size: WidgetSize; readonly ref?: string; readonly place?: TodayPlace; readonly data: WidgetData[K] } }[WidgetKind]
+  | { readonly kind: WidgetKind; readonly size: WidgetSize; readonly ref?: string; readonly place?: TodayPlace; readonly failed: true };
 
 /** Whether a pointing widget's thing could not be read. */
 export const isUnread = (d: object): d is Unread => 'missing' in d;
@@ -220,12 +224,16 @@ export interface TodayModel {
   readonly widgets: readonly WidgetSlot[];
   /** The kinds the reader hid, for Customize. */
   readonly hidden: readonly TodayKind[];
+  /** The kinds left off because they do not apply to the reader yet, for Customize to offer (VAN-5066). */
+  readonly notYet: readonly TodayKind[];
+  /** The kinds the reader shows before they apply. */
+  readonly shown: readonly TodayKind[];
   /** The dashboards beside Today, the reader's own then those shared with them. */
   readonly tabs: HomeTabs;
 }
 
 /** The asks a Today model's asks widget holds; none when it is hidden. */
-export const todayAsks = (m: Pick<TodayModel, 'widgets'>): readonly TodayAsk[] => m.widgets.flatMap((w) => (w.kind === 'asks' ? w.data.rows : []));
+export const todayAsks = (m: Pick<TodayModel, 'widgets'>): readonly TodayAsk[] => m.widgets.flatMap((w) => (w.kind === 'asks' && 'data' in w ? w.data.rows : []));
 
 /** The asks in the Inbox's own order (VAN-5024): every approval first, one another system waits on leading them, then work in flight, then the rest, then new work, each by what it frees, then its lane's order. */
 export function rankAsks(rows: readonly DeskRow[]): DeskRow[] {
