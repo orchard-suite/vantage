@@ -20,6 +20,10 @@ export interface Stand {
   readonly self: boolean;
   /** The item as a link with its title. */
   readonly link: string;
+  /** The same item, for a page that draws the link itself. */
+  readonly key: string;
+  readonly title: string;
+  readonly url: string;
   /** Its next mover is the order's person. */
   readonly mine: boolean;
   /** An agent run, a machine, or the agents acting for the order's person work it. */
@@ -64,7 +68,8 @@ export async function standsOf(ctx: AppContext, orgId: string, person: string | 
     for (const m of items) {
       if (seen.has(m.item.id)) continue;
       seen.add(m.item.id);
-      stands.push({ self: m.item.id === goal, link: titledLink(m.item.key, m.item.title, itemLink(ctx, slugs.get(m.item.workspaceId) ?? '', m.item.key)), ...whoOf(m, person, names) });
+      const url = itemLink(ctx, slugs.get(m.item.workspaceId) ?? '', m.item.key);
+      stands.push({ self: m.item.id === goal, link: titledLink(m.item.key, m.item.title, url), key: m.item.key, title: m.item.title, url, ...whoOf(m, person, names) });
     }
     out.set(goal, stands);
   }

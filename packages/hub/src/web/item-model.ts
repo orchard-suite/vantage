@@ -139,7 +139,7 @@ export interface ItemModel {
   /** Who asked for it, when someone did. */
   readonly asker?: string;
   /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
-  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
+  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** The move that leads, by where it goes, when it is not the first move on: Done on a step that is the reader's. */ readonly lead?: string; /** Where the reader's move is, when it is on other items: the steps an order's goals wait on. */ readonly steps?: readonly KeyRef[]; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
   readonly sprout?: { readonly button: string; readonly lead: boolean };
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
@@ -340,9 +340,22 @@ function askOf(m: ItemPageModel, moves: readonly MoveModel[]): string | undefine
   const lead = moves.find((o) => o.way === 'on');
   if (!lead) return undefined;
   const first = m.lifecycle.states[0];
+  if (m.task) return myStep(m)?.ask;
   if (first?.id === m.lifecycle.at && first.class === 'not-started') return 'Should we do this?';
   if (m.lifecycle.at === 'shaping' && lead.to === 'ready') return 'Is the plan ready to build?';
   return undefined;
+}
+
+/**
+ * A task that is the reader's to do and not started (VAN-3139): the card
+ * says it is theirs, that Done ends it, and what Done frees. A task is an
+ * act, so it never asks whether to take it on.
+ */
+function myStep(m: ItemPageModel): { readonly ask: string; readonly lead: string } | undefined {
+  const c = m.card;
+  if (!m.task || !m.doneTo || c.class !== 'not-started' || c.moving?.kind !== 'person' || c.moving.who !== m.reader) return undefined;
+  const frees = (c.related.links.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').map((t) => (t.title ? `${t.text}, ${t.title.replace(/[.\s]+$/, '')}` : t.text));
+  return { ask: frees.length ? `This step is yours. Do it, then press Done. That frees ${listed(frees)}.` : 'This is yours to do. Press Done when it is done.', lead: m.doneTo };
 }
 
 /**
@@ -420,7 +433,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
     ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}), ...(m.parent?.question ? { question: m.parent.question } : {}) } } } : {}),
     ...(c.asker ? { asker: c.asker } : {}),
-    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), yours: c.moving?.kind === 'person' && c.moving.who === m.reader, says: standsOf(c, m.me) },
+    state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), ...(myStep(m) ? { lead: myStep(m)!.lead } : {}), ...(m.yourSteps?.length ? { steps: m.yourSteps } : {}), yours: c.moving?.kind === 'person' && c.moving.who === m.reader, says: standsOf(c, m.me) },
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),

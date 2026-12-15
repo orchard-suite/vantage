@@ -5018,6 +5018,13 @@ note you may change has Edit or retract under it.
   (`... marked ST-4 done, the step SW-12 waited on`). The same step
   filed again changes nothing. Use a question for a fact or a choice,
   a task for an act, and a wait on a run for an approval in the catalog.
+  Its page tells them it is theirs, that Done ends it, and what Done
+  frees. So the body says where to do the act and how, in steps a person
+  can follow, and never says an agent closes it. A yes or a no, such as
+  leave to delete or to send, is words: ask it with choices, never a
+  task. When you tell the person, say where they act and what they
+  press: answer on the item, or do the step and press Done on its task.
+  Never tell them to answer in the conversation what the item asks.
 - `{"item": "SW-12", "withdraw": {"note": "..."}}` takes back an open
   question your side no longer needs (VAN-3137): the fact that settles
   it landed (a record, a run, a release), or it was asked in error. The

@@ -38,13 +38,13 @@ import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find, people } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { CHART_NOTE, planModel } from './item-tree.ts';
-import { classOf, jobKindOf, kindNamed, kindSlug, type KindRow } from '../tracking/kinds.ts';
+import { classOf, jobKindOf, kindNamed, kindSlug, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
 import type { ItemPageModel } from './item-page.ts';
-import { parentTurn } from './item-parent.ts';
+import { orderSteps, parentTurn } from './item-parent.ts';
 import { pathView } from './item-path.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
@@ -290,6 +290,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       reader: p.userId,
       me: (await people(ctx, [p.userId])).get(p.userId),
       feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,
+      task: rootOf(f.kind.definition) === 'task' || undefined,
+      yourSteps: await orderSteps(ctx, p, f),
       doneTo: moves.find((o) => classOf(f.kind.definition, o.to) === 'done' && !asksNote(o.needs))?.to,
       ...(card.goal
         ? {
