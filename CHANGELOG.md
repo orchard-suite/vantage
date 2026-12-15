@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.117.0](https://github.com/orchard-suite/vantage/compare/v6.116.0...v6.117.0) (2026-12-15)
+
+### Features
+
+* **vantage:** twin bench picks surfaces, statements ([84e2378](https://github.com/orchard-suite/vantage/commit/84e2378fa57f1ab662d27e7213f57db101ad611b))
+
 ## [6.116.0](https://github.com/orchard-suite/vantage/compare/v6.115.0...v6.116.0) (2026-12-15)
 
 ### Features
