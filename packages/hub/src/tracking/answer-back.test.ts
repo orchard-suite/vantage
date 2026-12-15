@@ -1,6 +1,6 @@
 /** An answer goes back to whoever asked, so a question an agent asked never ends with nobody reading the answer (VAN-3146). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
@@ -12,22 +12,22 @@ import { queue, queueText } from './queue.ts';
 import { retirePersonLines } from './person-lines.ts';
 import { outcomeOf } from '../desk/other-end.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 
 /** A person, an agent of theirs, two runs of it, and an item the person owns that nobody delegated and nobody started. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
   const agent = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'runner', client: 'runner', host: 'box-1' });
+  return { ada, agent };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, agent } = t.made;
   const run = (id: string): Principal => ({ ...ada.principal, agent: { id: agent.id, label: 'runner on box-1' }, surface: 'mcp', run: id });
   const item = async () => (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
   const offered = async (p: Principal) => (await queue(t.ctx, p)).cards.map((c) => c.key);
@@ -36,7 +36,7 @@ async function world() {
 
 describe('an answer goes back to whoever asked', () => {
   test('an agent asks and its session ends: the answer wakes it, and once nothing resumes it, the item waits first in its queue', async () => {
-    const w = await world();
+    const w = await seeded();
     const first = w.run('run-1');
     await claim(w.t.ctx, first, 'ADA-1', 60, 'c1');
     await ask(w.t.ctx, first, 'ADA-1', 'Should the cache live a week?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true });
@@ -65,7 +65,7 @@ describe('an answer goes back to whoever asked', () => {
   });
 
   test("the hub asked, as when a person line retired: the answer goes to the owner's agents", async () => {
-    const w = await world();
+    const w = await seeded();
     await w.t.ctx.db.query("insert into item_bodies (id, item_id, text) select 'legacy', id, $1 from item_rows where key = 'ADA-1'", ['## Done when\n\n- (person) The owner picks how long the cache lives.\n']);
     await w.t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'ADA-1'");
     expect(await retirePersonLines(w.t.ctx.db)).toBe(1);
@@ -77,7 +77,7 @@ describe('an answer goes back to whoever asked', () => {
   });
 
   test('a person asked: the answer tells them, and no agent is offered the item', async () => {
-    const w = await world();
+    const w = await seeded();
     await ask(w.t.ctx, w.ada.principal, 'ADA-1', 'Is a week long enough?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true });
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-1', { text: 'Yes.' }, 'ans1');
     expect((await w.item()).answer).toBeNull();

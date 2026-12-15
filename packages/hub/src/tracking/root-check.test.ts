@@ -1,6 +1,6 @@
 /** The root kind's review is the check step (VAN-3152): the space's setting decides who passes it, a kind's own gate is said out loud, and an item at a person's gate names that person. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { kindOutline } from '../text/items.ts';
 import { findItem } from './access.ts';
@@ -32,19 +32,19 @@ views:
       - { from: signoff, to: done, label: sign off, who: [owner], approval: true }
 `;
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
-async function world(check?: 'person') {
-  const t = await testApp();
-  opened.push(t);
+/** The Shop space checks by proof, or with `person` by a person, and holds the root kind. */
+const shop = (check?: 'person') => world(async (t) => {
   const owner = await t.bearer('author', { admin: true });
   const ws = String((await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Shop' }) })).body['slug']);
   if (check) expect((await t.json(`/api/v1/workspaces/${ws}`, { method: 'PATCH', headers: owner.headers, body: JSON.stringify({ settings: { steps: { check } } }) })).status).toBe(200);
-  const save = (yaml: string) => t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml }) });
-  expect((await save(ROOT)).status).toBe(201);
+  expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: ROOT }) })).status).toBe(201);
+  return { owner, ws };
+});
+const shops = { proof: shop(), person: shop('person') };
+
+async function seeded(check?: 'person') {
+  const t = await shops[check ?? 'proof']();
+  const { owner, ws } = t.made;
   const p = owner.principal;
   const built = async (n: number) => {
     const { key } = await put(t.ctx, p, { kind: 'SW', title: `Cache the prices ${n}`, owner: 'me', body: '## Done when\n\n- A price shows in a second.\n' }, `p${n}`);
@@ -52,19 +52,19 @@ async function world(check?: 'person') {
     await tick(t.ctx, p, key, { criterion: 1, check: 'bun test: 4 pass' }, `t${n}`);
     return (await findItem(t.ctx, p, key)).item;
   };
-  return { t, owner, p, ws, save, built };
+  return { t, owner, p, ws, built };
 }
 
 describe('the root review is the check (VAN-3152)', () => {
   test('at proof, an item whose every line is met goes to done by the hub, attested', async () => {
-    const { built } = await world();
+    const { built } = await seeded();
     const item = await built(1);
     expect(item.state).toBe('done');
     expect(item.grade).toBe('attested');
   });
 
   test('at person, it waits in review on its owner, who sees it, and it is no orphan', async () => {
-    const { t, p, built } = await world('person');
+    const { t, p, built } = await seeded('person');
     const item = await built(1);
     expect(item.state).toBe('review');
     const def = (await kindNamed(t.ctx.db, p.orgId, 'SW'))!.definition;
@@ -77,7 +77,7 @@ describe('the root review is the check (VAN-3152)', () => {
   });
 
   test('an item asked for review with no Done when passes on its asker\'s word at proof', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     const { key } = await put(t.ctx, p, { kind: 'SW', title: 'Tidy the shelf', owner: 'me' }, 'n1');
     await move(t.ctx, p, key, { to: 'doing' }, 'n2');
     await move(t.ctx, p, key, { to: 'review', note: 'Tidied.' }, 'n3');
@@ -87,7 +87,7 @@ describe('the root review is the check (VAN-3152)', () => {
   });
 
   test("a kind with its own person's gate saves with a warning, and both outlines name the gate", async () => {
-    const { t, owner, p, ws } = await world();
+    const { t, owner, p, ws } = await seeded();
     const hub = await agent(t, owner.headers);
     const saved = await hub.call('vantage_write', { writes: [{ address: `${ws}/gated-work`, text: GATED }] });
     expect(saved).toContain('Warning: this space checks by proof, and this kind draws its own gate');

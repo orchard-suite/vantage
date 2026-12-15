@@ -1,6 +1,6 @@
 /** A line about a screen is proved by a picture (VAN-3135): a `(picture)` line takes only a picture attached to the item, and the check waits until it has one. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { findItem } from './access.ts';
 import { criteriaOf, evidenceText, lineHow, pictureSrc } from './criteria.ts';
 import { bodyOf } from './read.ts';
@@ -9,24 +9,24 @@ import { attach, move, put } from './write.ts';
 import { TEAM } from './footing-kit.ts';
 import { runAction } from '../mcp/item-tools.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const BODY = '## Done when\n\n- Prices answer from the cache.\n- (picture) The price board shows the cached price.\n';
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const refused = (run: Promise<unknown>): Promise<string> => run.then(() => 'landed', (e: Error) => e.message);
 
-async function building() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const owner = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: TEAM }) })).status).toBe(201);
   const p = owner.principal;
   await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: BODY }, 'p1');
   for (const to of ['shaping', 'ready', 'building']) await move(t.ctx, p, 'AUTH-1', { to }, to);
+  return { p };
+});
+
+async function building() {
+  const t = await base();
+  const { p } = t.made;
   return { t, p };
 }
 

@@ -1,6 +1,6 @@
 /** A roadmap's schedule (VAN-3166): builders as lanes in the program's one order, the tray, free slots, and what waits on the reader. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { bare } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -10,11 +10,6 @@ import { link, move, put } from './write.ts';
 import { claim } from './work.ts';
 import { planProgram, type PlanItem, type PlanRun } from './schedule-plan.ts';
 import { runOf, type ScheduleData } from '@vantage/layout';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const NOW = Date.parse('2026-12-01T12:00:00.000Z');
 const ago = (m: number): string => new Date(NOW - m * 60_000).toISOString();
@@ -118,8 +113,7 @@ views: []
 
 describe('the schedule a reader opens', () => {
   test("a space's schedule names its builder, its order's goals, the tray, and what waits on the reader", async () => {
-    const t = await testApp();
-    opened.push(t);
+    const t = await bare();
     const ada = await t.bearer('ada');
     const p = ada.principal;
     const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[];
@@ -172,8 +166,7 @@ describe('the schedule a reader opens', () => {
   });
 
   test('a space that serves two programs gives each only its own items and builders', async () => {
-    const t = await testApp();
-    opened.push(t);
+    const t = await bare();
     const ada = await t.bearer('ada');
     const p = ada.principal;
     const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[];

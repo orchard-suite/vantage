@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { setTimeZone } from '../day.ts';
 import { eventLine, get, history, notes } from './read.ts';
 import { note, put } from './write.ts';
@@ -22,6 +22,15 @@ views:
       - { from: asked, to: done, label: finish, who: [holder] }
 `;
 
+/** One request, AUTH-1, in the author's space. */
+const base = world(async (t) => {
+  const me = await t.bearer('author');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
+  await put(t.ctx, me.principal, { kind: 'REQ', title: 'A new api key' }, 'k1');
+  return { me };
+});
+
 afterEach(() => {
   setSystemTime();
   setTimeZone('UTC');
@@ -29,11 +38,8 @@ afterEach(() => {
 
 describe('the days an item shows', () => {
   test('the day an item reached its state is the day in the estate zone', async () => {
-    const t = await testApp();
-    const me = await t.bearer('author');
-    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
-    await put(t.ctx, me.principal, { kind: 'REQ', title: 'A new api key' }, 'k1');
+    const t = await base();
+    const { me } = t.made;
     // 7 PM on November 27 in Chicago is already November 28 in UTC.
     await t.ctx.db.query("update items set state_since = '2026-11-28T01:00:00Z' where key = 'AUTH-1'");
     const since = async (): Promise<string | undefined> => {
@@ -46,11 +52,8 @@ describe('the days an item shows', () => {
   });
 
   test('a claim and the history show their times in the estate zone, labeled with its short name', async () => {
-    const t = await testApp();
-    const me = await t.bearer('author');
-    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
-    await put(t.ctx, me.principal, { kind: 'REQ', title: 'A new api key' }, 'k1');
+    const t = await base();
+    const { me } = t.made;
     // 7 PM on November 27 in Chicago; the claim runs to 7:20 PM, both already November 28 in UTC.
     setSystemTime(new Date('2026-11-28T01:00:00Z'));
     setTimeZone('America/Chicago');

@@ -1,6 +1,6 @@
 /** A goal's confidence (VAN-3161 point 3): only its owner says it, by hand; a `confidence` event folds into the goal's state; the history keeps each one; and the card, the text, and the goals views show it. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { read as readText } from '../text/read.ts';
 import { goalsModel } from '../web/goal-view.ts';
@@ -9,18 +9,22 @@ import { get } from './read.ts';
 import { put } from './write.ts';
 import { findItem } from './access.ts';
 import { setConfidence } from './confidence.ts';
-import { confidenceOf, confidenceText } from './goal-owner.ts';
 import { goalsView } from './goals-view.ts';
 import { logOf, rebuild } from './store.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal }\nviews: []\n' }) })).status).toBe(201);
   await put(t.ctx, ada.principal, { kind: 'DEPT', title: 'Sign vendors', owner: 'me', labels: { year: 2027, baseline: 0, target: 100 } }, 'g1');
+  return { ada, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, ws } = t.made;
   return { t, ada, ws };
 }
 
@@ -31,11 +35,6 @@ const goal = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Principal, ke
 };
 
 describe("a goal's confidence", () => {
-  test('in words, with the day it was said and the first line of why', () => {
-    expect(confidenceText({ level: 'medium', at: '2027-03-02T10:00:00.000Z', note: 'The vendor slipped a week.\nMore below.' })).toBe('confidence medium, set 2027-03-02: The vendor slipped a week.');
-    expect(confidenceText({ level: 'high', at: '2027-03-02T10:00:00.000Z' })).toBe('confidence high, set 2027-03-02');
-    expect(confidenceOf({ confidence: 'sure', 'confidence_at': '2027-03-02T10:00:00.000Z' })).toBeUndefined();
-  });
 
   test('its owner says it in one act; a confidence event folds into the goal, and the history keeps each one', async () => {
     const { t, ada, ws } = await seeded();

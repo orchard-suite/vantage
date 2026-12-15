@@ -1,6 +1,6 @@
 /** Start from an item's page (ORC-1025): a person orders an item in a browser, and the order wakes the conversation they named on their machine for its program. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
@@ -12,18 +12,12 @@ import { orderPass } from './order-check.ts';
 import { mine } from './mine.ts';
 import { runAction } from '../mcp/item-tools.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
 const SCOPE = 'program:shop';
 
 /** A person in a browser, a conversation of theirs on a laptop, and two items of the Shop program to start. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
   const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
@@ -34,6 +28,13 @@ async function world() {
   await beat(t.ctx, conversation('run-a'), undefined, SEAT);
   const one = (await put(t.ctx, p, { kind: `${own.slug}/tasks`, title: 'Cache the prices', owner: 'me', scope: SCOPE }, 'g1')).key;
   const two = (await put(t.ctx, p, { kind: `${own.slug}/tasks`, title: 'Show the prices', owner: 'me', scope: SCOPE }, 'g2')).key;
+  return { ada, agent, one, p, two };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, agent, one, p, two } = t.made;
+  const conversation = (run: string): Principal => ({ ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run });
   /** Start pressed on an item's page, as the browser sends it. */
   const start = (key: string, body: Record<string, string> = {}, k = `s-${key}`) => t.json(`/api/v1/items/${key}/start`, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': k }, body: JSON.stringify(body) });
   /** The conversation names itself, as its person told it to. */
@@ -45,7 +46,7 @@ async function world() {
 
 describe('Start from the page', () => {
   test('with no conversation named, Start says what to do and orders nothing', async () => {
-    const w = await world();
+    const w = await seeded();
     const r = await w.start(w.one);
     expect(r.status).toBe(400);
     expect(String(r.body['error'])).toContain(`No conversation on your machine stands for ${SCOPE} yet. In the one you want, say it stands for ${SCOPE}.`);
@@ -53,7 +54,7 @@ describe('Start from the page', () => {
   });
 
   test('Start pressed on two items reads one order with both goals, in the order pressed', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.stand('run-a');
     const a = await w.start(w.one);
     expect(a.status).toBe(200);
@@ -70,7 +71,7 @@ describe('Start from the page', () => {
   });
 
   test("a browser order wakes the conversation that stands for the program, and while it has not answered the move is the machine's", async () => {
-    const w = await world();
+    const w = await seeded();
     expect((await w.stand('run-a')).line).toContain(`this conversation (t3 on laptop-1) stands for ${SCOPE}`);
     const key = String((await w.start(w.one)).body['key']);
     await orderPass(w.t.ctx, w.p.orgId);
@@ -89,7 +90,7 @@ describe('Start from the page', () => {
   });
 
   test('naming another conversation replaces the one before, and only a conversation on the machine may name itself', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.stand('run-a');
     await beat(w.t.ctx, w.conversation('run-b'), undefined, { ...SEAT, thread: 'thread-2', session: 'session-2' });
     expect((await w.stand('run-b')).line).toContain('in place of the one before');
@@ -104,7 +105,7 @@ describe('Start from the page', () => {
   });
 
   test("only an item's owner starts it", async () => {
-    const w = await world();
+    const w = await seeded();
     await w.stand('run-a');
     const bob = await w.t.bearer('bob');
     const r = await w.t.json(`/api/v1/items/${w.one}/start`, { method: 'POST', headers: { ...bob.headers, 'idempotency-key': 'b' }, body: '{}' });

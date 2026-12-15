@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp, headVersionOf } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { headVersionOf, world } from '../testing.ts';
 import { silentLogger } from '../log.ts';
 import { kindNamed } from './kinds.ts';
 import { relayKinds } from './register.ts';
@@ -31,14 +31,8 @@ ${extra}      - { id: done, text: Done, class: done }
       - { from: asked, to: done, label: finish }
 `;
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
-async function seeded() {
-  const t = await testApp();
-  opened.push(t);
+const kinds = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const wsOf = async (h: Record<string, string>) => ((await t.json('/api/v1/workspaces', { headers: h })).body['workspaces'] as { slug: string }[])[0]!.slug;
@@ -50,6 +44,17 @@ async function seeded() {
   };
   const base = await save(ada, adaWs, BASE);
   expect(base.status).toBe(201);
+  return { ada, adaWs, base, bob, bobWs };
+});
+
+async function seeded() {
+  const t = await kinds();
+  const { ada, adaWs, base, bob, bobWs } = t.made;
+  const wsOf = async (h: Record<string, string>) => ((await t.json('/api/v1/workspaces', { headers: h })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  const save = async (who: { headers: Record<string, string> }, ws: string, yaml: string, slug?: string) => {
+    const r = slug ? await t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: who.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, ws, slug) }) }) : await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: who.headers, body: JSON.stringify({ yaml }) });
+    return { status: r.status, message: String(r.body['message'] ?? r.body['error'] ?? JSON.stringify(r.body)), slug: (r.body['document'] as { slug?: string } | undefined)?.slug ?? '' };
+  };
   const grant = async () => {
     const id = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [adaWs]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'viewer')", [ada.principal.orgId, id, bob.principal.userId]);
