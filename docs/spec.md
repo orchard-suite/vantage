@@ -4022,7 +4022,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   stopped, or the item going overdue. An item its person owns whose every
   open part waits on its start day snoozes itself until the earliest of
   those days, and comes back when a part starts early; unsnoozing it
-  keeps it on the Desk until that day. The Desk's stage and the item page
+  keeps it on the Desk until that day. A task takes its timing from the
+  work it frees: while every open item it is part of or that waits on it
+  sits in a horizon other than now (its own, else its nearest parent's),
+  the task snoozes itself until one of them moves to now, the same day;
+  unsnoozing it keeps it on the Desk (VAN-3183). The Desk's stage and the item page
   offer Snooze; the Desk lists what is snoozed, with when each comes back
   and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
 - **The item page.** An item's page reads as sentences before fields:

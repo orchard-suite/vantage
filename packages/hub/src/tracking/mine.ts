@@ -296,7 +296,7 @@ export function mineText(m: Mine, root = ''): string {
     '',
     ...section('You watch', m.watched, 'GET /api/v1/items?watcher=me'),
     ...(m.snoozed?.length
-      ? ['', `Snoozed, out of your Inbox and lists until the time each names; unsnooze with {"item": "<key>", "snooze": false} (${m.snoozed.length}):`, ...m.snoozed.map((s) => `  ${s.key}  ${s.title}  in ${s.workspace}  until ${clockOf(s.until)}${s.auto ? '  snoozed itself: every open part waits on its start day' : ''}`)]
+      ? ['', `Snoozed, out of your Inbox and lists until the time each names; unsnooze with {"item": "<key>", "snooze": false} (${m.snoozed.length}):`, ...m.snoozed.map((s) => `  ${s.key}  ${s.title}  in ${s.workspace}  ${s.until ? `until ${clockOf(s.until)}` : `until ${s.follows?.key} moves to now`}${s.auto ? '  snoozed itself: every open part waits on its start day' : s.follows ? '  snoozed itself: a task follows the work it frees' : ''}`)]
       : []),
   ].join('\n');
 }

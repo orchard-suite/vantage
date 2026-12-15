@@ -5,7 +5,9 @@
  * early (wake, called where item notices go out). An item the person owns
  * whose every open part waits on its start day (VAN-3140), and that asks
  * nothing else of them, snoozes itself until the earliest of those days;
- * unsnoozing it keeps it on the Desk until that day.
+ * unsnoozing it keeps it on the Desk until that day. A task follows the
+ * work it frees (VAN-3183): while every open item it serves sits in next
+ * or later, it snoozes itself until one of them moves to now.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -42,6 +44,12 @@ export const WAKES: ReadonlySet<ItemNoticeKind> = new Set(['question', 'assigned
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A task's kind, in SQL over `tk`. */
+const TASK = "coalesce(tk.definition ->> 'root', tk.definition ->> 'base') = 'task'";
+
+/** The horizon a task's work must reach before the task is on the Desk. */
+const NOW = 'now';
+
 /** The workspace's choices: its own, else the hub's. */
 export function choicesOf(settings: unknown): readonly SnoozeChoice[] {
   const own = SnoozeChoicesSchema.safeParse((settings as { snooze?: unknown } | null)?.snooze);
@@ -72,11 +80,16 @@ export interface Snoozed {
   readonly key: string;
   readonly title: string;
   readonly workspace: string;
-  /** When it comes back, as an ISO instant. */
-  readonly until: string;
+  /** When it comes back, as an ISO instant; none for a task that follows its work. */
+  readonly until?: string;
   /** It snoozed itself: every open part waits on its start day. */
   readonly auto?: true;
+  /** A task that snoozed itself while the work it frees is not now: the first such work, which brings it back when it moves to now. */
+  readonly follows?: { readonly key: string; readonly title: string };
 }
+
+/** How long Unsnooze keeps a task that follows its work on the Desk. */
+const KEPT_DAYS = 365;
 
 /** The answer to a snooze or an unsnooze, in one line. */
 export interface SnoozeAnswer {
@@ -106,8 +119,9 @@ export async function unsnooze(ctx: AppContext, p: Principal, ref: string): Prom
   requirePerson(p, 'unsnoozing an item');
   const f = await findItem(ctx, p, ref);
   const gone = await ctx.db.query('delete from item_snoozes where user_id = $1 and item_id = $2 and not awake and until > now() returning 1', [p.userId, f.item.id]);
-  // One that snoozed itself stays awake until the day it would have come back.
-  const auto = (await snoozedFor(ctx.db, p, [f.item.key])).get(f.item.key)?.until;
+  // One that snoozed itself stays awake until the day it would have come back; a task that follows its work, for a year.
+  const self = (await snoozedFor(ctx.db, p, [f.item.key])).get(f.item.key);
+  const auto = self?.until ?? (self?.follows ? new Date(Date.now() + KEPT_DAYS * 86_400_000).toISOString() : undefined);
   if (auto) await ctx.db.query(`insert into item_snoozes (user_id, item_id, org_id, until, awake) values ($1, $2, $3, $4, true) on conflict (user_id, item_id) do update set until = excluded.until, awake = true, at = now()`, [p.userId, f.item.id, p.orgId, auto]);
   if (!gone.length && !auto) return { status: 'unchanged', key: f.item.key, line: `unchanged: ${f.item.key} is not snoozed` };
   ctx.log.info('item.unsnoozed', { item: f.item.key, auto: !!auto });
@@ -139,7 +153,7 @@ export interface Snoozes {
  */
 export async function snoozesOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds'>, candidates: readonly string[]): Promise<Snoozes> {
   // One statement: every page reads it for the rail's count.
-  const rows = await db.query<{ key: string; title: string; workspace: string; until: Date | null; awake: boolean | null; day: string | null }>(
+  const rows = await db.query<{ key: string; title: string; workspace: string; until: Date | null; awake: boolean | null; day: string | null; work: string | null; work_title: string | null }>(
     `with own as (select s.item_id, s.until, s.awake from item_snoozes s where s.user_id = $1),
           auto as (
             select pa.id, min(i.labels ->> 'start') as day
@@ -147,11 +161,25 @@ export async function snoozesOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 
              where pa.org_id = $2 and pa.key = any($3::text[]) and pa.class not in ('done', 'parked')
                and not exists (select 1 from own where own.item_id = pa.id and own.until > now())
                and ((pa.owner_kind = 'user' and pa.owner_id = $1) or (pa.owner_kind = 'team' and pa.owner_id = any($4::text[])))
-             group by pa.id having bool_and(${DATE_WAIT}))
-     select x.key, x.title, w.slug as workspace, own.until, own.awake, auto.day
+             group by pa.id having bool_and(${DATE_WAIT})),
+          follows as (
+            select t.id, (array_agg(wk.key order by wk.key))[1] as work, (array_agg(wk.title order by wk.key))[1] as work_title
+              from items t join item_kinds tk on tk.id = t.kind_id
+              join items wk on wk.class not in ('done', 'parked')
+               and (wk.id = t.parent_id or exists (select 1 from item_links l where l.item_id = wk.id and l.rel = 'waits-on' and l.target = t.id))
+              left join lateral (
+                with recursive up (parent_id, horizon, depth) as (
+                  select wk.parent_id, wk.labels ->> 'horizon', 0
+                  union all select pi.parent_id, pi.labels ->> 'horizon', up.depth + 1 from up join items pi on pi.id = up.parent_id where up.horizon is null and up.depth < 20)
+                select horizon from up where horizon is not null limit 1) h on true
+             where t.org_id = $2 and t.key = any($3::text[]) and t.class not in ('done', 'parked') and ${TASK}
+               and not exists (select 1 from own where own.item_id = t.id and own.until > now())
+               and ((t.owner_kind = 'user' and t.owner_id = $1) or (t.owner_kind = 'team' and t.owner_id = any($4::text[])))
+             group by t.id having bool_and(h.horizon is not null and h.horizon <> '${NOW}'))
+     select x.key, x.title, w.slug as workspace, own.until, own.awake, auto.day, follows.work, follows.work_title
        from items x join workspaces w on w.id = x.workspace_id
-       left join own on own.item_id = x.id left join auto on auto.id = x.id
-      where (own.item_id is not null or auto.id is not null) and x.class not in ('done', 'parked')
+       left join own on own.item_id = x.id left join auto on auto.id = x.id left join follows on follows.id = x.id
+      where (own.item_id is not null or auto.id is not null or follows.id is not null) and x.class not in ('done', 'parked')
       order by x.key`,
     [p.userId, p.orgId, [...candidates], [...p.teamIds]],
   );
@@ -162,6 +190,7 @@ export async function snoozesOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 
     const live = !!r.until && r.until.getTime() > at;
     if (live && !r.awake) now.set(r.key, { key: r.key, title: r.title, workspace: r.workspace, until: r.until!.toISOString() });
     else if (r.day) now.set(r.key, { key: r.key, title: r.title, workspace: r.workspace, until: dayStartOf(r.day).toISOString(), auto: true });
+    else if (r.work && !(live && r.awake)) now.set(r.key, { key: r.key, title: r.title, workspace: r.workspace, follows: { key: r.work, title: r.work_title ?? r.work } });
     else if (r.until && !live && !r.awake) back.set(r.key, r.until.toISOString());
   }
   return { now, back };

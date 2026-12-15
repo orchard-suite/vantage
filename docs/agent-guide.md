@@ -4107,7 +4107,11 @@ the item that replaced it.
   them, a task or a move that waits on them, a mention, a stopped run, or
   the item going overdue brings it back early. An item they own whose
   open parts all wait on their start day snoozes itself until the first
-  of those days. `vantage_outline @me` lists what is snoozed. Over HTTP
+  of those days. A task takes its timing from the work it frees: while
+  every open item it is part of or that waits on it sits in `next` or
+  `later` (its own horizon, else its nearest parent's), it snoozes itself
+  until one moves to `now`. Its person may still open and finish it
+  early (VAN-3183). `vantage_outline @me` lists what is snoozed. Over HTTP
   it is `POST /items/SW-12/hold` with `{"snooze": "Tomorrow"}`, and
   `release` with `{"snooze": true}`.
 - To name a person in a note, write `@ada@example.com` or

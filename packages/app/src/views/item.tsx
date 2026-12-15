@@ -175,7 +175,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   const away = !!up || !!mine;
   const tools = (
     <div className="ic-tools">
-      {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
+      {m.snooze && !m.snooze.until && !m.snooze.follows ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
       <PinMenu what={{ kind: 'item', ref: m.key }} />
       <MoreMenu m={m} aside={shown.filter((o) => o.way === 'aside')} press={press} />
     </div>
