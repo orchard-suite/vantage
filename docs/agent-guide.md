@@ -4636,8 +4636,9 @@ note you may change has Edit or retract under it.
   write touched and mends a fault in the same pass. An unowned item takes
   the owner a rule names: its scope's steward, then the person who asked
   for it, then its space's owner, then the one person its space has.
-  Only when no rule picks one does the hub ask the space's people, each
-  as a choice, and the one picked owns it (VAN-0014). An orphan asks its
+  When no rule picks one, the hub picks one of the space's people itself,
+  the last to change the item first, and asks nobody: whoever it picked
+  gives the item to its real owner if it is not theirs (VAN-3186). An orphan asks its
   owner whether it is done. A question makes its people the mover. An
   item a tracker mirrors is never mended or asked: its owner is set in
   the tracker. The hub withdraws its owner question once the item has an

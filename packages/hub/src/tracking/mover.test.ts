@@ -140,24 +140,12 @@ describe('who moves next', () => {
     return { ...s, key, id: item.id, ids };
   }
 
-  test("when no rule names an owner, the space's people are the choices, and the one picked owns it", async () => {
+  test("when no rule names an owner, the hub picks one of the space's people and asks nobody (VAN-3186)", async () => {
     const { t, p, key, id, ids } = await ruleless(['ada', 'bob']);
-    expect((await mendMovers(t.ctx, p.orgId, [id])).get(key)).toBe('raised');
-    const q = (await findItem(t.ctx, p, key)).item.questions[0]!;
-    expect(q.to.map((o) => o.id).sort()).toEqual([...ids].sort());
-    expect(q.header).toBe('Who owns it?');
-    expect(q.words).toBeUndefined();
-    // Ada made the item, so she is the hub's pick, with its reason.
-    expect(q.choices!.map((c) => c.owner?.id)).toEqual(ids);
-    expect(q.choices![0]).toMatchObject({ pick: true, because: 'They were the last person to change it.' });
-    expect(q.choices!.every((c) => c.then)).toBe(true);
-    expect(q.before && q.silent).toBeTruthy();
-    // The question makes its people the mover, so the next pass raises nothing more.
-    expect((await mendMovers(t.ctx, p.orgId, [id])).size).toBe(0);
-    const said = await answerQuestion(t.ctx, p, key, { option: q.choices![1]!.label }, 'a1');
-    expect(said.line).toContain('who owns it now');
+    expect((await mendMovers(t.ctx, p.orgId, [id])).get(key)).toBe('owned');
     const after = (await findItem(t.ctx, p, key)).item;
-    expect(after.owner).toEqual({ kind: 'user', id: ids[1]! });
+    // Ada made the item, so she is the hub's pick.
+    expect(after.owner).toEqual({ kind: 'user', id: ids[0]! });
     expect(after.questions).toHaveLength(0);
   });
 

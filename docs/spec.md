@@ -3584,8 +3584,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (orphan, unowned), counted by space on the catalog's workspace row,
   and the check that carries orders gives it an owner by rule (its
   scope's steward, then the person who asked for it, then its space's
-  owner) or, when no rule names one, asks the space's people with each
-  of them as a choice, in the same pass (VAN-0014), except on an item a
+  owner) or, when no rule names one, picks one of the space's people
+  itself and asks nobody, in the same pass (VAN-3186), except on an item a
   tracker mirrors, whose owner is set in the tracker; it withdraws its
   own owner question once the item has an owner or a tracker mirrors
   it. Every question the
