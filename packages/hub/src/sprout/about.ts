@@ -86,7 +86,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
     ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];
-  return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n') };
+  return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n'), ...(job || start ? { works: true as const } : {}) };
 }
 
 /** What opening a conversation from a job's run did, and how its moves are put back. */

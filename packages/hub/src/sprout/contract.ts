@@ -139,6 +139,8 @@ export interface About {
   readonly href: string;
   readonly title: string;
   readonly text: string;
+  /** The conversation works its item: a run Start began, or a step's button. Opening any other moved nothing. */
+  readonly works?: true;
 }
 
 /**

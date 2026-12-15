@@ -5,7 +5,7 @@ import { emptyConversation, fold, lastFailure, lastLimit, offeredSuggestion, ope
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 
 describe('a conversation folded from its events', () => {
-  test('a message, an answer in parts, and a tool call read in the order they happened', () => {
+  test('a message, an answer in parts, a tool call, and a message steered into the turn read in the order they happened', () => {
     const c = run([
       { kind: 'sent', id: 'm1', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' } },
       { kind: 'state', state: 'working' },
@@ -17,6 +17,10 @@ describe('a conversation folded from its events', () => {
       { kind: 'text', turn: 't1', block: 1, delta: 'draw it.' },
       { kind: 'tool.ended', call: 'c1', output: 'ok', error: false },
       { kind: 'text', turn: 't1', block: 2, delta: 'Done.' },
+      // Steered in mid turn: what the agent writes after it reads below it, even in the same block.
+      { kind: 'sent', id: 'm2', text: 'Make it blue' },
+      { kind: 'text', turn: 't1', block: 2, delta: 'Blue ' },
+      { kind: 'text', turn: 't1', block: 2, delta: 'now.' },
     ]);
     expect(c.entries.map((e) => [e.kind, e.id])).toEqual([
       ['message', 'm1'],
@@ -24,14 +28,17 @@ describe('a conversation folded from its events', () => {
       ['text', 't1:1'],
       ['tool', 'c1'],
       ['text', 't1:2'],
+      ['message', 'm2'],
+      ['text', 't1:2:12'],
     ]);
+    expect(c.entries[6]).toMatchObject({ text: 'Blue now.' });
     expect(c.entries[0]).toMatchObject({ text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' }, seq: 1 });
     expect(c.entries[1]).toMatchObject({ text: 'The shop has three parts.' });
     expect(c.entries[2]).toMatchObject({ text: 'I will draw it.', seq: 6 });
     expect(c.entries[3]).toMatchObject({ name: 'vantage_read', ended: { output: 'ok', error: false } });
     expect(c.state).toBe('working');
     expect(openTurn(c)?.id).toBe('t1');
-    expect(c.seq).toBe(10);
+    expect(c.seq).toBe(13);
   });
 
   test('a turn that ends carries what it cost, and a failed one says why until the next turn', () => {
