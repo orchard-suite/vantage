@@ -10,7 +10,10 @@
  * environment is its `environment_name`, else its app's `environment`
  * relation. A repository is named host/owner/name, as the git connector
  * names it. A deployment whose repository or environment
- * cannot be read is left out and counted.
+ * cannot be read is left out and counted. The binding's `tiers` maps each
+ * environment's name to the tier a delivery path names (VAN-3171), once;
+ * a name it does not map is sent with no tier, and the hub lists it on
+ * the run.
  */
 import { z } from 'zod';
 import type { Deployment } from '../../batch.ts';
@@ -26,6 +29,10 @@ export const OrreryDeploymentsSchema = z
       .record(z.string(), z.string().min(1))
       .default({ github: 'github.com', gitlab: 'gitlab.com' })
       .describe("A repository key's first segment to the host the git connector names it under; a self-hosted forge sets its own"),
+    tiers: z
+      .record(z.string().min(1).max(100), z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a tier is lower case letters, digits, and dashes'))
+      .default({})
+      .describe('Each environment name the catalog uses to the tier a delivery path names: { prod: production, uat: test }. A name that is a tier already needs no entry'),
   })
   .strict();
 
@@ -77,6 +84,12 @@ function reader(ctx: ConnectorContext<{ pageSize: number }>, base: string, heade
   };
 }
 
+/** The tier a binding maps an environment's name to, its keys read in any case. */
+export function tierOf(tiers: Readonly<Record<string, string>>, name: string): string | undefined {
+  for (const [k, v] of Object.entries(tiers)) if (k.toLowerCase() === name) return v;
+  return undefined;
+}
+
 const first = (e: OrreryEntity, relation: string): OrreryRef | undefined => (e.relations[relation] ?? []).find((r) => !r.restricted);
 
 /** The deployments in the window that ended, succeeded or failed, each with its repository and environment. */
@@ -110,7 +123,9 @@ export async function readDeployments(ctx: ConnectorContext<{ pageSize: number }
       skipped++;
       continue;
     }
-    out.push({ id: orreryEntityId(d), repository, environment: environment.toLowerCase(), sha, at: new Date(at).toISOString(), status: d.fields.status === 'failed' ? 'failed' : 'succeeded', url: `${web}/entities/${encodeURIComponent(d.blueprint)}/${d.key.split('/').map(encodeURIComponent).join('/')}` });
+    const name = environment.toLowerCase();
+    const tier = tierOf(opts.tiers, name);
+    out.push({ id: orreryEntityId(d), repository, environment: name, ...(tier ? { tier } : {}), sha, at: new Date(at).toISOString(), status: d.fields.status === 'failed' ? 'failed' : 'succeeded', url: `${web}/entities/${encodeURIComponent(d.blueprint)}/${d.key.split('/').map(encodeURIComponent).join('/')}` });
   }
   ctx.log.info('orrery deployments read', { blueprint: opts.blueprint, days: opts.days, read: rows.length, kept: out.length, skipped });
   return out;

@@ -40,7 +40,7 @@ test('Orrery deployments that ended in the window are read with repository, envi
       { match: 'blueprint=sw_deployment', json: deployments },
       { match: 'blueprint=argocd_app', json: apps },
     ]);
-    const config = OrreryConfigSchema.parse({ url: 'https://catalog.example.test', token: 'T', blueprints: [], alerts: false, deployments: { days: 14 } });
+    const config = OrreryConfigSchema.parse({ url: 'https://catalog.example.test', token: 'T', blueprints: [], alerts: false, deployments: { days: 14, tiers: { Test: 'staging' } } });
     const ctx = fixtureContext(config, f.fetch, { T: 'tok' });
     const [batch] = await drain(orreryConnector.discover(ctx));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
@@ -51,6 +51,8 @@ test('Orrery deployments that ended in the window are read with repository, envi
     ]);
     // A failed deployment comes too, marked, so the hub can tell it from evidence.
     expect(batch!.deployments!.map((d) => d.status)).toEqual(['succeeded', 'succeeded', 'failed']);
+    // The binding maps a name to its tier once, in any case; a name it does not map goes with none, for the hub to place or list.
+    expect(batch!.deployments!.map((d) => d.tier)).toEqual(['staging', undefined, undefined]);
     expect(batch!.deployments![0]!.url).toBe('https://catalog.example.com/entities/sw_deployment/forge/shop/41');
     const asked = new URL(f.calls.find((c) => c.url.includes('blueprint=sw_deployment'))!.url);
     expect(JSON.parse(asked.searchParams.get('filter')!)).toEqual({ and: [{ field: 'status', op: 'in', value: ['succeeded', 'failed'] }, { field: 'deployed_at', op: 'within', value: '14d' }] });

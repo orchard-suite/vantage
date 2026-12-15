@@ -123,7 +123,10 @@ format.
   "landing"}` in `repositories`; a plain string takes the connector's.
 - For delivery paths, an `orrery` connector with `deployments: {}` reads
   the catalog's `sw_deployment` records, and the git connector checks
-  which deployments carry each commit (VAN-3059).
+  which deployments carry each commit (VAN-3059). A path names a tier,
+  so map each environment name the catalog uses that is not a tier
+  already, once: `deployments: {tiers: {prod-east: production}}`
+  (VAN-3171). A name that reaches no tier is a warning on the run.
 
 The boxes show a count and the panel lists the items. When a box should
 show items and does not, check that its entity carries the fact the items
