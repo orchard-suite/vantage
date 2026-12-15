@@ -9,7 +9,7 @@ import { criteriaOf } from '../tracking/criteria.ts';
 import { find, bodyOf } from '../tracking/read.ts';
 import { tick } from '../tracking/tick.ts';
 import { put } from '../tracking/write.ts';
-import { seeded } from './fixture.ts';
+import { jobsWorld } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { releasedPass } from './released.ts';
 
@@ -20,11 +20,14 @@ const TWO = '## Done when\n\n- Prices answer from the cache.\n- (live) A price s
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
+const roadmap = jobsWorld(async (t, { ada }) => {
+  expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: KINDS }) })).status).toBe(201);
+});
+
 async function world(opts: { on?: boolean } = {}) {
-  const s = await seeded();
+  const s = await roadmap();
   const { t, ada } = s;
   const p = ada.principal;
-  expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: KINDS }) })).status).toBe(201);
   const install = await installJob(t.ctx, p, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'released' } });
   if (opts.on !== false) await switchInstall(t.ctx, p, install.id, true);
   /** A commit naming the items, released or not. */
@@ -40,12 +43,6 @@ async function world(opts: { on?: boolean } = {}) {
 }
 
 describe('the released trigger', () => {
-  test('starts only a space job', async () => {
-    const s = await world();
-    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'released' } }))).message).toContain('only a space job');
-    expect(s.install.trigger).toEqual({ on: 'released' });
-  });
-
   test('a release fires once with every item it shipped, never for the same item at the same release again, and again for a new release or a new orphan', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer from a cache', body: TWO }, 'r1');
@@ -83,8 +80,9 @@ describe('the released trigger', () => {
     expect((await s.fires()).at(-1)!.cause.released.items).toEqual([{ key: 'PLAN-2', release: `${REPO}@v1.1.0`, orphan: true }]);
   });
 
-  test('an install that is off fires nothing', async () => {
+  test('an install that is off fires nothing, and only a space job takes the trigger', async () => {
     const s = await world({ on: false });
+    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'released' } }))).message).toContain('only a space job');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer from a cache', body: TWO }, 'r1');
     await s.ship('a', ['PLAN-1'], 'v1.0.0');
     expect(await releasedPass(s.t.ctx, s.p.orgId)).toEqual([]);
