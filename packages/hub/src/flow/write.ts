@@ -2,15 +2,17 @@
  * A flow written into a kind's own document (VAN-3062): the kind block's
  * lifecycle and roles, and the lifecycle view, laid into the head's YAML so
  * every other part of the document stays as its author wrote it. A new
- * kind from a template is a document of its own that builds on the
- * template's shipped base. The save path checks and registers both.
+ * kind is a document of its own that builds on a template's shipped base
+ * or on another kind, and draws no lifecycle until someone changes its
+ * path: it is never a copy. The save path checks and registers both.
  */
 import { parseDocument, stringify } from 'yaml';
 import { lifecycleOf, TEMPLATE_BASE, type FlowSpec, type Template } from './shape.ts';
 import type { LifecycleState } from '@vantage/model';
 
-/** The YAML of a new kind that follows a template's shipped path until someone gives it its own. */
-export function newKindYaml(o: { readonly name: string; readonly template: Template; readonly approvers: readonly string[] }): string {
+/** The YAML of a new kind that follows its base, a template's shipped path or another kind, until someone gives it its own. */
+export function newKindYaml(o: { readonly name: string; readonly template: Template; readonly approvers: readonly string[] } | { readonly name: string; readonly base: string }): string {
+  if ('base' in o) return stringify({ vantage: 1, title: o.name, description: `${o.name}: work built on ${o.base} (VAN-3025).`, kind: { name: o.name, base: o.base } });
   const kind: Record<string, unknown> = { name: o.name, base: TEMPLATE_BASE[o.template] };
   if (o.template === 'gated') kind['roles'] = { approver: [...o.approvers] };
   return stringify({ vantage: 1, title: o.name, description: `${o.name}: work that ships along the ${o.template} path (VAN-3059).`, kind });

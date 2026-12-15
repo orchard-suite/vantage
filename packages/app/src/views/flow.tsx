@@ -1,8 +1,10 @@
 /**
  * How a kind's work flows (VAN-3062): the head every view of the kind wears,
- * the five-second answer, where its steps come from, the path drawn by the
- * hub, each stage as the rule the hub keeps, and the editor for the space's
- * leads; another author reads who they are (VAN-3179). A new kind of work starts from a template on its own page.
+ * the five-second answer, what it builds on and how it differs from that
+ * base (VAN-3179 point 3), the path drawn by the hub, each stage as the
+ * rule the hub keeps, and the editor for the space's leads; another author
+ * reads who they are. A new kind of work starts from a template or on
+ * another kind, on its own page; nothing copies one.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -17,13 +19,20 @@ import { WorkHeader } from './work-head.tsx';
 type Flow = ViewOf<'flow'>;
 
 function Origin({ o }: { readonly o: Flow['origin'] }) {
-  if ('follows' in o)
-    return (
-      <span>
-        Uses the built-in <b>{o.follows}</b> steps. If you change them, this kind gets its own copy.
-      </span>
+  if ('own' in o) {
+    const name = o.href ? (
+      <a className="link" href={o.href}>
+        {o.name}
+      </a>
+    ) : (
+      <b>{o.name}</b>
     );
-  if ('shipped' in o) return <span>Uses the built-in {o.shipped} steps.</span>;
+    return o.own ? (
+      <span>Builds on {name}, and draws its own steps.</span>
+    ) : (
+      <span>Builds on {name}, and uses its steps: a fix to them reaches this kind too. A change saved here makes this kind draw its own.</span>
+    );
+  }
   return (
     <span>
       Drawn from{' '}
@@ -60,6 +69,20 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
         <Origin o={m.origin} />
         <span>{m.self}</span>
       </div>
+      {'own' in m.origin ? (
+        <section aria-labelledby="fl-base">
+          <h2 id="fl-base">Against its base</h2>
+          {m.origin.lines.length ? (
+            <ul className="fl-rules">
+              {m.origin.lines.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="none">The same as {m.origin.name}.</p>
+          )}
+        </section>
+      ) : null}
       <section aria-label="The path">
         <div className="fl-scroll" id="fl-picture" dangerouslySetInnerHTML={{ __html: picture }} />
       </section>
@@ -85,6 +108,9 @@ const TEMPLATES = [
   { id: 'gated', title: 'Gated', text: 'Building, in delivery, in test, validated by an approver, shipped on a release branch or a production deployment.' },
 ] as const;
 
+/** The pick that builds a new kind on another kind, in place of a template. */
+const ON_KIND = 'on-kind';
+
 export function NewKindView({ view: m }: { readonly view: ViewOf<'new-kind'> }) {
   const w = useWrite();
   const [template, setTemplate] = useState<string>('expedited');
@@ -96,13 +122,14 @@ export function NewKindView({ view: m }: { readonly view: ViewOf<'new-kind'> }) 
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean);
-    void w.run<{ document: string }>('POST', `/api/v1/workspaces/${encodeURIComponent(m.workspace)}/kinds`, { name: text('name'), template, approvers }, (j) => navigate(`/w/${encodeURIComponent(m.workspace)}/flow/${encodeURIComponent(j.document)}`));
+    const from = template === ON_KIND ? { base: text('base') } : { template, approvers };
+    void w.run<{ document: string }>('POST', `/api/v1/workspaces/${encodeURIComponent(m.workspace)}/kinds`, { name: text('name'), ...from }, (j) => navigate(`/w/${encodeURIComponent(m.workspace)}/flow/${encodeURIComponent(j.document)}`));
   };
   return (
     <div className="fl-page">
       <header className="dec-head">
         <h1>A new kind of work</h1>
-        <p className="fl-summary">Pick how its work reaches people. You can change any stage after it is made.</p>
+        <p className="fl-summary">Pick how its work reaches people, or build on a kind another team keeps so a fix to it reaches you too. You can change any stage after it is made.</p>
       </header>
       <form className="fl-new" onSubmit={make}>
         <div className="fl-picks" role="radiogroup" aria-label="Template">
@@ -115,7 +142,32 @@ export function NewKindView({ view: m }: { readonly view: ViewOf<'new-kind'> }) 
               </span>
             </label>
           ))}
+          {m.bases.length ? (
+            <label className="fl-pick">
+              <input type="radio" name="template" value={ON_KIND} checked={template === ON_KIND} onChange={() => setTemplate(ON_KIND)} />
+              <span>
+                <b>On another kind</b>
+                <span>Builds on a kind you can read and follows its steps. Its page shows how yours differs.</span>
+              </span>
+            </label>
+          ) : null}
         </div>
+        {template === ON_KIND ? (
+          <label className="fl-field">
+            <span className="caps">Builds on</span>
+            <select className="field" name="base" required>
+              {m.bases.map((g) => (
+                <optgroup key={g.space} label={g.space}>
+                  {g.kinds.map((k) => (
+                    <option key={k.address} value={k.address}>
+                      {k.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="fl-field">
           <span className="caps">Name</span>
           <input className="field" name="name" maxLength={80} required placeholder="Shop roadmap" />
