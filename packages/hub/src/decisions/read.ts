@@ -25,6 +25,8 @@ import { resolveRecords } from '../identity/records.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
 import { contentText, diffText } from './revision-text.ts';
 import { suggestionsOf } from './suggest.ts';
+import { unprovenOf } from './parts.ts';
+import { openChallenges } from '../conflicts/challenge.ts';
 import type { Db } from '../db/db.ts';
 
 export interface Reach {
@@ -130,6 +132,10 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   );
   const waiting = await waitsOnOf(ctx.db, p.orgId, rows.filter(waits));
   const reaches = await reachesOf(ctx.db, p.orgId, rows.filter((r) => r.status === 'proposed'));
+  const unproven = await unprovenOf(ctx.db, rows);
+  const challenged = await openChallenges(ctx.db, p.orgId, rows.map((x) => x.id));
+  const replacing = [...challenged.values()].flatMap((cs) => cs.flatMap((c) => ('by' in c.better && !others.has(c.better.by) ? [c.better.by] : [])));
+  for (const o of replacing.length ? await placedByIds(ctx.db, p.orgId, replacing) : []) others.set(o.id, o);
   const out = rows.map((row): Decision => {
     const registry = registries.get(row.registry_id) ?? own.get(row.registry_id);
     const governs: Governs[] = [];
@@ -161,6 +167,10 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       revision: null,
       context: row.context,
       decision: row.decision,
+      design: row.design ?? '',
+      said: row.said ?? [],
+      unproven: unproven.get(row.id) ?? null,
+      challenges: (challenged.get(row.id) ?? []).map((c) => ({ number: c.number, passage: c.quote, better: 'words' in c.better ? c.better.words : null, by: 'by' in c.better ? stub(c.better.by) : null, reason: c.reason, declined: c.declined, filed: c.filed })),
       consequences: row.consequences,
       alternatives: row.alternatives,
       related: row.related.map((id) => stub(id)).filter((x): x is DecisionStub => x !== null),

@@ -201,7 +201,9 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   }
   const message = `${accept ? `accepted${ruling.note ? `: ${ruling.note}` : ''}` : `declined: ${ruling.decline}`}${helped}`;
   // The gate passed above; the write needs only to read the record, and keeps who acted.
-  const d = await updateDecision(ctx, p, at, { status: accept ? 'accepted' : 'declined', message }, 'viewer', { ruled: true });
+  // An agent that rules sends what its person said as its note; it stays on the record as the words the Decision rests on (VAN-0015).
+  const said = accept && isAgent(p) && ruling.note ? { said: [...row.said, ruling.note] } : {};
+  const d = await updateDecision(ctx, p, at, { status: accept ? 'accepted' : 'declined', message, ...said }, 'viewer', { ruled: true });
   ctx.metrics.decisionRulings.add(1, { outcome: accept ? 'accepted' : 'declined', via });
   ctx.log.info('decision.ruled', { id: row.id, ref: at, outcome: accept ? 'accepted' : 'declined', via });
   return d;
@@ -225,7 +227,8 @@ async function ruleRevision(ctx: AppContext, p: Principal, row: PlacedRow, rulin
   const [inForce] = await present(ctx, p, [row]);
   if (isStale(r, inForce!)) throw new HttpError(409, `${at} changed since ${by} proposed this revision at ${r.at}, so it cannot be accepted as it stands; decline it, and its proposer writes it again against the record as it is`);
   const message = `revision by ${by} accepted${ruling.note ? `: ${ruling.note}` : ''} (it said: ${r.why})${helped}`;
-  return updateDecision(ctx, p, at, { ...r.patch, message: message.slice(0, 500) } as DecisionPatch, 'viewer', { ruled: true, accepting: true });
+  const said = isAgent(p) && ruling.note ? { said: [...((r.patch as DecisionPatch).said ?? row.said), ruling.note] } : {};
+  return updateDecision(ctx, p, at, { ...r.patch, ...said, message: message.slice(0, 500) } as DecisionPatch, 'viewer', { ruled: true, accepting: true });
 }
 
 async function rulerLabel(db: Db, id: string | undefined): Promise<string | null> {

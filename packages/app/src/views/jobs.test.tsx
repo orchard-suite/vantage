@@ -187,12 +187,12 @@ describe("the admin's Jobs room", () => {
     fireEvent.submit(each!);
     await settle();
     expect(sent[1]).toEqual({ url: '/api/v1/jobs/rules', method: 'POST', body: { template: 'tidy-up', fit: 'team' } });
-    const spend: ViewOf<'admin-jobs'> = { ...base, tab: 'spend', tabs: tabs('spend'), spend: { acts: [], byWorkspace: [{ name: 'Harbor', text: '$4.00', pct: 100 }], models: 'model-a', cap: 50 } };
+    const spend: ViewOf<'admin-jobs'> = { ...base, tab: 'spend', tabs: tabs('spend'), spend: { acts: [], byWorkspace: [{ name: 'Harbor', text: '$4.00', pct: 100 }], models: 'model-a', strongest: 'model-a', cap: 50 } };
     const limits = drawIn(<AdminJobsView view={spend} />).container.querySelector('form.st-jf') as HTMLFormElement;
     fireEvent.change(limits.querySelector('[name=cap]')!, { target: { value: '' } });
     fireEvent.submit(limits);
     await settle();
-    expect(sent[2]).toEqual({ url: '/api/v1/jobs/settings', method: 'PUT', body: { models: ['model-a'], cap: null } });
+    expect(sent[2]).toEqual({ url: '/api/v1/jobs/settings', method: 'PUT', body: { models: ['model-a'], strongest: 'model-a', cap: null } });
   });
 
   test('with no catalog and nothing yet, each tab says so', () => {

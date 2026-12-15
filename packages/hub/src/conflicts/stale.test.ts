@@ -49,7 +49,7 @@ describe('stale references', () => {
     expect(body).toContain('{"edits":[{"address":"ARC-3005","old":"ARC-3001","new":"ARC-3003","all":true}],"minor":true}');
 
     // Accepting the fix is the one edit it names; the next run ends the insight by itself.
-    expect(await bot.call('vantage_patch', { edits: [{ address: 'ARC-3005', old: 'ARC-3001', new: 'ARC-3003', all: true }] })).toContain('saved ARC-3005');
+    expect(await bot.call('vantage_patch', { edits: [{ address: 'ARC-3005', old: 'ARC-3001', new: 'ARC-3003', all: true }], minor: true })).toContain('saved ARC-3005');
     await runDetectors(t.ctx, ada.principal.orgId, 'event');
     expect((await findItem(t.ctx, ada.principal, cites.key)).item.class).toBe('done');
     expect((await findItem(t.ctx, ada.principal, byTitle.get('ARC-3002 still says `people: true`, which ARC-3004 retired')!.key)).item.class).toBe('not-started');

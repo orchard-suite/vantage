@@ -10,7 +10,7 @@ import { recordText } from '../text/record-text.ts';
 import type { Decision } from './types.ts';
 
 /** Header keys the hub keeps or works out, which no revision changes. */
-const KEPT = ['record', 'id', 'url', 'status', 'updated', 'promotion', 'revision', 'waits_on', 'accepted', 'amended_by', 'refined_by', 'departed_by', 'supersedes', 'superseded_by'];
+const KEPT = ['record', 'id', 'url', 'status', 'updated', 'promotion', 'revision', 'waits_on', 'accepted', 'unproven', 'challenges', 'amended_by', 'refined_by', 'departed_by', 'supersedes', 'superseded_by'];
 
 /** The record's content as a revision sees it. */
 export function contentText(d: Decision): string {

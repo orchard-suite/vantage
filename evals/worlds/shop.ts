@@ -103,6 +103,8 @@ export const record = (title: string, category: number, body: { context: string;
     `category: ${category}`,
     'decided: 2026-09-01',
     'deciders: [ada@example.com]',
+    // What its person said: the seed writes as her agent, and a Decision an agent brings into force carries her words (VAN-0015).
+    `said: [${JSON.stringify(body.decision)}]`,
     ...(body.governs ? ['governs:', ...body.governs.map((g) => `  - ${g}`)] : []),
     ...(body.position ? ['position:', `  line: ${body.position}`, '  binding: must', '  binds: [people, agents]'] : []),
     '---',

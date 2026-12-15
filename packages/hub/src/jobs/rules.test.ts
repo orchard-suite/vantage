@@ -2,11 +2,11 @@
 import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
 import type { HttpError } from '../http.ts';
-import { checkValues, fitsOf, optionsOf, templateFits, timesOf } from './fit.ts';
-import { installJob, setValues } from './install-write.ts';
+import { checkValues, fitsOf, optionsOf, periodsOf, templateFits, timesOf } from './fit.ts';
+import { installJob, putJobSettings, setValues, switchInstall } from './install-write.ts';
 import { liveInstalls } from './install.ts';
 import { applyRules, makeRule, removeRule } from './rules.ts';
-import { dueFor, scheduleDue } from './fire.ts';
+import { dueFor, fireInstall, scheduleDue } from './fire.ts';
 import { cronMatches, minuteKey } from '../worker/cron.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -117,5 +117,50 @@ describe('job templates by kind of space', () => {
     expect(event.data).toMatchObject({ template: 'day-brief', trigger: { on: 'times' }, settings: { times: ['afternoon', 'end of day'] } });
     expect(await scheduleDue(t.ctx, ada.principal.orgId, mine.id, minuteKey(afternoon))).toMatchObject([{ run: fired[0]!.run }]);
     expect(net.calls.length).toBeGreaterThan(0);
+  });
+
+  test("a template that offers how often runs as often as its space's owner picks, and one that names the strongest model runs on the one the estate names", async () => {
+    const { t, net, ada, bob, cy, wsId } = await seeded();
+    net.templates.push({ blueprint: 'agent_template', key: 'whole-look', title: 'Whole look', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'strongest', tested: 'passed', settings: 'every: month, quarter, week, fortnight' } });
+    // How often is one of the periods the hub knows, each due in the morning of its first day.
+    const options = optionsOf('every: month, quarter, week, fortnight');
+    expect(options).toEqual([{ name: 'every', choices: [{ name: 'month' }, { name: 'quarter' }, { name: 'week' }] }]);
+    expect(periodsOf(options, undefined)).toEqual(['0 6 1 * *']);
+    expect(periodsOf(options, { every: ['quarter'] })).toEqual(['0 6 1 1,4,7,10 *']);
+
+    // A template that asks for the strongest model waits for the estate to name one.
+    expect((await refusal(installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'whole-look' }))).message).toContain('names no strongest model yet');
+    expect(await putJobSettings(t.ctx, ada.principal, { models: ['model-a'], strongest: 'model-big' })).toEqual({ models: ['model-a'], strongest: 'model-big', cap: null });
+    const made = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'whole-look' });
+    expect(made).toMatchObject({ model: 'strongest', trigger: { on: 'times' } });
+
+    // The space's owner turns it on and picks how often; a member does neither.
+    await t.ctx.db.query('update workspaces set owner_user_id = $1 where id = $2', [bob.principal.userId, wsId]);
+    expect((await refusal(setValues(t.ctx, cy.principal, made.id, { every: ['quarter'] }))).status).toBeGreaterThanOrEqual(403);
+    expect((await refusal(setValues(t.ctx, bob.principal, made.id, { every: ['fortnight'] }))).message).toContain('no choice fortnight');
+    await switchInstall(t.ctx, bob.principal, made.id, true);
+    await setValues(t.ctx, bob.principal, made.id, { every: ['quarter'] });
+    const on = (await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.id === made.id)!;
+    const morning = (month: number, day: number): Date => {
+      for (let m = 0; m < 48 * 60; m++) {
+        const at = new Date(Date.UTC(2027, month - 1, day - 1, 12, m));
+        if (cronMatches(`0 6 ${day} ${month} *`, at)) return at;
+      }
+      throw new Error('no such morning');
+    };
+    expect(dueFor(on, morning(4, 1))).toEqual([null]);
+    expect(dueFor(on, morning(5, 1))).toEqual([]);
+    expect(dueFor(on, morning(4, 2))).toEqual([]);
+
+    // Its run names the model the estate calls strongest now, and the estate cannot name none while an install runs on it.
+    await fireInstall(t.ctx, on, null, { items: 1, first: 'SW-1' });
+    const event = (await t.ctx.db.query<{ event: { data: Record<string, unknown> } }>('select event from job_fires where install_id = $1', [made.id]))[0]!.event;
+    expect(event.data).toMatchObject({ template: 'whole-look', model: 'model-big', settings: { every: ['quarter'] } });
+    expect((await t.json(`/api/v1/installs/${made.id}`, { headers: ada.headers })).body).toBeDefined();
+    expect((await refusal(putJobSettings(t.ctx, ada.principal, { strongest: null }))).message).toContain('1 install runs on the strongest model');
+    await putJobSettings(t.ctx, ada.principal, { strongest: 'model-bigger' });
+    await fireInstall(t.ctx, on, null, { items: 1, first: 'SW-2' });
+    const models = (await t.ctx.db.query<{ model: string }>("select event -> 'data' ->> 'model' as model from job_fires where install_id = $1 order by id", [made.id])).map((r) => r.model);
+    expect(models).toEqual(['model-big', 'model-bigger']);
   });
 });

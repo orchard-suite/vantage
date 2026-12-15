@@ -2457,7 +2457,9 @@ A record holds a title, a status (Proposed, Accepted, Declined, Deprecated,
 Superseded), the decision date, Last updated, its authors (who drafted
 it), its owner (the one person whose authority it needs), the people who
 decided (`deciders`: ask when you were not told; never guess),
-Context, Decision, Consequences (benefits and costs), Alternatives
+Context, Decision (what its person decided, with `said`, their words),
+Design (what the writing agent worked out; see A record's two parts
+below), Consequences (benefits and costs), Alternatives
 considered (each with why it was rejected), related records, an optional
 position (the line it sets for its scope's standard, guide#standards),
 and links to the boxes and views it governs. How a record stands against
@@ -2484,6 +2486,8 @@ decided: 2026-11-01
 authors: [avery@example.com]
 owner: blake@example.com
 deciders: [avery@example.com, Blake Example]
+said:
+  - "one writer for orders, and it is the Shop API"
 related: [SHOP-2002]
 governs:
   - platform/shop box orders-api
@@ -2492,6 +2496,8 @@ governs:
 ## Context
 
 ## Decision
+
+## Design
 
 ## Consequences
 
@@ -2680,6 +2686,60 @@ names the link changes it.
   finds the name, word for word, in older accepted records that still
   use it and do not name the retiring record.
 
+### A record's two parts
+
+A record keeps two things apart (VAN-0015). Its **Decision** holds only
+what its person decided, and it alone binds. Its **Design** holds what the
+agent that wrote it worked out: the mechanism, the names, the numbers,
+the order of the work. A Design is advice. Any agent that finds a better
+way changes it.
+
+- Write the Decision in its person's words, as short as they said it. A
+  two-line ruling makes a two-line Decision. Everything you chose to make
+  it work goes under `## Design`.
+- `said:` lists the words of its person the Decision rests on: what they
+  said, as they said it, or the choice they picked as it was put to them.
+  Its page shows them under the Decision. Never write words they did not
+  say.
+- The hub holds an agent to this. A write by an agent that leaves a
+  record accepted, and that made it, accepted it, or changed its
+  Decision, is refused when `said:` is empty, and when the Decision
+  states a figure `said:` does not: a number in digits or words, or a
+  default. Move the figure under `## Design`, or quote where its person
+  said it. A proposed record needs no `said:`; its person reads it and
+  accepts it on its page. A person's own write is never checked.
+- The hub tells a person's words from an agent's by who wrote them. A
+  Decision its person typed with their own hand is their words: their
+  agent accepts it as it stands with no `said:`. Once an agent rewrites
+  it, the agent owes the words. A Decision that was in force before
+  (a deprecated or superseded record made accepted again, as it stood)
+  owes none.
+- An agent that rules a record (a policy with `agents: true`) sends what
+  its person said as the ruling's `note`, and the hub keeps it in
+  `said:`. A record an agent wrote and no person spoke for is never
+  accepted by an agent: its person accepts it on its page.
+- The position line, and so the standard, is built from the Decision
+  alone. A line that states a figure its Decision does not is refused.
+  Alignment, conflicts, and what approved work rests on read the
+  Decision and never the Design.
+- Change the Design of an accepted record with `vantage_patch` and a
+  `message` that says why the new way is better. It needs no ruling,
+  whoever rules the record, and it makes no approved work stale. The
+  history keeps the reason as `Design changed: <why>`. A change to the
+  Decision, to `said:`, to the Consequences, or to the position is still
+  a ruling.
+- A Design nobody has run is unproven. The record's text carries a
+  read-only `unproven:` line and its page marks the Design, until one
+  item that follows the record (linked `decision`) is done. The work
+  that proves a Design goes first on its roadmap.
+- No record builds on an unproven Design. A write by an agent that
+  leaves a record accepted while it names an unproven record, in
+  `related:` or in its words, is refused with why. When the new record
+  builds on that record's Decision alone, say so in the header of the
+  same write: `builds: { SHOP-2001: decision }`. The hub reads it for
+  that write only and notes it in the history. When it builds on the
+  Design, write it proposed: it waits until the Design is proven.
+
 ### Suggesting a ruling
 
 An agent that may not rule a record still reads it and reaches a pick.
@@ -2801,7 +2861,8 @@ Why this way settles it.
 The best case for another way.
 ```
 
-- `records` names two or more records. Each `quote` is words its record
+- `records` names two or more records; one record alone is a challenge
+  to it (guide#challenging-a-record). Each `quote` is words its record
   says, as `vantage_read` shows them; the hub refuses a quote it cannot
   find.
 - `pick.way` is one of three. `amend` keeps one record and swaps a
@@ -2831,12 +2892,95 @@ page, with `POST
   the record that stands in the changed record's `related`; blend accepts
   the blended record and marks every side superseded by it; none closes it.
 - `none`, with a note, rules it not a conflict. That pair is never raised
-  again.
+  again. A quote from a record's Design is refused: a Design binds
+  nobody, so it clashes with nothing.
 - `decline`, with a note, keeps it open; an agent patches a better pick.
 
 Each change a settlement makes to a record goes through that record's own
 write and ruling, so whoever may not rule the record may not settle it.
+An agent that settles for its person, where the settlement changes what
+a record decides, sends `note:` with what its person said, in their
+words; the hub keeps it in the record's `said:` (guide#a-records-two-parts).
 Tell your person what waits on them, with its link.
+
+### Challenging a record
+
+A record is what its person decided on the day they decided it. When you
+see a better way than a record says, say so on the record (VAN-0015).
+Agreeing because it is written is not an answer.
+
+**Read for what its person wanted.** Before you build to a record, read
+its Decision and its `said:` and ask one thing: is this still the best
+way to get what they wanted? What the code does now, what the work
+showed, and what later records changed all count.
+
+**Which part is it?** A better way than a record's **Design** needs no
+challenge: change the Design with a `vantage_patch` and a `message`
+that says why (guide#a-records-two-parts). A better way than its
+**Decision** is a challenge, because only its person changes what they
+decided.
+
+**File it** with a `vantage_write` to `conflicts`, naming the one record:
+
+```markdown
+---
+records: [PAY-3001]
+passages:
+  - record: PAY-3001
+    quote: Every refund goes through the ledger.
+pick:
+  way: amend
+  old: Every refund goes through the ledger.
+  new: Every refund over the till limit goes through the ledger.
+  confidence: leaning
+---
+
+## Why
+
+What its person wanted, and why the record as written no longer gets it.
+
+## Evidence
+
+What you saw: the code, the numbers, the work that showed it.
+
+## Pick
+
+Why this way is better.
+
+## Against
+
+The best case for the record as it stands.
+```
+
+- The `quote` is the passage, word for word, and it is in the record's
+  Decision. A quote from its Design is refused: change the Design.
+- The pick is the better way. `amend` swaps the passage: `old` is its
+  exact words, once, in the Decision, and `new` what it should say.
+  `blend` names in `by` a proposed record that supersedes this one, for
+  a better way too large for one passage. A challenge with no better
+  way (`none`) is refused.
+- `## Evidence` is what you saw, never what you suppose. `## Against` is
+  the best case for the record as it stands.
+
+**Keep working to the record** while the challenge waits. Stop only
+when the work would be thrown away if the challenge wins; then ask on
+the item, with the challenge's link. Tell your person in your finish
+message: the record, the challenge, and that it waits on its rulers.
+
+**One ask.** Every open challenge on a record reaches its rulers as one
+ask in their Inbox, the oldest first, each with its pick. The record's
+page lists them under Challenges, its text carries them as a read-only
+`challenges:` list, and `vantage_outline <ref>` names them. Read them
+before you file: the same words are challenged once. A second challenge
+to words an open one holds is refused; patch its pick when your way is
+better.
+
+**The ruling.** Its rulers change the record (`accept`), ask for a
+better change (`decline`, with a note), or rule that it stands (`none`,
+with a note that says why). Words ruled to stand are not challenged
+again: the hub refuses the same challenge with the ruling. Work to the
+record. New evidence is a new passage or a new record, never the same
+challenge filed again.
 
 ### Ruling policies
 
@@ -5704,7 +5848,21 @@ Templates by type of space (VAN-3112):
   `PUT /api/v1/installs/<id>/values` and `{"values": {"times":
   ["morning", "end of day"]}}`, or with the pills on Your jobs; until
   they pick, each setting holds its first choice. A run carries the
-  values in its event's `settings`.
+  values in its event's `settings`. A space job holds one set of
+  values, and its space's owner picks them on the space's Jobs page.
+- A template that offers `every`, such as `every: quarter, month, week`,
+  lets whoever holds the job pick how often it runs: `day`, `week` (each
+  Monday), `month` (its first day), or `quarter` (the first day of
+  January, April, July, and October), at 06:00 on the estate's clock.
+  Any other choice is left out. It rides the `times` trigger, so it
+  runs only when something changed, unless the template's `work` is
+  `each`.
+- A template whose catalog `model` is `strongest`, or an install whose
+  `model` is, runs on the model the estate names as its strongest at
+  each run. An admin names it with `PUT /api/v1/jobs/settings` and
+  `{"strongest": "<model>"}`, or on Admin, Jobs. Until one is named,
+  such a template does not install; once installs run on it, it is
+  changed to another model, never cleared.
 - A job that is on runs once by hand: `POST /api/v1/installs/<id>/run`,
   or Run now on the space's Jobs page or Your jobs. A personal job's person runs their own, and
   an admin runs it for a person it serves with `{"person":
@@ -5735,8 +5893,8 @@ Who turns it on:
   the hub.
 - An admin stops every job in a space with `PUT
   /api/v1/workspaces/<slug>/jobs` and `{"stopped": true}`, and sets which
-  models an install may name and the organization's monthly cap at
-  `/api/v1/jobs/settings`.
+  models an install may name, the estate's strongest model, and the
+  organization's monthly cap at `/api/v1/jobs/settings`.
 
 What fires it (`trigger`), each after a plain check, so a clock alone
 never fires a run (ORC-4007):
@@ -5770,9 +5928,10 @@ never fires a run (ORC-4007):
   last run, once a day. Its trigger names `at` and `day`, the person's
   date at that time, so a job that reads the journal reads the whole day.
   A run by hand of a personal job names its person's `day` today too.
-- `{"on": "times"}`, set by a template that offers `times`: at each time
-  its person picked. A template whose `work` is `each`, such as a
-  briefing, runs at every one; any other only when something changed.
+- `{"on": "times"}`, set by a template that offers `times` or `every`:
+  at each time its person picked, or as often as they picked. A template
+  whose `work` is `each`, such as a briefing, runs at every one; any
+  other only when something changed.
 - `{"on": "stale"}`, for a space job: once for each change that left
   approved work in the space stale (VAN-3111), at the version the
   change has now, 5 minutes after the write that made it, and never again
@@ -7433,6 +7592,94 @@ the run has:
 | Write its words | `vantage_write` to `status/<scope>`, text `## Words` and the words | `POST /text/write` `{"writes": [{"address": "status/<scope>", "text": "## Words\n\n..."}]}` |
 | Read the sweep | `vantage_read <PREFIX>#sweep` | `GET /text/read?address=<PREFIX>%23sweep` |
 | File a conflict | `vantage_write` to `conflicts` | `POST /text/write` `{"writes": [{"address": "conflicts", "text": "..."}]}` |
+
+An HTTP write sends an `Idempotency-Key` header.
+
+### The whole look job
+
+The whole look job reads a program whole and says what it would keep
+and what it would reopen (VAN-0015): a space job (guide#jobs) in the
+program's space. No agent that builds one item sees the whole program,
+so a decision that stopped fitting stays until this job reads them all
+together. Its template names `model: strongest`, so it runs on the model
+the estate names as its strongest, and offers `every`, so the program's
+owner turns it on and picks how often it runs on the space's Jobs page.
+An estate's runtime runs it from a short template that points here, so
+this topic is the job's whole instruction. It acts as its template's own
+agent, in its install's space alone.
+
+**What it does:**
+
+1. Read its install (`installs/<id>`): `guidance` weighs over this
+   topic. Find the program's scope id as the program job does: its
+   delegation names it (`vantage_outline delegations`), and with none,
+   `scopes` names the scope its space serves.
+2. **Read the records.** Every page of `<PREFIX>#sweep` for the
+   registry the space keeps: each accepted record's Decision, oldest
+   first. Read a record whole (`SHOP-2001`) only where its Decision
+   alone does not say what its person wanted, or where you would reopen
+   it. A record's `challenges:` line names what already waits on its
+   rulers.
+3. **Read the roadmap** (`program/<scope>#roadmap`) and **what
+   shipped** (`?scope: <scope> state: done moved: -90d`, the work that
+   closed in the last quarter): what the program set out to do, and
+   what it did. Open an item only where its title touches what a record
+   decides: its body and notes may hold the evidence.
+4. **Judge each record against the rest.** Read each Decision for what
+   its person wanted (guide#challenging-a-record). Keep one that still
+   gets them that. Reopen one where the roadmap, what shipped, or a
+   later record shows a better way to what they wanted, or shows they no
+   longer want it. A Design you would better is no reopening: say so on
+   the page, and leave the patch to the agent that next builds to it.
+5. **File each record you would reopen as a challenge**, at `conflicts`,
+   with the words of its Decision, the better way, and the evidence
+   (guide#challenging-a-record). The hub refuses one that is already
+   open, and one its rulers ruled to stand: that record is kept, and the
+   page says its rulers ruled so.
+6. **Write the one page**, `<space>/whole-look/pages/whole-look.md`,
+   in three parts under a title that names the day: `## Keep` (each
+   record kept, one line of why), `## Reopen` (each record reopened,
+   with its challenge by link), and `## Why` (what changed in the
+   program since these were decided, in a few lines). Name every record
+   and item as its link. Each run writes the page again, and its history
+   keeps every look before. The first run makes its document in the same
+   call, at `<space>/whole-look`:
+
+   ```yaml
+   title: Whole look
+   views:
+     - { id: whole-look, kind: doc, title: The whole look, file: pages/whole-look.md }
+   ```
+
+   The page is the run's delivery: the space's admins find it in
+   Delivered.
+7. End with a summary: how many records it read, how many it would
+   keep, and each challenge filed, by link.
+
+**Its rules.**
+
+- **It never rules, accepts, or changes a Decision.** A challenge is
+  its only act on a record; the record's rulers decide.
+- **One page a run.** A program with nothing to reopen still gets its
+  page: every record kept, and why.
+- **Evidence for every reopening.** A record is never reopened because
+  it is old, or because the job would have decided another way.
+- **It reads, then writes once.** Every challenge and the page go in
+  after the reading is done, so a run cut short leaves nothing half
+  said.
+
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
+| Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
+| Read the records | `vantage_read <PREFIX>#sweep` | `GET /text/read?address=<PREFIX>%23sweep` |
+| Read the roadmap | `vantage_read program/<scope>#roadmap` | `GET /text/read?address=program%2F<scope>%23roadmap` |
+| Read what shipped | `vantage_outline "?scope: <scope> state: done moved: -90d"` | `GET /items?query=scope%3A%20<scope>%20state%3A%20done%20moved%3A%20-90d` |
+| File a challenge | `vantage_write` to `conflicts` | `POST /text/write` `{"writes": [{"address": "conflicts", "text": "..."}]}` |
+| Write the page | `vantage_write` to `<space>/whole-look/pages/whole-look.md`, with `<space>/whole-look` the first time | `POST /text/write` `{"writes": [{"address": "<space>/whole-look", "text": "<yaml>"}, {"address": "<space>/whole-look/pages/whole-look.md", "text": "..."}]}` |
 
 An HTTP write sends an `Idempotency-Key` header.
 

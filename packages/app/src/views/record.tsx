@@ -222,7 +222,9 @@ function Says({ m }: { readonly m: Rec }) {
 function sectionsOf(m: Rec): { readonly id: string; readonly title: string }[] {
   return [
     { id: 'rc-context', title: 'Context' },
-    ...(m.decision ? [{ id: 'rc-decision', title: 'Decision' }] : []),
+    ...(m.decision || m.said ? [{ id: 'rc-decision', title: 'Decision' }] : []),
+    ...(m.challenges ? [{ id: 'rc-challenges', title: 'Challenges' }] : []),
+    ...(m.design ? [{ id: 'rc-design', title: 'Design' }] : []),
     { id: 'rc-consequences', title: 'Consequences' },
     ...(m.alternatives.length ? [{ id: 'rc-alternatives', title: 'Alternatives' }] : []),
     { id: 'rc-cited', title: 'Cited by' },
@@ -290,10 +292,49 @@ export function RecordView({ view: m }: { readonly view: Rec }) {
               <h2>Context</h2>
               <ProseBlock p={m.context} className="cs-prose" />
             </section>
-            {m.decision ? (
+            {m.decision || m.said ? (
               <section id="rc-decision">
-                <h2>Decision</h2>
-                <ProseBlock p={m.decision} className="cs-prose" />
+                <h2>
+                  Decision <span>what its person decided; it alone binds</span>
+                </h2>
+                {m.decision ? <ProseBlock p={m.decision} className="cs-prose" /> : null}
+                {m.said ? (
+                  <div className="dec-alt">
+                    <span className="caps">What its person said</span>
+                    {m.said.map((s, i) => (
+                      <p key={i}>{s}</p>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+            {m.challenges ? (
+              <section id="rc-challenges">
+                <h2>
+                  Challenges <span>{m.challenges.length === 1 ? 'a better way an agent found' : `${m.challenges.length} better ways agents found`}; its rulers decide</span>
+                </h2>
+                {m.challenges.map((c) => (
+                  <div key={c.href} className="dec-alt">
+                    <h3>
+                      <a href={c.href}>{c.name}</a>
+                    </h3>
+                    <span className="caps">It says</span>
+                    <p>{c.passage}</p>
+                    <span className="caps">The better way</span>
+                    <p>{c.better}</p>
+                    <p>{c.reason}</p>
+                    <p className="rl-none">{c.note}</p>
+                  </div>
+                ))}
+              </section>
+            ) : null}
+            {m.design ? (
+              <section id="rc-design">
+                <h2>
+                  Design <span>what the writing agent worked out; advice, never a rule</span>
+                </h2>
+                {m.design.unproven ? <p className="rl-none">{m.design.unproven}</p> : null}
+                <ProseBlock p={m.design.body} className="cs-prose" />
               </section>
             ) : null}
             <section id="rc-consequences">

@@ -84,7 +84,7 @@ export async function proposeRevision(ctx: AppContext, p: Principal, row: Placed
   const after = contentText(proposed);
   if (base === after) throw badRequest(`${ref} reads the same with this write; nothing to propose`);
   const patch = keptPatch(w.patch);
-  const revision: PendingRevisionRow = { patch, why, by: p.userId, via: p.agent?.label ?? null, at: new Date().toISOString(), fields: Object.keys(patch).filter((k) => k !== 'changes').map((k) => WORDS[k] ?? k), base, proposed: after };
+  const revision: PendingRevisionRow = { patch, why, by: p.userId, via: p.agent?.label ?? null, at: new Date().toISOString(), fields: Object.keys(patch).filter((k) => k !== 'changes' && k !== 'builds').map((k) => WORDS[k] ?? k), base, proposed: after };
   await ctx.db.transaction(async (tx) => {
     await setRevision(tx, row.id, revision);
     await remember(tx, `revision proposed${p.agent ? ` (through ${p.agent.label})` : ''}: ${why}`, 'decision.revision', { fields: revision.fields });

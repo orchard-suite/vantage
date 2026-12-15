@@ -76,6 +76,12 @@ export interface Option {
 /** The setting whose choices are when the job runs. */
 export const TIMES = 'times';
 
+/** The setting whose choices are how often the job runs: its space's owner picks one, or each person their own. */
+export const EVERY = 'every';
+
+/** How often a job may run, each as the cron it comes due on, in the estate's time zone: in the morning, before its people start. */
+export const PERIODS: Readonly<Record<string, string>> = { day: '0 6 * * *', week: '0 6 * * 1', month: '0 6 1 * *', quarter: '0 6 1 1,4,7,10 *' };
+
 const CLOCK = /^(.*?)\s+([01]?\d|2[0-3]):([0-5]\d)$/;
 
 /** The settings a template's `settings` field offers: `times: morning 07:00, afternoon 13:00, end of day 17:00; tone: short, full`. */
@@ -93,7 +99,9 @@ export function optionsOf(field: string | null): Option[] {
       .map((c): Choice => {
         const m = CLOCK.exec(c);
         return m && name === TIMES ? { name: m[1]!.trim().toLowerCase(), at: `${m[2]!.padStart(2, '0')}:${m[3]}` } : { name: c.toLowerCase() };
-      });
+      })
+      // How often is one of the periods the hub knows; any other choice could never come due.
+      .filter((c) => name !== EVERY || c.name in PERIODS);
     if (name && choices.length && !out.some((o) => o.name === name)) out.push({ name, choices });
   }
   return out;
@@ -115,6 +123,14 @@ export function checkValues(options: readonly Option[], values: Values): string 
     if (stray.length) return `${name} has no choice ${stray.join(', ')}; its choices: ${o.choices.map((c) => c.name).join(', ')}`;
   }
   return undefined;
+}
+
+/** The crons a person's picks of how often come due on. */
+export function periodsOf(options: readonly Option[], values: Values | undefined): string[] {
+  const o = options.find((x) => x.name === EVERY);
+  if (!o) return [];
+  const picked = values?.[EVERY] ?? defaultValues([o])[EVERY]!;
+  return o.choices.filter((c) => picked.includes(c.name)).map((c) => PERIODS[c.name]!);
 }
 
 /** The clock times a person's picks run at. */
