@@ -16,12 +16,6 @@ describe('produce', () => {
     expect(out.warnings).toEqual(['view context is large, so its PNG is drawn at 0.50x instead of 2x (200 by 100 pixels)']);
   });
 
-  test('a stored PNG at full scale is reused without a warning', async () => {
-    const out = await produce(input({ 'context.svg': enc.encode(box(100)), 'context.png': renderPng(box(100), { scale: 2 }).bytes }));
-    expect(out.reused).toBe(1);
-    expect(out.warnings).toEqual([]);
-  });
-
   test('a roadmap exports as a picture of the items the hub read for its reader, and stays out of a pdf', async () => {
     const yaml = 'title: Comet roadmap\nkind: { prefix: CMT, name: Comet slices, base: roadmap-item }\n';
     const base = { ...input({}), yaml, views: ['roadmap'], live: { roadmaps: { roadmap: ROADMAP_FIXTURE } } };

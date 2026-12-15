@@ -1,6 +1,6 @@
 /** A hub with a catalog and a job runtime on a fake network, an admin, two people, and a team workspace: what the job tests start from. */
 import { expect } from 'bun:test';
-import { testApp, type FakeCall } from '../testing.ts';
+import { world, type FakeCall, type TestApp } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { forgetRuns } from './meter.ts';
 
@@ -48,10 +48,12 @@ function network(): Net & { fetch: typeof fetch } {
   return Object.assign(net, { fetch });
 }
 
-export async function seeded(env: Readonly<Record<string, string>> = {}) {
-  forgetRuns();
-  const net = network();
-  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK), JOB_RUNNER: JSON.stringify(RUNNER), ...env }, fetch: net.fetch });
+const ENV = { CATALOG_ASK: JSON.stringify(ASK), JOB_RUNNER: JSON.stringify(RUNNER) };
+
+type Floor = { ada: Awaited<ReturnType<TestApp['bearer']>>; bob: Awaited<ReturnType<TestApp['bearer']>>; cy: Awaited<ReturnType<TestApp['bearer']>>; wsId: string };
+
+/** The admin, two people, the runtime's and the catalog's secrets, and the team workspace. */
+async function seedFloor(t: TestApp): Promise<Floor> {
   const ada = await t.bearer('ada', { admin: true });
   const bob = await t.bearer('bob');
   const cy = await t.bearer('cy');
@@ -61,5 +63,34 @@ export async function seeded(env: Readonly<Record<string, string>> = {}) {
   expect(made.status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop-floor'"))[0]!.id;
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-bob', $1, $2, 'author', 'user', $3)", [ada.principal.orgId, wsId, bob.principal.userId]);
-  return { t, net, ada, bob, cy, wsId };
+  return { ada, bob, cy, wsId };
+}
+
+/**
+ * The job tests' world: the floor seeded once in a process, and what `more`
+ * adds to it, each test on a fake network of its own. `env` lays over the
+ * runtime's and the catalog's settings.
+ */
+export function jobsWorld<T>(more: (t: TestApp, floor: Floor) => Promise<T>) {
+  const start = world(
+    async (t) => {
+      const floor = await seedFloor(t);
+      return { floor, more: await more(t, floor) };
+    },
+    { env: ENV, fetch: network().fetch },
+  );
+  return async (env: Readonly<Record<string, string>> = {}) => {
+    forgetRuns();
+    const net = network();
+    const t = await start({ env: { ...ENV, ...env }, fetch: net.fetch });
+    return { t, net, ...t.made.floor, made: t.made.more };
+  };
+}
+
+const floor = jobsWorld(async () => undefined);
+
+/** The floor and nothing more. */
+export async function seeded(env: Readonly<Record<string, string>> = {}) {
+  const { made: _none, ...s } = await floor(env);
+  return s;
 }

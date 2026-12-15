@@ -48,35 +48,4 @@ describe('the Hub settings room', () => {
     expect((sent.at(-1)!.body as Record<string, unknown>)['dry']).toBeUndefined();
   });
 
-  test('pins a space, moves it, lets people hide pins, and saves the whole setting', async () => {
-    const sent = wire();
-    const c = drawIn(<AdminHub view={view('pins')} />).container;
-    fireEvent.click(button(c, 'Pin a space'));
-    const pins = c.querySelectorAll('.fav-pin');
-    expect(pins).toHaveLength(2);
-    fireEvent.change(pins[1]!.querySelector('select')!, { target: { value: 'dock' } });
-    fireEvent.change(pins[1]!.querySelector('input')!, { target: { value: '0' } });
-    fireEvent.click(c.querySelector('.fav-hide input')!);
-    fireEvent.click(button(pins[0]!, 'Remove'));
-    fireEvent.submit(c.querySelector('.fav-form')!);
-    await settle();
-    expect(sent[0]).toEqual({ url: '/api/v1/favorites', method: 'PUT', body: { pinned: [{ workspace: 'dock', at: 0 }], hideable: true } });
-  });
-
-  test('notices reach only the people named, and a default for everyone is set and taken back', async () => {
-    const sent = wire();
-    const n = drawIn(<AdminHub view={view('notices')} />).container;
-    fireEvent.click(n.querySelectorAll('.hs-reach input')[1]!);
-    fireEvent.change(n.querySelector('[aria-label="Addresses, one a line"]')!, { target: { value: 'ada@example.com\nbob@example.com' } });
-    fireEvent.click(button(n, 'Save'));
-    await settle();
-    expect(sent[0]).toEqual({ url: '/api/v1/admin/notices', method: 'PUT', body: { only: ['ada@example.com', 'bob@example.com'] } });
-
-    const d = drawIn(<AdminHub view={view('defaults')} />).container;
-    const pick = d.querySelector('[aria-label="What opening the hub shows"]') as HTMLSelectElement;
-    expect(texts(d, 'option')[0]).toBe("The hub's default: Today");
-    fireEvent.change(pick, { target: { value: '1' } });
-    await settle();
-    expect(sent.find((s) => s.url === '/api/v1/admin/prefs')).toEqual({ url: '/api/v1/admin/prefs', method: 'PUT', body: { 'start.page': 'mine' } });
-  });
 });

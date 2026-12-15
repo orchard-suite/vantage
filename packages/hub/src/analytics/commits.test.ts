@@ -1,7 +1,7 @@
 /** Commits counted by person and day (VAN-3098): kept from a default branch, matched by work email or a catalog git identity, shown by person only to those who may read numbers about that person (VAN-3094). */
 import { describe, expect, test } from 'bun:test';
 import type { Changes, ObservedModel } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { dayOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
 import { learnGitIdentities } from '../scopes/git-identities.ts';
@@ -12,8 +12,8 @@ import { analyticsThing } from './text.ts';
 
 const sha = (c: string): string => c.repeat(40);
 
-async function seeded() {
-  const t = await testApp();
+/** Ada and Bob by their work addresses; Ada's workspace holds the git connector, and Bob and an admin may read it. */
+const team = world(async (t) => {
   const ada = await t.bearer('ada', { admin: false });
   const bob = await t.bearer('bob', { admin: false });
   const boss = await t.bearer('boss', { admin: true });
@@ -21,9 +21,15 @@ async function seeded() {
   for (const [who, address] of [[ada, 'ada@example.com'], [bob, 'bob@example.com']] as const) {
     await t.ctx.db.query("insert into person_addresses (org_id, address, user_id, source) values ($1, $2, $3, 'sign-in') on conflict do nothing", [org, address, who.principal.userId]);
   }
-  // Ada's workspace holds the connector; Bob and the admin may read it.
   const ws = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug like 'ada%' limit 1"))[0]!.id;
   for (const [i, who] of [bob, boss].entries()) await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ($1, $2, $3, 'user', $4, 'viewer')", [`g${i}`, org, ws, who.principal.userId]);
+  return { org, ws };
+});
+
+async function seeded() {
+  const t = await team();
+  const { org, ws } = t.made;
+  const [ada, bob, boss] = [await t.bearer('ada', { admin: false }), await t.bearer('bob', { admin: false }), await t.bearer('boss', { admin: true })];
   return { t, ada, bob, boss, org, source: { id: 'src-git', org_id: org, workspace_id: ws } };
 }
 

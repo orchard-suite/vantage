@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, headVersionOf } from '../testing.ts';
+import { headVersionOf, world } from '../testing.ts';
 import { relinkText } from './relink.ts';
 
 const MAP = (withSeam = true) => `title: Map
@@ -24,16 +24,23 @@ views:
     file: pages/${slug}.md
 `;
 
-async function setup() {
-  const t = await testApp();
+/** The Team and Other spaces, the Map in Team. */
+const spaces = world(async (t) => {
   const me = await t.bearer('reader', { admin: true });
   const space = async (name: string) => String((await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name }) })).body['slug']);
   const team = await space('Team');
   const other = await space('Other');
+  expect((await t.json(`/api/v1/workspaces/${team}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: MAP() }) })).status).toBe(201);
+  return { team, other };
+});
+
+async function setup() {
+  const t = await spaces();
+  const me = await t.bearer('reader', { admin: true });
+  const { team, other } = t.made;
   const create = (ws: string, body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
   const put = async (ws: string, doc: string, body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws}/documents/${doc}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ ...body, expectedVersion: await headVersionOf(t, ws, doc) }) });
   const page = async (ws: string, doc: string) => (await t.app.request(`/api/v1/workspaces/${ws}/documents/${doc}/pages?path=pages/${doc}.md`, { headers: me.headers })).text();
-  expect((await create(team, { yaml: MAP() })).status).toBe(201);
   return { t, me, team, other, create, put, page };
 }
 
@@ -42,8 +49,19 @@ describe('moves and splits leave a trail, and old broken links never block a sav
     expect(relinkText('[a](view:map>seam) and ![b](view:map>seam)', 'map', 'ops/map')).toBe('[a](view:ops/map>seam) and ![b](view:map>seam)');
   });
 
-  test('a save is refused only for a broken link it adds; one broken before warns', async () => {
+  test('a save is refused only for a broken link it adds, one broken before warns, and a page links a view of another space but never a box', async () => {
     const s = await setup();
+    // A page links a view of another space, never a box of it.
+    const ok = await s.create(s.other, { yaml: PAGE('notes'), pages: { 'pages/notes.md': `See [the seam](view:${s.team}/map>seam).` } });
+    expect(ok.status).toBe(201);
+    expect(await s.page(s.other, 'notes')).toContain(`view:${s.team}/map>seam`);
+    const missing = await s.create(s.other, { yaml: PAGE('nope'), pages: { 'pages/nope.md': `See [x](view:${s.team}/map>nope).` } });
+    expect(missing.status).toBe(422);
+    const box = await s.create(s.other, { yaml: PAGE('box'), pages: { 'pages/box.md': `The [[${s.team}/map>catalog]].` } });
+    expect(box.status).toBe(422);
+    expect(JSON.stringify(box.body)).toContain('a page only links a view of another space');
+
+    // Then the seam goes, and the guide's link to it breaks.
     expect((await s.create(s.team, { yaml: PAGE('guide'), pages: { 'pages/guide.md': 'See [the seam](view:map>seam).' } })).status).toBe(201);
     expect((await s.put(s.team, 'map', { yaml: MAP(false) })).status).toBe(200);
     const edit = await s.put(s.team, 'guide', { yaml: PAGE('guide'), pages: { 'pages/guide.md': 'See [the seam](view:map>seam). One more line.' } });
@@ -52,20 +70,6 @@ describe('moves and splits leave a trail, and old broken links never block a sav
     expect(added.status).toBe(422);
     expect(JSON.stringify(added.body)).toContain('view map>nope');
     expect(JSON.stringify(added.body)).not.toContain('view map>seam');
-  });
-
-  test('a page links a view of another space, and never draws or names what it holds', async () => {
-    const s = await setup();
-    const ok = await s.create(s.other, { yaml: PAGE('notes'), pages: { 'pages/notes.md': `See [the seam](view:${s.team}/map>seam).` } });
-    expect(ok.status).toBe(201);
-    expect(await s.page(s.other, 'notes')).toContain(`view:${s.team}/map>seam`);
-    const html = await (await s.t.app.request(`/api/v1/workspaces/${s.other}/documents/notes/bundle`, { headers: s.me.headers })).text();
-    expect(html).not.toContain('v-away-broken');
-    const missing = await s.create(s.other, { yaml: PAGE('nope'), pages: { 'pages/nope.md': `See [x](view:${s.team}/map>nope).` } });
-    expect(missing.status).toBe(422);
-    const box = await s.create(s.other, { yaml: PAGE('box'), pages: { 'pages/box.md': `The [[${s.team}/map>catalog]].` } });
-    expect(box.status).toBe(422);
-    expect(JSON.stringify(box.body)).toContain('a page only links a view of another space');
   });
 
   test('a move to another space rewrites the links that named it, and lists what cannot follow', async () => {

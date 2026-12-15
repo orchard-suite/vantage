@@ -2,14 +2,13 @@ import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
-import { page, settle } from '../testing/page.ts';
+import { page, settle, nextFrame } from '../testing/page.ts';
 import { events, fakeConversations } from '../testing/stream.ts';
 import { useConversation, type Conversations, type Held } from './store.ts';
 
 withDom();
 
 /** Longer than a frame: what a store was sent is published by then. */
-const FRAME = 40;
 
 const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id: 'c1', title: 'The shop', state: 'done', model: 'harbor-large', mode: 'default', createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z', seq: 0, ...over });
 
@@ -32,7 +31,7 @@ describe("a conversation's store", () => {
       ]),
     );
     expect(told).toHaveLength(0);
-    await settle(FRAME);
+    await nextFrame();
     expect(told).toHaveLength(1);
     expect(told[0]).toMatchObject({ stream: 'live', loading: false });
     expect(store.read().conversation.entries.map((e) => e.kind)).toEqual(['message', 'text']);
@@ -59,17 +58,17 @@ describe("a conversation's store", () => {
       { kind: 'state', state: 'done' },
     ]);
     f.last().sends(one!);
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read().loading).toBe(true);
     f.last().sends(two!);
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read().loading).toBe(false);
 
     f.conversations.of('c1', summary({ seq: 3 }));
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read().loading).toBe(true);
     f.last().sends(three!);
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read()).toMatchObject({ loading: false, conversation: { state: 'done' } });
     leave();
   });
@@ -80,16 +79,16 @@ describe("a conversation's store", () => {
     const leave = store.subscribe(() => undefined);
     expect(store.read().stream).toBe('opening');
     f.last().opens();
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read().stream).toBe('live');
     f.last().drops();
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read()).toMatchObject({ stream: 'lost', loading: true });
     f.last().opens();
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read().stream).toBe('live');
     f.last().refuses();
-    await settle(FRAME);
+    await nextFrame();
     expect(store.read()).toMatchObject({ stream: 'closed', loading: false });
     leave();
   });
@@ -124,7 +123,7 @@ describe('a component that reads a conversation', () => {
     view.rerender(<Title id="c1" from={f.conversations} />);
     expect(page().queryByText('Untitled (0)')).not.toBeNull();
     f.last().sends(...events([{ kind: 'titled', title: 'The shop' }, { kind: 'sent', id: 'm1', text: 'Draw it' }]));
-    await settle(FRAME);
+    await nextFrame();
     expect(page().queryByText('The shop (1)')).not.toBeNull();
 
     view.rerender(<Title id="c2" from={f.conversations} />);
@@ -142,14 +141,14 @@ describe('a component that reads a conversation', () => {
       view.rerender(<Title id="c1" from={f.conversations} />);
       f.last().sends(...events([{ kind: 'sent', id: `m${round}`, text: `Update ${round}.` }], seq));
       seq += 1;
-      await settle(FRAME);
+      await nextFrame();
       expect(page().queryByText(`Untitled (${round + 1})`)).not.toBeNull();
       shown.push(new WeakRef(f.conversations.of('c1').read().conversation));
       view.rerender(<Title id="c2" from={f.conversations} />);
-      await settle(FRAME);
+      await nextFrame();
     }
     // The store keeps the latest, and the view may remember the one before it.
-    await settle(FRAME);
+    await nextFrame();
     Bun.gc(true);
     expect(shown.slice(0, -2).flatMap((c, round) => (c.deref() ? [round] : []))).toEqual([]);
   });

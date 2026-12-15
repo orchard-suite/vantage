@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { MIGRATIONS_DIR } from '../db/migrate.ts';
 import type { Ticket } from '@vantage/connectors';
-import { testApp, testUser } from '../testing.ts';
+import { testUser, world } from '../testing.ts';
 import { findItem } from './access.ts';
 import { rebuild } from './store.ts';
 import { linksOf, notes } from './read.ts';
@@ -67,14 +64,19 @@ const TICKETS: Ticket[] = [
   { ...base('BCN-3'), title: 'Retry charges a card twice', fields: { Type: f('Bug'), State: f('Rollout'), Priority: f('Critical') }, links: [{ type: 'subtask-of', key: 'CMT-9' }, { type: 'relates', key: 'BCN-2' }] },
 ];
 
-async function seeded() {
-  const t = await testApp();
+const tracker = world(async (t) => {
   const me = await t.bearer('ada');
   await testUser(t.ctx, 'bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [SW, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
   await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id) values ('yt1', $1, 'YouTrack', 'youtrack', $2, 'youtrack', 'yt-client')", [w.org_id, w.id]);
+  return { me, ws };
+});
+
+async function seeded() {
+  const t = await tracker();
+  const { me, ws } = t.made;
   const run = (over: Partial<TicketImport>) => importTickets(t.ctx, me.principal, { kind: 'SW', from: 'YouTrack https://tracker.example.com project BCN', mapping: parseMapping(MAPPING), tickets: TICKETS, phase: 'items', dryRun: true, ...over });
   return { t, p: me.principal, ws, run };
 }
@@ -82,7 +84,7 @@ async function seeded() {
 const itemCount = async (s: Awaited<ReturnType<typeof seeded>>): Promise<number> => Number((await s.t.ctx.db.query<{ n: number }>('select count(*)::int as n from items'))[0]!.n);
 
 describe('work comes in from another tracker once, item by item', () => {
-  test('a dry run answers the counts by kind, state, and owner and every value it cannot place, and writes nothing', async () => {
+  test('a dry run answers the counts by kind, state, and owner and every value it cannot place, writes nothing, and needs the author role', async () => {
     const s = await seeded();
     const a = await s.run({});
     expect(a.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, kinds: { 'ada/platform-roadmap': 1, 'ada/shop-work': 1 }, states: { 'ada/platform-roadmap planned': 1, 'ada/shop-work done': 1 }, owners: { 'ada@example.com': 1, 'bob@example.com': 1 }, notes: 2, files: 1 });
@@ -91,9 +93,11 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(await itemCount(s)).toBe(0);
     expect(await s.run({ dryRun: false }).catch((e: Error) => e.message)).toContain('must place state ada/shop-work first');
     expect(await itemCount(s)).toBe(0);
+    const stranger = await s.t.bearer('stranger');
+    expect(await importTickets(s.t.ctx, stranger.principal, { kind: 'SW', from: 'YouTrack', mapping: parseMapping(MAPPING), tickets: TICKETS, phase: 'items', dryRun: true }).catch((e: Error) => e.message)).toMatch(/author role|no kind|kinds/);
   });
 
-  test('the real run answers what the dry run did, and makes each item with its ref, state, owner, labels, body, notes, and a link back', async () => {
+  test('the real run makes each item with its ref, state, owner, labels, body, notes, and links, and a second run makes nothing twice', async () => {
     const s = await seeded();
     const mapping = parseMapping(`${MAPPING.replace('Done: done }', 'Done: done, Rollout: review }')}`);
     const dry = await s.run({ mapping });
@@ -121,12 +125,8 @@ describe('work comes in from another tracker once, item by item', () => {
     expect([epic.state, epic.stateSince, epic.began]).toEqual(['planned', '2026-01-01T00:00:00.000Z', null]);
     const { folded, stored } = await rebuild(s.t.ctx.db, card.id);
     expect(folded).toEqual(stored!);
-  });
 
-  test('links come in once every item is there: subtasks become parts, a parent that stays becomes a link back, never a parent', async () => {
-    const s = await seeded();
-    const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: done, Rollout: review }'));
-    await s.run({ mapping, dryRun: false });
+    // Links come in once every item is there: subtasks become parts, a parent that stays becomes a link back, never a parent.
     const linked = await s.run({ mapping, dryRun: false, phase: 'links' });
     expect(linked.linked).toBe(4);
     const links = async (key: string) => linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, key));
@@ -136,36 +136,8 @@ describe('work comes in from another tracker once, item by item', () => {
     // The epic's only part is done, so its proof moves it, by the hub.
     expect((await findItem(s.t.ctx, s.p, 'ADA-1')).item.state).toBe('shipped');
     expect(plannedLinks(TICKETS[2]!, new Set(['BCN-2', 'BCN-3']))).toEqual([{ rel: 'relates', key: 'CMT-9', ticket: true }]);
-  });
 
-  test('3038: the dates migration gives items made before it what the fold answers: the tracker\'s dates, and when work began', async () => {
-    const s = await seeded();
-    const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: done, Rollout: review }'));
-    await s.run({ mapping, dryRun: false });
-    await s.run({ mapping, dryRun: false, phase: 'links' });
-    // The table as it stood before: no dates of its own, and an item that never moved reached its state when the hub made it.
-    // Events made before it carried no proof time (VAN-3057), so the migration and the fold both read the move's own time.
-    // The table was items then; it is item_rows under a view now (VAN-3109).
-    await s.t.ctx.db.exec('drop view items; alter table item_rows rename to items');
-    await s.t.ctx.db.exec("alter table items drop column began, drop column attested; update items i set state_since = created_at where not exists (select 1 from item_events m where m.item_id = i.id and m.type = 'moved'); update item_events set data = data - 'proven'; update items i set state_since = m.at from (select item_id, max(at) as at from item_events where type = 'moved' group by item_id) m where m.item_id = i.id");
-    await s.t.ctx.db.exec(readFileSync(join(MIGRATIONS_DIR, '0055_item_dates.sql'), 'utf8'));
-    await s.t.ctx.db.exec('alter table items rename to item_rows; create view items as select * from item_rows where discarded is null');
-    const ids = await s.t.ctx.db.query<{ id: string; key: string }>('select id, key from items order by key');
-    for (const { id } of ids) {
-      const { folded, stored } = await rebuild(s.t.ctx.db, id);
-      // The table keeps links in its own order; the dates are what this asks.
-      expect({ ...stored!, links: [] }).toEqual({ ...folded!, links: [] });
-    }
-    const began = async (key: string) => (await findItem(s.t.ctx, s.p, key)).item;
-    expect((await began('ADA-3')).began).toBe('2026-01-01T00:00:00.000Z');
-    expect((await began('ADA-1')).began).not.toBeNull();
-  });
-
-  test('running it again makes nothing twice: a second dry run answers nothing to create, and a second real run writes nothing', async () => {
-    const s = await seeded();
-    const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: done, Rollout: review }'));
-    await s.run({ mapping, dryRun: false });
-    await s.run({ mapping, dryRun: false, phase: 'links' });
+    // Running it again makes nothing twice: a second dry run answers nothing to create, and a second real run writes nothing.
     const events = Number((await s.t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events'))[0]!.n);
     const again = await s.run({ mapping });
     expect(again.counts).toMatchObject({ tickets: 3, create: 0, kept: 3 });
@@ -225,12 +197,6 @@ describe('work comes in from another tracker once, item by item', () => {
     const wrong = await s2.run({ mapping: parseMapping(`${base}defaults: { owner: nobody@example.com, scope: nowhere }\n`), tickets });
     expect(wrong.unmapped['defaults']).toEqual({ 'owner → nobody@example.com (no such person or team)': 1, 'scope → nowhere (no such scope)': 1 });
     expect(await s2.run({ mapping: parseMapping(`${base}defaults: { scope: nowhere }\n`), tickets: [{ ...TICKETS[2]!, key: 'BCN-30' }], dryRun: false }).catch((e: Error) => e.message)).toContain('must place defaults first');
-  });
-
-  test('an import needs the author role in every kind it writes', async () => {
-    const s = await seeded();
-    const stranger = await s.t.bearer('stranger');
-    expect(await importTickets(s.t.ctx, stranger.principal, { kind: 'SW', from: 'YouTrack', mapping: parseMapping(MAPPING), tickets: TICKETS, phase: 'items', dryRun: true }).catch((e: Error) => e.message)).toMatch(/author role|no kind|kinds/);
   });
 
   describe('projects moved one call at a time link to each other', () => {

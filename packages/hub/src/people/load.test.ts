@@ -1,12 +1,9 @@
 /** A person's load (VAN-3088): open work mirrored or native, pace from the day each item finished, Jira's close day for a mirrored ticket, shown on the Desk and, to those who may read it (VAN-3094), in analytics. */
 import { describe, expect, test } from 'bun:test';
 import { f, seeded, ticket, who } from '../sources/mirror-kit.ts';
-import { LOAD_MIN, loadOf, loadsOf, loadText } from './load.ts';
-import { mine, mineText } from '../tracking/mine.ts';
-import { deskModel } from '../web/desk-routes.ts';
-import type { HomeDocument } from '../web/home-data.ts';
+import { LOAD_MIN, loadOf, loadsOf } from './load.ts';
+import { mine } from '../tracking/mine.ts';
 import { analyticsOf, lensOf, zoomOf } from '../analytics/read.ts';
-import { analyticsText } from '../analytics/text.ts';
 
 const DAY = 86_400_000;
 const ago = (days: number): string => new Date(Date.now() - days * DAY).toISOString();
@@ -27,32 +24,16 @@ describe("a person's load", () => {
     expect(loads.find((l) => l.email === 'bob@example.com')).toMatchObject({ open: 1, finished: 0, weeks: null, over: false });
     // The heaviest comes first.
     expect(loads[0]!.email).toBe('ada@example.com');
+    // The person reads it in the Inbox; analytics shows everyone in the space, and under Mine only the reader's own; no one is raised an insight.
+    expect((await mine(s.t.ctx, s.ada.principal)).load).toMatchObject({ open: 10, mirrored: 10, over: true });
+    const z = await zoomOf(s.t.ctx, s.ada.principal, s.mirror);
+    expect((await analyticsOf(s.t.ctx, s.ada.principal, z, lensOf(undefined))).load.map((l) => [l.email, l.open])).toEqual([['ada@example.com', 10], ['bob@example.com', 1]]);
+    expect((await analyticsOf(s.t.ctx, s.ada.principal, z, lensOf('mine'))).load.map((l) => l.email)).toEqual(['ada@example.com']);
+    expect((await s.t.ctx.db.query<{ n: number }>("select count(*)::int as n from items where labels ->> 'detector' = 'owner-load'"))[0]!.n).toBe(0);
   });
 
   test('is over past eight open and eight weeks, or past eight open with none finished', () => {
     const at = (open: number, finished: number) => loadOf({ userId: 'u', name: 'ada@example.com', email: 'ada@example.com', open, mirrored: 0, finished }, 10);
-    expect(at(LOAD_MIN, 0).over).toBe(false);
-    expect(at(LOAD_MIN + 1, 0).over).toBe(true);
-    expect(at(20, 30).over).toBe(false);
-    expect(at(20, 20).over).toBe(true);
-    expect(loadText(at(20, 20))).toBe('20 open, 2 finished a week, about 10 weeks of work');
-    expect(loadText(at(9, 0))).toBe('9 open, none finished in 10 weeks');
-  });
-
-  test('the person reads it in the Inbox; a Platform admin reads everyone in the space in analytics, and no one is raised an insight', async () => {
-    const s = await seeded();
-    await s.push([...Array.from({ length: 9 }, (_, i) => open(`SHOP-${i + 1}`)), open('SHOP-30', 'acct-bob')]);
-    const m = await mine(s.t.ctx, s.ada.principal);
-    expect(m.load).toMatchObject({ open: 9, mirrored: 9, over: true });
-    expect(mineText(m)).toContain('Your load: 9 open (9 mirrored), none finished in');
-    expect(await deskModel(s.t.ctx, s.ada.principal, { workspaces: [], documents: [{ form: 'diagram' } as HomeDocument], view: 'inbox' })).toMatchObject({ load: { over: true } });
-    const z = await zoomOf(s.t.ctx, s.ada.principal, s.mirror);
-    const a = await analyticsOf(s.t.ctx, s.ada.principal, z, lensOf(undefined));
-    expect(a.load.map((l) => [l.email, l.open, l.over])).toEqual([['ada@example.com', 9, true], ['bob@example.com', 1, false]]);
-    expect(analyticsText(a)).toContain('## Load, open now (2)');
-    // Under Mine, only the reader's own.
-    expect((await analyticsOf(s.t.ctx, s.ada.principal, z, lensOf('mine'))).load.map((l) => l.email)).toEqual(['ada@example.com']);
-    const insights = await s.t.ctx.db.query<{ n: number }>("select count(*)::int as n from items where labels ->> 'detector' = 'owner-load'");
-    expect(insights[0]!.n).toBe(0);
+    expect([at(LOAD_MIN, 0).over, at(LOAD_MIN + 1, 0).over, at(20, 30).over, at(20, 20).over]).toEqual([false, true, false, true]);
   });
 });

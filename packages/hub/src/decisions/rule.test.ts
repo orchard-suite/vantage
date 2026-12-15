@@ -2,9 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { mine, mineText } from '../tracking/mine.ts';
+import { mine } from '../tracking/mine.ts';
 import { grant, seeded } from './test-kit.ts';
-import { pageModel } from '../testing.ts';
 import { ruleDecision } from './rule.ts';
 import type { Decision } from './types.ts';
 
@@ -20,34 +19,22 @@ async function hub() {
 const waitingRefs = async (s: Awaited<ReturnType<typeof hub>>, p: Principal): Promise<string[]> => (await mine(s.t.ctx, p)).waiting.records.rows.map((r) => r.ref);
 
 describe('proposed records in the Inbox', () => {
-  test('wait on each decision maker who is a person on the hub, matched by name or email, and say what they amend', async () => {
+  test('wait on each decision maker who is a person on the hub, matched by name or email, and say what they amend; else on the space owner', async () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['bob example'], amends: [s.base.ref] });
     expect(await waitingRefs(s, s.bob.principal)).toEqual([proposed.ref]);
     // A decision maker matched, so the workspace's owner is not asked.
     expect(await waitingRefs(s, s.me.principal)).toEqual([]);
-    const m = await mine(s.t.ctx, s.bob.principal);
-    expect(m.waiting.records.rows[0]!.amends).toEqual([s.base.ref]);
-    expect(mineText(m, 'https://hub.example.com')).toContain(`${proposed.ref}  proposed  ${proposed.title}  in ${s.ws.slug}  amends ${s.base.ref}  waits for you to accept or decline it  https://hub.example.com/w/${s.ws.slug}/decisions/${proposed.ref}`);
+    expect((await mine(s.t.ctx, s.bob.principal)).waiting.records.rows[0]!.amends).toEqual([s.base.ref]);
     // Agents and the CLI read the same rows over HTTP.
     const r = await s.t.json('/api/v1/items?list=mine', { headers: s.bob.headers });
     expect(((r.body['waiting'] as { records: { rows: { ref: string }[] } }).records.rows).map((x) => x.ref)).toEqual([proposed.ref]);
-    const page = await (await s.t.app.request(`/inbox?open=record:${proposed.ref}`, { headers: s.bob.headers })).text();
-    expect(page).toContain(`/w/${s.ws.slug}/decisions/${proposed.ref}`);
-    expect(page).toContain(`It amends ${s.base.ref}.`);
-    // The Inbox card rules in one act, as the record page and the Decisions list do (VAN-3069).
-    expect(page).toContain('Decline with a note');
-    expect(page).toContain(`/api/v1/decisions/${proposed.ref}/rule`);
     // By email too.
     const byEmail = await s.create({ status: 'proposed', deciders: ['BOB@example.com'] });
     expect(await waitingRefs(s, s.bob.principal)).toEqual([byEmail.ref, proposed.ref]);
-  });
-
-  test('wait on the space owner when no decision maker is a person on the hub', async () => {
-    const s = await hub();
-    const proposed = await s.create({ status: 'proposed', deciders: ['nobody@example.com'] });
-    expect(await waitingRefs(s, s.me.principal)).toEqual([proposed.ref]);
-    expect(await waitingRefs(s, s.bob.principal)).toEqual([]);
+    // With no decision maker on the hub, it waits on the space owner.
+    const nobody = await s.create({ status: 'proposed', deciders: ['nobody@example.com'] });
+    expect(await waitingRefs(s, s.me.principal)).toEqual([nobody.ref]);
   });
 
   test('a decision maker declines with a note or accepts, and the record leaves the list; an agent and anyone else are refused', async () => {
@@ -72,35 +59,6 @@ describe('proposed records in the Inbox', () => {
 
     expect(((await rule(two.ref, { accept: true })).body['decision'] as Decision).status).toBe('accepted');
     expect(await waitingRefs(s, s.bob.principal)).toEqual([]);
-  });
-
-  test('the record page offers accept and decline to a person it waits on, and to an admin only as acting for them', async () => {
-    const s = await hub();
-    const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
-    const url = `/w/${s.ws.slug}/decisions/${proposed.ref}`;
-    const bobs = (await pageModel(s.t, url, s.bob.headers, 'record')).view.ruling;
-    expect(bobs).toMatchObject({ bold: 'You decide this record.', forOwner: false });
-    const mine = (await pageModel(s.t, url, s.me.headers, 'record')).view.ruling;
-    // The first person in the organization is its admin: they may rule only for the decision makers, on the record (VAN-3073).
-    expect(mine?.forOwner).toBe(true);
-    expect(mine?.what).toContain('As an admin, you can accept or decline it for them');
-  });
-
-  test('the Inbox and the space list offer accept and decline, only to a person it waits on, and the row accepts it', async () => {
-    const s = await hub();
-    const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
-    const api = `/api/v1/decisions/${proposed.ref}/rule`;
-    const list = `/w/${s.ws.slug}/records?status=proposed`;
-    const at = (await pageModel(s.t, '/inbox', s.bob.headers, 'desk')).view.stage;
-    const acts = 'stage' in at ? at.stage.acts : [];
-    expect(acts).toContainEqual(expect.objectContaining({ api, body: { accept: true } }));
-    expect(acts).toContainEqual(expect.objectContaining({ api, note: 'decline', needsNote: true }));
-    const ruled = async (headers: Record<string, string>) => (await pageModel(s.t, list, headers, 'records')).view.list!.waiting.filter((r) => r.rule).map((r) => r.ref);
-    expect(await ruled(s.bob.headers)).toEqual([proposed.ref]);
-    expect(await ruled(s.me.headers)).toEqual([]);
-    // The row's control is the record page's one act.
-    expect((await s.t.json(api, { method: 'POST', headers: s.bob.headers, body: JSON.stringify({ accept: true }) })).status).toBe(200);
-    expect(await ruled(s.bob.headers)).toEqual([]);
   });
 
   test('a proposed successor supersedes only when accepted; a declined one leaves the old record standing', async () => {

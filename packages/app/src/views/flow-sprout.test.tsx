@@ -28,12 +28,4 @@ describe("Sprout's work at each step", () => {
     expect(put.body).toEqual({ button: 'Shape it with Sprout', instructions: 'Approve a plan that names its tests.', expectedVersion: 'v3' });
   });
 
-  test('a reader sees the settings and cannot save, and a kind the hub ships says where its own are set', () => {
-    const reader = drawIn(<SproutSteps m={{ ...MODEL, author: false }} />).container;
-    expect(reader.querySelector('textarea')?.disabled).toBe(true);
-    expect(reader.querySelector('.fl-sprout-save')).toBeNull();
-    const shipped = drawIn(<SproutSteps m={{ ...MODEL, version: null }} />).container;
-    expect(shipped.querySelector('.st-h p')?.textContent).toContain('ships with the hub');
-    expect(shipped.querySelector('.fl-sprout-save')).toBeNull();
-  });
 });

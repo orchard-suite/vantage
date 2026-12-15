@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import { TOOL_DOOR } from '@vantage/mcp';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { SAMPLE_YAML, world } from '../testing.ts';
 import { agent } from './testing.ts';
+
+/** An agent's person with their own workspace. */
+const person = world(async (t) => {
+  await t.bearer('agent');
+  return {};
+});
 
 describe('changes by path', () => {
   test('a patch sets, adds, and removes by path over mcp, and the api edits the same way', async () => {
-    const t = await testApp();
+    const t = await person();
     const me = await t.bearer('agent');
     const a = await agent(t, me.headers);
     const slug = /saved (\S+)\/sample version/.exec(await a.call('vantage_write', { writes: [{ address: '~/sample', text: SAMPLE_YAML }] }))![1]!;
@@ -43,11 +49,10 @@ describe('changes by path', () => {
     const bad = await t.json(`/api/v1/workspaces/${slug}/documents/sample/edits`, { method: 'POST', headers: me.headers, body: JSON.stringify({ operations: [{ op: 'remove', path: 'nodes.cache' }] }) });
     expect(bad.status).toBe(400);
     expect(JSON.stringify(bad.body)).toContain('operation 0');
-    await t.ctx.db.close();
   });
 
   test('a patch puts Markdown before or after a part with no old text, and a title keeps its colon', async () => {
-    const t = await testApp();
+    const t = await person();
     const a = await agent(t, (await t.bearer('agent')).headers);
     const doc = `${SAMPLE_YAML}  - { id: overview, kind: doc, title: Overview, file: pages/overview.md }\n`;
     const slug = /saved (\S+)\/shop/.exec(await a.call('vantage_write', { writes: [{ address: '~/shop', text: doc }, { address: '~/shop/pages/overview.md', text: '# Overview\n\n## Checkout\n\nPay here.\n\n## Returns\n\nSend it back.\n' }] }))![1]!;
@@ -65,6 +70,5 @@ describe('changes by path', () => {
 
     await a.call('vantage_write', { writes: [{ address: `${slug}/work`, text: 'title: Work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }] });
     expect(await a.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Checkout: take #12 out\n---\n' }] })).toContain('Checkout: take #12 out');
-    await t.ctx.db.close();
   });
 });

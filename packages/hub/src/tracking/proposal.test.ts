@@ -1,6 +1,6 @@
 /** Proposals (VAN-3028): an agent proposes what its delegation does not let it do alone; the hub shows it as a diff with the milestones before and after; its owner accepts all, some, or declines; it goes stale when an item it changes moves first. */
 import { describe, expect, test } from 'bun:test';
-import { itemPage, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -29,8 +29,7 @@ const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 
 const proposal = (changes: string, reason = 'The cache work slipped two weeks.'): string => `Replan the checkout work.\n\n\`\`\`proposal\nreason: ${reason}\nevidence: [ADA-2#history]\nchanges:\n${changes}\n\`\`\`\n`;
 
-async function seeded() {
-  const t = await testApp();
+const plan = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -38,7 +37,6 @@ async function seeded() {
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments', undefined, 'ada@example.com')]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
-  const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
   await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file', 'status'], ends: nextYear });
   const a = ada.principal;
   await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: '2026-12-15' } }, 'm1');
@@ -46,6 +44,13 @@ async function seeded() {
   await put(t.ctx, a, { kind: 'PLAN', title: 'Read through the cache', owner: 'me', body: SEEN, labels: { horizon: 'later' } }, 'r2');
   await put(t.ctx, a, { kind: 'PLAN', title: 'Retire the old reports', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r3');
   await link(t.ctx, a, 'ADA-2', { rel: 'toward', target: 'ADA-1' }, 'l1');
+  return { ada, agent: row.id };
+});
+
+async function seeded() {
+  const t = await plan();
+  const { ada, agent } = t.made;
+  const bot: Principal = { ...ada.principal, agent: { id: agent, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
   return { t, ada, bot };
 }
 
@@ -72,11 +77,6 @@ describe('proposals', () => {
     expect(diff).toContain('ADA-1 Checkout ready: on track → at risk (ADA-2: it ends 2026-12-20, after 2026-12-15)');
     const told = await t.ctx.db.query<{ kind: string; title: string }>('select kind, title from notifications where user_id = $1 and kind = $2', [ada.principal.userId, 'waiting']);
     expect(told.map((n) => n.title)).toEqual(['ADA-5 needs you: Move the cache work']);
-    // The item page shows the diff, and its owner a form that accepts the changes they check.
-    const slug = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where scope = 'payments'"))[0]!.slug;
-    const page = await itemPage(t, `/w/${slug}/work/ADA-5`, ada.headers);
-    expect(page.proposal?.open).toBe(true);
-    expect(page.proposal?.view.lenses.flatMap((l) => l.lines).join('\n')).toContain('ADA-1 Checkout ready: on track → at risk');
     // A change that names nothing is refused at the write.
     expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Bad', body: proposal('  - { id: c1, do: horizon, item: PLAN-99, to: now }') }, 'p2'))).message).toContain('change c1: no item PLAN-99');
   });

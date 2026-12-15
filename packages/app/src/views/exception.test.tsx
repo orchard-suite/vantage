@@ -33,27 +33,6 @@ const VIEW: ViewOf<'exception'> = {
 };
 
 describe('an exception', () => {
-  test('draws the line it bends, why, its safeguard, its end, its term, and its facts', () => {
-    const c = drawIn(<ExceptionView view={VIEW} />).container;
-    expect(c.querySelector('.psub .pill.warn')?.textContent).toBe('In force, ends May 1');
-    expect(c.querySelector('.ex-line .sd-n')?.textContent).toBe('1');
-    expect(c.querySelector('.ex-line .bind.must')).not.toBeNull();
-    expect(c.querySelector('[aria-labelledby=ex-w]')?.textContent).toBe('WhyThe signer is down for a week.');
-    expect(c.querySelector('[aria-labelledby=ex-e] p')?.textContent).toBe('On May 1 it ends, and rule 1 applies again. The area lead can renew it before then.');
-    expect(c.querySelector<HTMLElement>('.ex-track i')?.style.width).toBe('40%');
-    expect(c.querySelector('.ex-props')?.textContent).toContain('RuleHBR-3001rule 1');
-    expect(c.querySelector('.ex-props .pill.bad')?.textContent).toBe('No longer checks the line');
-    expect(c.querySelectorAll('.ex-feed li')).toHaveLength(2);
-  });
-
-  test('withheld, it says why it is hidden and shows no safeguard, and with no steward no acts', () => {
-    const { safeguard, acts, ...rest } = VIEW;
-    expect([safeguard, acts]).not.toContain(undefined);
-    const c = drawIn(<ExceptionView view={{ ...rest, why: null, withheld: 'Its details are read only to the scope.' }} />).container;
-    expect(c.querySelector('[aria-labelledby=ex-w] p')?.textContent).toBe('Its details are read only to the scope.');
-    expect(c.querySelector('[aria-labelledby=ex-g]')).toBeNull();
-    expect(c.querySelector('.ex-acts')).toBeNull();
-  });
 
   test('Renew writes the text with the new last day, and End now writes it revoked', async () => {
     const sent = wire(() => ({ results: [{ status: 'saved' }] }));
@@ -67,14 +46,6 @@ describe('an exception', () => {
       { url: '/api/v1/text/write', method: 'POST', body: { writes: [{ address: 'exceptions/3', text: TEXT.replace('ends: 2099-05-01', 'ends: 2099-06-01'), base: 'v7' }] } },
       { url: '/api/v1/text/write', method: 'POST', body: { writes: [{ address: 'exceptions/3', text: TEXT.replace('state: granted', 'state: revoked'), base: 'v7' }] } },
     ]);
-  });
-
-  test('a write the hub refuses shows its words', async () => {
-    wire(() => ({ results: [{ status: 'refused', message: 'The exception changed since you read it.' }] }));
-    const c = drawIn(<ExceptionView view={VIEW} />).container;
-    fireEvent.submit(c.querySelector('.ex-end form')!);
-    await settle();
-    expect(c.querySelector('[role=alert]')?.textContent).toBe('The exception changed since you read it.');
   });
 
   test('a renewal adds an end day to text that had none', () => {

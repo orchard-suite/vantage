@@ -5,11 +5,10 @@
  * attach evidence, review, move at year end, and start next year's draft.
  */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 
-async function seeded() {
-  const t = await testApp();
+const goals = world(async (t) => {
   const ada = await t.bearer('ada');
   const hub = await agent(t, ada.headers);
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
@@ -27,8 +26,15 @@ async function seeded() {
   await hub.call('vantage_write', { writes: [{ address: 'MY', text: goal('Deploy daily', 2026, '  baseline: 0\n  target: 10\n  unit: deploys a week\nparent: ADA-1\n') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Cut the build time\n---\n\nBody.\n' }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Not a goal\nowner: ada@example.com\nlabels:\n  year: 2026\n---\n\nBody.\n' }] });
+  return { ada, team };
+});
+
+async function seeded() {
+  const t = await goals();
+  const { ada, team } = t.made;
+  const hub = await agent(t, ada.headers);
   const item = (actions: object[]) => hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions } });
-  return { t, hub, ws, team, item };
+  return { hub, team, item };
 }
 
 describe("an assistant keeps a person's goals", () => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { clockOf, setTimeZone } from '../day.ts';
 import { cronMatches, nextFire } from './cron.ts';
 import { scheduleDue } from './schedule.ts';
-import { testContext } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 
 afterEach(() => setTimeZone('UTC'));
@@ -41,7 +41,7 @@ describe('schedules read the estate wall clock', () => {
   });
 
   test('the scheduler enqueues the nightly review at three in the estate zone', async () => {
-    const ctx = await testContext({ env: { REVIEW_CRON: '0 3 * * *', TIME_ZONE: 'America/Chicago' } });
+    const { ctx } = await bare({ env: { REVIEW_CRON: '0 3 * * *', TIME_ZONE: 'America/Chicago' } });
     setTimeZone(ctx.config.TIME_ZONE);
     await ctx.db.query("insert into workspaces (id, org_id, kind, name, slug) values ('w1', $1, 'team', 'W', 'w')", [DEFAULT_ORG]);
     expect(await scheduleDue(ctx, new Date('2026-11-28T03:00:00Z'))).toMatchObject({ reviews: 0 });

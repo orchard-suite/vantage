@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { jiraMirrorConnector, type Connector, type Ticket } from '@vantage/connectors';
-import { endJobs, testApp } from '../testing.ts';
+import { endJobs, world, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { finishCopy } from './mirror-once.ts';
 import { JobLog } from '../worker/jobs.ts';
@@ -24,9 +24,7 @@ states:
 const ticket = (key: string, over: Partial<Ticket> = {}): Ticket => ({ key, url: `https://example.atlassian.net/browse/${key}`, title: `Ticket ${key}`, body: 'Closed long ago.', created: '2024-01-01T00:00:00.000Z', fields: { Status: { type: 'choice', values: ['Done'] } }, links: [], comments: [{ id: `${key}-c1`, at: '2024-01-02T00:00:00.000Z', text: 'Shipped.' }], attachments: [], ...over });
 
 /** A team workspace that copies a closed Jira project once and archives it, through its jira-mirror connector's door. */
-async function seeded(once: 'cut' | 'archive') {
-  const t = await testApp({ connectors: [jiraMirrorConnector as Connector] });
-  const worker = createWorker(t.ctx);
+const copy = (once: 'cut' | 'archive') => async (t: TestApp) => {
   const admin = await t.bearer('admin', { admin: true });
   const owner = await t.bearer('owner', { admin: false });
   const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Old Shop' }) })).body as { slug: string; id: string };
@@ -37,6 +35,14 @@ async function seeded(once: 'cut' | 'archive') {
   const on = await t.json(`/api/v1/workspaces/${ws.slug}/mirror`, { method: 'PUT', headers: owner.headers, body: JSON.stringify({ connector: 'jira', kind: 'OLD', mapping: MAPPING, once }) });
   expect(on.status).toBe(200);
   expect(on.body['once']).toBe(once);
+  return { admin, owner, ws, id };
+};
+const copies = { cut: world(copy('cut'), { connectors: [jiraMirrorConnector as Connector] }), archive: world(copy('archive'), { connectors: [jiraMirrorConnector as Connector] }) };
+
+async function seeded(once: 'cut' | 'archive') {
+  const t = await copies[once]();
+  const { admin, owner, ws, id } = t.made;
+  const worker = createWorker(t.ctx);
   const push = async (body: Record<string, unknown>): Promise<void> => {
     expect((await t.json(`/api/v1/connector/${id}/batches`, { method: 'POST', headers: await t.connector('jm-old'), body: JSON.stringify({ source: 'jira', partial: true, entities: [], relations: [], ...body }) })).status).toBe(202);
   };

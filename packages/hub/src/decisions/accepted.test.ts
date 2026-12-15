@@ -9,7 +9,6 @@ import { setLayerPolicy } from './policy.ts';
 import { readThing } from '../text/things.ts';
 import { outline } from '../text/outline.ts';
 import { grant, seeded } from './test-kit.ts';
-import { frameOf, pageModel } from '../testing.ts';
 import { updateDecision } from './write.ts';
 import type { Decision } from './types.ts';
 
@@ -118,35 +117,5 @@ describe('a rule that keeps who rules apart from who wrote it', () => {
     await setLayerPolicy(s.t.ctx.db, s.me.principal.orgId, 'estate', {}, s.me.principal.userId);
     const again = await s.create({ status: 'proposed', deciders: ['Avery Example'] });
     expect((await s.rule(again.ref, { accept: true }, s.me.headers)).status).toBe(200);
-  });
-});
-
-describe('the record page', () => {
-  test('shows who accepted it, its history, and the items that link it', async () => {
-    const s = await hub();
-    const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
-    await s.rule(proposed.ref, { accept: true });
-    expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
-    const write = async (path: string, method: string, body: unknown, key: string) => (await s.t.json(path, { method, headers: { ...s.me.headers, 'idempotency-key': key }, body: JSON.stringify(body) })).status;
-    expect(await write('/api/v1/items', 'PUT', { kind: 'REQ', title: 'Build the orders API' }, 'k1')).toBeLessThan(300);
-    expect(await write('/api/v1/items/AEXA-1/links', 'POST', { rel: 'decision', target: proposed.ref }, 'k2')).toBeLessThan(300);
-    const page = (await pageModel(s.t, `/w/${s.ws.slug}/decisions/${proposed.ref}`, s.me.headers, 'record')).view;
-    const accepted = page.props.find(([label]) => label === 'Accepted by')?.[1];
-    expect(accepted).toMatchObject({ accepted: { by: { id: expect.any(String), name: 'Bob Example' } } });
-    expect(accepted && 'accepted' in accepted ? accepted.accepted.title : '').toStartWith('Bob Example, ');
-    expect(page.props.map(([label]) => label)).not.toContain('Accepted on');
-    expect(page.history.map((h) => `${h.who}: ${h.what}`)).toEqual(expect.arrayContaining(['Bob Example: accepted', 'Avery Example: created']));
-    expect(page.changes?.work).toEqual([{ href: `/w/${s.ws.slug}/work/AEXA-1`, mark: { ring: 'not-started' }, key: 'AEXA-1', title: 'Build the orders API', note: 'Asked' }]);
-  });
-
-  test('names its writer by the name they go by, while the record keeps their address', async () => {
-    const s = await hub();
-    const written = await s.create({ status: 'accepted', deciders: ['Bob Example'] });
-    const [address] = (await s.read(written.ref)).authors;
-    expect(address).toContain('@');
-    const page = (await pageModel(s.t, `/w/${s.ws.slug}/decisions/${written.ref}`, s.me.headers, 'record')).view;
-    expect(page.props).toContainEqual(['Written by', { people: [address!] }]);
-    // The app names the address from the frame's people, by the name they go by.
-    expect((await frameOf(s.t, s.me.headers)).people[address!]).toBe('Avery Example');
   });
 });

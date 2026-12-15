@@ -1,6 +1,6 @@
 /** An item write hears what reads hard by the organization's rules, which a Platform admin sets, and the guide follows them (VAN-3150). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { put } from '../tracking/write.ts';
 import { read } from '../text/read.ts';
 
@@ -13,7 +13,7 @@ const HARD = 'Under SHOP-2001, per the plan.\n\n## Done when\n\n- The `prices` r
 const PLAIN = 'Shoppers see prices at once.\n\n## Done when\n\n- Prices show in under a second.\n  - The `prices` load test passes.\n';
 
 async function world() {
-  const t = await testApp();
+  const t = await bare();
   const me = await t.bearer('author');
   const admin = await t.bearer('admin-1', { admin: true });
   const other = await t.bearer('writer-2', { admin: false });

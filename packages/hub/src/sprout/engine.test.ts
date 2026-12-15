@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testContext, testUser } from '../testing.ts';
+import { bare, testUser } from '../testing.ts';
 import type { ConversationEvent } from './contract.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { createSproutEngine, engineFront, type SproutEngine } from './engine.ts';
@@ -12,8 +12,8 @@ const outcomes = (es: readonly ConversationEvent[]): string[] => es.flatMap((e) 
 
 describe('Sprout on several copies of the hub', () => {
   test('one copy runs a conversation; a stop sent to another reaches it; a copy that stops hands its running turn to the other, which goes on with it and then takes what waits', async () => {
-    const ctx = await testContext({ env: CONFIGURED });
-    const { principal } = await testUser(ctx, 'ana');
+    const { ctx } = await bare({ env: CONFIGURED });
+    const { principal } = await testUser(ctx, 'ada');
     const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
     // Each copy's Claude Code holds every turn until it is stopped.
     const held = () => new FakeClaude(Array.from({ length: 4 }, (): Step => async ({ stopped, say }) => {
@@ -35,7 +35,7 @@ describe('Sprout on several copies of the hub', () => {
     expect(engines[runner].size()).toBe(1);
     expect(engines[other].size()).toBe(0);
     // The person's calls go through the hub's own door, as them, with Sprout named beside them.
-    expect(claude[runner].starts[0]).toMatchObject({ conversationId: c.id, person: { name: 'ana', admin: true, standing: '' }, resume: undefined });
+    expect(claude[runner].starts[0]).toMatchObject({ conversationId: c.id, person: { name: 'ada', admin: true, standing: '' }, resume: undefined });
 
     await engines[other].control(c.id, { kind: 'stop' });
     expect(outcomes(await until(events, (es) => outcomes(es).length === 1))).toEqual(['stopped']);
@@ -75,8 +75,8 @@ describe('Sprout on several copies of the hub', () => {
   });
 
   test("a session opens knowing its person and what they wrote for it; each message says the day where they are", async () => {
-    const ctx = await testContext({ env: { ...CONFIGURED, TIME_ZONE: 'America/Chicago' } });
-    const { principal } = await testUser(ctx, 'ana');
+    const { ctx } = await bare({ env: { ...CONFIGURED, TIME_ZONE: 'America/Chicago' } });
+    const { principal } = await testUser(ctx, 'ada');
     await writePrefs(ctx.db, principal.userId, { 'sprout.instructions': 'Answer in French.', 'time.zone': 'device' });
     const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
     const claude = new FakeClaude([async ({ say }) => say(done(0.01)), async ({ say }) => say(done(0.01))]);
@@ -86,7 +86,7 @@ describe('Sprout on several copies of the hub', () => {
     // The chat sent the device's zone, and the person's days follow their device.
     await enqueue(ctx.db, c.id, 'What day is it?', { page: { href: '/w/shop', title: 'Shop' }, zone: 'Asia/Tokyo' });
     const first = (await received(1))[0]!.split('\n');
-    expect(claude.starts[0]?.person).toMatchObject({ name: 'ana', standing: 'Answer in French.' });
+    expect(claude.starts[0]?.person).toMatchObject({ name: 'ada', standing: 'Answer in French.' });
     expect(first[0]).toMatch(/^\[\w+day, \w+ \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M \S+ \(Asia\/Tokyo\)\]$/);
     expect(first.slice(1)).toEqual(['[On the page "Shop" (/w/shop)]', '', 'What day is it?']);
     // A message that names no zone is told in the hub's.
@@ -98,8 +98,8 @@ describe('Sprout on several copies of the hub', () => {
   });
 
   test('two wakes at once open one run', async () => {
-    const ctx = await testContext({ env: CONFIGURED });
-    const { principal } = await testUser(ctx, 'ana');
+    const { ctx } = await bare({ env: CONFIGURED });
+    const { principal } = await testUser(ctx, 'ada');
     const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
     const claude = new FakeClaude([async ({ say }) => say(done(0.01))]);
     const engine = createSproutEngine(ctx, { start: claude.start, runner: 'a' });
@@ -116,7 +116,7 @@ describe('Sprout on several copies of the hub', () => {
   });
 
   test('a web copy holds no session: its stop reaches the engine copy that runs the turn', async () => {
-    const ctx = await testContext({ env: CONFIGURED });
+    const { ctx } = await bare({ env: CONFIGURED });
     const { principal } = await testUser(ctx, 'ada');
     const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
     const claude = new FakeClaude([
@@ -144,7 +144,7 @@ describe('Sprout on several copies of the hub', () => {
 
 describe("a turn's limits", () => {
   test("a turn may cost the limit on one turn, or what its person has left when that is less; a person with nothing left is refused before Claude Code reads the message", async () => {
-    const ctx = await testContext({ env: { ...CONFIGURED, AI_DAILY_USD: '1', SPROUT_TURN_USD: '0.5', SPROUT_TURN_STEPS: '7' } });
+    const { ctx } = await bare({ env: { ...CONFIGURED, AI_DAILY_USD: '1', SPROUT_TURN_USD: '0.5', SPROUT_TURN_STEPS: '7' } });
     const { principal } = await testUser(ctx, 'ada');
     const c = await createConversation(ctx.db, { orgId: principal.orgId, userId: principal.userId }, '');
     const events = () => eventsAfter(ctx.db, c.id, 0, 1000);
@@ -192,7 +192,7 @@ describe("a turn's limits", () => {
 describe("an engine copy's slots", () => {
   /** A hub with one engine copy whose turns each run until the test lets them end, in the order they started. */
   async function rig(slots: number, env: Record<string, string> = {}) {
-    const ctx = await testContext({ env: { ...CONFIGURED, ...env } });
+    const { ctx } = await bare({ env: { ...CONFIGURED, ...env } });
     const gates: (() => void)[] = [];
     const held: Step = async ({ say }) => {
       await new Promise<void>((resolve) => gates.push(resolve));

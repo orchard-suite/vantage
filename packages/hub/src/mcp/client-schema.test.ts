@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { READS } from '@vantage/mcp';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { agent } from './testing.ts';
 
 const PIN = join(import.meta.dir, 'write-tools.pin.json');
@@ -53,7 +53,7 @@ function fingerprint(t: Tool): string {
 }
 
 async function served(): Promise<{ tools: Tool[]; close: () => Promise<void> }> {
-  const t = await testApp();
+  const t = await bare();
   const me = await t.bearer('ada');
   const core = (await (await agent(t, me.headers)).client.listTools()).tools;
   const all = (await (await agent(t, me.headers, '?tools=all')).client.listTools()).tools;
@@ -93,7 +93,7 @@ describe('the strictest client reads every tool (VAN-5016)', () => {
       expect([name, 'from' in props, 'to' in props, 'skip' in props]).toEqual([name, true, true, true]);
     }
     await close();
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('ada');
     const a = await agent(t, me.headers);
     for (let i = 0; i < 3; i++) await a.call('vantage_write', { writes: [{ address: '~/journal/2026-11-30', text: `take ${i}` }] });
@@ -105,7 +105,6 @@ describe('the strictest client reads every tool (VAN-5016)', () => {
     expect(rest.split('\n').filter((l) => l.includes('revision')).length).toBe(1);
     expect(rest).not.toContain('more:');
     expect(await a.call('vantage_history', { address: '~/journal/2026-11-30', from: '2000-01-01', to: '2000-01-31' })).toBe('no versions');
-    await t.ctx.db.close();
   });
 
   test('a write tool changes only on purpose: its name, description, and schema are pinned', async () => {

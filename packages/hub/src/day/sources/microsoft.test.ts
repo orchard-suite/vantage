@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { DayWindow, ProductAnswer, ProductCall } from '../activity.ts';
 import { calendar, calls, durationMs, forgetMeetings, joinOf, transcriptOf } from './microsoft.ts';
-import { forgetFolders, mailIn, mailOut, outsideOf, pairReplies } from './microsoft-mail.ts';
+import { domainsOf, forgetFolders, mailIn, mailOut, outsideOf, pairReplies } from './microsoft-mail.ts';
 
 const W: DayWindow = { day: '2026-12-11', start: new Date('2026-12-11T06:00:00Z'), end: new Date('2026-12-12T06:00:00Z') };
 const NOW = Date.parse('2026-12-11T21:40:00Z');
@@ -66,6 +66,45 @@ describe('the Microsoft 365 source', () => {
       { id: 'mail:kept', outside: undefined, manager: undefined, important: undefined, other: undefined, answered: 'forwarded', moved: 'archived', folder: undefined },
       { id: 'mail:ruled', outside: undefined, manager: undefined, important: undefined, other: undefined, answered: undefined, moved: 'filed', folder: 'Alerts' },
     ]);
+  });
+
+  test("a colleague on any of the organization's domains is inside; a person is told from an alert mailbox by the directory", async () => {
+    const mail = (id: string, from: string): object => ({ id, subject: id, from: { emailAddress: { name: from.split('@')[0], address: from } }, receivedDateTime: '2026-12-11T14:00:00Z' });
+    const { call, asked } = recorded({
+      '/v1.0/organization': { value: [{ verifiedDomains: [{ name: 'Example.com' }, { name: 'initech.example' }] }] },
+      '/v1.0/me/mailFolders/inbox/messages': { value: [mail('hr', 'ada@initech.example'), mail('team', 'bob@example.com'), mail('alerts', 'platform-alerts@example.com'), mail('group', 'ops-notices@example.com'), mail('vendor', 'hal@globex.example')] },
+      '/v1.0/users': {
+        value: [
+          { id: '11111111-1111-1111-1111-111111111111', givenName: 'Ada', surname: 'Lovelace', mail: 'Ada@initech.example' },
+          { id: '22222222-2222-2222-2222-222222222222', givenName: null, surname: 'Bob', mail: 'bob@example.com' },
+          { id: '33333333-3333-3333-3333-333333333333', givenName: null, surname: null, mail: 'platform-alerts@example.com' },
+        ],
+      },
+    });
+    const domains = await domainsOf(call);
+    expect([...domains]).toEqual(['example.com', 'initech.example']);
+    const got = await mailIn(call, W, { folders: new Map(), domains });
+    expect(got.map(({ id, outside, alert, photo }) => ({ id, outside, alert, photo }))).toEqual([
+      { id: 'mail:hr', outside: undefined, alert: undefined, photo: '11111111-1111-1111-1111-111111111111' },
+      { id: 'mail:team', outside: undefined, alert: undefined, photo: '22222222-2222-2222-2222-222222222222' },
+      { id: 'mail:alerts', outside: undefined, alert: true, photo: undefined },
+      { id: 'mail:group', outside: undefined, alert: true, photo: undefined },
+      { id: 'mail:vendor', outside: true, alert: undefined, photo: undefined },
+    ]);
+    // The directory is asked only about inside senders, once.
+    expect(asked.filter((a) => a.path === '/v1.0/users').map((a) => a.query!['$filter'])).toEqual(["mail in ('ada@initech.example','bob@example.com','platform-alerts@example.com','ops-notices@example.com')"]);
+  });
+
+  test("when the organization's domains or the directory cannot be read, no mail is marked outside or an alert", async () => {
+    const mail = { id: 'hr', from: { emailAddress: { name: 'Ada', address: 'ada@initech.example' } }, receivedDateTime: '2026-12-11T14:00:00Z' };
+    const { call, asked } = recorded({ '/v1.0/me/mailFolders/inbox/messages': { value: [mail] } });
+    const domains = await domainsOf(call);
+    expect(domains.size).toBe(0);
+    const [got] = await mailIn(call, W, { folders: new Map(), domains });
+    expect([got!.outside, got!.alert, got!.photo]).toEqual([undefined, undefined, undefined]);
+    expect(asked.some((a) => a.path === '/v1.0/users')).toBe(false);
+    const [inside] = await mailIn(call, W, { folders: new Map(), domains: new Set(['initech.example']) });
+    expect([inside!.outside, inside!.alert, inside!.photo]).toEqual([undefined, undefined, undefined]);
   });
 
   test("an address with no domain is inside, and the organization's subdomains are its own", () => {

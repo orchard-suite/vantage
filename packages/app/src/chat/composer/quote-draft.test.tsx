@@ -45,7 +45,7 @@ function renderBox(sent: string[]) {
 }
 
 /** Lets the popover open, focus, and close as its frames run. */
-const settle = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+const settle = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 const comment = (): HTMLTextAreaElement => page().getByLabelText('Comment on selected text') as HTMLTextAreaElement;
 

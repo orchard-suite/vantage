@@ -12,7 +12,7 @@ const body = (chunks: readonly string[]): ReadableStream<Uint8Array> =>
     },
   });
 
-const settle = () => new Promise((r) => setTimeout(r, 10));
+const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('an initiative read with fetch', () => {
   test('hands each named event its data, across chunks, and sends the last id when it opens again', async () => {

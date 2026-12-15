@@ -1,6 +1,6 @@
 /** An item offers the estate's agent templates the catalog lets its reader see, and handing it to one delegates it to that template's agent (ORC-0060, ORY-2005). */
 import { describe, expect, test } from 'bun:test';
-import { testApp, type FakeCall } from '../testing.ts';
+import { world, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { put } from '../tracking/write.ts';
@@ -45,9 +45,7 @@ function catalog(opts: { down?: boolean } = {}) {
 
 const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
 
-async function seeded(opts: { ask?: boolean; down?: boolean } = {}) {
-  const net = catalog(opts);
-  const t = await testApp({ env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }), ...(opts.ask === false ? {} : { CATALOG_ASK: JSON.stringify(ASK) }) }, fetch: net.fetch });
+const customers = world(async (t) => {
   const ada = await t.bearer('ada@example.com');
   const bob = await t.bearer('bob@example.com');
   const vera = await t.bearer(VETTING);
@@ -66,10 +64,16 @@ async function seeded(opts: { ask?: boolean; down?: boolean } = {}) {
     expect(made.status).toBe(201);
     agents[name] = (await t.ctx.db.query<{ id: string }>("select id from agents where name = $1 and client = 'token'", [name]))[0]!.id;
   }
-  const browser = (who: string) => ({ 'x-forwarded-user': who, 'x-forwarded-email': who, origin: 'http://hub.test', 'content-type': 'application/json' });
   await put(t.ctx, bob.principal, { kind: 'CR', title: 'A brief for Example Ltd', owner: 'me' }, 'p1');
   await put(t.ctx, vera.principal, { kind: 'CR', title: 'A brief for Acme', owner: 'me' }, 'p2');
-  return { t, net, ada, bob, vera, cy, ws, agents, browser };
+  return { ada, bob, vera, cy, ws, agents };
+}, { env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+
+async function seeded(opts: { ask?: boolean; down?: boolean } = {}) {
+  const net = catalog(opts);
+  const t = await customers({ env: opts.ask === false ? {} : { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
+  const browser = (who: string) => ({ 'x-forwarded-user': who, 'x-forwarded-email': who, origin: 'http://hub.test', 'content-type': 'application/json' });
+  return { t, net, ...t.made, browser };
 }
 
 const offer = async (s: Awaited<ReturnType<typeof seeded>>, who: string, key: string) => (await s.t.app.request(`/api/v1/items/${key}/templates`, { headers: s.browser(who) })).json() as Promise<{ templates: { name: string; agentId: string }[]; mayHand: boolean; error?: string }>;

@@ -1,6 +1,6 @@
 /** Refusals by reason (VAN-3107): the ledger counts each refused agent call by its tool and why, whatever it named. */
 import { expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { reasonOf } from './refusals.ts';
 import { loadView } from './view.ts';
@@ -15,7 +15,7 @@ test('a reason is the first clause of a refusal, with what it named put as a pla
 });
 
 test("each refused agent call counts by its tool and reason, beside the tool's calls, in the Health room and in its text", async () => {
-  const t = await testApp();
+  const t = await bare();
   const ada = await t.bearer('ada', { admin: true });
   const a = await agent(t, ada.headers);
   await a.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });

@@ -1,0 +1,104 @@
+#!/usr/bin/env bun
+/**
+ * The load model (VAN-0012): one heavy person's day, read from hubs' load
+ * ledgers (VAN-3107), as numbers only. The busiest hub sets which surfaces
+ * people and agents use and how often; a hub with one heavy user sets how
+ * hard that one person works. The model keeps no caller, name, or title.
+ *
+ *   bun scripts/bench/perf/model.ts --ledger work.json [--ledger home.json] [--out scripts/bench/perf/model.json]
+ *
+ * Each ledger is the answer of `GET /api/v1/admin/load?hours=720`. Writes
+ * the model and prints what changed from the one it replaces.
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { SURFACES } from './surfaces.ts';
+
+interface Ledger {
+  readonly view: {
+    readonly hours: number;
+    readonly hourly: readonly { readonly people: number; readonly agents: number }[];
+    readonly routes: readonly { readonly name: string; readonly calls: number }[];
+    readonly tools: readonly { readonly name: string; readonly calls: number }[];
+    readonly callers: readonly { readonly id: string; readonly routes: readonly { readonly route: string; readonly calls: number }[] }[];
+  };
+}
+
+export interface Model {
+  readonly made: string;
+  /** Hours each ledger covered, and how many of them a person or an agent was served. */
+  readonly sources: readonly { readonly hours: number; readonly personHours: number; readonly agentHours: number }[];
+  /** A heavy person's surface loads in an hour they work, and in the busiest hour. */
+  readonly person: { readonly perHour: number; readonly peakPerHour: number; readonly burst: number };
+  /** One person's agents: calls in an hour they work, and in the busiest hour. */
+  readonly agent: { readonly perHour: number; readonly peakPerHour: number; readonly burst: number };
+  /** Each surface's share of a person's or an agent's loads, by surface id. */
+  readonly mix: Readonly<Record<string, number>>;
+}
+
+/** A served hour: more than a second of a person's (or an agent's) work in it. */
+const SERVED_MS = 1000;
+
+export function modelOf(ledgers: readonly Ledger[]): Model {
+  const calls = new Map<string, number>();
+  const sources = ledgers.map((l) => {
+    for (const r of l.view.routes) calls.set(r.name, (calls.get(r.name) ?? 0) + r.calls);
+    for (const t of l.view.tools) calls.set(`tool ${t.name}`, (calls.get(`tool ${t.name}`) ?? 0) + t.calls);
+    // A probe or a signed-out visit is no one's load: the root's redirects to sign in are most of its calls.
+    for (const r of l.view.callers.find((c) => c.id === 'anonymous')?.routes ?? []) calls.set(r.route, (calls.get(r.route) ?? 0) - r.calls);
+    return { hours: l.view.hours, personHours: l.view.hourly.filter((h) => h.people > SERVED_MS).length, agentHours: l.view.hourly.filter((h) => h.agents > SERVED_MS).length };
+  });
+  const count = (names: readonly string[]): number => names.reduce((n, name) => n + (calls.get(name) ?? 0), 0);
+  const people = SURFACES.filter((s) => s.who === 'person');
+  const agents = SURFACES.filter((s) => s.who === 'agent');
+  const personLoads = people.reduce((n, s) => n + count(s.routes), 0);
+  const agentLoads = agents.reduce((n, s) => n + count(s.routes), 0);
+  const personHours = sources.reduce((n, s) => n + s.personHours, 0) || 1;
+  const agentHours = sources.reduce((n, s) => n + s.agentHours, 0) || 1;
+  // How much busier the busiest hour is than a usual working hour, by the time spent serving.
+  const burstOf = (pick: (h: { people: number; agents: number }) => number): number => {
+    const served = ledgers.flatMap((l) => l.view.hourly.map(pick)).filter((ms) => ms > SERVED_MS).sort((a, b) => a - b);
+    const median = served[Math.floor(served.length / 2)] ?? 1;
+    const p95 = served[Math.min(served.length - 1, Math.floor(served.length * 0.95))] ?? median;
+    return Math.max(1, Math.round((p95 / median) * 10) / 10);
+  };
+  const personBurst = burstOf((h) => h.people);
+  const agentBurst = burstOf((h) => h.agents);
+  const share = (group: typeof people, total: number): [string, number][] =>
+    group.map((s) => [s.id, total ? Math.round((count(s.routes) / total) * 10_000) / 10_000 : 0]);
+  return {
+    made: new Date().toISOString().slice(0, 10),
+    sources,
+    person: { perHour: Math.round(personLoads / personHours), peakPerHour: Math.round((personLoads / personHours) * personBurst), burst: personBurst },
+    agent: { perHour: Math.round(agentLoads / agentHours), peakPerHour: Math.round((agentLoads / agentHours) * agentBurst), burst: agentBurst },
+    mix: Object.fromEntries([...share(people, personLoads), ...share(agents, agentLoads)]),
+  };
+}
+
+/** What moved between two models, a line each, for the run's page. */
+export function changes(before: Model | undefined, after: Model): string[] {
+  if (!before) return ['No model before this one.'];
+  const out: string[] = [];
+  const moved = (what: string, a: number, b: number): void => void (Math.abs(b - a) > Math.max(1, a * 0.1) && out.push(`${what}: ${a} to ${b}`));
+  moved('A heavy person, loads in a busy hour', before.person.peakPerHour, after.person.peakPerHour);
+  moved("A person's agents, calls in a busy hour", before.agent.peakPerHour, after.agent.peakPerHour);
+  for (const [id, share] of Object.entries(after.mix)) {
+    const was = before.mix[id];
+    if (was === undefined) out.push(`${id}: new, ${(share * 100).toFixed(1)}% of loads`);
+    else if (Math.abs(share - was) > 0.02) out.push(`${id}: ${(was * 100).toFixed(1)}% to ${(share * 100).toFixed(1)}% of loads`);
+  }
+  return out.length ? out : ['Nothing moved by more than a tenth.'];
+}
+
+export const MODEL_FILE = join(import.meta.dir, 'model.json');
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const ledgers = args.flatMap((a, i) => (a === '--ledger' ? [JSON.parse(readFileSync(args[i + 1]!, 'utf8')) as Ledger] : []));
+  if (!ledgers.length) throw new Error('give --ledger <file> at least once');
+  const out = args.includes('--out') ? args[args.indexOf('--out') + 1]! : MODEL_FILE;
+  const before = existsSync(out) ? (JSON.parse(readFileSync(out, 'utf8')) as Model) : undefined;
+  const model = modelOf(ledgers);
+  writeFileSync(out, `${JSON.stringify(model, null, 1)}\n`);
+  for (const line of changes(before, model)) console.log(line);
+}

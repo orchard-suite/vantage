@@ -4,7 +4,7 @@ import { BOUNDS, HOUR_MS, Ledger, PENDING_MAX, bucketOf, quantile } from './ledg
 import type { Db } from '../db/db.ts';
 import { createLogger, type LogFields } from '../log.ts';
 import { newWork, timed, within } from './work.ts';
-import { testContext } from '../testing.ts';
+import { bare } from '../testing.ts';
 
 describe('buckets and quantiles', () => {
   test('a timing falls in the first bucket whose bound holds it; past the last it has a bucket of its own', () => {
@@ -42,7 +42,7 @@ describe('work and its parts', () => {
 
 describe('the ledger', () => {
   test('two flushes in one hour add their counts and their buckets into one row', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ledger = ctx.load.ledger;
     await ledger.flush();
     await ctx.db.query('delete from load_hours');
@@ -59,7 +59,6 @@ describe('the ledger', () => {
     const b = rows[0]!.buckets.map(Number);
     expect(b[bucketOf(3)]).toBe(2);
     expect(b[bucketOf(700)]).toBe(1);
-    await ctx.db.close();
   });
 });
 
