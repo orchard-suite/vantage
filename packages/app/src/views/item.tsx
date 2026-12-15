@@ -116,6 +116,28 @@ function ParentAsk({ up }: { readonly up: NonNullable<ItemModel['partOf']>['pare
   );
 }
 
+/** The steps an order's goals wait on the reader for: each one named, with the way to it, where they do it. */
+function YourSteps({ rows }: { readonly rows: NonNullable<ItemModel['state']['steps']> }) {
+  return (
+    <>
+      {rows.map((x, i) => (
+        <div className="ic-ask-up" key={x.key}>
+          <p className="ic-q">
+            <a className="ic-says-up" href={x.url}>
+              {x.key}
+            </a>{' '}
+            {x.title}
+          </p>
+          <a className={i === 0 ? 'btn primary' : 'btn'} href={x.url}>
+            {`Open ${x.key}`}
+            <Icon name="right" size={14} />
+          </a>
+        </div>
+      ))}
+    </>
+  );
+}
+
 type PartRow = NonNullable<ItemModel['parts']>['rows'][number];
 
 /** The reader's own open part of a parent that is not theirs to move: their move is there, and the way there. */
@@ -158,7 +180,9 @@ function Band({ m }: { readonly m: ItemModel }) {
   const up = m.partOf?.parent.asks ? m.partOf.parent : undefined;
   // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
   const leadSprout = !asking && !up && !!m.sprout?.lead;
-  const lead = asking || leadSprout || up ? undefined : shown.find((o) => o.way === 'on');
+  // An order its person moves sends them to the steps its goals wait on: the move is there.
+  const steps = !asking && !up ? m.state.steps : undefined;
+  const lead = asking || leadSprout || up || steps ? undefined : ((m.state.lead ? shown.find((o) => o.to === m.state.lead) : undefined) ?? shown.find((o) => o.way === 'on'));
   const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout} /> : null;
   const note = moves.find((o) => o.to === open);
   const press = (o: MoveModel): void => {
@@ -167,12 +191,12 @@ function Band({ m }: { readonly m: ItemModel }) {
     void w.run('POST', `${m.api}/move`, { to: o.to });
   };
   // A parent whose move is someone else's may still hold the reader's own open part: the reader's move is there.
-  const mine = !m.state.yours && !asking && !up ? m.parts?.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!(x.holder ?? x.owner) && toWho((x.holder ?? x.owner)!) === m.me) : undefined;
+  const mine = !m.state.yours && !asking && !up && !steps ? m.parts?.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!(x.holder ?? x.owner) && toWho((x.holder ?? x.owner)!) === m.me) : undefined;
   const yours = m.state.yours || asking || !!up || !!mine;
   // An item at rest (done or set aside) has no move to be anyone's; one still moving says plainly that the move is not the reader's.
   const whose = asking ? 'Waits on your answer' : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
   // When the move is on another item, this item's own state and tools follow it on one line.
-  const away = !!up || !!mine;
+  const away = !!up || !!mine || !!steps;
   // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.
   const hero = !away && !asking ? m.hero : undefined;
   const ended = hero?.look === 'certified' || hero?.look === 'unproven' || hero?.look === 'dropped';
@@ -207,6 +231,8 @@ function Band({ m }: { readonly m: ItemModel }) {
               </a>{' '}
               <b>{up.title.replace(/[.\s]+$/, '')}</b> waits on you to {up.asks}.
             </>
+          ) : steps ? (
+            `It waits on you for ${steps.length === 1 ? 'one step' : `${steps.length} steps`}. Each one says what to do.`
           ) : (
             m.state.says
           )}
@@ -215,6 +241,7 @@ function Band({ m }: { readonly m: ItemModel }) {
         </>
         )}
         {up ? <ParentAsk up={up} /> : null}
+        {steps ? <YourSteps rows={steps} /> : null}
         {mine ? <MyPart x={mine} /> : null}
         {away ? (
           <div className="ic-also">

@@ -171,7 +171,7 @@ export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>,
 function orderTurn(t: TurnInput): Whose_ | undefined {
   const move = orderMoveOf(t.item);
   const owner = t.owner ?? 'its owner';
-  if (move === 'person') return { whose: 'owner', text: `${owner}, to say what its goals wait on`, person: { as: 'owner', who: t.item.owner } };
+  if (move === 'person') return { whose: 'owner', text: `${owner}, to do the steps its goals wait on`, person: { as: 'owner', who: t.item.owner } };
   if (move === 'machine') return { whose: 'agents', text: `the machine of ${owner}, which works its goals` };
   if (move === 'run') return { whose: 'agents', text: 'the runs that work its goals' };
   return undefined;

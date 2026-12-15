@@ -272,6 +272,10 @@ describe("the band says what the reader's move decides", () => {
   test('out of the first state it asks whether to do it at all, and out of shaping whether the plan is ready', () => {
     expect(at('triage', [move('shaping', 'approve'), move('declined', 'decline')]).state.ask).toBe('Should we do this?');
     expect(at('shaping', [move('ready', 'approve'), move('declined', 'decline')]).state.ask).toBe('Is the plan ready to build?');
+    // A task is an act, never a decision to take on: one that is the reader's says Done ends it and what Done frees, and Done leads.
+    const step = (o: Partial<ItemPageModel>): ItemModel => itemModel(WS, base(card({ state: 'open', class: 'not-started', related: { ...NONE, links: TREE.links }, moving: { kind: 'person', who: 'u1', since: '2026-11-29T00:00:00.000Z' } }), { moves: [move('doing', 'start'), move('done', 'done')], task: true, doneTo: 'done', ...o }));
+    expect(step({ reader: 'u1' }).state).toMatchObject({ ask: 'This step is yours. Do it, then press Done. That frees SHOP-60, Retire the old pipeline.', lead: 'done' });
+    expect(step({ reader: 'u2' }).state.ask).toBeUndefined();
   });
 
   const shaping = (plan: NonNullable<Card['plan']>, o: Partial<ItemPageModel> = {}): ItemModel =>

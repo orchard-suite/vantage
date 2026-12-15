@@ -104,5 +104,9 @@ export interface ItemPageModel {
   readonly choices?: readonly { readonly name: string; readonly title: string; readonly choices: readonly string[] }[] | undefined;
   /** The reader's address, so the page names them as you. */
   readonly me?: string | undefined;
+  /** Its kind is a task: one act, started and done, with no decision whether to take it on. */
+  readonly task?: true | undefined;
+  /** For an open order: each item its goals wait on that the reader moves next (order-stands.ts). */
+  readonly yourSteps?: readonly { readonly key: string; readonly title: string; readonly url: string }[] | undefined;
 }
 
