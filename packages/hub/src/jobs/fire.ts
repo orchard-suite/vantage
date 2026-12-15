@@ -22,10 +22,10 @@ import { randomId } from '../crypto.ts';
 import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { cronMatches } from '../worker/cron.ts';
 import { envelope } from '../events/envelope.ts';
-import { EVENT_TRIGGERS, INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
+import { EVENT_TRIGGERS, INSTALLS, STRONGEST, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
-import { defaultValues, timesOf } from './fit.ts';
+import { defaultValues, periodsOf, timesOf, type Option, type Values } from './fit.ts';
 import { jobRuns, metersOf, spentSince } from './meter.ts';
 import { budgetText, windowStart } from './budget.ts';
 import { feedBehind } from './feed.ts';
@@ -218,10 +218,13 @@ const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> 
 /** Whether a clock time (`HH:MM`, the estate's) is the minute containing `at`. */
 const atClock = (clock: string, at: Date): boolean => cronMatches(`${Number(clock.slice(3))} ${Number(clock.slice(0, 2))} * * *`, at);
 
+/** Whether picks come due in the minute containing `at`: a clock time picked, or how often picked. */
+const picked = (options: readonly Option[], values: Values | undefined, at: Date): boolean => timesOf(options, values).some((c) => atClock(c, at)) || periodsOf(options, values).some((c) => cronMatches(c, at));
+
 /** Who an install on picked times serves in the minute containing `at`: the workspace (null), or each person on whose picks include it (VAN-3112). */
 export function dueFor(i: Pick<Install, 'mode' | 'options' | 'values' | 'people' | 'onBy'>, at: Date): (string | null)[] {
-  if (i.mode === 'workspace') return i.onBy !== null && timesOf(i.options, i.values).some((c) => atClock(c, at)) ? [null] : [];
-  return i.people.filter((x) => x.on && timesOf(i.options, x.values).some((c) => atClock(c, at))).map((x) => x.user);
+  if (i.mode === 'workspace') return i.onBy !== null && picked(i.options, i.values, at) ? [null] : [];
+  return i.people.filter((x) => x.on && picked(i.options, x.values, at)).map((x) => x.user);
 }
 
 /** A person's own time zone: the one they picked, else the estate's. */
@@ -411,6 +414,8 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   const today = person && 'hand' in cause ? clockIn(await zoneOf(ctx.db, person), now).day : undefined;
   const trigger = 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.item ? { item: cause.item } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'turns' in cause ? { on: 'turns', waiting: cause.turns.waiting } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
   const subject = `${INSTALLS}/${i.id}`;
+  // An install that names the strongest model runs on the one the estate names now.
+  const model = i.model === STRONGEST ? (await jobSettings(ctx.db, i.orgId)).strongest : i.model;
   const event = envelope({
     id: fireId,
     source: ctx.config.PUBLIC_URL,
@@ -418,7 +423,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     subject,
     time: now.toISOString(),
     suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'hand' in cause ? `hand:${cause.hand}` : 'stale' in cause ? `stale:${cause.stale.change}@${cause.stale.version}` : 'released' in cause ? `released:${cause.released.items.map((x) => x.key).join(',')}` : 'showcase' in cause ? `showcase:${cause.showcase.item}@${cause.showcase.version}` : 'turns' in cause ? `turns:${cause.turns.newest}` : 'journal' in cause ? `journal:${cause.journal}` : 'night' in cause ? `night:${cause.night}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
-    data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(i.model ? { model: i.model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
+    data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(model ? { model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
   });
   const kept = await ctx.db.transaction(async (tx) => {
     const rows = await tx.query<{ id: string }>('insert into job_fires (id, org_id, install_id, person, run, key, at, cause, held, event, next_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $7) on conflict (key) do nothing returning id', [fireId, i.orgId, i.id, person, run, key ?? null, now, JSON.stringify(cause), held ?? null, JSON.stringify(event)]);

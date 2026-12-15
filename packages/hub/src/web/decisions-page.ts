@@ -39,7 +39,7 @@ export function keysOf(...markdown: readonly string[]): string[] {
 }
 
 /** The Markdown of a record's body, every part of it. */
-export const recordMarkdown = (d: Decision): string[] => [d.context, d.decision, d.consequences, ...d.alternatives.map((a) => a.rejected)];
+export const recordMarkdown = (d: Decision): string[] => [d.context, d.decision, d.design, d.consequences, ...d.alternatives.map((a) => a.rejected)];
 
 /** Who the reader rules as: a person the record waits on, or an admin acting for them (VAN-3073). */
 export type RulingAs = boolean | 'admin';

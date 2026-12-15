@@ -177,12 +177,12 @@ async function noteText(db: Db, orgId: string, re: string, r: (t: string) => str
 
 /** Records whose words name a key: a revision each, as wording that changes nothing they decide. */
 async function recordText(ctx: AppContext, p: Principal, re: string, r: (t: string) => string, message: string): Promise<number> {
-  const ids = await ctx.db.query<{ id: string }>('select id from decisions where org_id = $1 and (title ~ $2 or context ~ $2 or decision ~ $2 or consequences ~ $2 or alternatives::text ~ $2)', [p.orgId, re]);
+  const ids = await ctx.db.query<{ id: string }>('select id from decisions where org_id = $1 and (title ~ $2 or context ~ $2 or decision ~ $2 or design ~ $2 or consequences ~ $2 or alternatives::text ~ $2)', [p.orgId, re]);
   for (const { id } of ids) {
     await ctx.db.transaction(async (tx) => {
       const row = (await placedById(tx, p.orgId, id))!;
       const f = fieldsOf(row);
-      await updateDecisionRow(tx, id, { ...f, title: r(f.title), context: r(f.context), decision: r(f.decision), consequences: r(f.consequences), alternatives: f.alternatives.map((a) => ({ option: r(a.option), rejected: r(a.rejected) })) }, true);
+      await updateDecisionRow(tx, id, { ...f, title: r(f.title), context: r(f.context), decision: r(f.decision), design: r(f.design), consequences: r(f.consequences), alternatives: f.alternatives.map((a) => ({ option: r(a.option), rejected: r(a.rejected) })) }, true);
       await remember(ctx, tx, p, id, message, 'decision.update');
     });
   }

@@ -25,6 +25,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
 import { conflictView } from '../web/conflict-routes.ts';
+import { isChallenge } from '../conflicts/challenge.ts';
 import { keysOf } from '../web/decisions-page.ts';
 import { linksFor, workspaceSlug } from '../text/links.ts';
 import type { KeyLinks } from '@vantage/model';
@@ -397,8 +398,10 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));
       const api = `/api/v1/conflicts/${view.c.number}/rule`;
       const fresh = view.c.ruling !== 'declined' && view.c.pick;
-      const none: Act = { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true, result: 'closes it' };
-      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: 'the records change' }, { label: 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'a new fix is drafted' }, ...(view.c.pick?.way === 'none' ? [] : [none])];
+      // A challenge to one record (VAN-0015): its ruler changes the record, or rules that it stands and says why.
+      const one = isChallenge(view.c);
+      const none: Act = { label: one ? 'It stands' : 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true, result: one ? 'the record stands, and this is not raised again' : 'closes it' };
+      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : one ? 'Change the record' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: one ? 'the record changes' : 'the records change' }, { label: one ? 'Decline this change' : 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: one ? 'a new change is drafted' : 'a new fix is drafted' }, ...(view.c.pick?.way === 'none' ? [] : [none])];
       return { form: 'conflict', row, view, acts };
     }
     case 'approval': {

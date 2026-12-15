@@ -103,10 +103,10 @@ describe('the laptop bridge', () => {
     const path = join(wc, 'decisions', 'SHOP', files[0]!);
     // The header carries the record's permanent id, and a sync reads past it.
     expect(readFileSync(path, 'utf8')).toMatch(/^record: SHOP-2001\nid: adr:[0-9A-HJKMNP-TV-Z]{26}\n/m);
-    writeFileSync(path, readFileSync(path, 'utf8').replace('Only the Shop API writes orders.', 'Only the Shop API writes orders, through one queue.'));
+    writeFileSync(path, readFileSync(path, 'utf8').replace('Only the Shop API writes orders.', 'Only the Shop API writes orders, through one queue.').replace('status: accepted', 'status: accepted\nsaid: [orders go through one queue]'));
     writeFileSync(join(wc, 'decisions', 'SHOP', 'new.md'), '---\ntitle: Refunds go through the same API\nstatus: proposed\ncategory: 2\ndecided: 2026-11-21\ndeciders: [maintainers@example.com]\n---\n\n## Context\n\nRefunds were written by hand.\n\n## Decision\n\nThe Shop API writes refunds.\n\n## Consequences\n\nOne writer.\n');
     const synced = await call('vantage_sync', { dir: wc });
-    expect(synced).toContain('saved SHOP-2001 (decision)');
+    expect(synced).toContain('saved SHOP-2001 (decision, said)');
     expect(synced).toContain('created SHOP-2003: Refunds go through the same API');
     expect(existsSync(join(wc, 'decisions', 'SHOP', '2003-refunds-go-through-the-same-api.md'))).toBe(true);
     expect(existsSync(join(wc, 'decisions', 'SHOP', 'new.md'))).toBe(false);

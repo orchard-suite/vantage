@@ -24,6 +24,8 @@ export function kindDiff(base: Pick<KindDef, 'states' | 'moves' | 'labels'>, def
   for (const b of base.moves) {
     if (b.free || !ours.has(b.from) || !ours.has(b.to)) continue;
     const m = def.moves.find((x) => x.from === b.from && x.to === b.to);
+    // A free move is for anyone who writes the space: it narrows nothing.
+    if (m?.free) continue;
     const was = b.who ?? [];
     const now = m?.who ?? [];
     if (!m || was.some((w) => !now.includes(w))) narrowed.push({ from: b.from, to: b.to, base: was, now: m ? now : [] });

@@ -55,6 +55,9 @@ export const RegistryPatchSchema = z
   .strict();
 export type RegistryPatch = z.infer<typeof RegistryPatchSchema>;
 
+/** The longest one thing a person said may be, as a record keeps it. */
+export const SAID_MAX = 1000;
+
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as YYYY-MM-DD');
 const Markdown = z.string().max(100_000);
 
@@ -156,6 +159,10 @@ const fields = {
   owner: z.string().trim().min(1).max(120),
   context: Markdown,
   decision: Markdown,
+  /** What the writing agent worked out (VAN-0015): advice, never binding. */
+  design: Markdown,
+  /** The words of its person the Decision rests on, as its writer heard them (VAN-0015). */
+  said: z.array(z.string().trim().min(1).max(SAID_MAX)).max(50),
   consequences: Markdown,
   alternatives: z.array(AlternativeSchema).max(30),
   related: z.array(z.string().trim().min(1)).max(50),
@@ -166,6 +173,8 @@ const fields = {
   retires: z.array(RetireSchema).max(20),
   /** Write only, never kept: the writer read the records on the record's seams of the spine and changes none it does not name (VAN-3072). */
   changes: z.literal('none').optional(),
+  /** Write only, never kept: for each record it leans on whose Design nobody has run, that it builds on that record's Decision alone (VAN-0015). */
+  builds: z.record(z.string().trim().min(1).max(40), z.literal('decision')).optional(),
 };
 
 export const DecisionCreateSchema = z
@@ -182,6 +191,8 @@ export const DecisionCreateSchema = z
     decidedOn: Day,
     /** Last updated; today in the estate's time zone (TIME_ZONE) when absent. */
     updatedOn: Day.optional(),
+    design: fields.design.default(''),
+    said: fields.said.default([]),
     alternatives: fields.alternatives.default([]),
     related: fields.related.default([]),
     position: fields.position.optional(),
@@ -205,6 +216,8 @@ export const DecisionPatchSchema = z
     owner: fields.owner.nullable().optional(),
     context: Markdown.optional(),
     decision: Markdown.optional(),
+    design: Markdown.optional(),
+    said: fields.said.optional(),
     consequences: Markdown.optional(),
     alternatives: fields.alternatives.optional(),
     related: fields.related.optional(),
@@ -214,6 +227,7 @@ export const DecisionPatchSchema = z
     inherits: fields.inherits.optional(),
     retires: fields.retires.optional(),
     changes: fields.changes,
+    builds: fields.builds,
     /** Write only, never kept: the writer's mark on each approved item the write would make stale, by key (VAN-3111). */
     touches: z.record(z.string().trim().min(1).max(40), z.enum(MARKS)).optional(),
     /** The record in the same registry that replaced this one, for a record superseded with none named. */
@@ -246,6 +260,24 @@ export interface Governs {
   readonly box?: string;
   readonly view?: string;
 }
+
+/** One open challenge to a record (VAN-0015), as the record shows it. */
+export interface RecordChallenge {
+  /** Its conflict number: `conflicts/<number>` reads it whole. */
+  readonly number: number;
+  /** The passage of the Decision it challenges. */
+  readonly passage: string;
+  /** The words that would replace the passage; null when a record would replace this one. */
+  readonly better: string | null;
+  /** The proposed record that would replace this one. */
+  readonly by: DecisionStub | null;
+  /** Why this way is better, as its filer said. */
+  readonly reason: string;
+  /** Whether its rulers declined the change and a better one is owed. */
+  readonly declined: boolean;
+  readonly filed: string;
+}
+
 
 /** A record linked from another: its citation and enough to show it. */
 export interface DecisionStub {
@@ -282,7 +314,16 @@ export interface Decision {
   /** A change its writer may not make alone, waiting on the record's rulers while the record stands as accepted (VAN-3087). */
   readonly revision: PendingRevision | null;
   readonly context: string;
+  /** What its person decided: the one part that binds (VAN-0015). */
   readonly decision: string;
+  /** What the writing agent worked out: advice any agent betters, with a reason. */
+  readonly design: string;
+  /** The words of its person the Decision rests on, as its writer heard them. */
+  readonly said: readonly string[];
+  /** Why nobody has run its Design yet, in words; null once work that follows it is done, or when it has no Design. */
+  readonly unproven: string | null;
+  /** The open challenges to its Decision, oldest first: each a better way an agent found, waiting on its rulers. */
+  readonly challenges: readonly RecordChallenge[];
   readonly consequences: string;
   readonly alternatives: readonly Alternative[];
   readonly related: readonly DecisionStub[];

@@ -178,11 +178,72 @@ describe('conflicts between records', () => {
     const b = await record('Logs stay a month', 'Logs are kept thirty days.', { changes: 'none' });
     const pick = { way: 'amend', keep: b.ref, amend: a.ref, old: 'Logs are kept seven days.', new: `Logs are kept thirty days (${b.ref}).`, confidence: 'sure' };
     expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['kept seven days', 'kept thirty days'], pick) }] })).toContain('filed conflicts/1');
-    const settleAsBot = () => bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: 'ruling: accept\nfiled:' }] });
+    const settleAsBot = (note = '') => bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: `ruling: accept\n${note}filed:` }] });
     expect((await settleAsBot()).text).toContain('where the ruling policy says agents: true');
     expect((await t.json('/api/v1/policies/layer', { method: 'PUT', headers: me.headers, body: JSON.stringify({ layer: 'estate', policy: { agents: true } }) })).status).toBe(200);
-    expect((await settleAsBot()).isError).toBe(false);
+    // Settling changes a Decision, so the agent sends its person's words (VAN-0015).
+    expect((await settleAsBot()).text).toContain('send note: with what your person said');
+    expect((await settleAsBot('note: Keep the logs thirty days.\n')).isError).toBe(false);
     expect(await bot.call('vantage_read', { addresses: [a.ref] })).toContain(`Logs are kept thirty days (${b.ref}).`);
     expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('state: settled');
+  });
+});
+
+/** A challenge to one record (VAN-0015): filed with the passage, the better way, and the evidence; shown on the record; brought to its ruler as one ask; and never raised again once ruled to stand. */
+function challengeText(record: string, quote: string, pick: Record<string, unknown>): string {
+  const head = { records: [record], passages: [{ record, quote }], pick };
+  return `---\n${JSON.stringify(head)}\n---\n\n## Why\n\nIts person wanted orders to stay safe, and the record as written no longer gets that.\n\n## Evidence\n\nThe last two outages began in the nightly copy.\n\n## Pick\n\nThe new way keeps what its person wanted and drops the copy.\n\n## Against\n\nThe record as it stands is already built.\n`;
+}
+
+/** One record with a Decision and a Design, and nothing filed against it. */
+const copied = world(async (t) => {
+  const me = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
+  await recordIn(t, me.headers, 'Reports get a copy of orders', 'Orders are copied to the reports store each night. Reports never slow the shop.', { design: 'The copy runs at two in the morning.' });
+  return {};
+});
+
+describe('a challenge to a record', () => {
+  let t: TestApp;
+  let me: { headers: Record<string, string> };
+  let bot: Agent;
+  const file = (text: string) => bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text }] });
+  const settle = (n: number, body: Record<string, unknown>) => t.json(`/api/v1/conflicts/${n}/rule`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
+  const KEEP = { way: 'amend', old: 'Orders are copied to the reports store each night.', new: 'Reports read orders from the Shop API.', confidence: 'leaning' };
+
+  beforeEach(async () => {
+    t = await copied();
+    me = await t.bearer('ada');
+    bot = await agent(t, me.headers);
+  });
+
+  test('is held to the Decision, shows on its record, reaches its ruler as one ask, and the ruler changes the record', async () => {
+    // A Design binds nobody: an agent betters it where it is, and no ruling is asked.
+    expect((await file(challengeText('ARC-3001', 'The copy runs at two in the morning.', { way: 'amend', old: 'The copy runs at two in the morning.', new: 'The copy runs at four.', confidence: 'sure' }))).text).toContain('no conflict and no ruling is needed');
+    // A challenge names the better way; "I doubt it" is not one.
+    expect((await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', { way: 'none', confidence: 'split' }))).text).toContain('names the better way');
+    const filed = await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP));
+    expect(filed.isError).toBe(false);
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).toMatch(/challenges:\n  - at: conflicts\/1\n    passage: Orders are copied to the reports store each night\.\n    better: Reports read orders from the Shop API\./);
+    // The hub keeps the list: a write that carries it back changes nothing.
+    expect(await bot.call('vantage_patch', { minor: true, edits: [{ address: 'ARC-3001', old: 'Reports never slow the shop.', new: 'Reports never slow down the shop.' }] })).toContain('saved ARC-3001');
+    expect((await file(challengeText('ARC-3001', 'Reports never slow down the shop.', { way: 'amend', old: 'Reports never slow down the shop.', new: 'Reports never slow down the shop, and never hold a second copy of orders.', confidence: 'sure' }))).isError).toBe(false);
+    const mine = await bot.call('vantage_read', { addresses: ['@me'] });
+    expect(mine).toContain('conflicts/1  ARC-3001  2 challenges');
+    expect(mine).not.toContain('conflicts/2  ARC-3001');
+    expect((await settle(2, { accept: true })).status).toBe(200);
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).toContain('Reports never slow down the shop, and never hold a second copy of orders.');
+  });
+
+  test('ruled against, it is not raised again: the same one filed twice is refused with the ruling', async () => {
+    expect((await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP))).isError).toBe(false);
+    expect((await settle(1, { none: '' })).status).toBe(400);
+    expect((await settle(1, { none: 'The copy is what lets reports run when the shop is down.' })).status).toBe(200);
+    const again = await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP));
+    expect(again.isError).toBe(true);
+    expect(again.text).toContain('The copy is what lets reports run when the shop is down.');
+    // Fewer of the same words are the same challenge.
+    expect((await file(challengeText('ARC-3001', 'copied to the reports store', { ...KEEP, old: 'Orders are copied to the reports store each night.' }))).text).toContain('The same challenge is not raised again');
   });
 });

@@ -44,7 +44,7 @@ workspaces:
 `;
 
 function record(title: string, header: Record<string, unknown> = {}): string {
-  return `---\n${stringify({ title, status: 'proposed', category: 2, decided: '2026-11-30', ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'proposed', category: 2, decided: '2026-11-30', said: ['Decide it as written.'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 const refIn = (answer: string): string => /([A-Z]+-\d{4})/.exec(answer)![1]!;

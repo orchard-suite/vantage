@@ -81,16 +81,16 @@ async function documentItems(ctx: AppContext, id: string, access: AccessCache): 
 }
 
 async function recordItems(ctx: AppContext, id: string, access: AccessCache): Promise<Built[]> {
-  const d = await maybe<{ id: string; prefix: string; number: number; title: string; status: string; owner: string | null; updated_at: Date; context: string; decision: string; consequences: string; alternatives: { option: string; rejected: string }[]; workspace_id: string }>(
+  const d = await maybe<{ id: string; prefix: string; number: number; title: string; status: string; owner: string | null; updated_at: Date; context: string; decision: string; design: string; consequences: string; alternatives: { option: string; rejected: string }[]; workspace_id: string }>(
     ctx.dbRead,
-    'select d.id, r.prefix, d.number, d.title, d.status, d.owner, d.updated_at, d.context, d.decision, d.consequences, d.alternatives, r.workspace_id from decisions d join decision_registries r on r.id = d.registry_id where d.id = $1',
+    'select d.id, r.prefix, d.number, d.title, d.status, d.owner, d.updated_at, d.context, d.decision, d.design, d.consequences, d.alternatives, r.workspace_id from decisions d join decision_registries r on r.id = d.registry_id where d.id = $1',
     [id],
   );
   const at = d && (await placed(ctx, d.workspace_id, access));
   if (!d || !at) return [];
   const { ws, acl } = at;
   const ref = refOf(d);
-  const sections = [['Context', d.context], ['Decision', d.decision], ['Consequences', d.consequences], ['Alternatives considered', d.alternatives.map((a) => `### ${a.option}\n\n${a.rejected}`).join('\n\n')]].filter(([, text]) => text);
+  const sections = [['Context', d.context], ['Decision', d.decision], ['Design', d.design], ['Consequences', d.consequences], ['Alternatives considered', d.alternatives.map((a) => `### ${a.option}\n\n${a.rejected}`).join('\n\n')]].filter(([, text]) => text);
   const content = sections.map(([h, text]) => `## ${h}\n\n${text}`).join('\n\n');
   const props = { title: `${ref} ${d.title}`, url: recordLink(ctx, ws.slug, ref), state: d.status, date: new Date(d.updated_at).toISOString(), owner: d.owner ?? '', source: 'vantage' };
   return [{ item: item(ctx, ws, acl, 'record', indexId('record', d.id), props, content), thing: 'record', thingId: d.id, workspaceId: ws.id }];

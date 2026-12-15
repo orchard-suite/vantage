@@ -96,6 +96,15 @@ does, naming the related records and why they do not.
   rule, new links): **refine** it with `vantage_patch`, sending only the
   sentences that change. Last updated moves. Send `minor: true` only for
   a date or wording fix.
+- The decision stands and you found a better way to carry it out:
+  change its **Design** with `vantage_patch` and a `message` that says
+  why the new way is better. That needs no ruling. Leave the Decision
+  and `said:` as they are.
+- You found a better way than the **Decision** itself: what its person
+  decided no longer gets what they wanted. Never change it, and never
+  work around it. **Challenge** it (step 6): the passage, the better
+  way, and the evidence. Work to the record as it stands while its
+  rulers decide.
 - The decision stands, but you may not change it alone (its policy
   names other rulers, or, in a background run, your delegation does not
   let you rule): send the
@@ -137,18 +146,36 @@ a record each.
 - **Dates**: the decision date, and Last updated as `updatedOn`, both as
   the local date (`YYYY-MM-DD`) in the estate's zone.
 - **Context**: why a decision was needed. The forces and the facts.
-- **Decision**: what was decided and what it means in practice.
+- **Decision**: only what your person decided, in their words
+  (`guide#a-records-two-parts`). It alone binds. A short ruling makes a
+  short Decision: two lines said, two lines written. Put in it no
+  number, name, default, order, or mechanism they did not say, however
+  sure you are that it follows.
+- **Said**: `said:` in the header, a list of the words of your person
+  the Decision rests on: what they said, as they said it, or the choice
+  they picked as you put it to them. Never write words they did not say.
+  The hub refuses an accepted Decision of yours with no `said:`, or with
+  a figure `said:` does not state.
+- **Design**: under `## Design`, everything you worked out to make the
+  Decision work: the mechanism, the names, the numbers, the order of the
+  work. It is yours, it binds nobody, and a later agent that finds a
+  better way changes it with a reason. When you are not sure which part
+  a sentence belongs in, it is Design.
 - **Consequences**: `### Benefits` and `### Costs`. Both, always.
 - **Alternatives considered**: every option not taken, each with why it was
   rejected.
 - **Related**: records this one leans on, as `SHOP-2001`, or `ADR-2001` for
-  one in the same registry.
+  one in the same registry. A record whose text says `unproven:` has a
+  Design nobody has run. Build on its Decision alone and say so in the
+  header, `builds: { SHOP-2001: decision }`; a record that needs its
+  Design stays `proposed` until work proves it.
 - **Governs**: the boxes and views it decides about, one line each:
   `workspace/document box node-id`. Find ids in the document's outline.
   Every record that governs a system links to its boxes.
 - **Position**: when the record sets a rule its scope's people, agents,
   or systems must follow, give it a `position:` (the rule in one line, a
-  binding word, who it binds; `guide#standards`). The hub builds the
+  binding word, who it binds; `guide#standards`). Build the line from
+  the Decision alone, never from the Design. The hub builds the
   scope's standard from these and publishes it at once. A one-off choice
   has none. Say how it stands against another standard in its Context.
 - **Domain or house**: when the space holds a topic (its outline
@@ -294,12 +321,33 @@ delegation job says to:
   and the records point different ways.
 - `## Against`: the best case for another way, never empty.
 
+**Challenge one record** when you see a better way than its Decision
+(`guide#challenging-a-record`). Read its open challenges first: its text
+lists them as `challenges:`. Then `vantage_write` to `conflicts` with
+the one record:
+
+- `passages`: the words of its Decision you challenge, exactly.
+- `pick`: the better way. `amend` with `old` (the passage) and `new`
+  (what it should say); or `blend` with `by`, a proposed record you
+  wrote with `vantage_decision_supersede`, when the better way is too
+  large for one passage.
+- `## Why`: what its person wanted, and why the record no longer gets
+  it. `## Evidence`: what you saw, never what you suppose. `## Against`:
+  the best case for the record as it stands.
+
+Keep working to the record while the challenge waits; stop only when the
+work would be thrown away, and then ask on the item. Tell your person
+what you challenged, as links. Words its rulers ruled to stand are not
+challenged again: the hub refuses with their ruling, and you work to the
+record.
+
 **Settle one only when your person tells you to.** Settling is a ruling:
 a person who rules every record accepts the pick, rules it not a
 conflict, or declines it, on the conflict's page. Where the ruling
 policy says `agents: true`, you settle it for them in their session, with
 a patch of its header adding `ruling:` (and `note:`); never on your own,
-and never in a background run. When they decline, read their note and patch a better
+and never in a background run. When the settlement changes what a record
+decides, `note:` is what your person said, in their words. When they decline, read their note and patch a better
 pick. Tell your person what you filed, each conflict as its link.
 
 ## 7. Refactor

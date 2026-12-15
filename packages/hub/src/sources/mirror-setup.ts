@@ -1,7 +1,10 @@
 /**
  * A mirror's tracker setup, kept as the tracker has it on every run
- * (VAN-3052, VAN-3101). Each kind the mapping places tickets into draws the
- * tracker's workflow as its lifecycle (`mirror-workflow.ts`), the mapping
+ * (VAN-3052, VAN-3101). Each kind the mapping places tickets into takes the
+ * tracker's workflow as its lifecycle (`mirror-workflow.ts`), on the
+ * nearest shipped base (`mirror-base.ts`) or on the one kind that holds a
+ * workflow several projects share (`mirror-shared.ts`), and the setup says
+ * which base each landed on and what fit it poorly. The mapping
  * maps each status to its own state, and each board is a shared view of
  * the kind's board (`mirror-boards.ts`). A mapping that changes owes a full
  * read, so every item takes its exact status on the next run; the tickets
@@ -15,13 +18,18 @@ import { maybe } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { placeOf } from '../prefs/display.ts';
-import { kindById, type KindRow } from '../tracking/kinds.ts';
+import { isShipped, kindById, kindNamed, shippedDef, type KindRow } from '../tracking/kinds.ts';
 import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { inKindTerms } from '../tracking/import-kinds.ts';
 import { placedKinds } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf } from './mirror.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
-import { drawsWorkflow, drawWorkflow, kindStatuses, remapped, workflowOf, type Workflow } from './mirror-workflow.ts';
+import { drawsOwn, drawsWorkflow, drawWorkflow, kindStatuses, remapped, workflowOf, type FlowTarget, type Workflow } from './mirror-workflow.ts';
+import { isBase, nearestBase, onBase } from './mirror-base.ts';
+import { sharedFlow } from './mirror-shared.ts';
+import { diffWords } from '../setup/kind-diff.ts';
+import type { Principal } from '../auth/principal.ts';
+import { HttpError } from '../http.ts';
 import type { SourceRow } from './repo.ts';
 
 /** What the mirror keeps of its tracker's setup: when it was read, and each thing that did not come across. */
@@ -65,27 +73,51 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const lines: string[] = [MOVES_LINE];
   const drawn: string[] = [];
   const flows = new Map<string, { kind: KindRow; w: Workflow }>();
+  const ws = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [m.workspace_id]);
+  const by = `connector:${source.id}`;
   for (const kind of await placedKinds(ctx, m.workspace_id, home, mapping)) {
     const statuses = kindStatuses(setup, mapping, kind, home);
     if (!statuses.length) continue;
-    const w = workflowOf(setup, statuses, kind, mapping);
-    if (!w.states.length) continue;
-    if (!drawsWorkflow(kind, w)) {
-      await drawWorkflow(ctx, p, kind, w, mapping);
+    const raw = workflowOf(setup, statuses, kind, mapping);
+    if (!raw.states.length) continue;
+    const landing = nearestBase(raw, raw.chosen);
+    const w = onBase(raw, landing, drawsOwn(kind) ? kind.definition.states : undefined);
+    const own: FlowTarget = { base: landing.base, own: true };
+    const fit = diffWords(landing.diff);
+    const said = `workflow of ${kind.address}: lands on ${landing.base}${fit ? `; what fits it poorly: ${fit}` : ', as it stands'}`;
+    const shared = isBase(landing) ? undefined : await sharedFlow(ctx, p, kind, w, landing).catch((err: unknown) => {
+      if (!(err instanceof HttpError) || err.status >= 500) throw err;
+      lines.push(`workflow of ${kind.address}: draws its workflow itself, as the hub made no shared one: ${err.message}`);
+      return undefined;
+    });
+    const target: FlowTarget = isBase(landing) ? { base: landing.base, own: false } : shared ? { base: shared.kind.address, own: false } : own;
+    let on = target;
+    if (!drawsWorkflow(kind, w, target)) {
+      const put = (t: FlowTarget) => drawOn(ctx, p, kind, w, mapping, t, ws, by);
+      const refused = await put(target);
+      const again = refused && shared ? await put(own) : refused;
+      if (again) {
+        lines.push(`${said}; not drawn, as ${again}`);
+        continue;
+      }
+      if (refused) {
+        lines.push(`${said}; draws it itself, as it cannot build on the workflow ${shared!.others.join(', ')} share, ${shared!.kind.address}: ${refused}`);
+        on = own;
+      }
       drawn.push(kind.address);
     }
+    if (on === target) lines.push(shared ? `${said}; shared with ${shared.others.join(', ')}, so it builds on ${shared.kind.address}` : said);
     flows.set(kind.address, { kind: (await kindById(ctx.db, kind.id)) ?? kind, w });
   }
   const text = remapped(m.mapping, mapping, new Map([...flows].map(([k, v]) => [k, v.w])), written);
   // A new mapping owes a full read, and starts the list of what it could not place again.
   if (text !== undefined) await ctx.db.query("update workspace_mirrors set mapping = $2, read_all = true, unmapped = '{}'::jsonb where workspace_id = $1", [m.workspace_id, text]);
-  const ws = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [m.workspace_id]);
-  const by = `connector:${source.id}`;
   let views = 0;
+  const settings = ws ? ((await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [m.workspace_id]))?.settings ?? {}) : {};
   for (const { kind, w } of flows.values()) {
     if (!ws) break;
     const place = placeOf(ws.slug, kind.address);
-    const before = boardViewsAt(ws.settings ?? {}, place);
+    const before = boardViewsAt(settings, place);
     const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
     const categories = new Map<string, string[]>();
     for (const s of setup.statuses) if (w.stateOf.has(s.id)) categories.set(s.class, [...(categories.get(s.class) ?? []), w.stateOf.get(s.id)!]);
@@ -98,4 +130,27 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   await ctx.db.query('update workspace_mirrors set setup = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify({ read: new Date().toISOString(), lines } satisfies MirrorSetup)]);
   ctx.log.info('mirror.setup.kept', { workspaceId: m.workspace_id, sourceId: source.id, statuses: setup.statuses.length, boards: setup.boards.length, drawn: drawn.length, remapped: text !== undefined, views, lines: lines.length });
   return { drawn, remapped: text !== undefined, views, lines };
+}
+
+/**
+ * Puts the kind on its target; answers why the hub refused it, with the
+ * board's views as they were. The mirror's own board views follow the
+ * workflow, so they are taken off first and made again once it is drawn:
+ * only setup a person made can hold the draw back.
+ */
+async function drawOn(ctx: AppContext, p: Principal, kind: KindRow, w: Workflow, mapping: Mapping, target: FlowTarget, ws: { slug: string } | undefined, by: string): Promise<string | undefined> {
+  const place = ws ? placeOf(ws.slug, kind.address) : undefined;
+  const settings = (await maybe<{ settings: Record<string, unknown> }>(ctx.db, 'select settings from workspaces where id = $1', [kind.workspace_id]))?.settings ?? {};
+  const before = place ? boardViewsAt(settings, place) : [];
+  const mine = before.some((v) => v.by === by);
+  if (place && mine) await keepBoardViews(ctx.db, kind.workspace_id, place, before.filter((v) => v.by !== by));
+  const base = isShipped(target.base) ? shippedDef(target.base) : ((await kindNamed(ctx.db, kind.org_id, target.base))?.definition ?? kind.definition);
+  try {
+    await drawWorkflow(ctx, p, kind, w, mapping, target, base);
+    return undefined;
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status >= 500) throw err;
+    if (place && mine) await keepBoardViews(ctx.db, kind.workspace_id, place, before);
+    return err.message;
+  }
 }

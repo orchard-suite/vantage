@@ -47,7 +47,7 @@ const estate = world(async (t) => {
   await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'org', prefix: 'ORG', name: 'Org decisions' } });
   await admin.call('vantage_write', { writes: [{ address: 'scopes', text: `source: hub\nscopes:\n  - id: acme\n    name: Acme\n    kind: organization\n${teams}workspaces:\n  org: acme\n` }] });
   for (let i = 0; i < 5; i++) {
-    const header = stringify({ title: `Rule ${i}`, status: 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], position: { line: `Rule ${i} holds.`, binding: 'must', binds: ['people'] } });
+    const header = stringify({ title: `Rule ${i}`, status: 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], position: { line: `Rule ${i} holds.`, binding: 'must', binds: ['people'] } });
     await admin.call('vantage_write', { writes: [{ address: 'ORG', text: `---\n${header}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nThen.\n` }] });
   }
   await shop.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });

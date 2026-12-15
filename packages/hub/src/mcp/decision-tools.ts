@@ -34,7 +34,9 @@ const body = {
   decidedOn: Day.describe('The day the decision was made, YYYY-MM-DD'),
   updatedOn: Day.optional().describe('Last updated, YYYY-MM-DD, the local date; the hub fills in today in its time zone when absent'),
   context: md('Why a decision was needed: the forces and the facts'),
-  decision: md('What was decided and what it means in practice'),
+  decision: md('Only what its person decided, in their words. It alone binds'),
+  design: md('What you worked out: the mechanism, the names, the numbers. Advice any agent betters with a reason; it binds nobody').optional(),
+  said: z.array(z.string()).optional().describe('What its person said that the Decision rests on, in their own words, or the choice they picked as it was put to them. An accepted record needs it, and every figure in the Decision is in it'),
   consequences: md('What follows: the benefits and the costs (### Benefits, ### Costs)'),
   alternatives: z.array(AlternativeSchema).optional().describe('Each option not taken, with why it was rejected'),
   related: z.array(z.string()).optional().describe('Related records: SHOP-2001, adr:<ULID>, or ADR-2001 for one in the same registry'),
@@ -47,6 +49,7 @@ const supersedeShape = {
   category: z.number().int().min(0).max(9).optional(),
   status: z.enum(['proposed', 'accepted']).optional(),
   ...body,
+  builds: z.record(z.string(), z.literal('decision')).optional().describe('For each record it leans on whose Design nobody has run: { "SHOP-2001": "decision" } says it builds on that Decision alone'),
   touches: z.record(z.string(), z.enum(MARKS)).optional().describe('With status accepted: your mark on each approved item that rests on the old record, by key: holds when it still holds as approved, reshape to send it back to be shaped. A write that leaves one out is refused with the list'),
 };
 type Args<S extends z.ZodRawShape> = z.infer<z.ZodObject<S>>;
