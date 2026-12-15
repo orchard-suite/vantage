@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.4](https://github.com/orchard-suite/vantage/compare/v6.109.3...v6.109.4) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** start menu opens past the move card ([b5c8922](https://github.com/orchard-suite/vantage/commit/b5c8922b2465394cf0a66e96c709f7241f9181f0))
+
 ## [6.109.3](https://github.com/orchard-suite/vantage/compare/v6.109.2...v6.109.3) (2026-12-15)
 
 ### Bug Fixes
