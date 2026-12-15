@@ -47,16 +47,35 @@ export function distance(d: KindDiff): number {
   return d.added.length + d.renamed.length + d.left.length + d.narrowed.length + d.fields.length;
 }
 
-/** A difference in words: each change against the base, or that it has none. */
-export function diffWords(d: KindDiff): string | undefined {
-  const parts = [
+/**
+ * A difference as a person reads it, stages by their names: what it adds,
+ * renames, and leaves out, each move it narrows, the moves it does not
+ * draw, and the fields it adds. Empty when it has none.
+ */
+export function diffLines(d: KindDiff, stageText: (id: string) => string = (id) => id): string[] {
+  const narrowed = d.narrowed.filter((m) => m.now.length);
+  const dropped = d.narrowed.filter((m) => !m.now.length);
+  const move = (m: KindDiff['narrowed'][number]): string => `${stageText(m.from)} to ${stageText(m.to)}`;
+  return [
     d.added.length ? `adds ${d.added.map((s) => s.text).join(', ')}` : '',
     d.renamed.length ? `renames ${d.renamed.map((r) => `${r.from} to ${r.to}`).join(', ')}` : '',
     d.left.length ? `leaves out ${d.left.map((s) => s.text).join(', ')}` : '',
-    d.narrowed.length ? `narrows ${d.narrowed.length === 1 ? 'the move' : `${d.narrowed.length} moves`} ${d.narrowed.map((m) => `${m.from} to ${m.to}`).join(', ')}` : '',
+    ...narrowed.map((m) => `lets only ${m.now.join(' or ')} move ${move(m)}, where the base lets ${m.base.join(' or ')}`),
+    dropped.length ? `draws no move ${dropped.map(move).join(', ')}` : '',
     d.fields.length ? `adds field${d.fields.length === 1 ? '' : 's'} ${d.fields.join(', ')}` : '',
   ].filter(Boolean);
-  return parts.length ? parts.join('; ') : undefined;
+}
+
+/** Each stage's name, by its id, as the kind or its base draws it. */
+export function stageNames(...defs: readonly Pick<KindDef, 'states'>[]): (id: string) => string {
+  const names = new Map(defs.flatMap((d) => d.states.map((s) => [s.id, s.text] as const)).reverse());
+  return (id) => names.get(id) ?? id;
+}
+
+/** A difference in words: each change against the base, or undefined when it has none. */
+export function diffWords(d: KindDiff, stageText?: (id: string) => string): string | undefined {
+  const lines = diffLines(d, stageText);
+  return lines.length ? lines.join('; ') : undefined;
 }
 
 /** The base a kind builds on, as the hub enforces it: another kind by its id, or a shipped kind; undefined for a kind on no base. */

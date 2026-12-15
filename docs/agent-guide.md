@@ -3282,6 +3282,16 @@ views: []
   items or break setup is refused. An agent sends `POST
   /api/v1/documents/<id>/restore` with `{"version", "expectedVersion"}`;
   `vantage_history` (through `vantage_tool`) lists the versions.
+- A type is built on a base, never copied (VAN-3179 point 3). Its flow
+  page names what it builds on and, under Against its base, each change
+  it draws: the stages it adds, renames, or leaves out, each move it lets
+  fewer people make, the moves it does not draw, and the fields it adds.
+  A team that wants another team's flow starts a type on it: the new
+  type page offers every type in a space you open, and `POST
+  /api/v1/workspaces/<space>/kinds` takes `{"name", "base":
+  "<space>/<kind>"}` in place of a template. The new type follows its
+  base, so a fix to the base reaches it, until a lead saves a path of its
+  own. Nothing copies a type's lifecycle into another; write `base:`.
 
 ### Unused setup
 

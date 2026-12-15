@@ -3567,7 +3567,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `packages/hub/src/setup/`, so a new kind of setup adds one file. The
   flow page previews the items a save moves or strands and the setup it
   breaks, and lists the kind's saved versions, any of which a person
-  puts back through the same checks. A space's unused setup (stages no
+  puts back through the same checks. A kind is built on a base, never
+  copied (VAN-3179 point 3): its flow page shows it as its difference
+  from that base, and a new kind starts from a template or on any kind
+  its maker can read. A space's unused setup (stages no
   item entered, board views and shared dashboards nobody opened, shared
   saved queries nobody ran, over a window of 90 days or one it reads) is
   read at `<space>#unused` and raises the `unused-setup` insight, whose
