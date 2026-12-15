@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.108.1](https://github.com/orchard-suite/vantage/compare/v6.108.0...v6.108.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** end the bench's step mark on its own line ([2a10ec5](https://github.com/orchard-suite/vantage/commit/2a10ec52c6ca5fb45589ccf64e6febf8257a23ce))
+
 ## [6.108.0](https://github.com/orchard-suite/vantage/compare/v6.107.1...v6.108.0) (2026-12-15)
 
 ### Features
