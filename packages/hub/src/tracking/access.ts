@@ -30,6 +30,7 @@ import { spaceSteps } from './steps.ts';
 import { inService, openToNamed } from '../in-service.ts';
 import { holds, levelOf } from '../scopes/level.ts';
 import { PIECES } from './showcase-rules.ts';
+import { isOwner, stewardsOf } from './owner.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -47,6 +48,8 @@ export interface Reach {
   readonly within?: readonly string[];
   /** The caller manages someone (VAN-3108): they read the goals in each direct report's personal workspace. */
   readonly manages?: true;
+  /** The scopes the caller stewards (VAN-5066): they read the goals in every workspace under each, short of a restricted one. */
+  readonly stewards?: readonly string[];
   /** For a showcase job's run (VAN-3143): the direct pieces of the one item it is for that live outside its workspace, which it reads and never changes. */
   readonly pieces?: readonly string[];
   /**
@@ -63,6 +66,21 @@ export const blended = (r: Reach): Reach => r.own ?? r;
 /** The items (aliased `i`) a manager reads as one (VAN-3108): goals in a direct report's personal workspace, while it is in service. `user` is the parameter that holds the caller's id. */
 const managedSql = (user: string): string =>
   `(exists (select 1 from workspaces mw join person_managers pm on pm.org_id = mw.org_id and pm.user_id = mw.owner_user_id where mw.id = i.workspace_id and mw.kind = 'personal' and pm.manager_id = ${user}) and exists (select 1 from item_kinds mk where mk.id = i.kind_id and coalesce(mk.definition ->> 'root', mk.definition ->> 'base') = 'goal') and ${inService('i.workspace_id')})`;
+
+/**
+ * The goals (aliased `i`) a steward reads as one (VAN-5066): a goal whose
+ * scope, or its workspace's, is a scope the caller stewards or one under
+ * it, in a workspace in service that is not restricted. `scopes` is the
+ * parameter that holds the stewarded scopes.
+ */
+const stewardedSql = (scopes: string): string =>
+  `(exists (select 1 from item_kinds sk where sk.id = i.kind_id and coalesce(sk.definition ->> 'root', sk.definition ->> 'base') = 'goal') and exists (select 1 from workspaces sw where sw.id = i.workspace_id and coalesce(sw.level, 'internal') <> 'restricted' and coalesce(i.scope, sw.scope) in (with recursive under(id) as (select id from scopes where org_id = i.org_id and id = any(${scopes}::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = i.org_id) select id from under)) and ${inService('i.workspace_id')})`;
+
+/** The scopes a person stewards; an automation token or an app stewards none. */
+async function stewardedBy(ctx: AppContext, p: Principal): Promise<string[]> {
+  if (p.token?.kind === 'automation' || p.module || p.connector) return [];
+  return once(`stewards\n${p.orgId}\n${p.userId}`, ['scopes', 'person_addresses', 'teams'], async () => [...(await stewardsOf(ctx.db, p.orgId))].filter(([, o]) => isOwner(o, p)).map(([id]) => id));
+}
 
 /** Whether a person manages anyone the catalog names (VAN-3094); an automation token or an app reads as no manager. */
 async function managesAnyone(ctx: AppContext, p: Principal): Promise<boolean> {
@@ -113,8 +131,9 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   const roles = new Map(ws.map((w) => [w.id, w.role]));
   const within = p.token?.kind === 'automation' ? covered(p.token.scope, [...roles.keys()]) : undefined;
   const manages = !within && (await managesAnyone(ctx, p));
+  const stewards = within ? [] : await stewardedBy(ctx, p);
   const pieces = within ? await showcasePieces(ctx, p, within) : [];
-  const base = { userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}), ...(pieces.length ? { pieces } : {}) };
+  const base = { userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}), ...(stewards.length ? { stewards } : {}), ...(pieces.length ? { pieces } : {}) };
   // A token's scope already bounds what it reads; a person reading the estate keeps their own reach beside it.
   const own = readsEstate(p) && !within ? { ...base, roles: new Map((await ownWorkspaces(ctx.db, p)).map((w) => [w.id, w.role])) } : undefined;
   return { ...base, roles, ...(own ? { own } : {}) };
@@ -130,7 +149,10 @@ export function visibleWhere(r: Reach, next: number): { sql: string; params: unk
   // Being named reaches an item only while its workspace is in service (VAN-3077).
   const named = `(exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))) and ${openToNamed('i.workspace_id')})`;
   const params: unknown[] = [[...r.roles.keys()], r.userId, [...r.teamIds]];
-  if (!r.within) return { sql: `(i.workspace_id = any($${next}::text[]) or ${named}${r.manages ? ` or ${managedSql(`$${next + 1}`)}` : ''})`, params };
+  if (!r.within) {
+    const led = r.stewards ? ` or ${stewardedSql(`$${next + 3}`)}` : '';
+    return { sql: `(i.workspace_id = any($${next}::text[]) or ${named}${r.manages ? ` or ${managedSql(`$${next + 1}`)}` : ''}${led})`, params: r.stewards ? [...params, [...r.stewards]] : params };
+  }
   const scoped = `i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named})`;
   if (!r.pieces?.length) return { sql: `(${scoped})`, params: [...params, [...r.within]] };
   return { sql: `(${scoped} or i.id = any($${next + 4}::text[]))`, params: [...params, [...r.within], [...r.pieces]] };
@@ -249,13 +271,13 @@ export function requireWorker(f: Found, members: Members): void {
 /** Throws 403 when the caller reads the item only as its owner's manager (VAN-3108) or through a bundle (VAN-3049): they change nothing in it, a watch included. */
 export function requireNotManaged(f: Pick<Found, 'item' | 'managed' | 'bundled'>): void {
   if (f.bundled) throw forbidden(`you read ${f.item.key} through a bundle, which changes nothing in it; only its space's writers change it`);
-  if (f.managed) throw forbidden(`you read ${f.item.key} as its owner's manager, which changes nothing in it; only its owner and their space's writers change it`);
+  if (f.managed) throw forbidden(`you read ${f.item.key} as its owner's manager or its scope's steward, which changes nothing in it; only its owner and their space's writers change it`);
 }
 
 /** Whether the caller reads the item as its owner's manager: a goal in a direct report's personal workspace (VAN-3108). */
 async function isManaged(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {
-  if (!r.manages) return false;
-  return !!(await maybe(ctx.db, `select 1 as x from items i where i.id = $1 and ${managedSql('$2')}`, [item.id, r.userId]));
+  if (r.manages && (await maybe(ctx.db, `select 1 as x from items i where i.id = $1 and ${managedSql('$2')}`, [item.id, r.userId]))) return true;
+  return !!r.stewards && !!(await maybe(ctx.db, `select 1 as x from items i where i.id = $1 and ${stewardedSql('$2')}`, [item.id, [...r.stewards]]));
 }
 
 async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {

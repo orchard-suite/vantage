@@ -4986,7 +4986,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   workspace's kind; a personal goal in the person's own personal
   workspace; and a contributor goal, a personal goal linked `part-of` a
   department goal. A person's manager reads the goals in their personal
-  workspace and nothing else there, read only, and a parent's readers
+  workspace and nothing else there, read only; a scope's steward reads,
+  read only, every goal under the scopes they answer for outside a
+  restricted workspace (VAN-5066); and a parent's readers
   see each child's title, share, and progress. Sight runs up and across
   too (VAN-2035): a reader of a goal sees its line of sight, every goal
   above it through every parent to the top and the goals beside it under
