@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Slots } from './test-slots.ts';
+import { nextUp, Slots } from './test-slots.ts';
 
 const pool = () => mkdtempSync(join(tmpdir(), 'test-slots-'));
 const fast = { pollMs: 5 };
@@ -56,6 +56,31 @@ describe('test processes shared across runs', () => {
     const slots = new Slots(dir, 1, fast);
     expect(await slots.take()).toBe(0);
     slots.close();
+  });
+
+  test('a run that holds nothing goes before a run that holds slots, however long that one has waited', () => {
+    const waiting = [
+      { ticket: 'wait-1-10-a', run: '10', since: 1 },
+      { ticket: 'wait-9-20-b', run: '20', since: 9 },
+      { ticket: 'wait-5-30-c', run: '30', since: 5 },
+    ];
+    expect(nextUp(waiting, new Map([['10', 3]]))?.run).toBe('30');
+    expect(nextUp(waiting, new Map([['10', 3], ['30', 1]]))?.run).toBe('20');
+    expect(nextUp(waiting, new Map([['10', 1], ['20', 1], ['30', 1]]))?.run).toBe('10');
+  });
+
+  test('a ticket left by a run that is gone, or one nobody touched, never holds the others back', async () => {
+    const dir = pool();
+    const gone = Bun.spawn(['true']);
+    await gone.exited;
+    writeFileSync(join(dir, `wait-1-${gone.pid}-a`), '');
+    writeFileSync(join(dir, `wait-1-${process.ppid}-b`), '');
+    const old = new Date(Date.now() - 120_000);
+    utimesSync(join(dir, `wait-1-${process.ppid}-b`), old, old);
+    const slots = new Slots(dir, 1, fast);
+    expect(await slots.take()).toBe(0);
+    slots.close();
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   test('closing gives back every slot and leaves nothing behind', async () => {

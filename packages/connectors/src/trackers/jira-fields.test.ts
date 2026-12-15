@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { drain, fixtureFetch, testContext } from '../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../testing.ts';
 import { adfText, jiraReader, JiraSourceSchema } from './jira.ts';
 import { extraValue, resolveFields } from './jira-fields.ts';
 import { mappedFields } from './ticket.ts';
@@ -74,7 +74,7 @@ describe("a mapping's own Jira fields", () => {
   test('the reader reads the field list once and asks its search for exactly the named fields, carrying each value under its name', async () => {
     const f = site();
     const named = jiraReader.withFields!(source, ['Status', 'Project Number', 'Client Program', 'Regions', 'Story Points', 'Launch', 'Signed Off', 'Reviewer', 'Empty']);
-    const [epic, story] = await drain(jiraReader.read(testContext(named, f.fetch, { '/home/ada/jira.token': 't' })));
+    const [epic, story] = await drain(jiraReader.read(fixtureContext(named, f.fetch, { '/home/ada/jira.token': 't' })));
     expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/field')).length).toBe(1);
     const asked = JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields as string[];
     expect(asked.filter((x) => x.startsWith('customfield_'))).toEqual(['customfield_10042', 'customfield_10050', 'customfield_10051', 'customfield_10016', 'customfield_10060', 'customfield_10061', 'customfield_10070', 'customfield_10090']);
@@ -93,7 +93,7 @@ describe("a mapping's own Jira fields", () => {
 
   test('a source that names no field beyond the usual ones reads no field list', async () => {
     const f = site();
-    await drain(jiraReader.read(testContext(jiraReader.withFields!(source, ['Status', 'Labels']), f.fetch, { '/home/ada/jira.token': 't' })));
+    await drain(jiraReader.read(fixtureContext(jiraReader.withFields!(source, ['Status', 'Labels']), f.fetch, { '/home/ada/jira.token': 't' })));
     expect(f.calls.some((c) => c.url.endsWith('/rest/api/3/field'))).toBe(false);
   });
 
