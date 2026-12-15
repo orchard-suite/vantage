@@ -1266,7 +1266,15 @@ nightly checks.
   two sizes, and the next step refuses until it is reset. The twin's hub
   sets nothing that reaches outside (notifications, broker, catalog,
   index, model), and its keys are its own, so credentials stored in the
-  copy stay sealed. A step by hand, from anywhere that reaches the twin:
+  copy stay sealed. Its runtime and gate are the bench's stand-in
+  (`scripts/bench/outside.ts`, `deploy/dev/twin`): each person's Timeline
+  reads a made-up day of mail, meetings, and chats there, each call
+  waiting as long as production's gate calls do (the load model's
+  `outside`, from `model.ts --gate <host>`), so a measure times what a
+  person waits on outside the hub too. After each measure, `twin.ts`
+  times every page whole in a browser as one person on the idle twin
+  (`scripts/bench/browser.ts`): until every panel holds its data, with
+  the request that ended last. A step by hand, from anywhere that reaches the twin:
 
   ```sh
   bun scripts/bench/perf.ts step --hub http://localhost:8080 \

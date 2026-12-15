@@ -22,6 +22,8 @@ export interface StepOptions {
   readonly stages: readonly string[];
   readonly run: Omit<RunOptions, 'log'>;
   readonly log: (line: string) => void;
+  /** The stand-in for the runtime and its gate (scripts/bench/outside.ts), when the twin has one. */
+  readonly outside?: string;
 }
 
 /** What one step did, printed for the driver. */
@@ -34,6 +36,15 @@ export interface StepResult {
   readonly events: number;
   readonly seconds: number;
   readonly run?: RunResult;
+  /** What the stand-in served while the stage was measured: the gate calls each Timeline read made, and the waits drawn. */
+  readonly outside?: OutsideStats;
+}
+
+export interface OutsideStats {
+  readonly gate: { readonly p50: number; readonly p95: number; readonly p99: number; readonly max: number };
+  readonly sessions: number;
+  readonly callsPerSession: { readonly p50: number; readonly p95: number; readonly max: number };
+  readonly waits: { readonly n: number; readonly p50: number; readonly p95: number; readonly p99: number; readonly max: number };
 }
 
 const LEAD = 'person-1@example.com';
@@ -55,13 +66,15 @@ export async function step(o: StepOptions): Promise<StepResult> {
     const stages = stagesOf(state.shape, o.stages);
     o.log(`step: stages ${stages.map((s) => `${s.name} (+${s.replicas})`).join(', ')}; the twin holds ${state.stage || 'production alone'}`);
     const next = nextStep(state, stages);
-    const done = (act: StepResult['act'], s: BenchState, run?: RunResult): StepResult => ({ act, stage: s.stage, multiple: multipleOf(s), events: totals(s.shape).events + (s.manifest?.counts.events ?? 0), seconds: Math.round((performance.now() - started) / 1000), ...(run ? { run } : {}) });
+    const done = (act: StepResult['act'], s: BenchState, run?: RunResult, outside?: OutsideStats): StepResult => ({ act, stage: s.stage, multiple: multipleOf(s), events: totals(s.shape).events + (s.manifest?.counts.events ?? 0), seconds: Math.round((performance.now() - started) / 1000), ...(run ? { run } : {}), ...(outside ? { outside } : {}) });
     if (next.act === 'done') return done('done', state);
     if (next.act === 'measure') {
+      if (o.outside) await reachOutside(db, o.outside, o.log);
       const run = await runBench(remoteHub(o.hub, o.databaseUrl), o.databaseUrl, state.manifest!, { ...o.run, log: o.log });
+      const outside = o.outside ? ((await (await fetch(`${o.outside}/stats`)).json()) as OutsideStats) : undefined;
       state = { ...state, measured: [...state.measured, next.stage] };
       await write(db, state);
-      return done('measure', state, run);
+      return done('measure', state, run, outside);
     }
     const crew = next.act === 'crew';
     const shape: Shape = crew ? crewOf(state.shape) : state.shape;
@@ -79,6 +92,27 @@ export async function step(o: StepOptions): Promise<StepResult> {
     return done(crew ? 'crew' : 'fill', state);
   } finally {
     await db.close();
+  }
+}
+
+/**
+ * Readies a measure of what people wait on outside the hub: a personal
+ * live template switched on, so every person's Timeline opens a session at
+ * the stand-in, and the stand-in's count started again. A twin whose
+ * production already switched one on keeps it.
+ */
+async function reachOutside(db: Db, outside: string, log: (line: string) => void): Promise<void> {
+  const on = await db.query<{ n: string }>('select count(*) as n from tool_switches where is_on');
+  if (Number(on[0]?.n ?? 0) === 0) {
+    await db.query("insert into tool_switches (org_id, template, version, is_on, set_by) select org_id, 'bench-outside', 1, true, id from users where lower(email) = $1", [LEAD]);
+    log('step: switched the stand-in template on, so each Timeline reads mail and calendar');
+  }
+  // The stand-in deploys with this job, so it may still be starting.
+  for (let i = 0; ; i++) {
+    const res = await fetch(`${outside}/stats`, { method: 'DELETE' }).catch(() => undefined);
+    if (res?.ok) return;
+    if (i === 60) throw new Error(`the stand-in at ${outside} did not answer in five minutes; is it deployed with the bench?`);
+    await Bun.sleep(5000);
   }
 }
 
