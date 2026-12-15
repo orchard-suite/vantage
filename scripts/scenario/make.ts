@@ -88,6 +88,8 @@ export interface MakeOptions {
   readonly domain?: string;
   /** Sets this run's writes apart from another run's on the same hub. */
   readonly run?: string;
+  /** Capital letters in every key, slug, and program the run makes, so a hub that already holds data (a twin) holds none of them. */
+  readonly mark?: string;
   /** The hub's public address, which every write names as its origin; the first web process's by default. */
   readonly origin?: string;
   readonly log?: (line: string) => void;
@@ -102,6 +104,9 @@ export async function makeScenario(hubs: string | readonly string[], shape: Shap
   const urls = typeof hubs === 'string' ? [hubs] : hubs;
   const domain = o.domain ?? 'example.com';
   const run = o.run ?? Date.now().toString(36);
+  const mark = o.mark ?? '';
+  if (!/^[A-Z]{0,4}$/.test(mark)) throw new Error(`a mark is up to four capital letters, not ${mark}`);
+  const tag = mark ? `${mark.toLowerCase()}-` : '';
   const log = o.log ?? (() => {});
   const refused: string[] = [];
   const keep = (results: readonly { status: string; line: string }[]): void => {
@@ -119,10 +124,10 @@ export async function makeScenario(hubs: string | readonly string[], shape: Shap
   log(`scenario: ${ids.size} people`);
 
   // Each replica's spaces, programs, and kinds; space j of replica r is the shape's space j.
-  const spaces = replicas.flatMap((r) => shape.spaces.map((s, j) => ({ r, j, s, n: r * shape.spaces.length + j, slug: `space-${r + 1}-${j + 1}` })));
-  const registryOf = (n: number): string => `R${letters(n + 27)}`;
-  const workOf = (n: number): string => `W${letters(n + 27)}`;
-  const roadOf = (n: number): string => `P${letters(n + 27)}`;
+  const spaces = replicas.flatMap((r) => shape.spaces.map((s, j) => ({ r, j, s, n: r * shape.spaces.length + j, slug: `space-${tag}${r + 1}-${j + 1}` })));
+  const registryOf = (n: number): string => `R${mark}${letters(n + 27)}`;
+  const workOf = (n: number): string => `W${mark}${letters(n + 27)}`;
+  const roadOf = (n: number): string => `P${mark}${letters(n + 27)}`;
   const membersOf = (r: number): string[] => people.slice(r * shape.people, (r + 1) * shape.people);
   await inTurn(spaces, AT_ONCE, async (sp) => {
     const boss = as(lead, sp.n);
@@ -135,7 +140,7 @@ export async function makeScenario(hubs: string | readonly string[], shape: Shap
     }
     await boss.call('POST', `/workspaces/${sp.slug}/registries`, { prefix: registryOf(sp.n), name: `Records ${registryOf(sp.n)}` });
   });
-  const programs = spaces.map((sp) => `program-${sp.r + 1}-${sp.j + 1}`);
+  const programs = spaces.map((sp) => `program-${tag}${sp.r + 1}-${sp.j + 1}`);
   await as(lead).call('PUT', '/scopes', { source: 'hub', scopes: programs.map((id) => ({ id, name: id.replace('program-', 'Program '), kind: 'program', steward: lead })), workspaces: Object.fromEntries(spaces.map((sp, i) => [sp.slug, programs[i]])) });
   log(`scenario: ${spaces.length} workspaces with their kinds, registries, and programs`);
 
