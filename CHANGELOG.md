@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.120.0](https://github.com/orchard-suite/vantage/compare/v6.119.1...v6.120.0) (2026-12-15)
+
+### Features
+
+* **vantage:** slow calls keep their statements ([76ff823](https://github.com/orchard-suite/vantage/commit/76ff8231f3a541285b5b9db6a4c8fe7734c66fe1))
+
 ## [6.119.1](https://github.com/orchard-suite/vantage/compare/v6.119.0...v6.119.1) (2026-12-15)
 
 ### Bug Fixes
