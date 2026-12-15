@@ -6,7 +6,7 @@
  * then what they hid. The open space shows its lines. At its foot, a new
  * team workspace and how to connect an agent.
  */
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { FrameNode } from '../../../hub/src/web/app-page.ts';
 import type { FrameWorkspace } from '../../../hub/src/web/frame-model.ts';
@@ -23,6 +23,7 @@ import { refreshFrame, type FrameModel } from '../lib/frame.ts';
 import { navigate } from '../lib/router.ts';
 import { useKeepHere } from '../lib/thing-drag.ts';
 import { AgentBox } from './agent-box.tsx';
+import { useFollowHere } from './follow-here.ts';
 import { StarredSpaces } from './starred.tsx';
 
 /** The icon each form of document wears, in the panel, the Library, and the document page. */
@@ -251,7 +252,7 @@ function SpaceRow({ c, w, cls, lead, label, hidden = false, areas = [] }: { read
   const keep = useKeepHere(w.slug, name);
   return (
     <>
-      <div className={`side-row${star && hide ? ' two' : ''}`} {...keep.props} data-drop={keep.over ? 'over' : undefined}>
+      <div className={`side-row${star && hide ? ' two' : ''}`} {...keep.props} data-drop={keep.over ? 'over' : undefined} data-open={open || undefined}>
         <a className={`nv sp-row${cls ? ` ${cls}` : ''}`} href={`/w/${encodeURIComponent(w.slug)}`} title={name} {...cur(c.open === w.slug && c.node === undefined)}>
           {lead ?? <SpaceTile slug={w.slug} name={w.name} />}
           <span className="t">{name}</span>
@@ -362,8 +363,10 @@ export function SpacesPanel({ frame, open, node, onClose, onCreate }: { readonly
   const hand = frame.shell.prefs['spaces.hidden'];
   const p = panelGroups(frame.workspaces, frame.shell.spaces, frame.shell.scopes, hand, open);
   const c: PanelCtx = { frame, ...(open ? { open } : {}), ...(node ? { node } : {}), favs, hidden: new Set(state?.setting.hideable ? state.own.hidden : []), saveFavorites, onCreate, areas: p.areas };
+  const box = useRef<HTMLElement>(null);
+  useFollowHere(box, `${location.pathname}${location.search} ${open ?? ''} ${node ?? ''}`);
   return (
-    <aside className="spaces" id="spaces" aria-label="Spaces" data-filter={filter.trim().toLowerCase() || undefined}>
+    <aside ref={box} className="spaces" id="spaces" aria-label="Spaces" data-filter={filter.trim().toLowerCase() || undefined}>
       <div className="spx-head">
         <b>Spaces</b>
         <span className="hint">
