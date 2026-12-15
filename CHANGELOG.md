@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.73.1](https://github.com/orchard-suite/vantage/compare/v6.73.0...v6.73.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** start the listener after it stops ([57a9ed1](https://github.com/orchard-suite/vantage/commit/57a9ed153951e92ad45d96936870e705599dd8d0))
+
 ## [6.73.0](https://github.com/orchard-suite/vantage/compare/v6.72.0...v6.73.0) (2026-12-15)
 
 ### Features
