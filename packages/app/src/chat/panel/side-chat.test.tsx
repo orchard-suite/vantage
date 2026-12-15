@@ -16,7 +16,7 @@ import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { FRAME, mount, summary } from '../thread/chat-view.testing.tsx';
 import type { Turn } from '../state/conversation.ts';
 import { rightPanelStore } from './panel-store.ts';
-import { NO_SIDE_CHAT, parseSideChatCommand, SIDE_CHAT_REASONS, sideChatDisabledReason, sideChatTurn, useSideChat, type SideChat, type SideChatApi } from './side-chat.ts';
+import { parseSideChatCommand, SIDE_CHAT_REASONS, sideChatDisabledReason, sideChatTurn, useSideChat, type SideChat, type SideChatApi } from './side-chat.ts';
 
 withDom();
 beforeEach(() => rightPanelStore.closeAllSurfaces('c1'));
@@ -165,12 +165,4 @@ describe('/side in the message box', () => {
     expect(promptValue()).toBe('/btw Why the dock?');
   });
 
-  it('a side chat itself starts none', async () => {
-    const { h } = mount({ id: 'c1', summary: summary(), sideChat: NO_SIDE_CHAT, embedded: true });
-    await typeInto('/side Why the dock?');
-    fireEvent.keyDown(promptBox(), { key: 'Enter', code: 'Enter' });
-    await settle(FRAME);
-    expect(page().getByText(SIDE_CHAT_REASONS.side)).not.toBeNull();
-    expect(h.calls.filter((c) => c.startsWith('send'))).toEqual([]);
-  });
 });

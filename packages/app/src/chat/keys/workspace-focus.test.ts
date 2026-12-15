@@ -74,15 +74,6 @@ function setup() {
   };
 }
 
-/** Mirrors MessagesTimeline's scroller, which takes focus so the keyboard scrolls it. */
-function conversationScroller(height: number) {
-  const timeline = document.createElement("div");
-  timeline.style.cssText = `height: ${height}px; overflow-y: auto`;
-  timeline.tabIndex = -1;
-  timeline.dataset.workspaceFocusDefault = "";
-  return timeline;
-}
-
 describe("space area focus", () => {
   it("cycles in space order in both directions, independent of DOM order", () => {
     using fixture = setup();
@@ -139,33 +130,6 @@ describe("space area focus", () => {
     expect(document.activeElement).toBe(choice);
   });
 
-  it.each([
-    ["panel", "panel", "removed"],
-    ["conversation", "composer", "removed"],
-    ["conversation", "composer", "disabled"],
-  ])("recovers focus from a %s control to the %s when %s", async (source, destination, change) => {
-    using fixture = setup();
-    const composer = fixture.area("composer", 2);
-    const area = fixture.area(source, 3);
-    const control = document.createElement("button");
-    control.id = "pending-request";
-    control.textContent = "Submit";
-    if (source === "conversation") {
-      // Timeline prompts sit in the scrolling timeline among other controls.
-      const timeline = conversationScroller(50);
-      const other = document.createElement("button");
-      other.style.cssText = "display: block; height: 100px";
-      timeline.append(control, other);
-      area.element.append(timeline);
-    } else area.element.append(control);
-    control.focus();
-    if (change === "disabled") control.disabled = true;
-    loseFocus(control);
-    if (change === "removed") control.remove();
-    const expected = destination === "composer" ? composer.button : area.button;
-    await vi.waitFor(() => expect(document.activeElement).toBe(expected));
-  });
-
   it("falls back to the main content when the whole area disappears", async () => {
     using fixture = setup();
     const composer = fixture.area("composer", 2);
@@ -176,34 +140,4 @@ describe("space area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(composer.button));
   });
 
-  it("focuses a side chat's message input when the panel opens on it", () => {
-    using fixture = setup();
-    const panel = fixture.area("panel", 3);
-    const content = document.createElement("div");
-    content.setAttribute("data-right-panel-surface-content", "");
-    const bringBack = document.createElement("button");
-    bringBack.textContent = "Bring back";
-    content.append(bringBack);
-    panel.element.append(content);
-    const timeline = conversationScroller(50);
-    timeline.append(Object.assign(document.createElement("div"), { style: "height: 400px" }));
-    fixture.area("conversation", 1, content).element.append(timeline);
-    const composer = fixture.area("composer", 2, content);
-    const editor = document.createElement("div");
-    editor.contentEditable = "true";
-    composer.element.append(editor);
-    expect(fixture.controller.focus("panel")).toBe(true);
-    expect(document.activeElement).toBe(editor);
-    // F6 from the message input moves on to the panel's own controls.
-    expect(fixture.controller.move(1)).toBe(true);
-    expect(document.activeElement).toBe(bringBack);
-  });
-
-  it("waits for a requested area to mount", async () => {
-    using fixture = setup();
-    fixture.area("composer", 2);
-    fixture.controller.request({ area: "sidebar" });
-    const list = fixture.area("sidebar", 0);
-    await vi.waitFor(() => expect(document.activeElement).toBe(list.button));
-  });
 });

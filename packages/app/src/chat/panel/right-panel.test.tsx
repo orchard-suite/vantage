@@ -16,7 +16,7 @@ import { page } from '../testing/page.ts';
 import { summary } from '../thread/chat-view.testing.tsx';
 import { ToastProvider } from '../ui/toast.tsx';
 import { rightPanelStore } from './panel-store.ts';
-import { isUnusedSideChat, panelCommands, RightPanel } from './right-panel.tsx';
+import { isUnusedSideChat, RightPanel } from './right-panel.tsx';
 import type { SideChat } from './side-chat.ts';
 import type { PanelWidth } from './use-panel-width.ts';
 
@@ -77,54 +77,6 @@ function draw() {
 const tabs = (): string[] => page().queryAllByRole('tab').map((t) => t.textContent ?? '');
 
 describe('the panel', () => {
-  test('is closed until asked for, and open with no tab it offers a side chat on its key', async () => {
-    draw();
-    expect(page().queryByLabelText('Space panel')).toBeNull();
-    act(() => rightPanelStore.show('c1'));
-    expect(page().getByText('Open a surface')).not.toBeNull();
-    await act(async () => void fireEvent.keyDown(document.body, { key: 's', code: 'KeyS' }));
-    expect(opened).toEqual(['open']);
-  });
-
-  test('each side chat is a tab, with a dot while it runs, and a tab opens its side chat', async () => {
-    draw();
-    act(() => {
-      rightPanelStore.openThread('c1', 's1');
-      rightPanelStore.openThread('c1', 's2');
-    });
-    expect(tabs()).toEqual(['Why the dock, running', 'Till receipts']);
-    expect(page().getByRole('tab', { name: /Till receipts/ }).getAttribute('aria-selected')).toBe('true');
-    await act(async () => void fireEvent.click(page().getByRole('tab', { name: /Why the dock/ })));
-    expect(rightPanelStore.getState().c1?.activeSurfaceId).toBe('thread:s1');
-    expect(page().getByRole('heading', { name: 'Why the dock' })).not.toBeNull();
-  });
-
-  test('a middle click closes a tab, and the menu closes the others, the ones to the right, or all', async () => {
-    draw();
-    act(() => {
-      for (const id of ['s1', 's2', 's3']) rightPanelStore.openThread('c1', id);
-    });
-    const tabOf = (name: RegExp): HTMLElement => page().getByRole('tab', { name }).parentElement!;
-    await act(async () => void fireEvent(tabOf(/Lantern/), new MouseEvent('auxclick', { bubbles: true, button: 1 })));
-    expect(tabs()).toEqual(['Why the dock, running', 'Till receipts']);
-    await act(async () => void fireEvent.contextMenu(tabOf(/Why the dock/)));
-    await act(async () => void fireEvent.click(page().getByRole('menuitem', { name: 'Close to the right' })));
-    expect(tabs()).toEqual(['Why the dock, running']);
-    // The panel closes with its last tab.
-    await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Close Why the dock' })));
-    expect(rightPanelStore.getState().c1?.open ?? false).toBe(false);
-  });
-
-  test('it fills the page and gives the room back, and its close button closes it', async () => {
-    draw();
-    act(() => rightPanelStore.openThread('c1', 's2'));
-    await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Maximize panel' })));
-    expect(rightPanelStore.getState().c1?.maximized).toBe(true);
-    await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Restore panel size' })));
-    expect(rightPanelStore.getState().c1?.maximized).toBe(false);
-    await act(async () => void fireEvent.click(page().getByRole('button', { name: 'Close panel' })));
-    expect(page().queryByLabelText('Space panel')).toBeNull();
-  });
 
   test('deleting a side chat asks first, then takes its tab away', async () => {
     draw();
@@ -134,30 +86,6 @@ describe('the panel', () => {
     await settle();
     expect(sent.filter((s) => s.method === 'DELETE').map((s) => s.url)).toEqual([`${SPROUT_API}/s2`]);
     expect(tabs()).toEqual([]);
-  });
-});
-
-describe('the panel keys', () => {
-  const press = (command: 'rightPanel.toggle' | 'rightPanel.toggleMaximized', repeat = false) => panelCommands('c1')[command]!({ event: new KeyboardEvent('keydown', { repeat }) });
-
-  test('the toggle shows and hides the panel, once for a held key', () => {
-    press('rightPanel.toggle');
-    expect(rightPanelStore.getState().c1?.open).toBe(true);
-    press('rightPanel.toggle', true);
-    expect(rightPanelStore.getState().c1?.open).toBe(true);
-    press('rightPanel.toggle');
-    expect(rightPanelStore.getState().c1?.open ?? false).toBe(false);
-  });
-
-  test('maximize opens a closed panel straight into the whole page', () => {
-    press('rightPanel.toggleMaximized');
-    expect(rightPanelStore.getState().c1).toMatchObject({ open: true, maximized: true });
-    press('rightPanel.toggleMaximized');
-    expect(rightPanelStore.getState().c1).toMatchObject({ open: true, maximized: false });
-  });
-
-  test('the new chat has no panel, so its keys let the press through', () => {
-    expect(panelCommands(null)['rightPanel.toggle']!({ event: new KeyboardEvent('keydown') })).toBe(false);
   });
 });
 

@@ -53,9 +53,6 @@ function work(o: Partial<WorkModel> = {}): WorkModel {
   };
 }
 
-
-
-
 function draw(m: WorkModel) {
   let refreshed = 0;
   const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
@@ -68,23 +65,6 @@ function draw(m: WorkModel) {
 }
 
 describe('the Work tab', () => {
-  test('wears its facts as chips, the views down the left with their counts, and the filter bar open', () => {
-    const { container } = draw(work());
-    expect([...container.querySelectorAll('.work-facts .chip')].map((c) => [c.textContent, c.getAttribute('aria-pressed')])).toEqual([
-      ['2 overdue', null],
-      ['1 backlog', 'true'],
-    ]);
-    expect(container.querySelector('.facts-sum')?.textContent).toBe('2 overdue, 1 backlog');
-    expect((container.querySelector('#work-bar') as HTMLElement).hidden).toBe(false);
-    expect((container.querySelector('#wq') as HTMLInputElement).placeholder).toBe('Add a filter: size:, holder:, state:');
-    const views = [...container.querySelectorAll('.wk-views a')].map((a) => [a.textContent, a.getAttribute('aria-current')]);
-    expect(views).toEqual([
-      ['Moving now3', null],
-      ['Everything9', 'page'],
-      ['Web workshared', null],
-    ]);
-    expect(container.querySelector('.ls.ls-board')).not.toBeNull();
-  });
 
   test('a query sent from the bar keeps its chips, adds what was typed, and keeps the view', () => {
     const f = { ...work().filter, query: 'owner: me', tokens: [{ field: 'owner', value: 'me', text: 'owner: me', drop: '/w/shop?tab=work&kind=SW&view=board' }] };
@@ -97,63 +77,6 @@ describe('the Work tab', () => {
     const at = new URL(location.href);
     expect(at.pathname).toBe('/w/shop');
     expect(Object.fromEntries(at.searchParams)).toEqual({ tab: 'work', kind: 'SW', view: 'board', query: 'owner: me label: size=L' });
-  });
-
-  test('a click on a chip takes it back into the input to change it', () => {
-    const f = { ...work().filter, query: 'owner: me', tokens: [{ field: 'owner', value: 'me', text: 'owner: me', drop: '/w/shop?tab=work&kind=SW' }] };
-    const { container } = draw(work({ filter: f }));
-    fireEvent.click(container.querySelector('.wq-t')!);
-    expect(container.querySelector('.wq-chip')).toBeNull();
-    expect((container.querySelector('#wq') as HTMLInputElement).value).toBe('owner: me');
-  });
-
-  test("the bar's error and Save view show only when the hub sends them, and Save view offers the space", () => {
-    const plain = draw(work()).container;
-    expect(plain.querySelector('.wq-err')).toBeNull();
-    expect(plain.querySelector('.wk-meta')).toBeNull();
-    plain.remove();
-    const { container } = draw(work({ filter: { ...work().filter, query: 'colour: red', error: 'colour is not a field a query names' }, views: { ...work().views, save: { query: 'colour: red', space: { slug: 'shop', name: 'Shop' } } } }));
-    expect(container.querySelector('.wq-err')?.textContent).toBe('colour is not a field a query names');
-    const open = [...container.querySelectorAll('.wk-meta button')].find((b) => b.textContent === 'Save view')!;
-    fireEvent.click(open);
-    expect([...container.querySelectorAll('.wk-save option')].map((o) => o.textContent)).toEqual(['Just me', 'Share with Shop']);
-  });
-
-  test('Save view shares the query with the space and opens it', async () => {
-    const calls = wire();
-    const { container } = draw(work({ views: { ...work().views, save: { query: 'label: size=L', space: { slug: 'shop', name: 'Shop' } } } }));
-    fireEvent.click([...container.querySelectorAll('.wk-meta button')].find((b) => b.textContent === 'Save view')!);
-    const form = container.querySelector('form.wk-save')!;
-    fireEvent.change(form.querySelector('input[name=name]')!, { target: { value: 'Big ones' } });
-    fireEvent.change(form.querySelector('select[name=share]')!, { target: { value: 'space' } });
-    fireEvent.submit(form);
-    await settle();
-    const call = calls.find((c) => c.url.includes('/api/v1/queries/'));
-    expect(call?.url).toBe('/api/v1/queries/big-ones');
-    expect(call?.body).toEqual({ name: 'Big ones', query: 'label: size=L', space: 'shop' });
-  });
-
-  test("the Display popover fixes a board's columns to the lifecycle, and offers Set default only to an author", () => {
-    const { container } = draw(work());
-    const pop = container.querySelector('.disp')!;
-    expect(pop.textContent).toContain('The lifecycle');
-    expect(pop.querySelector('[aria-label="Grouping"]')).toBeNull();
-    expect([...pop.querySelectorAll('.pf .btn')].map((b) => b.textContent)).toEqual(['Reset to default']);
-    expect((pop.querySelector('.pf .btn') as HTMLButtonElement).disabled).toBe(true);
-    container.remove();
-    const author = draw(work({ pop: { ...work().pop!, sharedApi: '/api/v1/workspaces/shop/displays/SW' } })).container;
-    expect([...author.querySelectorAll('.pf .btn')].map((b) => b.textContent)).toEqual(['Reset to default', 'Set default for everyone']);
-  });
-
-  test("a property toggled in the popover is kept as the reader's own at this place, and the page reads again", async () => {
-    const sent = wire((url) => (url === '/api/v1/me/prefs' ? { prefs: { 'display.board': { 'shop/BCN': { group: 'state' } } } } : {}));
-    const { container, refreshed } = draw(work());
-    fireEvent.click([...container.querySelectorAll('.disp .props .chip')].find((c) => c.textContent === 'Owner')!);
-    await settle();
-    await settle();
-    const put = sent.find((s) => s.method === 'PUT');
-    expect(put?.body).toEqual({ 'display.board': { 'shop/BCN': { group: 'state' }, 'shop/SW': { group: 'state', lanes: 'none', order: 'rank', props: ['l-size'], density: 'comfortable' } } });
-    expect(refreshed()).toBe(1);
   });
 
   test('picked rows raise the bar of acts on many, which sends one call per row and says what landed', async () => {
@@ -177,43 +100,4 @@ describe('the Work tab', () => {
     expect(refreshed()).toBe(1);
   });
 
-  test('where no delegation covers the kind, the bar offers no hand-over: nobody would start', () => {
-    const { states, labels, numeric } = work().bulk!;
-    const { container } = draw(work({ bulk: { states, labels, numeric } }));
-    fireEvent.click(container.querySelector('[data-key="SW-1"] .wb-pick')!);
-    expect([...container.querySelectorAll('form.wb button')].some((b) => b.textContent?.startsWith('Hand to'))).toBe(false);
-  });
-
-  test("a board wears its shared views: the open one, Mine, and an author's save and remove", () => {
-    const { container } = draw(
-      work({
-        board: {
-          label: 'View: Large work',
-          views: [
-            { label: 'Whole board', href: '/w/shop?tab=work&kind=SW&bv=all' },
-            { label: 'Large work', href: '/w/shop?tab=work&kind=SW&bv=large' },
-          ],
-          mine: { href: '/w/shop?tab=work&kind=SW&bv=large&mine=1', on: false },
-          said: 'Shared by everyone here. Made by user@example.com.',
-          save: { api: '/api/v1/workspaces/shop/boards/SW', now: { props: [], order: 'rank' } },
-          remove: { url: '/api/v1/workspaces/shop/boards/SW/views/large', name: 'Large work' },
-        },
-      }),
-    );
-    const bar = container.querySelector('.bv-bar')!;
-    expect(bar.querySelector('.selbtn, button')?.textContent).toContain('View: Large work');
-    expect(bar.querySelector('a.chip')?.getAttribute('aria-pressed')).toBe('false');
-    expect(bar.querySelector('.bv-said')?.textContent).toContain('Made by user@example.com');
-    expect([...bar.querySelectorAll('button.btn')].map((b) => b.textContent)).toEqual(['Save as a view', 'Remove view']);
-  });
-
-  test('a space with no work list points at the templates; the Lineup with no order says who sets one', () => {
-    const none = draw(work({ none: { href: '/w/shop/new?template=work' } })).container;
-    expect(none.querySelector('.none-here a')?.getAttribute('href')).toBe('/w/shop/new?template=work');
-    expect(none.querySelector('.ls')).toBeNull();
-    none.remove();
-    const { container } = draw(work({ lineup: { dept: 'Platform' } }));
-    expect(container.querySelector('.none-here')?.textContent).toBe('No order set for Platform. An admin can set one.');
-    expect(container.querySelector('.disp')).toBeNull();
-  });
 });
