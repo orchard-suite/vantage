@@ -5,27 +5,70 @@
  *
  * - unowned: the steward of the scope it serves becomes its owner, as a
  *   new item takes one; with no steward, its space's owner is asked who
- *   answers for it.
+ *   answers for it. An item a tracker mirrors is never mended here: its
+ *   owner is set in the tracker, and Vantage cannot change it (VAN-3076).
  * - orphan: its owner is asked whether its shipped work is done or what is
  *   left, so the answer closes it or writes its next line (VAN-3129).
  *
  * Either act makes someone its mover, so the same fault is never raised
  * twice. A fault nobody can be told of is logged, and stays counted.
+ *
+ * The check withdraws its own owner question once it is settled: the item
+ * has an owner now, or a tracker mirrors it. It looks at every open item
+ * that holds one, not only those the pass touched, so a question raised
+ * before a rule changed closes too.
  */
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
+import { liveMirrors } from './mirrored.ts';
 import type { Nobody } from './mover.ts';
 import { moversOf } from './movers.ts';
 import { stewardOf } from './owner.ts';
 import { hubAsksOf } from './questions.ts';
-import type { ItemState, Owner } from './state.ts';
-import { append, HUB, stateById } from './store.ts';
+import type { ItemState, Owner, Question } from './state.ts';
+import { append, HUB, stateById, statesByIds } from './store.ts';
 
-/** What the check did about one fault. */
-export type Mend = 'owned' | 'raised' | 'untold';
+/** What the check did about one fault, or about its own owner question once settled. */
+export type Mend = 'owned' | 'raised' | 'untold' | 'withdrawn';
+
+/** The header of the question that asks who owns an item: how the check knows its own ask. */
+const OWNER_ASK = 'Who owns it?';
+
+/** The check's own owner question on an item, when one is open. */
+const ownerAsk = (item: ItemState): Question | undefined => item.questions.find((q) => q.header === OWNER_ASK && q.by === null && q.agent === null);
+
+/** Open items that hold the check's own owner question. */
+async function askedOwners(ctx: AppContext, orgId: string): Promise<string[]> {
+  const rows = await ctx.dbRead.query<{ id: string }>("select id from items where org_id = $1 and class not in ('done', 'parked') and questions <> '[]'::jsonb and questions @> $2::jsonb", [orgId, JSON.stringify([{ header: OWNER_ASK }])]);
+  return rows.map((r) => r.id);
+}
+
+/** Withdraws the check's owner question on each item where it is settled; answers the keys it withdrew on. */
+async function settleOwnerAsks(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<string[]> {
+  const asked = (await statesByIds(ctx.dbRead, [...new Set([...ids, ...(await askedOwners(ctx, orgId))])])).filter((s) => s.class !== 'done' && s.class !== 'parked' && ownerAsk(s));
+  if (!asked.length) return [];
+  const mirrors = await liveMirrors(ctx.dbRead, asked.map((s) => s.workspaceId));
+  const out: string[] = [];
+  for (const item of asked) {
+    const mirrored = mirrors.has(item.workspaceId);
+    if (!item.owner && !mirrored) continue;
+    const kind = await kindById(ctx.dbRead, item.kindId);
+    if (!kind) continue;
+    await itemTransaction(ctx.db, async (tx) => {
+      const s = await stateById(tx, item.id, true);
+      const q = s && ownerAsk(s);
+      if (!s || !q) return;
+      const members = await membersOf(tx, orgId, kind.definition);
+      const note = mirrored ? `${s.key} is mirrored from its tracker, so its owner is set there.` : `${s.key} has an owner now.`;
+      await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'withdrawn', asked: q.id, note }, actor: HUB, key: undefined, answer: `${s.key}: withdrew its owner question`, named: (x) => namedBy(kind.definition, x, members) });
+      out.push(s.key);
+    });
+  }
+  return out;
+}
 
 /** The owner a rule gives an item with none: its scope's steward. */
 async function ruledOwner(ctx: AppContext, item: ItemState): Promise<Owner | null> {
@@ -54,8 +97,14 @@ function raise(item: ItemState, fault: Nobody['fault']): { readonly text: string
 /** Mends or raises each fault among the open items named; answers what it did, by item key. */
 export async function mendMovers(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<Map<string, Mend>> {
   const done = new Map<string, Mend>();
-  for (const { item, kind, mover } of await moversOf(ctx, orgId, ids)) {
-    if (mover.kind !== 'nobody') continue;
+  for (const key of await settleOwnerAsks(ctx, orgId, ids)) {
+    done.set(key, 'withdrawn');
+    ctx.log.info('mover.ask.withdrawn', { item: key });
+  }
+  const faulty = (await moversOf(ctx, orgId, ids)).filter((m) => m.mover.kind === 'nobody');
+  const mirrors = await liveMirrors(ctx.dbRead, faulty.map((m) => m.item.workspaceId));
+  for (const { item, kind, mover } of faulty) {
+    if (mover.kind !== 'nobody' || mirrors.has(item.workspaceId)) continue;
     const owner = mover.fault === 'unowned' ? await ruledOwner(ctx, item) : null;
     const told = owner ? null : await toldOf(ctx, item);
     if (!owner && !told) {

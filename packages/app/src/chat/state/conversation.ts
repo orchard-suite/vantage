@@ -89,6 +89,8 @@ export interface Conversation {
   readonly suggestion?: { readonly turn: string; readonly text: string; readonly seq: number };
   /** Where the session stands for the next message: after a turn's point, at none (its first message, and when absent), or unknown (null), when the next message cannot be gone back to. */
   readonly session?: { readonly point: string | null } | null;
+  /** The machine the conversation waits on now (ORC-0077): it runs there, and the hub cannot reach the machine. */
+  readonly waitsOn?: string;
   /** The model's usage limits as last told. */
   readonly limits?: { readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string; readonly seq: number };
 }
@@ -212,6 +214,10 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, session: null, turns: pointless(c.turns), entries: [...c.entries.map(closed), { kind: 'forked', id: `forked:${e.seq}`, seq: e.seq, at: e.at, from: e.from, title: e.title }] };
     case 'state':
       return { ...c, ...at, state: e.state };
+    case 'host': {
+      const { waitsOn: _was, ...rest } = c;
+      return { ...rest, ...at, ...(e.waits ? { waitsOn: e.machine } : {}) };
+    }
     case 'model':
       return { ...c, ...at, model: e.model };
     case 'persona': {
