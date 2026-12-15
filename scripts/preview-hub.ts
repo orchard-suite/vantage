@@ -19,6 +19,7 @@ import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import type { Principal } from '../packages/hub/src/auth/principal.ts';
 import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
+import { fileStep } from '../packages/hub/src/tracking/step-ask.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedStandard } from './preview-seed-standard.ts';
@@ -162,6 +163,8 @@ async function seed(t: TestApp): Promise<void> {
   // The first offers three choices with a pick, as most questions do; the others ask for a fact in words.
   await call(t, holders[0]!.headers, 'POST', `/items/${keys[24]}/move`, { ask: `**${questions[0]}**`, header: 'Keep the old lines?', why: 'The handover is half done, and the next step differs for each answer.', asks: 'choice', choices: [{ label: 'Keep them', line: 'The team sees the old lines until it writes its own.', pick: true, because: 'A page with no lines reads as broken.' }, { label: 'Drop them', line: 'The topic starts empty for the new team.' }, { label: 'Keep them a month', line: 'The old lines show for 30 days, then go.' }] });
   for (let i = 25; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], header: 'A question for you', why: 'The work waits on the answer.', words: true, asks: 'yours' });
+  // A step only Ada can do, as a card on the work it blocks (VAN-3188).
+  await fileStep(t.ctx, ada.principal, keys[4]!, { title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.' }, crypto.randomUUID());
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
   for (const k of partKeys.slice(0, 3)) await start(k, ada);

@@ -106,7 +106,7 @@ export async function leadUp(ctx: AppContext, f: Found, q: Pick<Question, 'id' |
 }
 
 /** What stays stuck with no answer: who keeps waiting, where the item stays, and what waits behind it. */
-export async function noAnswer(ctx: AppContext, f: Found, q: Partial<Pick<Question, 'agent' | 'run'>>, idle = 'the question stays open'): Promise<string> {
+export async function noAnswer(ctx: AppContext, f: Found, q: Partial<Pick<Question, 'agent' | 'run' | 'step'>>, idle = q.step ? 'the step stays open' : 'the question stays open'): Promise<string> {
   const s = f.item;
   const at = stateOf(f.kind.definition, s.state)?.text ?? s.state;
   const held = !!q.run && s.waiter?.run === q.run;
@@ -115,7 +115,7 @@ export async function noAnswer(ctx: AppContext, f: Found, q: Partial<Pick<Questi
   const behind = await ctx.dbRead.query<{ key: string; title: string }>(`select distinct i.key, i.title, i.number from items i join item_links l on l.item_id = i.id and l.rel = 'waits-on' and l.target = $1 where i.class not in ('done', 'parked') order by i.number limit 20`, [s.id]);
   const one = behind[0];
   const waits = one ? ` ${one.key} (${one.title})${behind.length > 1 ? ` and ${behind.length - 1} more wait` : ' waits'} on it.` : '';
-  return `With no answer, ${agent ? `${agent} keeps waiting` : idle}, and ${s.key} stays in ${at}.${waits}`;
+  return `${q.step ? 'Until you do it' : 'With no answer'}, ${agent ? `${agent} keeps waiting` : idle}, and ${s.key} stays in ${at}.${waits}`;
 }
 
 /** The hub's three lines for one open question, as the reader's card draws them. */

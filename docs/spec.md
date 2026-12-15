@@ -1346,9 +1346,9 @@ export interface IndexTarget {
   that asked it and whether it still works or stopped, and drawn as the
   Markdown its agent wrote: at most 600 characters, the ask in bold with
   its link by name first, never a bare address (VAN-0010); Do: the steps
-  only they can do, each a task an agent or a plan filed under the work it
-  serves, which waits on it (VAN-3139), with one act, Done, and a note if
-  they like, that says what finishing frees; Decide: proposed
+  only they can do, each a card on the work it blocks and never an item
+  of its own (VAN-3188), with one act, I did it, and a note if they
+  like, beside their own tasks, each ended with Done; Decide: proposed
   records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
@@ -1429,7 +1429,9 @@ export interface IndexTarget {
   a Sprout conversation on the card's item, seeded with what the card
   shows; it moves nothing and wakes nothing. A note box on an item's page
   says the same before a note is sent. The card leads with a question in plain words (Do we take
-  this on? Approve it? Is it done?), then who asks, the item's own words,
+  this on? Approve it?) only where someone asked one or the kind names
+  a move that waits on the reader; every other card says what it is,
+  and offers no move its row does not name (VAN-3188). Then who asks, the item's own words,
   and a strip of verdicts, each with its key and the line it leads to (to
   Ready, back to its writer, never raised again); a verdict that needs
   values or a note opens them before it sends.
@@ -3582,8 +3584,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refusal names the lines. Every line is met by proof; a person decides
   by answering a question on the item, never by ticking, and a write
   that adds a `(person)` line is refused (VAN-3138); a step only a person
-  can do is their task under the item, and the item waits on it
-  (VAN-3139). A task under an item is never proof of it. The move out of
+  can do is a card on the item, which waits on them until they press
+  I did it (VAN-3188). A task under an item is never proof of it. The move out of
   verifying is the check step; shipping, releasing, and done move by
   proof, or at once when there is nothing to prove: an item past its
   check that no commit names, with no open part or proof item, no proof

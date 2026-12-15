@@ -7,7 +7,7 @@
  * Approve: approvals from other systems and connectors and publications that
  * wait for an admin (VAN-2028) first, then proposals and moves that wait on
  * their yes. Answer: questions agents and people asked them, on
- * items and in comments. Do: steps only they can do, filed as their tasks
+ * items and in comments. Do: steps only they can do, each a card of the work it blocks (VAN-3188), and their own tasks
  * (VAN-3139), each finished with Done. Decide: proposed records they rule on and conflicts
  * between records they settle. Check (shown as Review): what
  * Vantage noticed (insights), work nobody reported done, work marked done
@@ -90,6 +90,8 @@ export interface Question {
   readonly by: Asker;
   /** Whether a run still holds the item: the agent waits with it, rather than having let go. */
   readonly working: boolean;
+  /** It is a step the reader does, not words they say (VAN-3188). */
+  readonly step?: true;
 }
 
 export interface DeskInput {
@@ -202,14 +204,15 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
   if (why.includes('answer its question')) {
     // The one who asked wants the answer; an agent that asked and let go reads as stopped, not as at work (VAN-5024).
     const asked = q ? { who: q.by, asks: firstWords(q.text), ...(q.by.kind === 'agent' ? { agent: q.working ? ('working' as const) : ('stopped' as const) } : {}) } : {};
-    return { ...base, ...asked, id: `item:${r.key}`, lane: 'answer', form: 'question', what: 'question', where: names(r.workspace) };
+    // A step is a thing to do: it sits under Do, as a card of the work it blocks (VAN-3188).
+    return { ...base, ...asked, id: `item:${r.key}`, lane: q?.step ? 'do' : 'answer', form: 'question', what: q?.step ? 'to do' : 'question', where: names(r.workspace) };
   }
   if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'plan change', where: `${names(r.workspace)}, needs your OK` };
   // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
   return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace) };
 }
 
-/** A step the reader does (VAN-3139): what it frees is its weight's, and Done is its one act. */
+/** A task of the reader's own: what it frees is its weight's, and Done is its one act. */
 function taskRow(r: Row, names: DeskInput['names']): Bare {
   // A checkpoint's ask opens its person's pack (VAN-3161); its key still opens the task.
   const ask = askLabels(r.labels);
@@ -257,10 +260,12 @@ export function deskQueue(i: DeskInput): Desk {
   const freed = new Set(i.freed.map((r) => r.key));
   const asked = (r: Row): boolean => (w.why[r.key] ?? []).includes('answer its question');
   const tasks = i.tasks ?? new Set<string>();
-  const todo = once(w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => taskRow(r, i.names)));
+  // Each open question is one row: a step under Do, any other under Answer (VAN-3188).
+  const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key)));
+  const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => taskRow(r, i.names))]);
   const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) && !i.stepped?.has(r.key)).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
-  const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key))), ...mentions.filter((m) => !m.plain)]);
+  const answer = once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]);
   // One row per workspace and detector, so a detector's first run never buries the rest; stale references keep their own two acts.
   const noticed = w.insights.map((g): Bare =>
     g.detector === staleReference.id

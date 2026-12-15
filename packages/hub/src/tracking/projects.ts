@@ -25,6 +25,12 @@ import { PROJECT_STARTERS, type ProjectStarter } from './project-starters.ts';
 
 /** The task list the hub gives a space is called this. */
 export const TASK_LIST = 'Tasks';
+
+/** The task kind a space keeps: the one named for the space's task list first, else its first. */
+export function taskKindIn(kinds: readonly KindRow[]): KindRow | undefined {
+  const tasks = kinds.filter((k) => rootOf(k.definition) === 'task');
+  return tasks.find((k) => k.name === TASK_LIST) ?? tasks[0];
+}
 /** The work list the hub gives a space (VAN-3154): the work people do and close by hand, as a tracker gives it. */
 export const WORK_LIST = 'Work';
 /** The list of orders a space gets with its first order (VAN-5049): what its people asked to have done, carried by the hub. */

@@ -194,7 +194,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   const mine = !m.state.yours && !asking && !up && !steps ? m.parts?.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!(x.holder ?? x.owner) && toWho((x.holder ?? x.owner)!) === m.me) : undefined;
   const yours = m.state.yours || asking || !!up || !!mine;
   // An item at rest (done or set aside) has no move to be anyone's; one still moving says plainly that the move is not the reader's.
-  const whose = asking ? 'Waits on your answer' : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
+  const whose = asking ? (m.agents?.runs?.question?.step ? 'Waits on you to do a step' : 'Waits on your answer') : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
   // When the move is on another item, this item's own state and tools follow it on one line.
   const away = !!up || !!mine || !!steps;
   // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.
@@ -303,7 +303,7 @@ function Sec({ id, title, n, children }: { readonly id: string; readonly title: 
 }
 
 /** A forecast cannot hold while the item waits on an answer or on work not started (VAN-3147). */
-const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? 'It waits on your answer' : m.waits ? 'It waits on other work' : null);
+const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? (m.agents.runs.question.step ? 'It waits on you to do a step' : 'It waits on your answer') : m.waits ? 'It waits on other work' : null);
 
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {

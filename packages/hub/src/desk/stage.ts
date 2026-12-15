@@ -334,8 +334,9 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     const named = moves.filter((m) => why.includes(m.label) || why.includes(`move it to ${m.toText}`));
     // A move that takes work back is never the card's ask (VANR-398); approved work nobody started offers its start alone.
     const onward = moves.filter((m) => !takesBack(f.kind.definition, { from: f.item.state, to: m.to }));
-    const wanted = named.length ? movesOnFirst(f.kind.definition, named) : onward.slice(0, 1);
-    const back = why.includes(START_IT) ? undefined : backMove(f, moves.filter((m) => !wanted.includes(m)));
+    // The card offers a move only when its row names one (VAN-3188): the hub picks none for the reader, and never asks them to put aside work that is under way.
+    const wanted = named.length ? movesOnFirst(f.kind.definition, named) : why.includes(START_IT) ? onward.slice(0, 1) : [];
+    const back = wanted.length && !why.includes(START_IT) ? backMove(f, moves.filter((m) => !wanted.includes(m))) : undefined;
     const acts: Act[] = [
       ...wanted.map((m, i) => moveAct(move, m, { label: m.label[0]!.toUpperCase() + m.label.slice(1), icon: 'check', ...(i === 0 ? { key: 'a' as const, primary: true } : {}) })),
       ...(back ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: back.to }, note: 'note', needsNote: true }] : []),
@@ -434,17 +435,17 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
   }
 }
 
-/** What a check card says to its reader: a question where the card has the acts to answer it, else what it is (VAN-0010). */
-const CHECK_ASK: Partial<Record<DeskRow['form'], string>> = {
-  orphan: 'It shipped, and nobody marked it. Is it done?',
+/** What a check card says to its reader: what it is. Nobody asked them anything, so it asks nothing (VAN-3188). */
+const CHECK_SAYS: Partial<Record<DeskRow['form'], string>> = {
+  orphan: 'It shipped, and nobody marked it done.',
   unproven: 'Done on someone\'s word. Its proof has not come in yet.',
-  freed: 'What it waited on is done. Start it?',
-  stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
-  due: 'This is due soon. Still on track?',
-  stale: 'A record points at something that changed. Update the link?',
+  freed: 'What it waited on is done. It is free to start.',
+  stopped: 'The agent stopped before it finished.',
+  due: 'This is due soon.',
+  stale: 'A record points at something that changed.',
 };
 
-/** The one question a card asks, as its headline: what the reader decides, in their words. */
+/** A card's headline: the question it asks, where someone asked one or the kind names a move that waits on the reader; else what the card is. The hub makes up no question (VAN-3188). */
 export function askOf(s: BareStage): string {
   switch (s.form) {
     case 'record':
@@ -452,13 +453,14 @@ export function askOf(s: BareStage): string {
     case 'conflict':
       return s.row.title;
     case 'question':
-      return 'Can you answer this?';
+      return s.card.step ? 'This step is yours to do.' : 'Can you answer this?';
     case 'proposal':
       return 'Approve this plan change?';
     case 'insight':
-      return 'Worth a follow-up?';
+      return 'Vantage noticed this.';
     case 'move':
-      if (s.row.form === 'task') return 'Is it done?';
+      if (s.row.form === 'task') return 'This is yours to do.';
+      if (!s.acts.some((a) => a.primary)) return 'This waits on you.';
       if (s.opening) return 'Do we take this on?';
       if (s.row.lane === 'approve') return 'Approve it?';
       return s.acts.length === 1 || !s.acts[1]?.primary ? `${s.acts[0]?.label ?? 'Move it'}?` : 'What happens next?';
@@ -469,7 +471,7 @@ export function askOf(s: BareStage): string {
     case 'mention':
       return 'Can you reply?';
     case 'check':
-      return CHECK_ASK[s.row.form] ?? 'Is it done?';
+      return CHECK_SAYS[s.row.form] ?? 'This needs a look.';
   }
 }
 

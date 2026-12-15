@@ -98,6 +98,8 @@ export interface QuestionCard {
   readonly text: string;
   readonly choices: readonly Choice[];
   readonly multi: boolean;
+  /** A step the person does: its one choice says they did it (VAN-3188). */
+  readonly step?: true | undefined;
   /** What happened on the item that led here, in the hub's words (VAN-0014 point 2). */
   readonly before?: string | undefined;
   /** What an answer in the reader's own words starts. */
@@ -133,8 +135,8 @@ export interface AskCard extends QuestionCard {
   readonly choices: readonly CardChoice[];
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent'>>): QuestionCard {
-  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}) };
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step'>>): QuestionCard {
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}) };
 }
 
 /** Two or more lines of the question that read as a list: choices named in its words. */
@@ -165,7 +167,7 @@ export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
   if (!given.length) {
     if (namesChoices(q)) throw badRequest(`the question lists choices in its words but sends none; send each as a choice with a label and a line. ${ASK_SHAPE}`);
     if (s?.multi) throw badRequest(`multi goes with choices. ${ASK_SHAPE}`);
-    if (!s?.words) throw badRequest(`a question sends its choices, with your pick and why, or says words: true when the answer is a fact only the person holds. ${ASK_SHAPE}`);
+    if (!s?.words) throw badRequest(`a question sends its choices, with your pick and why, or says words: true when the answer is a fact only the person holds; a step the person does is sent with task, never ask. ${ASK_SHAPE}`);
     return { header, why, words: true };
   }
   if (s?.words) throw badRequest(`words: true goes with no choices; a question with choices takes words anyway. ${ASK_SHAPE}`);
@@ -235,7 +237,7 @@ export function questionFor(s: Pick<ItemState, 'questions'>, who: { readonly use
 const isLabels = (s: QuestionShape | readonly string[]): s is readonly string[] => Array.isArray(s);
 
 /** The `asked` event a question makes, from the principal that asks: a question of the chat's shape, or the hub's own with bare labels. */
-function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text: string, to: readonly Owner[], shape: QuestionShape | readonly string[] | undefined): Extract<EventData, { type: 'asked' }> {
+export function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text: string, to: readonly Owner[], shape: QuestionShape | readonly string[] | undefined): Extract<EventData, { type: 'asked' }> {
   const asked = shape === undefined ? {} : isLabels(shape) ? { options: shape } : shape;
   return { type: 'asked', id: randomId(), text, ...asked, to, by: p?.userId ?? null, ...(p?.agent ? { agent: p.agent.id } : {}), ...(p?.run ? { run: p.run } : {}) };
 }
@@ -246,7 +248,7 @@ function askedEvent(p: Pick<Principal, 'userId' | 'agent' | 'run'> | null, text:
  * each key as `[KEY (Title)](url)`; its why and its choices, drawn as
  * plain text, read `KEY (Title)`. Only what the asker may open resolves.
  */
-async function titled(ctx: AppContext, p: Principal, text: string, shape: QuestionShape): Promise<{ readonly text: string; readonly shape: QuestionShape }> {
+export async function titled(ctx: AppContext, p: Principal, text: string, shape: QuestionShape): Promise<{ readonly text: string; readonly shape: QuestionShape }> {
   const choices = shape.choices ?? [];
   const links = await linksFor(ctx, p, keysIn(text, shape.why ?? '', ...choices.flatMap((c) => [c.label, c.line])));
   if (!links.size) return { text, shape };

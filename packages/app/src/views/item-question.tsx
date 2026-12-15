@@ -49,7 +49,7 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
   // What picking a choice starts is on the choice only when the choices differ in it.
   const differ = new Set(card.choices.map((c) => c.then ?? '')).size > 1;
   const question = useMemo<PendingQuestion>(
-    () => ({ id: card.id ?? 'question', header: card.why ? 'Question' : card.header, question: card.text, multiSelect: card.multi, options: card.choices.map((c) => ({ label: c.pick ? `${c.label}${PICK}` : c.label, description: differ && c.then ? `${c.line} ${c.then}`.trim() : c.line })) }),
+    () => ({ id: card.id ?? 'question', header: card.step ? 'Step' : card.why ? 'Question' : card.header, question: card.text, multiSelect: card.multi, options: (card.step ? [] : card.choices).map((c) => ({ label: c.pick ? `${c.label}${PICK}` : c.label, description: differ && c.then ? `${c.line} ${c.then}`.trim() : c.line })) }),
     [card, differ],
   );
   const goes = card.outcome?.before ?? card.then;
@@ -79,6 +79,8 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
   // An approval's words are a note beside its choice; a question's words take the place of a pick, as in the chat.
   const [note, setNote] = useState('');
   const words = (approval ? note : (draft?.customAnswer ?? '')).trim();
+  // A step's words go with its one choice as a note; alone, they say why it cannot be done (VAN-3188).
+  const step = card.step === true;
   const picks = words && !approval ? [] : normalizeSelectedOptionValues(question, draft?.selectedOptionValues).map((v) => labelOf.get(v) ?? v);
   const picked = approval ? card.choices.find((c) => c.label === picks[0]) : undefined;
   const send = (chosen: readonly string[], said: string): void => {
@@ -96,11 +98,19 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
     // A page that says what happened reads itself again; else the write reads the page.
     void w.run('POST', card.api, body, onDone ? () => onDone(text) : undefined);
   };
+  // A step ends two ways (VAN-3188): done, with the box as a note, or not done, with the box saying why.
+  const did = card.choices[0]?.label;
+  const stepDone = (done: boolean): void => {
+    if (!done && !words) return;
+    const body = { ...(card.id ? { question: card.id } : {}), ...(done && did ? { option: did } : {}), ...(words ? { text: words } : {}) };
+    void w.run('POST', card.api, body, onDone ? () => onDone(`${done ? 'Marked as done.' : 'Sent why you cannot.'}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined);
+  };
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
+    if (step) return stepDone(true);
     send(picks, words);
   };
-  const box = approval ? (picked?.note === 'needed' ? `Why ${picked.label.toLowerCase()}? Say it here, then Send` : 'A note to go with your choice') : card.choices.length ? 'Or answer in your own words' : 'Your answer';
+  const box = approval ? (picked?.note === 'needed' ? `Why ${picked.label.toLowerCase()}? Say it here, then Send` : 'A note to go with your choice') : step ? 'A note to go with it, or why you cannot do it' : card.choices.length ? 'Or answer in your own words' : 'Your answer';
   const pick = card.choices.find((c) => c.pick && c.because);
   return (
     <div className="iq">
@@ -152,12 +162,23 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
         />
         <div className="iq-foot">
           <span className="iq-said">
-            {approval ? 'This box is a note that goes with your choice.' : 'This box is your answer.'}
+            {approval ? 'This box is a note that goes with your choice.' : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
             {goes ? ` ${goes}` : ''}
           </span>
-          <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
-            Send
-          </button>
+          {step ? (
+            <span className="iq-acts">
+              <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => stepDone(false)}>
+                I cannot
+              </button>
+              <button className="btn primary sm" disabled={w.busy}>
+                {did}
+              </button>
+            </span>
+          ) : (
+            <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
+              Send
+            </button>
+          )}
         </div>
         {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
         <WriteError text={w.error} />

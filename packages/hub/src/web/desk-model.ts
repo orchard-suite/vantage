@@ -101,6 +101,7 @@ export function lookOf(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone
     case 'task':
       return { glyph: 'task', tone: 'blue', word: 'To do' };
     case 'question':
+      if (r.lane === 'do') return { glyph: 'task', tone: 'blue', word: 'Yours to do' };
       return r.agent === 'stopped' ? { glyph: 'stopped', tone: 'red', word: 'Stopped' } : { glyph: 'waiting', tone: 'vio', word: 'Needs your answer' };
     case 'mention':
       return { glyph: 'mention', tone: 'vio', word: 'Asks you' };

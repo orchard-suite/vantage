@@ -181,7 +181,7 @@ function orderTurn(t: TurnInput): Whose_ | undefined {
 async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined> {
   const { item } = t;
   // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
-  if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(r, item)}, to answer its question`, person: { as: 'answerer', who: item.questions[0]!.to[0] ?? item.owner } };
+  if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(r, item)}, ${item.questions[0]!.step ? 'to do its step' : 'to answer its question'}`, person: { as: 'answerer', who: item.questions[0]!.to[0] ?? item.owner } };
   if (item.class === 'done' || item.class === 'parked') return undefined;
   const order = isOrder(t.def) ? orderTurn(t) : undefined;
   if (order) return order;

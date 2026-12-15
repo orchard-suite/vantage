@@ -21,7 +21,7 @@ import { delegateTo } from '../catalog/templates.ts';
 import type { ShotInput } from '../tracking/showcase-shape.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, withdrawQuestion } from '../tracking/questions.ts';
-import { fileStep, type StepInput } from '../tracking/step-task.ts';
+import { fileStep, type StepInput } from '../tracking/step-ask.ts';
 import { undoRun } from '../tracking/undo.ts';
 import { nameStanding } from '../tracking/standing-run.ts';
 import { measure } from '../tracking/measure.ts';
