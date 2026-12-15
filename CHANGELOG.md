@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.91.0](https://github.com/orchard-suite/vantage/compare/v6.90.0...v6.91.0) (2026-12-15)
+
+### Features
+
+* **vantage:** credit cleanup saves to the author ([bc505eb](https://github.com/orchard-suite/vantage/commit/bc505eb806901f2f0294fd3e757f77fd2f9bd3cb))
+
 ## [6.90.0](https://github.com/orchard-suite/vantage/compare/v6.89.1...v6.90.0) (2026-12-15)
 
 ### Features
