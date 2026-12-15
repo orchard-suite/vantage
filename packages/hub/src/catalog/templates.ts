@@ -68,6 +68,52 @@ export interface Offer {
   readonly error?: string;
 }
 
+type Entity = z.infer<typeof EntitySchema>;
+
+/** Every template the catalog lists. */
+async function listed_(ctx: AppContext, p: Principal, setting: NonNullable<ReturnType<typeof catalogAsk>>): Promise<Entity[]> {
+  return ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested&limit=${ROWS}`)).entities;
+}
+
+/** The templates of these the catalog lets the person see: one held for vetting is seen by its vetting audience alone (ORY-2005). */
+async function seenBy(ctx: AppContext, p: Principal, setting: NonNullable<ReturnType<typeof catalogAsk>>, entities: readonly Entity[]): Promise<Entity[]> {
+  const person = await personOf(ctx.db, p);
+  const seen = await Promise.all(entities.map(async (e) => LetsInSchema.parse(await catalogCall(ctx, p.orgId, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` })).letsIn));
+  return entities.filter((_, n) => seen[n]);
+}
+
+/** A template as a person picks it. */
+export type Usable = Omit<Template, 'agentId'>;
+
+const usable = (e: Entity): Usable => ({ name: e.key, title: e.title?.trim() || e.key, discipline: e.fields.discipline, version: e.fields.version ?? null, owner: e.fields.owner, model: e.fields.model, tested: e.fields.tested });
+
+/** What a person may start a conversation on, with the reason the catalog did not answer when it did not. */
+export interface Usables {
+  readonly templates: readonly Usable[];
+  readonly error?: string;
+}
+
+/**
+ * Every template the person may start a conversation on (ORC-0077 point
+ * 10): any the catalog lets them see, on any item. A conversation runs as
+ * its person, so it needs no agent of the template's here. Undefined when
+ * the hub reads no catalog.
+ */
+export async function usableTemplates(ctx: AppContext, p: Principal): Promise<Usables | undefined> {
+  const setting = catalogAsk(ctx.config);
+  if (!setting) return undefined;
+  const started = Date.now();
+  try {
+    const templates = (await seenBy(ctx, p, setting, await listed_(ctx, p, setting))).map(usable).sort((a, b) => a.title.localeCompare(b.title));
+    ctx.log.info('catalog.templates.usable', { usable: templates.length, ms: Date.now() - started });
+    return { templates };
+  } catch (err) {
+    const error = (err as Error).name === 'TimeoutError' ? 'the catalog did not answer in time' : (err as Error).message;
+    ctx.log.warn('catalog.templates.failed', { error, ms: Date.now() - started });
+    return { templates: [], error };
+  }
+}
+
 /** The kinds a template's `offered` field names, as the runtime writes it: kind names joined by commas, each an address or a code that was a kind's prefix. */
 export function offeredKinds(offered: string | null): readonly string[] {
   return (offered ?? '').split(',').map((k) => k.trim()).filter(Boolean);
@@ -105,19 +151,14 @@ export async function offerFor(ctx: AppContext, p: Principal, item: ItemState): 
   const log = ctx.log.child({ task: 'catalog.templates' });
   const started = Date.now();
   try {
-    const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested&limit=${ROWS}`)).entities;
+    const listed = await listed_(ctx, p, setting);
     const offers = new Map<string, boolean>();
     for (const e of listed) offers.set(e.key, (await kindIds(ctx.db, p.orgId, offeredKinds(e.fields.offered))).includes(item.kindId));
     const onKind = listed.filter((e) => offers.get(e.key));
     const agents = await templateAgents(ctx, p.orgId, onKind.map((e) => e.key));
     const reachable = onKind.filter((e) => agents.get(e.key)?.scopes.some((s) => scopeReaches(s, item.workspaceId)));
-    const person = await personOf(ctx.db, p);
-    const seen = await Promise.all(
-      reachable.map(async (e) => LetsInSchema.parse(await catalogCall(ctx, p.orgId, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` })).letsIn),
-    );
-    const templates = reachable
-      .filter((_, n) => seen[n])
-      .map((e): Template => ({ name: e.key, title: e.title?.trim() || e.key, discipline: e.fields.discipline, version: e.fields.version ?? null, owner: e.fields.owner, model: e.fields.model, tested: e.fields.tested, agentId: agents.get(e.key)!.id }))
+    const templates = (await seenBy(ctx, p, setting, reachable))
+      .map((e): Template => ({ ...usable(e), agentId: agents.get(e.key)!.id }))
       .sort((a, b) => a.title.localeCompare(b.title));
     log.info('catalog.templates.offered', { item: item.key, listed: listed.length, onKind: onKind.length, offered: templates.length, ms: Date.now() - started });
     return { templates, mayHand };

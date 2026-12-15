@@ -129,7 +129,9 @@ async function wordsFor(db: Db, at: Pick<Hosted, 'id'>, text: string): Promise<s
 async function open(tx: Db, at: Hosted, text: string): Promise<void> {
   const person = await personOf(tx, at.user_id);
   const name = await hostName(tx, at, text);
-  await put(tx, at, at.session !== null ? { do: 'resume', conversation: at.id, person, name, session: at.session } : { do: 'start', conversation: at.id, person, name });
+  // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
+  const on = at.host === SHARED_HOST && at.template ? { template: at.template } : {};
+  await put(tx, at, at.session !== null ? { do: 'resume', conversation: at.id, person, name, session: at.session, ...on } : { do: 'start', conversation: at.id, person, name, ...on });
   await keep(tx, at, { state: 'opening', n: 0 });
   // The start is timed from the person's ask that waits for it, kept through a resume that becomes a start.
   await tx.query("update sprout_hosted set asked_at = coalesce(asked_at, (select min(q.created_at) from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken')), now()) where conversation_id = $1", [at.id]);

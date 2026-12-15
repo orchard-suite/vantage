@@ -40,6 +40,8 @@ interface Opens extends Named {
   readonly person: string;
   /** What the conversation is called where its person sees it on the host. */
   readonly name: string;
+  /** The agent template it runs on, by name, where the host runs more than one: the shared host. A host that runs one agent leaves it be. */
+  readonly template?: string;
 }
 
 /** What the hub says to a host. */

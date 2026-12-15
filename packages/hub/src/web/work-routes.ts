@@ -4,7 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
-import { startOffer } from '../tracking/order-start.ts';
+import { startOffer } from '../sprout/item-start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { shownDocument } from '../access/narrowing.ts';
@@ -279,7 +279,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
       insight,
       agents: working,
-      start: await startOffer(ctx, p, f, working.offer?.templates ?? []),
+      start: await startOffer(ctx, p, f),
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       alignment,
       reader: p.userId,
