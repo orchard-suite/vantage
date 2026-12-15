@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.78.0](https://github.com/orchard-suite/vantage/compare/v6.77.0...v6.78.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a delivery path names a tier ([91f7ce9](https://github.com/orchard-suite/vantage/commit/91f7ce9e432925efcfea1e3e4bc2e61ba5ae13b6))
+
 ## [6.77.0](https://github.com/orchard-suite/vantage/compare/v6.76.0...v6.77.0) (2026-12-15)
 
 ### Features
