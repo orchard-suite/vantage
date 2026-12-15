@@ -2102,6 +2102,39 @@ export interface IndexTarget {
   when it has errors or a view scores under 60. The better answer opens in
   the editor as an unsaved draft for the author to adjust and create. One
   generation runs per person at a time.
+- A conversation on a host (ORC-0077): Vantage owns every agent
+  conversation, with its words, its person, and the host it runs on, and
+  talks to every host with one contract of six verbs (start, send,
+  interrupt, stream, resume, stop), written in `docs/host-contract.md`
+  and held by one suite (`packages/host`, `vantage host check`). The
+  first host is a person's own machine. Where a Platform admin turned
+  `hosts.own_machines` on in Sprout's settings, a person names a machine
+  with `vantage host on`, and a new chat in Sprout may be started on it:
+  the box says where the conversation runs, and a machine's conversation
+  runs there in the agent the machine has, with the person's own sign-ins
+  and none of the hub's model or tools. The hub keeps the conversation's
+  events as it keeps any other, so its person reads it live in the
+  browser, and keeps the line of messages that wait, handing the host one
+  at a time; a stop interrupts the turn on the machine, and a turn the
+  agent begins itself, when work it left running ends, lands in the
+  conversation like any other. Such a conversation takes words and a
+  stop: files, a fork, a rewind, and a choice of model or mode are
+  refused, since the session is the machine's. The machine calls out and
+  the hub never calls in: its listener holds a line, commands down one
+  event stream and what the host says up as lines
+  (`/api/v1/hosts/<machine>/frames`), acting as the person, so a machine
+  carries only its own person's conversations, and a host that says it
+  runs for someone else is refused. A command waits in the hub until the
+  host answers it and is sent again when the line opens, and every
+  command is safe to take twice, so a line that drops or a machine that
+  sleeps loses nothing. While the hub has not heard from the machine for
+  45 seconds and a message or a turn waits on it, the conversation says
+  it waits on the machine, and says so no more once the machine is back.
+  A runner that starts again holds nothing open: a turn that was under
+  way reads as failed, and the next message resumes the session the
+  runner kept. With the setting off no machine is named or listed, no
+  message goes to one, and a machine's line is refused; what was said
+  stays readable.
 - Sprout (ORC-0063, VAN-5027): each person talks to Claude Code inside
   the hub. Claude Code runs in the hub's engine, apart from the pages
   people read (below), or, with `SPROUT_RUNS_IN=graft`, in Graft's seats'
@@ -3427,7 +3460,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Desk's other end, and the catalog row read it; nobody is a fault
   (orphan, unowned), counted by space on the catalog's workspace row,
   and the check that carries orders gives it an owner by rule or asks a
-  person in the same pass. An
+  person in the same pass, except on an item a tracker mirrors, whose
+  owner is set in the tracker; it withdraws its own owner question once
+  the item has an owner or a tracker mirrors it. An
   approval is never filed as a task, and the Stop hook lets go of an
   item at a person's gate. The worker, as it
   starts, rewrites every saved kind built on a shipped kind from the

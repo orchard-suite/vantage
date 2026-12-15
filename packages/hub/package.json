@@ -24,6 +24,7 @@
     "@opentelemetry/sdk-metrics": "^2.12.0",
     "@opentelemetry/sdk-trace-node": "^2.12.0",
     "@vantage/connectors": "workspace:*",
+    "@vantage/host": "workspace:*",
     "@vantage/export": "workspace:*",
     "@vantage/import": "workspace:*",
     "@vantage/layout": "workspace:*",

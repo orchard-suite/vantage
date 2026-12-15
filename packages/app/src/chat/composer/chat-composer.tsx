@@ -19,6 +19,7 @@ import type { ShortcutContext } from '../keys/shortcut.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
 import type { ModelPickerProps } from '../model/model-picker.tsx';
 import type { PersonaPickerProps } from './persona-picker.tsx';
+import type { HostPickerProps } from './host-picker.tsx';
 import { ComposerControlsBar } from './controls-bar.tsx';
 import { useRestingComposerControlsLayout } from './use-resting-layout.ts';
 import { useComposerRestingTransition } from './use-resting-transition.ts';
@@ -90,6 +91,7 @@ export interface ChatComposerProps {
   /** The model and its level, picked under the box; none shows no picker. */
   readonly modelPicker?: ModelPickerProps;
   readonly personaPicker?: PersonaPickerProps;
+  readonly hostPicker?: HostPickerProps;
   /**
    * Sends the words; `now` stops the answer under way and sends them next, and `intent` says
    * where the page goes after: it stays, starts in the background, or moves on. The owner clears
@@ -139,7 +141,7 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, personaPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, personaPicker, hostPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -207,8 +209,10 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     flushSync(() => collapse.onFocus());
     return editor.current?.insertMarkdownAtEnd(text) ?? false;
   });
-  const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: answering || editingQueued, store: fileStore, mention: mentionAtEnd });
-  const context = useConversationContext({ draftKey, disabled: answering || editingQueued, store: fileStore });
+  // A conversation on a machine takes words: its agent reads the machine's own files (ORC-0077).
+  const noFiles = answering || editingQueued || !!hostPicker?.host;
+  const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: noFiles, store: fileStore, mention: mentionAtEnd });
+  const context = useConversationContext({ draftKey, disabled: noFiles, store: fileStore });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });
   const stash = useComposerStash({
     prompt,
@@ -235,6 +239,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     <ComposerControlsBar
       modelPicker={modelPicker}
       personaPicker={personaPicker}
+      hostPicker={hostPicker}
       pickerOpen={pickerOpen}
       onPickerOpenChange={setPickerOpen}
       mode={mode}
@@ -504,7 +509,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
             <div className="flex items-center gap-2" data-chat-composer-footer="true">
               <div ref={expanded.attachControls} data-chat-composer-controls="footer" data-chat-composer-footer-controls="true" className="relative flex min-w-0 flex-1 items-center gap-0.5">
                 <input {...intake.pickerProps} />
-                <Button type="button" variant="ghost-muted" size="icon-sm" aria-label="Attach files" disabled={answering || editingQueued} onClick={intake.openPicker} onPointerDown={(event) => event.preventDefault()}>
+                <Button type="button" variant="ghost-muted" size="icon-sm" aria-label="Attach files" disabled={noFiles} onClick={intake.openPicker} onPointerDown={(event) => event.preventDefault()}>
                   <PaperclipIcon />
                 </Button>
                 {controls}

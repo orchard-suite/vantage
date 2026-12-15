@@ -5,7 +5,7 @@ import { hubFetch } from '../../lib/door.ts';
 
 const at = (id: string): string => `${SPROUT_API}/${encodeURIComponent(id)}`;
 
-export const startConversation = (model?: string): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, model ? { model } : {});
+export const startConversation = (model?: string, host?: string): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, host ? { host } : model ? { model } : {});
 
 /** The person's conversation for today, made by their first message of the day, with their device's zone for a person whose day follows it. */
 export const startToday = (model?: string): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, { today: true, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(model ? { model } : {}) });

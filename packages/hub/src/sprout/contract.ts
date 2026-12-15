@@ -7,6 +7,7 @@
  * one it holds, then the live ones, so nothing is doubled or lost.
  */
 import { isPageRef, type PageRef } from './page-ref.ts';
+import type { SproutAttachment } from './attachment-kinds.ts';
 
 /** Where a conversation stands, as its list shows it (VAN-5027). */
 export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
@@ -58,6 +59,7 @@ export interface SproutModels {
 }
 
 export { PAGE_ACTS, PAGE_LIMITS, type PageAct, type PageActKind, type PageRef, type PageThing } from './page-ref.ts';
+export { ATTACHMENT_IMAGE_TYPES, ATTACHMENT_MAX_BYTES, ATTACHMENTS_PER_MESSAGE, attachmentKind, attachmentType, type AttachmentKind, type SproutAttachment } from './attachment-kinds.ts';
 
 export interface Tokens {
   readonly input: number;
@@ -205,6 +207,8 @@ export type EventBody =
   /** This conversation was forked from `from` after one of its turns: what came before is a copy, and its first turn goes on from `point` in a session of its own. */
   | { readonly kind: 'forked'; readonly from: string; readonly title: string; readonly point: string }
   | { readonly kind: 'state'; readonly state: ConversationState }
+  /** The conversation runs on its person's machine (ORC-0077): `waits` while the hub cannot reach the machine, as when it sleeps, and not once it is back. */
+  | { readonly kind: 'host'; readonly machine: string; readonly waits: boolean }
   | { readonly kind: 'model'; readonly model: string }
   /** The persona the conversation follows from its next turn (VAN-5046); `fell` when the one it named could not be followed, and why. */
   | { readonly kind: 'persona'; readonly persona: string | null; readonly fell?: PersonaFell }
@@ -301,6 +305,10 @@ export interface ConversationSummary {
   readonly side?: true;
   /** Its person's conversation for this day (YYYY-MM-DD in their zone), where Sprout is their chief of staff; a one-off has none. */
   readonly day?: string;
+  /** The machine it runs on, by the name its person gave it (ORC-0077); one with none runs in the hub. */
+  readonly host?: string;
+  /** The agent it runs in, as its host names it; one with none is Sprout's own. */
+  readonly template?: string;
 }
 
 /**
@@ -320,18 +328,6 @@ export interface ConversationChange {
 }
 
 /**
- * A file sent with a message: stored in the hub under its conversation, named
- * by its bytes' hash and its kind's extension, and handed to the model as a
- * picture or a document. It goes with the conversation.
- */
-export interface SproutAttachment {
-  readonly id: string;
-  readonly name: string;
-  readonly mimeType: string;
-  readonly size: number;
-}
-
-/**
  * Sprout's tools that show the person something in the conversation, as
  * Claude Code names their calls: words sent while the turn works, and a
  * page it drew. The chat draws each call as what it shows, never as a step.
@@ -339,39 +335,6 @@ export interface SproutAttachment {
 export const SHOW_TOOLS = { message: 'mcp__sprout__send_to_user', page: 'mcp__sprout__html_render', act: 'mcp__sprout__show_on_page' } as const;
 /** The most a sent message, a page, and a page's title may hold, in characters. */
 export const SHOW_LIMITS = { message: 4000, page: 200_000, title: 200 } as const;
-
-/** What the model reads a file as: a picture, a PDF, or plain text. */
-export type AttachmentKind = 'image' | 'pdf' | 'text';
-
-/** The types the model reads as pictures. */
-export const ATTACHMENT_IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
-/** Each kind's largest file, in bytes: the model's own limit for a picture, and a size a turn carries for the rest. */
-export const ATTACHMENT_MAX_BYTES: Readonly<Record<AttachmentKind, number>> = { image: 5 * 1024 * 1024, pdf: 20 * 1024 * 1024, text: 1024 * 1024 };
-export const ATTACHMENTS_PER_MESSAGE = 10;
-/** Kinds of text the model reads as they are, beyond `text/*`. */
-const TEXT_TYPES: ReadonlySet<string> = new Set(['application/json', 'application/xml', 'application/yaml', 'application/x-yaml', 'application/toml', 'application/javascript', 'application/typescript', 'application/sql', 'application/x-sh']);
-/** Names that are text whatever type the browser gave them. */
-const TEXT_NAME = /\.(txt|md|markdown|csv|tsv|json|jsonl|ya?ml|toml|xml|html?|css|scss|js|jsx|mjs|cjs|ts|tsx|py|rb|go|rs|java|kt|cs|c|h|cpp|hpp|swift|php|sh|bash|zsh|ps1|sql|tf|hcl|ini|cfg|conf|env\.example|log|diff|patch)$/i;
-const IMAGE_BY_NAME: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-
-/** A file's type as the hub keeps it: the browser's, or a guess from its name when the browser gave none. */
-export function attachmentType(name: string, type: string): string {
-  const given = type.split(';', 1)[0]!.trim().toLowerCase();
-  if (given !== '' && given !== 'application/octet-stream') return given;
-  const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-  if (IMAGE_BY_NAME[ext]) return IMAGE_BY_NAME[ext];
-  if (ext === 'pdf') return 'application/pdf';
-  return TEXT_NAME.test(name) ? 'text/plain' : given;
-}
-
-/** How the model reads a file of this name and type, or nothing when it cannot. */
-export function attachmentKind(name: string, type: string): AttachmentKind | undefined {
-  const t = attachmentType(name, type);
-  if (ATTACHMENT_IMAGE_TYPES.includes(t)) return 'image';
-  if (t === 'application/pdf') return 'pdf';
-  if (t.startsWith('text/') || TEXT_TYPES.has(t) || TEXT_NAME.test(name)) return 'text';
-  return undefined;
-}
 
 /** Where a conversation's file is read from. */
 export const attachmentPath = (conversationId: string, id: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(id)}`;
@@ -422,6 +385,21 @@ export interface ConversationMatch {
 /** The models a person may pick, as `SproutModels`. */
 export const SPROUT_MODELS_API = '/api/sprout/models';
 
+/** The machines a person named as hosts of their own conversations (ORC-0077). */
+export const SPROUT_HOSTS_API = '/api/sprout/hosts';
+
+/** One machine a person named: the agent its runner last said it runs, and whether the hub reaches it now. */
+export interface SproutHost {
+  readonly machine: string;
+  readonly agent?: string;
+  readonly here: boolean;
+}
+
+/** What `SPROUT_HOSTS_API` answers. */
+export interface SproutHosts {
+  readonly hosts: readonly SproutHost[];
+}
+
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */
 export const SPROUT_PERSONAS_API = '/api/sprout/personas';
 
@@ -469,6 +447,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'rewound',
   'forked',
   'state',
+  'host',
   'model',
   'persona',
   'mode',
@@ -566,6 +545,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'from') && str(o, 'title') && str(o, 'point');
     case 'state':
       return ['working', 'waiting', 'done', 'failed'].includes(String(o['state']));
+    case 'host':
+      return str(o, 'machine') && typeof o['waits'] === 'boolean';
     case 'model':
       return str(o, 'model');
     case 'persona':

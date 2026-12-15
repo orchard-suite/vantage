@@ -7,11 +7,13 @@ import { overLimit, scaled, type Costs } from './test-cost.ts';
 test('a test file made slow on purpose is over the limit, and a quick one beside it is not', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cost-'));
   try {
-    writeFileSync(join(dir, 'slow.test.ts'), "import { test } from 'bun:test';\ntest('burns', () => { const end = process.cpuUsage().user + 600_000; while (process.cpuUsage().user < end); });\n");
+    writeFileSync(join(dir, 'slow.test.ts'), "import { test } from 'bun:test';\ntest('burns', () => { const end = process.cpuUsage().user + 600_000; while (process.cpuUsage().user < end); }, 300_000);\n");
     writeFileSync(join(dir, 'quick.test.ts'), "import { test } from 'bun:test';\ntest('adds', () => { if (1 + 1 !== 2) throw new Error('no'); });\n");
     const report = join(dir, 'cost.json');
-    const run = Bun.spawn(['bun', 'test', '--preload', join(import.meta.dir, 'test-cost.ts'), './slow.test.ts', './quick.test.ts'], { cwd: dir, env: { ...process.env, VANTAGE_TEST_COST: report }, stdout: 'ignore', stderr: 'ignore' });
-    expect(await run.exited).toBe(0);
+    // A busy machine gives the burn its processor time slowly; the limit, not bun's own timeout, is what this reads.
+    const run = Bun.spawn(['bun', 'test', '--timeout', '120000', '--preload', join(import.meta.dir, 'test-cost.ts'), './slow.test.ts', './quick.test.ts'], { cwd: dir, env: { ...process.env, VANTAGE_TEST_COST: report }, stdout: 'ignore', stderr: 'pipe' });
+    const [code, err] = await Promise.all([run.exited, new Response(run.stderr).text()]);
+    expect({ code, err: code === 0 ? '' : err }).toEqual({ code: 0, err: '' });
     const costs = JSON.parse(readFileSync(report, 'utf8')) as Costs;
     expect(Object.keys(costs).length).toBe(2);
     const over = overLimit(costs, 0.5);

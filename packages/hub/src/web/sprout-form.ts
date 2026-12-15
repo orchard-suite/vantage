@@ -26,7 +26,7 @@ export interface SproutForm {
   readonly personas: readonly string[];
   readonly skills: { readonly workspaces: readonly string[]; readonly chief: string; readonly teams: readonly { readonly slug: string; readonly name: string }[]; readonly chiefs: readonly string[]; readonly shipped: string };
   readonly seat: { readonly name: string; readonly usdMonth: number | null; readonly bought: number | null; readonly notRenewed: number | null };
-  /** What stays in the text: the marketplace and how conversations are kept, in words. */
+  /** What stays in the text: the marketplace, how conversations are kept, and where they may run, in words. */
   readonly kept: readonly string[];
 }
 
@@ -45,7 +45,7 @@ export function sproutForm(t: { readonly version: string; readonly text: string 
     personas: c.personas,
     skills: { workspaces: s.skills.workspaces, chief: s.skills.chief ?? '', teams: c.teams, chiefs: c.chiefs, shipped: c.shipped },
     seat: { name: s.seat?.name ?? '', usdMonth: s.seat?.usd_month ?? null, bought: s.seat?.bought ?? null, notRenewed: s.seat?.not_renewed ?? null },
-    kept: [m ? `Skills come from the marketplace ${m.repository}${m.ref ? ` at ${m.ref}` : ''}.` : 'No marketplace.', s.records?.mode === 'records' ? 'Conversations are kept as records.' : 'Conversations are private.'],
+    kept: [m ? `Skills come from the marketplace ${m.repository}${m.ref ? ` at ${m.ref}` : ''}.` : 'No marketplace.', s.records?.mode === 'records' ? 'Conversations are kept as records.' : 'Conversations are private.', s.hosts.own_machines ? 'People may name their own machine as a host.' : 'Conversations run only in the hub.'],
   };
 }
 

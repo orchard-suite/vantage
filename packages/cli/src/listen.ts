@@ -4,15 +4,19 @@
  * that runs while the machine is awake (launchd on a Mac, a systemd user
  * unit on Linux); `--uninstall` takes it away and tells the hub. With no
  * flag it runs: it beats every fifteen seconds and resumes each session
- * of this machine whose wait ended. It starts through a small launcher
+ * of this machine whose wait ended. While its person names the machine as
+ * a host (ORC-0077), it also holds the machine's line to the hub, with the
+ * runner at its end. It starts through a small launcher
  * that reads the plugin's newest folder, and it stops when that folder
  * moves, so the login agent starts it again on the new code.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { hubConfigPath, listenOnce, machineName, readHubLink, restOf, Sent, type Programs } from '@vantage/mcp';
+import { hostLoop } from './host.ts';
+import { findProgram } from './programs.ts';
 
 /** How often the listener beats: the same as a bridge, so the hub knows within a minute that the machine slept or woke. */
 const BEAT_MS = 15_000;
@@ -35,12 +39,6 @@ const rootPath = (dir: string): string => join(dir, 'plugin-root');
 
 /** This checkout's root: the folder that holds packages/. */
 const ownRoot = (): string => resolve(import.meta.dir, '../../..');
-
-/** A program on the PATH, or at one of the places its installer puts it. */
-function findProgram(name: string, also: readonly (string | undefined)[], env: NodeJS.ProcessEnv): string | undefined {
-  for (const dir of (env['PATH'] ?? '').split(delimiter)) if (dir && existsSync(join(dir, name))) return join(dir, name);
-  return also.find((p): p is string => !!p && existsSync(p));
-}
 
 /** The programs this machine resumes sessions with. */
 export function programsOf(env: NodeJS.ProcessEnv = process.env): Programs {
@@ -163,6 +161,14 @@ export async function listen(env: NodeJS.ProcessEnv = process.env, once = false)
   const log = (line: string): void => void process.stderr.write(`${new Date().toISOString()} ${line}\n`);
   const started = existsSync(rootPath(dir)) ? readFileSync(rootPath(dir), 'utf8').trim() : undefined;
   log(`vantage listen: listening on ${machine} for ${Object.keys(programs).join(', ')} sessions`);
+  // The machine's line as a host runs beside the beats, and ends with them.
+  const ending = new AbortController();
+  const hosting = once ? Promise.resolve() : hostLoop({ link, machine, signal: ending.signal, env, log });
+  const end = async (code: number): Promise<number> => {
+    ending.abort();
+    await hosting;
+    return code;
+  };
   for (;;) {
     try {
       const resumed = await listenOnce({ rest, machine, programs, sent, log });
@@ -177,7 +183,7 @@ export async function listen(env: NodeJS.ProcessEnv = process.env, once = false)
     // The plugin moved to a new folder: stop, and the login agent starts the listener again from there.
     if (started && existsSync(rootPath(dir)) && readFileSync(rootPath(dir), 'utf8').trim() !== started) {
       log('vantage listen: the plugin moved; starting again from its new folder');
-      return 0;
+      return end(0);
     }
     await new Promise((r) => setTimeout(r, BEAT_MS));
   }

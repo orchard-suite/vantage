@@ -1,7 +1,8 @@
 // upstream: t3code composer.controls@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 // upstream: t3code apps/web/src/components/chat/ComposerControlsBar.tsx@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
- * The controls under the box: the model picker first, then the persona
+ * The controls under the box: where the conversation runs (Sprout's own,
+ * ORC-0077), then the model picker, then the persona
  * picker, then the plan mode block, then a menu that holds the block once the row is too narrow for
  * it. The same row shows in the open box's footer and, on a phone, under
  * the folded box. Sprout's one mode is plan mode, so its block always
@@ -10,6 +11,7 @@
 import type { ConversationMode } from '../../../../hub/src/sprout/contract.ts';
 import { ModelPicker, type ModelPickerProps } from '../model/model-picker.tsx';
 import { PersonaPicker, type PersonaPickerProps } from './persona-picker.tsx';
+import { HostPicker, type HostPickerProps } from './host-picker.tsx';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import { EllipsisIcon } from '../ui/icons.tsx';
@@ -37,10 +39,12 @@ function CompactComposerControlsMenu({ mode, hidden, onMode }: { readonly mode: 
   );
 }
 
-export function ComposerControlsBar({ modelPicker, personaPicker, pickerOpen, onPickerOpenChange, mode, onMode, collapsed, hidden, measuredHiddenBlockCount, iconOnlyBlockCount }: {
+export function ComposerControlsBar({ modelPicker, personaPicker, hostPicker, pickerOpen, onPickerOpenChange, mode, onMode, collapsed, hidden, measuredHiddenBlockCount, iconOnlyBlockCount }: {
   readonly modelPicker: ModelPickerProps | undefined;
   /** The persona the conversation follows, beside the model (VAN-5046). */
   readonly personaPicker?: PersonaPickerProps | undefined;
+  /** Where the conversation runs (ORC-0077). On a machine of the person's own, the model, the persona, and the mode are that machine's agent's, so none shows. */
+  readonly hostPicker?: HostPickerProps | undefined;
   readonly pickerOpen: boolean;
   readonly onPickerOpenChange: (open: boolean) => void;
   readonly mode: ConversationMode;
@@ -53,11 +57,13 @@ export function ComposerControlsBar({ modelPicker, personaPicker, pickerOpen, on
   readonly iconOnlyBlockCount: number;
 }) {
   const { hiddenBlockCount, hiddenBlockIds, overflowShowsPermissions } = resolveComposerControlsOwnership({ matchesDefault: false, collapsed, measuredHiddenBlockCount });
-  const blocks = [{ id: 'mode', content: <ConversationModeToggle mode={mode} onChange={onMode} shortcut={!overflowShowsPermissions} /> }];
+  const hosted = !!hostPicker?.host;
+  const blocks = hosted ? [] : [{ id: 'mode', content: <ConversationModeToggle mode={mode} onChange={onMode} shortcut={!overflowShowsPermissions} /> }];
   return (
     <>
-      {modelPicker ? <ModelPicker {...modelPicker} open={pickerOpen && !hidden} onOpenChange={onPickerOpenChange} /> : null}
-      {personaPicker ? <PersonaPicker {...personaPicker} hidden={hidden} /> : null}
+      {hostPicker ? <HostPicker {...hostPicker} hidden={hidden} /> : null}
+      {modelPicker && !hosted ? <ModelPicker {...modelPicker} open={pickerOpen && !hidden} onOpenChange={onPickerOpenChange} /> : null}
+      {personaPicker && !hosted ? <PersonaPicker {...personaPicker} hidden={hidden} /> : null}
       {blocks.map((block, index) => {
         const blockHidden = index >= blocks.length - hiddenBlockCount;
         const iconOnly = index >= blocks.length - iconOnlyBlockCount;
@@ -78,8 +84,8 @@ export function ComposerControlsBar({ modelPicker, personaPicker, pickerOpen, on
           </div>
         );
       })}
-      <div data-resting-controls-overflow aria-hidden={hiddenBlockIds.length === 0 || undefined} inert={hiddenBlockIds.length === 0 || undefined} className={cn('min-w-0 shrink-0', hiddenBlockIds.length === 0 && 'pointer-events-none invisible absolute')}>
-        <CompactComposerControlsMenu mode={mode} hidden={hidden || hiddenBlockIds.length === 0} onMode={onMode} />
+      <div data-resting-controls-overflow aria-hidden={hosted || hiddenBlockIds.length === 0 || undefined} inert={hosted || hiddenBlockIds.length === 0 || undefined} className={cn('min-w-0 shrink-0', (hosted || hiddenBlockIds.length === 0) && 'pointer-events-none invisible absolute')}>
+        <CompactComposerControlsMenu mode={mode} hidden={hidden || hosted || hiddenBlockIds.length === 0} onMode={onMode} />
       </div>
     </>
   );

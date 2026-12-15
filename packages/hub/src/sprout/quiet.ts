@@ -34,7 +34,7 @@ export async function compactQuiet(db: Db, cache: Config['SPROUT_CACHE'], now: D
   const after = quietAfter(cache);
   const rows = await db.query<{ id: string }>(
     `update sprout_conversations c set quiet_at = $3
-      where c.state = 'done' and c.ended_at is not null
+      where c.state = 'done' and c.ended_at is not null and c.host is null
         and c.ended_at <= $3::timestamptz - ($1::text || ' milliseconds')::interval
         and c.ended_at > $3::timestamptz - ($2::text || ' milliseconds')::interval
         and (c.quiet_at is null or c.quiet_at < c.ended_at)
