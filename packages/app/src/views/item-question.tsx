@@ -27,6 +27,7 @@
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AskCard, Explained } from '../../../hub/src/tracking/questions.ts';
+import { cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { mentionSource } from '../chat/composer/menu-items.ts';
 import { dock as shared, type DockStore } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -110,7 +111,7 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
     if (step) return stepDone(true);
     send(picks, words);
   };
-  const box = approval ? (picked?.note === 'needed' ? `Why ${picked.label.toLowerCase()}? Say it here, then Send` : 'A note to go with your choice') : step ? 'A note to go with it, or why you cannot do it' : card.choices.length ? 'Or answer in your own words' : 'Your answer';
+  const box = cardBox(card, picked);
   const pick = card.choices.find((c) => c.pick && c.because);
   return (
     <div className="iq">

@@ -39,6 +39,7 @@ import { recordMiss, writerOf } from '../tracking/card-misses.ts';
 import { actorOf } from '../tracking/write.ts';
 import { approvalCards } from './approval-card.ts';
 import { explainedOf } from './card-facts.ts';
+import { cardBox } from '../tracking/card-box.ts';
 import { questionOf } from './stage.ts';
 
 /** The cold reader's instructions: the one file Explain and the daily eval run both read (VAN-0014). */
@@ -57,6 +58,7 @@ export function cardText(item: Pick<ItemState, 'key' | 'title'>, state: string, 
     ...(card.why ? [`Why now: ${card.why}`] : []),
     `What it asks: ${card.text}`,
     ...(card.choices.length ? ['Choices:', ...card.choices.map((c) => `- ${c.label}${c.pick ? ' (marked Recommended)' : ''}: ${c.line}${c.then ? ` If picked: ${c.then}` : ''}${c.pick && c.because ? ` Why it is recommended: ${c.because}` : ''}`)] : ['It offers no choices: the reader answers in their own words.']),
+    `Under the card, a box to type in, marked: ${cardBox(card)}`,
     ...(card.then && !card.choices.length ? [`What an answer starts: ${card.then}`] : []),
     ...(card.silent ? [`With no answer: ${card.silent}`] : []),
   ].join('\n');
