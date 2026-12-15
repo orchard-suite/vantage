@@ -15,9 +15,9 @@ async function itemIn(t: TestApp, headers: Headers, workspace: string, prefix: s
 
 const personalOf = async (t: TestApp, headers: Headers): Promise<string> => ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
 
-/** Grace owns a workspace with an item; Ada owns her own; Lin, the admin, may make Ada an org reader. */
+/** Grace owns a workspace with an item; Ada owns her own; an admin may make Ada an org reader. */
 const shop = world(async (t) => {
-  const admin = (await t.bearer('lin', { admin: true })).headers;
+  const admin = (await t.bearer('admin', { admin: true })).headers;
   const ada = await t.bearer('ada', { admin: false });
   const grace = (await t.bearer('grace', { admin: false })).headers;
   const mine = await personalOf(t, ada.headers);
