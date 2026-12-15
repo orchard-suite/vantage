@@ -2,9 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { sproutDoor } from '../mcp/index.ts';
-import { personPrincipal } from '../models/desk.ts';
 import { SAMPLE_YAML, bare } from '../testing.ts';
-import { SPROUT_AGENT } from './principal.ts';
+import { sproutPrincipal } from './principal.ts';
 import { createConversation, deleteConversations } from './store.ts';
 
 describe("Sprout's door into the hub", () => {
@@ -14,8 +13,7 @@ describe("Sprout's door into the hub", () => {
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
     const owner = { orgId: me.principal.orgId, userId: me.principal.userId };
     const c = await createConversation(t.ctx.db, owner, '');
-    const person = (await personPrincipal(t.ctx.db, owner.userId))!;
-    const door = sproutDoor(t.ctx, { ...person, surface: 'mcp', agent: SPROUT_AGENT, conversation: c.id }, [], async () => 'never asked');
+    const door = sproutDoor(t.ctx, (await sproutPrincipal(t.ctx.db, owner.userId, c.id))!, [], async () => 'never asked');
     const [client, server] = InMemoryTransport.createLinkedPair();
     await door.server.connect(server);
     const mcp = new Client({ name: 'test', version: '0' });
