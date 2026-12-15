@@ -45,6 +45,10 @@ describe('the path to an item', () => {
   test('an item with parts is done with its last part, and a done item has no path', () => {
     const items = map(item('top', { leaves: ['p1', 'p2'] }), item('p1'), item('p2'));
     expect(pathOf({ target: 'top', items, lines: [line('top', ['p1', 'p2'])] }).likely).toBe(20);
+    // Every part is the target's own work, never only ahead of another part, so no part is offered to go first.
+    const top = pathOf({ target: 'top', items: map(item('top', { leaves: ['p2', 'p1'] }), item('p1'), item('p2')), lines: [line('top', ['p1', 'p2'])] });
+    expect(top.lanes[0]!.steps.map((s) => [s.id, s.why])).toEqual([['p1', 'part'], ['p2', 'part']]);
+    expect(top.fast).toEqual([]);
     expect(pathOf({ target: 'p1', items: map(item('p1', { open: false })), lines: [] }).done).toBe(true);
   });
 
