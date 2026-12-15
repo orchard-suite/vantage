@@ -34,6 +34,7 @@ import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
 import { Rail } from './item-rail.tsx';
 import { HeroHead } from './item-hero.tsx';
+import { AtWork, atWork, ownSteps, YourSteps as PathSteps } from './item-at-work.tsx';
 
 /** A move that asks for a note opens its form under the moves; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
@@ -74,8 +75,8 @@ function Track({ steps }: { readonly steps: readonly TrackStep[] }) {
   );
 }
 
-/** Hold it, watch it to hear about it without holding it, or move it out of its track (drop it, park it). */
-function MoreMenu({ m, aside, press }: { readonly m: ItemModel; readonly aside: readonly MoveModel[]; readonly press: (o: MoveModel) => void }) {
+/** Hold it, watch it to hear about it without holding it, move it out of its track (drop it, park it), or, last, start it by hand. */
+function MoreMenu({ m, aside, hand, press }: { readonly m: ItemModel; readonly aside: readonly MoveModel[]; readonly hand: readonly MoveModel[]; readonly press: (o: MoveModel) => void }) {
   const w = useWrite();
   const act = (path: 'hold' | 'release', body: unknown) => () => void w.run('POST', `${m.api}/${path}`, body);
   return (
@@ -97,6 +98,11 @@ function MoreMenu({ m, aside, press }: { readonly m: ItemModel; readonly aside: 
         <button role="menuitem" type="button" title={m.watching ? 'Stop hearing about it' : 'Get updates without working on it'} onClick={act(m.watching ? 'release' : 'hold', { watch: true })}>
           {m.watching ? 'Stop watching' : 'Watch'}
         </button>
+        {hand.map((o) => (
+          <button key={o.to} role="menuitem" type="button" title={`${o.label}: you take it and work it yourself`} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); press(o); }}>
+            {`${o.button} by hand`}
+          </button>
+        ))}
       </div>
       <WriteError text={w.error} />
     </details>
@@ -169,7 +175,7 @@ function MyPart({ x }: { readonly x: PartRow }) {
  */
 function Band({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
-  const [open, setOpen] = useState<string | null>(null);
+  const [opened, setOpen] = useState<string | null>(null);
   const moves = m.state.moves;
   // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
   const asking = !!m.agents?.runs?.question;
@@ -182,9 +188,11 @@ function Band({ m }: { readonly m: ItemModel }) {
   const leadSprout = !asking && !up && !!m.sprout?.lead;
   // An order its person moves sends them to the steps its goals wait on: the move is there.
   const steps = !asking && !up ? m.state.steps : undefined;
-  const lead = asking || leadSprout || up || steps ? undefined : ((m.state.lead ? shown.find((o) => o.to === m.state.lead) : undefined) ?? shown.find((o) => o.way === 'on'));
-  const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout} /> : null;
-  const note = moves.find((o) => o.to === open);
+  // A move that takes it by hand, where agents can work it, is the last choice, in the menu (VANW-2145).
+  const hand = shown.filter((o) => o.byHand);
+  const onCard = shown.filter((o) => !o.byHand);
+  const first = asking || leadSprout || up || steps ? undefined : ((m.state.lead ? onCard.find((o) => o.to === m.state.lead) : undefined) ?? onCard.find((o) => o.way === 'on'));
+  const note = moves.find((o) => o.to === opened);
   const press = (o: MoveModel): void => {
     if (o.note !== 'none') return setOpen(o.to);
     setOpen(null);
@@ -195,6 +203,9 @@ function Band({ m }: { readonly m: ItemModel }) {
   const yours = m.state.yours || asking || !!up || !!mine;
   // An item at rest (done or set aside) has no move to be anyone's; one still moving says plainly that the move is not the reader's.
   const whose = asking ? (m.agents?.runs?.question?.step ? 'Waits on you to do a step' : 'Waits on your answer') : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
+  // A move that is not the reader's offers no primary button (VANW-2145): its moves stay, quiet.
+  const lead = whose === 'Not your move' ? undefined : first;
+  const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout && whose !== 'Not your move'} /> : null;
   // When the move is on another item, this item's own state and tools follow it on one line.
   const away = !!up || !!mine || !!steps;
   // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.
@@ -206,7 +217,7 @@ function Band({ m }: { readonly m: ItemModel }) {
     <div className="ic-tools">
       {m.snooze && !m.snooze.until && !m.snooze.follows ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
       <PinMenu what={{ kind: 'item', ref: m.key }} />
-      <MoreMenu m={m} aside={shown.filter((o) => o.way === 'aside')} press={press} />
+      <MoreMenu m={m} aside={onCard.filter((o) => o.way === 'aside')} hand={hand} press={press} />
     </div>
   );
   return (
@@ -255,18 +266,18 @@ function Band({ m }: { readonly m: ItemModel }) {
         ) : null}
         <div className="it-moves">
           {leadSprout ? step : null}
-          {shown.filter((o) => o.way !== 'aside').map((o) => (
-            <button key={o.to} type="button" className={o === lead ? 'btn primary' : ended && o.way === 'back' ? 'btn ghost sm' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
+          {onCard.filter((o) => o.way !== 'aside').map((o) => (
+            <button key={o.to} type="button" className={o === lead ? 'btn primary' : ended && o.way === 'back' ? 'btn ghost sm' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : opened === o.to} title={o.label} onClick={() => press(o)}>
               {o.button}
             </button>
           ))}
           {m.sendBack && !carded.length ? (
-            <button type="button" className="btn" disabled={w.busy} aria-expanded={open === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(open === SEND_BACK ? null : SEND_BACK)}>
+            <button type="button" className="btn" disabled={w.busy} aria-expanded={opened === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(opened === SEND_BACK ? null : SEND_BACK)}>
               Send back
             </button>
           ) : null}
           {leadSprout ? null : step}
-          {m.stops ? (
+          {m.stops && !atWork(m) ? (
             <ActButton url={`${m.api}/release`} body={{ person: m.stops }} label="Stop the agent" title="Stop the agent working on this">
               <Icon name="close" size={14} />
             </ActButton>
@@ -282,7 +293,7 @@ function Band({ m }: { readonly m: ItemModel }) {
         </div>
         {m.charting ? <p className="item-quiet">Handed to your agents to plan. The next agent that takes it charts it.</p> : null}
         {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}
-        {open === SEND_BACK && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={() => setOpen(null)} /> : null}
+        {opened === SEND_BACK && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={() => setOpen(null)} /> : null}
         <WriteError text={w.error} />
       </div>
     </section>
@@ -308,6 +319,7 @@ const heldBy = (m: ItemModel): string | null => (m.agents?.runs?.question ? (m.a
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const runs = m.agents?.runs;
+  const own = ownSteps(m);
   const body = m.body ? <Body b={m.body} item={m.days.edit ? m.key : undefined} /> : null;
   // A parent with nothing written leads with its parts; the line that asks for words follows them.
   const bodyLast = !!m.parts && m.body?.kind !== 'insight' && !m.body?.prose;
@@ -339,11 +351,14 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       </header>
       {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
       <YourMove item={m} />
+      {/* Then what its path waits on the reader for, then the run and the order at work on it (VANW-2145). */}
+      <PathSteps steps={own} />
+      <AtWork m={m} />
       {m.run ? <RunSheet r={m.run} /> : null}
       <Band m={m} />
       <div className="ic-body">
         <div className="ic-work">
-          {runs ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
+          {runs && !atWork(m) ? <LiveStrip floor={m.agents?.floor} live={runs.live} reader={m.reader} asking={!!runs.question} /> : null}
           {m.stale ? <Stale s={m.stale} /> : null}
           {m.waits ? <Waits p={m.waits} /> : null}
           {m.standing ? <Standing s={m.standing} /> : null}
@@ -368,7 +383,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
             </Sec>
           ) : null}
         </div>
-        <Rail m={m} held={heldBy(m)} />
+        <Rail m={own.length && m.path ? { ...m, path: { ...m.path, person: m.path.person.filter((s) => !s.act) } } : m} held={heldBy(m)} />
         {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
         <div className="ic-log">
           <Sec id="activity" title="Activity" n={m.timeline.total}>

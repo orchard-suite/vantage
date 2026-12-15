@@ -24,6 +24,8 @@ export function orderMoveOf(item: { readonly class: string; readonly labels: Rea
 
 /** Where an order runs its goals when it names no agent template. */
 export const MACHINE = 'machine';
+/** Where an order runs its goals: the agent template its seat names, or its person's machine. */
+export const seatOf = (o: { readonly labels: Readonly<Record<string, LabelValue>> }): string => (typeof o.labels['seat'] === 'string' && o.labels['seat'].trim() ? o.labels['seat'].trim() : MACHINE);
 /** The value of `together` that runs every ready goal at once. */
 export const TOGETHER = 'together';
 

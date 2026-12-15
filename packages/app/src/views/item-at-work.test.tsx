@@ -1,0 +1,104 @@
+/** An item an agent works leads with the run, not a Start by hand (VANW-2145). */
+import { withDom } from '../testing/dom.ts';
+import { describe, expect, test } from 'bun:test';
+import type { ItemModel } from '../../../hub/src/web/item-model.ts';
+import type { LiveRun } from '../../../hub/src/tracking/run-shape.ts';
+import { drawIn } from '../testing/frame.tsx';
+import { ActsContext, type Acts } from '../lib/acts.tsx';
+import { ItemView } from './item.tsx';
+import { api, item } from './item-fixture.ts';
+
+withDom();
+
+const acts: Acts = { act: () => undefined, say: () => undefined, refresh: async () => undefined };
+const draw = (m: ItemModel) =>
+  drawIn(
+    <ActsContext.Provider value={acts}>
+      <ItemView view={{ kind: 'item', item: m }} />
+    </ActsContext.Provider>,
+  ).container;
+
+const LIVE: LiveRun = { run: 'r1', runtime: 'claude', agent: 'vantage on laptop-1', stage: null, lane: null, round: 1, trigger: 'claim', startedAt: '2026-12-15T20:00:00Z', step: 'Reading the item', status: 'started', steps: 1, outcome: null, retry: null, endedAt: null, acted: null };
+
+/** A ready item its owner's agents work, that an order holds: the move to start it is not the reader's. */
+const worked = (o: Partial<ItemModel> = {}): ItemModel =>
+  item({
+    cls: 'not-started',
+    state: {
+      text: 'Ready',
+      yours: false,
+      says: 'Ready since today. vantage on laptop-1 works on it now.',
+      moves: [
+        { to: 'building', label: 'Start, to Building', button: 'Start', note: 'none', way: 'on', byHand: true },
+        { to: 'shaping', label: 'Reshape, to Shaping', button: 'Reshape', note: 'required', way: 'back' },
+      ],
+    },
+    me: 'user@example.com',
+    stops: 'user@example.com',
+    agents: { runs: { api, rounds: [], total: 0, live: LIVE, author: true } },
+    order: { key: 'SW-90', title: 'Build Cache the price list', url: '/w/shop/work/SW-90', self: false, says: 'Its goals run on your machine.' },
+    ...o,
+  });
+
+describe('an item agents work', () => {
+  test('leads with the run and its order, with Stop, above the move card; the run is not drawn again below', () => {
+    const c = draw(worked());
+    const aw = c.querySelector('.aw')!;
+    expect(aw.querySelector('.aw-top')!.textContent).toBe('An agent works it');
+    expect(aw.textContent).toContain('vantage on laptop-1');
+    expect(aw.querySelector('.aw-says a')!.getAttribute('href')).toBe('/w/shop/work/SW-90');
+    expect([...aw.querySelectorAll('.aw-acts a, .aw-acts button')].map((b) => b.textContent)).toEqual(['Open the order', 'Stop the agent']);
+    expect(aw.compareDocumentPosition(c.querySelector('.ic-move')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(c.querySelectorAll('.item-live')).toHaveLength(1);
+    expect([...c.querySelectorAll('.it-moves button')].map((b) => b.textContent)).not.toContain('Stop the agent');
+  });
+
+  test('"Not your move" shows no primary button, and Start by hand is the last choice in the menu', () => {
+    const c = draw(worked());
+    expect(c.querySelector('.ic-whose')!.textContent).toBe('Not your move');
+    expect(c.querySelector('.ic-move .btn.primary')).toBeNull();
+    expect([...c.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).toEqual(['Reshape']);
+    const menu = [...c.querySelectorAll('.ic-menu [role=menuitem]')].map((b) => b.textContent);
+    expect(menu[menu.length - 1]).toBe('Start by hand');
+  });
+
+  test('a move that is the reader\'s still leads with its primary button', () => {
+    const c = draw(item());
+    expect(c.querySelector('.ic-move .btn.primary')!.textContent).toBe('Submit');
+  });
+
+  test('what its path waits on its owner for leads the page, ahead of the run, and leaves the rail', () => {
+    const path = { head: '2 steps in 1 lane, after 2 person steps', time: 'Done in an hour.', lanes: [], moreLanes: 0, person: [{ html: 'approve <a href="/w/shop/work/SW-5">Show the prices</a>: it waits at a gate only a person passes', act: true }, { html: 'SW-6 waits for its start day, Friday', act: false }] };
+    const c = draw(worked({ path }));
+    const first = c.querySelector('.item-case > section')!;
+    expect(first.classList.contains('aw-yours')).toBe(true);
+    expect(first.querySelector('.ym-top')!.textContent).toBe('Waits on you first');
+    expect(first.querySelector('a')!.getAttribute('href')).toBe('/w/shop/work/SW-5');
+    expect(first.querySelector('li')!.textContent).toStartWith('Approve ');
+    // The rail keeps only what is not the reader's act.
+    expect([...c.querySelectorAll('.it-path-person li')].map((l) => l.textContent)).toEqual(['SW-6 waits for its start day, Friday']);
+    // Another reader's page leaves the steps in the rail.
+    const other = draw(worked({ path, me: 'bob@example.com' }));
+    expect(other.querySelector('.aw-yours')).toBeNull();
+    expect(other.querySelectorAll('.it-path-person li')).toHaveLength(2);
+  });
+
+  test('an order nothing can start says so on its own page, with the fix', () => {
+    const c = draw(
+      item({
+        state: { text: 'Working', yours: false, says: 'Working since today.', moves: [{ to: 'stopped', label: 'Stop, to Stopped', button: 'Stop', note: 'required', way: 'aside' }] },
+        order: { key: 'SW-4', title: 'Cache the price list', url: '/w/shop/work/SW-4', self: true, says: 'Nothing can start its goals.', stuck: { why: 'Nothing can start its goals.', fixes: ['On the machine it should run on, run `vantage host on`.'] } },
+      }),
+    );
+    const aw = c.querySelector('.aw.stuck')!;
+    expect(aw.querySelector('.aw-top')!.textContent).toBe('Nobody can start it');
+    expect(aw.querySelector('.aw-says')!.textContent).toBe('Nothing can start its goals.');
+    expect(aw.querySelector('.aw-fixes code')!.textContent).toBe('vantage host on');
+    expect(aw.querySelector('.aw-acts')).toBeNull();
+  });
+
+  test('an order that can start leads nothing on its own page', () => {
+    const c = draw(item({ order: { key: 'SW-4', title: 'Cache the price list', url: '/w/shop/work/SW-4', self: true, says: 'Agents work its goals.' } }));
+    expect(c.querySelector('.aw')).toBeNull();
+  });
+});

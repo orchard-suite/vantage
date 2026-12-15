@@ -52,6 +52,7 @@ import { showcasePath } from '../tracking/showcase-rules.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { PathView } from './item-path.ts';
 import type { RunSheet } from './item-run.ts';
+import type { OrderLead } from './item-order.ts';
 
 export interface KeyRef {
   readonly key: string;
@@ -80,6 +81,8 @@ export interface MoveModel {
   readonly note: 'none' | 'optional' | 'required';
   /** Where it leads: on along the track, back along it, or aside out of it (declined, a repeat, parked). */
   readonly way: 'on' | 'back' | 'aside';
+  /** It starts the work by hand, for a reader whose agents can start it: the last choice, in the menu (VANW-2145). */
+  readonly byHand?: true;
 }
 
 /** One state of the track across the page's head: passed, the one it stands in, or still ahead. */
@@ -196,6 +199,8 @@ export interface ItemModel {
   readonly stamp?: { readonly starter: boolean; readonly open: string };
   /** Its run sheet, when it is an initiative with open parts (VAN-3181). */
   readonly run?: RunSheet;
+  /** The order it is, or the open order that holds it, which the page leads with (VANW-2145). */
+  readonly order?: OrderLead;
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly unknown?: UnknownKind;
@@ -321,13 +326,22 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
   return { who, plan, whence };
 }
 
-/** The moves open to the reader, each with where it leads: an insight with its own acts leaves dismissing to them. */
+/** Whether agents can work it for the reader: it is handed to agents, or the reader may start or hand it to one. */
+const agentsCan = (m: ItemPageModel): boolean => !!m.card.delegated || !!m.start?.default || !!m.start?.picks.length || !!m.agents?.offer?.mayHand;
+
+/**
+ * The moves open to the reader, each with where it leads: an insight with
+ * its own acts leaves dismissing to them. A move that takes work not yet
+ * started into work under way starts it by hand; where agents can start
+ * it, that is the last choice (VANW-2145).
+ */
 function movesOf(m: ItemPageModel): MoveModel[] {
   const at = (id: string): number => m.lifecycle.states.findIndex((s) => s.id === id);
   const way = (to: string): MoveModel['way'] => (m.lifecycle.states[at(to)]?.class === 'parked' ? 'aside' : at(to) < at(m.lifecycle.at) ? 'back' : 'on');
+  const starts = (to: string): boolean => m.card.class === 'not-started' && m.lifecycle.states[at(to)]?.class === 'in-progress' && !m.task && agentsCan(m);
   return m.moves
     .filter((o: MoveOption) => !(m.insight?.acts && o.to === 'dismissed'))
-    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to) }));
+    .map((o) => ({ to: o.to, label: `${cap(o.label)}, to ${o.toText}`, button: cap(o.label), note: asksNote(o.needs) ? (o.needs.includes('note') ? 'required' : 'optional') : 'none', way: way(o.to), ...(way(o.to) === 'on' && starts(o.to) ? { byHand: true as const } : {}) }));
 }
 
 /**
@@ -487,6 +501,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(m.run ? { run: m.run } : {}),
+    ...(m.order ? { order: m.order } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
       : {}),

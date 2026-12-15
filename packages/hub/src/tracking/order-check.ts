@@ -61,7 +61,7 @@ import { stopsOf } from './stop-words.ts';
 import { WAITS } from './facts.ts';
 import { put } from './write.ts';
 import { folds, noteWake } from './wake-outcome.ts';
-import { fromOf, MACHINE, TOGETHER, wakeWords, type OrderMove, type OrderNews } from './order.ts';
+import { fromOf, MACHINE, seatOf, TOGETHER, wakeWords, type OrderMove, type OrderNews } from './order.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
 import { standsOf, type Stand } from './order-stands.ts';
@@ -193,8 +193,6 @@ interface Goal {
   readonly stands: readonly Stand[];
 }
 
-/** Where an order runs its goals: its seat, or a person's machine. */
-const seatOf = (o: Pick<ItemState, 'labels'>): string => (typeof o.labels['seat'] === 'string' && o.labels['seat'].trim() ? o.labels['seat'].trim() : MACHINE);
 const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.class === 'parked';
 /**
  * Under way: someone holds it or a part of it, or the order started it and

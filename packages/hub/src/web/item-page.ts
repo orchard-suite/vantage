@@ -20,6 +20,7 @@ import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
 import type { PathView } from './item-path.ts';
 import type { RunSheet } from './item-run.ts';
+import type { OrderLead } from './item-order.ts';
 
 import type { ParentTurn } from './item-parent.ts';
 
@@ -70,6 +71,8 @@ export interface ItemPageModel {
   readonly steps?: Steps | undefined;
   /** For an open item with open parts: its run sheet, the head of its page (VAN-3181). */
   readonly run?: RunSheet | undefined;
+  /** The open order that holds it, or the order it is, that the page leads with (VANW-2145). */
+  readonly order?: OrderLead | undefined;
   /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on, and answer one on the frontier (VAN-0007). */
   readonly unknownKind?: UnknownKind | undefined;
   /** For its owner, an open item that takes parts: Plan this hands it to their agents to chart, stamped with its event count (VAN-0007). */
