@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.89.0](https://github.com/orchard-suite/vantage/compare/v6.88.0...v6.89.0) (2026-12-15)
+
+### Features
+
+* **vantage:** tell an asker their work is done ([3728fce](https://github.com/orchard-suite/vantage/commit/3728fce1abf0058020e92278036a73fd3e714e58))
+
 ## [6.88.0](https://github.com/orchard-suite/vantage/compare/v6.87.3...v6.88.0) (2026-12-15)
 
 ### Features
