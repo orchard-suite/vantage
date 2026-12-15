@@ -3,7 +3,8 @@
  * what it shows, read from the catalog itself, so a kind a later release
  * adds shows here with no change to this file. A kind that points at one
  * thing asks which: an item by its key, a program, an Orrery saved query,
- * or an Orrery action from the ones the reader may open or run.
+ * an Orrery action, or a space, from the ones the reader may open or run.
+ * On a space's page, a part of a space shows that space, and asks nothing.
  */
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { REF_WORDS, SHELVES, WIDGET_KINDS, WIDGETS, sizeOf, type WidgetKind } from '../../../hub/src/widgets/kinds.ts';
@@ -71,12 +72,14 @@ function Which({ kind, add, back }: { readonly kind: WidgetKind; readonly add: (
   );
 }
 
-/** The gallery: each kind as a card; one the dashboard holds already is marked so. */
-export function Gallery({ has, add, close }: { readonly has: (kind: WidgetKind) => boolean; readonly add: (p: Pick) => void; readonly close: () => void }) {
+/** The gallery: each kind as a card; one the dashboard holds already is marked so. `here` is the space whose page it is on. */
+export function Gallery({ has, here, add, close }: { readonly has: (p: Pick) => boolean; readonly here?: string; readonly add: (p: Pick) => void; readonly close: () => void }) {
   const [asking, setAsking] = useState<WidgetKind | undefined>();
   const card = (k: WidgetKind) => {
     const w = WIDGETS[k];
-    const on = !w.ref && has(k);
+    // A part of a space on that space's page shows it, as a kind that shows the reader's own does.
+    const ask = w.ref && !(w.here && here);
+    const on = !ask && has({ kind: k });
     if (asking === k) return (
       <li key={k} className="wgal-card open">
         <span className="wgal-name">
@@ -88,7 +91,7 @@ export function Gallery({ has, add, close }: { readonly has: (kind: WidgetKind) 
     );
     return (
       <li key={k} className="wgal-card">
-        <button type="button" disabled={on} onClick={() => (w.ref ? setAsking(k) : add({ kind: k }))}>
+        <button type="button" disabled={on} onClick={() => (ask ? setAsking(k) : add({ kind: k }))}>
           <span className="wgal-name">
             <Icon name={w.icon} size={14} />
             {w.name}

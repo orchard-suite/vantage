@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { pageModel, spaceSettings, world, SAMPLE_YAML } from '../testing.ts';
+import { pageModel, partOf, spaceSettings, world, SAMPLE_YAML } from '../testing.ts';
 
 /** An author's personal space with the sample, a viewer granted on it, and the space's settings with a connector. */
 const space = world(async (t) => {
@@ -16,7 +16,7 @@ describe('space page', () => {
   test('opens to its members, and to nobody signed out or at a space that is not there', async () => {
     const t = await space();
     const { me, ws } = t.made;
-    expect((await pageModel(t, `/w/${ws}`, me, 'room')).view.docs.map((d) => d.slug)).toEqual(['sample']);
+    expect(partOf((await pageModel(t, `/w/${ws}`, me, 'room')).view.board, 'space-docs').docs.map((d) => d.slug)).toEqual(['sample']);
     expect((await t.app.request(`/w/${ws}`)).status).toBe(401);
     expect((await t.app.request('/w/nope', { headers: me })).status).toBe(404);
   });

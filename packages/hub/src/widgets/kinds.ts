@@ -7,9 +7,11 @@
  * columns, as wide as its size spans. A kind that points at one thing (an
  * item, a program, an Orrery query or action) goes only on a dashboard,
  * never on Today (VAN-5059 point 5), and so does the list of Orrery actions
- * a person may run (VAN-5058 point 8). A new kind is a line here, its read
- * (`read.ts`), and its draw in the app's registry. Pure: the hub's reads
- * and the app's draws both import it.
+ * a person may run (VAN-5058 point 8). A space's kinds (VAN-5059 point
+ * 12) are the parts of its Overview: each shows one space, the one it
+ * names, or with no name the space whose dashboard holds it. A new kind is
+ * a line here, its read (`read.ts`), and its draw in the app's registry.
+ * Pure: the hub's reads and the app's draws both import it.
  */
 
 import type { IconName } from '../web/icons.ts';
@@ -22,13 +24,16 @@ export const SIZE_WORD: Readonly<Record<WidgetSize, string>> = { s: 'Small', m: 
 
 /** The kinds Today shows, in the order it reads them within a column. */
 export const TODAY_KINDS = ['day', 'asks', 'sprout', 'agents', 'goals', 'upkeep', 'shipped', 'programs'] as const;
+/** The parts of a space's Overview, in the order the hub lays them out. */
+export const SPACE_KINDS = ['space-health', 'space-work', 'space-goals', 'space-decided', 'space-next', 'space-agents', 'space-orders', 'space-docs'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
-export const WIDGET_KINDS = [...TODAY_KINDS, 'item', 'program', 'orrery', 'action', 'actions'] as const;
+export const WIDGET_KINDS = [...TODAY_KINDS, 'item', 'program', 'orrery', 'action', 'actions', ...SPACE_KINDS] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type TodayKind = (typeof TODAY_KINDS)[number];
+export type SpaceKind = (typeof SPACE_KINDS)[number];
 
-/** What a kind that points at one thing names in its `ref`: an item's key, a program's scope id, an Orrery saved query's id, or an Orrery action's id. */
-export type WidgetRef = 'item' | 'program' | 'orrery' | 'action';
+/** What a kind that points at one thing names in its `ref`: an item's key, a program's scope id, an Orrery saved query's id, an Orrery action's id, or a space's slug. */
+export type WidgetRef = 'item' | 'program' | 'orrery' | 'action' | 'space';
 
 /** How the gallery asks which thing a pointing kind shows, and what it says when there is none to pick. */
 export const REF_WORDS: Readonly<Record<WidgetRef, { readonly ask: string; readonly none: string }>> = {
@@ -36,10 +41,12 @@ export const REF_WORDS: Readonly<Record<WidgetRef, { readonly ask: string; reado
   program: { ask: 'Which program', none: 'This hub has no program yet.' },
   orrery: { ask: 'Which saved query', none: 'You have no saved query in Orrery you may open.' },
   action: { ask: 'Which action', none: 'Orrery has no action you may run.' },
+  space: { ask: 'Which space', none: 'You belong to no space yet.' },
 };
 
 /** The shelves a dashboard's gallery lists the kinds on, in order. */
 export const SHELVES = [
+  { id: 'space', title: 'A space' },
   { id: 'one', title: 'One thing' },
   { id: 'orrery', title: 'From Orrery' },
   { id: 'today', title: 'Yours, as Today shows them' },
@@ -63,6 +70,8 @@ export interface WidgetInfo {
   readonly today?: WidgetSize;
   /** What the kind points at, for a kind that shows one thing. */
   readonly ref?: WidgetRef;
+  /** With no `ref`, it shows the space whose dashboard holds it. */
+  readonly here?: true;
   /** The gallery's shelf it is listed on. */
   readonly shelf: Shelf;
 }
@@ -81,6 +90,14 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   orrery: { name: 'Orrery query', icon: 'table', sizes: ['m', 'l'], shows: { m: 'Its first 8 rows, as Orrery shows them to you', l: 'Its first 25 rows, as Orrery shows them to you' }, spans: { m: 2, l: 4 }, ref: 'orrery' , shelf: 'orrery' },
   action: { name: 'Orrery action', icon: 'play', sizes: ['s', 'm'], shows: { s: 'Its name, its last run, and Run', m: 'What it does, its last run, and Run' }, spans: { s: 1, m: 2 }, ref: 'action', shelf: 'orrery' },
   actions: { name: 'Orrery actions', icon: 'grid', sizes: ['m', 'l'], shows: { m: 'The first 6 actions you may run, each with Run', l: 'Every action you may run, by group, each with Run' }, spans: { m: 2, l: 4 }, shelf: 'orrery' },
+  'space-health': { name: 'How it is going', icon: 'chart', sizes: ['m', 'l'], shows: { m: 'Its health word and story', l: 'Its health word and story, who said so, and the owner\'s change' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-work': { name: 'Its work', icon: 'board', sizes: ['s', 'l'], shows: { s: 'How much is in progress, and how much of that sits in review', l: 'Its work by where it is, each with its share' }, spans: { s: 1, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-goals': { name: 'Its goals', icon: 'target', sizes: ['m', 'l'], shows: { m: 'The 4 goals furthest behind their own pace', l: 'Every goal for the year against its own pace' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-decided': { name: 'Decided', icon: 'record', sizes: ['m', 'l'], shows: { m: 'The 4 newest records accepted this week', l: 'Every record accepted this week' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-next': { name: 'Next', icon: 'list', sizes: ['m', 'l'], shows: { m: 'The first 5 waiting to be picked up, in order, and the work stuck in review', l: 'Every item waiting to be picked up, in order, and the work stuck in review' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-agents': { name: 'Agents on it', icon: 'bot', sizes: ['m', 'l'], shows: { m: 'The 4 newest agent runs on its work since last night', l: 'Every agent run on its work since last night' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-orders': { name: 'Orders', icon: 'send', sizes: ['m', 'l'], shows: { m: 'The 3 newest orders on its work, with whose move it is', l: 'Every open order on its work, with whose move it is' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-docs': { name: 'Docs', icon: 'page', sizes: ['m', 'l'], shows: { m: 'Its 4 newest documents', l: 'Its 6 newest documents, side by side' }, spans: { m: 2, l: 4 }, ref: 'space', here: true, shelf: 'space' },
 };
 
 /** Where a widget sits on Today: the stage across the top, the asks' column, or the column of instruments beside it. */
@@ -100,3 +117,4 @@ export const spanOf = (kind: WidgetKind, size: WidgetSize): Span => WIDGETS[kind
 
 export const isWidgetKind = (k: string): k is WidgetKind => (WIDGET_KINDS as readonly string[]).includes(k);
 export const isTodayKind = (k: string): k is TodayKind => (TODAY_KINDS as readonly string[]).includes(k);
+export const isSpaceKind = (k: string): k is SpaceKind => (SPACE_KINDS as readonly string[]).includes(k);

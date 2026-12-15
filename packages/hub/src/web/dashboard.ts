@@ -1,8 +1,9 @@
 /**
- * One dashboard's page (VAN-5058): the tabs beside Today, then each of its
- * widgets in the order its person set, read at its size through the widget
- * registry (`widgets/read.ts`) as the reader. The Inbox is read only when
- * a widget on it needs it.
+ * One dashboard's page (VAN-5058, VAN-5059 point 12): each of its widgets
+ * in the order its person set, read at its size through the widget
+ * registry (`widgets/read.ts`) as the reader. A person's own opens beside
+ * Today, under the tabs there; a space's opens on the space's page
+ * (room-page.ts). The Inbox is read only when a widget on it needs it.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -10,19 +11,33 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { deskOf } from '../desk/held.ts';
 import { dayOf } from '../day.ts';
 import { homeTabs } from '../dashboards/tabs.ts';
-import { dashboardVersion, mayChangeDashboards, openDashboard } from '../dashboards/write.ts';
+import { dashboardVersion, mayChangeDashboards, openDashboard, type OpenDashboard } from '../dashboards/write.ts';
 import { markOpened } from '../dashboards/repo.ts';
+import { OVERVIEW } from '../dashboards/model.ts';
 import { memo, readSlot, type Inbox, type WidgetEnv } from '../widgets/read.ts';
 import { spaceName } from './library.ts';
-import type { DashboardModel } from './dashboard-model.ts';
+import type { DashboardBoard, DashboardModel } from './dashboard-model.ts';
 
-export async function dashboardModel(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], hiddenTabs: readonly string[], workspace: string, slug: string): Promise<DashboardModel> {
-  const { ws, row } = await openDashboard(ctx, p, workspace, slug);
+/** What every widget on one page shares; `here` is the space whose dashboard it is. */
+export function widgetEnv(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], here?: string): WidgetEnv {
   const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
   let inbox: Promise<Inbox> | undefined;
-  const env: WidgetEnv = { ctx, p, inbox: () => (inbox ??= deskOf(ctx, p, (s) => names.get(s) ?? s)), day: dayOf(), once: memo() };
-  const [widgets, tabs] = await Promise.all([Promise.all(row.widgets.map((w) => readSlot(env, w))), homeTabs(ctx, p, workspaces, hiddenTabs), markOpened(ctx.db, row.id)]);
-  const shared = !(ws.kind === 'personal' && ws.owner_user_id === p.userId);
-  ctx.log.debug('dashboard.render', { userId: p.userId, workspace: ws.slug, slug, widgets: widgets.length });
-  return { at: new Date().toISOString(), tabs, board: { ref: `${ws.slug}/${row.slug}`, workspace: ws.slug, slug: row.slug, name: row.name, ...(shared ? { space: ws.name } : {}), canEdit: mayChangeDashboards(p, ws), version: dashboardVersion(row), widgets } };
+  return { ctx, p, inbox: () => (inbox ??= deskOf(ctx, p, (s) => names.get(s) ?? s)), day: dayOf(), once: memo(), ...(here ? { here } : {}) };
 }
+
+/** A dashboard with each widget read, and a note that someone opened it. */
+export async function readBoard(ctx: AppContext, p: Principal, o: OpenDashboard, env: WidgetEnv): Promise<DashboardBoard> {
+  const { ws, row } = o;
+  const [widgets] = await Promise.all([Promise.all(row.widgets.map((w) => readSlot(env, w))), row.id ? markOpened(ctx.db, row.id) : undefined]);
+  const shared = !(ws.kind === 'personal' && ws.owner_user_id === p.userId);
+  ctx.log.debug('dashboard.render', { userId: p.userId, workspace: ws.slug, slug: row.slug, widgets: widgets.length, hub: o.hub });
+  return { ref: `${ws.slug}/${row.slug}`, workspace: ws.slug, slug: row.slug, name: row.name, ...(shared ? { space: ws.name } : {}), canEdit: mayChangeDashboards(p, ws), ...(row.slug === OVERVIEW ? { overview: true } : {}), ...(o.hub ? { hub: true } : {}), version: dashboardVersion(row), widgets };
+}
+
+/** A dashboard as a tab beside Today. */
+export async function dashboardModel(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], hiddenTabs: readonly string[], o: OpenDashboard): Promise<DashboardModel> {
+  const [board, tabs] = await Promise.all([readBoard(ctx, p, o, widgetEnv(ctx, p, workspaces, o.ws.slug)), homeTabs(ctx, p, workspaces, hiddenTabs)]);
+  return { at: new Date().toISOString(), tabs, board };
+}
+
+export { openDashboard };

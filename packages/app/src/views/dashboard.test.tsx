@@ -17,7 +17,7 @@ const SLOTS: WidgetSlot[] = [
 ];
 
 function board(o: Partial<ViewOf<'dashboard'>['board']> = {}): ViewOf<'dashboard'> {
-  return { kind: 'dashboard', at: '2026-12-09T17:00:00.000Z', tabs: { own: [{ ref: 'ada/launch', name: 'Launch', href: '/dashboard/ada/launch' }], shared: [{ ref: 'shop/ops', name: 'Ops', href: '/dashboard/shop/ops', space: 'Shop' }], hidden: [], spaces: [{ slug: 'shop', name: 'Shop' }] }, board: { ref: 'ada/launch', workspace: 'ada', slug: 'launch', name: 'Launch', canEdit: true, version: '1', widgets: SLOTS, ...o } };
+  return { kind: 'dashboard', at: '2026-12-09T17:00:00.000Z', tabs: { own: [{ ref: 'ada/launch', name: 'Launch', href: '/dashboard/ada/launch' }], shared: [{ ref: 'shop/ops', name: 'Ops', href: '/dashboard/shop/ops', space: 'Shop' }], hidden: [] }, board: { ref: 'ada/launch', workspace: 'ada', slug: 'launch', name: 'Launch', canEdit: true, version: '1', widgets: SLOTS, ...o } };
 }
 
 function wire(): { readonly sent: { url: string; method: string; body: unknown }[] } {
@@ -42,7 +42,7 @@ describe('a dashboard', () => {
     const { sent } = wire();
     const { container, getByRole, getByLabelText } = drawIn(
       <ActsContext.Provider value={acts()}>
-        <DashboardView view={board()} />
+        <DashboardView board={board().board} bar={null} gone="/" />
       </ActsContext.Provider>,
     );
     fireEvent.click(getByRole('button', { name: 'Customize' }));

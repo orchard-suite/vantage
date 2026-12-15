@@ -2364,13 +2364,16 @@ them.
 
 ## Dashboards
 
-A dashboard is a tab beside Today that a person lays out: a name and
-widgets in order, each at a size its kind offers. Its address is
-`<space>/dashboards/<slug>`; `<space>/dashboards` lists a space's.
-A person's own live in their personal space (`~`); a
-space's show for every member of the space, after their own, and only
-the space's owner changes them. Its text is YAML, the order of the list
-the order on the page:
+A dashboard is a name and widgets in order, each at a size its kind
+offers. Its address is `<space>/dashboards/<slug>`; `<space>/dashboards`
+lists a space's, its Overview first. A person's own live in their
+personal space (`~`) and are tabs beside Today. A space's are tabs on the
+space's page, and every member gets them beside Today after their own;
+only the space's owner changes them. A space's page opens on its
+Overview, `<space>/dashboards/overview`: the hub lays it out from what the
+space holds until a write saves it, and a write of empty text gives the
+hub's layout back. No other dashboard takes the slug `overview`. Its text
+is YAML, the order of the list the order on the page:
 
 ```yaml
 name: Launch week
@@ -2390,7 +2393,11 @@ The kinds are Today's (`day`, `asks`, `sprout`, `agents`, `goals`,
 dashboard, four that point at one thing in `ref`: `item` (a key),
 `program` (a program's scope id), `orrery` (an Orrery saved query's id),
 and `action` (an Orrery self-service action's id), and `actions`, the
-list of every Orrery action the person may run. Orrery is read as the
+list of every Orrery action the person may run. A space's parts are
+kinds too, the parts of its Overview: `space-health`, `space-work`,
+`space-goals`, `space-decided`, `space-next`, `space-agents`,
+`space-orders`, and `space-docs`. Each shows the space its `ref` names by
+slug, or with no `ref` the space whose dashboard holds it. Orrery is read as the
 person through the catalog. Only a person runs an action, from its Run
 on the page: `GET /orrery/actions/<id>` answers its form and what it
 runs on, and `POST /orrery/actions/<id>/run` with `target` and `inputs`

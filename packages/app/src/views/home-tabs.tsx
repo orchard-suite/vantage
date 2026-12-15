@@ -1,9 +1,9 @@
 /**
- * The tabs beside Today (VAN-5058 as VAN-5059 points 5 and 11 amend it):
- * Today first, then the reader's own dashboards, then, after a rule, the
- * dashboards shared from their spaces, each with its space's name. The
- * plus makes a new dashboard and brings back a shared one the reader hid.
- * There is no new place on the rail: dashboards live here.
+ * The tabs beside Today (VAN-5058 as VAN-5059 points 5, 11, and 12 amend
+ * it): Today first, then the reader's own dashboards, then, after a rule,
+ * the dashboards of their spaces, each with its space's name, each opening
+ * on its space's page. The plus makes a dashboard of the reader's own and
+ * brings back a space's one the reader hid; a space's are made on its page.
  */
 import { useState, type FormEvent } from 'react';
 import type { HomeTabs } from '../../../hub/src/web/dashboard-model.ts';
@@ -18,17 +18,16 @@ import { ViewTabs } from '../kit/view-tabs.tsx';
 /** Sets which shared dashboards the reader keeps off their home. */
 export const hideTabs = (refs: readonly string[]): Promise<unknown> => send('PUT', '/api/v1/me/prefs', { 'dashboards.hidden': refs });
 
-function NewTab({ tabs }: { readonly tabs: HomeTabs }) {
+/** The plus that makes a dashboard: the reader's own, or, with `workspace`, a space's, which every member gets. Beside Today it also lists a space's dashboard the reader hid, a press from showing again. */
+export function NewDashboard({ workspace, hidden = [] }: { readonly workspace?: string; readonly hidden?: HomeTabs['hidden'] }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
   const make = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const name = String(form.get('name') ?? '').trim();
-    const workspace = String(form.get('for') ?? '');
+    const name = String(new FormData(e.currentTarget).get('name') ?? '').trim();
     if (name) void w.run<{ href: string }>('POST', '/api/v1/dashboards', { name, ...(workspace ? { workspace } : {}) }, (r) => navigate(r.href));
   };
-  const hidden = tabs.hidden.map((t) => t.ref);
+  const refs = hidden.map((t) => t.ref);
   return (
     <details className="hb-new" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="btn sm ghost" aria-label="New dashboard">
@@ -38,29 +37,18 @@ function NewTab({ tabs }: { readonly tabs: HomeTabs }) {
       <div className="menu hb-menu" role="dialog" aria-label="New dashboard">
         <form onSubmit={make}>
           <label>
-            Name a new dashboard
+            {workspace ? 'Name a dashboard for every member' : 'Name a new dashboard'}
             <input className="field" name="name" maxLength={120} required placeholder="Its name" autoComplete="off" />
           </label>
-          {tabs.spaces.length ? (
-            <label>
-              For
-              <select className="field" name="for" defaultValue="">
-                <option value="">Just you</option>
-                {tabs.spaces.map((s) => (
-                  <option key={s.slug} value={s.slug}>{`Everyone in ${s.name}`}</option>
-                ))}
-              </select>
-            </label>
-          ) : null}
           <button className="btn sm primary" disabled={w.busy}>
             Make it
           </button>
         </form>
-        {tabs.hidden.length ? (
+        {hidden.length ? (
           <div className="hb-hid">
-            <p>Hidden from your home</p>
-            {tabs.hidden.map((t) => (
-              <button key={t.ref} type="button" className="btn sm" disabled={w.busy} onClick={() => void w.run('PUT', '/api/v1/me/prefs', { 'dashboards.hidden': hidden.filter((h) => h !== t.ref) }, () => navigate(t.href))}>
+            <p>Kept off your home</p>
+            {hidden.map((t) => (
+              <button key={t.ref} type="button" className="btn sm" disabled={w.busy} onClick={() => void w.run('PUT', '/api/v1/me/prefs', { 'dashboards.hidden': refs.filter((h) => h !== t.ref) }, () => navigate(t.href))}>
                 <Icon name="eye" size={12} />
                 {`${t.name}, ${t.space ?? ''}`}
               </button>
@@ -83,7 +71,7 @@ export function HomeTabsBar({ tabs, at }: { readonly tabs: HomeTabs; readonly at
   return (
     <div className="hb-tabs">
       <ViewTabs label="Today and your dashboards" tabs={row} />
-      <NewTab tabs={tabs} />
+      <NewDashboard hidden={tabs.hidden} />
     </div>
   );
 }

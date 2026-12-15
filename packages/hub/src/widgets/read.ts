@@ -29,6 +29,7 @@ import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type Today
 import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
 import { pinnedItem, pinnedProgram, pinnedQuery } from './pinned.ts';
 import { pinnedAction, pinnedActions } from './orrery-actions.ts';
+import { SPACE_READS } from './space.ts';
 
 /** How many asks after the next one each size of the asks widget lists. */
 export const QUEUE: Readonly<Record<WidgetSize, number>> = { s: 5, m: 5, l: 12 };
@@ -50,6 +51,8 @@ export interface WidgetEnv {
   /** The hub's day, `YYYY-MM-DD`. */
   readonly day: string;
   readonly once: <T>(key: string, read: () => Promise<T>) => Promise<T>;
+  /** The space whose dashboard holds the widgets: what a space's widget with no `ref` shows. */
+  readonly here?: string;
 }
 
 /** A memo for one page's reads. */
@@ -197,6 +200,7 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   orrery: (env, size, ref) => pinnedQuery(env.ctx, env.p, ref, size),
   action: (env, _size, ref) => pinnedAction(env.ctx, env.p, ref),
   actions: (env, size) => pinnedActions(env.ctx, env.p, size),
+  ...SPACE_READS,
 };
 
 /** One widget as a page asks for it: its kind, its size, what it points at, and where Today puts it. */

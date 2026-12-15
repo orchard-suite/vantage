@@ -1232,15 +1232,19 @@ export interface IndexTarget {
   by default; a person may pick the Inbox, My work, or a program's space,
   which opens when they come from outside the hub. A person with nothing yet meets the
   Welcome.
-- Dashboards are tabs beside Today (VAN-5058 as VAN-5059 points 5 and 11
-  amend it), above its line: Today first, then the person's own, then,
-  after a rule, those shared from the spaces they belong to, each with
-  its space's name. There is no place for them on the rail. A dashboard
-  (`/dashboard/<workspace>/<slug>`) is a name and widgets in order, each
+- Dashboards are tabs beside Today (VAN-5058 as VAN-5059 points 5, 11,
+  and 12 amend it), above its line: Today first, then the person's own
+  (`/dashboard/<workspace>/<slug>`), then, after a rule, those of the
+  spaces they belong to, each with its space's name, each opening on its
+  space's page (`/w/<space>/dashboards/<slug>`); a space's Overview is
+  the space's page itself, never a tab here. There is no place for them
+  on the rail. A dashboard is a name and widgets in order, each
   with its size; they sit across four columns, each as wide as its size
   spans and as tall as what it shows, packed in order so no hole sits
   under a short one, two columns under 1100 pixels and one on a phone. Every kind
-  Today draws can be added, and five that only a dashboard holds. Four
+  Today draws can be added, each part of a space's Overview, which shows
+  the space it names or, named none, the space whose dashboard holds it,
+  and five more that only a dashboard holds. Four
   point at one thing: an item (its state, whose move, its goal's bar, and
   at the medium size its Done when line by line), a program (its health
   and its work), an Orrery saved query (its first 8 or 25 rows, as Orrery
@@ -1257,8 +1261,9 @@ export interface IndexTarget {
   and what the run did shows in place with a link to it in Orrery. Any
   other form opens in Orrery. Only a person runs one; an agent's token
   is refused. A thing the person may not open, or that is gone, says so
-  in its place. The plus beside the tabs names a new one, for the person
-  alone or for everyone in a space they own; its owner changes it in
+  in its place. The plus beside Today's tabs names a new one of the
+  person's own; the plus on a space's page, for its owner, names one for
+  every member. Its owner changes it in
   place (Customize, as on Today): Add a widget (a gallery of every kind,
   built from the catalog), each widget's sizes by its buttons or by
   dragging its corner, arrows and dragging to move it,
@@ -1267,7 +1272,8 @@ export interface IndexTarget {
   dashboard, onto any dashboard the person changes or a new one; a pin
   never lands on Today. A person's own dashboards live in their personal
   workspace; a space's are its owner's to change, and each member reads
-  them, hides one (`dashboards.hidden`), or copies it to their own. A
+  them, keeps one off their home from its page (`dashboards.hidden`), or
+  copies it to their own. A
   dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
   with the five verbs.
 - My work (`/mine`, VAN-5044) shows what is coming for the person, from
@@ -1391,19 +1397,26 @@ export interface IndexTarget {
   notes and links and closes it as a duplicate), or link them as related,
   so the pair is never offered again (VANR-391). A link a card asks for
   is picked by searching titles, never by typing a key. A
-  workspace opens on its Overview (`/w/<slug>`, VAN-5044): a health word
+  workspace opens on its Overview (`/w/<slug>`, VAN-5044), a dashboard
+  (VAN-5059 point 12) whose parts are widgets of the space: a health word
   and a short story first. Its owner sets them (`status` in the space's
   settings, on `PATCH /workspaces/:workspace`); until they do, the word is
   the health of the program the space serves, and the story is drafted
-  from the page's facts, its numbers as links. Then its work by class as
+  from the space's facts, its numbers as links. Then its work by class as
   four counts, never counting goals, with how much in progress sits in
   review; its goals for the year (next year's while this year holds none),
-  each against its own period's pace (VAN-3085, VAN-3159); what is next in order (work not
+  each against its own period's pace (VAN-3085, VAN-3159); what it
+  accepted this week; what is next in order (work not
   started that nobody holds), saying when none of it is ordered, with Sprout
-  to propose an order; the work in review as one cluster with one act;
-  what it accepted this week; the agents on its work since last night;
-  and its newest documents. Titles wrap and never cut: a narrower page
-  stacks the columns. The boards by state are one switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
+  to propose an order, and the work in review as one cluster with one act;
+  the agents on its work since last night; the orders on its work;
+  and its newest documents. The hub lays the Overview out from what the
+  space holds until its owner customizes it, as any dashboard; from then
+  every member reads the owner's layout, and the owner may give it the
+  hub's layout back. Each other dashboard the space owns is a tab beside
+  the Overview (`/w/<slug>/dashboards/<dashboard>`), made, changed, and
+  removed there by its owner, and the boards by state follow after a
+  rule (VAN-3060). Titles wrap and never cut. Its records are one list at `/w/<slug>/records`
   (who rules them under the ruling policy, what waits on the reader first,
   ruled from its row, then each category, each row naming who approved
   it, its owner when the hub never saw it accepted, or who a proposed one

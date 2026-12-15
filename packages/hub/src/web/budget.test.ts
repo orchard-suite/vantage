@@ -14,11 +14,12 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * the lines with a start limit, then its items and their waits, a statement
  * for each step outward; an item with nothing before it reads none.
  * Today reads the dashboards its tabs name, its own and its spaces', one
- * statement (VAN-5058).
+ * statement (VAN-5058), and a space's page reads its own, for its tabs and
+ * its Overview, one statement (VAN-5059 point 12).
  */
 const BUDGETS: Record<string, number> = {
   '/': 30,
-  '/w/beacon': 41,
+  '/w/beacon': 42,
   '/w/beacon/work/BCN-1': 62,
   '/w/beacon/work/BCN-2': 67,
   '/w/beacon/beacon-map': 27,

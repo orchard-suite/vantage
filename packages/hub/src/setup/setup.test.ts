@@ -153,7 +153,7 @@ describe("a space's unused setup (VAN-3179 point 8)", () => {
       ['dashboard', 'Ops'],
     ]);
     await t.json(`/api/v1/items?query=${encodeURIComponent('saved: shop-open')}`, { headers: ada.headers });
-    await pageModel(t, `/dashboard/${ws.slug}/ops`, ada.headers, 'dashboard');
+    await pageModel(t, `/w/${ws.slug}/dashboards/ops`, ada.headers, 'room');
     expect((await unused(t, orgId, await space())).map((l) => l.what)).not.toContain('saved query');
     expect((await unused(t, orgId, await space())).map((l) => l.what)).not.toContain('dashboard');
     for (const to of ['review', 'done']) await t.json('/api/v1/items/SHOP-1/move', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to }) });

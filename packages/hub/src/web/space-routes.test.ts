@@ -1,6 +1,6 @@
 /** A space's own pages (VAN-5017): who may say how the space is going. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, world } from '../testing.ts';
+import { pageModel, partOf, world } from '../testing.ts';
 
 /** The Beacon space, owned by an admin, with a work kind and an author granted on it. */
 const beacon = world(async (t) => {
@@ -19,8 +19,8 @@ describe("a space's pages", () => {
     const patch = (body: unknown, headers: Record<string, string>) => t.json('/api/v1/workspaces/beacon', { method: 'PATCH', headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, body: JSON.stringify(body) });
     expect((await patch({ settings: { status: { word: 'watch' } } }, author)).status).toBe(403);
     expect((await patch({ settings: { status: { word: 'watch', story: 'The signer is down, so releases wait.' } } }, ada)).status).toBe(200);
-    const set = (await pageModel(t, '/w/beacon', ada, 'room')).view.health;
+    const set = partOf((await pageModel(t, '/w/beacon', ada, 'room')).view.board, 'space-health').health;
     expect([set.word, set.set?.by]).toEqual(['watch', 'ada@example.com']);
-    expect((await pageModel(t, '/w/beacon', author, 'room')).view.health.edit).toBe(false);
+    expect(partOf((await pageModel(t, '/w/beacon', author, 'room')).view.board, 'space-health').health.edit).toBe(false);
   });
 });
