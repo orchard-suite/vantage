@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { renderVsdx, vsdxPage } from './vsdx.ts';
@@ -10,8 +10,9 @@ interface Shape { readonly ID: string; readonly Cell: Cell[]; readonly Text?: un
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '', isArray: (name) => ['Shape', 'Cell', 'Connect', 'Page', 'Section', 'Override', 'Relationship'].includes(name) });
 const cellV = (s: Shape, n: string): number => Number(s.Cell.find((c) => c.N === n)?.V);
 
-describe('vsdx', () => {
-  test('package has the required parts, one page per view', () => {
+test('a Visio file has a page per view, shapes with their geometry and text, and connectors glued to boxes', () => {
+  // package has the required parts, one page per view
+  {
     const layouts = layoutsOf('shop', ['context', 'requests']);
     const files = unzipSync(renderVsdx(layouts, { title: 'Shop' }));
     const names = Object.keys(files).sort();
@@ -27,9 +28,9 @@ describe('vsdx', () => {
     expect(pages.Pages.Page.map((p) => p.Name)).toEqual(layouts.map((l) => l.title));
     expect(pages.Pages.Page[1]!.Rel['r:id']).toBe('rId2');
     expect(strFromU8(files['docProps/core.xml']!)).toContain('<dc:title>Shop</dc:title>');
-  });
-
-  test('shapes carry flipped inch geometry, text, colors, and connectors glue to boxes', () => {
+  }
+  // shapes carry flipped inch geometry, text, colors, and connectors glue to boxes
+  {
     const [layout] = layoutsOf('shop', ['requests']);
     const xml = vsdxPage(layout!).xml;
     const doc = parser.parse(xml) as { PageContents: { Shapes: { Shape: Shape[] }; Connects: { Connect: { FromSheet: string; ToSheet: string; FromCell: string }[] } } };
@@ -53,11 +54,12 @@ describe('vsdx', () => {
     expect(conn.Section?.length).toBeGreaterThan(0);
     expect(doc.PageContents.Connects.Connect.length).toBe(layout!.edges.length * 2);
     expect(doc.PageContents.Connects.Connect.every((c) => c.FromCell === 'BeginX' || c.FromCell === 'EndX')).toBe(true);
-  });
-  test('a key in a box that resolves is a hyperlink of its shape (VAN-0005)', () => {
-    const page = vsdxPage(keyedLayout(), { keys: keyLinks }).xml;
-    expect(page).toContain('<Section N="Hyperlink"><Row N="Row_1"><Cell N="Description" V="SW-12"/><Cell N="Address" V="https://hub.example.com/w/shop/work/SW-12"/></Row></Section>');
-    expect(page).not.toContain('UTF-8"/>');
-    expect(vsdxPage(keyedLayout()).xml).not.toContain('Hyperlink');
-  });
+  }
+});
+
+test('a key in a box that resolves is a hyperlink of its shape (VAN-0005)', () => {
+  const page = vsdxPage(keyedLayout(), { keys: keyLinks }).xml;
+  expect(page).toContain('<Section N="Hyperlink"><Row N="Row_1"><Cell N="Description" V="SW-12"/><Cell N="Address" V="https://hub.example.com/w/shop/work/SW-12"/></Row></Section>');
+  expect(page).not.toContain('UTF-8"/>');
+  expect(vsdxPage(keyedLayout()).xml).not.toContain('Hyperlink');
 });

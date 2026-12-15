@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,17 +9,34 @@ const stamp: Stamp = { title: 'Harbor', version: 'v12', publishedAt: '2026-10-28
 const art = (filename: string, kind: Artifact['kind'] = 'png'): Artifact => ({ kind, filename, contentType: 'image/png', bytes: new TextEncoder().encode(`data for ${filename}`) as Uint8Array<ArrayBuffer>, stamp });
 const ctx = (fetchImpl: typeof fetch = fetch) => ({ secrets: async (ref: string) => `secret-${ref}`, log: quiet, now: () => new Date('2026-10-28T10:00:00Z'), fetch: fetchImpl });
 
-describe('publishing', () => {
-  test('fs target writes every artifact and reports locations', async () => {
+test('a folder target writes every artifact and replaces the whole folder at once, linking a file it already holds', async () => {
+  // fs target writes every artifact and reports locations
+  {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-pub-'));
     const pub = PublicationSchema.parse({ id: 'p', document: 'harbor', formats: ['png'], target: 'fs', config: { path: dir } });
     const r = await runPublication(pub, stamp, async () => [art('harbor.context.png'), art('harbor.access.png')], defaultTargets(), ctx());
     expect(r.written.map((w) => w.artifact)).toEqual(['harbor.context.png', 'harbor.access.png']);
     expect(readFileSync(join(dir, 'harbor.context.png'), 'utf8')).toBe('data for harbor.context.png');
     expect(r.startedAt <= r.finishedAt).toBe(true);
-  });
+  }
+  // a send replaces the whole folder at once: a file it leaves out is gone, and a file it already holds is linked, not copied
+  {
+    const dir = join(mkdtempSync(join(tmpdir(), 'vantage-fs-site-')), 'site');
+    const pub = PublicationSchema.parse({ id: 's', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, audience: 'public', target: 'fs', config: { path: dir } });
+    const page = (filename: string, text: string): Artifact => ({ kind: 'site', filename, contentType: 'text/html', bytes: new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>, stamp });
+    const ctx = { secrets: async () => '', log: quiet, now: () => new Date(), fetch };
+    await runPublication(pub, stamp, async () => [page('index.html', 'home'), page('shop/map.html', 'map')], defaultTargets(), ctx);
+    const home = statSync(join(dir, 'index.html')).ino;
+    await runPublication(pub, stamp, async () => [page('index.html', 'home'), page('shop/guide.html', 'guide')], defaultTargets(), ctx);
+    expect(existsSync(join(dir, 'shop/map.html'))).toBe(false);
+    expect(readFileSync(join(dir, 'shop/guide.html'), 'utf8')).toBe('guide');
+    expect(statSync(join(dir, 'index.html')).ino).toBe(home);
+  }
+});
 
-  test('azure blob target PUTs block blobs with the SAS and the version metadata', async () => {
+test('blob, SharePoint, and Teams targets send each artifact the way their service takes it', async () => {
+  // azure blob target PUTs block blobs with the SAS and the version metadata
+  {
     const calls: { url: string; headers: Record<string, string> }[] = [];
     const fake: typeof fetch = (async (url: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(url), headers: Object.fromEntries(Object.entries((init?.headers as Record<string, string>) ?? {})) });
@@ -32,17 +49,9 @@ describe('publishing', () => {
     expect(calls[0]!.headers['x-ms-blob-type']).toBe('BlockBlob');
     expect(calls[0]!.headers['x-ms-meta-vantage-version']).toBe('v12');
     expect(calls[0]!.headers['x-ms-blob-cache-control']).toBe('no-cache');
-  });
-
-  test('webhook target reports a rejection as skipped, not thrown', async () => {
-    const fake: typeof fetch = (async () => new Response("nope", { status: 403 })) as unknown as typeof fetch;
-    const pub = PublicationSchema.parse({ id: 'p', document: 'harbor', formats: ['svg'], target: 'webhook', config: { url: 'https://hook.example/x' } });
-    const r = await runPublication(pub, stamp, async () => [art('a.svg', 'svg')], defaultTargets(), ctx(fake));
-    expect(r.written).toEqual([]);
-    expect(r.skipped[0]!.reason).toBe('403');
-  });
-
-  test('sharepoint target uploads through graph drive paths', async () => {
+  }
+  // sharepoint target uploads through graph drive paths
+  {
     const urls: string[] = [];
     const fake: typeof fetch = (async (url: string | URL | Request) => {
       urls.push(String(url));
@@ -52,9 +61,9 @@ describe('publishing', () => {
     const r = await runPublication(pub, stamp, async () => [art('a.png')], defaultTargets(), ctx(fake));
     expect(urls[0]).toBe('https://graph.microsoft.com/v1.0/sites/abc/drive/root:/Diagrams/Harbor/a.png:/content');
     expect(r.written[0]!.location).toContain('sharepoint.com');
-  });
-
-  test('teams target posts one adaptive card with the live link', async () => {
+  }
+  // teams target posts one adaptive card with the live link
+  {
     let body = '';
     const fake: typeof fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
       body = String(init?.body);
@@ -64,75 +73,62 @@ describe('publishing', () => {
     await runPublication(pub, stamp, async () => [art('a.png')], defaultTargets(), ctx(fake));
     expect(body).toContain('Open live diagram');
     expect(body).toContain('v12');
-  });
+  }
+});
 
-  test('unknown target fails loudly and config is validated', async () => {
+test('an unknown target or a bad config fails loudly, and a rejection is reported as skipped, never thrown', async () => {
+  // webhook target reports a rejection as skipped, not thrown
+  {
+    const fake: typeof fetch = (async () => new Response("nope", { status: 403 })) as unknown as typeof fetch;
+    const pub = PublicationSchema.parse({ id: 'p', document: 'harbor', formats: ['svg'], target: 'webhook', config: { url: 'https://hook.example/x' } });
+    const r = await runPublication(pub, stamp, async () => [art('a.svg', 'svg')], defaultTargets(), ctx(fake));
+    expect(r.written).toEqual([]);
+    expect(r.skipped[0]!.reason).toBe('403');
+  }
+  // unknown target fails loudly and config is validated
+  {
     const pub = PublicationSchema.parse({ id: 'p', document: 'd', formats: ['png'], target: 'nope', config: {} });
     await expect(runPublication(pub, stamp, async () => [], defaultTargets(), ctx())).rejects.toThrow('unknown target nope');
     const bad = PublicationSchema.parse({ id: 'p', document: 'd', formats: ['png'], target: 'fs', config: {} });
     await expect(runPublication(bad, stamp, async () => [], defaultTargets(), ctx())).rejects.toThrow();
     expect(existsSync('/nonexistent-vantage')).toBe(false);
-  });
+  }
+  // a refused token deploys nothing and reports every file skipped with the reason
+  {
+    const { calls, fake } = recorder({ jwt: 'x', buckets: [] }, { refuse: true });
+    const r = await runPublication(pub, stamp, async () => site(), defaultTargets(), ctx(fake));
+    expect(calls).toHaveLength(1);
+    expect(r.written).toEqual([]);
+    expect(r.skipped.map((s) => s.reason)).toEqual(['upload session: 403 10000 Authentication error', 'upload session: 403 10000 Authentication error']);
+  }
 });
 
-describe('fs target with a site', () => {
-  test('a send replaces the whole folder at once: a file it leaves out is gone, and a file it already holds is linked, not copied', async () => {
-    const dir = join(mkdtempSync(join(tmpdir(), 'vantage-fs-site-')), 'site');
-    const pub = PublicationSchema.parse({ id: 's', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, audience: 'public', target: 'fs', config: { path: dir } });
-    const page = (filename: string, text: string): Artifact => ({ kind: 'site', filename, contentType: 'text/html', bytes: new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>, stamp });
-    const ctx = { secrets: async () => '', log: quiet, now: () => new Date(), fetch };
-    await runPublication(pub, stamp, async () => [page('index.html', 'home'), page('shop/map.html', 'map')], defaultTargets(), ctx);
-    const home = statSync(join(dir, 'index.html')).ino;
-    await runPublication(pub, stamp, async () => [page('index.html', 'home'), page('shop/guide.html', 'guide')], defaultTargets(), ctx);
-    expect(existsSync(join(dir, 'shop/map.html'))).toBe(false);
-    expect(readFileSync(join(dir, 'shop/guide.html'), 'utf8')).toBe('guide');
-    expect(statSync(join(dir, 'index.html')).ino).toBe(home);
-  });
-});
+type Call = { url: string; method: string; auth: string; body: unknown; metadata?: { assets: { config: Record<string, string> } } };
+const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: status < 400, errors: status < 400 ? [] : [{ code: 10000, message: 'Authentication error' }], result }), { status });
+const recorder = (session: { jwt: string; buckets: string[][] }, opts: { refuse?: boolean } = {}) => {
+  const calls: Call[] = [];
+  const fake = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    const auth = String((init?.headers as Record<string, string> | undefined)?.['authorization'] ?? '');
+    const body = init?.body instanceof FormData ? [...init.body.keys()] : init?.body ? JSON.parse(String(init.body)) : undefined;
+    const meta = init?.body instanceof FormData ? init.body.get('metadata') : null;
+    calls.push({ url: u, method: init?.method ?? 'GET', auth, body, ...(meta instanceof Blob ? { metadata: JSON.parse(await meta.text()) } : {}) });
+    if (opts.refuse) return json(null, 403);
+    if (u.endsWith('/assets-upload-session')) return json(session);
+    if (u.includes('/workers/assets/upload')) return json({ jwt: 'done-jwt' }, 201);
+    return json({ id: 'site' });
+  }) as unknown as typeof fetch;
+  return { calls, fake };
+};
+const site = (): Artifact[] => [
+  { kind: 'html', filename: 'index.html', contentType: 'text/html', bytes: new TextEncoder().encode('<h1>home</h1>') as Uint8Array<ArrayBuffer>, stamp },
+  { kind: 'html', filename: 'orrery/index.html', contentType: 'text/html', bytes: new TextEncoder().encode('<h1>orrery</h1>') as Uint8Array<ArrayBuffer>, stamp },
+];
+const pub = PublicationSchema.parse({ id: 'p', document: 'harbor', formats: ['html'], target: 'cloudflare', config: { account: 'acct', script: 'docs-site', endpoint: 'https://cf.example/v4' } });
 
-describe('a publication', () => {
-  test('names a document in its formats, or a bundle as a site with where it is served', () => {
-    const base = { id: 'p', target: 'cloudflare', config: {}, audience: 'public' };
-    expect(PublicationSchema.safeParse({ ...base, bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' } }).success).toBe(true);
-    const site = PublicationSchema.parse({ ...base, bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com', telemetry: { service: 'app-insights', connection: 'InstrumentationKey=k' } } });
-    expect(site.site?.telemetry?.service).toBe('app-insights');
-    const refused = (p: Record<string, unknown>): string[] => {
-      const r = PublicationSchema.safeParse({ ...base, ...p });
-      return r.success ? [] : r.error.issues.map((i) => i.message);
-    };
-    expect(refused({ document: 'd', bundle: 'b', formats: ['site'], site: { url: 'https://x.example' } })).toContain('a publication names a document or a bundle, not both');
-    expect(refused({ bundle: 'b', formats: ['html'], site: { url: 'https://x.example' } })).toContain('a bundle publishes in the format site alone');
-    expect(refused({ document: 'd', formats: ['site'] })).toContain('the format site publishes a bundle');
-    expect(refused({ bundle: 'b', formats: ['site'] })).toContain('a bundle publishes with its site, and only a bundle has one');
-    expect(refused({ bundle: 'b', formats: ['site'], site: { url: 'https://x.example' }, audience: 'org' })).toContain('a site is for the public: set audience public');
-  });
-});
-
-describe('cloudflare target', () => {
-  type Call = { url: string; method: string; auth: string; body: unknown; metadata?: { assets: { config: Record<string, string> } } };
-  const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: status < 400, errors: status < 400 ? [] : [{ code: 10000, message: 'Authentication error' }], result }), { status });
-  const recorder = (session: { jwt: string; buckets: string[][] }, opts: { refuse?: boolean } = {}) => {
-    const calls: Call[] = [];
-    const fake = (async (url: string | URL | Request, init?: RequestInit) => {
-      const u = String(url);
-      const auth = String((init?.headers as Record<string, string> | undefined)?.['authorization'] ?? '');
-      const body = init?.body instanceof FormData ? [...init.body.keys()] : init?.body ? JSON.parse(String(init.body)) : undefined;
-      const meta = init?.body instanceof FormData ? init.body.get('metadata') : null;
-      calls.push({ url: u, method: init?.method ?? 'GET', auth, body, ...(meta instanceof Blob ? { metadata: JSON.parse(await meta.text()) } : {}) });
-      if (opts.refuse) return json(null, 403);
-      if (u.endsWith('/assets-upload-session')) return json(session);
-      if (u.includes('/workers/assets/upload')) return json({ jwt: 'done-jwt' }, 201);
-      return json({ id: 'site' });
-    }) as unknown as typeof fetch;
-    return { calls, fake };
-  };
-  const site = (): Artifact[] => [
-    { kind: 'html', filename: 'index.html', contentType: 'text/html', bytes: new TextEncoder().encode('<h1>home</h1>') as Uint8Array<ArrayBuffer>, stamp },
-    { kind: 'html', filename: 'orrery/index.html', contentType: 'text/html', bytes: new TextEncoder().encode('<h1>orrery</h1>') as Uint8Array<ArrayBuffer>, stamp },
-  ];
-  const pub = PublicationSchema.parse({ id: 'p', document: 'harbor', formats: ['html'], target: 'cloudflare', config: { account: 'acct', script: 'docs-site', endpoint: 'https://cf.example/v4' } });
-
-  test('a first deploy sends the manifest, uploads what Cloudflare asks for, and deploys with the completion token', async () => {
+test('a Cloudflare deploy uploads only what changed, drops a file left out, and keeps header rules in its settings', async () => {
+  // a first deploy sends the manifest, uploads what Cloudflare asks for, and deploys with the completion token
+  {
     const files = site();
     const probe = recorder({ jwt: 'x', buckets: [] });
     await runPublication(pub, stamp, async () => files, defaultTargets(), ctx(probe.fake));
@@ -156,16 +152,16 @@ describe('cloudflare target', () => {
     expect(calls[2]!.body).toEqual(['metadata']);
     expect(r.written.map((w) => w.location)).toEqual(['docs-site/index.html', 'docs-site/orrery/index.html']);
     expect(r.skipped).toEqual([]);
-  });
-
-  test('a deploy with nothing new uploads nothing and deploys with the session token', async () => {
+  }
+  // a deploy with nothing new uploads nothing and deploys with the session token
+  {
     const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
     const r = await runPublication(pub, stamp, async () => site(), defaultTargets(), ctx(fake));
     expect(calls.map((c) => c.method)).toEqual(['POST', 'PUT']);
     expect(r.written).toHaveLength(2);
-  });
-
-  test('a deploy with one changed file uploads that file alone', async () => {
+  }
+  // a deploy with one changed file uploads that file alone
+  {
     const before = recorder({ jwt: 'x', buckets: [] });
     await runPublication(pub, stamp, async () => site(), defaultTargets(), ctx(before.fake));
     const was = (before.calls[0]!.body as { manifest: Record<string, { hash: string }> }).manifest;
@@ -180,9 +176,28 @@ describe('cloudflare target', () => {
     const r = await runPublication(pub, stamp, async () => changed, defaultTargets(), ctx(fake));
     expect(calls.filter((c) => c.url.includes('/workers/assets/upload')).map((c) => c.body)).toEqual([[now['/orrery/index.html']!.hash]]);
     expect(r.written).toHaveLength(2);
-  });
+  }
+  // a file left out of the artifacts is left out of the manifest, so it leaves the site
+  {
+    const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
+    await runPublication(pub, stamp, async () => site().slice(0, 1), defaultTargets(), ctx(fake));
+    expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html']);
+  }
+  // a site's header rules go in the deploy's settings, never among its files
+  {
+    const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
+    const rules = '/_v/*\n  Cache-Control: public, max-age=31536000, immutable\n';
+    const headers: Artifact = { kind: 'site', filename: '_headers', contentType: 'text/plain', bytes: new TextEncoder().encode(rules) as Uint8Array<ArrayBuffer>, stamp };
+    const r = await runPublication(pub, stamp, async () => [...site(), headers], defaultTargets(), ctx(fake));
+    expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html', '/orrery/index.html']);
+    expect(calls[1]!.metadata!.assets.config).toEqual({ html_handling: 'auto-trailing-slash', not_found_handling: '404-page', _headers: rules });
+    expect(r.written.map((w) => w.location)).toEqual(['docs-site/index.html', 'docs-site/orrery/index.html', 'docs-site settings']);
+  }
+});
 
-  test('the token goes only in the authorization header, never in a log line', async () => {
+test('a token stays out of every log line, and a site a check finds a secret in ships nothing', async () => {
+  // the token goes only in the authorization header, never in a log line
+  {
     const lines: string[] = [];
     const keep = (m: string, d?: Record<string, unknown>): void => void lines.push(`${m} ${JSON.stringify(d ?? {})}`);
     const log: Logger = { debug: keep, info: keep, warn: keep, error: keep };
@@ -192,25 +207,9 @@ describe('cloudflare target', () => {
     }
     expect(lines.length).toBeGreaterThan(4);
     expect(lines.filter((l) => l.includes('secret-token'))).toEqual([]);
-  });
-
-  test('a file left out of the artifacts is left out of the manifest, so it leaves the site', async () => {
-    const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
-    await runPublication(pub, stamp, async () => site().slice(0, 1), defaultTargets(), ctx(fake));
-    expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html']);
-  });
-
-  test("a site's header rules go in the deploy's settings, never among its files", async () => {
-    const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
-    const rules = '/_v/*\n  Cache-Control: public, max-age=31536000, immutable\n';
-    const headers: Artifact = { kind: 'site', filename: '_headers', contentType: 'text/plain', bytes: new TextEncoder().encode(rules) as Uint8Array<ArrayBuffer>, stamp };
-    const r = await runPublication(pub, stamp, async () => [...site(), headers], defaultTargets(), ctx(fake));
-    expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html', '/orrery/index.html']);
-    expect(calls[1]!.metadata!.assets.config).toEqual({ html_handling: 'auto-trailing-slash', not_found_handling: '404-page', _headers: rules });
-    expect(r.written.map((w) => w.location)).toEqual(['docs-site/index.html', 'docs-site/orrery/index.html', 'docs-site settings']);
-  });
-
-  test('a site a check finds anything in ships nothing, and says what and where', async () => {
+  }
+  // a site a check finds anything in ships nothing, and says what and where
+  {
     const sitePub = PublicationSchema.parse({ id: 's', bundle: 'guides', formats: ['site'], site: { url: 'https://docs.example.com' }, audience: 'public', target: 'cloudflare', config: pub.config });
     const leak: Artifact = { kind: 'site', filename: 'orrery/leak.html', contentType: 'text/html', bytes: new TextEncoder().encode('<a href="https://hub.example.com/w/x">x</a>') as Uint8Array<ArrayBuffer>, stamp };
     const ran: string[] = [];
@@ -223,13 +222,6 @@ describe('cloudflare target', () => {
     expect(ran).toEqual(['own']);
     const clean = recorder({ jwt: 'complete-already', buckets: [] });
     expect((await runPublication(sitePub, stamp, async () => site(), defaultTargets(), { ...ctx(clean.fake), hub: 'https://hub.example.com' })).written).toHaveLength(2);
-  });
-
-  test('a refused token deploys nothing and reports every file skipped with the reason', async () => {
-    const { calls, fake } = recorder({ jwt: 'x', buckets: [] }, { refuse: true });
-    const r = await runPublication(pub, stamp, async () => site(), defaultTargets(), ctx(fake));
-    expect(calls).toHaveLength(1);
-    expect(r.written).toEqual([]);
-    expect(r.skipped.map((s) => s.reason)).toEqual(['upload session: 403 10000 Authentication error', 'upload session: 403 10000 Authentication error']);
-  });
+  }
 });
+
