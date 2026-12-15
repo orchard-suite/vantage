@@ -1201,17 +1201,19 @@ nightly checks.
   and the build fails when the median of its rounds' p95 passes 1.25 times
   the release's. A shared runner's speed swings from run to run, so a fixed
   limit in seconds would judge the machine, not the change. A speed target
-  is measured on a copy of real data, not on CI.
-- `scripts/bench/tracking.ts` is that copy for tracked work (VAN-0001). It
-  reads the kinds, items, notes, and links of the workspaces it is named
-  from a hub, as the person whose token it is, with every name made up and
-  nothing written to a file; writes them `--scale` times (ten by default)
-  into a hub of its own on the Postgres it is given; and times the
-  tracking tasks through the agent door: the queue, a claim, a read, a
-  move, a finish, a program read, a forecast and a kind's flow, and the
-  push to a stand-in catalog after a change. A task fails when it errs or
-  answers past its budget (VAN-0002). The hub's database is dropped when
-  the bench ends.
+  is measured on data the shape and size of real use, not on CI.
+- `scripts/scenario/` is the hub's scenario script (DEV-3004). `counts.ts`
+  reads a hub's newest census as an admin and writes its shape: people,
+  each workspace's items, events, and documents, records, comments, links,
+  how large an event's text is, and how many events are notes. It is
+  counts only; no name or record crosses. `scenario.ts` builds a shape,
+  times a scale, into a hub through its own API: people, workspaces with a
+  work kind and a roadmap kind, items moved along their lifecycle and
+  linked to roadmap items, history of notes and watches, documents with
+  pages, comments, and decision records. Every name and word is made up.
+  It writes into a running hub that signs people in from the proxy's
+  headers (`--hub`), or starts one on a database of its own (`--server`,
+  `--database`). `scripts/bench/perf.ts build` pads a bench hub with it.
 - `scripts/bench/access.ts` times the check that hides restricted,
   unbundled, and sensitive documents (VAN-2012, VAN-3049) at the three
   sizes of ORC-1009 (`--size small|medium|large`). It seeds an
