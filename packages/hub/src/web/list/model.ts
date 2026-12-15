@@ -14,6 +14,7 @@ import type { Choice, DisplayOptions, MountedView, ViewId } from './display.ts';
 import type { Focus } from '../work-focus.ts';
 import type { Parts } from '../../tracking/goal-parts.ts';
 import type { PaceMark } from '../../tracking/goal-pace.ts';
+import type { Look } from '../../tracking/look.ts';
 
 /** A ring's class: the state class of an item. */
 export type RowClass = ItemState['class'];
@@ -62,6 +63,8 @@ export interface ListRow {
   readonly href: string;
   /** Its ring. */
   readonly cls: RowClass;
+  /** What its ring adds to its class: building or at rest, certified or on someone's word (tracking/look.ts). */
+  readonly look?: Look;
   /** Its key chip's hover card line: its state in words. */
   readonly line: string;
   readonly sub?: RowSub;

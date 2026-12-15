@@ -51,7 +51,7 @@ function Card({ r, at }: { readonly r: ListRow; readonly at?: Group }) {
     <article className={`bd-card${r.quiet ? ' quiet' : ''}${className}`} {...usePeekRow(r)} {...drag}>
       <div className="bd-l1">
         {l.src.pick ? <PickBox r={r} /> : null}
-        <Ring cls={r.cls} />
+        <Ring cls={r.cls} look={r.look} />
         <RowKey r={r} />
         <span className="sp" />
         <PropCells r={r} d={l.d} only={FACES} />
@@ -278,7 +278,7 @@ function TreeRow({ r, depth, hidden, parent, open, fold, props }: { readonly r: 
           <span className="tr-tog" aria-hidden="true" />
         )}
         <span className="tb-mark">
-          <Ring cls={r.cls} />
+          <Ring cls={r.cls} look={r.look} />
         </span>
         <span className="tr-words">
           <RowKey r={r} /> <span className="ls-t">{r.title}</span>

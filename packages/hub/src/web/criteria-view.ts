@@ -7,6 +7,10 @@ export const CRITERIA_CSS = `
 .crit-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px}
 .item-sec .crit-h h2{margin:0}
 .crit-h .ct{color:var(--muted);font-size:var(--fs-s)}
+.crit-sealed>summary{list-style:none;cursor:pointer}
+.crit-sealed>summary::-webkit-details-marker{display:none}
+.crit-sealed:not([open])>summary{margin:0}
+.crit-sealed .crit-open{margin-left:auto;color:var(--muted);font-size:var(--fs-s)}
 .crit-meter{display:inline-flex;gap:3px}
 .crit-meter i{width:18px;height:6px;border-radius:var(--r-pill);background:var(--line2)}
 .crit-meter i[data-met]{background:var(--ok-ink)}

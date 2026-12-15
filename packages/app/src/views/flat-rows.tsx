@@ -12,7 +12,7 @@ function Row({ r }: { readonly r: FlatRow }) {
   const why = [r.workspace, r.owner ? `owner ${nameOf(r.owner)}` : 'no owner', ...(r.agent ? [`${r.agent.name} is working on it${r.agent.now ? ' now' : ''}`] : [])].join(' · ');
   return (
     <a className="ib-row" href={r.url}>
-      <Ring cls={r.cls} />
+      <Ring cls={r.cls} look={r.look} />
       <span className="ib-t">
         <b>{r.title}</b>
         <span className="ib-why">
