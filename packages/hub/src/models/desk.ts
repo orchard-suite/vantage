@@ -44,7 +44,7 @@ const WANT = 'on conflict (user_id) do update set since = clock_timestamp(), tak
 
 export const desks: Model = {
   name: DESK_MODEL,
-  version: 4,
+  version: 5,
   async fold(tx, from, to) {
     // Whose row read an item the stretch touched: a weight, a question, or a row that moved.
     await tx.query(

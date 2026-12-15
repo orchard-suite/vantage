@@ -26,7 +26,7 @@ import { GOAL_ROOT, leadKind } from './my-goals.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { defaultsFor } from './owner.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
-import { taskKindIn } from './step-task.ts';
+import { taskKindIn } from './projects.ts';
 import { append, HUB } from './store.ts';
 import { saveBody } from './write.ts';
 

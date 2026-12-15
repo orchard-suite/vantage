@@ -4,9 +4,9 @@ import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { HttpError } from '../http.ts';
 import { addDays } from '../tracking/due.ts';
-import { put, move } from '../tracking/write.ts';
+import { link, put, move } from '../tracking/write.ts';
 import { claim } from '../tracking/work.ts';
-import { fileStep } from '../tracking/step-task.ts';
+import { fileStep } from '../tracking/step-ask.ts';
 import { mine } from '../tracking/mine.ts';
 import { ask } from '../tracking/questions.ts';
 import { readDesk } from './read.ts';
@@ -124,9 +124,10 @@ describe('snooze', () => {
     expect((await view()).owned).toContain('ADA-2');
   });
   test("a task whose work is not now stays off its person's Desk, comes back the moment that work moves to now, and Unsnooze keeps it", async () => {
-    const { t, ada, session, desk } = await seeded();
+    const { t, ada, desk } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SR', title: 'Open the shop', owner: 'me', labels: { horizon: 'next' } }, 'p2');
-    await fileStep(t.ctx, session, 'ADA-2', { title: 'Sign the lease' }, 's1');
+    await put(t.ctx, ada.principal, { kind: 'ST', title: 'Sign the lease', owner: 'me' }, 's1');
+    await link(t.ctx, ada.principal, 'ADA-2', { rel: 'waits-on', target: 'ADA-3' }, 's2');
     const follows = async () => ((await openWork(t.ctx, ada.principal)).snoozed ?? []).map((s) => [s.key, s.follows?.key ?? null]);
     expect(await follows()).toEqual([['ADA-3', 'ADA-2']]);
     expect(await desk()).not.toContain('ADA-3');

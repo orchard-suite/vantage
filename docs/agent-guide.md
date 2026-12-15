@@ -3548,7 +3548,8 @@ views:
   holder (VAN-3117): a `holder` move is open to them, and to an agent
   acting for them in their session. A move into done made that way
   needs a note that says why the work is done, so the Inbox's "It
-  shipped. Is it done?" card closes it with the owner's reason.
+  shipped, and nobody marked it done." card closes it with the owner's
+  reason.
   Standing in opens no approval and makes nobody a worker of the item.
 - `needs` is `note`, `revision` (the content revision the move is about),
   `owner` or `scope` (named on the item first), `label:<name>` (a label
@@ -4073,8 +4074,8 @@ the item that replaced it.
   and the check waits until it has one (guide#pictures-as-proof). Every
   line is met by proof (VAN-3138). A person decides by answering, never
   by ticking: a judgment or a sign-off is a question on the item
-  (`ask`), a step only a person can do is their task under the item
-  (`task`, VAN-3139), an approval in the catalog is a wait on its run
+  (`ask`), a step only a person can do is a step card on the item
+  (`task`, VAN-3188), an approval in the catalog is a wait on its run
   (`waits-on run:<catalog>#<id>`, guide#waiting-on-a-run), and a ruling
   on a record is a wait on the record (`waits-on SHOP-2001`,
   guide#waiting-on-a-record). A write that adds a line marked `(person)`
@@ -5005,25 +5006,24 @@ note you may change has Edit or retract under it.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
 - `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
-  files a step only a person can do (VAN-3139). A question asks for
-  words; a task asks for an act. It makes, in one write, an item of the
-  space's task type (its `Tasks` list; else the person's own), owned by
-  the person a question would ask (or `to`: an email, or
-  `team:<slug>`), part of the item, and the item waits on it. Add `body`
-  when the title is not enough, and `start` and `due` (`YYYY-MM-DD`)
-  when the step belongs on a day: before `start` it is in nobody's Inbox. The item stays in its state and reads
-  `SW#blocked`; the step is never proof of it. The person sees it under
-  Do in their Inbox and finishes it with Done, and a note if they like.
-  That frees the item, and your run hears it on its next beat
-  (`... marked ST-4 done, the step SW-12 waited on`). The same step
-  filed again changes nothing. Use a question for a fact or a choice,
-  a task for an act, and a wait on a run for an approval in the catalog.
-  Its page tells them it is theirs, that Done ends it, and what Done
-  frees. So the body says where to do the act and how, in steps a person
-  can follow, and never says an agent closes it. A yes or a no, such as
-  leave to delete or to send, is words: ask it with choices, never a
-  task. When you tell the person, say where they act and what they
-  press: answer on the item, or do the step and press Done on its task.
+  hands a person a step only they can do (VAN-3188). An ask is never an
+  item: the step is a card on the item it blocks, and no item is filed
+  for it. A question asks for words; a step asks for an act. The card
+  goes to the person a question would ask (or `to`: an email, or
+  `team:<slug>`), shows the title in bold and the `body` under it, and
+  has one button, I did it, with room for a note. The item stays in its
+  state and waits on them, under Do in their Inbox and on its own page.
+  When they press it, the card clears and you hear it as you hear any
+  answer. When they cannot do it, they say why in words, and you hear
+  that. The same step sent again changes nothing. A step has no day of
+  its own: it has the timing of the work it blocks. Keep the title and
+  the body to 600 characters together, and put more in a note. The body
+  says where to do the act and how, in steps a person can follow, and
+  never says an agent closes it. A yes or a no, such as leave to delete
+  or to send, is words: ask it with choices, never a step. Send one
+  card for one wish, never a question and a step for the same thing.
+  When you tell the person, say where they act and what they press:
+  answer on the item, or do the step and press I did it on the item.
   Never tell them to answer in the conversation what the item asks.
 - `{"item": "SW-12", "withdraw": {"note": "..."}}` takes back an open
   question your side no longer needs (VAN-3137): the fact that settles

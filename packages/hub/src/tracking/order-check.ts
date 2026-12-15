@@ -393,9 +393,9 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'>, goals: readonly
   // Every open goal the pass said nothing of says where it stands: who moves it, or who moves each item it waits on.
   const placed: { readonly whose: 'yours' | 'under-way' | 'others'; readonly line: string }[] = [];
   for (const g of open) {
-    for (const x of g.parts) if (x.asked && !told.has(x.id)) placed.push({ whose: 'yours', line: `${named(x)}, a part of ${g.key}, waits on your answer.` });
+    for (const x of g.parts) if (x.asked && !told.has(x.id)) placed.push({ whose: 'yours', line: `${named(x)}, a part of ${g.key}, waits on you: its page has the card.` });
     if (told.has(g.id)) continue;
-    if (g.asked) placed.push({ whose: 'yours', line: `${named(g)} waits on your answer.` });
+    if (g.asked) placed.push({ whose: 'yours', line: `${named(g)} waits on you: its page has the card.` });
     else if (!working.includes(g) && !g.waits) placed.push({ whose: 'under-way', line: `${named(g)} waits its turn.` });
     else if (!g.stands.length) placed.push({ whose: 'others', line: `${named(g)} waits on work outside this order.` });
     else for (const s of g.stands) placed.push({ whose: s.mine ? 'yours' : s.working ? 'under-way' : 'others', line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.` });

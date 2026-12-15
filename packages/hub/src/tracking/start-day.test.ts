@@ -9,7 +9,6 @@ import { hasFact } from './facts.ts';
 import { cardOf } from './read.ts';
 import { move, put } from './write.ts';
 import { claim } from './work.ts';
-import { fileStep } from './step-task.ts';
 import { queue } from './queue.ts';
 import { mine } from './mine.ts';
 
@@ -111,19 +110,5 @@ describe('a parent', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Sweep up', parent: 'ADA-1', labels: { start: today } }, 'p3');
     const card = await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-1'));
     expect(card.partDays).toEqual({ start: addDays(today, 2), due: addDays(today, 9) });
-  });
-});
-
-describe('a step a person must do', () => {
-  test('carries the day it starts and the day it is due, set in the same act', async () => {
-    const { t, ada, session, today, item } = await seeded();
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
-    await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
-    const filed = await fileStep(t.ctx, session, 'ADA-1', { title: 'Swap the disk in the change window', start: addDays(today, 2), due: addDays(today, 3) }, 's1');
-    const step = await item(/waits on (ADA-\d+)/.exec(filed.line)![1]!);
-    expect(step.labels).toMatchObject({ start: addDays(today, 2), due: addDays(today, 3) });
-    expect(await hasFact(t.ctx.db, step.id, 'blocked')).toBe(true);
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: 'Another step', start: 'Thursday' }, 's2'))).status).toBe(400);
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { title: 'Another step', start: addDays(today, 3), due: addDays(today, 2) }, 's3'))).status).toBe(400);
   });
 });

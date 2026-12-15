@@ -98,7 +98,7 @@ export async function questionsOf(ctx: AppContext, p: Pick<Principal, 'orgId' | 
     const agent = q.agent ? agents.get(q.agent) : undefined;
     const person = q.by ? persons.get(q.by) : undefined;
     const by: Question['by'] = agent ? { kind: 'agent', name: agent, live: working } : person ? { kind: 'person', name: person } : { kind: 'hub' };
-    out.set(key, { text: q.text, by, working });
+    out.set(key, { text: q.text, by, working, ...(q.step ? { step: true as const } : {}) });
   }
   return out;
 }

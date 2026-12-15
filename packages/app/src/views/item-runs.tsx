@@ -133,7 +133,7 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
       {q ? (
         <section className="ym" aria-labelledby="ym-h">
           <p className="ym-top" id="ym-h">
-            Waits on your answer
+            {q.step ? 'Waits on you to do a step' : 'Waits on your answer'}
           </p>
           <ItemQuestion card={{ ...q, api: `${p.api}/answer` }} />
           {result}

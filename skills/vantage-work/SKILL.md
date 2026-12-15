@@ -190,13 +190,13 @@ Never answer agreement with work that is only filed.
    pick, and take their answer there; the `ask` on the item only keeps
    it once the conversation is gone. Never send them to the hub to find
    or answer it. For an act only they can do
-   (run a script elevated, sign a form), file it as their task under the
-   item: `{"item": "SW-12", "task": {"title": "Run the setup script
-   elevated"}}`; the item waits on it, and your beat says when they mark
-   it done. A step that belongs on a day takes `start` and `due`
-   (`YYYY-MM-DD`): before its start day it is in nobody's Inbox, and it
-   frees itself that morning. Any item takes the same two days as
-   labels (`guide#kinds-and-items`). For an approval in the catalog,
+   (run a script elevated, sign a form), hand it to them as a step on
+   the item: `{"item": "SW-12", "task": {"title": "Run the setup script
+   elevated"}}`. It is a card on the item with one button, I did it,
+   and files no item; you hear their press as you hear any answer.
+   Never send a question and a step for one wish. An item takes a
+   `start` and a `due` day as labels (`guide#kinds-and-items`). For an
+   approval in the catalog,
    link it `waits-on run:<catalog>#<id>`. For a ruling on a proposed
    record, link it `waits-on` the record (`SHOP-2001`), never a task
    that asks for the ruling. Each makes the turn theirs, and moves nothing.
