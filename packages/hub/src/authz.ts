@@ -31,7 +31,7 @@ import { can, overrides } from './roles.ts';
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
 import { jobFence } from './jobs/fence.ts';
 
-/** A person's own space, a team's, or the restricted area inside a person's space (VAN-2025). */
+/** A person's own space, a team's, or an area inside either (VAN-2025, VAN-2033). */
 export type WorkspaceKind = 'personal' | 'team' | 'area';
 
 export interface WorkspaceRow {
@@ -57,8 +57,12 @@ export interface WorkspaceRow {
   readonly read_only: boolean;
   /** The native workspace a mirror sits under (VAN-3076). */
   readonly sister_id: string | null;
-  /** The personal workspace whose restricted area this is (VAN-2023); null for every other workspace. */
+  /** The space this area belongs to: a person's own space, or a team's (VAN-2023, VAN-2033); null for every other workspace. */
   readonly area_of: string | null;
+  /** An area's name in its space: Restricted for a person's own, else what it protects (VAN-2033); null for every other workspace. */
+  readonly area_name: string | null;
+  /** The one person who moves things out of a space's area (VAN-2033 point 7); null for every other workspace. */
+  readonly steward_user_id: string | null;
 }
 
 export interface AccessibleWorkspace extends WorkspaceRow {
@@ -185,6 +189,9 @@ function rankedWorkspaces(db: Db, p: Principal): Promise<readonly (WorkspaceRow 
   );
 }
 
+/** Whether a workspace is an area that protects what it holds: a person's own, or a space's Legal or Security (VAN-2025, VAN-2033). */
+export const protects = (ws: Pick<WorkspaceRow, 'area_of' | 'level'>): boolean => ws.area_of !== null && ws.level === RESTRICTED;
+
 async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; listing: boolean }): Promise<AccessibleWorkspace[]> {
   if (p.connector) return [];
   // Reaching every workspace keeps rank 0 ones, which an org reader opens as a viewer.
@@ -193,10 +200,10 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; list
   const out: AccessibleWorkspace[] = [];
   for (const { rank, ...r } of rows) {
     if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
-    // An agent finds a person's area only by its name, never in a list or a search, so every read of it marks its run (VAN-2023).
-    if (r.area_of && opts.listing && marks(p)) continue;
-    // A Platform admin who views the hub as its person never sees their area (VAN-2023).
-    if (r.area_of && p.viewAs) continue;
+    // An agent finds an area that protects only by its name, never in a list or a search, so every read of it marks its run (VAN-2023, VAN-2033).
+    if (protects(r) && opts.listing && marks(p)) continue;
+    // A Platform admin who views the hub as its person never sees an area that protects (VAN-2023).
+    if (protects(r) && p.viewAs) continue;
     // A restricted workspace opens only to its own people (VAN-2023, VAN-2025): estate reach and a job's own agent leave it out, unless a Platform admin asks for it on purpose, and then only to read.
     if (r.level === RESTRICTED && Number(rank) === 0) {
       if (!p.restrictedRead) continue;

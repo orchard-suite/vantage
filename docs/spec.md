@@ -693,9 +693,24 @@ export interface IndexTarget {
   an admin lets, so a hub for a whole organization does not sprawl. The
   Spaces panel offers a new team workspace to the people who may make one.
 - Grants on a workspace: viewer or author, to a person, a team, or the org.
-- Narrowing inside a workspace (VAN-2012). A folder, document, page, or
-  section can be restricted to named people and teams, among those the
-  workspace lets in; the person who sets it is always one. Everyone else
+- Narrowing retires (VAN-2033 points 8 and 10). Nothing narrows a single
+  thing to named readers any more: what few may read sits in an area of
+  its space, and `vantage_access` `restrict` and `open` answer with how to
+  make one and move the thing in. The hub's migration step moves each
+  narrowing it kept once (`packages/hub/src/access/retire.ts`): one whose
+  readers are everyone who reads its space is lifted where it stands; any
+  other goes to the area of its space that clears exactly its readers,
+  made under the next free name of the estate's list when there is none,
+  each reader at the role the space gives them and the space's owner as
+  its steward. A folder's documents and a document move whole, keeping
+  their folder path; a page or a section becomes a document of its own
+  in the area, and its old place reads as a link that only the cleared
+  can follow. The space's owner is told once what moved and where. A
+  narrowing with nowhere to go (in a person's own space, or a space whose
+  names are all taken) stays as it is and is logged, so nobody gains a
+  read. Until that read path is removed, what stays reads as before
+  (VAN-2012): a folder, document, page, or section restricted to named
+  people and teams, among those the workspace lets in. Everyone else
   finds no trace of it: lists, search, counts, the outline, embeds, the
   viewer, the text verbs, exports, publications, and the index outside the
   hub leave it out. A page kept from a reader goes with the views that show
@@ -716,8 +731,8 @@ export interface IndexTarget {
   the shapes `@ip`, `@email`, `@host`, `@secret`) in its settings; a save
   that adds a matching line is held in `held_versions`, and bundle readers
   keep the version before it until a steward passes it. `vantage_access`
-  and `GET`/`POST /api/v1/workspaces/:workspace/access` show, restrict,
-  open, mark, unmark, set patterns, and pass.
+  and `GET`/`POST /api/v1/workspaces/:workspace/access` show, mark,
+  unmark, set patterns, and pass.
 - Bundles (VAN-3049). A bundle shares chosen things with people outside
   their workspaces. It is a thing (VAN-3045) with a slug, a name, a
   description for people, a summary for agents, stewards, an audience
@@ -878,6 +893,45 @@ export interface IndexTarget {
   Overview, never under More.
   Turning the area off archives it whole; turning it on again brings it
   back.
+- A space's areas (VAN-2033): a team or program space keeps
+  what it protects in an area named for it, never in a twin space. Its
+  owner or an org admin adds one (`vantage_workspaces` action `area`, or
+  `PUT /api/v1/workspaces/:workspace/areas/:name` with `members`,
+  `replace`, and `steward`), and names the people, teams, and sign-in
+  groups cleared for it; `GET .../areas` lists them, and `DELETE
+  .../areas/:name` takes away an empty one. The name comes from the
+  estate's list: Legal and Security to start, and an org admin sets its
+  own (`vantage_workspaces` action `areaNames`, or `PUT
+  /api/v1/area-names`). An area is a workspace of kind `area` with no
+  owner, tied to its space (`area_of`), at level `restricted`, named
+  `area_name`; its clearance is its grants, and being a member of its
+  space clears nobody. An admin's and an org reader's reach leave it out,
+  as for any restricted workspace. A cleared person sees it inside its
+  space in the Spaces panel, by its name; nobody else sees that it
+  exists, and an agent finds it only by name. It holds documents, pages,
+  records (by moving their registry in), and items of its space's kinds:
+  an item moves in or out with the work verb `area` (the area's name, or
+  false for the space), one `relocated` event, keeping its key, its
+  history, and its links. Nothing in it leaves by any way out (guest
+  link, publication, export, search index), and a run that read it is
+  marked as for a person's own area. Its steward (the person who added
+  it, until its owner names another cleared person) is the only one who
+  moves a thing out, in their own session, saying why (`why` on
+  `vantage_move` and on the verb); the audit keeps `area.out` with who
+  and why, and `area.in` for each move in. The steward clears a run's
+  mark. A part in an area shows on its parent outside by its state
+  alone, never its key or title; a goal counts such a child and never
+  names it (VAN-2035). A space keeps no restricted twin beside it: a
+  Platform admin folds one in (`vantage_workspaces` action `fold`, or
+  `POST /api/v1/workspaces/:twin/fold` with `into`, `area`, `split`, and
+  `dryRun`). The twin's row becomes the area named `area`, so its id, its
+  address, and every key, history, and link stay; the documents and
+  registries `split` names go into another area of the space first, made
+  when there is none, each document under its folder's path. Everyone the
+  twin's grants name is cleared for each area it fills, its owner
+  stewards them, and it leaves the scope tree. The old address answers
+  with the area for the cleared and with nothing for anyone else. An
+  agent folds only with `dryRun`.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes

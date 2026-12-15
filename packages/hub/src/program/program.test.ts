@@ -1,7 +1,7 @@
 /** The program read (VAN-0003): one bounded card at program/<scope>, each part by #part, a rollup worst first, and the change since the caller's bookmark. */
 import { describe, expect, test } from 'bun:test';
 import { BUDGET } from '@vantage/mcp';
-import { pageModel, testApp } from '../testing.ts';
+import { pageModel, world, type TestApp } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -23,33 +23,46 @@ const KINDS = [
 ];
 const PROGRAMS = ['checkout', 'payments', 'search'];
 
-async function seeded(extra: readonly string[] = []) {
-  const t = await testApp();
+/** A department over three programs, as ada, with the kinds the card reads. Teams are extra programs under it. */
+async function shop(t: TestApp, teams: readonly string[] = []): Promise<Principal> {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  const children = [...PROGRAMS, ...extra];
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [
     { id: 'shop', name: 'Shop', kind: 'department', steward: 'ada@example.com', facets: [], topics: {}, profile: { outcome: 'Shoppers pay in one step' } },
-    ...children.map((id) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), kind: 'program', parent: 'shop', steward: 'ada@example.com', facets: [], profile: {}, topics: {} })),
+    ...[...PROGRAMS, ...teams].map((id) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), kind: 'program', parent: 'shop', steward: 'ada@example.com', facets: [], profile: {}, topics: {} })),
   ]);
-  return { t, a: ada.principal };
+  return ada.principal;
 }
 
-const text = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Principal, address: string) => (await read(t.ctx, p, [address])).text;
+const plain = world(async (t) => ({ a: await shop(t) }));
+
+// Titles copied from another tracker keep the stored limit (VAN-0010), so a large program can still carry long ones.
+const long = (s: string) => `${s} that carries a long title, the way a real roadmap item is written by people who want to be sure every reader knows what it means`;
+// The card shows at most three rows a part, so a few more than that fill it as many would; risks read whole as twenty.
+const large = world(async (t) => {
+  const a = await shop(t, Array.from({ length: 27 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
+  let n = 0;
+  const key = () => `k${n++}`;
+  for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), copied: true, labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
+  for (let i = 0; i < 6; i++) await put(t.ctx, a, { kind: 'PLAN', title: long(`Roadmap item ${i}`), copied: true, labels: { horizon: (['now', 'next', 'later'] as const)[i % 3]! }, scope: PROGRAMS[i % 3]! }, key());
+  for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'PLANM', title: long(`Milestone ${i}`), copied: true, labels: { date: '2026-02-01' }, scope: 'payments' }, key());
+  for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'RSK', title: long(`Risk ${i}`), copied: true, labels: { likelihood: 1 + (i % 5), impact: 5 }, scope: 'checkout' }, key());
+  for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'ASK', title: long(`Request ${i}`), copied: true, scope: 'search' }, key());
+  return { a };
+});
+
+async function seeded() {
+  const t = await plain();
+  return { t, a: t.made.a };
+}
+
+const text = async (t: TestApp, p: Principal, address: string) => (await read(t.ctx, p, [address])).text;
 
 describe('the program read', () => {
   test('the card holds every part inside its budget on a large program, and each part names the call that reads more', async () => {
-    const { t, a } = await seeded(Array.from({ length: 27 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
-    // Titles copied from another tracker keep the stored limit (VAN-0010), so a large program can still carry long ones.
-    const long = (s: string) => `${s} that carries a long title, the way a real roadmap item is written by people who want to be sure every reader knows what it means`;
-    let n = 0;
-    const key = () => `k${n++}`;
-    for (let i = 0; i < 40; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), copied: true, labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
-    for (let i = 0; i < 30; i++) await put(t.ctx, a, { kind: 'PLAN', title: long(`Roadmap item ${i}`), copied: true, labels: { horizon: (['now', 'next', 'later'] as const)[i % 3]! }, scope: PROGRAMS[i % 3]! }, key());
-    for (let i = 0; i < 12; i++) await put(t.ctx, a, { kind: 'PLANM', title: long(`Milestone ${i}`), copied: true, labels: { date: '2026-02-01' }, scope: 'payments' }, key());
-    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'RSK', title: long(`Risk ${i}`), copied: true, labels: { likelihood: 1 + (i % 5), impact: 5 }, scope: 'checkout' }, key());
-    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'ASK', title: long(`Request ${i}`), copied: true, scope: 'search' }, key());
+    const t = await large();
+    const { a } = t.made;
     const card = (await read(t.ctx, a, ['program/shop'])).text;
     const body = card.slice(card.indexOf('\n') + 1);
     expect(body.length).toBeLessThanOrEqual(BUDGET.programChars);
@@ -64,9 +77,9 @@ describe('the program read', () => {
     expect(exposures).toHaveLength(20);
     expect(exposures).toEqual([...exposures].sort((x, y) => y - x));
     expect(risks).toContain('5 more not shown');
-  }, 120_000);
+  });
 
-  test('a department lists the programs under it worst first, and its own card rolls them up', async () => {
+  test('a department lists the programs under it worst first, its own card rolls them up, and a program is never written', async () => {
     const { t, a } = await seeded();
     await put(t.ctx, a, { kind: 'SW', title: 'Settle refunds', labels: { due: '2026-01-05' }, scope: 'payments' }, 'p1');
     await put(t.ctx, a, { kind: 'ASK', title: 'A guest checkout', scope: 'checkout' }, 'c1');
@@ -91,6 +104,11 @@ describe('the program read', () => {
     expect(one.back?.href).toBe('/program/shop');
     // A program with nothing under it has no programs part to read.
     expect(await text(t, a, 'program/search#programs')).toContain('search has no scopes under it');
+    // A program is read, never written, and a part it does not have is refused with the parts it has.
+    const [refused] = await write(t.ctx, a, [{ address: 'program/shop', text: 'x' }], undefined, { surface: 'mcp' });
+    expect(refused!.status).toBe('refused');
+    expect((await read(t.ctx, a, ['program/shop#nope'])).text).toContain(`#${PROGRAM_PARTS[0]}`);
+    expect((await read(t.ctx, a, ['program/nowhere'])).text).toContain('no scope nowhere');
   });
 
   test('the closing lag says how long released work took to close, by kind; #unreported reads the orphans', async () => {
@@ -158,13 +176,5 @@ describe('the program read', () => {
     expect(await text(t, a, 'program/checkout#since')).toContain('Nothing changed.');
     // A program whose spaces hold no such registry hears nothing of it.
     expect(await text(t, a, 'program/search#since')).toContain('Nothing changed.');
-  });
-
-  test('a program is read, never written, and a part it does not have is refused with the parts it has', async () => {
-    const { t, a } = await seeded();
-    const [refused] = await write(t.ctx, a, [{ address: 'program/shop', text: 'x' }], undefined, { surface: 'mcp' });
-    expect(refused!.status).toBe('refused');
-    expect((await read(t.ctx, a, ['program/shop#nope'])).text).toContain(`#${PROGRAM_PARTS[0]}`);
-    expect((await read(t.ctx, a, ['program/nowhere'])).text).toContain('no scope nowhere');
   });
 });

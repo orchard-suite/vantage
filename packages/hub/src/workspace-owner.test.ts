@@ -1,18 +1,23 @@
 /** Handing a team workspace to a new owner: who may, who may receive it, what the old owner keeps, and how the Members table and activity show it. */
 import { describe, expect, test } from 'bun:test';
 import { agent } from './mcp/testing.ts';
-import { testApp } from './testing.ts';
+import { world } from './testing.ts';
 import { workspaceActivity, workspaceMembers } from './web/workspace-data.ts';
 import { requireWorkspace } from './authz.ts';
 
-async function seeded() {
-  const t = await testApp();
+const shop = world(async (t) => {
   const ada = await t.bearer('ada', { admin: false });
   const bo = await t.bearer('bo', { admin: false });
   const cy = await t.bearer('cy', { admin: false });
   const admin = await t.bearer('root', { admin: true });
   expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
   expect((await t.json('/api/v1/workspaces/shop/members', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: [{ who: 'bo@example.com', role: 'viewer' }, { who: 'cy@example.com', role: 'viewer' }] }) })).status).toBe(200);
+  return { ada, bo, cy, admin };
+});
+
+async function seeded() {
+  const t = await shop();
+  const { ada, bo, cy, admin } = t.made;
   const handOver = (headers: Record<string, string>, owner: string, slug = 'shop') => t.json(`/api/v1/workspaces/${slug}/owner`, { method: 'PUT', headers, body: JSON.stringify({ owner }) });
   return { t, ada, bo, cy, admin, handOver };
 }

@@ -4,6 +4,7 @@
  * search, history, and what a document's boxes are governed by. A record
  * in a registry the reader cannot open shows as its citation alone.
  */
+import { openToNamed } from '../in-service.ts';
 import { keySearch } from '../tracking/keys.ts';
 import { closedAnswer, goneAnswer } from '../identity/reach.ts';
 import { resolve } from '../identity/resolve.ts';
@@ -76,8 +77,8 @@ export async function requireDecision(ctx: AppContext, p: Principal, ref: string
     return { row, registry, workspace };
   } catch (err) {
     if (role !== 'viewer' || !(err instanceof HttpError) || (err.status !== 404 && err.status !== 403) || !(await ownsRecord(ctx, p, row))) throw err;
-    // Its owner reaches a record wherever it sits, but never in a workspace out of service (VAN-3077).
-    const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces w where id = $1 and w.disabled_at is null', [row.workspace_id]);
+    // Its owner reaches a record wherever it sits, but never in a workspace out of service (VAN-3077), nor inside an area that does not clear them (VAN-2033).
+    const ws = await maybe<{ slug: string }>(ctx.db, `select slug from workspaces w where id = $1 and ${openToNamed('w.id')}`, [row.workspace_id]);
     if (!ws) throw err;
     const registry = (await registryByPrefix(ctx.db, p.orgId, row.prefix))!;
     return { row, registry, workspace: ws.slug };

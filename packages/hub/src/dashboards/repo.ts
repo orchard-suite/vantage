@@ -1,4 +1,4 @@
-/** The dashboards table (migration 0211): one row a dashboard, its widgets in order as JSON. */
+/** The dashboards table (migration 0212): one row a dashboard, its widgets in order as JSON. */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';

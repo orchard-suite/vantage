@@ -100,7 +100,7 @@ export function adminWorkspaceModel(
   const slug = encodeURIComponent(w.slug);
   const api = `/api/v1/admin/workspaces/${slug}`;
   const share = o.deploymentBytes ? Math.round((w.bytes / o.deploymentBytes) * 100) : 0;
-  const owner = w.kind === 'area' ? `Restricted area of ${w.owner ?? 'someone no longer here'}` : w.kind === 'personal' ? `Personal space of ${w.owner ?? 'someone no longer here'}` : w.owner ? `Team space, owned by ${w.owner}` : 'Team space with no owner';
+  const owner = w.kind === 'area' ? (w.owner ? `Restricted area of ${w.owner}` : 'An area of a space, which clears its own people')  : w.kind === 'personal' ? `Personal space of ${w.owner ?? 'someone no longer here'}` : w.owner ? `Team space, owned by ${w.owner}` : 'Team space with no owner';
   const top = Math.max(...dt.diagrams.map((d) => d.bytes), 1);
   const s = w.settings;
   const purge = purgePill(w);

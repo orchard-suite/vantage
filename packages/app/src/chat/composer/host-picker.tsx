@@ -1,7 +1,8 @@
 /**
  * Where a conversation runs (ORC-0077): in the hub, as Sprout, or on a
  * machine of the person's own, in the agent that machine has and with
- * their own sign-ins. The picker lists the machines the person named, read
+ * their own sign-ins, or, where the hub runs one, on the shared host, in a
+ * sandbox of its own. The picker lists the machines the person named, read
  * from the hub once per page; with none named there is nothing to pick, so
  * it does not show. A conversation keeps the place it began in: one that
  * runs on a machine says which, and offers no other.
@@ -19,14 +20,14 @@ export type ReadHosts = () => Promise<SproutHosts>;
 /** Reads the machines the person named. Each page reads again: a machine is here or asleep as of now. */
 export const readHosts: ReadHosts = () => get<SproutHosts>(SPROUT_HOSTS_API);
 
-/** The machines the person named; none until read, and when the hub did not answer. */
-export function useSproutHosts(read: ReadHosts = readHosts): readonly SproutHost[] {
-  const [hosts, setHosts] = useState<readonly SproutHost[]>([]);
+/** The machines the person named, and whether a new chat runs on the shared host; none until read, and when the hub did not answer. */
+export function useSproutHosts(read: ReadHosts = readHosts): SproutHosts {
+  const [hosts, setHosts] = useState<SproutHosts>({ hosts: [] });
   useEffect(() => {
     let live = true;
     read().then(
       // An answer without the list is no list, as when the hub is older than hosts.
-      (l) => live && Array.isArray(l?.hosts) && setHosts(l.hosts),
+      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(l.shared ? { shared: true } : {}) }),
       () => undefined,
     );
     return () => {
@@ -38,7 +39,9 @@ export function useSproutHosts(read: ReadHosts = readHosts): readonly SproutHost
 
 export interface HostPickerProps {
   readonly hosts: readonly SproutHost[];
-  /** The machine the conversation runs on; empty runs in the hub. */
+  /** A new chat that names no machine runs on the shared host, not in the hub. */
+  readonly shared?: boolean | undefined;
+  /** The machine the conversation runs on; empty runs in the hub, or on the shared host where `shared` says so. */
   readonly host: string;
   /** The agent the conversation runs in, as its host named it: its template. */
   readonly agent?: string | undefined;
@@ -49,13 +52,18 @@ export interface HostPickerProps {
 /** The hub's own name in the list. */
 export const IN_THE_HUB = 'Sprout, in Vantage';
 
+/** The shared host's name, as a conversation on it names its host, and as a person reads it. */
+const SHARED_HOST = 'sandbox';
+const IN_A_SANDBOX = 'In a sandbox of its own';
+
 /** The agents a host names, as a person reads them; one not listed reads as the host named it. */
 const AGENTS: Readonly<Record<string, string>> = { 'claude-code': 'Claude Code', 't3-code': 'T3 Code' };
 
 /** How a machine reads in the list and on the picker, with the agent it runs once known. */
-export const hostLabel = (machine: string, agent?: string): string => `On ${machine}${agent ? `, in ${AGENTS[agent] ?? agent}` : ''}`;
+export const hostLabel = (machine: string, agent?: string): string => `${machine === SHARED_HOST ? IN_A_SANDBOX : `On ${machine}`}${agent ? `, in ${AGENTS[agent] ?? agent}` : ''}`;
 
-export function HostPicker({ hosts, host, agent, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
+export function HostPicker({ hosts, shared, host, agent, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
+  const unnamed = shared ? IN_A_SANDBOX : IN_THE_HUB;
   const [open, setOpen] = useState(false);
   const layer = useComposerMenuProps();
   if (!onHost) {
@@ -68,9 +76,9 @@ export function HostPicker({ hosts, host, agent, onHost, hidden }: HostPickerPro
   if (hosts.length === 0) return null;
   return (
     <Menu open={open && !hidden} onOpenChange={setOpen}>
-      <MenuTrigger render={<Button size="xs" variant="ghost-muted" aria-label={`Where it runs: ${host ? hostLabel(host) : IN_THE_HUB}`} data-chat-host-picker />}>
+      <MenuTrigger render={<Button size="xs" variant="ghost-muted" aria-label={`Where it runs: ${host ? hostLabel(host) : unnamed}`} data-chat-host-picker />}>
         <span className="min-w-0 max-w-48 truncate" data-composer-control-label>
-          {host ? hostLabel(host) : IN_THE_HUB}
+          {host ? hostLabel(host) : unnamed}
         </span>
         <ChevronDownIcon className="size-3" />
       </MenuTrigger>
@@ -80,7 +88,7 @@ export function HostPicker({ hosts, host, agent, onHost, hidden }: HostPickerPro
           <MenuRadioGroup value={host} onValueChange={(next: unknown) => typeof next === 'string' && next !== host && onHost(next)}>
             <MenuRadioItem value="">
               <span className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">{IN_THE_HUB}</span>
+                <span className="min-w-0 flex-1 truncate">{unnamed}</span>
                 <MenuRadioItemIndicator />
               </span>
             </MenuRadioItem>

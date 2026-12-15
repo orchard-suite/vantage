@@ -24,7 +24,8 @@ import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
-import { aboutOf, openedFrom, STEP_OPENED } from './about.ts';
+import { openedFrom } from './about.ts';
+import { startConversation } from './start.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -38,7 +39,8 @@ import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
 import { openPersonas } from './persona-follow.ts';
 import { endHosted } from './hosted.ts';
-import { heldHost, hostsOf, MACHINE_MAX } from './hosts.ts';
+import { heldHost, hostsOf, MACHINE_MAX, SHARED_HOST, sharedHost } from './hosts.ts';
+import { allowance, refusal } from '../revise/limits.ts';
 import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
@@ -135,7 +137,10 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   // The machines the person named as hosts: a new conversation may run on one.
-  app.get(SPROUT_HOSTS_API, async (c) => c.json({ hosts: await hostsOf(ctx.db, owner(c)) } satisfies SproutHosts));
+  app.get(SPROUT_HOSTS_API, async (c) => {
+    const o = owner(c);
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...((await sharedHost(ctx.db, o.orgId)) ? { shared: true } : {}) } satisfies SproutHosts);
+  });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
     owner(c);
@@ -163,27 +168,8 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       }
       return c.json(summaryOf(row), made ? 201 : 200);
     }
-    // On a machine of the person's own (ORC-0077): only one they named, where the estate lets them. Its model is the machine's agent's own.
-    // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
-    const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
-    if (input.host !== undefined) {
-      await heldHost(ctx.db, { ...o, machine: input.host });
-      const hosted = await createConversation(ctx.db, o, '', input.host);
-      // Sent from an item, it carries the item's key and title as its name on the machine, and the item's facts in its first words.
-      if (about) await append(ctx.db, hosted.id, [{ kind: 'about', about }, { kind: 'titled', title: about.title.slice(0, 200) }]);
-      if (input.about && 'item' in input.about && input.about.step === true) await enqueue(ctx.db, hosted.id, STEP_OPENED, { scheduled: true, ...(input.zone ? { zone: input.zone } : {}) });
-      ctx.log.info('sprout.conversation.new', { conversationId: hosted.id, userId: o.userId, host: input.host, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}) });
-      ctx.metrics.sproutOpened.add(1, { from: 'host' });
-      return c.json(summaryOf(about ? { ...hosted, title: about.title.slice(0, 200) } : hosted), 201);
-    }
-    const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
-    if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: `About ${about.title}`.slice(0, 200) }]);
-    // A step's button does the step's work, so Sprout speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).
-    const step = input.about && 'item' in input.about && input.about.step === true;
-    if (about && step) await enqueue(ctx.db, row.id, STEP_OPENED, { scheduled: true, ...(input.zone ? { zone: input.zone } : {}) });
-    ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}), ...(step ? { started: true } : {}) });
-    ctx.metrics.sproutOpened.add(1, { from: input.about ? ('item' in input.about ? (input.about.step ? 'step' : 'item') : 'run') : 'new' });
-    return c.json(summaryOf(about ? await ownConversation(ctx.db, o, row.id) : row), 201);
+    const { row } = await startConversation(ctx, c.get('principal')!, o, { model: input.model ?? defaultModel(ctx), ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(input.zone ? { zone: input.zone } : {}) });
+    return c.json(summaryOf(row), 201);
   });
 
   app.delete(SPROUT_API, async (c) => {
@@ -316,8 +302,14 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const s = await body(c, SendSchema);
     if (row.host !== null) {
       if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words and a stop`);
-      // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
-      if (s.type === 'send') await heldHost(ctx.db, { ...o, machine: row.host });
+      if (s.type === 'send' && row.host === SHARED_HOST) {
+        // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
+        const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
+        if (no) throw no;
+      } else if (s.type === 'send') {
+        // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
+        await heldHost(ctx.db, { ...o, machine: row.host });
+      }
     }
     switch (s.type) {
       case 'send': {

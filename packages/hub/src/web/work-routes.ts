@@ -44,6 +44,7 @@ import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
 import type { ItemPageModel } from './item-page.ts';
+import { pathView } from './item-path.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
@@ -237,6 +238,12 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const shown = new Set(shownStates(def, levelOf('check', def.steps, spaceSteps(ws?.settings))).map((x) => x.id));
     const page: ItemPageModel = {
       card,
+      // An open item shows its path; a goal measures and has none. An item with no parts, no parent, no wait, and no line
+      // limit has nothing before it, so the page reads nothing for it.
+      path:
+        !card.goal && (f.item.class === 'not-started' || f.item.class === 'in-progress') && (card.related.partsTotal || f.kind.definition.startLimit || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))
+          ? await pathView(ctx, p, f)
+          : undefined,
       keys,
       body,
       moves,

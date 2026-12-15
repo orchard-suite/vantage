@@ -212,6 +212,8 @@ export type EventData =
   | { readonly type: 'renumbered'; readonly series: string; readonly number: number; readonly key: string; readonly from: string }
   /** The item became another kind and kept its key (VAN-3144): it stands in a state of the new kind's lifecycle. */
   | { readonly type: 'rekinded'; readonly kindId: string; readonly from: string; readonly state: string; readonly class: StateClass; readonly workspaceId?: string }
+  /** It moved into an area of its space, or back out to the space (VAN-2033): only the workspace it sits in changes. */
+  | { readonly type: 'relocated'; readonly workspaceId: string; readonly from: string; readonly why?: string }
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   /** Its kind no longer has a label it held (VAN-3085): the kind's relabel map moved the value to another label, or took it off (null). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'relabeled'; readonly labels: Readonly<Record<string, LabelValue | null>>; readonly version: string }
@@ -462,6 +464,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, series: d.series, number: d.number, key: d.key };
     case 'rekinded':
       return { ...s, kindId: d.kindId, ...(d.workspaceId ? { workspaceId: d.workspaceId } : {}), state: d.state, class: d.class, ...(d.state !== before.state ? { stateSince: e.at, enteredFrom: before.state } : {}) };
+    case 'relocated':
+      return { ...s, workspaceId: d.workspaceId };
     case 'restated': {
       const grade = d.class === 'done' ? (before.grade ?? 'attested') : null;
       // Its state only changed class: it reached the state when it did, from where it came.

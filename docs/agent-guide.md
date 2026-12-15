@@ -7646,6 +7646,35 @@ the Inbox's free to start, and an order's check (VAN-5055).
   holds back what is skipped. An order starts its items in this lineup,
   so a move on the roadmap changes what it starts next.
 
+#### The path to an item {#the-path}
+
+Asked what stands before an item, what has to happen to get it done, or
+when it will be done, read `<KEY>#path` first and answer from it, in its
+order (VAN-3182). A forecast date alone never answers it. The path reads
+the lineup above across every program on the hub:
+
+- **Person steps first.** A line that runs nothing yet waits for its
+  owner to hand it out. A question waits on its answer, a proposed record on
+  its ruling, an item at an approval on that approval, and a held item on
+  the person who holds it. No lane they stand in moves until each is done.
+- **Lanes, side by side.** Each lane is one line of the lineup: an
+  initiative and its parts, or work under no initiative. A lane takes its
+  steps in the lineup, as many at once as its start limit, its started
+  items first. An item ahead that the lineup passes over now (held,
+  blocked, or asked) does not stand before it, and is named.
+- **Waits followed to their end.** Every open item it waits on is a step,
+  in the lane that holds it, with what stands before it there. A ticket or
+  run outside the hub is named with no known end.
+- **Time.** Each step is timed by its size as the Schedule measures it
+  (`<KIND>#sizes`), in agent time once the lanes move: when the item is done,
+  likely and late, the total work, the longest chain, and each step with
+  no size.
+- **The fast path.** Past the person steps, the acts that would start a
+  step sooner: place it first in its line, past the steps ahead of it.
+  The path takes none; each is the owner's, through their chief of staff.
+
+The item page shows the same path under its forecast.
+
 Nobody makes or keeps a roadmap document (VAN-3068). A space that has
 work has its roadmap from its first item: its Work tab opens on all its
 work as a tree, every type it defines, the items at the top with their parts, the
@@ -8146,7 +8175,8 @@ anyone for an estimate.
   with its last part. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
-  says its lane and what it waits on.
+  says its lane and what it waits on. Every step before it, across
+  programs, in the order they run, is its path (guide#the-path).
 - **Size weighs the draw.** An item with a `size` (a choice label) draws
   from finished items of its size when five or more finished, and
   otherwise from all the cycle times of its basis, each scaled by its
@@ -9435,6 +9465,34 @@ team's own scope (VAN-3075).
   the audit log keeps: `vantage_workspaces` action `unmark`, `slug` the
   area, and `why`. Nothing waits on them in the app: ask them, and run
   it when they agree; never try another way around it.
+- **A space's areas** keep what a team or program space protects:
+  Legal, Security, or a name the estate's list holds
+  (`vantage_workspaces` action `area`, `slug` the space, `area` the
+  name, with `members`, `replace`, `steward`, or `remove`; with no
+  `area`, it lists the areas you may see). Only the space's owner or an
+  org admin adds one and clears people for it; being in the space clears
+  nobody. A thing goes in by its usual move: `vantage_move` a document or
+  a registry to the area's slug (`<space>-legal`), or an item with the
+  work verb `area` (`{"item": "SW-12", "area": "Legal"}`), keeping its
+  key. Only the area's steward moves a thing out, in their own session,
+  with `why` (the move's `message`, or the verb's `why`); `"area":
+  false` brings an item back to its space. A run that reads an area is
+  marked as above, and the steward clears it. Outside the area, a part
+  in it shows on its parent by its state alone.
+  Nothing narrows a single thing to named readers: a document, a page,
+  or a section few may read goes into an area (a page or a section as a
+  document of its own, linked from where it stood). `vantage_access`
+  `restrict` and `open` only say so. To keep a thing out of every bundle,
+  mark it sensitive.
+- **A twin restricted space folds into its space**, never kept beside
+  it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
+  space, `area` the area it becomes (Legal), and `split` for what goes
+  into another area (`[{"thing": "contracts", "area": "Security"}]`, a
+  document by its slug or a registry by its prefix). Run it with
+  `dryRun: true` and show your person what it says: a Platform admin
+  applies it. Every key and link stays, the twin's readers are cleared,
+  and its old address opens the area. What was never secret, the
+  steward moves out after.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,

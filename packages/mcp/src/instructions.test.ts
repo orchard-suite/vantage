@@ -13,5 +13,7 @@ describe('the connect instructions', () => {
     expect(agentInstructions()).toContain('merges from the version you last read whole');
     expect(agentInstructions()).toContain('vantage_lease');
     expect(agentInstructions()).toContain("Edit code only in your own session's worktree and land from it");
+    // VAN-3182: asked what stands before an item, an agent reads its path, not a forecast date.
+    expect(agentInstructions()).toContain('KEY#path');
   });
 });
