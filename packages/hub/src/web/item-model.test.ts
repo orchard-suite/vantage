@@ -20,8 +20,8 @@ const TREE: Related = {
   workspace: 'shop',
   chain: [{ key: 'SHOP-1', title: 'Ship the shop', url: 'https://hub.example.com/w/shop/work/SHOP-1', workspace: 'shop', state: { text: 'triage', cls: 'not-started' } }],
   parts: [
-    { key: 'SHOP-51', title: 'Write the kit', url: 'https://hub.example.com/w/shop/work/SHOP-51', workspace: 'shop', stateText: 'Done', class: 'done', owner: 'user@example.com' },
-    { key: 'OPS-7', title: 'Run the kit in the cluster', url: 'https://hub.example.com/w/ops/work/OPS-7', workspace: 'ops', stateText: 'Planned', class: 'not-started', owner: null, forecast: { p50: '2026-12-08', p85: '2026-12-10' }, setsDate: true },
+    { key: 'SHOP-51', title: 'Write the kit', url: 'https://hub.example.com/w/shop/work/SHOP-51', workspace: 'shop', stateText: 'Done', class: 'done', look: 'certified', owner: 'user@example.com' },
+    { key: 'OPS-7', title: 'Run the kit in the cluster', url: 'https://hub.example.com/w/ops/work/OPS-7', workspace: 'ops', stateText: 'Planned', class: 'not-started', look: 'planned', owner: null, forecast: { p50: '2026-12-08', p85: '2026-12-10' }, setsDate: true },
   ],
   partsTotal: 2,
   partsDone: 1,
@@ -97,6 +97,14 @@ describe('an item page in plain words', () => {
     expect(says({ holders: [], state: 'planned', stateText: 'planned', class: 'not-started' })).toBe('Planned since Sun, Nov 29. Nobody has started it.');
     expect(says({ holders: [], state: 'shipped', stateText: 'shipped', class: 'done', since: '2026-11-29' })).toBe('Shipped on Sun, Nov 29.');
     expect(page(card({ holders: [] })).state.says).toBe('Building since Sun, Nov 29. Nobody works on it now.');
+  });
+
+  test('a done item shows a certificate only when proof or a second person made it done, never on someone\'s word alone (VAN-3079)', () => {
+    const done = (over: Partial<Card>): ItemModel['hero'] => page(card({ holders: [], state: 'shipped', stateText: 'shipped', class: 'done', ...over })).hero;
+    expect([done({ grade: 'proven' })?.look, done({ grade: 'approved' })?.look, done({ grade: 'attested' })?.look]).toEqual(['certified', 'certified', 'unproven']);
+    expect(done({ grade: 'attested', awaitsProof: true })?.line).toBe('The proof it names has not certified it yet.');
+    // Work under way reads as building only while someone or a run is on it.
+    expect([page(card({})).hero?.look, page(card({ holders: [] })).hero?.look, page(card({ holders: [], state: 'planned', class: 'not-started' })).hero]).toEqual(['building', 'resting', undefined]);
   });
 
   test('work it waits on that has not started is a warning, and the forecast leads with its two dates and its range', () => {
@@ -206,7 +214,7 @@ describe("an item's place among the others (VAN-5011)", () => {
   test('parts list each part with its state, owner, forecast, and space, with done of total', () => {
     const p = page(card({ related: TREE }), WS).parts;
     expect([p?.done, p?.total, p?.hidden]).toEqual([1, 2, 1]);
-    expect(p?.rows[1]).toEqual({ key: 'OPS-7', url: 'https://hub.example.com/w/ops/work/OPS-7', title: 'Run the kit in the cluster', cls: 'not-started', state: 'Planned', owner: null, when: `By ${calendarDay('2026-12-10')}`, setsDate: true, away: 'ops' });
+    expect(p?.rows[1]).toEqual({ key: 'OPS-7', url: 'https://hub.example.com/w/ops/work/OPS-7', title: 'Run the kit in the cluster', cls: 'not-started', look: 'planned', state: 'Planned', owner: null, when: `By ${calendarDay('2026-12-10')}`, setsDate: true, away: 'ops' });
     expect(p?.rows[0]?.away).toBeUndefined();
   });
 

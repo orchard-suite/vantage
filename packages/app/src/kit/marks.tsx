@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import { familyFor } from '../../../render/src/kit.ts';
 import type { Row } from '../../../hub/src/tracking/read.ts';
+import type { Look } from '../../../hub/src/tracking/look.ts';
 import type { Who } from '../../../hub/src/auth/address.ts';
 import { initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
@@ -14,8 +15,8 @@ import { Icon, type IconName } from './icon.tsx';
 export type RingClass = Row['class'] | 'proposed';
 export type SealStatus = 'proposed' | 'accepted' | 'superseded' | 'deprecated' | 'declined';
 
-/** The status ring every list draws: a state's class, or a proposed record. */
-export const Ring = ({ cls }: { readonly cls: RingClass }) => <span className={`ring ${cls}`} aria-hidden="true" />;
+/** The status ring every list draws: a state's class, or a proposed record, and what its look adds to the class (tracking/look.ts). */
+export const Ring = ({ cls, look }: { readonly cls: RingClass; readonly look?: Look | undefined }) => <span className={look ? `ring ${cls} ${look}` : `ring ${cls}`} aria-hidden="true" />;
 
 /** A record's seal: a diamond, so a decision never reads as a work item's ring. */
 export const Seal = ({ status }: { readonly status?: SealStatus }) => <span className={status ? `seal ${status}` : 'seal'} aria-hidden="true" />;

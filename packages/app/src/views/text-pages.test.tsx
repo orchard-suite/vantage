@@ -10,7 +10,7 @@ import { RequestView } from './request.tsx';
 withDom();
 withWire();
 
-const ROW: FlatRow = { key: 'HBR-2', url: '/w/harbor/work/HBR-2', title: 'Chart the bay', cls: 'in-progress', workspace: 'harbor', owner: 'user@example.com', agent: { name: 'charter', now: true }, due: { tone: 'bad', text: 'Overdue', date: '2026-12-01' }, updated: { at: '2026-12-02T10:00:00Z', day: 'Dec 2' } };
+const ROW: FlatRow = { key: 'HBR-2', url: '/w/harbor/work/HBR-2', title: 'Chart the bay', cls: 'in-progress', look: 'building', workspace: 'harbor', owner: 'user@example.com', agent: { name: 'charter', now: true }, due: { tone: 'bad', text: 'Overdue', date: '2026-12-01' }, updated: { at: '2026-12-02T10:00:00Z', day: 'Dec 2' } };
 
 function query(o: Partial<ViewOf<'query'>> = {}): ViewOf<'query'> {
   return { kind: 'query', slug: 'bay-work', name: 'Bay work', text: 'kind: HBR', total: 1, look: 'list', page: 1, pages: 1, rows: [ROW], mount: { kind: '', title: 'Bay work', look: 'lanes', query: { query: 'saved: bay-work', title: 'Bay work' }, pick: false }, ...o };

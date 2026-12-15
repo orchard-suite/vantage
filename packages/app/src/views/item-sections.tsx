@@ -260,12 +260,13 @@ function Tick({ api, open }: { readonly api: string; readonly open: readonly { r
 }
 
 /** Its Done when as one checklist: a meter of lines met, each line with its proof under it, and one way to mark a line met. */
-export function Criteria({ api, c, author }: { readonly api: string; readonly c: Of<'criteria'>; readonly author: boolean }) {
+/** Its Done when; on a certified item every line is met, so the list folds shut under its heading, one press from its proof. */
+export function Criteria({ api, c, author, sealed = false }: { readonly api: string; readonly c: Of<'criteria'>; readonly author: boolean; readonly sealed?: boolean }) {
   const open = c.rows.filter((x) => !x.met);
   const met = c.rows.length - open.length;
-  return (
-    <section className="item-sec crit-sec" id="criteria" aria-labelledby="w-criteria">
-      <div className="crit-h">
+  const fold = sealed && !open.length;
+  const head = (
+      <>
         <h2 id="w-criteria">Done when</h2>
         <span className="crit-meter" role="meter" aria-valuemin={0} aria-valuemax={c.rows.length} aria-valuenow={met} aria-label={`${met} of ${c.rows.length} met`}>
           {c.rows.map((x) => (
@@ -273,7 +274,10 @@ export function Criteria({ api, c, author }: { readonly api: string; readonly c:
           ))}
         </span>
         <span className="ct">{open.length ? c.words : `${c.words}, each with its proof`}</span>
-      </div>
+        {fold ? <span className="crit-open">Show proof</span> : null}
+      </>
+  );
+  const list = (
       <ol className="crit-list">
         {c.rows.map((x) => (
           <li key={x.n} className={x.met ? 'crit met' : 'crit'}>
@@ -293,6 +297,18 @@ export function Criteria({ api, c, author }: { readonly api: string; readonly c:
           </li>
         ))}
       </ol>
+  );
+  if (fold)
+    return (
+      <details className="item-sec crit-sec crit-sealed" id="criteria">
+        <summary className="crit-h">{head}</summary>
+        {list}
+      </details>
+    );
+  return (
+    <section className="item-sec crit-sec" id="criteria" aria-labelledby="w-criteria">
+      <div className="crit-h">{head}</div>
+      {list}
       {author && open.length ? <Tick api={api} open={open} /> : null}
     </section>
   );
@@ -344,7 +360,7 @@ export function Parts({ k, p, author, me }: { readonly k: string; readonly p: Of
         <ul className="item-parts">
           {p.rows.map((x) => (
             <li key={x.key} className={x.cls}>
-              <Ring cls={x.cls} />
+              <Ring cls={x.cls} look={x.look} />
               <a className="k" href={x.url}>
                 {x.key}
               </a>

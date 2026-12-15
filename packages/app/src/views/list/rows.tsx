@@ -52,7 +52,7 @@ export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group 
         </span>
       ) : null}
       <span className="ls-mark">
-        <Ring cls={r.cls} />
+        <Ring cls={r.cls} look={r.look} />
       </span>
       <span className="ls-key">
         <RowKey r={r} />
@@ -150,7 +150,7 @@ function TableRow({ r, props }: { readonly r: ListRow; readonly props: readonly 
       </span>
       <span role="cell" className="tb-title">
         <span className="tb-mark">
-          <Ring cls={r.cls} />
+          <Ring cls={r.cls} look={r.look} />
         </span>
         <span className="ls-t">{r.title}</span>
       </span>

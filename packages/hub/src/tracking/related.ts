@@ -5,6 +5,8 @@
  * not open is counted, never named. Every entry carries the address of its
  * page, so a person and an agent follow the same links.
  */
+import { lookOf, type Look } from './look.ts';
+import type { Grade } from './grade.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
@@ -29,6 +31,8 @@ export interface PartRow {
   readonly workspace: string;
   readonly stateText: string;
   readonly class: ItemState['class'];
+  /** What its ring adds to its class (look.ts). */
+  readonly look: Look;
   readonly owner: string | null;
   /** The first person working on it, when someone is. */
   readonly holder?: string;
@@ -112,9 +116,10 @@ interface ItemRow {
   readonly owner_kind: 'user' | 'team' | null;
   readonly owner_id: string | null;
   readonly holders: readonly string[];
+  readonly grade: Grade | null;
 }
 
-const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id, i.holders`;
+const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id, i.holders, i.grade`;
 const ITEM_FROM = 'items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id';
 
 /** An item's state in its kind's words, with its class. */
@@ -239,6 +244,7 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
       workspace: r.workspace,
       stateText: stateOf(r.definition, r.state)?.text ?? r.state,
       class: r.class,
+      look: lookOf({ class: r.class, grade: r.grade, live: r.holders.length > 0 }),
       owner: r.owner_kind && r.owner_id ? (owners.get(ownerKey({ kind: r.owner_kind, id: r.owner_id })) ?? 'a person') : null,
       ...(holder ? { holder } : {}),
       ...(x ? { forecast: { p50: x.p50, p85: x.p85 } } : {}),

@@ -27,6 +27,8 @@ const pictureOf = (key: string, e: TickEvidence): { picture?: { src: string; nam
   return src && 'name' in e ? { picture: { src, name: e.name } } : {};
 };
 import { calendarDay, dayOf, dayText, whenText } from '../day.ts';
+import { heroOf, type Hero } from './item-hero.ts';
+import type { Look } from '../tracking/look.ts';
 import type { LinkGroup } from '../tracking/related.ts';
 import type { StaleCard } from '../tracking/footing-read.ts';
 import type { ProposalView } from '../tracking/proposal.ts';
@@ -144,6 +146,8 @@ export interface ItemModel {
   readonly sendBack?: string;
   /** Its kind's states that lead to done, in order; absent when it stands aside of them (parked) or its kind has one state. */
   readonly track?: readonly TrackStep[];
+  /** The head of the page in its look: a certificate, building, at rest, on someone's word, or dropped; none for a planned item. */
+  readonly hero?: Hero;
   readonly owner: string | null;
   /** Who works on it now. */
   readonly holders: readonly string[];
@@ -180,7 +184,7 @@ export interface ItemModel {
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | { readonly kind: 'work'; readonly prose?: Prose };
   readonly goal?: GoalModel;
   readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
-  readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly sealed: readonly { readonly cls: Card['class']; readonly state: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
+  readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly look: Look; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly sealed: readonly { readonly cls: Card['class']; readonly state: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
   /** Plan this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
   /** Handed to the owner's agents to chart, and waiting for one to take it. */
@@ -397,6 +401,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
   const forecast = forecastOf(c, m.keys, approves);
+  const hero = c.goal || m.insight ? undefined : heroOf(c, m.evidence ?? [], { total: partsTotal, done: c.goal ? 0 : r.partsDone }, m.me);
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
   return {
@@ -415,6 +420,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),
     ...(trackOf(m.lifecycle) ? { track: trackOf(m.lifecycle)! } : {}),
+    ...(hero ? { hero } : {}),
     owner: c.owner,
     holders: c.holders,
     ...(horizon ? { horizon } : {}),
@@ -450,7 +456,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
           parts: {
             total: partsTotal,
             done: c.goal ? 0 : r.partsDone,
-            rows: shownParts.map((x) => ({ key: x.key, url: x.url, title: x.title, cls: x.class, state: x.stateText, owner: x.owner, ...(x.holder ? { holder: x.holder } : {}), ...(x.forecast && x.class !== 'done' ? { when: `By ${calendarDay(x.forecast.p85)}` } : {}), setsDate: !!x.setsDate, ...(x.workspace !== r.workspace ? { away: x.workspace } : {}) })),
+            rows: shownParts.map((x) => ({ key: x.key, url: x.url, title: x.title, cls: x.class, look: x.look, state: x.stateText, owner: x.owner, ...(x.holder ? { holder: x.holder } : {}), ...(x.forecast && x.class !== 'done' ? { when: `By ${calendarDay(x.forecast.p85)}` } : {}), setsDate: !!x.setsDate, ...(x.workspace !== r.workspace ? { away: x.workspace } : {}) })),
             ...(partsTotal > shownParts.length ? { more: { n: partsTotal - shownParts.length, read: `vantage_read ${c.key}#parts` } } : {}),
             sealed: sealed.map((x) => ({ cls: x.class, state: x.stateText })),
             hidden: partsHidden,

@@ -32,6 +32,7 @@ import { SnoozeMenu } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
 import { Rail } from './item-rail.tsx';
+import { HeroHead } from './item-hero.tsx';
 
 /** A move that asks for a note opens its form under the moves; Cancel folds it away. */
 function MoveNote({ api, o, close }: { readonly api: string; readonly o: MoveModel; readonly close: () => void }) {
@@ -169,10 +170,13 @@ function Band({ m }: { readonly m: ItemModel }) {
   const yours = m.state.yours || asking || !!up || !!mine;
   // An item at rest (done or set aside) has no move to be anyone's; one still moving says plainly that the move is not the reader's.
   const whose = asking ? 'Waits on your answer' : mine ? 'Your move is on a part' : yours ? 'Your move' : m.cls === 'done' || m.cls === 'parked' ? 'Where it stands' : 'Not your move';
-  // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
-  const quiet = !yours && !lead && !leadSprout;
   // When the move is on another item, this item's own state and tools follow it on one line.
   const away = !!up || !!mine;
+  // Where it stands, in its look, heads the panel in place of the track; an item that ended keeps its moves back quiet.
+  const hero = !away && !asking ? m.hero : undefined;
+  const ended = hero?.look === 'certified' || hero?.look === 'unproven' || hero?.look === 'dropped';
+  // With nothing to lead, the panel is one row: where it stands, and its quiet moves beside it.
+  const quiet = !hero && !yours && !lead && !leadSprout;
   const tools = (
     <div className="ic-tools">
       {m.snooze && !m.snooze.until && !m.snooze.follows ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
@@ -181,9 +185,12 @@ function Band({ m }: { readonly m: ItemModel }) {
     </div>
   );
   return (
-    <section className={quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'} aria-label="Your move">
+    <section className={`${quiet ? 'ic-move quiet' : away ? 'ic-move up' : 'ic-move'}${hero ? ` ih-${hero.look}` : ''}`} aria-label="Your move">
       <div className={yours ? 'ic-now yours' : 'ic-now'}>
-        {m.track ? <Track steps={m.track} /> : null}
+        {hero ? <HeroHead h={hero} tools={tools} /> : null}
+        {m.track && !hero ? <Track steps={m.track} /> : null}
+        {hero ? null : (
+        <>
         {/* Whose move it is; the card's own tools (put it off for later, and the rest) sit in its corner, or beside this item's line when the move is elsewhere. */}
         <div className="ic-top">
           <p className="ic-whose">{whose}</p>
@@ -204,6 +211,8 @@ function Band({ m }: { readonly m: ItemModel }) {
           )}
         </p>
         )}
+        </>
+        )}
         {up ? <ParentAsk up={up} /> : null}
         {mine ? <MyPart x={mine} /> : null}
         {away ? (
@@ -219,7 +228,7 @@ function Band({ m }: { readonly m: ItemModel }) {
         <div className="it-moves">
           {leadSprout ? step : null}
           {shown.filter((o) => o.way !== 'aside').map((o) => (
-            <button key={o.to} type="button" className={o === lead ? 'btn primary' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
+            <button key={o.to} type="button" className={o === lead ? 'btn primary' : ended && o.way === 'back' ? 'btn ghost sm' : 'btn'} disabled={w.busy} aria-expanded={o.note === 'none' ? undefined : open === o.to} title={o.label} onClick={() => press(o)}>
               {o.button}
             </button>
           ))}
@@ -312,7 +321,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           {m.standing ? <Standing s={m.standing} /> : null}
           {m.proposal ? <Proposal api={m.api} p={m.proposal} /> : null}
           {bodyLast ? null : body}
-          {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} /> : null}
+          {m.criteria ? <Criteria api={m.api} c={m.criteria} author={m.author} sealed={m.hero?.look === 'certified'} /> : null}
           {m.goal ? <GoalSection g={m.goal} /> : null}
           {m.parts ? <Parts k={m.key} p={m.parts} author={m.author} me={m.me} /> : null}
           {bodyLast ? body : null}

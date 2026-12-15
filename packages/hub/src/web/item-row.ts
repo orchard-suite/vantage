@@ -6,12 +6,14 @@
 import type { Row } from '../tracking/read.ts';
 import { calendarDay } from '../day.ts';
 import { itemUrl } from './work-views.ts';
+import { lookOf, type Look } from '../tracking/look.ts';
 
 export interface FlatRow {
   readonly key: string;
   readonly url: string;
   readonly title: string;
   readonly cls: Row['class'];
+  readonly look: Look;
   readonly workspace: string;
   /** Its owner's address, when it has one. */
   readonly owner?: string;
@@ -28,6 +30,7 @@ export function flatRowOf(r: Row): FlatRow {
     url: itemUrl(r.workspace, r.key),
     title: r.title,
     cls: r.class,
+    look: lookOf({ class: r.class, grade: r.grade, live: !!r.run || r.holders.length > 0 }),
     workspace: r.workspace,
     ...(r.owner ? { owner: r.owner } : {}),
     ...(r.run ? { agent: { name: r.agent ?? 'an agent', now: r.beats === true } } : {}),

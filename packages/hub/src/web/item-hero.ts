@@ -1,0 +1,63 @@
+/**
+ * The head of an item's page in its look (tracking/look.ts): a shipped
+ * item's certificate, work under way as building or at rest, and an item
+ * on someone's word or dropped, each in words a person reads at a glance,
+ * with the facts that back it. Every fact is one the card keeps; a planned
+ * item has no hero, and its page keeps the track.
+ */
+import type { Card } from '../tracking/read.ts';
+import { lookOf, type Look } from '../tracking/look.ts';
+import type { EvidenceRow } from './work-evidence.ts';
+import { dayText } from '../day.ts';
+import { named } from './marks.ts';
+
+export interface Hero {
+  readonly look: Exclude<Look, 'planned'>;
+  /** The look in a few words, over the head. */
+  readonly eyebrow: string;
+  readonly head: string;
+  readonly line: string;
+  /** Each fact as its number and what it counts. */
+  readonly facts: readonly { readonly big: string; readonly small: string }[];
+}
+
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const NEAR: Readonly<Record<string, true>> = { today: true, yesterday: true };
+const on = (day: string): string => (day in NEAR ? day : `on ${day}`);
+
+/** What it took to get here: its Done when, its parts, and its commits. */
+function factsOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly total: number; readonly done: number }, done: boolean): Hero['facts'] {
+  const lines = c.criteria ?? [];
+  const met = lines.filter((x) => x.tick).length;
+  const shas = new Set(evidence.map((x) => x.sha)).size;
+  const released = new Set(evidence.filter((x) => x.kind === 'release').map((x) => x.sha)).size;
+  return [
+    ...(lines.length ? [{ big: `${met} of ${lines.length}`, small: done && met === lines.length ? 'Done when met, each with proof' : 'Done when met' }] : []),
+    ...(parts.total ? [{ big: `${parts.done} of ${parts.total}`, small: 'parts done' }] : []),
+    ...(shas ? [{ big: plural(shas, 'commit'), small: released === shas ? 'landed, all released' : released ? `landed, ${released} released` : 'landed, not released yet' }] : []),
+  ];
+}
+
+export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { readonly total: number; readonly done: number }, me?: string): Hero | undefined {
+  const look = lookOf({ class: c.class, grade: c.grade, live: !!c.working || c.holders.length > 0 });
+  if (look === 'planned') return undefined;
+  const day = dayText(c.since);
+  const state = cap(c.stateText);
+  const facts = factsOf(c, evidence, parts, c.class === 'done');
+  if (look === 'certified') {
+    const release = evidence.find((x) => x.kind === 'release');
+    return { look, eyebrow: 'Certified complete', head: `${state}${c.grade ? ` and ${c.grade}` : ''}.`, line: `${release ? `Released in ${release.name}. ` : ''}${state} ${on(day)}.`, facts };
+  }
+  if (look === 'unproven') {
+    return { look, eyebrow: "Done on someone's word", head: `${state}, not proven yet.`, line: c.awaitsProof ? 'The proof it names has not certified it yet.' : 'It names no proof, so nothing certifies it.', facts };
+  }
+  if (look === 'dropped') return { look, eyebrow: state, head: 'Not doing this.', line: `${state} ${on(day)}.`, facts: [] };
+  const since = `${state} since ${day}.`;
+  if (look === 'resting') return { look, eyebrow: 'Started, at rest', head: c.resume ? `Paused. ${c.resume.agent} can pick it up again.` : 'Nobody is on it now.', line: since, facts };
+  // An agent working for the reader says no "for": the page names the reader as you.
+  const by = c.working ? (me ? c.working.by.replace(` for ${me}`, '') : c.working.by) : undefined;
+  const people = c.holders.map((h) => (h === me ? 'you' : h));
+  const who = by ? `${by} is on it.` : `${cap(people.join(' and '))} ${people.length > 1 || people[0] === 'you' ? 'are' : 'is'} on it.`;
+  return { look, eyebrow: 'Building now', head: named(who), line: since, facts };
+}

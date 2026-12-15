@@ -8,6 +8,7 @@
  * groups by state class, since states are each kind's own.
  */
 import { roleWords, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { lookOf } from '../tracking/look.ts';
 import { shownStates } from '../tracking/steps.ts';
 import type { StepLevel } from '@vantage/model';
 import type { Row } from '../tracking/read.ts';
@@ -162,6 +163,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     title: r.title,
     href,
     cls: r.class,
+    look: lookOf({ class: r.class, grade: r.grade, live: !!r.run || r.holders.length > 0 }),
     line: stateText,
     ...(sub ? { sub } : {}),
     cells,
