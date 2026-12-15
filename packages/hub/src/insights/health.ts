@@ -109,11 +109,13 @@ export async function roadmaps(db: Db, orgId: string): Promise<Roadmap[]> {
   for (const k of kinds) {
     const horizons = horizonOf(k.definition);
     if (!horizons?.length) continue;
+    // Work its owner set aside asks nothing of the roadmap's health until it starts again.
+    const aside = k.definition.states.filter((s) => s.aside).map((s) => s.id);
     const rows = await db.query<{ id: string; key: string; title: string; scope: string | null; labels: Record<string, unknown>; rank: string | null; parent: string | null; parts: number; updated_at: Date }>(
       `select i.id, i.key, i.title, ${SCOPE} as scope, i.labels, i.rank, p.key as parent, i.updated_at,
               (select count(*)::int from items c where c.parent_id = i.id and c.class <> 'parked') as parts
-         from items i left join items p on p.id = i.parent_id where i.kind_id = $1 and ${OPEN} order by i.key`,
-      [k.id],
+         from items i left join items p on p.id = i.parent_id where i.kind_id = $1 and ${OPEN} and i.state <> all($2::text[]) order by i.key`,
+      [k.id, aside],
     );
     const waits = rows.length
       ? await db.query<{ item_id: string; key: string; labels: Record<string, unknown>; rank: string | null; kind_id: string; state: string; class: string }>(

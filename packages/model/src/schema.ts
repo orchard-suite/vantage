@@ -11,7 +11,7 @@ import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { z } from 'zod';
 import { KindLabelSchema } from './schema-labels.ts';
 import { GoalsSchema } from './schema-goals.ts';
-import { JOB_ACTS, STEP_WORK, STEPS, StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
+import { JOB_ACTS, STATE_REST, STEP_WORK, STEPS, StepLevelsSchema, KindSproutSchema } from './schema-steps.ts';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
 import { ObserveSchema } from './schema-observe.ts';
 import { NodeOpenItemSchema } from './schema-open.ts';
@@ -434,7 +434,7 @@ export const LifecycleStateSchema = z
     evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
     optional: z.boolean().optional().describe('In a binding lifecycle: a kind built on it may leave this state out, joining each proof move into it to the proof moves out of it'),
     limit: z.number().int().min(1).max(10000).optional().describe('Work in flight this state holds (VAN-3043): past it, every board that shows it is marked, and the agent queue gives out no item whose next step would be into it. A person\'s move still lands'),
-    rest: z.boolean().optional().describe('Started work nobody is on now (VAN-3164): an in-progress state the hub\'s `work stops` move lands in, so the item reads as started and at rest, never as not started. Proof moves it on once someone is on it again. At most one state rests'),
+    ...STATE_REST,
     description: z.string().optional(),
   })
   .strict();

@@ -6,6 +6,8 @@ import { healthFacts } from './health.ts';
 import { runDetectors } from './run.ts';
 import { findItem } from '../tracking/access.ts';
 import { indexSeams } from '../conflicts/seams.ts';
+import { itemTransaction } from '../tracking/feed.ts';
+import { append, HUB, stateById } from '../tracking/store.ts';
 
 const KINDS = [
   'title: Roadmap\nkind: { prefix: RM, name: Roadmap, base: roadmap-item, parts: [RM], labels: [{ name: size, type: choice, choices: [S, M, L, XL] }] }\nviews: []\n',
@@ -62,6 +64,26 @@ describe('roadmap health facts', () => {
     expect(titles).toContain(`${loose} serves no initiative`);
     expect(titles).toContain(`${loose} is planned for now but has no size`);
     expect(titles).toContain('Roadmap has 3 items in now and no order');
+  });
+
+  test('an item its owner set aside asks nothing of the roadmap: it serves no initiative, and no finding says so', async () => {
+    const { t, p, ws } = await seeded();
+    const outcome = (await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', labels: { horizon: 'now', size: 'L' } }, 'a1')).key;
+    await put(t.ctx, p, { kind: 'RM', title: 'One-step form', owner: 'me', labels: { horizon: 'now', size: 'M' }, parent: outcome }, 'a2');
+    const idle = (await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', labels: { horizon: 'next', size: 'S' } }, 'a3')).key;
+    const loose = (await put(t.ctx, p, { kind: 'RM', title: 'Gift cards', owner: 'me', labels: { horizon: 'next', size: 'S' } }, 'a4')).key;
+    // Started once, then its owner set it aside.
+    const id = (await findItem(t.ctx, p, idle)).item.id;
+    await itemTransaction(t.ctx.db, async (tx) => {
+      await append(tx, { orgId: p.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'moved', from: 'planned', to: 'resting', class: 'in-progress' }, actor: HUB, key: undefined, answer: 'test', named: () => [] });
+    });
+    await move(t.ctx, p, idle, { to: 'aside', note: 'Not this quarter.' }, 'a5');
+    const rm = (await healthFacts(t.ctx.db, p.orgId)).roadmaps.find((r) => r.kind === `${ws}/roadmap`)!;
+    expect(rm.items.map((x) => x.key)).not.toContain(idle);
+    const { raised } = await runDetectors(t.ctx, p.orgId, 'event');
+    const titles = await Promise.all(raised.map(async (key) => (await findItem(t.ctx, p, key)).item.title));
+    expect(titles).toContain(`${loose} serves no initiative`);
+    expect(titles).not.toContain(`${idle} serves no initiative`);
   });
 
   test('a record owes work when it says what it means for the code and no item links it, from the day its registry first tracked a record', async () => {
