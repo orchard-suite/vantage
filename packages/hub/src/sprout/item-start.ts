@@ -12,7 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { overrides } from '../roles.ts';
 import { badRequest, forbidden } from '../http.ts';
-import { usableTemplates } from '../catalog/templates.ts';
+import { usableTemplates, type Usable } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { isOrder } from '../tracking/order.ts';
@@ -59,8 +59,8 @@ function barred(p: Principal, f: Found): string | undefined {
   return undefined;
 }
 
-/** Every place the reader's run may go, and the default: the kind's template on the shared host, else the first machine of theirs. */
-async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer> {
+/** Every place the reader's run may go, and the default: the kind's template on the shared host, else the first machine of theirs. `held` is each template they hold, as the catalog said. */
+async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer & { readonly held: readonly Usable[] }> {
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const shared = await sharedHost(ctx.db, p.orgId);
   const usable = shared ? await usableTemplates(ctx, p) : undefined;
@@ -78,7 +78,7 @@ async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartO
       : named && !templates.some((t) => t.template === named)
         ? `This kind of item runs on ${named} by default, which is not yours to use here.`
         : undefined;
-  return { picks, ...(preferred ? { default: preferred } : {}), ...(says ? { says } : {}) };
+  return { picks, held: usable?.templates ?? [], ...(preferred ? { default: preferred } : {}), ...(says ? { says } : {}) };
 }
 
 /** The item's address in a conversation's about line. */
@@ -104,7 +104,8 @@ export async function startOffer(ctx: AppContext, p: Principal, f: Found): Promi
   if (p.module) return undefined;
   const runs = await runsOf(ctx, p, f);
   if (barred(p, f)) return runs.length ? { picks: [], runs } : undefined;
-  return { ...(await picksFor(ctx, p, f)), ...(runs.length ? { runs } : {}) };
+  const { held: _held, ...offer } = await picksFor(ctx, p, f);
+  return { ...offer, ...(runs.length ? { runs } : {}) };
 }
 
 /** The run of this item its person started that still works, if one does: its first message not yet answered, or a turn of it under way or waiting on them. A second press answers it rather than start another. */
@@ -146,7 +147,8 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
     const open = offer.picks.map((x) => x.template ?? x.host).join(', ');
     throw badRequest(asked ? `${pick.template ?? pick.host} is not a place ${f.item.key} may run for you; ${open ? `it may run on ${open}` : offer.says ?? 'it may run nowhere'}` : (offer.says ?? `${f.item.key} may run nowhere for you`));
   }
-  const { row } = await startConversation(ctx, p, o, { model: defaultModel(ctx), about: { item: f.item.key, start: true }, host: at.host, ...(at.template ? { template: at.template } : {}) });
+  const template = offer.held.find((t) => t.name === at.template);
+  const { row } = await startConversation(ctx, p, o, { model: defaultModel(ctx), about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });
   ctx.log.info('sprout.item.started', { item: f.item.key, conversationId: row.id, host: at.host, ...(at.template ? { template: at.template } : {}), picked: asked });
   return { row, started: true, line: `${f.item.key} runs on ${at.title}` };
 }

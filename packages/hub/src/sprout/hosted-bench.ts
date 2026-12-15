@@ -9,6 +9,7 @@ import { expect } from 'bun:test';
 import type { Meter } from '@opentelemetry/api';
 import { parseCommand, ReferenceHost, type Command, type Fetch, type ReferenceOptions, type Wire } from '@vantage/host';
 import { createLive } from '../live.ts';
+import { putSecret } from '../secrets.ts';
 import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
@@ -110,7 +111,20 @@ async function naming(t: TestApp): Promise<Made> {
   return made;
 }
 const named = world(naming);
-/** The same hub with Graft beside it: its admin turned the shared host on, and the runtime's own agent holds its line. */
+/** The catalog's agent templates: everyone holds `CODER`, and nobody holds `HELD`. */
+export const CODER = 'code-helper';
+export const HELD = 'repo-writer';
+const TEMPLATES = [CODER, HELD].map((key) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 1, discipline: 'change', tested: 'passed' } }));
+const catalog = Object.assign(
+  async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith('/v1/access/lets-in')) return Response.json({ letsIn: !String(init?.body).includes(`agent_template:${HELD}`) });
+    return Response.json({ entities: TEMPLATES, total: TEMPLATES.length });
+  },
+  { preconnect: () => undefined },
+);
+
+/** The same hub with Graft beside it: its admin turned the shared host on, the runtime's own agent holds its line, and the catalog lists the templates that run there. */
 const sharing = world(
   async (t) => {
     const made = await naming(t);
@@ -121,15 +135,16 @@ const sharing = world(
     const ws = ((await call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
     const minted = await call(ANA, '/api/v1/tokens', 'POST', { name: 'runtime', kind: 'automation', workspace: ws.slug, role: 'viewer', agent: 'Graft' });
     expect(minted.status).toBeLessThan(300);
+    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, made.orgId, 'catalog-ask', 'ask-token');
     return { ...made, runtime: { authorization: `Bearer ${minted.body['token'] as string}` } };
   },
-  { env: { JOB_RUNNER: JSON.stringify({ events: 'https://graft-events.example.com/v1/events', token: 'env:GRAFT_TOKEN' }) } },
+  { env: { JOB_RUNNER: JSON.stringify({ events: 'https://graft-events.example.com/v1/events', token: 'env:GRAFT_TOKEN' }), CATALOG_ASK: JSON.stringify({ url: 'https://catalog.example.com', token: 'catalog-ask' }) } },
 );
 
 /** `bare` is the hub before its admin allowed hosts; without it, hosts are allowed and Ana named `MACHINE`; `shared` turns the shared host on too. */
 export async function hostBench(o: { readonly bare?: boolean; readonly shared?: boolean; readonly meter?: Meter } = {}) {
   // No model credential: a conversation on a machine needs none of the hub's.
-  const t = await (o.bare ? bare : o.shared ? sharing : named)(o.meter ? { meter: o.meter } : {});
+  const t = await (o.bare ? bare : o.shared ? sharing : named)({ ...(o.meter ? { meter: o.meter } : {}), ...(o.shared ? { fetch: catalog } : {}) });
   const inner = recorder();
   const engine = withHosts(t.ctx, inner, { sweep: false });
   const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });

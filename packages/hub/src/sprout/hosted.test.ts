@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
 import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
-import { ANA, BEN, hostBench, ITEM, MACHINE, SHARED } from './hosted-bench.ts';
+import { ANA, BEN, CODER, HELD, hostBench, ITEM, MACHINE, SHARED } from './hosted-bench.ts';
 import { tellAway } from './hosted.ts';
 import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
@@ -349,17 +349,23 @@ describe('a machine that sleeps', () => {
 });
 
 describe('the shared host', () => {
-  test("a chat and a run on an item start through one path onto the shared host, which only the runtime holds, and each turn spends its person's allowance", async () => {
+  test("a chat and a run on an item start through one path onto the shared host, only on a template their person holds, which only the runtime holds, and each turn spends its person's allowance", async () => {
     const h = await hub({ shared: true });
     // Only the hub's own runtime holds the shared host's line: a person's own sign-in is refused.
     expect((await h.call(ANA, '/api/v1/shared-host/frames', 'POST', { lines: [] })).status).toBe(403);
     // No one may name a machine as the shared host.
     expect((await h.name(ANA, 'sandbox')).status).toBe(409);
     const line = h.connect(SHARED);
-    const chat = (await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
-    const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key } })).body as unknown as ConversationSummary;
-    expect(chat).toMatchObject({ host: 'sandbox' });
-    expect(run).toMatchObject({ host: 'sandbox', title: `${ITEM.key}: ${ITEM.title}` });
+    // The shared host runs Claude Code with a shell and files, so only a template its person holds goes there (ORC-0077 point 13).
+    // A chat that names none is the assistant in the hub, one that asks for the sandbox bare is refused, and so is a template the catalog keeps from them.
+    expect(((await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary).host).toBeUndefined();
+    expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(400);
+    expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }]);
+    const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
+    const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
+    expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
+    expect(run).toMatchObject({ host: 'sandbox', template: CODER, title: `${ITEM.key}: ${ITEM.title}` });
     await h.say(BEN, chat.id, ASKS.reply('FIG'));
     await h.say(ANA, run.id, 'Start on it.');
     expect(h.said(await h.when(chat.id, (e) => h.ended(e).length === 1))).toEqual(['FIG']);

@@ -398,11 +398,25 @@ export interface SproutHost {
   readonly here: boolean;
 }
 
-/** What `SPROUT_HOSTS_API` answers. */
+/** An agent template a person holds, which runs on the shared host in a sandbox of its own (ORC-0077 point 13). */
+export interface SproutTemplate {
+  readonly name: string;
+  readonly title: string;
+  /** `change` writes code in a repository; `work` does work a person accepts. */
+  readonly discipline?: string;
+}
+
+/** Where a new chat runs: a machine of its person's, or the shared host with a template they hold; an empty host runs in the hub. */
+export interface SproutPlace {
+  readonly host: string;
+  readonly template?: string;
+}
+
+/** What `SPROUT_HOSTS_API` answers. A new conversation that names neither runs in the hub, as the assistant every person has. */
 export interface SproutHosts {
   readonly hosts: readonly SproutHost[];
-  /** A new conversation that names no machine runs on the shared host, in a sandbox of its own, in place of the hub. */
-  readonly shared?: boolean;
+  /** The templates the person holds, where the hub runs the shared host. */
+  readonly templates?: readonly SproutTemplate[];
 }
 
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */

@@ -6011,7 +6011,9 @@ Start runs an item as a conversation on a template (ORC-0077). Its owner
 presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
 `{"template": "<name>"}` or `{"host": "<machine>"}`. Every template the
 catalog lets the owner see may run any item, on the shared host; Start
-also offers each machine the owner named as a host. With no pick, the run
+also offers each machine the owner named as a host. The shared host runs
+only a template its person holds: a Sprout chat that names none stays in
+the hub as the assistant, which writes no code (ORC-0077 point 13). With no pick, the run
 takes the template the item's type names:
 
 ```yaml

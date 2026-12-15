@@ -2178,7 +2178,14 @@ export interface IndexTarget {
   with `vantage host on`, and a new chat in Sprout may be started on it:
   the box says where the conversation runs, and a machine's conversation
   runs there in the agent the machine has, with the person's own sign-ins
-  and none of the hub's model or tools. The hub keeps the conversation's
+  and none of the hub's model or tools. Sprout is for everyone, and a
+  template says what a person's Sprout can do (ORC-0077 point 13): a
+  chat that names no template stays in the hub as the assistant, which
+  has no shell and no files, and where `hosts.shared` is on the box also
+  offers each agent template the catalog lets its person hold, run on
+  the shared host in a sandbox of its own. A template its person does not
+  hold is refused, so a person with no coding template cannot have code
+  written. The hub keeps the conversation's
   events as it keeps any other, so its person reads it live in the
   browser, and keeps the line of messages that wait, handing the host one
   at a time. A message its person sends while a turn runs goes into that
