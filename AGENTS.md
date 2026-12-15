@@ -97,6 +97,13 @@ same pass.
   (`packages/connectors/src/connector.ts`, `packages/publish/src/target.ts`).
   A new source or destination is one file plus fixture tests; never a special
   case in the hub.
+- The top third of a page is its most important part (VAN-5067). Only
+  what the page exists to show goes there: help, setup, and
+  explanations go below it, in a menu, or in a popover. An alert, a
+  notice, or a mode such as Customize is one line (an icon, a sentence,
+  at most one act, and a close); its color carries the emphasis, never
+  its size. A mode's controls sit on the page's header line, not on a
+  row of their own.
 - Sprout's chat began as T3 Code's chat, rewritten here on this app's
   stack, the hub's protocol, and the tokens (VAN-5026). Its feature list is
   Sprout's own now (VAN-5042 point 20): T3 Code is a tool for people who
