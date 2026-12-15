@@ -4684,7 +4684,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   any other is posted straight to the runtime's events address with a
   bearer token as a `vantage.job.fired` CloudEvent, tried again until it
   is taken or refused, and keyed by its run id. While the runtime holds
-  the shared host's line, a fire runs there instead, as a conversation on
+  the shared host's line, a fire of a template its catalog entry marks
+  `hosted` runs there instead, as a conversation on
   its template whose first message is its brief (ORC-0077 point 1): its
   person's, or its installer's for a space job, out of their list, its
   turns paid by the install's budget, never their allowance. The runtime reads the
