@@ -1,6 +1,6 @@
 /** A space's leads (VAN-3179 point 2): its owner names them, only they change its kinds and boards, and another author's change is kept as a proposal a lead accepts or declines. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from './testing.ts';
+import { pageModel, world } from './testing.ts';
 import { runAction } from './mcp/item-tools.ts';
 import { parseProposal } from './tracking/proposal.ts';
 import { bodyOf } from './tracking/read.ts';
@@ -8,13 +8,18 @@ import { findItem } from './tracking/access.ts';
 
 const KIND = (prefix: string, name: string): string => `title: ${name}\nkind: { prefix: ${prefix}, name: ${name}, base: task }\nviews: []\n`;
 
-async function seeded() {
-  const t = await testApp();
+const shop = world(async (t) => {
   const ada = await t.bearer('ada', { admin: false });
   const bo = await t.bearer('bo', { admin: false });
   const cy = await t.bearer('cy', { admin: false });
   expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
   expect((await t.json('/api/v1/workspaces/shop/members', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: [{ who: 'bo@example.com', role: 'author' }, { who: 'cy@example.com', role: 'author' }] }) })).status).toBe(200);
+  return { ada, bo, cy };
+});
+
+async function seeded() {
+  const t = await shop();
+  const { ada, bo, cy } = t.made;
   const leads = (headers: Record<string, string>, body: Record<string, unknown>) => t.json('/api/v1/workspaces/shop/leads', { method: 'PUT', headers, body: JSON.stringify(body) });
   const saveDoc = (headers: Record<string, string>, yaml: string) => t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers, body: JSON.stringify({ yaml }) });
   const view = (headers: Record<string, string>, id: string, body: Record<string, unknown>) => t.json(`/api/v1/workspaces/shop/boards/all/views/${id}`, { method: 'PUT', headers, body: JSON.stringify(body) });

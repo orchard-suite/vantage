@@ -1,12 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { fakeFetch, pageModel, testApp, SAMPLE_YAML, type TestOptions } from './testing.ts';
+import { fakeFetch, pageModel, world, SAMPLE_YAML, type TestOptions } from './testing.ts';
 import { DEFAULT_ORG } from './auth/authenticate.ts';
 import { postComment } from './mentions.ts';
 import { listNotifications, notifyPerson, setChannels } from './notify/notify.ts';
 
 /** An author's diagram, a reader granted through a team, and someone with no access. */
-async function seeded(opts: TestOptions = {}) {
-  const t = await testApp(opts);
+const shop = world(async (t) => {
   const author = await t.bearer('author');
   const reader = await t.bearer('reader');
   const outsider = await t.bearer('outsider');
@@ -16,6 +15,12 @@ async function seeded(opts: TestOptions = {}) {
   await t.ctx.db.query("insert into team_members (org_id, team_id, user_id) values ($1, 't1', $2)", [DEFAULT_ORG, reader.principal.userId]);
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'team', 't1')", [DEFAULT_ORG, ws.id]);
   const doc = created.body['document'] as { id: string; slug: string; name: string };
+  return { author, reader, outsider, ws, doc };
+});
+
+async function seeded(opts: TestOptions = {}) {
+  const t = await shop(opts);
+  const { author, reader, outsider, ws, doc } = t.made;
   // A mention starts in the inbox (VAN-6007); the reader picks email, so what reaches Dispatch can be seen.
   if (opts.env?.['DISPATCH_URL']) await setChannels(t.ctx, reader.principal.userId, { mention: 'email' });
   return { t, author, reader, outsider, ws, doc, base: `/api/v1/workspaces/${ws.slug}/documents/${doc.slug}` };

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { testApp } from '../packages/hub/src/testing.ts';
+import { bare } from '../packages/hub/src/testing.ts';
 import { createAgent } from '../packages/hub/src/auth/agents.ts';
 import type { Principal } from '../packages/hub/src/auth/principal.ts';
 import { floorRuns } from '../packages/hub/src/floor/read.ts';
@@ -154,7 +154,7 @@ describe('which session made each event', () => {
 
 describe('the whole join', () => {
   test('a machine joins its sessions on its hub: a connection whole, a session the hub lacked, and nothing for a session that never called it', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';

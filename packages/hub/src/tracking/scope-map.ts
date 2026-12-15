@@ -99,7 +99,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
   const person = ws.kind === 'personal';
   if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's Orchestrate is their own");
-  if (ws.kind === 'area') throw badRequest('a restricted area has no map of its own; open its person\'s space');
+  if (ws.kind === 'area') throw badRequest('an area has no Orchestrate of its own; open its space');
   const days = Math.max(0, Math.min(q.days ?? MAP_DAYS, 3650));
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
   const reach = await reachOf(ctx, p);
@@ -172,7 +172,7 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
   const person = ws.kind === 'personal';
   if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's Orchestrate is their own");
-  if (ws.kind === 'area') throw badRequest("a restricted area has no map of its own; open its person's space");
+  if (ws.kind === 'area') throw badRequest('an area has no Orchestrate of its own; open its space');
   const reach = await reachOf(ctx, p);
   const place = await placeOf(ctx, p, ws, person);
   const waits = person && mode === 'mine' ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : [];

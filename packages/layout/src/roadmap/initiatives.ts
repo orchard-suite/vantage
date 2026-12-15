@@ -78,6 +78,8 @@ export function waitsOutside(d: ScheduleData, p: ScheduleProgram, key: string): 
       .filter((w) => !inside.has(w))
       .map((w) => {
         const o = cardIn(d, w);
+        const n = o ? undefined : p.names?.[w];
+        if (n) return { part: c.key, key: w, title: n.title, ...(n.url ? { url: n.url } : {}) };
         return { part: c.key, key: w, ...(o ? { title: o.short ?? o.title, ...(o.url ? { url: o.url } : {}), ...(o.stream ? { stream: o.stream } : {}) } : {}) };
       }),
   );

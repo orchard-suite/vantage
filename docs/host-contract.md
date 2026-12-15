@@ -19,7 +19,7 @@ socket, or a pair of web requests. The hub's side sends commands. The host
 answers each command with one reply, and sends what its conversations do as
 numbered events.
 
-A host runs for one person and holds many conversations at once. Every
+A host runs for one person, or for every person where it is shared, and holds many conversations at once. Every
 command and every event names its conversation by the id the hub keeps it
 under.
 
@@ -40,6 +40,11 @@ The host's first frame says what it speaks:
 to do a verb says so with `cannot`, which may hold `interrupt` and
 `stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
 Every host does the other four verbs.
+
+A shared host runs every person's conversations: Graft, which opens a
+sandbox of its own for each one. Its hello names no person, `"person": ""`,
+and it runs each conversation for the person its start or resume names. Only
+the hub's own runtime may hold a shared host's line.
 
 ## Commands
 
@@ -90,6 +95,7 @@ read.
 | `no-session` | A resume names a session the host does not hold. The hub starts a new one. |
 | `busy` | A send while a turn runs, or while one was sent and has not begun. The hub keeps the line of waiting messages and sends the next when a turn ends. |
 | `cannot` | The host has no way to do this verb, and said so in its hello. |
+| `failed` | A start or a resume could not open the conversation, because what runs it did not start: a shared host's sandbox, say. `says` says why. |
 | `bad-frame` | The line is not a command of this contract. The reply names the frame's `id` when it had one, and `""` when it had none. |
 
 ## Events
@@ -152,6 +158,15 @@ listener the plugin sets up, on a machine with a checkout, while its
 person names the machine as a host with `vantage host on`. The hub refuses a line for a machine its
 person has not named, where its admins turned hosts off, and a hello that
 names another person.
+
+The shared host holds the same line for every person's conversations, as
+the hub's own runtime: `GET` and `POST /api/v1/shared-host/frames`. A
+conversation on it names its host `sandbox`. Where an admin turns the shared
+host on (`hosts.shared` in Sprout's settings), a new conversation that names
+no machine runs there. Graft reads each one back before it opens a sandbox
+for it (`GET /api/v1/sprout/shared/<conversation>`): its person, whether it
+still runs there, and what its person may still spend. Each turn there
+counts against its person's model allowance.
 
 ## Not in contract 1
 

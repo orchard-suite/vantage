@@ -1,0 +1,9 @@
+# The hub's address inside its environment. No host: a twin is reached only from inside.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vantage-web
+  labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: web }
+spec:
+  selector: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: web }
+  ports: [{ name: http, port: 4848, targetPort: http }]

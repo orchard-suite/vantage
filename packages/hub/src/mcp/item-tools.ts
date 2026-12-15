@@ -15,6 +15,7 @@ import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { attachmentType } from '../sprout/contract.ts';
 import { showcase } from '../tracking/showcase.ts';
+import { relocate } from '../tracking/relocate.ts';
 import { delegateTo } from '../catalog/templates.ts';
 import type { ShotInput } from '../tracking/showcase-shape.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
@@ -80,6 +81,7 @@ interface Action {
   readonly withdraw?: { readonly note: string; readonly question?: string | undefined } | undefined;
   readonly task?: StepInput | undefined;
   readonly delegate?: boolean | string | undefined;
+  readonly area?: string | false | undefined;
   readonly watch?: boolean | undefined;
   readonly snooze?: string | false | undefined;
   readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
@@ -159,7 +161,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command, an undo, or a stand');
   const item = a.item;
-  const verbs = (['move', 'kind', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
+  const verbs = (['move', 'kind', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -184,6 +186,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return put(ctx, p, { item: a.item, place: a.place! }, key);
     case 'delegate':
       return typeof a.delegate === 'string' ? delegateTo(ctx, p, a.item, a.delegate, key) : put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
+    case 'area':
+      return relocate(ctx, p, a.item, a.area!, a.why ?? a.note, key);
     case 'watch':
       return watch(ctx, p, a.item, a.watch!, key);
     case 'snooze':

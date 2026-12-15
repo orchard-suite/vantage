@@ -27,6 +27,8 @@
  *          same shape, all made up. `--database-url` is the twin's own
  *          Postgres: the bench's lead, person-1, is made the twin's admin
  *          there, since a twin restored from production already has one.
+ *          `--database-auth azure` signs in to it as the pod's workload
+ *          identity, with no password in the URL.
  *   run    as above, against the twin. `--statements` needs `--database-url`.
  *   drop   refuses: the twin is removed with dev, with its database.
  *
@@ -42,6 +44,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { databasePassword } from '../../packages/hub/src/db/auth.ts';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { makeScenario } from '../scenario/make.ts';
@@ -60,6 +63,7 @@ const opt = (name: string, fallback?: string): string => {
 const log = (line: string): void => console.error(`${new Date().toISOString().slice(11, 19)} ${line}`);
 const TWIN = args.includes('--hub') ? opt('hub').replace(/\/$/, '') : undefined;
 const TWIN_DB = args.includes('--database-url') ? opt('database-url') : undefined;
+const TWIN_DB_AUTH = opt('database-auth', 'password') === 'azure' ? 'azure' : 'password';
 const DATABASE = opt('database', 'vantage_perf');
 const SERVER = TWIN ? (TWIN_DB ?? '') : opt('server');
 const DIR = join(homedir(), '.cache', 'vantage', 'perf');
@@ -149,7 +153,7 @@ async function drop(): Promise<void> {
 /** Signs the bench's lead in to the twin, then makes them its admin in the twin's own database: the twin is a copy, and nothing of production's changes. */
 async function promote(hub: string, databaseUrl: string, lead: string): Promise<void> {
   await call(hub, lead, 'GET', '/me');
-  const db = connectPostgres(databaseUrl, silentLogger, { max: 1 });
+  const db = connectPostgres(databaseUrl, silentLogger, { max: 1, password: await databasePassword({ DATABASE_AUTH: TWIN_DB_AUTH }) });
   try {
     const rows = await db.query<{ id: string }>("update users set system_role = 'platform' where lower(email) = $1 returning id", [lead]);
     if (!rows.length) throw new Error(`${lead} signed in but has no row in the twin's database; is --database-url the twin's?`);

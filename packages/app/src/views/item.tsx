@@ -27,7 +27,7 @@ import { GoalSection } from './item-goal.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
 import { Timeline } from './item-timeline.tsx';
-import { CHAIN, Chain, Forecast, PartOf } from './item-lead.tsx';
+import { CHAIN, Chain, Forecast, PartOf, Path } from './item-lead.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 /** A move that asks for a note opens its form under the band; Cancel folds it away. */
@@ -404,6 +404,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         {m.stale ? <Stale s={m.stale} /> : null}
         {m.waits ? <Waits p={m.waits} /> : null}
         {m.forecast && !held(m) ? <Forecast f={m.forecast} /> : null}
+        {m.path ? <Path p={m.path} /> : null}
         {m.links ? <Chain groups={m.links.groups} /> : null}
         {m.feedback ? (
           <div className="item-quiet">

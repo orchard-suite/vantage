@@ -20,7 +20,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { accessibleWorkspaces, type WorkspaceRow } from '../authz.ts';
-import { inSession, mayGo } from '../areas/area.ts';
+import { auditExit, inSession, mayGo, type AreaExit } from '../areas/area.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { stewardOf } from '../tracking/owner.ts';
@@ -228,9 +228,11 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   const { row: to, workspace: toWorkspace } = v.registry && v.registry !== from.prefix ? await requireRegistry(ctx, p, v.registry, 'author') : { row: from, workspace };
   const number = await targetNumber(ctx.db, row, to, v);
   if (to.id === row.registry_id && number === row.number) throw badRequest(`${refOf(row)} is already there`);
+  let exit: AreaExit | undefined;
   if (to.workspace_id !== row.workspace_id) {
     const [leaving, into] = await Promise.all([maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [row.workspace_id]), maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1', [to.workspace_id])]);
-    if (leaving && into) mayGo({ userId: p.userId, inSession: inSession(p) }, refOf(row), leaving, into);
+    const mover = { userId: p.userId, inSession: inSession(p), why: v.message };
+    if (leaving && into) exit = mayGo(mover, refOf(row), leaving, into);
   }
   const fromScope = await workspaceScope(ctx.db, row.workspace_id);
   const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);
@@ -261,6 +263,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
     return { ...base, rewritten: [], cannot: [] };
   }
   const done = await applyMove(ctx, p, row, m, planned, `${v.message ?? `${base.from} moved to ${base.to}`}${await forOwnerNote(ctx, p, owner)}`, { owner });
+  await auditExit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), surface: p.surface }, exit, base.to);
   return { ...base, ...done };
 }
 

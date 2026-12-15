@@ -87,7 +87,7 @@ export interface PlanShipped {
 }
 
 export interface PlanInput {
-  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'orders'>;
+  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'orders' | 'names'>;
   readonly items: readonly PlanItem[];
   /** What each initiative shipped, by its top item's key. */
   readonly parts?: ReadonlyMap<string, PlanShipped>;
@@ -268,8 +268,12 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   };
   const shown = [...new Set([...leaves.slice(0, PROGRAM_ITEMS).map((i) => i.key), ...inLane.keys()])];
   const cards = Object.fromEntries(shown.map((k) => [k, cardOf(byKey.get(k)!)]));
+  // A wait's title travels only where no card here names it.
+  const { names: allNames, ...own } = program;
+  const names = Object.fromEntries(Object.entries(allNames ?? {}).filter(([k]) => !cards[k] && shown.some((s) => cards[s]!.waitsOn.includes(k))));
   return {
-    ...program,
+    ...own,
+    ...(Object.keys(names).length ? { names } : {}),
     lanes: placed,
     tray: trayOf(leaves, stream, byKey, inLane, rank),
     streams: streamsIn(leaves, stream, byKey, placed, input),

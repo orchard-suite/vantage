@@ -122,7 +122,7 @@ export const ASKED = "(i.class <> 'done' and jsonb_array_length(i.questions) > 0
 const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
 
 /** A state with a gate out: an approval, a check, or a review by someone who did not work it, whose turn names who makes it (VAN-3152). */
-const AT_A_GATE = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mg where mg ->> 'from' = i.state and (coalesce((mg ->> 'approval')::boolean, false) or mg ->> 'step' = 'check' or coalesce((mg ->> 'independent')::boolean, false)))";
+export const AT_A_GATE = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mg where mg ->> 'from' = i.state and (coalesce((mg ->> 'approval')::boolean, false) or mg ->> 'step' = 'check' or coalesce((mg ->> 'independent')::boolean, false)))";
 
 /** Shipped work with no next turn (VAN-3129): released, and no open line, wait, or question names whose turn it is. */
 const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} and not ${ASKED} and not ${AT_A_GATE})`;

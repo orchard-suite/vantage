@@ -1,12 +1,12 @@
 /** The check that the event log is read by item or by position (VAN-3122): it names a search across items and lets a read by item, by position, or by a key pass. */
 import { describe, expect, test } from 'bun:test';
-import { testContext } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { searchesOf } from './event-reads.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 
 describe('reads of the event log', () => {
   test('a search inside event data across items is named; a read by item, by position, or by a key is not', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const searches = async (sql: string, params: readonly unknown[]): Promise<string[]> => {
       await ctx.db.query('set enable_seqscan = off');
       const rows = await ctx.db.query<{ 'QUERY PLAN': { Plan: Parameters<typeof searchesOf>[0] }[] }>(`explain (format json) ${sql}`, params);
