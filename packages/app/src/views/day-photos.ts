@@ -10,9 +10,9 @@ import type { Activity } from '../../../hub/src/day/activity.ts';
 /** The most photos one read asks for, as the hub takes them. */
 const AT_ONCE = 40;
 
-/** Each photo id of the mail that came, by data URL; a missing or null one draws initials. */
-export function usePhotos(ins: readonly Activity[]): ReadonlyMap<string, string | null> {
-  const ids = [...new Set(ins.flatMap((a) => (a.photo ? [a.photo] : [])))].sort().slice(0, AT_ONCE);
+/** Each photo id of the day's mail, in and sent, by data URL; a missing or null one draws initials. */
+export function usePhotos(mail: readonly Activity[]): ReadonlyMap<string, string | null> {
+  const ids = [...new Set(mail.flatMap((a) => (a.photo ? [a.photo] : [])))].sort().slice(0, AT_ONCE);
   const got = useQuery({
     queryKey: ['day-photos', ids.join(',')],
     queryFn: ({ signal }) => get<{ photos: Record<string, string | null> }>(`/api/v1/day/photos?ids=${ids.join(',')}`, signal),

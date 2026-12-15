@@ -84,8 +84,11 @@ export const RIBBON_CSS = `
 .rb-dot.m-face{width:16px;height:16px;margin:-2px 0 0 -8px;display:grid;place-items:center;background:color-mix(in srgb,var(--k) 30%,var(--panel));box-shadow:0 0 0 1.5px var(--panel);color:var(--ink);font:var(--w-strong) 7px/1 var(--font);letter-spacing:.02em}
 .rb-dot.m-face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 .rb-dot.m-bell{width:16px;height:16px;margin:-2px 0 0 -8px;display:grid;place-items:center;background:color-mix(in srgb,var(--path-slate) 30%,var(--panel));box-shadow:0 0 0 1.5px var(--panel);color:var(--ink)}
-.rb-dot.m-mgr{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--path-amber)}
-.rb-dot.m-ext.mgr{box-shadow:inset 0 0 0 2px var(--k),0 0 0 2px var(--panel),0 0 0 4px var(--path-amber)}
+.rb-dot.m-face{box-shadow:0 0 0 1.5px var(--panel),0 0 0 3px var(--k)}
+.rb-way{position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;border-radius:50%;display:grid;place-items:center;background:var(--k);box-shadow:0 0 0 1.5px var(--panel);color:var(--panel);font:var(--w-strong) 8px/1 var(--font);font-style:normal}
+.rb-boss{position:absolute;left:-4px;top:-4px;width:9px;height:9px;border-radius:50%;background:var(--path-amber);box-shadow:0 0 0 1.5px var(--panel)}
+.rb-boss::before{content:'';position:absolute;left:2px;top:3px;width:3px;height:3px;border:solid var(--panel);border-width:1.5px 1.5px 0 0;transform:rotate(-45deg)}
+.rb-also{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);color:var(--ink2);font:var(--w-medium) 9px/1 var(--mono);font-style:normal;white-space:nowrap}
 .rb-dot.m-imp::before{content:'';position:absolute;top:-3px;right:-3px;width:6px;height:6px;border-radius:50%;background:var(--path-red);box-shadow:0 0 0 1.5px var(--panel)}
 .rb-dot.m-gone{opacity:.4}
 .rb-dot.m-gone::after{inset:auto -2px;top:50%;height:1.5px;background:var(--ink2);transform:rotate(-35deg)}

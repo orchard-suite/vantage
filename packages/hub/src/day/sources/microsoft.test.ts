@@ -40,7 +40,7 @@ describe('the Microsoft 365 source', () => {
     ]);
     expect(asked[0]!.query!['$filter']).toBe('receivedDateTime ge 2026-12-11T06:00:00.000Z and receivedDateTime lt 2026-12-12T06:00:00.000Z');
     expect(asked[1]!.query).toEqual({ $skip: '1' });
-    const out = await mailOut(call, W);
+    const out = await mailOut(call, W, NO_MARKS);
     expect(out).toEqual([{ id: 'sent:s1', kind: 'mail-out', at: '2026-12-11T15:00:00.000Z', title: 'Re: Globex terms', who: ['Bob', 'Cy'], people: 2 }]);
   });
 
@@ -68,7 +68,7 @@ describe('the Microsoft 365 source', () => {
     ]);
   });
 
-  test("a colleague on any of the organization's domains is inside; a person is told from an alert mailbox by the directory", async () => {
+  test("a colleague on any of the organization's domains is inside; a person is told from an alert mailbox by the directory, on mail in and mail sent", async () => {
     const mail = (id: string, from: string): object => ({ id, subject: id, from: { emailAddress: { name: from.split('@')[0], address: from } }, receivedDateTime: '2026-12-11T14:00:00Z' });
     const { call, asked } = recorded({
       '/v1.0/organization': { value: [{ verifiedDomains: [{ name: 'Example.com' }, { name: 'initech.example' }] }] },
@@ -93,6 +93,18 @@ describe('the Microsoft 365 source', () => {
     ]);
     // The directory is asked only about inside senders, once.
     expect(asked.filter((a) => a.path === '/v1.0/users').map((a) => a.query!['$filter'])).toEqual(["mail in ('ada@initech.example','bob@example.com','platform-alerts@example.com','ops-notices@example.com')"]);
+    // A sent mail shows its first recipient's face, goes to the manager when any recipient is, and outside when any recipient is.
+    const to = (...a: string[]): object[] => a.map((address) => ({ emailAddress: { name: address.split('@')[0], address } }));
+    const sentAt = '2026-12-11T15:00:00Z';
+    const sent = recorded({
+      '/v1.0/me/mailFolders/sentitems/messages': { value: [{ id: 'up', toRecipients: to('ada@initech.example', 'sam@example.com'), sentDateTime: sentAt }, { id: 'deal', toRecipients: to('hal@globex.example', 'bob@example.com'), sentDateTime: sentAt }] },
+      '/v1.0/users': { value: [{ id: '11111111-1111-1111-1111-111111111111', givenName: 'Ada', surname: 'Lovelace', mail: 'ada@initech.example' }] },
+    });
+    const out = await mailOut(sent.call, W, { domains, manager: 'sam@example.com' });
+    expect(out.map(({ id, outside, manager, photo }) => ({ id, outside, manager, photo }))).toEqual([
+      { id: 'sent:up', outside: undefined, manager: true, photo: '11111111-1111-1111-1111-111111111111' },
+      { id: 'sent:deal', outside: true, manager: undefined, photo: undefined },
+    ]);
   });
 
   test("when the organization's domains or the directory cannot be read, no mail is marked outside or an alert", async () => {

@@ -4,8 +4,9 @@
  * office, busy, tentative) for each entry that is no meeting, and under it
  * each meeting and call, as wide as its title needs. Mail: a dot for each
  * mail that came, above the line, and each sent, below it, a dashed arc
- * from a reply to what it answers; a dot's ring, size, halo, and corner say
- * where it came from and what became of it. Work: each ask a span from when
+ * from a reply to what it answers. A colleague's mail, in or sent, is their
+ * face, ringed in its lane's color with an arrow for its way; a dot's ring,
+ * size, and corners say where it came from or went and what became of it. Work: each ask a span from when
  * it came to when it was settled, or to now while it waits (asks that came
  * together and stand the same fold into one span), and each close a
  * pin. Made for you: a pin for each journal stretch, job report, and
@@ -137,13 +138,19 @@ export function mailLane({ ins, outs, l }: { readonly ins: readonly Activity[]; 
         continue;
       }
       const a = m.a;
-      const face = up && !!a.photo && !a.other;
-      const cls = up ? `${a.outside ? ' m-ext' : ''}${a.other ? ' m-small' : ''}${face ? ' m-face' : ''}${a.alert ? ' m-bell' : ''}${a.manager ? ' m-mgr' : ''}${a.important ? ' m-imp' : ''}${a.moved === 'deleted' || a.moved === 'archived' ? ' m-gone' : ''}` : '';
-      const said = up ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.alert ? ', an alert' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}` : `To ${a.who.join(', ') || 'nobody named'}: ${a.title}`;
+      const face = !!a.photo && !a.other;
+      const more = !up && (a.people ?? 0) > 1 ? (a.people ?? 0) - 1 : 0;
+      const cls = `${a.outside ? ' m-ext' : ''}${a.other ? ' m-small' : ''}${face ? ' m-face' : ''}${a.alert ? ' m-bell' : ''}${a.manager ? ' m-mgr' : ''}${a.important ? ' m-imp' : ''}${a.moved === 'deleted' || a.moved === 'archived' ? ' m-gone' : ''}`;
+      const said = up
+        ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.alert ? ', an alert' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}`
+        : `To ${a.who.join(', ') || 'nobody named'}${more > a.who.length - 1 ? ` and ${more - a.who.length + 1} more` : ''}: ${a.title}${a.manager ? ', to your manager' : ''}${a.outside ? ', went outside' : ''}`;
       const photo = face ? l.photos.get(a.photo!) : undefined;
       dots.push(
         <button key={a.id} type="button" className={`rb-dot dk-${a.kind}${cls}`} style={{ left: px(m.x), top: y }} {...l.mark(a.id, [a], said)}>
           {face ? photo ? <img src={photo} alt="" /> : <span aria-hidden="true">{initials(a.who[0] ?? '?')}</span> : a.alert && up && !a.other ? <Icon name="bell" size={9} /> : null}
+          {face ? <i className="rb-way" aria-hidden="true">{up ? '\u2193' : '\u2191'}</i> : null}
+          {a.manager ? <i className="rb-boss" aria-hidden="true" /> : null}
+          {more ? <i className="rb-also" aria-hidden="true">+{more}</i> : null}
         </button>,
       );
     }

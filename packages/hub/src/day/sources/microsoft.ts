@@ -218,7 +218,7 @@ export const microsoftSource: DaySource = {
     // What marks a mail is read beside the day; one that cannot be read leaves its mark off, never the mail.
     const [folders, domains, manager] = await Promise.all([wellKnown(call, tools.person).catch(() => new Map()), domainsOf(call), managerOf(call)]);
     // Each part stands alone: one the person's tools cannot reach leaves the rest of the day.
-    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, ...(manager ? { manager } : {}) }), mailOut(call, w), calendar(call, w, now, tools.person), calls(call, w, tools.person)]);
+    const parts = await Promise.allSettled([mailIn(call, w, { folders, domains, ...(manager ? { manager } : {}) }), mailOut(call, w, { domains, ...(manager ? { manager } : {}) }), calendar(call, w, now, tools.person), calls(call, w, tools.person)]);
     const names = ['mail in', 'mail sent', 'calendar', 'calls'];
     parts.forEach((r, i) => r.status === 'rejected' && ctx.log.warn('day.part.failed', { source: 'microsoft', part: names[i], userId: p.userId, error: (r.reason as Error).message }));
     const failed = parts.every((r) => r.status === 'rejected');

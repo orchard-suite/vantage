@@ -67,7 +67,7 @@ export interface Principal {
   readonly run?: string;
   /** The session the hub's door named this connection with: /mcp's `Mcp-Session-Id`, which the client sends back on every call, or `hubSession` for an agent the hub runs itself. The run when the caller names none (VAN-2009). Never a job's run, since the hub, not a job, named it. */
   readonly session?: string;
-  /** The call comes through the plugin's bridge, as the door header says (DOOR_HEADER in @vantage/mcp): it reads the guide written for a door that works on files. Absent for a direct connection. */
+  /** The call comes through the plugin's bridge, as the door header says (DOOR_HEADER in @vantage/mcp), or as a bridge from before that header connects: it reads the guide written for a door that works on files. Absent for a direct connection. */
   readonly bridge?: true;
   /** A background run, as the caller sent it in the run kind header (RUN_KIND_HEADER in @vantage/mcp): a standing delegation's or a routine's (VAN-2018). Absent for a session a person started. */
   readonly background?: { readonly kind: 'delegation' | 'routine'; readonly ref: string };
