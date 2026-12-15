@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.113.0](https://github.com/orchard-suite/vantage/compare/v6.112.1...v6.113.0) (2026-12-15)
+
+### Features
+
+* **vantage:** agents size and settle alone ([3d43e09](https://github.com/orchard-suite/vantage/commit/3d43e09717180190982cf866407bdca81e2b45f2))
+
+### Bug Fixes
+
+* **vantage:** one card for each fact in the inbox ([20aacad](https://github.com/orchard-suite/vantage/commit/20aacad87fdfbfdd04265f19b8ba18cea162ea4a))
+
 ## [6.112.1](https://github.com/orchard-suite/vantage/compare/v6.112.0...v6.112.1) (2026-12-15)
 
 ### Bug Fixes
