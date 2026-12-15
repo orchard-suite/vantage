@@ -18,14 +18,15 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * its Overview, one statement (VAN-5059 point 12). The frame reads what
  * applies to the reader, one statement, and the estate's words for empty
  * spots, which a page that reads no other organization setting pays for
- * with one more (VAN-5066).
+ * with one more (VAN-5066). Every page reads which scopes the reader
+ * stewards, so a steward reads the goals under them, one statement (VAN-5066).
  */
 const BUDGETS: Record<string, number> = {
-  '/': 31,
-  '/w/beacon': 43,
-  '/w/beacon/work/BCN-1': 63,
-  '/w/beacon/work/BCN-2': 68,
-  '/w/beacon/beacon-map': 29,
+  '/': 32,
+  '/w/beacon': 44,
+  '/w/beacon/work/BCN-1': 64,
+  '/w/beacon/work/BCN-2': 69,
+  '/w/beacon/beacon-map': 30,
 };
 
 test('each page sends no more statements than its budget, and none twice', async () => {
