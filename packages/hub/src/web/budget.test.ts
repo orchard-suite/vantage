@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { SAMPLE_YAML, settleModels, testApp } from '../testing.ts';
+import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
 
 /**
  * Each page's statement budget (VAN-3123 point 6): how many statements one
@@ -20,7 +20,7 @@ const BUDGETS: Record<string, number> = {
 };
 
 test('each page sends no more statements than its budget, and none twice', async () => {
-  const t = await testApp();
+  const t = await bare();
   const ada = await t.bearer('ada', { admin: true });
   const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
   await send('POST', '/workspaces', { name: 'Beacon' });
