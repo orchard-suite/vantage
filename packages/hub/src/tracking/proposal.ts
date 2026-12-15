@@ -57,6 +57,7 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('kind'), space: z.string().min(1), document: z.string().min(1).max(64), base: z.string().min(1).nullable(), yaml: z.string().min(1).max(KIND_YAML_MAX) }).strict(),
   z.object({ id: Id, do: z.literal('board'), space: z.string().min(1), board: z.string().min(1), view: ViewIdSchema, set: z.record(z.string(), z.unknown()).optional(), remove: z.boolean().optional() }).strict(),
   z.object({ id: Id, do: z.literal('query'), space: z.string().min(1), query: z.string().min(1).max(64), unshare: z.literal(true) }).strict(),
+  z.object({ id: Id, do: z.literal('dashboard'), space: z.string().min(1), dashboard: z.string().min(1).max(64), remove: z.literal(true) }).strict(),
 ]);
 const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 

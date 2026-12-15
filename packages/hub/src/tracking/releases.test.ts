@@ -1,6 +1,6 @@
 /** A release ships what was reported done (VAN-3057), and the forecast leaves out work that waits only on its proof (VAN-3058). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { computeForecast, flowLogs } from '../forecast/plan.ts';
 import { forecastPart } from '../forecast/read.ts';
@@ -17,13 +17,23 @@ const REPO = 'github.com/acme/shop';
 const sha = (c: string): string => c.repeat(40);
 const commit = (c: string, at: string, work: string[], release?: { tag: string; at: string }) => ({ sha: sha(c), at, title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, ...(release ? { release } : {}) });
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) });
   const sourceId = created.body['id'] as string;
+  const push = async (commits: { sha: string }[]): Promise<void> => {
+    const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: REPO, branch: 'main', head: commits.at(-1)!.sha, commits }] }) });
+    expect(res.status).toBe(202);
+    await createWorker(t.ctx).drain();
+  };
+  return { me, sourceId };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, sourceId } = t.made;
   const push = async (commits: { sha: string }[]): Promise<void> => {
     const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: REPO, branch: 'main', head: commits.at(-1)!.sha, commits }] }) });
     expect(res.status).toBe(202);
@@ -81,14 +91,12 @@ describe('a release ships what was reported done', () => {
     plan = (await findItem(t.ctx, p, 'AUTH-1')).item;
     expect(plan.state).toBe('shipped');
     expect(plan.links.some((l) => l.target.startsWith(`release:${REPO}@v1.2.0@`))).toBe(true);
-    await t.ctx.db.close();
   });
 
   test('a release is never named by hand', async () => {
     const { t, p } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
     await expect(link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `release:${REPO}@v1.0.0@2026-11-01T12:00:00Z@${sha('a')}` }, 'l1')).rejects.toThrow('never named by hand');
-    await t.ctx.db.close();
   });
 });
 
@@ -102,6 +110,5 @@ describe('the forecast leaves out work that waits only on its proof', () => {
     const id = (await findItem(t.ctx, p, 'AUTH-1')).item.id;
     expect(fc.items[id]).toBeUndefined();
     expect(await forecastPart(t.ctx, p, await findItem(t.ctx, p, 'AUTH-1'))).toContain('it is reported');
-    await t.ctx.db.close();
   });
 });

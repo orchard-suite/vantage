@@ -1,7 +1,8 @@
 /**
  * The hub's own settings (VAN-5048 point 4): whether connectors and
  * publications wait for an admin, how many versions each document keeps,
- * and how long a deleted workspace waits before its purge; and what one
+ * how long a deleted workspace waits before its purge, and whether the
+ * listener on each person's machine runs (ORC-0076); and what one
  * Sprout turn may spend, which Sprout's settings set (VAN-2034). The
  * deployment's values are the defaults; what an admin sets here wins, so a
  * change needs no redeploy. Every reader asks `hubPolicy` for them, never
@@ -20,7 +21,7 @@ import { orgSetting, setOrgSetting } from './org-settings.ts';
 const KEY = 'hub';
 
 /** The settings the Hub settings room sets. */
-export const HUB_KEYS = ['CONNECTOR_APPROVAL', 'PUBLICATION_APPROVAL', 'RETENTION_VERSIONS', 'PURGE_GRACE_DAYS'] as const;
+export const HUB_KEYS = ['CONNECTOR_APPROVAL', 'PUBLICATION_APPROVAL', 'RETENTION_VERSIONS', 'PURGE_GRACE_DAYS', 'LISTENERS'] as const;
 /** What a Sprout turn may spend, which Sprout's settings set (VAN-2034 point 7). */
 export const TURN_KEYS = ['SPROUT_TURN_USD', 'SPROUT_TURN_STEPS', 'SPROUT_BACKGROUND_USD', 'SPROUT_BACKGROUND_STEPS'] as const;
 /** The deployment settings the hub now holds, by their deployment names. */
@@ -45,6 +46,11 @@ export const HubSettingsSchema = z
       .object({
         versions: z.number().int().min(1).max(1000).describe("Versions each document keeps, the newest; a space may keep its own count"),
         purge_grace_days: z.number().int().min(0).max(365).describe('Days a deleted space waits before the purge lets it go; it may be restored until then'),
+      })
+      .strict(),
+    listeners: z
+      .object({
+        on: z.boolean().describe("The listener on each person's machine resumes their sessions when a wait ends; off quiets every one (ORC-0076)"),
       })
       .strict(),
   })
@@ -84,6 +90,7 @@ export function settingsOf(p: HubPolicy): HubSettings {
   return {
     approvals: { connectors: p.CONNECTOR_APPROVAL, publications: p.PUBLICATION_APPROVAL },
     keeping: { versions: p.RETENTION_VERSIONS, purge_grace_days: p.PURGE_GRACE_DAYS },
+    listeners: { on: p.LISTENERS },
   };
 }
 
@@ -97,6 +104,7 @@ export function policyOf(s: HubSettings): Pick<HubPolicy, HubKey> {
     PUBLICATION_APPROVAL: s.approvals.publications,
     RETENTION_VERSIONS: s.keeping.versions,
     PURGE_GRACE_DAYS: s.keeping.purge_grace_days,
+    LISTENERS: s.listeners.on,
   };
 }
 

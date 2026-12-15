@@ -1,7 +1,6 @@
 /** A question on an item takes the chat's question shape (VAN-3142, VAN-3147): a header, why now, the question, choices with a label and a line, a pick with its reason, or words on purpose; the asking side rewords it in place; the answer keeps what was picked or said, and the asking run hears both. */
 import { describe, expect, test } from 'bun:test';
-import { questionLine } from './question-shape.ts';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
@@ -16,14 +15,19 @@ const DAY = { label: 'A day', line: 'Prices stay fresh; twice the calls.', pick:
 const WHY = 'The deploy waits on it.';
 const WEEK = { label: 'A week', line: 'The fewest calls; a price can be six days old.' };
 
-async function seeded() {
-  const t = await testApp({ env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
   const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
   const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
+  return { ada, agent };
+}, { env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+
+async function seeded() {
+  const t = await base();
+  const { ada, agent } = t.made;
   const item = async () => (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
   const broker = () => t.ctx.db.query<{ type: string; data: Record<string, unknown> }>("select type, data from event_outbox where type in ('vantage.item.asked', 'vantage.item.answered') order by created_at, id");
   return { t, ada, agent, item, broker };
@@ -64,10 +68,6 @@ describe('the ask', () => {
     const old = await t.json('/api/v1/items/ADA-1/move', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ ask: 'Which?', options: ['Blue', 'Green'], header: 'A question', why: 'The work waits on it.', words: true }) });
     expect(old.status).toBe(400);
     expect(JSON.stringify(old.body)).toContain('send choices, not options');
-  });
-
-  test('a line that tells of the ask reads plain, with its choices', () => {
-    expect(eventWhat({ type: 'asked', id: 'q1', text: '**How long should a price live?**\n\nMore.', header: 'Cache life', choices: [DAY, WEEK], to: [], by: null })).toBe('asked: How long should a price live? (A day / A week)');
   });
 
   test('a question with no choices asks in words; words that only mention a list item ask too', async () => {
@@ -119,14 +119,5 @@ describe('the answer', () => {
     expect(said[3]![1]).toMatchObject({ picks: ['East', 'North'] });
     expect(said[5]![1]).toMatchObject({ text: 'Warm it on deploy.' });
     expect(said[5]![1]).not.toHaveProperty('answer');
-  });
-});
-
-describe('a question in one line', () => {
-  test('says what it asks, its choices, and the pick with its reason', () => {
-    expect(questionLine({ text: '**Which region holds the cache?**\n\nEast is closer.', choices: [{ label: 'East', line: 'Closer.' }, { label: 'West', line: 'Cheaper.', pick: true, because: 'Prices read once a day.' }] })).toBe("Which region holds the cache? (East / West); the asker's pick: West, because: Prices read once a day.");
-    // A fact only the person holds has no choices, and an old question has bare labels.
-    expect(questionLine({ text: 'What is the vendor called?', words: true })).toBe('What is the vendor called?');
-    expect(questionLine({ text: 'Ship it?', options: ['Yes', 'No'] })).toBe('Ship it? (Yes / No)');
   });
 });

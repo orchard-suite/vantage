@@ -1,6 +1,6 @@
 /** Proof takes over the check (VAN-3135): a release reshapes every kind on the base, items left at the check are judged, the levels lay together, and a plan that waits says who approves it. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { type TestApp, world } from '../testing.ts';
 import { findItem } from './access.ts';
 import { judgeChecks, lacking } from './check-judge.ts';
 import { kindNamed } from './kinds.ts';
@@ -11,17 +11,17 @@ import { tick } from './tick.ts';
 import { move, put } from './write.ts';
 import { SHAPED, TEAM } from './footing-kit.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
-async function seeded() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const owner = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: TEAM }) })).status).toBe(201);
+  return { owner, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { owner, ws } = t.made;
   return { t, ws, owner };
 }
 

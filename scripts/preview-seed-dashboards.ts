@@ -1,0 +1,144 @@
+/**
+ * The preview hub's dashboards (VAN-5058, VAN-5059): Ada's own tabs beside
+ * Today (one full, one with a long name, one empty), a dashboard of the
+ * Platform space she owns, and one of Sam's Payments space, which reaches
+ * her home as a shared tab. Orrery's saved queries and self-service actions
+ * are a stand-in on the preview's own network, read for the person as the
+ * catalog's `for=` says.
+ * Every write goes through the hub's API.
+ */
+
+const CATALOG = 'https://catalog.example.com';
+
+const QUERIES = [
+  { id: 'q-alerts', title: 'Open alerts by service' },
+  { id: 'q-quiet', title: 'Repositories with no commit in ninety days' },
+  { id: 'q-owners', title: 'Services by owning team' },
+];
+
+const ALERTS = {
+  columns: [
+    { id: 'title', title: 'Service' },
+    { id: 'severity', title: 'Severity' },
+    { id: 'owner', title: 'Owner' },
+    { id: 'opened', title: 'Opened' },
+  ],
+  rows: [
+    ['checkout-api', 'high', 'Payments', '2 hours ago'],
+    ['label-printer-bridge', 'medium', 'Platform', 'yesterday'],
+    ['beacon-hub', 'low', 'Platform', '3 days ago'],
+    ['receipts-worker', 'medium', 'Payments', '4 days ago'],
+    ['store-sync', 'low', 'Platform', 'last week'],
+    ['refund-settler', 'high', 'Payments', '20 minutes ago'],
+    ['comet-builder', 'low', 'Platform', 'last week'],
+    ['price-cache', 'medium', 'Platform', '5 days ago'],
+    ['inventory-feed', 'low', 'Platform', '2 weeks ago'],
+  ],
+};
+
+const QUIET = {
+  columns: [
+    { id: 'title', title: 'Repository' },
+    { id: 'last', title: 'Last commit' },
+    { id: 'owner', title: 'Owner' },
+  ],
+  rows: [
+    ['shop-legacy-admin', '14 months ago', 'Platform'],
+    ['receipt-templates', '6 months ago', 'Payments'],
+    ['store-floor-maps', '4 months ago', 'Platform'],
+  ],
+};
+
+const OWNERS = {
+  columns: [
+    { id: 'title', title: 'Service' },
+    { id: 'team', title: 'Team' },
+  ],
+  rows: [],
+  groups: [
+    { column: 'team', value: 'Platform', count: 14 },
+    { column: 'team', value: 'Payments', count: 9 },
+    { column: 'team', value: 'Stores', count: 4 },
+  ],
+};
+
+const ANSWERS: Record<string, { columns: unknown[]; rows: unknown[][]; groups?: unknown[] }> = { 'q-alerts': ALERTS, 'q-quiet': QUIET, 'q-owners': OWNERS };
+
+const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
+
+/** The self-service actions Ada may run, as Orrery lists them for her, each with its form. */
+const ACTIONS = [
+  { id: 'restart-workload', title: 'Restart a workload', description: 'Rolls every pod of a workload, one at a time, and waits for each to answer.', group: 'Platform', blueprint: 'workload', lastRun: { id: 'run-41', state: 'succeeded', at: ago(130) }, inputs: { reason: { type: 'text', title: 'Why', required: true } } },
+  { id: 'rotate-secret', title: 'Rotate a secret', description: 'Makes a new value, hands it to every workload that reads it, and retires the old one.', group: 'Platform', approval: true, confirm: true, lastRun: { id: 'run-38', state: 'failed', at: ago(60 * 26) }, inputs: { secret: { type: 'enum', title: 'Secret', values: ['checkout-signing-key', 'label-printer-token'], required: true }, notify: { type: 'boolean', title: 'Tell its owners', default: true } } },
+  { id: 'request-access', title: 'Ask for repository access', description: 'Asks the repository owners to let you in.', group: 'Access', lastRun: { id: 'run-35', state: 'pending', at: ago(60 * 5) }, inputs: { repository: { type: 'entity', title: 'Repository', blueprint: 'repository', required: true } } },
+  { id: 'refresh-catalog', title: 'Refresh the store catalog', description: 'Reads every store again now, past the nightly read.', group: 'Stores', inputs: {} },
+  { id: 'clear-price-cache', title: 'Clear the price cache', group: 'Stores', lastRun: { id: 'run-29', state: 'succeeded', at: ago(60 * 50) }, inputs: {} },
+  { id: 'start-project', title: 'Start a project space', description: 'Makes a repository, its pipeline, and its catalog entry from the house template.', home: { id: 'program:beacon', title: 'Beacon' }, inputs: { name: { type: 'string', title: 'Name', required: true }, kind: { type: 'enum', title: 'Kind', values: ['service', 'site', 'job'], default: 'service' } } },
+  { id: 'pause-label-sync', title: 'Pause the label printer sync', group: 'Stores', inputs: {} },
+];
+const WORKLOADS = ['checkout-api', 'beacon-hub', 'store-sync', 'label-printer-bridge'].map((key) => ({ blueprint: 'workload', key, title: key }));
+let runs = 50;
+
+function actionAnswer(url: URL, init: RequestInit | undefined): Response | undefined {
+  if (url.pathname === '/v1/actions') return Response.json({ actions: ACTIONS.map(({ inputs: _i, blueprint: _b, approval: _a, confirm: _c, ...a }) => a) });
+  const m = /^\/v1\/actions\/([^/]+)(\/targets|\/run)?$/.exec(url.pathname);
+  const a = m && ACTIONS.find((x) => x.id === decodeURIComponent(m[1]!));
+  if (!m) return undefined;
+  if (!a) return Response.json({ error: 'Unknown action' }, { status: 404 });
+  if (m[2] === '/targets') return Response.json({ entities: a.blueprint ? WORKLOADS : [], approval: [], total: a.blueprint ? WORKLOADS.length : 0 });
+  if (m[2] === '/run') {
+    if (init?.method !== 'POST') return Response.json({ error: 'not found' }, { status: 404 });
+    const id = `run-${runs++}`;
+    const on = (JSON.parse(String(init.body ?? '{}')) as { entity?: { key: string } }).entity?.key;
+    return Response.json(a.approval ? { id, state: 'pending', summary: 'Sent to its owners to approve.' } : { id, state: 'succeeded', summary: on ? `Finished on ${on} in 2 minutes.` : 'Finished in 2 minutes.' }, { status: 201 });
+  }
+  return Response.json({ ...a, canRun: true });
+}
+
+/** A stand-in for the catalog's saved queries and self-service actions; anything else goes to the next stand-in. */
+export function dashboardsEndpoint(next: typeof fetch): typeof fetch {
+  return Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+      if (url.origin !== CATALOG) return next(input, init);
+      if (url.pathname === '/v1/queries') return Response.json({ queries: QUERIES });
+      const acted = actionAnswer(url, init);
+      if (acted) return acted;
+      const run = /^\/v1\/queries\/([^/]+)\/run$/.exec(url.pathname);
+      if (!run) return next(input, init);
+      const a = ANSWERS[decodeURIComponent(run[1]!)];
+      if (!a) return Response.json({ error: 'no such query' }, { status: 404 });
+      const limit = Number(url.searchParams.get('limit') ?? 8);
+      return Response.json({ columns: a.columns, rows: a.rows.slice(0, limit).map((values, i) => ({ key: `r${i}`, values })), kept: a.rows.length, ...(a.groups ? { groups: a.groups } : {}) });
+    },
+    { preconnect: () => undefined },
+  );
+}
+
+export async function seedDashboards<H>(call: (headers: H, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>, people: { readonly ada: { readonly headers: H }; readonly sam: { readonly headers: H } }, spaces: { platform: string; payments: string }): Promise<void> {
+  const { ada, sam } = people;
+  // An item with a Done when, partly met, so the item widget has lines to show at its medium size.
+  const launch = (await call(ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The store floor opens on Beacon', owner: 'me', body: 'The ten stores move to the new floor in one week.\n\n## Done when\n\n- Every store has a label printer.\n- The floor map loads in under a second.\n- Store managers sign off on the walk-through.\n' })) as { key: string };
+  await call(ada.headers, 'POST', `/items/${launch.key}/ticks`, { criterion: 1, note: 'All ten printers are on the floor.' });
+  const maps = (await call(ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'Floor maps load in under a second', owner: 'me' })) as { key: string };
+  await call(ada.headers, 'POST', '/dashboards', {
+    name: 'Launch week',
+    widgets: [
+      { kind: 'item', size: 'm', ref: launch.key },
+      { kind: 'program', size: 'm', ref: 'beacon' },
+      { kind: 'orrery', size: 'l', ref: 'q-alerts' },
+      { kind: 'goals', size: 's' },
+      { kind: 'agents', size: 's' },
+      { kind: 'program', size: 's', ref: 'comet' },
+      { kind: 'item', size: 's', ref: maps.key },
+      { kind: 'orrery', size: 'm', ref: 'q-owners' },
+      { kind: 'shipped', size: 'm' },
+      { kind: 'action', size: 's', ref: 'rotate-secret' },
+      { kind: 'actions', size: 'm' },
+    ],
+  });
+  await call(ada.headers, 'POST', '/dashboards', { name: 'Store floor rollout across all ten stores, week by week', widgets: [{ kind: 'orrery', size: 'm', ref: 'q-quiet' }, { kind: 'programs', size: 'm' }] });
+  await call(ada.headers, 'POST', '/dashboards', { name: 'Scratch' });
+  await call(ada.headers, 'POST', '/dashboards', { name: 'Platform ops', workspace: spaces.platform, widgets: [{ kind: 'program', size: 'm', ref: 'beacon' }, { kind: 'program', size: 'm', ref: 'comet' }, { kind: 'orrery', size: 'm', ref: 'q-quiet' }, { kind: 'actions', size: 'l' }, { kind: 'action', size: 'm', ref: 'restart-workload' }] });
+  await call(sam.headers, 'POST', '/dashboards', { name: 'Payments desk', workspace: spaces.payments, widgets: [{ kind: 'orrery', size: 'l', ref: 'q-alerts' }, { kind: 'upkeep', size: 'm' }] });
+}

@@ -35,8 +35,9 @@ const hide = (keys: readonly string[], seen: ReadonlySet<string>): string[] => k
 const hideSteps = (steps: readonly PathStep[], seen: ReadonlySet<string>): PathStep[] => steps.map((s) => (seen.has(s.key) ? s : { ...s, key: HIDDEN }));
 
 async function seenItem(ctx: AppContext, p: Principal, f: ItemForecast): Promise<ItemForecast> {
-  const seen = await visible(ctx, p, f.waits);
-  return { ...f, waits: hide(f.waits, seen) };
+  const seen = await visible(ctx, p, [...f.waits, ...(f.line?.key ? [f.line.key] : [])]);
+  const line = f.line ? { ...(f.line.key ? { key: seen.has(f.line.key) ? f.line.key : HIDDEN } : {}), running: f.line.running } : undefined;
+  return { ...f, waits: hide(f.waits, seen), ...(line ? { line } : {}) };
 }
 
 async function seenMilestone(ctx: AppContext, p: Principal, m: MilestoneForecast): Promise<MilestoneForecast> {
@@ -58,6 +59,8 @@ export interface Outlook {
   readonly basis: string;
   /** Whether it finishes with its last open part, rather than from measured flow. */
   readonly fromParts: boolean;
+  /** Its line in the lineup runs nothing yet, so the range counts from a hand-out today (VAN-3182). */
+  readonly notHandedOut?: true;
   readonly waits: readonly Waited[];
 }
 
@@ -65,7 +68,7 @@ async function outlookOf(ctx: AppContext, p: Principal, f: ItemForecast, names: 
   const keys = f.waits.filter((k) => k !== HIDDEN);
   const rows = keys.length ? await ctx.dbRead.query<{ key: string; title: string; class: ItemState['class'] }>('select key, title, class from items where org_id = $1 and key = any($2::text[])', [p.orgId, keys]) : [];
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  return { p50: f.p50, p85: f.p85, basis: basisSentence(f.basis, names), fromParts: f.basis.group === 'parts', waits: f.waits.map((k) => byKey.get(k) ?? { key: k }) };
+  return { p50: f.p50, p85: f.p85, basis: basisSentence(f.basis, names), fromParts: f.basis.group === 'parts', ...(f.line && !f.line.running ? { notHandedOut: true as const } : {}), waits: f.waits.map((k) => byKey.get(k) ?? { key: k }) };
 }
 
 /** What an item's card says of its forecast: a line for open work and for an open milestone, the range a milestone's rollup weighs, and an open item's outlook. */

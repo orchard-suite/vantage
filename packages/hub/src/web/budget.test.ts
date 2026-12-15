@@ -13,9 +13,11 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * (ORC-1025). An item with something before it reads its path (VAN-3182):
  * the lines with a start limit, then its items and their waits, a statement
  * for each step outward; an item with nothing before it reads none.
+ * Today reads the dashboards its tabs name, its own and its spaces', one
+ * statement (VAN-5058).
  */
 const BUDGETS: Record<string, number> = {
-  '/': 29,
+  '/': 30,
   '/w/beacon': 41,
   '/w/beacon/work/BCN-1': 62,
   '/w/beacon/work/BCN-2': 67,

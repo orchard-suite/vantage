@@ -20,6 +20,7 @@ import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { randomUUID } from 'node:crypto';
 import { MCP_SESSION_HEADER } from '../auth/authenticate.ts';
 import { registerRunKey, runKeyOf } from '../tracking/run-key.ts';
+import { listenerKeyOf, registerListenerKey } from '../tracking/listener.ts';
 import { agentInstructions, CORE, createFront, inProcess, registerLocalTools, type CallMeasure, type FrontOptions, type LocalEngine } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
@@ -140,6 +141,9 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
       const named = p.run ?? p.session ?? `${CONNECTION_RUN}${randomUUID()}`;
       const key = runKeyOf(c.req.raw);
       if (key) await registerRunKey(ctx, { ...p, run: named }, key);
+      // The machine's listener key rides on the same connection (ORC-1027): the hub ties it to this person, and it opens the listener's beat alone.
+      const listener = listenerKeyOf(c.req.raw);
+      if (listener && (await registerListenerKey(ctx.db, p, listener))) ctx.log.info('listener.key', { userId: p.userId, agentId: p.agent?.id });
       return sessionNamed(res, named);
     } finally {
       await door.server.close().catch(() => undefined);

@@ -35,10 +35,12 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .nobody{color:var(--muted)}
 .who-line{display:inline-flex;align-items:center;gap:6px}
 .spacetile{width:20px;height:20px;border-radius:var(--r-xs);display:inline-grid;place-items:center;flex:none;font:600 11px/1 var(--font);background:var(--f-fill,var(--hover));color:var(--f-text,var(--muted));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--f-stroke,var(--line2)) 35%,transparent)}
-.select{position:relative;display:inline-flex}
-.selbtn{height:28px;padding:0 8px 0 10px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--panel);display:inline-flex;align-items:center;gap:6px;font:var(--w-medium) var(--fs-s) var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
+.select{position:relative;display:inline-flex;min-width:0;max-width:100%}
+.selbtn{min-width:0;max-width:100%;height:28px;padding:0 8px 0 10px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--panel);display:inline-flex;align-items:center;gap:6px;font:var(--w-medium) var(--fs-s) var(--font);color:var(--ink);white-space:nowrap;cursor:pointer}
 .selbtn:hover{background:var(--hover)}
 .selbtn>svg{color:var(--muted)}
+/* A closed select shows its pick in the room it has; the open menu holds every name whole. */
+.selbtn>.lbl{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .select .menu{position:absolute;right:0;top:calc(100% + 4px);min-width:180px;max-height:min(360px,60vh);overflow-y:auto;display:none;flex-direction:column;z-index:60;padding:4px}
 .select.left .menu{right:auto;left:0}
 .select .menu.open{display:flex}

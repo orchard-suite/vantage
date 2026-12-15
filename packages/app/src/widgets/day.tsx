@@ -118,7 +118,7 @@ function Summary({ m, now, just, read }: { readonly m: DayModel; readonly now: s
     <>
       <div className="wg-v">
         <span className="wg-n">{c.talks}</span>
-        <span className="wg-s">{`${c.talks === 1 ? 'conversation' : 'conversations'}${line ? `, ${line}` : ''}${m.today ? ' today' : ` ${m.label}`}.`}</span>
+        <span className="wg-sum">{`${c.talks === 1 ? 'conversation' : 'conversations'}${line ? `, ${line}` : ''}${m.today ? ' today' : ` ${m.label}`}.`}</span>
       </div>
       <Strip m={m} now={now} />
       {just ? <JustEnded a={just} m={m} read={read} /> : null}

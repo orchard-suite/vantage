@@ -14,7 +14,8 @@ import { HUB_VERSION } from '../version.ts';
 import { parseTicket } from '../tracking/tickets.ts';
 import { OPEN_WAIT, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
-import { simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
+import { simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanLine, type PlanMilestone } from './simulate.ts';
+import { laidOut } from '../tracking/next.ts';
 import { sizeWeight } from './flow.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
@@ -93,7 +94,12 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
     [orgId],
   );
   const all = found.map((r) => ({ ...r, definition: kinds.get(r.kind_id)! }));
-  const rows = all.filter((r) => !waitsOnProof(r.definition, r.state) && !waitsOnPerson(r.definition, r.state));
+  // The kinds that start work in lines are the work kinds with a start limit, already read above.
+  const lineOf = await lineupOf(db, orgId, [...kinds].filter(([, d]) => (d.startLimit ?? 0) > 0).map(([id]) => id));
+  const rows = inLineup(
+    all.filter((r) => !waitsOnProof(r.definition, r.state) && !waitsOnPerson(r.definition, r.state)),
+    lineOf,
+  );
   const ids = rows.map((r) => r.id);
   const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean; name: string }>(`select l.item_id, l.target, ${OPEN_WAIT} as open, ${WAIT_NAME} as name from item_links l where l.rel = 'waits-on' and l.item_id = any($1::text[])`, [ids]) : [];
   const parts = new Map<string, string[]>();
@@ -114,11 +120,38 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
       outside: mine.filter((l) => OUTSIDE.test(l.target) && l.open).map((l) => (l.target.startsWith('ticket:') ? (parseTicket(l.target)?.key ?? l.target) : l.name)),
       parts: parts.get(r.id) ?? [],
       ...(lines?.has(r.id) ? { step: lines.get(r.id)! } : {}),
+      ...(lineOf.has(r.id) ? { line: lineOf.get(r.id)!.line } : {}),
       ...(r.size ? { size: r.size, ...(sizeWeight(r.definition.labels, r.size) ? { weight: sizeWeight(r.definition.labels, r.size)! } : {}) } : {}),
     };
   });
   const milestones = await openMilestones(db, orgId);
   return { today, items, milestones };
+}
+
+/** Each item in a line of the lineup (VAN-3165), with its line and its place in it, as the path reads them (VAN-3182). */
+async function lineupOf(db: Db, orgId: string, kindIds: readonly string[]): Promise<Map<string, { line: PlanLine; at: number }>> {
+  const { streams, defs } = await laidOut(db, orgId, kindIds);
+  const out = new Map<string, { line: PlanLine; at: number }>();
+  for (const s of streams) {
+    const line: PlanLine = { id: s.top?.id ?? `loose:${s.kindId}`, ...(s.top ? { key: s.top.key } : {}), width: Math.max(1, defs.get(s.kindId)?.startLimit ?? 1), running: s.leaves.some((n) => n.class === 'in-progress' || n.holders.length > 0) };
+    s.leaves.forEach((n, at) => out.set(n.id, { line, at }));
+  }
+  return out;
+}
+
+/** The plan in the lineup's order: the items of each line take the places their line holds, first in the line first. */
+function inLineup<T extends { readonly id: string }>(rows: readonly T[], lineOf: ReadonlyMap<string, { line: PlanLine; at: number }>): T[] {
+  const out = [...rows];
+  const held = new Map<string, number[]>();
+  rows.forEach((r, i) => {
+    const l = lineOf.get(r.id);
+    if (l) (held.get(l.line.id) ?? held.set(l.line.id, []).get(l.line.id)!).push(i);
+  });
+  for (const places of held.values()) {
+    const members = places.map((i) => rows[i]!).sort((a, b) => lineOf.get(a.id)!.at - lineOf.get(b.id)!.at);
+    places.forEach((i, k) => (out[i] = members[k]!));
+  }
+  return out;
 }
 
 /**

@@ -2,6 +2,59 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.72.0](https://github.com/orchard-suite/vantage/compare/v6.71.0...v6.72.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the listener comes with the plugin ([ca64e5f](https://github.com/orchard-suite/vantage/commit/ca64e5fd23179e9becaa3a187e09f238e24e4bea))
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin to main's tools ([9d20f0c](https://github.com/orchard-suite/vantage/commit/9d20f0c97874d2f76ee277a809e6cea832de4873))
+* **vantage:** move sprout's pin for supersede ([ac8fff3](https://github.com/orchard-suite/vantage/commit/ac8fff3e0033a5ec889553c44f056e0b844764a9))
+* **vantage:** keep listener keys out of the catalog ([3ff47c2](https://github.com/orchard-suite/vantage/commit/3ff47c29acc60d27806cd8983b032336e9aa0443))
+
+## [6.71.0](https://github.com/orchard-suite/vantage/compare/v6.70.1...v6.71.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a kind shows as its base's difference ([4b9247b](https://github.com/orchard-suite/vantage/commit/4b9247b23a40e7fc7d19e4769134dafdda4eac28))
+
+## [6.70.1](https://github.com/orchard-suite/vantage/compare/v6.70.0...v6.70.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** a migration reaches the catalog test ([10a437e](https://github.com/orchard-suite/vantage/commit/10a437e0f62b940cc95d5b58c4fd1aceb1ddb2dd))
+* **vantage:** seed the large program test lean ([3e44711](https://github.com/orchard-suite/vantage/commit/3e447113c4b30cdfdba00fd25d87753e12325509))
+* **vantage:** move sprout's pin, split card reads ([7f2dea3](https://github.com/orchard-suite/vantage/commit/7f2dea3f070d22bed17b4a53a4742b09b5762172))
+
+## [6.70.0](https://github.com/orchard-suite/vantage/compare/v6.69.3...v6.70.0) (2026-12-15)
+
+### Features
+
+* **vantage:** dashboards as tabs beside today ([2fa48a1](https://github.com/orchard-suite/vantage/commit/2fa48a121aace2da4537181bc94cf2b0e69a815c))
+* **vantage:** shared dashboards as unused setup ([27e79d2](https://github.com/orchard-suite/vantage/commit/27e79d2c2b0b337e10762bf1b4d526b832e35575))
+
+### Bug Fixes
+
+* **vantage:** dashboard phone targets and action list ([7f88996](https://github.com/orchard-suite/vantage/commit/7f88996d0f21a5694338121f50f3219758ebf732))
+* **vantage:** give the shared host its catalog answer ([43b63bf](https://github.com/orchard-suite/vantage/commit/43b63bf277b576c2a031fdce4700c4e153f7de2d))
+* **vantage:** keep main's shared host answer ([887d9a0](https://github.com/orchard-suite/vantage/commit/887d9a0cd4b4bfeccaea83f13125ee9d8b3815ba))
+
+## [6.69.3](https://github.com/orchard-suite/vantage/compare/v6.69.2...v6.69.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** count every part as the item's own work ([b1521a6](https://github.com/orchard-suite/vantage/commit/b1521a6850d3801c11cedbe11b5c48e880865bd8))
+* **vantage:** forecast work in its line of the lineup ([ecadbee](https://github.com/orchard-suite/vantage/commit/ecadbeef25268f9d3bd6faa7bef3761eb88f1f3d))
+* **vantage:** read the forecast's lines with no new query ([48827b5](https://github.com/orchard-suite/vantage/commit/48827b502e84e3856c562abc3509614600c354fb))
+
+## [6.69.2](https://github.com/orchard-suite/vantage/compare/v6.69.1...v6.69.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give the shared host table its answer ([7e1720c](https://github.com/orchard-suite/vantage/commit/7e1720cfebdedacf71e6f0b822ef4726dfc3352e))
+
 ## [6.69.1](https://github.com/orchard-suite/vantage/compare/v6.69.0...v6.69.1) (2026-12-15)
 
 ### Bug Fixes

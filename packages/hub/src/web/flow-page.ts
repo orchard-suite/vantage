@@ -5,7 +5,8 @@
  * author reads who the leads are, and proposes a change to them. A
  * new kind starts from a template on its own page. The picture is drawn on
  * the server from the same states and moves the gate reads; the app draws
- * the page and runs the editor. Last, the steps a person does with
+ * the page and runs the editor. A kind built on a base reads as its
+ * difference from it (VAN-3179 point 3). Last, the steps a person does with
  * Sprout, each with its button and how this program does it (VAN-5043).
  */
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -29,8 +30,8 @@ export interface FlowPageModel {
   readonly leads: string;
   /** The path as the editor holds it, when the lifecycle is one it writes. */
   readonly spec?: FlowSpec | undefined;
-  /** The shipped path the kind follows while it names no lifecycle of its own. */
-  readonly follows?: string | undefined;
+  /** What the kind builds on, and how it differs from it; undefined for a kind on no base. */
+  readonly base?: FlowBase | undefined;
   readonly counts: Readonly<Record<string, number>>;
   /** Environments the hub knows: from the catalog's deployments, and those kinds name. */
   readonly environments: readonly string[];
@@ -43,6 +44,15 @@ export interface FlowPageModel {
   readonly documentUrl?: string | undefined;
   /** The kind document's saved versions, for an author to put one back. */
   readonly versions?: FlowVersions | undefined;
+}
+
+/** What a kind builds on (VAN-3179 point 3): its name, its flow page when the reader may open it, whether the kind draws its own steps, and each change against it. */
+export interface FlowBase {
+  readonly name: string;
+  readonly href?: string | undefined;
+  readonly own: boolean;
+  /** Each change against the base, as a sentence; empty when the kind is the same as its base. */
+  readonly lines: readonly string[];
 }
 
 /** A kind document's saved versions, newest first, each one a person may put back (VAN-3179 point 6). */
@@ -103,8 +113,8 @@ export function flowSummaryText(states: readonly LifecycleState[], moves: readon
 export interface FlowView {
   readonly head: WorkHeadModel;
   readonly summary: { readonly text: string; readonly nobody: boolean };
-  /** Where its steps come from: a built-in path it follows until it changes them, a built-in path it uses, or its own document. */
-  readonly origin: { readonly follows: string; readonly address: string } | { readonly shipped: string } | { readonly document?: string };
+  /** Where its steps come from: the base it builds on, or its own document when it builds on nothing. */
+  readonly origin: FlowBase | { readonly document?: string };
   readonly self: string;
   /** The path, drawn on the server from the states and moves the gate reads. */
   readonly picture: string;
@@ -166,7 +176,7 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
   const def = k.definition;
   const kind = { address: k.address, name: k.name };
   const steps = sproutSteps(def, m.plan);
-  const origin: FlowView['origin'] = m.follows ? { follows: m.follows.replace('delivery-', ''), address: k.address } : def.drawnIn.shipped ? { shipped: def.drawnIn.shipped.replace('-', ' ') } : m.documentUrl ? { document: m.documentUrl } : {};
+  const origin: FlowView['origin'] = m.base ?? (m.documentUrl ? { document: m.documentUrl } : {});
   return {
     // The lifecycle wears the head every view of the kind wears (VAN-5017).
     head: workHeadModel({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabList(ws, kind, viewsOf(k), 'lifecycle') }),
@@ -194,9 +204,10 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
   };
 }
 
-/** A new kind of work from a template: the space it is made in. */
+/** A new kind of work, from a template or on a kind the person can read: the space it is made in, and those kinds by space. */
 export interface NewKindView {
   readonly workspace: string;
+  readonly bases: readonly { readonly space: string; readonly kinds: readonly { readonly address: string; readonly name: string }[] }[];
 }
 
 export const FLOW_CSS = `

@@ -29,6 +29,8 @@ import { standardRoutes } from './standards.ts';
 import { governanceDomainRoutes } from './governance-domains.ts';
 import { homeRoutes } from './homes.ts';
 import { favoriteRoutes } from './favorites.ts';
+import { dashboardRoutes } from './dashboards.ts';
+import { orreryActionRoutes } from './orrery-actions.ts';
 import { libraryRoutes } from './library.ts';
 import { reviseRoutes } from './revise.ts';
 import { editorRoutes } from './editor.ts';
@@ -118,6 +120,8 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', governanceDomainRoutes(ctx, reg));
   app.route('/', homeRoutes(ctx, reg));
   app.route('/', favoriteRoutes(ctx, reg));
+  app.route('/', dashboardRoutes(ctx, reg));
+  app.route('/', orreryActionRoutes(ctx, reg));
   app.route('/', queryRoutes(ctx, reg));
   app.route('/', goalRoutes(ctx, reg));
   app.route('/', runRoutes(ctx, reg));

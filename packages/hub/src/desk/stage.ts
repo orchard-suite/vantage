@@ -229,6 +229,7 @@ export function changeCard(r: Resolved): ChangeCard {
   const c = r.change;
   if (c.do === 'kind') return { id: c.id, kind: 'field', title: `${c.space}/${c.document}`, field: 'kind', to: r.setup?.line.replace(/^\S+\s+/, '') ?? (c.base ? 'changed' : 'new') };
   if (c.do === 'board') return { id: c.id, kind: 'field', title: `${c.space} ${c.board} board`, field: `view ${c.view}`, to: c.remove ? 'removed' : 'set' };
+  if (c.do === 'dashboard') return { id: c.id, kind: 'field', title: `${c.space} dashboard ${c.dashboard}`, field: 'dashboard', to: 'removed' };
   if (c.do === 'query') return { id: c.id, kind: 'field', title: `${c.space} saved query ${c.query}`, field: 'shared', to: 'no longer shared' };
   if (c.do === 'create') return { id: c.id, kind: 'new', title: c.title, ...(c.labels && Object.keys(c.labels).length ? { field: Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ') } : {}), ...(c.parent ? { to: `part of ${c.parent}` } : {}) };
   const s = r.target!.item;

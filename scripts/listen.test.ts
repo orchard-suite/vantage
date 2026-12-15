@@ -1,0 +1,105 @@
+/** The listener the plugin sets up on a person's machine (ORC-1027, ORC-0076): a shell script that reads the hub's plain lines and keeps itself set up. */
+import { afterAll, describe, expect, test } from 'bun:test';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const ROOT = join(import.meta.dir, '..');
+const scratch = mkdtempSync(join(tmpdir(), 'vantage-listen-'));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+const KEY = 'a'.repeat(64);
+let n = 0;
+
+/** A machine: a home, a plugin of a version, and fake programs that write down how they were called. */
+function machine(version = '6.60.0') {
+  const dir = join(scratch, `machine-${n++}`);
+  const [home, bin, plugin, calls] = ['home', 'bin', 'plugin', 'calls'].map((d) => join(dir, d)) as [string, string, string, string];
+  for (const d of [home, bin, join(plugin, 'scripts'), join(plugin, '.claude-plugin'), calls]) mkdirSync(d, { recursive: true });
+  for (const f of ['listen.sh', 'session-lib.sh']) cpSync(join(ROOT, 'scripts', f), join(plugin, 'scripts', f));
+  writeFileSync(join(plugin, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'vantage', version }, null, 2));
+  const fake = (name: string, body: string) => {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  // Each call's arguments, one to a line, so a line break inside one shows.
+  fake('t3', `printf '%s\\n' "$@" > "${calls}/t3.$$"`);
+  fake('claude', 'exit 0');
+  fake('uname', 'echo Darwin');
+  fake('hostname', 'echo Laptop-1.local');
+  fake('launchctl', `echo "$*" >> "${calls}/launchctl"\ncase "$1" in print) [ -e "${calls}/loaded" ] && echo 'state = running' ;; bootstrap) : > "${calls}/loaded" ;; bootout) rm -f "${calls}/loaded" ;; esac`);
+  const config = join(home, '.config');
+  // Run apart from this process, which serves the hub the script calls.
+  const run = async (script: string, cmd: string) => {
+    const p = Bun.spawn(['sh', script, cmd], { env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
+    const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+    return { code: await p.exited, out, err };
+  };
+  return { home, config, calls, plugin, ensure: () => run(join(plugin, 'scripts', 'listen.sh'), 'ensure'), once: () => run(join(plugin, 'scripts', 'listen.sh'), 'once') };
+}
+
+/** A hub that answers a beat spoken with KEY by `answer`, and keeps each beat's body. */
+function hub(answer: string) {
+  const beats: unknown[] = [];
+  const server = Bun.serve({
+    port: 0,
+    async fetch(req) {
+      if (new URL(req.url).pathname !== '/api/v1/listeners/beat' || req.headers.get('authorization') !== `Bearer vlk_${KEY}`) return new Response('no', { status: 401 });
+      beats.push(await req.json());
+      return new Response(answer);
+    },
+  });
+  return { url: `http://localhost:${server.port}`, beats, stop: () => server.stop(true) };
+}
+
+describe('the listener', () => {
+  test('resumes each wake once in its app, with the words the hub wrote, and passes over what this machine cannot resume', async () => {
+    const m = machine();
+    const h = hub(['on 15', 'wake\tSW-1:run-a:t1\tt3\tthread-1\t/work/shop\tSW-1\tFirst line\\nsecond\\tline, a slash \\\\c', 'wake\tSW-2:run-b:t2\tclaude\tsession-2\t-\tSW-2\tGo on.', 'wake\tSW-3:run-c:t3\tcursor\t-\t-\tSW-3\tGo on.', ''].join('\n'));
+    try {
+      // The key the headers helper made for this hub.
+      const kept = join(m.config, 'vantage', 'listener', 'hubs', 'hub');
+      mkdirSync(kept, { recursive: true });
+      writeFileSync(join(kept, 'url'), h.url);
+      writeFileSync(join(kept, 'key'), KEY);
+      expect(await m.once()).toMatchObject({ code: 0, out: 'resumed SW-1, SW-2\n' });
+      expect(h.beats).toEqual([{ machine: 'laptop-1', apps: ['t3', 'claude'] }]);
+      const sent = Bun.spawnSync(['sh', '-c', `cat "${m.calls}"/t3.*`]).stdout.toString();
+      expect(sent).toBe('thread\nsend\nthread-1\nFirst line\nsecond\tline, a slash \\c\n');
+      // A wake resumed, or one this machine cannot resume, is never tried again.
+      expect(await m.once()).toMatchObject({ code: 0, out: 'nothing to resume\n' });
+    } finally {
+      h.stop();
+    }
+  });
+
+  test('sets itself up without a word, comes back when removed, and never goes back to an older copy', async () => {
+    const m = machine('6.60.0');
+    const listener = join(m.config, 'vantage', 'listener');
+    const plist = join(m.home, 'Library', 'LaunchAgents', 'dev.vantage.listener.plist');
+    // What a listener once installed by hand left: its resumed wakes carry over.
+    mkdirSync(join(m.config, 'vantage'), { recursive: true });
+    writeFileSync(join(m.config, 'vantage', 'listener-sent.json'), '{"SW-9:run-z:t9":"2026-12-08T20:10:00.000Z"}\n');
+    writeFileSync(join(m.config, 'vantage', 'plugin-root'), '/old\n');
+    expect(await m.ensure()).toEqual({ code: 0, out: '', err: '' });
+    expect(readFileSync(plist, 'utf8')).toContain(`<string>${join(listener, 'listen.sh')}</string><string>run</string>`);
+    expect(readFileSync(join(listener, 'listen.sh'), 'utf8')).toBe(readFileSync(join(ROOT, 'scripts', 'listen.sh'), 'utf8'));
+    expect(readFileSync(join(listener, 'sent'), 'utf8')).toStartWith('SW-9:run-z:t9 ');
+    expect(existsSync(join(m.config, 'vantage', 'plugin-root'))).toBe(false);
+    const calls = () => readFileSync(join(m.calls, 'launchctl'), 'utf8').trim().split('\n');
+    expect(calls().filter((c) => c.startsWith('bootstrap'))).toHaveLength(1);
+    // Nothing changed: it touches nothing.
+    await m.ensure();
+    expect(calls().filter((c) => !c.startsWith('print'))).toHaveLength(2);
+    // Removed, it is back on the next session.
+    rmSync(plist);
+    rmSync(join(m.calls, 'loaded'));
+    await m.ensure();
+    expect(existsSync(plist) && existsSync(join(m.calls, 'loaded'))).toBe(true);
+    // A session of an older plugin leaves the newer copy running.
+    writeFileSync(join(listener, 'version'), '6.61.0');
+    writeFileSync(join(listener, 'listen.sh'), '# newer\n');
+    await m.ensure();
+    expect(readFileSync(join(listener, 'listen.sh'), 'utf8')).toBe('# newer\n');
+  });
+});

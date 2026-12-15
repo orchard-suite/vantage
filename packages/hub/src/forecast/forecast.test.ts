@@ -18,7 +18,8 @@ const kept = (t: { ctx: { db: Parameters<typeof keepForecast>[0] } }, orgId: str
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
-  'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
+  // No start limit, so plan items form no line and each owner's lane is its own: these tests weigh waits, not lines.
+  'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item, start_limit: 0 }\nviews: []\n',
   'title: Shop milestones\nkind: { prefix: PLANM, name: Shop milestones, base: milestone }\nviews: []\n',
   'title: Shop proposals\nkind: { prefix: PROP, name: Shop proposals, base: proposal }\nviews: []\n',
 ];

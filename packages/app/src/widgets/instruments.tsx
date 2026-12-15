@@ -214,14 +214,14 @@ export function ShippedWidget({ data, size }: { readonly data: WidgetData['shipp
   );
 }
 
-const GRADE: Readonly<Record<TodayProgram['grade'], string>> = {
+export const GRADE: Readonly<Record<TodayProgram['grade'], string>> = {
   'on track': 'ok',
   watch: 'warn',
   'at risk': 'bad',
 };
 
 /** A program's work as one bar: done, in progress, not started, and parked. */
-function Split({ s }: { readonly s: TodayProgram['split'] }) {
+export function Split({ s }: { readonly s: TodayProgram['split'] }) {
   const all = s['not-started'] + s['in-progress'] + s.done + s.parked;
   if (!all) return <span className="wg-none">No work yet</span>;
   const parts = [

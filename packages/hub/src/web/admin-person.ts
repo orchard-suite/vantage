@@ -3,7 +3,7 @@
  * app draws: what they own and what it holds, every other workspace they
  * can open with the role and the grant that lets them in, and their rights
  * on the hub (system role, org reader, team workspaces, restricted area,
- * disabled). Whoever acts in the People room changes them here through the
+ * the listener on their machines, disabled). Whoever acts in the People room changes them here through the
  * admin API, as far as the roles table lets them (VAN-2034).
  */
 import { whoOf, type Who } from '../auth/address.ts';
@@ -49,9 +49,21 @@ function calls(p: AdminPerson, self: boolean, granted: boolean, caller: SystemRo
           confirm: p.area ? `Turn off ${self ? 'your' : `${p.name}'s`} restricted area? It is archived whole, and turning it on again brings it back.` : `Give ${self ? 'yourself' : p.name} a restricted area? A hidden space only they open: no admin's reach, no search, and no agent list shows it, and nothing in it leaves the hub.`,
         },
       ];
-  if (self) return area;
+  const listener: AdminCall[] = p.disabled
+    ? []
+    : [
+        {
+          label: p.listenerOff ? 'Turn their listener on' : 'Turn their listener off',
+          method: 'PATCH',
+          url,
+          body: { listener: p.listenerOff },
+          ...(p.listenerOff ? {} : { confirm: `Turn off the listener on ${self ? 'your' : `${p.name}'s`} machines? A session that waits on an answer then goes on only when ${self ? 'you go' : 'they go'} back to it by hand.` }),
+        },
+      ];
+  if (self) return [...area, ...listener];
   return [
     ...area,
+    ...listener,
     ...(granted && p.system !== 'platform' ? [{ label: p.workspaceCreator ? 'Stop team spaces' : 'Let make team spaces', method: 'PATCH', url, body: { workspaceCreator: !p.workspaceCreator } }] : []),
     ...may.system.map((r): AdminCall => (p.system === r ? { label: `Remove ${ROLE_WORDS[r]}`, method: 'PATCH', url, body: { system: null } } : { label: `Make ${ROLE_WORDS[r]}`, method: 'PATCH', url, body: { system: r }, confirm: `Make ${p.name} a ${ROLE_WORDS[r]}? ${ROLE_DOES[r]}` })),
     ...(may.reader && p.system !== 'platform' ? [{ label: p.reader ? 'Remove Org reader' : 'Make Org reader', method: 'PATCH', url, body: { reader: !p.reader }, ...(p.reader ? {} : { confirm: `Make ${p.name} an Org reader? They can open every space as a viewer and change nothing there.` }) }] : []),

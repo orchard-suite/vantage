@@ -7,7 +7,7 @@
  * one routine, the budgets, the job installs and one install, the caller's
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
- * a workspace's journal and one of its days, the organization's time settings and a
+ * a workspace's journal and one of its days, a workspace's dashboards and one of them, the organization's time settings and a
  * person's timesheet (VAN-3095), the glossary as it reaches a workspace
  * (VAN-3099), the guide, or the schema; or any thing by its permanent id,
  * `x/<id>` (VAN-3045).
@@ -34,6 +34,7 @@ export const LOAD_BUDGETS = 'load/budgets';
 export const HUB_SETTINGS = 'hub/settings';
 export const loadAddress = (h: LoadHours | undefined): string => (h && h !== 24 ? `load/${Object.entries(LOAD_WINDOWS).find(([, n]) => n === h)![0]}` : 'load');
 import { JOURNAL, requireDay } from '../journal/day.ts';
+import { DASHBOARDS } from '../dashboards/model.ts';
 
 export type Address =
   | { readonly kind: 'root' }
@@ -129,6 +130,10 @@ export type Address =
   | { readonly kind: 'journal'; readonly workspace: string; readonly part?: string }
   /** One day of a workspace's journal, `<workspace>/journal/YYYY-MM-DD`; a day with no page reads as empty. */
   | { readonly kind: 'journal-day'; readonly workspace: string; readonly day: string; readonly part?: string }
+  /** A workspace's dashboards (VAN-5058): `<workspace>/dashboards` lists them; a write to `<workspace>/dashboards/<slug>` makes one. */
+  | { readonly kind: 'dashboards'; readonly workspace: string }
+  /** One dashboard, `<workspace>/dashboards/<slug>`: its name and widgets in order, as YAML. */
+  | { readonly kind: 'dashboard'; readonly workspace: string; readonly slug: string }
   | { readonly kind: 'registry'; readonly prefix: string; readonly part?: string }
   | { readonly kind: 'record'; readonly ref: string; readonly part?: string }
   /** A kind's list of items (VAN-3144), `<workspace>/work/<kind>`: `prefix` is the kind's address, `<workspace>/<kind>`. A code that was once a kind's prefix reads the same list, once the hub knows it names a kind and not a registry. */
@@ -266,6 +271,12 @@ export function parseAddress(text: string | undefined): Address {
     if (rest.length === 1) return { kind: 'journal-day', workspace, day: requireDay(rest[0]!), ...withPart };
     throw badRequest(`${raw} is not an address; a journal day is ${workspace}/${JOURNAL}/YYYY-MM-DD`);
   }
+  if (document === DASHBOARDS) {
+    if (part !== undefined) throw badRequest(`a dashboard has no parts; read ${head} whole, or vantage_outline it`);
+    if (!rest.length) return { kind: 'dashboards', workspace };
+    if (rest.length === 1 && rest[0]) return { kind: 'dashboard', workspace, slug: rest[0] };
+    throw badRequest(`${raw} is not an address; a dashboard is ${workspace}/${DASHBOARDS}/<slug>`);
+  }
   if (document === WORK && rest.length === 1 && rest[0]) return { kind: 'kind', prefix: `${workspace}/${rest[0]}`, ...withPart };
   if (rest.length) return { kind: 'page', workspace, document, page: rest.join('/'), ...withPart };
   return { kind: 'document', workspace, document, ...withPart };
@@ -373,6 +384,10 @@ export function thingAddress(a: Address): string {
       return `${a.workspace}/${JOURNAL}`;
     case 'journal-day':
       return `${a.workspace}/${JOURNAL}/${a.day}`;
+    case 'dashboards':
+      return `${a.workspace}/${DASHBOARDS}`;
+    case 'dashboard':
+      return `${a.workspace}/${DASHBOARDS}/${a.slug}`;
     case 'registry':
       return a.prefix;
     case 'record':

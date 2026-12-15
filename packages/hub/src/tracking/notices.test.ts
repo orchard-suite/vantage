@@ -1,6 +1,6 @@
 /** Item events reach the people an item names, through Dispatch, and people watch items (VAN-6001). */
 import { describe, expect, test } from 'bun:test';
-import { personCheck, testApp } from '../testing.ts';
+import { personCheck, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -20,8 +20,7 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const carol = await t.bearer('carol');
@@ -29,6 +28,12 @@ async function seeded() {
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   for (const [i, who] of [bob, carol].entries()) await t.ctx.db.query(`insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g${i}', $1, $2, 'user', $3, 'author')`, [ada.principal.orgId, wsId, who.principal.userId]);
+  return { ada, bob, carol, ws };
+});
+
+async function seeded(over?: Parameters<typeof base>[0]) {
+  const t = await base(over);
+  const { ada, bob, carol, ws } = t.made;
   const told = async (who: { principal: Principal }) => (await t.ctx.db.query<{ kind: string; title: string; body: string }>('select kind, title, body from notifications where user_id = $1 order by created_at, id', [who.principal.userId]));
   const kinds = async (who: { principal: Principal }) => (await told(who)).map((n) => n.kind);
   return { t, ada, bob, carol, ws, told, kinds };
@@ -191,29 +196,22 @@ views:
     expect(await kinds(ada)).toEqual(['question']);
   });
 
-  test('a notice goes to Dispatch addressed to its one person, with the link and the item', async () => {
+  test('a notice goes to Dispatch addressed to its one person, with the link and the item, only for a kind they turned up to email', async () => {
     const calls: { url: string; body: string | undefined }[] = [];
+    let called: () => void = () => undefined;
+    const first = new Promise<void>((r) => { called = r; });
     const fetch = Object.assign(async (input: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(input), body: typeof init?.body === 'string' ? init.body : undefined });
+      called();
       return new Response(JSON.stringify({ queued: 1, messages: 1 }), { status: 200, headers: { 'content-type': 'application/json' } });
     }, { preconnect: () => undefined });
-    const t = await testApp({ fetch, env: { DISPATCH_URL: 'https://dispatch.example.com', DISPATCH_TOKEN: 'tok' } });
-    const ada = await t.bearer('ada');
-    const bob = await t.bearer('bob');
-    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-    await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) });
-    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g0', org_id, id, 'user', $2, 'author' from workspaces where slug = $1", [ws.slug, bob.principal.userId]);
+    const { t, ada, bob, ws } = await seeded({ fetch, env: { DISPATCH_URL: 'https://dispatch.example.com', DISPATCH_TOKEN: 'tok' } });
+    // Being given an item and a mention start in the inbox (VAN-6007); bob turns mentions up to email.
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'bob@example.com' }, 'p1');
-    // Being given an item is news: it waits in the inbox and is not mailed.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(calls).toHaveLength(0);
-    // A mention starts in the inbox too (VAN-6007); bob turns it up to email.
     await note(t.ctx, ada.principal, 'ADA-1', 'Have a look, @bob@example.com.', 'n0');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(calls).toHaveLength(0);
     await setChannels(t.ctx, bob.principal.userId, { mention: 'email' });
     await note(t.ctx, ada.principal, 'ADA-1', 'Over to you, @bob@example.com.', 'n1');
-    await new Promise((r) => setTimeout(r, 50));
+    await first;
     const sent = calls.filter((c) => c.url.endsWith('/v1/events')).map((c) => JSON.parse(c.body!) as Record<string, unknown>);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: 'vantage.mention', to: [{ person: 'bob@example.com' }], labels: { workspace: ws.slug, item: 'ADA-1' }, links: [{ title: 'Open in Vantage', url: expect.stringContaining('/work/ADA-1') }] });

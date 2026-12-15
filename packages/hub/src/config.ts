@@ -96,6 +96,8 @@ export const ConfigSchema = z
     CONNECTOR_MIN_EVERY_MINUTES: int(1, 5),
     /** The most connectors one workspace may hold. */
     CONNECTOR_MAX_PER_WORKSPACE: int(1, 20),
+    /** The listener on each person's machine (ORC-1027): false quiets every one, and only an admin's setting on the hub turns it on again (ORC-0076). */
+    LISTENERS: bool.default(true),
     /** Guest links for people without an account; false turns off making and opening them everywhere. */
     GUEST_LINKS: bool.default(true),
     SESSION_SECRET: z.string().min(32, 'SESSION_SECRET needs at least 32 characters'),

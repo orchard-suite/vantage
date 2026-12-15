@@ -13,6 +13,9 @@ import { link, put, release } from './write.ts';
 import { claim } from './work.ts';
 import { beat } from './liveness.ts';
 import { listenerBeat, wakePass } from './wake.ts';
+import { registerListenerKey } from './listener.ts';
+import { hubPolicy, saveHubSettings, settingsOf } from '../hub-settings.ts';
+import { LISTENER_KEY_BEARER } from '@vantage/mcp';
 import { stateById } from './store.ts';
 import { fold, type ItemEvent } from './state.ts';
 
@@ -166,6 +169,34 @@ describe('a listener on a person machine', () => {
     const p = w.ada.principal;
     expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-2', apps: ['claude'] })).toEqual([]);
     expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] })).toMatchObject([{ item: 'ADA-1', run: 'run-a', seat: SEAT }]);
+  });
+
+  test('its machine key opens the beat alone, a shell reads the wake in plain lines, and only an admin quiets it', async () => {
+    const w = await seeded();
+    await w.approved();
+    const p = w.ada.principal;
+    const key = 'k'.repeat(64);
+    await registerListenerKey(w.t.ctx.db, p, key);
+    const as = { authorization: `Bearer ${LISTENER_KEY_BEARER}${key}` };
+    const beatAs = (headers: Record<string, string>) => w.t.json('/api/v1/listeners/beat', { method: 'POST', headers: { ...headers, accept: 'text/plain' }, body: JSON.stringify({ machine: 'laptop-1', apps: ['t3'] }) });
+    const [head, wake, more] = String((await beatAs(as)).body['raw']).split('\n');
+    expect(head).toBe('on 15');
+    expect(wake?.split('\t')).toEqual(['wake', expect.stringMatching(/^ADA-1:run-a:/), 't3', 'thread-1', '/work/shop', 'ADA-1', 'Vantage: the wait on ADA-1 (Put the shop behind the gateway) ended. Claim ADA-1 again, read where it stands, and go on where you stopped.']);
+    expect(more).toBe('');
+    // The key is no sign-in anywhere else, and a key the hub never kept opens nothing.
+    expect((await w.t.json('/api/v1/workspaces', { headers: as })).status).toBe(401);
+    expect((await beatAs({ authorization: `Bearer ${LISTENER_KEY_BEARER}${'x'.repeat(64)}` })).status).toBe(401);
+    // An admin turns this person's listener off: it hears no wake, and the machine no longer holds an item while it sleeps.
+    const admin = await w.t.bearer('root', { system: 'platform' });
+    const turn = (on: boolean) => w.t.json(`/api/v1/admin/users/${p.userId}`, { method: 'PATCH', headers: admin.headers, body: JSON.stringify({ listener: on }) });
+    expect((await turn(false)).status).toBe(200);
+    expect((await beatAs(as)).body['raw']).toBe('off 300\n');
+    expect(await w.t.ctx.db.query('select 1 from listeners where user_id = $1', [p.userId])).toEqual([]);
+    // On again for the person, then off for the whole hub.
+    await turn(true);
+    expect(String((await beatAs(as)).body['raw'])).toStartWith('on 15\nwake\t');
+    await saveHubSettings(w.t.ctx, p.orgId, { ...settingsOf(await hubPolicy(w.t.ctx, p.orgId)), listeners: { on: false } });
+    expect((await beatAs(w.ada.headers)).body).toMatchObject({ raw: 'off 300\n' });
   });
 
   test('while its machine sleeps, the item waits for that session; once it wakes, it has a hold to resume it', async () => {

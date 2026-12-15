@@ -32,6 +32,7 @@ import { seedPersonas, seedSprout, seedSproutUse } from './preview-seed-sprout.t
 import { reviewYaml, seedPack } from './preview-seed-pack.ts';
 import { seedGoalLines } from './preview-seed-goals.ts';
 import { seedSessions } from './preview-seed-sessions.ts';
+import { dashboardsEndpoint, seedDashboards } from './preview-seed-dashboards.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -334,11 +335,12 @@ async function seed(t: TestApp): Promise<void> {
   await createWorker(t.ctx).drain();
   // After the worker gave Ada's space its task list: her review round asks her, with a pack drafted from the record.
   await seedPack(t, ada.principal, goalKeys);
+  await seedDashboards((h, m, path, b) => call(t, h, m, path, b), { ada, sam }, { platform: platform.slug, payments: payments.slug });
   await seedDrift(t);
 }
 
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV }, fetch: jobsEndpoint(dayEndpoint(timeEndpoint)) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV }, fetch: dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 await seed(t);

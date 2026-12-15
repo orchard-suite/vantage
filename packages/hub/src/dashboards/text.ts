@@ -1,0 +1,46 @@
+/**
+ * A dashboard as text (VAN-5002): `<workspace>/dashboards` lists a
+ * workspace's dashboards, and `<workspace>/dashboards/<slug>` is one, read
+ * as its YAML and changed with the five verbs. A write of empty text
+ * removes it. Its outline says what each widget shows, in order.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { mayChangeDashboards } from './write.ts';
+import { requireWorkspace } from '../authz.ts';
+import type { ChangeResult } from '../text/change.ts';
+import type { TextThing } from '../text/things.ts';
+import { WIDGETS } from '../widgets/kinds.ts';
+import { DASHBOARDS, dashboardText, parseDashboardText } from './model.ts';
+import { dashboardsIn } from './repo.ts';
+import { dashboardAddress, dashboardHref, dashboardVersion, openDashboard, saveDashboard } from './write.ts';
+
+const link = (ctx: AppContext, workspace: string, slug: string): string => `${ctx.config.PUBLIC_URL}${dashboardHref(workspace, slug)}`;
+
+export async function dashboardThing(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<TextThing> {
+  const { ws, row } = await openDashboard(ctx, p, workspace, slug);
+  return { address: dashboardAddress(ws.slug, row.slug), version: dashboardVersion(row), text: dashboardText(row), kind: 'yaml', link: link(ctx, ws.slug, row.slug) };
+}
+
+/** A workspace's dashboards, each with its widgets counted, and who changes them. */
+export async function dashboardsText(ctx: AppContext, p: Principal, workspace: string): Promise<string> {
+  const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
+  const rows = await dashboardsIn(ctx.dbRead, [ws.id]);
+  const who = mayChangeDashboards(p, ws) ? 'you change them' : `only its owner changes them; a member hides one or copies it (POST /api/v1/dashboards/${ws.slug}/<slug>/copy)`;
+  const head = `${ws.slug}/${DASHBOARDS}: ${rows.length} dashboard${rows.length === 1 ? '' : 's'} in ${ws.name}; ${who}`;
+  if (!rows.length) return `${head}\nA write to ${ws.slug}/${DASHBOARDS}/<slug> with a name and widgets makes one (guide#dashboards).`;
+  return [head, ...rows.map((r) => `- ${dashboardAddress(ws.slug, r.slug)}: ${r.name}, ${r.widgets.length} widget${r.widgets.length === 1 ? '' : 's'}  ${link(ctx, ws.slug, r.slug)}`)].join('\n');
+}
+
+/** One dashboard's outline: its name and link, then each widget in order with what its size shows. */
+export async function dashboardOutline(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<string> {
+  const { ws, row } = await openDashboard(ctx, p, workspace, slug);
+  const who = mayChangeDashboards(p, ws) ? 'yours to change' : `${ws.name}'s, its owner changes it`;
+  return [`${dashboardAddress(ws.slug, row.slug)}: ${row.name}  ${who}  version ${dashboardVersion(row)}  ${link(ctx, ws.slug, row.slug)}`, ...row.widgets.map((w, i) => `${i + 1}. ${w.kind}${w.ref ? ` ${w.ref}` : ''} (${w.size}): ${WIDGETS[w.kind].name}, ${WIDGETS[w.kind].shows[w.size] ?? ''}`)].join('\n');
+}
+
+/** A write to a dashboard's address: its whole text, or none to remove it. */
+export async function commitDashboard(ctx: AppContext, p: Principal, workspace: string, slug: string, text: string, base?: string): Promise<ChangeResult> {
+  const r = await saveDashboard(ctx, p, workspace, slug, text.trim() ? parseDashboardText(text) : undefined, base);
+  return { address: r.address, status: r.status, message: r.message, ...(r.version ? { version: r.version, link: link(ctx, workspace, slug) } : {}) };
+}

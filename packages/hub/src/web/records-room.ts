@@ -18,7 +18,7 @@ import { isShipped, rootOf, shippedDef } from '../tracking/kinds.ts';
 import { itemHref } from './item-href.ts';
 import { dayOf } from '../day.ts';
 import { plural } from './library.ts';
-import { diffWords, distance, kindDiff } from '../setup/kind-diff.ts';
+import { diffWords, distance, kindDiff, stageNames } from '../setup/kind-diff.ts';
 import { RECORDS_TABS, recordsHref, type RecordsTab } from './records-paths.ts';
 
 const TAB_WORDS: Readonly<Record<RecordsTab, string>> = { rulers: 'Rulers and proposals', findings: 'Findings', standards: 'Standards', kinds: 'Kinds of work' };
@@ -173,7 +173,7 @@ function baseOf(def: KindDef, byId: ReadonlyMap<string, KindRow>): { name: strin
 function differs(def: KindDef, base: { name: string; def: KindDef } | undefined): { line: string; moved: number } {
   if (!base) return { line: 'Builds on nothing; its own flow', moved: 0 };
   const d = kindDiff(base.def, def);
-  const words = diffWords(d);
+  const words = diffWords(d, stageNames(def, base.def));
   return words ? { line: `Against ${base.name}: ${words}`, moved: distance(d) } : { line: `The same as ${base.name}`, moved: 0 };
 }
 

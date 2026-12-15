@@ -98,6 +98,10 @@ export const RUN_HEADER = 'x-vantage-run';
 export const RUN_KEY_HEADER = 'x-vantage-run-key';
 /** What a run key starts with as a bearer: on a session route the key is the call's `Authorization: Bearer`, so it passes a front door as any bearer does. */
 export const RUN_KEY_BEARER = 'vrk_';
+/** The header the machine's listener key rides in on a signed-in connection (ORC-1027 point 2), where the hub ties it to the person. */
+export const LISTENER_KEY_HEADER = 'x-vantage-listener-key';
+/** What a listener key starts with as a bearer: it opens the listener's beat and nothing else. */
+export const LISTENER_KEY_BEARER = 'vlk_';
 /** The header a background run sends on every call (VAN-2018): delegation:<number> or routine:<id>. A person's own session sends none. */
 export const RUN_KIND_HEADER = 'x-vantage-run-kind';
 /** The header an org admin's call sends to read restricted workspaces on purpose (VAN-2023): `read`. Estate reach leaves them out without it. */

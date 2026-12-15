@@ -32,7 +32,7 @@ const WHOLE = /^(bun\.lock|package\.json|bunfig\.toml|tsconfig\.json|packages\/[
 
 /** Files no test names one by one, and the folders whose tests read them. */
 const READ_BY: readonly (readonly [RegExp, readonly string[]])[] = [
-  [/^packages\/hub\/migrations\//, ['packages/hub/src/db/']],
+  [/^packages\/hub\/migrations\//, ['packages/hub/src/db/', 'packages/hub/src/catalog/coverage.test.ts']],
   [/^examples\//, ['packages/layout/', 'packages/cli/', 'scripts/']],
   [/^(docs|skills|evals|hooks)\/|^[^/]+\.md$/, ['scripts/']],
 ];

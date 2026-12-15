@@ -157,6 +157,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   journal_turns: none('personal'),
   journal_versions: none('personal'),
   person_prefs: none('personal'),
+  // A dashboard is text a person writes at an address: a layout of widgets, each read live for whoever opens it.
+  dashboards: none('content'),
   program_bookmarks: none('personal'),
   stars: none('personal'),
   workspace_favorites: none('personal'),
@@ -186,6 +188,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   oauth_codes: none('secret'),
   oauth_grants: none('secret'),
   device_codes: none('secret'),
+  listener_keys: none('secret'),
   invites: none('secret'),
   observed_entities: none('elsewhere'),
   observed_items: none('elsewhere'),

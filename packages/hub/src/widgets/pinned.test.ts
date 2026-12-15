@@ -1,0 +1,68 @@
+/**
+ * The widgets that point at one thing (VAN-5058 point 5): an item read as
+ * the reader sees it, and an Orrery saved query read through the catalog
+ * for the reader by name (VAN-5058 point 8), never with the hub's reach.
+ */
+import { describe, expect, test } from 'bun:test';
+import { fakeFetch, testApp } from '../testing.ts';
+import { putSecret } from '../secrets.ts';
+import { tick } from '../tracking/tick.ts';
+import { put } from '../tracking/write.ts';
+import { pinnedItem, pinnedQuery } from './pinned.ts';
+
+const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com/' };
+const KIND = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+const ROWS = Array.from({ length: 9 }, (_, i) => ({ key: `t${i}`, values: [`Printer jam ${i}`, ['bo', 'cy'], null] }));
+
+async function seeded(answer: { status?: number; json: unknown }) {
+  const net = fakeFetch([
+    { match: '/v1/queries/q1/run', ...answer },
+    { match: '/v1/queries?', json: { queries: [{ id: 'q1', title: 'Open tickets' }] } },
+  ]);
+  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
+  const ada = await t.bearer('ada');
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+  return { t, ada, calls: net.calls };
+}
+
+describe('the widgets that point at one thing', () => {
+  test("an Orrery query shows its first rows as the catalog shapes them for the reader, and opens in Orrery", async () => {
+    const { t, ada, calls } = await seeded({ json: { columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due' }], rows: ROWS, kept: 12 } });
+    const got = await pinnedQuery(t.ctx, ada.principal, 'q1', 'm');
+    expect(got).toMatchObject({ title: 'Open tickets', href: 'https://orrery.example.com/query/q1', kept: 12, columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due' }] });
+    expect('rows' in got && got.rows.length).toBe(8);
+    expect('rows' in got && got.rows[0]).toEqual({ key: 't0', values: ['Printer jam 0', 'bo, cy', ''] });
+    // Asked for the reader by name, with the hub's ask token, never as the hub.
+    const run = calls.find((c) => c.url.includes('/run'))!;
+    expect(run.url).toBe('https://catalog.example.com/v1/queries/q1/run?shaped=true&limit=8&for=ada%40example.com');
+    expect(run.headers['authorization']).toBe('Bearer ask-123');
+    expect(calls.every((c) => c.url.includes('for=ada%40example.com'))).toBe(true);
+    await t.ctx.db.close();
+  });
+
+  test('a grouped query shows each group and how many it holds; a query the reader may not open says so in place', async () => {
+    const grouped = await seeded({ json: { columns: [{ id: 'state', title: 'State' }], rows: [], kept: 7, groups: [{ column: 'state', value: 'open', count: 5 }, { column: 'state', value: 'closed', count: 2 }] } });
+    expect(await pinnedQuery(grouped.t.ctx, grouped.ada.principal, 'q1', 'l')).toMatchObject({ columns: [{ title: 'State' }, { title: 'Rows' }], rows: [{ values: ['open', '5'] }, { values: ['closed', '2'] }], kept: 2 });
+    await grouped.t.ctx.db.close();
+    const shut = await seeded({ status: 403, json: { error: 'ada@example.com may not open this query' } });
+    expect(await pinnedQuery(shut.t.ctx, shut.ada.principal, 'q1', 'm')).toEqual({ missing: 'ada@example.com may not open this query' });
+    // The picker lists the reader's own queries.
+    expect((await shut.t.json('/api/v1/dashboards/choices/orrery', { headers: shut.ada.headers })).body).toEqual({ choices: [{ id: 'q1', title: 'Open tickets' }] });
+    await shut.t.ctx.db.close();
+  });
+
+  test('an item shows where it stands, whose move it is, and at its medium size its Done when line by line', async () => {
+    const { t, ada } = await seeded({ json: {} });
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: KIND }) })).status).toBe(201);
+    const made = await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me', body: 'Why.\n\n## Done when\n\n- The cache warms on deploy.\n- Pages load fast.\n' }, 'w1');
+    const key = made.key;
+    await tick(t.ctx, ada.principal, key, { criterion: 1, check: 'bun run test cache.test.ts: 6 pass' }, 't1');
+    const small = await pinnedItem(t.ctx, ada.principal, key, 's');
+    expect(small).toMatchObject({ key, title: 'Cache the prices', href: `/w/${ws.slug}/work/${key}`, kindName: 'Shop work', cls: 'not-started' });
+    expect('criteria' in small).toBe(false);
+    expect(await pinnedItem(t.ctx, ada.principal, key, 'm')).toMatchObject({ criteria: [{ text: 'The cache warms on deploy.', met: true }, { text: 'Pages load fast.', met: false }] });
+    expect(await pinnedItem(t.ctx, ada.principal, 'SW-999', 's')).toMatchObject({ missing: expect.stringContaining('SW-999') });
+    await t.ctx.db.close();
+  });
+});

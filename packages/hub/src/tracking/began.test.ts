@@ -1,6 +1,6 @@
 /** A claim says when its work began (VAN-3169): work a session did before it had an item is filed after, and reads at its real length. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -15,10 +15,6 @@ import { claim, finish } from './work.ts';
 import { keyedRun, registerRunKey, runKeyPrincipal } from './run-key.ts';
 import { RUN_HEADER, RUN_KEY_BEARER, RUN_KEY_HEADER } from '@vantage/mcp';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const MINUTE = 60_000;
@@ -26,9 +22,7 @@ const ago = (minutes: number): string => new Date(Date.now() - minutes * MINUTE)
 const refusal = (p: Promise<unknown>): Promise<HttpError> => p.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 /** A shop with one open item, and a session of its agent that opened two hours ago. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
@@ -38,12 +32,18 @@ async function world() {
   await t.ctx.db.query("update runs set started_at = now() - interval '2 hours' where id = 'sess-1'");
   const key = (await put(t.ctx, ada.principal, { kind: 'SW', title: 'Patch the two price servers', labels: { size: 'small' }, owner: 'me' }, 'p1')).key;
   await move(t.ctx, ada.principal, key, { to: 'doing' }, 'm1');
+  return { ada, key, session };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, key, session } = t.made;
   return { t, ada, session, key };
 }
 
 describe('a claim says when its work began', () => {
   test('the hold, the history, and the time the item took all start where the work began', async () => {
-    const { t, ada, session, key } = await world();
+    const { t, ada, session, key } = await seeded();
     const began = ago(40);
     await claim(t.ctx, session, key, undefined, 'c1', undefined, undefined, began);
     const event = (await t.ctx.db.query<{ data: Extract<EventData, { type: 'claimed' }>; at: Date }>("select data, at from item_events where type = 'claimed'"))[0]!;
@@ -57,7 +57,7 @@ describe('a claim says when its work began', () => {
   });
 
   test('turn and session name the instants the hub knows: when its person last wrote, and when the session opened', async () => {
-    const { t, session, key } = await world();
+    const { t, session, key } = await seeded();
     const began = async (): Promise<string | undefined> => (await t.ctx.db.query<{ data: Extract<EventData, { type: 'claimed' }> }>("select data from item_events where type = 'claimed' order by position desc limit 1"))[0]!.data.began;
     const started = (await t.ctx.db.query<{ started_at: Date }>("select started_at from runs where id = 'sess-1'"))[0]!.started_at.toISOString();
     await claim(t.ctx, session, key, undefined, 'c1', undefined, undefined, 'session');
@@ -70,7 +70,7 @@ describe('a claim says when its work began', () => {
   });
 
   test('it is bounded by the session and belongs to the claim that takes an item', async () => {
-    const { t, ada, session, key } = await world();
+    const { t, ada, session, key } = await seeded();
     const said = async (p: Principal, began: string): Promise<[number, string]> => {
       const e = await refusal(claim(t.ctx, p, key, undefined, undefined, undefined, undefined, began));
       return [e.status, e.message];
@@ -89,7 +89,7 @@ describe('a claim says when its work began', () => {
   });
 
   test("a connection its session has not tied yet says so, and once the session reports, the claim is the session's", async () => {
-    const { t, session, key } = await world();
+    const { t, session, key } = await seeded();
     const runKey = 'k'.repeat(48);
     // The connection came before the session named its run, so the hub knows it by its own name, from now.
     const connection: Principal = { ...session, run: 'mcp:conn-1' };

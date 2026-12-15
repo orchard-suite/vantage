@@ -17,7 +17,7 @@ import { GATE, MAIL_TEMPLATE } from './preview-seed-day.ts';
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
 type Person = { readonly headers: Record<string, string>; readonly email: string; readonly id: string };
 
-const CATALOG = { url: 'https://catalog.example.com', token: 'catalog-ask' };
+const CATALOG = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com' };
 const RUNNER = { events: 'https://runtime.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/', gate: GATE };
 
 /** The environment the hub reads its catalog and job runtime from. */

@@ -41,7 +41,7 @@ export function unusedLine(u: Unused): string {
 
 /** The text an agent reads at `<space>#unused`. */
 export function unusedText(slug: string, u: UnusedSetup): string {
-  if (!u.lines.length) return `${slug}: every stage, board view, and shared saved query was used in the last ${u.days} days`;
+  if (!u.lines.length) return `${slug}: every stage, board view, shared saved query, and shared dashboard was used in the last ${u.days} days`;
   return [
     `${slug}: ${u.lines.length} piece${u.lines.length === 1 ? '' : 's'} of setup nobody used in the last ${u.days} days (${slug}#unused:<days> reads another window)`,
     ...u.lines.map((l) => `  ${unusedLine(l)}`),

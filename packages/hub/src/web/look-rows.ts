@@ -89,6 +89,7 @@ export const ROWS_CSS = `
 .ap-act{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-width:0}
 .ap-in{display:flex;flex-direction:column;gap:4px;min-width:200px;flex:1 1 200px;font-size:var(--fs-s);color:var(--muted)}
 .ap-check{flex-direction:row;align-items:center;min-width:0;flex:0 0 auto}
+.ap-check input{accent-color:var(--accent)}
 .ap-hint{flex-basis:100%;margin:0;font-size:var(--fs-s);color:var(--muted)}
 .ap-page{contain:inline-size;width:100%;box-sizing:border-box;max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:22px;padding:22px clamp(20px,4vw,48px) 48px}
 @media (max-width:760px){.ib-row{padding:12px}.ib-t b{font-size:var(--fs-l)}}

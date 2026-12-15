@@ -6,13 +6,13 @@
  */
 import { z } from 'zod';
 import { PERSONA_NAME } from '../sprout/personas.ts';
-import { WIDGET_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
+import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { MINE_LENSES } from './mine.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
 /** Today's widgets a person hid, and the size they picked for each (prefs/today.ts). */
 const TodayWidgetsSchema = z
-  .object({ hidden: z.array(z.enum(WIDGET_KINDS)).max(WIDGET_KINDS.length), sizes: z.partialRecord(z.enum(WIDGET_KINDS), z.enum(WIDGET_SIZES)) })
+  .object({ hidden: z.array(z.enum(TODAY_KINDS)).max(TODAY_KINDS.length), sizes: z.partialRecord(z.enum(TODAY_KINDS), z.enum(WIDGET_SIZES)) })
   .strict();
 
 /** Whether the runtime knows a time zone by this IANA name. */
@@ -51,6 +51,8 @@ export const PREFS = {
   'start.page': { schema: z.string().regex(/^(today|inbox|mine|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
   /** Today's widgets the person hid, and the size they picked for each (prefs/today.ts, VAN-5058). */
   'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {} } },
+  /** The shared dashboards the person hid from their home, as `<workspace>/<slug>` (VAN-5059 point 11). */
+  'dashboards.hidden': { schema: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).max(200), fallback: [] },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
   // How My work lays out the reader's work: by when, by whose move, or by program (VAN-5044 point 4).

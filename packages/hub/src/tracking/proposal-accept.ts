@@ -100,6 +100,7 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
     case 'kind':
     case 'board':
     case 'query':
+    case 'dashboard':
       return [];
   }
 }
