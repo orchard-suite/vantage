@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.68.0](https://github.com/orchard-suite/vantage/compare/v6.67.1...v6.68.0) (2026-12-15)
+
+### Features
+
+* **vantage:** records keep decision and design apart ([525c0c1](https://github.com/orchard-suite/vantage/commit/525c0c1f5dd0d6b00f3028a99f85a0a8bef60983))
+* **vantage:** agents say when a record is wrong ([0c8e5df](https://github.com/orchard-suite/vantage/commit/0c8e5df6cd58937a78915af16a976048fe302251))
+
 ## [6.67.1](https://github.com/orchard-suite/vantage/compare/v6.67.0...v6.67.1) (2026-12-15)
 
 ### Bug Fixes
