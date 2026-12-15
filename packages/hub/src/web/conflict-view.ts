@@ -8,6 +8,7 @@ import { mayRuleAll } from '../decisions/rule.ts';
 import { conflictOf } from '../standards/repo.ts';
 import { conflictRulers } from '../conflicts/records.ts';
 import { isChallenge, openChallenges } from '../conflicts/challenge.ts';
+import { BY_AGENT } from '../conflicts/settle.ts';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
 import type { ConflictView } from './conflict-page.ts';
@@ -27,5 +28,5 @@ export async function conflictView(ctx: AppContext, p: Principal, n: number): Pr
   const sides = records.map((r) => r.row);
   const links = await linksFor(ctx, p, keysOf(conflict.why, conflict.evidence ?? '', conflict.against ?? '', conflict.pick?.reason ?? '', conflict.pick?.old ?? '', conflict.pick?.new ?? '', ...(conflict.passages ?? []).map((x) => x.quote), ...sides.map((r) => r.decision)), sides[0]?.registry_id);
   const others = isChallenge(conflict) && conflict.state === 'open' ? ((await openChallenges(ctx.dbRead, p.orgId, conflict.lines)).get(conflict.lines[0]!)?.length ?? 1) - 1 : 0;
-  return { c: conflict, records, ...(by ? { by } : {}), ...(others > 0 ? { others } : {}), rulers: (await conflictRulers(ctx.dbRead, p.orgId, sides)).names, rules: conflict.state === 'open' && (await mayRuleAll(ctx.dbRead, p, sides)), links };
+  return { c: conflict, records, ...(by ? { by } : {}), ...(others > 0 ? { others } : {}), rulers: (await conflictRulers(ctx.dbRead, p.orgId, sides)).names, rules: (conflict.state === 'open' || conflict.ruled_by === BY_AGENT) && (await mayRuleAll(ctx.dbRead, p, sides)), links };
 }

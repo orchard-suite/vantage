@@ -169,6 +169,7 @@ describe('conflicts between records', () => {
     // It asks its ruler nothing, and an agent never undoes it.
     expect(await bot.call('vantage_read', { addresses: ['@me'] })).not.toContain('conflicts/1  ');
     expect((await bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: 'ruling: undo\nfiled:' }] })).isError).toBe(true);
+    expect(await (await t.app.request('/conflicts/1', { headers: me.headers })).text()).toContain('Undo this fix');
     expect((await settle(1, { undo: true })).status).toBe(200);
     expect(await bot.call('vantage_read', { addresses: [a.ref] })).toContain('A cache entry lives one hour.');
     const open = await bot.call('vantage_read', { addresses: ['conflicts/1'] });
