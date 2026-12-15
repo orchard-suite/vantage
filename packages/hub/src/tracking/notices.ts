@@ -28,6 +28,8 @@ export interface Notice {
   readonly text: string;
   /** Set on a notice sent once per thing it is about: the second one with the same key is not stored. */
   readonly once?: string;
+  /** The item it links to, when that is another than the event's: a request, for the work it became. */
+  readonly about?: { readonly key: string; readonly workspaceId: string };
 }
 
 /** What the rules need besides the event: who the kind's roles and the item's teams resolve to, and what the event's words name. */
@@ -57,6 +59,16 @@ export interface NoticeInput {
   readonly line?: CitedLine;
   /** For a request its asker answered back: the person who made the move that parked it, or the person their agent acted for. */
   readonly decider?: string;
+  /** For work that just finished: the requests it came from, each with its asker (VAN-3149). */
+  readonly asked?: readonly AskedFrom[];
+}
+
+/** A request an item came from, and who asked it. */
+export interface AskedFrom {
+  readonly key: string;
+  readonly workspaceId: string;
+  readonly title: string;
+  readonly askerId: string;
 }
 
 /** The longest text a notice carries, so a card shows it whole. */
@@ -176,6 +188,16 @@ function decided({ def, before, after, data, actor, line, teams, decider }: Noti
   return [{ kind: 'request', to: [after.askerId], title: `${after.key} is ${into.toLowerCase()}: ${clip(after.title, 120)}`, text: clip(`${actor.label} moved your request to ${into}.${cited}${data.note ? ` ${data.note}` : ''}${more}`) }];
 }
 
+/**
+ * A request's asker hears when the work it became is done (VAN-3149): the
+ * request closed when it was accepted, and the work that came from it is
+ * where it stands after that.
+ */
+function finished({ before, after, data, asked }: NoticeInput): Notice[] {
+  if (data.type !== 'moved' || after.class !== 'done' || before?.class === 'done' || !asked?.length) return [];
+  return asked.map((r) => ({ kind: 'request' as const, to: [r.askerId], title: `${r.key} is done: ${clip(r.title, 120)}`, text: clip(`${after.key}, the work your request became, is done: ${after.title}.`), once: `asked-done:${r.key}:${after.key}`, about: { key: r.key, workspaceId: r.workspaceId } }));
+}
+
 function eventNotices(input: NoticeInput): Notice[] {
   const { def, before, after, data, teams, actor } = input;
   const k = after.key;
@@ -256,6 +278,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       // One notice to a person: whoever a waiting move already told hears no second one.
       const heard = new Set(out.filter((n) => n.kind === 'waiting').flatMap((n) => n.to));
       out.push(...decided(input).flatMap((n) => (n.kind === 'waiting' ? (n.to.some((u) => !heard.has(u)) ? [{ ...n, to: n.to.filter((u) => !heard.has(u)) }] : []) : [n])));
+      out.push(...finished(input));
       if (data.note && !actor.hub) mention(data.note);
       break;
     }

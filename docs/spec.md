@@ -4821,7 +4821,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   when its alignment quotes the line (the need `cited`, VAN-3149); the
   asker is told what became of their request, with the line, and may
   answer back, which returns it to new and tells whoever declined it
-  (or the person their agent acts for) and its owner, not the agent. A kind's `#declines` part counts its declined items by the
+  (or the person their agent acts for) and its owner, not the agent. Once accepted, the asker hears again when the work it became (an item that links `came-from` it) is done, with the request's link (ORC-0077 point 11). A kind's `#declines` part counts its declined items by the
   line each quotes.
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
   has a year or a period, a weight (its owner's review weight, in

@@ -6378,7 +6378,9 @@ kind: { name: Payments risks, base: risk }
   that fits stands on it. Its lifecycle: `new`, `triaging` (with the
   triage agent), `triaged`, `accepted`, `declined`, and `duplicate`.
   Its asker hears when it is accepted, declined, or marked a duplicate,
-  and may answer a decline back to `new` with a note. A question on a
+  and again when the work it became (the item that links `came-from`
+  it) is done, with a link to the request. They may answer a decline
+  back to `new` with a note. A question on a
   request goes to the person who filed it, in whatever state it stands
   (VAN-3137).
 - With no triage agent installed in the space, nothing of triage shows

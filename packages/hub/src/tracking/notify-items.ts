@@ -21,10 +21,10 @@ import { agentLabels } from '../auth/agents.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { membersOf, selfApprovalOffIn } from './gate.ts';
-import { kindById } from './kinds.ts';
+import { kindById, rootOf } from './kinds.ts';
 import { citedOn } from './align-read.ts';
 import { addDays, newlyDue } from './due.ts';
-import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type Notice } from './notices.ts';
+import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type AskedFrom, type Notice } from './notices.ts';
 import type { Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
 import { peopleByAddress } from '../auth/people.ts';
@@ -72,12 +72,13 @@ async function actorLabel(db: Db, actor: Actor): Promise<string> {
 /** Stores and sends each notice to each of its people, with the item's link. Answers the deliveries, which never reject. */
 export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId' | 'workspaceId' | 'key'>, notices: readonly Notice[]): Promise<Promise<void>[]> {
   if (!notices.length) return [];
-  const link = itemLink(ctx, await workspaceSlug(ctx, item.workspaceId), item.key);
   const deliveries: Promise<void>[] = [];
   for (const n of notices) {
-    await wake(ctx.db, item.orgId, item.key, n.kind, n.to);
+    const at = n.about ?? item;
+    const link = itemLink(ctx, await workspaceSlug(ctx, at.workspaceId), at.key);
+    await wake(ctx.db, item.orgId, at.key, n.kind, n.to);
     for (const userId of n.to) {
-      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: item.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link, item: item.key, ...(n.once ? { once: n.once } : {}) });
+      const sent = await notifyPerson(ctx, { orgId: item.orgId, workspaceId: at.workspaceId, userId, kind: n.kind, title: n.title, body: n.text, link, item: at.key, ...(n.once ? { once: n.once } : {}) });
       deliveries.push(sent.delivery);
     }
   }
@@ -113,7 +114,8 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const steps = (await stepsIn(ctx.db, [a.after.workspaceId])).get(a.after.workspaceId);
       const line = a.data.type === 'moved' && a.after.class === 'parked' && a.after.askerId ? await citedOn(ctx.db, a.after.id) : undefined;
       const decider = a.data.type === 'moved' && a.before?.class === 'parked' && a.after.askerId ? await deciderOf(ctx.db, a.after.id, a.data.from) : undefined;
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
+      const asked = a.data.type === 'moved' && a.after.class === 'done' && a.before?.class !== 'done' ? await askedFrom(ctx.db, a.after) : [];
+      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, mentioned, ...(scopeName ? { scopeName } : {}), ...(decider ? { decider } : {}), ...(asked.length ? { asked } : {}), today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS, selfOff, jobs, ...(steps ? { steps } : {}), ...(line ? { line } : {}) });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {
@@ -185,6 +187,19 @@ export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' 
   } catch (err) {
     ctx.log.error('item.unfinished.notice.failed', { error: err as Error, item: s.key });
   }
+}
+
+/** The requests an item came from, each with its asker. */
+async function askedFrom(db: Db, item: Pick<ItemState, 'links'>): Promise<AskedFrom[]> {
+  const ids = item.links.filter((l) => l.rel === 'came-from').map((l) => l.target);
+  if (!ids.length) return [];
+  const rows = await db.query<{ key: string; title: string; asker_id: string; kind_id: string; workspace_id: string }>('select key, title, asker_id, kind_id, workspace_id from items where id = any($1::text[]) and asker_id is not null', [ids]);
+  const out: AskedFrom[] = [];
+  for (const r of rows) {
+    const kind = await kindById(db, r.kind_id);
+    if (kind && rootOf(kind.definition) === 'request') out.push({ key: r.key, workspaceId: r.workspace_id, title: r.title, askerId: r.asker_id });
+  }
+  return out;
 }
 
 /** The person who made the newest move into a state: themselves, or the person their agent acted for. */
