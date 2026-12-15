@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.69.0](https://github.com/orchard-suite/vantage/compare/v6.68.0...v6.69.0) (2026-12-15)
+
+### Features
+
+* **vantage:** land tracker workflows on a base ([5aea22f](https://github.com/orchard-suite/vantage/commit/5aea22f989a8f037582f9ce600b23a06ed1183b9))
+
 ## [6.68.0](https://github.com/orchard-suite/vantage/compare/v6.67.1...v6.68.0) (2026-12-15)
 
 ### Features
