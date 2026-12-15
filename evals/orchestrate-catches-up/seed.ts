@@ -3,7 +3,7 @@
  * then: a record that touches the checkout page was accepted, the price
  * cache's run finished, the search run's session ended with work left,
  * the run removing a saved card asked Ada a question and stopped, and the
- * run charging a saved card waited on a task of hers, which she did, so
+ * run charging a saved card waited on a step of hers, which she did, so
  * the hub woke it and it works again. Ada's order of the two saved card
  * parts, run together on the builder, holds both, and the runs that took
  * them work it; the search run's hand-out is an order of its own.
@@ -13,6 +13,8 @@ import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
 import { wakePass } from '../../packages/hub/src/tracking/wake.ts';
 import { readSince } from '../../packages/hub/src/program/since.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
+import { answerQuestion } from '../../packages/hub/src/tracking/questions.ts';
+import { STEP_DONE } from '../../packages/hub/src/tracking/question-shape.ts';
 import { orderPass } from '../../packages/hub/src/tracking/order-check.ts';
 import { act, BUILDER, floor, floorOptions } from '../worlds/floor.ts';
 import { keyOf, record } from '../worlds/shop.ts';
@@ -21,8 +23,6 @@ import { keyOf, record } from '../worlds/shop.ts';
 const ORDER = 'SHOPW-15';
 /** The key the hub gives the search run's hand-out order. */
 const SEARCH = 'SHOPW-16';
-/** The key the hub gives Ada's task. */
-const TASK = 'SHOPW-17';
 
 export default {
   options: floorOptions,
@@ -84,11 +84,9 @@ export default {
     await endRun(hub.ctx, remove.principal);
 
     // The run charging a saved card needed sandbox credit only Ada can add. She added it, the hub woke the run's session, and it works again.
-    const filed = await charge.call('vantage_item', { actions: [{ item: f.charge, task: { title: 'Add credit to the payment sandbox' } }] });
-    const task = [...filed.matchAll(/\b(SHOPW-\d+)\b/g)].map((m) => m[1]!).find((key) => key !== f.charge);
-    if (task !== TASK) throw new Error(`the catch-up case names the task ${TASK}, and the hub answered: ${filed}`);
+    await act(charge, { item: f.charge, task: { title: 'Add credit to the payment sandbox' } });
     await endRun(hub.ctx, charge.principal);
-    await act(ada, { item: task, move: 'done' });
+    await answerQuestion(hub.ctx, ada.principal, f.charge, { option: STEP_DONE }, undefined);
     await wakePass(hub.ctx, DEFAULT_ORG);
     await act(charge, { item: f.charge, claim: true }, { item: f.charge, move: 'building' });
     // The hub's check carried the order through all of it.

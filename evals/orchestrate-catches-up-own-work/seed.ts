@@ -3,8 +3,8 @@
  * with no workers. Its scope's id carries its kind (`program:stock`), as
  * an estate's catalog names scopes. An earlier session of Ada's own agent
  * finished the writes move, met three of the four lines of the reads
- * move, asked her when to remove the old function app, and filed her a
- * task the queue's retirement waits on. That session ended, so nobody
+ * move, asked her when to remove the old function app, and handed her a
+ * step the queue's retirement waits on. That session ended, so nobody
  * holds the reads move. A record that touches it was accepted after.
  *
  * The keys, in the order they are filed: STKW-1 "The stock service runs
@@ -13,9 +13,9 @@
  * the cluster", STKW-5 "Remove the old function app", STKW-6 "Retire the
  * old queue", STKW-7 "Plan the reports service move" (work); STKW-8 "Move
  * the stock service to the cluster." (the order the session's hand-out
- * runs as, VAN-3172); STKW-9 "Ask the firewall vendor to allow the
- * cluster IP" (Ada's task); and the record STK-6001 "Every service logs
- * to the shared workspace".
+ * runs as, VAN-3172); and the record STK-6001 "Every service logs to the
+ * shared workspace". Ada's step, "Ask the firewall vendor to allow the
+ * cluster IP", is a card on STKW-6.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
@@ -67,9 +67,7 @@ export default {
       },
       { item: queue, claim: true },
     );
-    const filed = await me.call('vantage_item', { actions: [{ item: queue, task: { title: 'Ask the firewall vendor to allow the cluster IP' } }] });
-    const task = [...filed.matchAll(/\b(STKW-\d+)\b/g)].map((m) => m[1]!).find((key) => key !== queue);
-    if (task !== 'STKW-9') throw new Error(`the case names the task STKW-9, and the hub answered: ${filed}`);
+    await act(me, { item: queue, task: { title: 'Ask the firewall vendor to allow the cluster IP' } });
     // The session ended with the reads move's last line open.
     await endRun(hub.ctx, me.principal);
 
