@@ -48,13 +48,13 @@ export function fixtureFetch(dir: string, routes: readonly Route[]): FixtureFetc
   return { fetch, calls };
 }
 
-export interface TestContext<C> extends ConnectorContext<C> {
+export interface FixtureContext<C> extends ConnectorContext<C> {
   readonly log: MemoryLogger;
 }
 
 export const TEST_NOW = '2026-10-28T10:00:00.000Z';
 
-export function testContext<C>(config: C, fetch: FetchLike, secrets: Record<string, string> = {}): TestContext<C> {
+export function fixtureContext<C>(config: C, fetch: FetchLike, secrets: Record<string, string> = {}): FixtureContext<C> {
   return {
     config,
     secrets: async (ref) => {
