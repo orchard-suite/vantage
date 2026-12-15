@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.101.2](https://github.com/orchard-suite/vantage/compare/v6.101.1...v6.101.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** follow a bench step past a cut stream ([1299525](https://github.com/orchard-suite/vantage/commit/1299525be0422f4dcfbddc25663996c9f8dda8a4))
+
 ## [6.101.1](https://github.com/orchard-suite/vantage/compare/v6.101.0...v6.101.1) (2026-12-15)
 
 ### Bug Fixes
