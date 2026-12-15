@@ -228,6 +228,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const effort = shown === null ? newEffort : conversation ? conversation.effort : known?.effort;
   const persona = shown === null ? newPersona : (conversation?.persona ?? known?.persona ?? '');
   const host = shown === null ? (today ? '' : newHost) : (known?.host ?? '');
+  // A conversation on a host talks to the agent there, so it needs no model of the hub's.
+  const talks = configured || host !== '';
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
@@ -283,7 +285,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   });
 
   const send = useStableCallback((said: string, now: boolean, intent: ComposerSubmissionIntent = 'foreground'): boolean => {
-    if (!configured) return false;
+    if (!talks) return false;
     // Files go only with a new message, never as an answer or over a queued one.
     const withFiles = planAsk === undefined && queued.editingId === null && files.files(key).length > 0;
     if (!said && !withFiles) return false;
@@ -534,7 +536,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       ref={box}
                       draftKey={shown === null ? key : queued.draftKey}
                       conversation={conversation}
-                      configured={configured || host !== ''}
+                      configured={talks}
                       roomy={isNewChatState}
                       mode={mode}
                       onMode={acts.changeMode}
