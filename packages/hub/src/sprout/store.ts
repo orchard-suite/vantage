@@ -35,6 +35,10 @@ export interface ConversationRow {
   /** The persona it follows; none before its first turn names one. */
   readonly persona: string | null;
   readonly session_id: string | null;
+  /** The machine it runs on (ORC-0077); none runs in the hub. */
+  readonly host: string | null;
+  /** The agent it runs in, as its host names it (ORC-0077 point 2); none is Sprout's own. */
+  readonly template: string | null;
   /** The copy of the hub that runs it now, and until when, if any does. */
   readonly runner: string | null;
   readonly runner_until: Date | null;
@@ -80,7 +84,7 @@ export function summaryOf(r: ConversationRow): ConversationSummary {
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, mode: r.mode, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), ...(r.host ? { host: r.host } : {}), ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
 }
 
 export interface Owner {
@@ -88,11 +92,19 @@ export interface Owner {
   readonly userId: string;
 }
 
-export async function createConversation(db: Db, owner: Owner, model: string): Promise<ConversationRow> {
+/** A new conversation. With `host`, one that runs on that machine of its person's (ORC-0077): the caller holds the machine to being theirs. */
+export async function createConversation(db: Db, owner: Owner, model: string, host?: string): Promise<ConversationRow> {
   const id = `cnv_${randomId()}`;
-  const rows = await db.query<ConversationRow>('insert into sprout_conversations (id, org_id, user_id, model) values ($1, $2, $3, $4) returning *', [id, owner.orgId, owner.userId, model]);
-  await db.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
-  return rows[0]!;
+  return db.transaction(async (tx) => {
+    // Its template is the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
+    const rows = await tx.query<ConversationRow>(
+      'insert into sprout_conversations (id, org_id, user_id, model, host, template) values ($1, $2, $3, $4, $5, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)) returning *',
+      [id, owner.orgId, owner.userId, model, host ?? null],
+    );
+    if (host !== undefined) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
+    await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
+    return rows[0]!;
+  });
 }
 
 /**
@@ -172,31 +184,35 @@ export interface AppendOptions {
 /** Appends events in order and answers them numbered. Listeners hear the last place after the commit. */
 export async function append(db: Db, conversationId: string, bodies: readonly EventBody[], o: AppendOptions = {}): Promise<ConversationEvent[]> {
   if (bodies.length === 0) return [];
-  return db.transaction(async (tx) => {
-    const change = summaryChange(bodies);
-    // Taking a conversation over changes its runner in one statement, so this one check is the whole fence.
-    const fence = o.runner === undefined ? '' : ` and runner = $${change.params.length + 3}`;
-    const row = await maybe<{ seq: string | number; user_id: string }>(tx, `update sprout_conversations set seq = seq + $2, updated_at = now()${change.sql} where id = $1${fence} returning seq, user_id`, [
-      conversationId,
-      bodies.length,
-      ...change.params,
-      ...(o.runner === undefined ? [] : [o.runner]),
-    ]);
-    if (!row && o.runner !== undefined) throw new LeaseLost(conversationId);
-    if (!row) throw new HttpError(404, 'no such conversation');
-    await o.also?.(tx);
-    const last = Number(row.seq);
-    const first = last - bodies.length + 1;
-    const at = await tx.query<{ at: Date }>('insert into sprout_events (conversation_id, seq, body) select $1, s, b from unnest($2::bigint[], $3::jsonb[]) as e(s, b) returning at', [
-      conversationId,
-      bodies.map((_, i) => first + i),
-      bodies.map((b) => JSON.stringify(b)),
-    ]);
-    const when = (at[0]?.at ?? new Date()).toISOString();
-    await tx.notify(channelName(CONVERSATION_CHANNEL_PREFIX, conversationId), String(last));
-    if (change.sql) await tx.notify(channelName(SPROUT_PERSON_PREFIX, row.user_id), conversationId);
-    return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));
-  });
+  return db.transaction((tx) => appendIn(tx, conversationId, bodies, o));
+}
+
+/** Appends events inside a transaction its caller holds, so they are kept with what the caller changes or not at all. */
+export async function appendIn(tx: Db, conversationId: string, bodies: readonly EventBody[], o: AppendOptions = {}): Promise<ConversationEvent[]> {
+  if (bodies.length === 0) return [];
+  const change = summaryChange(bodies);
+  // Taking a conversation over changes its runner in one statement, so this one check is the whole fence.
+  const fence = o.runner === undefined ? '' : ` and runner = $${change.params.length + 3}`;
+  const row = await maybe<{ seq: string | number; user_id: string }>(tx, `update sprout_conversations set seq = seq + $2, updated_at = now()${change.sql} where id = $1${fence} returning seq, user_id`, [
+    conversationId,
+    bodies.length,
+    ...change.params,
+    ...(o.runner === undefined ? [] : [o.runner]),
+  ]);
+  if (!row && o.runner !== undefined) throw new LeaseLost(conversationId);
+  if (!row) throw new HttpError(404, 'no such conversation');
+  await o.also?.(tx);
+  const last = Number(row.seq);
+  const first = last - bodies.length + 1;
+  const at = await tx.query<{ at: Date }>('insert into sprout_events (conversation_id, seq, body) select $1, s, b from unnest($2::bigint[], $3::jsonb[]) as e(s, b) returning at', [
+    conversationId,
+    bodies.map((_, i) => first + i),
+    bodies.map((b) => JSON.stringify(b)),
+  ]);
+  const when = (at[0]?.at ?? new Date()).toISOString();
+  await tx.notify(channelName(CONVERSATION_CHANNEL_PREFIX, conversationId), String(last));
+  if (change.sql) await tx.notify(channelName(SPROUT_PERSON_PREFIX, row.user_id), conversationId);
+  return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));
 }
 
 /** Events after `after`, in order, at most `limit`. */

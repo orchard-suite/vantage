@@ -1,0 +1,293 @@
+/** A conversation that runs on its person's own machine (ORC-0077), through the hub's routes with the reference host on the machine. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
+import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
+import { ANA, BEN, hostBench, MACHINE } from './hosted-bench.ts';
+import { tellAway } from './hosted.ts';
+import { claimTurn } from './slots.ts';
+import { until } from './testing.ts';
+
+let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
+const hub = async (o: Parameters<typeof hostBench>[0] = {}): Promise<Awaited<ReturnType<typeof hostBench>>> => (bench = await hostBench(o));
+afterEach(async () => {
+  await bench?.close();
+  bench = undefined;
+});
+
+const hostsOf = (body: Record<string, unknown>): SproutHost[] => body['hosts'] as SproutHost[];
+
+describe('a conversation on a machine of its person', () => {
+  test('a chat started on a named machine runs there, and the hub keeps every word of it', async () => {
+    const h = await hub();
+    expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, here: false }]);
+    const line = h.connect(ANA);
+    expect(await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (hosts) => hosts[0]?.here === true)).toEqual([{ machine: MACHINE, agent: 'scripted', here: true }]);
+
+    const c = await h.open(ANA);
+    expect(c).toMatchObject({ host: MACHINE, title: '', state: 'done' });
+    expect((await h.say(ANA, c.id, ASKS.reply('PLUM'))).status).toBe(202);
+    const first = await h.when(c.id, (e) => h.ended(e).length === 1);
+    expect(h.kinds(first)).toEqual(['queued', 'sent', 'titled', 'state', 'turn.started', 'text', 'turn.ended', 'state']);
+    expect(h.said(first)).toEqual(['PLUM']);
+    expect(h.ended(first)[0]).toMatchObject({ outcome: 'done', model: 'scripted' });
+
+    // The second message goes to the same session, which knows what was said.
+    await h.say(ANA, c.id, ASKS.recall);
+    const second = await h.when(c.id, (e) => h.ended(e).length === 2);
+    expect(h.said(second)).toEqual(['PLUM', 'PLUM']);
+    expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'send']);
+    expect(line.down[0]).toMatchObject({ do: 'start', person: 'ana@example.com', conversation: c.id });
+
+    const kept = (await h.call(ANA, `${SPROUT_API}/${c.id}`)).body as unknown as ConversationSummary;
+    // The hub keeps where it runs and the agent it runs in, with its words and its person.
+    expect(kept).toMatchObject({ host: MACHINE, template: 'scripted', state: 'done' });
+    expect(kept.title).not.toBe('');
+    // The hub's own engine never ran it, and never may: no model of the hub's answered.
+    expect(h.inner.woken).toEqual([]);
+    // Nothing is left on its way to the machine: each command went when the host answered it.
+    expect(await h.t.ctx.db.query('select id from sprout_host_commands')).toEqual([]);
+  });
+
+  test("the listener's carrier holds the machine's line over the hub's API, and a runner that ends is started again", async () => {
+    const h = await hub();
+    expect((await h.call(ANA, '/api/v1/hosts')).body).toMatchObject({ person: 'ana@example.com', hosts: [{ machine: MACHINE, here: false }] });
+    const host = new ReferenceHost({ person: 'ana@example.com' });
+    const line = hubLine({ url: 'http://hub.test', token: 'unused', machine: MACHINE, fetch: h.fetchAs(ANA) });
+    const stop = new AbortController();
+    let closeHost = async (): Promise<void> => undefined;
+    const start = () => {
+      const w = host.open();
+      closeHost = () => w.close();
+      return w;
+    };
+    const first = carry({ start, line, signal: stop.signal, retryMs: 20 });
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PLUM'));
+    expect(h.said(await h.when(c.id, (e) => h.ended(e).length === 1))).toEqual(['PLUM']);
+    // The runner's process ends, and the listener starts another: the conversation goes on in the session it kept.
+    await closeHost();
+    expect(await first).toBe('ended');
+    const second = carry({ start, line, signal: stop.signal, retryMs: 20 });
+    await h.say(ANA, c.id, ASKS.recall);
+    expect(h.said(await h.when(c.id, (e) => h.ended(e).length === 2))).toEqual(['PLUM', 'PLUM']);
+    stop.abort();
+    expect(await second).toBe('ended');
+    // Hosts turned off: the hub refuses the line, and the carrier says so.
+    await h.allow(false);
+    expect(await carry({ start, line, signal: new AbortController().signal, retryMs: 20 })).toBe('refused');
+  });
+
+  test('a message sent while a turn runs waits in the hub, and stop ends the turn on the machine', async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.long);
+    await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
+    await h.say(ANA, c.id, ASKS.reply('KIWI'));
+    // The machine holds one turn of a conversation: the second message is not sent to it yet.
+    await line.cross();
+    expect(line.down.map((d) => d.do)).toEqual(['start', 'send']);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
+    const e = await h.when(c.id, (x) => h.ended(x).length === 2);
+    expect(h.ended(e).map((x) => x.outcome)).toEqual(['stopped', 'done']);
+    expect(h.said(e)[1]).toBe('KIWI');
+    expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'interrupt', 'send']);
+  });
+
+  test('work the agent left running wakes it, and the turn it begins itself lands in the conversation', async () => {
+    const h = await hub();
+    h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.later('FIG'));
+    const e = await h.when(c.id, (x) => h.ended(x).length === 2);
+    expect(h.said(e)).toEqual(['STARTED', 'FIG']);
+    const own = h.ended(e)[1]!;
+    expect(own.turn.startsWith('own_')).toBe(true);
+    // The conversation says it works while its agent does, and rests after.
+    const states = e.flatMap((x) => (x.kind === 'state' ? [x.state] : []));
+    expect(states).toEqual(['working', 'done', 'working', 'done']);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ state: 'done' });
+  });
+
+  test('a runner that starts again loses the turn under way, and the next message goes on in the session it kept', async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PLUM'));
+    await h.when(c.id, (e) => h.ended(e).length === 1);
+    await h.say(ANA, c.id, ASKS.long);
+    await h.when(c.id, (e) => e.filter((x) => x.kind === 'turn.started').length === 2);
+    await line.restart();
+    const lost = await h.when(c.id, (e) => h.ended(e).length === 2);
+    expect(h.ended(lost)[1]).toMatchObject({ outcome: 'failed', error: `The runner on ${MACHINE} started again before this turn ended.` });
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ state: 'failed' });
+
+    await h.say(ANA, c.id, ASKS.recall);
+    const e = await h.when(c.id, (x) => h.ended(x).length === 3);
+    expect(h.said(e)[2]).toBe('PLUM');
+    const resume = line.down.find((d) => d.do === 'resume');
+    expect(resume).toMatchObject({ do: 'resume', conversation: c.id, person: 'ana@example.com' });
+  });
+
+  test('a line that drops loses nothing: the hub sends again what the host never answered, and takes what it missed', async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PLUM'));
+    await h.when(c.id, (e) => h.ended(e).length === 1);
+    line.drop();
+    await h.say(ANA, c.id, ASKS.reply('KIWI'));
+    await line.cross();
+    expect(h.ended(await h.events(c.id)).length).toBe(1);
+    line.mend();
+    const e = await h.when(c.id, (x) => h.ended(x).length === 2);
+    expect(h.said(e)).toEqual(['PLUM', 'KIWI']);
+    expect(e.filter((x) => x.kind === 'turn.started').length).toBe(2);
+    expect(line.down.filter((d) => d.do === 'start').length).toBe(1);
+  });
+
+  test('a conversation its person deletes is stopped on the machine', async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PLUM'));
+    await h.when(c.id, (e) => h.ended(e).length === 1);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}`, 'DELETE')).status).toBe(200);
+    // The stop reaches the machine, and the host's answer takes it off the hub's list.
+    expect(await until(() => h.waiting(ANA), (rows) => rows.length === 0 && line.down.at(-1)?.do === 'stop')).toEqual([]);
+    expect(line.down.at(-1)).toMatchObject({ do: 'stop', conversation: c.id });
+  });
+
+  test('takes words and a stop, and refuses what only the hub can do for a conversation it runs itself', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    const send = (body: Record<string, unknown>) => h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', body);
+    for (const body of [{ type: 'answer', ask: 'ask_1', answer: { allow: true } }, { type: 'mode', mode: 'plan' }, { type: 'model', model: 'harbor-large' }, { type: 'rewind', message: 'msg_1' }, { type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } }]) {
+      expect((await send(body)).status).toBe(409);
+    }
+    expect(h.inner.controls).toEqual([]);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).status).toBe(409);
+    // A conversation of today, or one opened from a card, is the hub's own.
+    expect((await h.call(ANA, SPROUT_API, 'POST', { host: MACHINE, today: true })).status).toBe(400);
+  });
+});
+
+describe('whose machine it is', () => {
+  test("a machine runs only its own person's conversations", async () => {
+    const h = await hub();
+    h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PLUM'));
+    const before = await h.when(c.id, (e) => h.ended(e).length === 1);
+
+    // Ben may not start a conversation on a machine Ana named, nor say a word in hers.
+    expect((await h.call(BEN, SPROUT_API, 'POST', { host: MACHINE })).status).toBe(404);
+    expect((await h.say(BEN, c.id, 'hello')).status).toBe(404);
+    // A machine of the same name that Ben names is his own: its line carries none of Ana's commands.
+    expect((await h.name(BEN)).status).toBe(200);
+    const frames = (as: typeof ANA, lines: string[]) => h.call(as, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines });
+    // A runner signed in as Ben that says it runs for Ana is refused.
+    expect((await frames(BEN, [JSON.stringify({ hello: 1, agent: 'scripted', person: 'ana@example.com' })])).status).toBe(403);
+    // Nothing Ben's machine says changes Ana's conversation.
+    expect((await frames(BEN, [JSON.stringify({ conversation: c.id, n: 5, event: { kind: 'text', turn: 'trn_x', block: 0, delta: 'not hers' } })])).status).toBe(200);
+    expect(await h.events(c.id)).toEqual(before);
+    expect(await h.waiting(BEN)).toEqual([]);
+    expect(hostsOf((await h.call(BEN, SPROUT_HOSTS_API)).body).map((x) => x.machine)).toEqual([MACHINE]);
+  });
+
+  test("a start the host refuses as another person's shows on the conversation, and runs nothing", async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PLUM'));
+    // The host on Ana's machine answers by hand: it runs for someone else.
+    const down = await until(() => h.waiting(ANA), (rows) => rows.length > 0);
+    expect(down.map((d) => [d.command.do, d.command.person])).toEqual([['start', 'ana@example.com']]);
+    const refusal = { re: `hc_${down[0]!.id}`, ok: false, why: 'not-yours', says: 'This host runs only for ben@example.com.' };
+    expect((await h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: [JSON.stringify(refusal)] })).status).toBe(200);
+    const e = await h.events(c.id);
+    expect(h.ended(e)[0]).toMatchObject({ outcome: 'failed', error: 'This host runs only for ben@example.com.' });
+    expect(await h.t.ctx.db.query('select id from sprout_host_commands')).toEqual([]);
+    // The answer comes a second time, as after a line that dropped: it changes nothing.
+    await h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: [JSON.stringify(refusal)] });
+    expect(await h.events(c.id)).toEqual(e);
+  });
+
+  test('an admin turns hosts on and off for the whole hub', async () => {
+    const h = await hub({ bare: true });
+    // Off until an admin says otherwise: no machine is named.
+    expect((await h.name(ANA)).status).toBe(403);
+    expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([]);
+    // Only an admin changes it.
+    expect(await h.allow(true, BEN)).not.toBe('saved');
+    expect((await h.name(BEN)).status).toBe(403);
+    expect(await h.allow(true)).toBe('saved');
+    expect((await h.name(BEN)).status).toBe(200);
+    h.connect(BEN);
+    const c = await h.open(BEN);
+    await h.say(BEN, c.id, ASKS.reply('PLUM'));
+    await h.when(c.id, (e) => h.ended(e).length === 1);
+
+    // Off again: the machine's line is refused both ways, no message goes to it, and none is listed.
+    expect(await h.allow(false)).toBe('saved');
+    expect((await h.say(BEN, c.id, ASKS.reply('KIWI'))).status).toBe(403);
+    expect((await h.call(BEN, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: [] })).status).toBe(403);
+    expect((await h.call(BEN, `/api/v1/hosts/${MACHINE}/frames`)).status).toBe(403);
+    expect((await h.call(BEN, SPROUT_API, 'POST', { host: MACHINE })).status).toBe(403);
+    expect(hostsOf((await h.call(BEN, SPROUT_HOSTS_API)).body)).toEqual([]);
+    // What was said stays readable.
+    expect(h.said(await h.events(c.id))).toEqual(['PLUM']);
+  });
+
+  test('a person takes their machine away, and nothing more goes to it', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    expect((await h.call(ANA, `/api/v1/hosts/${MACHINE}`, 'DELETE')).body).toEqual({ removed: true });
+    expect((await h.say(ANA, c.id, 'hello')).status).toBe(404);
+    expect((await h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: [] })).status).toBe(404);
+  });
+});
+
+describe('a machine that sleeps', () => {
+  const waits = (e: Awaited<ReturnType<Awaited<ReturnType<typeof hostBench>>['events']>>) => e.flatMap((x) => (x.kind === 'host' ? [x.waits] : []));
+
+  test('the conversation says it waits on the machine, once, and goes on when the machine is back', async () => {
+    const h = await hub();
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PLUM'));
+    const asleep = await h.when(c.id, (e) => e.some((x) => x.kind === 'host'));
+    expect(asleep.at(-1)).toMatchObject({ kind: 'host', machine: MACHINE, waits: true });
+    // A second message, and the hub's look at quiet machines, say it no second time.
+    await h.say(ANA, c.id, ASKS.reply('KIWI'));
+    expect(await tellAway(h.t.ctx)).toBe(0);
+    expect(waits(await h.events(c.id))).toEqual([true]);
+    expect(h.ended(await h.events(c.id))).toEqual([]);
+    // The message waits for the machine, and the hub's own engine never takes it.
+    expect(await claimTurn(h.t.ctx.db, { runner: 'run_test', leaseMs: 1000, perPerson: 5, room: true })).toBeUndefined();
+
+    h.connect(ANA);
+    const e = await h.when(c.id, (x) => h.ended(x).length === 2);
+    expect(waits(e)).toEqual([true, false]);
+    expect(h.said(e)).toEqual(['PLUM', 'KIWI']);
+  });
+
+  test('a machine that goes quiet in the middle of a turn is said to be waited on', async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.long);
+    await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
+    line.drop();
+    // A conversation with nothing under way waits on no machine.
+    const idle = await h.open(ANA);
+    await h.t.ctx.db.query("update sprout_hosts set seen_at = now() - interval '2 minutes'");
+    expect(await tellAway(h.t.ctx)).toBe(1);
+    expect(waits(await h.events(c.id))).toEqual([true]);
+    expect(waits(await h.events(idle.id))).toEqual([]);
+    line.mend();
+    expect(waits(await h.when(c.id, (x) => waits(x).length === 2))).toEqual([true, false]);
+    // The turn went on while the line was down, and takes a stop now it is back.
+    await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' });
+    const e = await h.when(c.id, (x) => h.ended(x).length === 1);
+    expect(h.ended(e)[0]).toMatchObject({ outcome: 'stopped' });
+  });
+});
