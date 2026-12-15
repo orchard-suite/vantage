@@ -44,6 +44,7 @@ import { commitWork, isWorkAddress, type WorkAddress } from './work-change.ts';
 import { writeStanding } from '../tracking/standing-text.ts';
 import { DELEGATIONS } from '../tracking/standing.ts';
 import { QUERIES, savedLink, writeSaved } from '../tracking/saved-query.ts';
+import { commitDashboard } from '../dashboards/text.ts';
 import { describeBroken, describeStranded } from '../documents/links.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
@@ -250,6 +251,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   const statuses: { at: string; text: string; address: string }[] = [];
   const queries: { slug: string; text: string; address: string }[] = [];
   const journals: { workspace: string; day: string; text: string; base: string | undefined; address: string }[] = [];
+  const boards: { workspace: string; slug: string; text: string; base: string | undefined; address: string }[] = [];
   const work: { a: WorkAddress; text: string; address: string }[] = [];
   const docWork = (workspace: string, slug: string | undefined): DocumentWork => {
     const key = `${workspace}/${slug ?? ''}`;
@@ -296,6 +298,8 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       else if (a.kind === 'queries') throw badRequest('a saved query is written at queries/<slug>, the link it is opened by');
       else if (a.kind === 'journal-day') journals.push({ workspace: a.workspace, day: a.day, text: x.text, base: x.base, address: x.address });
       else if (a.kind === 'journal') throw badRequest(`a journal is written a day at a time: ${a.workspace}/journal/YYYY-MM-DD`);
+      else if (a.kind === 'dashboard') boards.push({ workspace: a.workspace, slug: a.slug, text: x.text, base: x.base, address: x.address });
+      else if (a.kind === 'dashboards') throw badRequest(`a dashboard is written at ${a.workspace}/dashboards/<slug>, the tab it shows as (guide#dashboards)`);
       else throw badRequest(`${x.address} is not a thing a write can make`);
     } catch (err) {
       refused.push({ address: given.address, status: 'refused', message: `${given.address} was not saved: ${taught(err, 'working-in-a-hub')}` });
@@ -321,6 +325,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   for (const x of work) out.push(await settle(() => commitWork(ctx, p, x.a, x.text), x.address, topicOf(x.a)));
   for (const x of queries) out.push(await settle(() => commitQuery(ctx, p, x.slug, x.text), x.address, 'queries'));
   for (const j of journals) out.push(await settle(() => writeJournalDay(ctx, p, j.workspace, j.day, j.text, { base: j.base, surface: opts.surface, message: opts.message }), j.address, 'journal'));
+  for (const b of boards) out.push(await settle(() => commitDashboard(ctx, p, b.workspace, b.slug, b.text, b.base), b.address, 'dashboards'));
   await rememberWrites(ctx, p, out);
   return withLeases(ctx, p, placed, out);
 }
@@ -379,12 +384,12 @@ function swap(text: string, e: Edit, range: Range | undefined, where: string): s
 }
 
 interface Open {
-  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'analytics-grants' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'status' | 'query' | 'journal' | 'sprout' | 'file';
+  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'analytics-grants' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'status' | 'query' | 'journal' | 'sprout' | 'file' | 'dashboard';
   readonly key: string;
   failed?: string;
   doc?: { at: DocumentAt; yaml: string; pages: Map<string, string>; touched: Set<string>; yamlTouched: boolean };
   record?: { text: string; current: string };
-  /** For a journal day: the revision the patch started from. */
+  /** For a journal day or a dashboard: the version the patch started from. */
   revision?: string;
 }
 
@@ -396,8 +401,8 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     if (a.kind === 'standard') refuseStandardWrite(thingAddress(a));
     if (a.kind === 'scope') refuseScopeWrite(thingAddress(a));
     if (a.kind === 'governance') refuseGovernanceWrite();
-    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'analytics-grants' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'load-budgets' && a.kind !== 'hub-settings' && a.kind !== 'sprout' && a.kind !== 'file' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the analytics grants, the favorites, a conflict, an exception, a delegation, a routine, the budgets, the time settings, a timesheet, the load budgets, the hub settings, what shapes Sprout, a file in your store, a status edition, a saved query, or a journal day; a new thing is a vantage_write');
-    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'analytics-grants' ? ANALYTICS_GRANTS : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
+    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'analytics-grants' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'load-budgets' && a.kind !== 'hub-settings' && a.kind !== 'sprout' && a.kind !== 'file' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day' && a.kind !== 'dashboard') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the analytics grants, the favorites, a conflict, an exception, a delegation, a routine, the budgets, the time settings, a timesheet, the load budgets, the hub settings, what shapes Sprout, a file in your store, a status edition, a saved query, a journal day, or a dashboard; a new thing is a vantage_write');
+    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'analytics-grants' ? ANALYTICS_GRANTS : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'dashboard' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
     if (o) return o;
     if (a.kind === 'journal-day') {
@@ -406,9 +411,9 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     } else if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'status' || a.kind === 'query') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
-    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings') {
-      const current = (await readThing(ctx, p, a)).text;
-      o = { kind: a.kind, key, record: { text: current, current } };
+    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'dashboard') {
+      const t = await readThing(ctx, p, a);
+      o = { kind: a.kind, key, record: { text: t.text, current: t.text }, revision: t.version };
     } else if (a.kind === 'item') {
       const current = (await itemThing(ctx, p, a.key)).text;
       o = { kind: 'item', key: a.key, record: { text: current, current } };
@@ -437,7 +442,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       o = await thing(a);
       if (o.failed) continue;
       const part = partOf(a);
-      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings') {
+      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'dashboard') {
         const r = o.record!;
         yamlOp(e);
         if (e.op) {
@@ -534,6 +539,11 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     if (o.kind === 'routine' || o.kind === 'budgets' || o.kind === 'time' || o.kind === 'timesheet' || o.kind === 'load-budgets' || o.kind === 'hub-settings' || o.kind === 'sprout' || o.kind === 'file') {
       const a = parseAddress(o.key) as WorkAddress;
       out.push(await settle(() => commitWork(ctx, p, a, o.record!.text), o.key, topicOf(a)));
+      continue;
+    }
+    if (o.kind === 'dashboard') {
+      const [workspace, , slug] = o.key.split('/');
+      out.push(await settle(() => commitDashboard(ctx, p, workspace!, slug!, o.record!.text, o.revision), o.key, 'dashboards'));
       continue;
     }
     if (o.kind === 'query') {

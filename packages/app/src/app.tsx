@@ -22,6 +22,7 @@ import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
 import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
+import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
 import { declare } from './frame/page-sprout.ts';
@@ -129,6 +130,7 @@ export function App() {
   const [panelOver, setPanelOver] = useState(false);
   const [palette, setPalette] = useState<string | null>(null);
   const [create, setCreate] = useState<CreateOpen | null>(null);
+  const [pin, setPin] = useState<PinWhat | null>(null);
   /** The last page in the app itself the reader saw: what a page over the app goes back to. */
   const [beneath, setBeneath] = useState<Crumb | undefined>(undefined);
   useLive();
@@ -185,6 +187,7 @@ export function App() {
     (a: string): void => {
       const [verb, what, where] = a.split(':');
       if (verb === 'create') setCreate({ form: (what || 'item') as CreateAs, ...(where ? { space: where } : {}) });
+      else if (verb === 'pin' && (what === 'item' || what === 'program') && where) setPin({ kind: what, ref: decodeURIComponent(where) });
       else if (verb === 'star' && what) {
         const on = !model?.actions?.find((x) => x.act === a)?.pressed;
         send(on ? 'PUT' : 'DELETE', `/api/v1/documents/${encodeURIComponent(what)}/star`)
@@ -304,6 +307,11 @@ export function App() {
       <TabBar on={here} badges={frame.shell.badges} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
       <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
+      {pin ? (
+        <ActsContext.Provider value={acts}>
+          <PinDialog what={pin} close={() => setPin(null)} />
+        </ActsContext.Provider>
+      ) : null}
       <HoverCards />
       <Toast text={toast.text} />
     </>

@@ -6,12 +6,13 @@
  * upkeep, shipped, programs). Each widget carries the data its kind and
  * size draw (`WidgetData`). Pure, so the page in the browser draws it.
  */
+import type { FormField } from '../catalog/form.ts';
 import { isAsk } from '../desk/words.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import { byWeight } from '../desk/order.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
-import type { TodayPick } from '../prefs/today.ts';
-import type { WidgetKind } from '../widgets/kinds.ts';
+import type { TodayKind, TodayPlace, WidgetKind, WidgetSize } from '../widgets/kinds.ts';
+import type { HomeTabs } from './dashboard-model.ts';
 import type { StageView } from './desk-stage-model.ts';
 import type { GoalView } from '../tracking/goal.ts';
 
@@ -90,6 +91,83 @@ export interface TodayAgents {
 /** The lanes an ask sits in. */
 export type AskLane = 'approve' | 'answer' | 'decide' | 'do';
 
+/** An item pinned to a dashboard: where it stands, whose move it is, and, at its medium size, its Done when; a goal adds its progress. */
+export interface PinnedItem {
+  readonly key: string;
+  readonly title: string;
+  readonly href: string;
+  readonly kindName: string;
+  /** Its state as a person reads it, and its class for its ring. */
+  readonly state: string;
+  readonly cls: 'not-started' | 'in-progress' | 'done' | 'parked';
+  /** Whose move it is, for an open item. */
+  readonly turn?: string;
+  readonly goal?: { readonly progress: number; readonly pace?: number; readonly behind: boolean };
+  /** Its Done when, each line met or not. */
+  readonly criteria?: readonly { readonly text: string; readonly met: boolean }[];
+}
+
+/** One column of an Orrery query as it shows it. */
+export interface OrreryColumn {
+  readonly id: string;
+  readonly title: string;
+}
+
+/** An Orrery saved query, read as the person (VAN-5058 point 8): its first rows as Orrery shapes them, and how many it keeps. */
+export interface OrreryRows {
+  readonly title: string;
+  /** Where the query opens in Orrery. */
+  readonly href?: string;
+  readonly columns: readonly OrreryColumn[];
+  /** Each row's values as text, in its columns' order; a row that is a group names it and counts it. */
+  readonly rows: readonly { readonly key: string; readonly values: readonly string[] }[];
+  /** How many rows the query keeps, of which the widget shows the first. */
+  readonly kept: number;
+}
+
+/** An Orrery self-service action a person may run (VAN-5058 point 8), as Orrery lists it for them. */
+export interface OrreryAction {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  /** The section Orrery's self-service page lists it under: its home, else its group. */
+  readonly group?: string;
+  /** Its newest run the person may see: how it ended and when. */
+  readonly last?: { readonly state: string; readonly at: string; readonly href?: string };
+  /** Where it opens in Orrery. */
+  readonly href?: string;
+}
+
+/** The Orrery actions a person may run, the first of them, and how many there are. */
+export interface OrreryActions {
+  readonly actions: readonly OrreryAction[];
+  readonly total: number;
+  /** Orrery's self-service page. */
+  readonly href?: string;
+}
+
+/** The form an Orrery action runs with, as the hub draws it (VAN-5058 point 8). */
+export interface ActionForm {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  /** The inputs it asks, when the hub draws every one; absent when its form opens in Orrery. */
+  readonly fields?: readonly FormField[];
+  /** For an action that runs on a thing: the things the person may run it on, as `blueprint:key` and a title. */
+  readonly targets?: readonly { readonly id: string; readonly title: string }[];
+  /** A run waits for someone to approve it before it starts. */
+  readonly approval: boolean;
+  /** The action asks the person to check what they filled in before it runs, for one that is hard to undo. */
+  readonly confirm: boolean;
+  /** Its page in Orrery, where its own form holds every rule. */
+  readonly href?: string;
+}
+
+/** A widget that points at one thing it cannot read: the thing is gone, the reader may not see it, or its source did not answer. */
+export interface Unread {
+  readonly missing: string;
+}
+
 /** What each kind of widget draws (widgets/kinds.ts). The day reads its own, live, so it carries nothing. */
 export interface WidgetData {
   readonly day: null;
@@ -101,10 +179,18 @@ export interface WidgetData {
   /** What shipped today, and how many in each hour of the hub's day. */
   readonly shipped: { readonly rows: readonly TodayShipped[]; readonly hours: readonly number[] };
   readonly programs: { readonly rows: readonly TodayProgram[] };
+  readonly item: PinnedItem | Unread;
+  readonly program: TodayProgram | Unread;
+  readonly orrery: OrreryRows | Unread;
+  readonly action: OrreryAction | Unread;
+  readonly actions: OrreryActions | Unread;
 }
 
-/** One widget on a page: where it sits, its size, and its kind's data. */
-export type WidgetSlot = { readonly [K in WidgetKind]: TodayPick & { readonly kind: K; readonly data: WidgetData[K] } }[WidgetKind];
+/** One widget on a page: its kind, its size, what it points at, where Today puts it, and its kind's data. */
+export type WidgetSlot = { readonly [K in WidgetKind]: { readonly kind: K; readonly size: WidgetSize; readonly ref?: string; readonly place?: TodayPlace; readonly data: WidgetData[K] } }[WidgetKind];
+
+/** Whether a pointing widget's thing could not be read. */
+export const isUnread = (d: object): d is Unread => 'missing' in d;
 
 export interface TodayModel {
   /** When the page was read, for its date line. */
@@ -114,7 +200,9 @@ export interface TodayModel {
   /** The widgets to show, in the catalog's order, each with its place and size. */
   readonly widgets: readonly WidgetSlot[];
   /** The kinds the reader hid, for Customize. */
-  readonly hidden: readonly WidgetKind[];
+  readonly hidden: readonly TodayKind[];
+  /** The dashboards beside Today, the reader's own then those shared with them. */
+  readonly tabs: HomeTabs;
 }
 
 /** The asks a Today model's asks widget holds; none when it is hidden. */

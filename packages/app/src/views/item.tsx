@@ -25,6 +25,7 @@ import { Alignment, Body, Criteria, Files, Frontier, Links, Parts, Proposal, Sta
 import { GoalSection } from './item-goal.tsx';
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { SnoozeMenu, UnsnoozeButton } from './snooze-menu.tsx';
+import { PinMenu } from '../widgets/pin.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { CHAIN, Chain, Forecast, PartOf } from './item-lead.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
@@ -153,6 +154,7 @@ function Band({ m }: { readonly m: ItemModel }) {
         <StartMenu api={m.api} start={m.start} />
         <HandMenu api={m.api} hand={m.hand} />
         {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
+        <PinMenu what={{ kind: 'item', ref: m.key }} />
         <MoreMenu m={m} />
       </div>
       {note ? <MoveNote key={note.to} api={m.api} o={note} close={() => setOpen(null)} /> : null}

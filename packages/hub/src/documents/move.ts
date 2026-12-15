@@ -30,6 +30,7 @@ import { badRequest, conflict } from '../http.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { headVersion, type DocumentRow } from './repo.ts';
 import { JOURNAL } from '../journal/store.ts';
+import { DASHBOARDS } from '../dashboards/model.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { addressHeld } from '../identity/things.ts';
@@ -62,6 +63,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   const slug = target.slug ?? document.slug;
   if (slugOf(slug) !== slug) throw badRequest(`${slug} is not a slug: lower case letters, digits, and single dashes${slugOf(slug) ? `; try ${slugOf(slug)}` : ''}`);
   if (slug === JOURNAL) throw badRequest(`${JOURNAL} is the address of a workspace's journal; pick another slug`);
+  if (slug === DASHBOARDS) throw badRequest(`${DASHBOARDS} is the address of a workspace's dashboards; pick another slug`);
   const across = to.id !== document.workspace_id;
   if (!across && slug === document.slug) return document;
   if (across) {

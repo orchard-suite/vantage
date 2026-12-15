@@ -52,6 +52,7 @@ describe('tokens', () => {
       const low = grounds.flatMap((g) => inks.filter((i) => contrast(i, g) < 4.5).map((i) => `${i} on ${g}`));
       expect(low).toEqual([]);
       expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.onAccent, t.accentHover)).toBeGreaterThanOrEqual(4.5);
       for (const tone of [t.warn, t.bad, t.ok]) expect(contrast(tone.ink, tone.bg)).toBeGreaterThanOrEqual(4.5);
     }
   });

@@ -1,7 +1,8 @@
 /**
  * What every widget wears (VAN-5058): its name, its count, a link to the
  * page that holds all of it, and, while the page is customized, the sizes
- * its kind offers and Hide. An instrument (`Instrument`) is a widget whose
+ * its kind offers and Hide on Today, or on a dashboard its sizes, its moves,
+ * and Remove (`CellEditContext`), so both pages change a widget the same way. An instrument (`Instrument`) is a widget whose
  * small size is a number, a small picture, and one sentence; it opens in
  * place to show what its next size shows, without changing what the
  * person keeps. One that needs the person opens so at first, so what it
@@ -19,32 +20,60 @@ export interface Customize {
 
 export const CustomizeContext = createContext<Customize | undefined>(undefined);
 
+/** One widget's own controls on a dashboard while it is customized: it may sit there twice, so each holds its own. */
+export interface CellEdit {
+  /** Its name in the controls' labels, such as "Item SHOP-12". */
+  readonly label: string;
+  readonly size: (size: WidgetSize) => void;
+  readonly earlier?: (() => void) | undefined;
+  readonly later?: (() => void) | undefined;
+  readonly remove: () => void;
+}
+
+export const CellEditContext = createContext<CellEdit | undefined>(undefined);
+
 /** The page that holds all of a widget's things, as its header links it. */
 export interface More {
   readonly href: string;
   readonly text: string;
 }
 
-/** The sizes a kind offers and Hide, while the page is customized. */
+/** The sizes a kind offers, then Hide on Today, or the moves and Remove on a dashboard, while the page is customized. */
 function Controls({ kind, size }: { readonly kind: WidgetKind; readonly size: WidgetSize }) {
   const c = useContext(CustomizeContext);
-  if (!c) return null;
+  const cell = useContext(CellEditContext);
+  if (!c && !cell) return null;
   const w = WIDGETS[kind];
+  const name = cell?.label ?? w.name;
   return (
     <span className="wg-ed">
       {w.sizes.length > 1 ? (
-        <span className="wg-sz" role="radiogroup" aria-label={`How much ${w.name} shows`}>
+        <span className="wg-sz" role="radiogroup" aria-label={`How much ${name} shows`}>
           {w.sizes.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={s === size} title={w.shows[s]} onClick={() => c.size(kind, s)}>
+            <button key={s} type="button" role="radio" aria-checked={s === size} title={w.shows[s]} onClick={() => s !== size && (cell ? cell.size(s) : c!.size(kind, s))}>
               {SIZE_WORD[s]}
             </button>
           ))}
         </span>
       ) : null}
-      <button type="button" className="btn sm ghost" onClick={() => c.hide(kind)}>
-        <Icon name="eyeoff" size={13} />
-        Hide
-      </button>
+      {cell ? (
+        <span className="wg-mv">
+          <button type="button" className="btn sm ghost" disabled={!cell.earlier} aria-label={`Move ${name} earlier`} onClick={cell.earlier}>
+            <Icon name="left" size={13} />
+          </button>
+          <button type="button" className="btn sm ghost" disabled={!cell.later} aria-label={`Move ${name} later`} onClick={cell.later}>
+            <Icon name="right" size={13} />
+          </button>
+          <button type="button" className="btn sm ghost" aria-label={`Remove ${name}`} onClick={cell.remove}>
+            <Icon name="trash" size={13} />
+          </button>
+        </span>
+      ) : (
+        <button type="button" className="btn sm ghost" onClick={() => c!.hide(kind)}>
+          <Icon name="eyeoff" size={13} />
+          Hide
+        </button>
+      )}
     </span>
   );
 }
@@ -54,6 +83,7 @@ export function Head({
   kind,
   size,
   icon,
+  title,
   count,
   hint,
   more,
@@ -62,6 +92,8 @@ export function Head({
   readonly kind: WidgetKind;
   readonly size: WidgetSize;
   readonly icon: IconName;
+  /** The name it shows in place of its kind's: what a widget that points at one thing points at. */
+  readonly title?: string | undefined;
   readonly count?: number | undefined;
   readonly hint?: string | undefined;
   readonly more?: More | undefined;
@@ -71,7 +103,7 @@ export function Head({
     <header className="wg-h">
       <h2 className="wg-name">
         <Icon name={icon} size={14} />
-        {WIDGETS[kind].name}
+        {title ?? WIDGETS[kind].name}
         {count !== undefined ? <span className="wg-c">{count}</span> : null}
       </h2>
       {hint ? <span className="wg-hint">{hint}</span> : null}

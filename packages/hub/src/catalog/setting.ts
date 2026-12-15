@@ -25,11 +25,16 @@ export const CatalogPushSchema = z
 
 export type CatalogPush = z.output<typeof CatalogPushSchema>;
 
-/** The hub's CATALOG_ASK setting: the catalog's API, and the secret holding a token with actions.list and actions.ask. */
+/** The hub's CATALOG_ASK setting: the catalog's API, the secret holding a token with actions.list, actions.ask, and queries.read, and where a person opens the catalog. */
 export const CatalogAskSchema = z
   .object({
     url: z.url().transform((u) => u.replace(/\/$/, '')).describe("The catalog's API, such as https://catalog.example.com"),
-    token: z.string().min(1).describe('The secret that holds a catalog token with actions.list and actions.ask: a store name, or env:<NAME>'),
+    token: z.string().min(1).describe('The secret that holds a catalog token with actions.list and actions.ask, and queries.read for a dashboard\'s Orrery widgets: a store name, or env:<NAME>'),
+    web: z
+      .url()
+      .transform((u) => u.replace(/\/$/, ''))
+      .optional()
+      .describe("The catalog's pages a person opens, such as https://orrery.example.com; with it an Orrery widget links its query there"),
   })
   .strict();
 

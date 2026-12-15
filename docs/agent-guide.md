@@ -2092,6 +2092,49 @@ workspace, so fix those by hand. A deleted document's address answers
 410 with where its views went (`details.went`), when a split recorded
 them.
 
+## Dashboards
+
+A dashboard is a tab beside Today that a person lays out: a name and
+widgets in order, each at a size its kind offers. Its address is
+`<workspace>/dashboards/<slug>`; `<workspace>/dashboards` lists a
+workspace's. A person's own live in their personal workspace (`~`); a
+space's show for every member of the space, after their own, and only
+the space's owner changes them. Its text is YAML, the order of the list
+the order on the page:
+
+```yaml
+name: Launch week
+widgets:
+  - kind: asks
+    size: m
+  - kind: item
+    size: m
+    ref: SHOP-12
+  - kind: orrery
+    size: l
+    ref: open-tickets
+```
+
+The kinds are Today's (`day`, `asks`, `sprout`, `agents`, `goals`,
+`upkeep`, `shipped`, `programs`), each read as the person who opens the
+dashboard, four that point at one thing in `ref`: `item` (a key),
+`program` (a program's scope id), `orrery` (an Orrery saved query's id),
+and `action` (an Orrery self-service action's id), and `actions`, the
+list of every Orrery action the person may run. Orrery is read as the
+person through the catalog. Only a person runs an action, from its Run
+on the page: `GET /orrery/actions/<id>` answers its form and what it
+runs on, and `POST /orrery/actions/<id>/run` with `target` and `inputs`
+asks Orrery in their name. An agent's token is refused; an agent runs
+an action through Orrery's own tools. A size the kind does not
+offer, an unknown kind, or a `ref` where none belongs is refused, never
+dropped. `vantage_outline <workspace>/dashboards/<slug>` says what each
+widget shows; `vantage_patch` changes a size or the order; a write of
+empty text removes it. A pin, a copy, and the list of the ones a person
+changes are over HTTP: `GET /dashboards`, `POST /dashboards`,
+`PUT` and `DELETE /dashboards/<workspace>/<slug>`, and `POST
+/dashboards/<workspace>/<slug>/pin` or `/copy`. A document cannot take
+the slug `dashboards`.
+
 ## Journal
 
 A personal workspace keeps a journal: one Markdown page a day, addressed

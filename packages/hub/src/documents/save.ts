@@ -10,6 +10,7 @@ import { refuseHiddenChange } from '../access/narrowing.ts';
 import { holdIfSensitive } from '../access/guard.ts';
 import { queueBundleNotices } from '../bundles/notify.ts';
 import { JOURNAL } from '../journal/store.ts';
+import { DASHBOARDS } from '../dashboards/model.ts';
 import { slug as slugOf } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
@@ -280,6 +281,6 @@ const sameDetail = (a: BindDetail, b: BindDetail | null): boolean => !!b && (['k
 async function uniqueSlug(tx: Db, orgId: string, workspaceId: string, base: string): Promise<string> {
   let s = base;
   // The journal's address is no document's slug (VAN-3083), and an address another document held stays its own (VAN-3045).
-  for (let i = 2; s === JOURNAL || (await maybe(tx, 'select 1 as x from documents where workspace_id = $1 and slug = $2', [workspaceId, s])) || (await addressHeld(tx, orgId, 'document', workspaceId, s)); i++) s = `${base}-${i}`;
+  for (let i = 2; s === JOURNAL || s === DASHBOARDS || (await maybe(tx, 'select 1 as x from documents where workspace_id = $1 and slug = $2', [workspaceId, s])) || (await addressHeld(tx, orgId, 'document', workspaceId, s)); i++) s = `${base}-${i}`;
   return s;
 }

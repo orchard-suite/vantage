@@ -7,23 +7,15 @@
  * does not draw, or that needs the reader's own sign-in there, sends the
  * reader to that system's page.
  */
-import type { Approval, ApprovalAction, ApprovalInput } from '../catalog/ask.ts';
+import type { Approval, ApprovalAction } from '../catalog/ask.ts';
+import { formOf, type FormField } from '../catalog/form.ts';
 import { whyOf } from './approval-why.ts';
 import { clockOf } from '../day.ts';
 import type { Prose } from './desk-stage-model.ts';
 
-/** An input the page draws: one line, several lines, a switch, or one value of a fixed list. */
-export interface ApprovalField {
-  readonly name: string;
-  readonly label: string;
-  readonly type: 'line' | 'text' | 'check' | 'pick';
-  readonly required: boolean;
-  readonly values?: readonly string[];
-}
-
 /** One act: a form of the inputs it asks, or a link to the owning system when it asks for what the page does not draw. */
 export type ApprovalAct =
-  | { readonly id: string; readonly title: string; readonly hint?: string; readonly primary: boolean; readonly fields: readonly ApprovalField[] }
+  | { readonly id: string; readonly title: string; readonly hint?: string; readonly primary: boolean; readonly fields: readonly FormField[] }
   | { readonly id: string; readonly title: string; readonly out: string };
 
 export type ApprovalModel =
@@ -41,21 +33,11 @@ export type ApprovalModel =
     }
   | { readonly found: false };
 
-function field(name: string, def: ApprovalInput): ApprovalField | undefined {
-  if (def.many) return undefined;
-  const base = { name, label: def.title ?? name, required: def.required === true };
-  if (def.type === 'string') return { ...base, type: 'line' };
-  if (def.type === 'text' || def.type === 'markdown') return { ...base, type: 'text' };
-  if (def.type === 'boolean') return { ...base, type: 'check', required: false };
-  if (def.type === 'enum' && Array.isArray(def.values)) return { ...base, type: 'pick', values: def.values };
-  return undefined;
-}
-
 function act(a: Approval, x: ApprovalAction, i: number): ApprovalAct | undefined {
-  const fields = Object.entries(x.inputs).map(([name, def]) => field(name, def));
+  const fields = formOf(x.inputs);
   // Only the person's own sign-in in the owning system makes it, so it opens there.
-  if (x.ownSignIn || fields.some((f) => f === undefined)) return a.url ? { id: x.id, title: x.title, out: a.url } : undefined;
-  return { id: x.id, title: x.title, ...(x.description ? { hint: x.description } : {}), primary: i === 0, fields: fields as ApprovalField[] };
+  if (x.ownSignIn || !fields) return a.url ? { id: x.id, title: x.title, out: a.url } : undefined;
+  return { id: x.id, title: x.title, ...(x.description ? { hint: x.description } : {}), primary: i === 0, fields };
 }
 
 export function approvalModel(a: Approval | undefined): ApprovalModel {

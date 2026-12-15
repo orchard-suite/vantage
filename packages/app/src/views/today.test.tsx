@@ -34,7 +34,7 @@ function widgets(asks: readonly TodayAsk[] = [{ row: accept.row, stage: accept }
 }
 
 function today(o: Partial<ViewOf<'today'>> = {}): ViewOf<'today'> {
-  return { kind: 'today', at: '2026-12-09T17:00:00.000Z', counts: { asks: 3, upkeep: 0, shipped: 1, behind: 1, goals: 3, stopped: 0, risk: 0 }, widgets: widgets(), hidden: ['day'], ...o };
+  return { kind: 'today', at: '2026-12-09T17:00:00.000Z', counts: { asks: 3, upkeep: 0, shipped: 1, behind: 1, goals: 3, stopped: 0, risk: 0 }, widgets: widgets(), hidden: ['day'], tabs: { own: [], shared: [], hidden: [], spaces: [] }, ...o };
 }
 
 const acts = (o: Partial<Acts> = {}): Acts => ({ act: () => undefined, say: () => undefined, refresh: async () => undefined, ...o });
@@ -65,6 +65,9 @@ describe('Today', () => {
       ['1goal behind', '#goals'],
     ]);
     expect([...container.querySelectorAll('.td-main > .wg')].map((s) => s.id)).toEqual(['asks', 'ask']);
+    // Today is the first tab; with no dashboard yet, the plus makes one.
+    expect([...container.querySelectorAll('.vtabs a')].map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([['Today', 'page']]);
+    expect(container.querySelector('.hb-new summary')!.getAttribute('aria-label')).toBe('New dashboard');
     expect([...container.querySelectorAll('.td-side > .wg')].map((s) => s.id)).toEqual(['agents', 'goals', 'upkeep', 'shipped', 'programs']);
     // A program that needs the reader says so in its sentence; a goal behind pace says so; a failed run reads failed.
     expect(container.querySelector('#programs .wg-s')!.textContent).toBe('needs a look: Shop is on watch, 2 asks waiting on people.');

@@ -1160,6 +1160,44 @@ export interface IndexTarget {
   by default; a person may pick the Inbox, My work, or a program's space,
   which opens when they come from outside the hub. A person with nothing yet meets the
   Welcome.
+- Dashboards are tabs beside Today (VAN-5058 as VAN-5059 points 5 and 11
+  amend it), above its line: Today first, then the person's own, then,
+  after a rule, those shared from the spaces they belong to, each with
+  its space's name. There is no place for them on the rail. A dashboard
+  (`/dashboard/<workspace>/<slug>`) is a name and widgets in order, each
+  with its size; they sit across four columns, each as wide as its size
+  spans and as tall as what it shows, packed in order so no hole sits
+  under a short one, two columns under 1100 pixels and one on a phone. Every kind
+  Today draws can be added, and five that only a dashboard holds. Four
+  point at one thing: an item (its state, whose move, its goal's bar, and
+  at the medium size its Done when line by line), a program (its health
+  and its work), an Orrery saved query (its first 8 or 25 rows, as Orrery
+  shows them to the person, and a link that opens it in Orrery), and an
+  Orrery self-service action (its section, its last run, and Run). The
+  fifth is the list of every Orrery action the person may run, by
+  section, six at the medium size and every one at the large. Orrery is
+  read and asked through the catalog `for=` the person, never with the
+  hub's reach (VAN-5058 point 8). Run opens the action's form in a
+  dialog when the hub draws every input (one line, several lines, a
+  switch, one value of a fixed list, and up to 50 things to run it on),
+  as an approval's act does (VAN-5013); the run is asked in the person's
+  name, an action that asks for a check shows what was filled in first,
+  and what the run did shows in place with a link to it in Orrery. Any
+  other form opens in Orrery. Only a person runs one; an agent's token
+  is refused. A thing the person may not open, or that is gone, says so
+  in its place. The plus beside the tabs names a new one, for the person
+  alone or for everyone in a space they own; its owner changes it in
+  place (Customize, as on Today): Add a widget (a gallery of every kind,
+  built from the catalog), each widget's sizes by its buttons or by
+  dragging its corner, arrows and dragging to move it,
+  Remove, a new name, and Delete, each change saved at once from the
+  version read. An item's page, a goal's, and a program's offer Pin to
+  dashboard, onto any dashboard the person changes or a new one; a pin
+  never lands on Today. A person's own dashboards live in their personal
+  workspace; a space's are its owner's to change, and each member reads
+  them, hides one (`dashboards.hidden`), or copies it to their own. A
+  dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
+  with the five verbs.
 - My work (`/mine`, VAN-5044) shows what is coming for the person, from
   now to later. The year's goals sit in one line on top, behind pace
   counted, that opens to every goal against pace. Under it the person's

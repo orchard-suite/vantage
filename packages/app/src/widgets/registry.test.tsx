@@ -38,6 +38,22 @@ describe('the widget registry', () => {
     }
   });
 
+  test('an item, a program, and an Orrery query each show their own name, and say in place when they cannot be read', () => {
+    const item: WidgetSlot = { kind: 'item', size: 'm', ref: 'SW-4', data: { key: 'SW-4', title: 'Cache the prices', href: '/w/shop/work/SW-4', kindName: 'Shop work', state: 'Building', cls: 'in-progress', turn: 'Your move', criteria: [{ text: 'The cache warms on deploy.', met: true }, { text: 'Pages load fast.', met: false }] } };
+    const drawn = at(item, 'm');
+    expect(drawn.querySelector('.wg-name')!.textContent).toBe('Shop work SW-4');
+    expect(drawn.querySelector('.wg-pt')!.getAttribute('href')).toBe('/w/shop/work/SW-4');
+    expect(drawn.querySelector('.wg-crh')!.textContent).toBe('Done when: 1 of 2 met');
+    expect(at(item, 's').querySelector('.wg-crit')).toBeNull();
+    const query: WidgetSlot = { kind: 'orrery', size: 'm', ref: 'q1', data: { title: 'Open tickets', href: 'https://orrery.example.com/query/q1', columns: [{ id: 'title', title: 'Title' }], rows: [{ key: 'a', values: ['Printer jam'] }], kept: 9 } };
+    const table = at(query, 'm');
+    expect(table.querySelector('.wg-name')!.textContent).toBe('Open tickets9');
+    expect([...table.querySelectorAll('th')].map((c) => c.textContent)).toEqual(['Title']);
+    expect(table.querySelector('a.wg-all')!.textContent).toBe('8 more in Orrery');
+    const gone: WidgetSlot = { kind: 'program', size: 's', ref: 'beacon', data: { missing: 'program beacon is not one this hub knows' } };
+    expect(at(gone, 's').querySelector('.wg-miss')!.textContent).toBe('program beacon is not one this hub knows');
+  });
+
   test('the asks and Ask Sprout draw at every size they offer', () => {
     const asks: WidgetSlot = { kind: 'asks', size: 'm', place: 'main', data: { rows: [], total: 0, lanes: { approve: 0, answer: 0, decide: 0, do: 0 } } };
     const sprout: WidgetSlot = { kind: 'sprout', size: 'm', place: 'main', data: { questions: ['What stopped?'] } };
