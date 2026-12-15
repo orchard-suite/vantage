@@ -8,7 +8,7 @@ import { DEFAULT_CHANNEL, setChannels } from '../notify/notify.ts';
 import { findItem } from './access.ts';
 import { addDays } from './due.ts';
 import { rebuild } from './store.ts';
-import { hold, move, note, put, watch } from './write.ts';
+import { hold, link, move, note, put, watch } from './write.ts';
 import { claim } from './work.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { duePass } from './notify-items.ts';
@@ -114,6 +114,32 @@ views:
     await move(t.ctx, bob.principal, 'ADA-1', { to: 'done' }, 'm3');
     await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing', note: 'One more case.' }, 'm4');
     expect(await kinds(bob)).toEqual(['waiting']);
+  });
+
+  test("a request's asker hears when the work it became is done, with a link to their request", async () => {
+    const { t, ada, bob, told, ws } = await seeded();
+    const TASKS = `title: Shop tasks
+kind: { prefix: ST, name: Shop tasks, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How a task moves
+    states:
+      - { id: open, text: Open, class: not-started }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: open, to: done, label: finish, who: [author] }
+`;
+    for (const yaml of ['title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n', TASKS]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    const asked = (await put(t.ctx, bob.principal, { kind: 'REQ', title: 'Show the sale price' }, 'p1')).key;
+    const work = (await put(t.ctx, ada.principal, { kind: 'ST', title: 'Strike the list price' }, 'p2')).key;
+    await link(t.ctx, ada.principal, work, { rel: 'came-from', target: asked }, 'l1');
+    await move(t.ctx, ada.principal, asked, { to: 'accepted' }, 'm1');
+    const before = (await told(bob)).length;
+    await move(t.ctx, ada.principal, work, { to: 'done' }, 'm2');
+    const heard = (await told(bob)).slice(before);
+    expect(heard.map((n) => [n.kind, n.title])).toEqual([['request', `${asked} is done: Show the sale price`]]);
+    expect(heard[0]!.body).toContain(`/w/${ws.slug}/work/${asked}`);
   });
 
   test('a note that names a person who may read the space tells them', async () => {
