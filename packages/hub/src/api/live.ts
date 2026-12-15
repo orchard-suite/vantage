@@ -17,7 +17,7 @@ import { requireRoom } from '../roles.ts';
 import { HttpError } from '../http.ts';
 import { liveBack } from '../live/session.ts';
 import { seatBack } from '../sprout/seats.ts';
-import { sharedBack } from '../sprout/hosts.ts';
+import { sharedBack } from '../sprout/shared-back.ts';
 import { keepFiles, keptFiles } from '../sprout/kept-files.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
 

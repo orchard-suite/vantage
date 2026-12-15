@@ -4683,7 +4683,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-3119), or the organization's monthly cap holds back;
   any other is posted straight to the runtime's events address with a
   bearer token as a `vantage.job.fired` CloudEvent, tried again until it
-  is taken or refused, and keyed by its run id. The runtime reads the
+  is taken or refused, and keyed by its run id. While the runtime holds
+  the shared host's line, a fire runs there instead, as a conversation on
+  its template whose first message is its brief (ORC-0077 point 1): its
+  person's, or its installer's for a space job, out of their list, its
+  turns paid by the install's budget, never their allowance. The runtime reads the
   install back at `/api/v1/installs/<id>?person=`, with its budget,
   whose window it holds its runs to in place of the template's. Each switch shows a
   meter from the catalog's `agent_run` entries and its last run, with the

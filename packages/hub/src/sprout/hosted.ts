@@ -59,6 +59,8 @@ interface Hosted {
   readonly host: string;
   readonly title: string;
   readonly template: string | null;
+  /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */
+  readonly job_run: string | null;
   /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
   waited: number | null;
   state: 'closed' | 'opening' | 'open';
@@ -85,7 +87,7 @@ const QUEUED = "select q.id, q.text, q.fresh, q.scheduled, q.steered from sprout
 async function lock(tx: Db, id: string): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.fresh
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.fresh
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id],
@@ -380,8 +382,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           at.turn = null;
           done.push(e.turn);
           await untime(tx, at);
-          // A turn on the shared host spends the hub's model allowance, as a turn in the hub does; one on a person's machine spends their own sign-in.
-          if (key.userId === undefined) {
+          // A turn on the shared host spends the hub's model allowance, as a turn in the hub does; one on a person's machine spends their own sign-in, and a job's its install's budget, which the runtime meters in the catalog.
+          if (key.userId === undefined && at.job_run === null) {
             const message = (await maybe<{ id: string }>(tx, 'select id from sprout_queue where conversation_id = $1 and turn = $2 and steered is null', [at.id, e.turn]))?.id;
             await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: e.model, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ...(message ? { message } : {}) });
           }

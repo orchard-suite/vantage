@@ -190,6 +190,17 @@ for it (`GET /api/v1/sprout/shared/<conversation>`): its person, whether it
 still runs there, and what its person may still spend. Each turn there
 counts against its person's model allowance.
 
+A job the hub fires runs there too, as a conversation (ORC-0077 point 1),
+while the runtime holds the shared host's line. Its conversation is its
+person's, or for a space job its installer's, on the job's template, and
+its first message is the fire's brief. Its read-back names the job
+(`job`: the install, the run, its workspace, mode, and how it acts), and
+what it may spend is what the install may still spend. Graft lends its
+tools that job's authority and writes each turn as the run's entry in
+the catalog, where the hub meters the install. So a job's turns never
+count against its person's allowance, and its person's list of
+conversations leaves it out.
+
 A sandbox is throwaway (ORC-0077 point 9). When a conversation there goes
 quiet, Graft packs its work folder, with the agent's own session in it, and
 keeps it in the hub (`PUT /api/v1/sprout/shared/<conversation>/files`, one

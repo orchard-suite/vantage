@@ -1,0 +1,66 @@
+/**
+ * A conversation on the shared host as the runtime reads it back before it
+ * opens a sandbox for it, and before each turn (ORC-0077 points 4 and 1):
+ * its person, whether it still runs there, and what it may still spend.
+ * A fired job's conversation names its job, and spends its install's
+ * budget, which the runtime holds its agent to in place of its person's
+ * allowance.
+ */
+import type { Principal } from '../auth/principal.ts';
+import type { AppContext } from '../context.ts';
+import { maybe } from '../db/db.ts';
+import { forbidden, notFound } from '../http.ts';
+import { installRoom } from '../jobs/room.ts';
+import { installById, type Acts, type Mode } from '../jobs/install.ts';
+import type { FiredJob } from '../jobs/conversation.ts';
+import { isRunner } from '../jobs/view.ts';
+import { allowance, left } from '../revise/limits.ts';
+import { overrides } from '../roles.ts';
+import { personOf, SHARED_HOST } from './hosts.ts';
+
+/** The job a conversation on the shared host is, as the runtime reads it back: its install, run, workspace, mode, how it acts, and who turned it on; with what the install may still spend. */
+export interface SharedJob {
+  readonly install: string;
+  readonly run: string;
+  readonly workspace: string;
+  readonly mode: Mode;
+  readonly acts: Acts;
+  readonly by: string;
+  readonly budget_usd: number;
+}
+
+/** The job a conversation runs, undefined for a person's own. */
+export async function sharedJob(ctx: AppContext, orgId: string, run: string): Promise<SharedJob | undefined> {
+  const f = await maybe<{ install_id: string; event: { data: FiredJob } }>(ctx.db, 'select install_id, event from job_fires where org_id = $1 and run = $2', [orgId, run]);
+  const i = f ? await installById(ctx.db, orgId, f.install_id) : undefined;
+  if (!f || !i) return undefined;
+  const room = await installRoom(ctx, i);
+  return { install: i.id, run, workspace: f.event.data.workspace, mode: i.mode, acts: i.acts, by: await personOf(ctx.db, i.onBy ?? i.installedBy), budget_usd: room.usd };
+}
+
+/** A conversation on the shared host as Graft reads it back before it opens a sandbox for it, and before each turn. */
+export interface SharedBack {
+  readonly id: string;
+  /** Who it runs for, by sign-in address. */
+  readonly person: string;
+  /** Whether it still runs on the shared host: its person has not deleted it, nor moved it. */
+  readonly open: boolean;
+  /** What its person may still spend on the model, in US dollars; Graft holds the sandbox's agent to it at the gate. */
+  readonly budget_usd: number;
+  /** The fired job's run it is, with the install it runs for (ORC-0077 point 1); then budget_usd is what the install may still spend. */
+  readonly job?: SharedJob;
+}
+
+/** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
+const UNLIMITED_USD = 1_000_000;
+
+/** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
+export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
+  if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
+  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null }>(ctx.db, 'select user_id, host, job_run from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  if (!r) throw notFound(`conversation ${id}`);
+  const job = r.job_run ? await sharedJob(ctx, p.orgId, r.job_run) : undefined;
+  const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
+  const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
+  return { id, person: await personOf(ctx.db, r.user_id), open: r.host === SHARED_HOST, budget_usd: usd, ...(job ? { job: { ...job, budget_usd: usd } } : {}) };
+}

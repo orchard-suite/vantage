@@ -9,14 +9,10 @@
  * a conversation on an agent template its person holds, in a sandbox of its
  * own, where the estate turns it on (`hosts.shared`).
  */
-import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { forbidden, HttpError, notFound } from '../http.ts';
-import { isRunner } from '../jobs/view.ts';
-import { allowance, left } from '../revise/limits.ts';
-import { overrides } from '../roles.ts';
+import { HttpError } from '../http.ts';
 import type { SproutHost } from './contract.ts';
 import { sproutSettings } from './settings.ts';
 import type { Owner } from './store.ts';
@@ -98,27 +94,4 @@ export async function heldHost(db: Db, key: HostKey): Promise<void> {
 export async function personOf(db: Db, userId: string): Promise<string> {
   const row = await maybe<{ person: string }>(db, 'select coalesce(email, subject) as person from users where id = $1', [userId]);
   return row?.person ?? '';
-}
-
-/** A conversation on the shared host as Graft reads it back before it opens a sandbox for it, and before each turn. */
-export interface SharedBack {
-  readonly id: string;
-  /** Who it runs for, by sign-in address. */
-  readonly person: string;
-  /** Whether it still runs on the shared host: its person has not deleted it, nor moved it. */
-  readonly open: boolean;
-  /** What its person may still spend on the model, in US dollars; Graft holds the sandbox's agent to it at the gate. */
-  readonly budget_usd: number;
-}
-
-/** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
-const UNLIMITED_USD = 1_000_000;
-
-/** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
-export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
-  if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ user_id: string; host: string | null }>(ctx.db, 'select user_id, host from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
-  if (!r) throw notFound(`conversation ${id}`);
-  const budget = left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
-  return { id, person: await personOf(ctx.db, r.user_id), open: r.host === SHARED_HOST, budget_usd: Number.isFinite(budget) ? budget : UNLIMITED_USD };
 }
