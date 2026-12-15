@@ -1,6 +1,6 @@
 {
   "name": "vantage",
-  "version": "6.93.1",
+  "version": "6.94.0",
   "private": true,
   "description": "Intent, on the record: an organization's decisions, standards, and exceptions, with code-first diagrams. Built for agents.",
   "license": "MIT",
