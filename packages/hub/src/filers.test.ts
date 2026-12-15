@@ -1,6 +1,6 @@
 /** Who files into a space's request kind (VAN-2027): its members and the filers it names, every way in, and a filer opens nothing else. */
 import { describe, expect, test } from 'bun:test';
-import { headVersionOf, spaceSettings, testApp } from './testing.ts';
+import { headVersionOf, spaceSettings, world } from './testing.ts';
 import { HttpError } from './http.ts';
 import { accessibleWorkspaces, memberWorkspaces } from './authz.ts';
 import { documentReaders } from './mentions.ts';
@@ -18,14 +18,19 @@ views: []
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const shop = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const cy = await t.bearer('cy');
   const ws = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).body) as { slug: string; id: string };
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: ASKS }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+  return { ada, bob, cy, ws, wsId };
+});
+
+async function seeded() {
+  const t = await shop();
+  const { ada, bob, cy, ws, wsId } = t.made;
   const members = (list: { who: string; role: string }[]) => t.json(`/api/v1/workspaces/${ws.slug}/members`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: list }) });
   const door = async () => (await t.ctx.db.query<{ id: string }>("select id from filers where workspace_id = $1 and subject_kind = 'org'", [wsId]))[0]?.id;
   const stands = async (key: string) => (await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, key))).askerStands;
