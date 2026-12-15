@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.76.0](https://github.com/orchard-suite/vantage/compare/v6.75.2...v6.76.0) (2026-12-15)
+
+### Features
+
+* **vantage:** keep a quiet chat's files ([30fc986](https://github.com/orchard-suite/vantage/commit/30fc98628effc72b3fd27dc6663322675810278c))
+
 ## [6.75.2](https://github.com/orchard-suite/vantage/compare/v6.75.1...v6.75.2) (2026-12-15)
 
 ### Bug Fixes
