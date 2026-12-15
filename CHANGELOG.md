@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.69.2](https://github.com/orchard-suite/vantage/compare/v6.69.1...v6.69.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give the shared host table its answer ([7e1720c](https://github.com/orchard-suite/vantage/commit/7e1720cfebdedacf71e6f0b822ef4726dfc3352e))
+
 ## [6.69.1](https://github.com/orchard-suite/vantage/compare/v6.69.0...v6.69.1) (2026-12-15)
 
 ### Bug Fixes
