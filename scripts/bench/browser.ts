@@ -45,7 +45,32 @@ export interface PageTiming {
   /** The request that ended last in the slowest load, by its route, and when it ended. */
   readonly slowest: { readonly path: string; readonly ms: number };
   readonly requests: number;
+  /** Every request of the slowest load, by its route's shape, from when it began to when it ended: a request that begins only as another ends waits on it. */
+  readonly waterfall: readonly Request[];
   readonly error?: string;
+}
+
+interface Request {
+  readonly path: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The words a space's path uses for its own parts; any other segment there names a document. */
+const PARTS = new Set(['work', 'decisions', 'records', 'goals', 'api', 'plan', 'map', 'pages', 'settings']);
+
+/** A path cut to its route's shape: a space, a document, and any segment holding a digit become placeholders, so no name leaves the twin. */
+export function shapeOf(path: string): string {
+  const seg = path.split('/');
+  return seg
+    .map((x, i) => {
+      if (!x) return x;
+      if (seg[i - 1] === 'w' || seg[i - 1] === 'spaces' || seg[i - 1] === 'workspaces') return ':workspace';
+      if (seg[i - 1] === 'program' || seg[i - 1] === 'scopes') return ':scope';
+      if (seg[1] === 'w' && i === 3 && !PARTS.has(x)) return ':doc';
+      return /^v\d+$/.test(x) || (!/\d/.test(x) && x.length <= 24) ? x : ':id';
+    })
+    .join('/');
 }
 
 const result = JSON.parse(readFileSync(opt('run'), 'utf8')) as StepResult;
@@ -66,22 +91,28 @@ try {
     const times: number[] = [];
     let slowest = { path: '', ms: 0 };
     let requests = 0;
+    let waterfall: Request[] = [];
     let error: string | undefined;
     // A page that reads the person's day waits out the hub's hold on it, so each load reads the day as a person opening it fresh does.
     const day = p.path === '/' || s(p.id).steps(subject).flat().some((a) => a.path.startsWith('/api/v1/day'));
     for (let i = 0; i <= LOADS; i++) {
       if (day && i) await Bun.sleep(HELD_MS + 1000);
       const page = await context.newPage();
-      const inFlight = new Set<unknown>();
+      const inFlight = new Map<unknown, number>();
       const ended: { path: string; at: number }[] = [];
+      const fall: Request[] = [];
       let last = performance.now();
       const t0 = performance.now();
       // A live stream of changes stays open while the page does: it is no data the page waits on.
-      page.on('request', (r) => void (waited(r) && inFlight.add(r)));
+      page.on('request', (r) => void (waited(r) && inFlight.set(r, performance.now() - t0)));
       const done = (r: { url(): string }): void => {
-        if (!inFlight.delete(r)) return;
+        const start = inFlight.get(r);
+        if (start === undefined) return;
+        inFlight.delete(r);
         last = performance.now();
-        ended.push({ path: new URL(r.url()).pathname, at: last - t0 });
+        const path = new URL(r.url()).pathname;
+        ended.push({ path, at: last - t0 });
+        fall.push({ path: shapeOf(path), start: Math.round(start), end: Math.round(last - t0) });
       };
       page.on('requestfinished', done);
       page.on('requestfailed', done);
@@ -102,12 +133,13 @@ try {
       requests = Math.max(requests, ended.length);
       if (ms >= slowest.ms) {
         const end = ended.sort((a, b) => b.at - a.at)[0];
-        slowest = { path: end?.path ?? p.path, ms: Math.round(end?.at ?? ms) };
+        slowest = { path: shapeOf(end?.path ?? p.path), ms: Math.round(end?.at ?? ms) };
+        waterfall = fall.sort((a, b) => a.start - b.start);
       }
     }
     const sorted = [...times].sort((a, b) => a - b);
     const at = (q: number): number => sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)] ?? 0;
-    out.push({ surface: p.id, n: times.length, p50: at(0.5), p95: at(0.95), max: sorted[sorted.length - 1] ?? 0, budget: budgetOf(p.id), slowest, requests, ...(error ? { error } : {}) });
+    out.push({ surface: p.id, n: times.length, p50: at(0.5), p95: at(0.95), max: sorted[sorted.length - 1] ?? 0, budget: budgetOf(p.id), slowest, requests, waterfall, ...(error ? { error } : {}) });
     console.error(`${p.id}: p50 ${at(0.5)} ms, p95 ${at(0.95)} ms, last to end ${slowest.path} at ${slowest.ms} ms${error ? `, ${error}` : ''}`);
   }
 } finally {
