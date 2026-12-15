@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.110.0](https://github.com/orchard-suite/vantage/compare/v6.109.11...v6.110.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a step is a card on its work ([b3b7c77](https://github.com/orchard-suite/vantage/commit/b3b7c77ea1b000488478194d351a1008eb6154f4))
+
 ## [6.109.11](https://github.com/orchard-suite/vantage/compare/v6.109.10...v6.109.11) (2026-12-15)
 
 ### Bug Fixes
