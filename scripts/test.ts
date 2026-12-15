@@ -1,48 +1,47 @@
 /**
- * `bun run test`: every test file, split across processes so the suite uses
- * the machine's cores instead of one. Bun runs the files it is given one
- * after another in a single process; this runs several of those at once,
- * balanced by how long each file took the last time, and adds their counts
- * up the way one run would print them. Every run on the machine shares one
- * pool of that many processes (`test-slots.ts`), so runs at once take turns
- * instead of each starting its own set.
+ * `bun run test`: the test files this tree's change can reach, split across
+ * processes so the run uses the machine's cores instead of one. Bun runs
+ * the files it is given one after another in a single process; this runs
+ * several of those at once, balanced by what each file cost the last time,
+ * and adds their counts up the way one run would print them. Every run on
+ * the machine shares one pool of that many processes (`test-slots.ts`), so
+ * runs at once take turns instead of each starting its own set.
  *
- * With arguments it is plain `bun test` with them, for running a few files.
- * VANTAGE_TEST_JOBS sets how many processes run at once.
+ *   bun run test                  the files the change since origin/main reaches (`test-reach.ts`)
+ *   bun run test --all            every file
+ *   bun run test --all --part 2/6 the second of six even parts of every file, as GitHub runs them
+ *   bun run test <files or words> plain `bun test` with them, as one process
+ *
+ * A test file that costs more processor time than the limit fails the run
+ * (`test-cost.ts`). VANTAGE_TEST_JOBS sets how many processes run at once.
  */
 import { availableParallelism, homedir, tmpdir } from 'node:os';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { estimates, failures, fileTimes, print, shards, tally, units, type Tally } from './test-shards.ts';
+import { overLimit, type Costs } from './test-cost.ts';
+import { changedSince, reach, readTree } from './test-reach.ts';
+import { estimates, failures, part, print, shards, tally, units, type Tally } from './test-shards.ts';
 import { Slots } from './test-slots.ts';
 
 const TIMEOUT = ['--timeout', '30000'];
+/** What a landing lands on: the change is read against where this tree left it. */
+const BASE = 'origin/main';
 const root = join(import.meta.dir, '..');
 const args = process.argv.slice(2);
+const flag = (name: string): boolean => args.includes(name);
+const partOf = /^(\d+)\/(\d+)$/.exec(args[args.indexOf('--part') + 1] ?? '');
+const named = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--part');
 
 /** Per-file seconds from earlier runs on this machine; never part of the tree. */
 const TIMES = join(homedir(), '.cache', 'vantage', 'test-times.json');
 /** The test processes every run on this machine shares, from every checkout. */
 const SLOTS = join(homedir(), '.cache', 'vantage', 'test-slots');
-const jobs = Number(process.env.VANTAGE_TEST_JOBS) || Math.min(8, Math.max(1, Math.floor(availableParallelism() / 2)));
-const slots = new Slots(SLOTS, jobs, { onWait: () => console.error('bun test: another run holds test processes; each of these starts as one ends') });
-
-// A run of named files is one test process too: it takes a slot, so the machine's memory holds every run at once.
-if (args.length) {
-  const code = await slots.run(() => Bun.spawn(['bun', 'test', ...TIMEOUT, ...args], { cwd: root, stdio: ['inherit', 'inherit', 'inherit'] }).exited);
-  slots.close();
-  process.exit(code);
-}
+/** Files from before the limit that still cost more than it, one a line. A file leaves the list when it is rebuilt; the list goes when it is empty. */
+const OWED = join(root, 'scripts', 'test-over-limit.txt');
 /** The real-Postgres proofs share the one database VANTAGE_TEST_DATABASE_URL names, so they run in one process. */
 const SHARED_DATABASE = 'VANTAGE_TEST_DATABASE_URL';
-
-const files: { path: string; bytes: number }[] = [];
-for await (const path of new Bun.Glob('**/*.test.{ts,tsx}').scan({ cwd: root })) {
-  if (!path.split('/').includes('node_modules')) files.push({ path, bytes: Bun.file(join(root, path)).size });
-}
-const together = new Set(files.filter((f) => readFileSync(join(root, f.path), 'utf8').includes(SHARED_DATABASE)).map((f) => f.path));
-const times = readTimes();
-const plan = shards(units(estimates(files, times), together), jobs);
+const jobs = Number(process.env.VANTAGE_TEST_JOBS) || Math.min(8, Math.max(1, Math.floor(availableParallelism() / 2)));
+const slots = new Slots(SLOTS, jobs, { onWait: () => console.error('bun test: another run holds test processes; each of these starts as one ends') });
 
 const reports = mkdtempSync(join(tmpdir(), 'vantage-test-'));
 const started = performance.now();
@@ -56,8 +55,13 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
-console.error(`bun test: ${files.length} files across ${plan.length} processes`);
-const results = await Promise.all(plan.map((shard, i) => slots.run(() => runShard(shard, join(reports, `${i}.xml`)))));
+const plan = named.length ? [named] : await planned();
+if (!plan.length) {
+  slots.close();
+  rmSync(reports, { recursive: true, force: true });
+  process.exit(0);
+}
+const results = await Promise.all(plan.map((shard, i) => slots.run(() => runShard(shard, join(reports, `${i}.json`), named.length > 0))));
 slots.close();
 for (const r of results) await print(r.out, r.err);
 
@@ -72,19 +76,50 @@ for (const [i, r] of results.entries()) {
   }
   for (const k of Object.keys(sum) as (keyof Tally)[]) sum[k] += r.tally[k];
 }
-saveTimes(plan.map((_, i) => join(reports, `${i}.xml`)));
+const costs = readCosts(plan.map((_, i) => join(reports, `${i}.json`)));
+saveTimes(costs);
 rmSync(reports, { recursive: true, force: true });
+const slow = tooSlow(costs);
+if (slow.length) failed = true;
 
 const seconds = ((performance.now() - started) / 1000).toFixed(2);
 const counts = (['pass', 'skip', 'todo', 'fail'] as const).filter((k) => k === 'pass' || k === 'fail' || sum[k]).map((k) => ` ${sum[k]} ${k}`);
 const failedTests = results.flatMap((r) => failures(`${r.out}\n${r.err}`));
-const named = failedTests.length ? `\n\n${failedTests.join('\n')}` : '';
-await print('', `${named}\n${counts.join('\n')}\nRan ${sum.tests} tests across ${sum.files} files. [${seconds}s]\n`);
+const lines = [...failedTests, ...slow];
+await print('', `${lines.length ? `\n\n${lines.join('\n')}` : ''}\n${counts.join('\n')}\nRan ${sum.tests} tests across ${sum.files} files. [${seconds}s]\n`);
 process.exit(failed ? 1 : 0);
 
-/** Runs one shard and keeps its whole output, printed after all finish so no two shards' lines interleave. */
-async function runShard(shard: readonly string[], report: string): Promise<{ code: number; tally: Tally | undefined; out: string; err: string }> {
-  const child = Bun.spawn(['bun', 'test', ...TIMEOUT, '--reporter=junit', `--reporter-outfile=${report}`, ...shard.map((f) => `./${f}`)], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
+/** The files this run takes, split across the processes, with a line that says which and why. */
+async function planned(): Promise<string[][]> {
+  const files = await picked();
+  const sized = files.map((path) => ({ path, bytes: Bun.file(join(root, path)).size }));
+  const together = new Set(files.filter((f) => readFileSync(join(root, f), 'utf8').includes(SHARED_DATABASE)));
+  const all = units(estimates(sized, readTimes()), together);
+  return shards(partOf ? part(all, Number(partOf[1]), Number(partOf[2])) : all, jobs);
+}
+
+async function picked(): Promise<readonly string[]> {
+  const tree = await readTree(root);
+  const { tests } = tree;
+  if (flag('--all')) {
+    console.error(`bun test: all ${tests.length} files${partOf ? `, part ${partOf[1]} of ${partOf[2]}` : ''}`);
+    return tests;
+  }
+  const changed = await changedSince(root, BASE);
+  if (!changed) {
+    console.error(`bun test: all ${tests.length} files: git could not say what changed since ${BASE}`);
+    return tests;
+  }
+  const found = reach(changed, tree);
+  if (found.whole !== undefined) console.error(`bun test: all ${tests.length} files: ${found.whole} builds every test process`);
+  else if (!found.picked.size) console.error(`bun test: no test file is reached by the ${changed.length} files changed since ${BASE}; bun run test --all runs every file`);
+  else console.error(`bun test: ${found.picked.size} of ${tests.length} files, the ones the change since ${BASE} reaches; bun run test --all runs every file\n${[...found.picked].map(([test, why]) => `  ${test}  ${why}`).join('\n')}`);
+  return [...found.picked.keys()];
+}
+
+/** Runs one shard and keeps its whole output, printed after all finish so no two shards' lines interleave. Named words go to bun as they are. */
+async function runShard(shard: readonly string[], cost: string, asGiven: boolean): Promise<{ code: number; tally: Tally | undefined; out: string; err: string }> {
+  const child = Bun.spawn(['bun', 'test', ...TIMEOUT, ...(asGiven ? shard : shard.map((f) => `./${f}`))], { cwd: root, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, VANTAGE_TEST_COST: cost } });
   children.push(child);
   const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
   return { code, tally: tally(err) ?? tally(out), out, err };
@@ -98,18 +133,37 @@ function readTimes(): Record<string, number> {
   }
 }
 
-/** Keeps this run's file times for the next split; another run may write at the same moment, so it renames into place. */
-function saveTimes(junitFiles: readonly string[]): void {
-  const next = { ...readTimes() };
-  for (const f of junitFiles) {
+/** What each file that ran cost. A shard that died before it wrote its report adds nothing. */
+function readCosts(reports: readonly string[]): Costs {
+  const out: Record<string, number> = {};
+  for (const f of reports) {
     try {
-      Object.assign(next, fileTimes(readFileSync(f, 'utf8')));
+      Object.assign(out, JSON.parse(readFileSync(f, 'utf8')) as Costs);
     } catch {
-      // A shard that died before it wrote its report leaves the old times as they were.
+      // The run already failed on that shard.
     }
   }
+  return out;
+}
+
+/** Keeps this run's costs for the next split; another run may write at the same moment, so it renames into place. */
+function saveTimes(costs: Costs): void {
   mkdirSync(join(TIMES, '..'), { recursive: true });
   const tmp = `${TIMES}.${process.pid}`;
-  writeFileSync(tmp, JSON.stringify(next));
+  writeFileSync(tmp, JSON.stringify({ ...readTimes(), ...costs }));
   renameSync(tmp, TIMES);
+}
+
+/**
+ * What fails the run on cost: a file over the limit that the list does not
+ * own. GitHub's machines are another make of processor, which the
+ * yardstick does not span, so there a file over the limit is named and
+ * fails nothing: the limit is held on the machine that lands.
+ */
+function tooSlow(costs: Costs): string[] {
+  const owed = new Set(existsSync(OWED) ? readFileSync(OWED, 'utf8').split('\n').filter(Boolean) : []);
+  const over = overLimit(Object.fromEntries(Object.entries(costs).filter(([file]) => !owed.has(file))));
+  if (!process.env.CI) return over;
+  if (over.length) console.error(`bun test: over the limit on this machine, which fails nothing here:\n${over.join('\n')}`);
+  return [];
 }

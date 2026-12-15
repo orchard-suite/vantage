@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { estimates, failures, fileTimes, shards, tally, units } from './test-shards.ts';
+import { estimates, failures, part, shards, tally, units } from './test-shards.ts';
 
 describe('splitting the suite across processes', () => {
   test('a file the last run saw keeps its time; a new one gets the median of the known', () => {
@@ -39,9 +39,10 @@ describe('adding up the shards', () => {
     expect(tally('(pass) something\nerror: crashed')).toBeUndefined();
   });
 
-  test("sums each file's cases from a JUnit report", () => {
-    const xml = '<testcase name="one" classname="s" time="1.5" file="a.test.ts" line="1" /><testcase name="two" classname="s" time="0.5" file="a.test.ts" line="2" /><testcase name="x" classname="s" time="2" file="b.test.ts" line="1" />';
-    expect(fileTimes(xml)).toEqual({ 'a.test.ts': 2, 'b.test.ts': 2 });
+  test('the parts of a split hold every file once, and weigh about the same', () => {
+    const all = units(new Map([['a', 9], ['b', 7], ['c', 5], ['d', 3], ['e', 1]]), new Set());
+    const parts = [1, 2].map((i) => part(all, i, 2).flatMap((u) => u.files));
+    expect(parts).toEqual([['a', 'c', 'e'], ['b', 'd']]);
   });
 
   test('a failed test is named again at the end, whichever stream it came on', () => {
