@@ -55,19 +55,3 @@ export class Person {
     return out;
   }
 }
-
-/** Runs `work` on every one of `xs`, at most `n` at a time, and answers in their order. */
-export async function inTurn<T, R>(xs: readonly T[], n: number, work: (x: T, i: number) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(xs.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => {
-    while (next < xs.length) {
-      const i = next++;
-      out[i] = await work(xs[i]!, i);
-    }
-  }));
-  return out;
-}
-
-/** `xs` in runs of `n`. */
-export const chunks = <T>(xs: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));

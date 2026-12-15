@@ -34,7 +34,7 @@ for (;;) {
   log('deploying the bench job');
   await dev(['deploy', 'perf', '--env', ENV, '--service', 'bench']);
   const result = await stepOf(began);
-  log(`${result.act} ${result.stage || '(nothing)'}: ${result.multiple} times production's events, ${result.seconds} s, ${result.refused} writes refused`);
+  log(`${result.act} ${result.stage || '(nothing)'}: ${result.multiple} times production's events, ${result.seconds} s`);
   if (result.act === 'done') break;
   if (result.act === 'measure') {
     mkdirSync(OUT, { recursive: true });

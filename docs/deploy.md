@@ -1222,14 +1222,24 @@ nightly checks.
   reads a hub's newest census as an admin and writes its shape: people,
   each workspace's items, events, and documents, records, comments, links,
   how large an event's text is, and how many events are notes. It is
-  counts only; no name or record crosses. `scenario.ts` builds a shape,
-  times a scale, into a hub through its own API: people, workspaces with a
-  work kind and a roadmap kind, items moved along their lifecycle and
-  linked to roadmap items, history of notes and watches, documents with
+  counts only; no name or record crosses. `scenario.ts` fills a shape,
+  times a scale, straight into a hub's database in bulk, never one call at
+  a time through the API, in every environment and every load test:
+  people, workspaces with a work kind and a roadmap kind, items with a
+  year of history (filed, moved along their lifecycle, held while they
+  are worked, linked to roadmap items, noted, and watched), documents with
   pages, comments, and decision records. Every name and word is made up.
-  It writes into a running hub that signs people in from the proxy's
-  headers (`--hub`), or starts one on a database of its own (`--server`,
-  `--database`). `scripts/bench/perf.ts build` pads a bench hub with it.
+  Each item's row is the hub's own fold of its events, and every event
+  takes its feed position in the order of its time. The hub may run while
+  it fills: the fill marks where its events start, as every write does,
+  builds the read models again from the feed once they are in, and leaves
+  the documents' renders and each space's lists queued for the worker. It
+  fills the database of a hub that runs (`--database-url`), or starts one
+  on a database of its own (`--server`, `--database`) and stops it once
+  every document is drawn. `scripts/bench/perf.ts build` fills a bench hub
+  with it, and a twin's step fills the twin with it. Ten million events
+  fill in about six minutes on one laptop: two for the items and their
+  events, the rest building the read models again.
 - A load test runs against a twin, never against a hub people use: item
   events and old months are kept forever (VAN-3006, VAN-3122), so a test
   cannot write into a live hub. A twin is a dev environment of the hub
