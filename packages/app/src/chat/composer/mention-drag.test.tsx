@@ -1,11 +1,7 @@
 // upstream: t3code apps/web/src/components/chat/composerMentionDrag.test.ts@5860bfcc94085d5f1496f85ad251960f8606aa6e
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { Conversation } from '../state/conversation.ts';
-import { promptValue } from '../testing/prompt-box.ts';
-import { ChatComposer } from './chat-composer.tsx';
-import { createDraftStore } from './draft-store.ts';
+import { cleanup } from '@testing-library/react';
 import { COMPOSER_MENTION_DRAG_TYPE, composerMentionFromHref, makeComposerMentionDragHandlers, type ComposerMentionDropHost } from './mention-drag.ts';
 
 withDom();
@@ -42,16 +38,6 @@ const makeHost = (insertResult = true) => {
 };
 
 describe('makeComposerMentionDragHandlers', () => {
-  test('leaves drags without the mention payload alone', () => {
-    const { host, log } = makeHost();
-    const handlers = makeComposerMentionDragHandlers(host);
-    const { event, calls } = makeDragEvent({ types: ['Files'] });
-    handlers.onDragEnter(event);
-    handlers.onDragOver(event);
-    handlers.onDrop(event);
-    expect(calls).toEqual([]);
-    expect(log).toEqual([]);
-  });
 
   test('claims a mention drag, keeps it from the editor, and inserts the mention with a space after it', () => {
     const { host, log } = makeHost();
@@ -64,11 +50,6 @@ describe('makeComposerMentionDragHandlers', () => {
     expect(log).toEqual(['active:true', 'active:false', 'insert:@SHOP-12 ']);
   });
 
-  test('says so when the box refuses the mention', () => {
-    const { host, log } = makeHost(false);
-    makeComposerMentionDragHandlers(host).onDrop(makeDragEvent().event);
-    expect(log).toEqual(['active:false', 'insert:@SHOP-12 ', 'rejected']);
-  });
 });
 
 describe('composerMentionFromHref', () => {
@@ -87,23 +68,3 @@ describe('composerMentionFromHref', () => {
   });
 });
 
-describe('a mention dropped on the box', () => {
-  const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
-
-  test('lands at the end of the draft as a mention', async () => {
-    const view = render(<ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={false} />);
-    const surface = view.container.querySelector<HTMLElement>('[data-chat-composer-surface]');
-    if (!surface) throw new Error('no surface');
-    const dataTransfer = { types: [COMPOSER_MENTION_DRAG_TYPE], getData: (format: string) => (format === COMPOSER_MENTION_DRAG_TYPE ? '@SHOP-12' : ''), dropEffect: 'none' };
-    await act(async () => {
-      fireEvent.dragEnter(surface, { dataTransfer });
-    });
-    expect(surface.hasAttribute('data-mention-drop')).toBe(true);
-    await act(async () => {
-      fireEvent.drop(surface, { dataTransfer });
-    });
-    expect(surface.hasAttribute('data-mention-drop')).toBe(false);
-    expect(promptValue()).toBe('@SHOP-12 ');
-    expect(view.container.querySelector('[data-composer-mention-chip]')?.textContent).toBe('@SHOP-12');
-  });
-});

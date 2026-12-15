@@ -7462,8 +7462,9 @@ the Inbox's free to start, and an order's check (VAN-5055).
 
 - An initiative and its parts are one line of work. Work under no initiative
   is one line of its own, last.
-- Initiatives go horizon first (now, next, later), then place. Place orders
-  the parts inside one, at every depth.
+- Initiatives go horizon first (now, next, later), then place. Parts inside
+  one go the same way, at every depth: horizon first, then place, as every
+  list shows them. A place is only written against its own horizon.
 - An item with open parts is never next; its first open part is.
 - An item held, blocked, waiting on its question's answer, or past its
   initiative's start limit is skipped, and the answer says why. A started

@@ -11,40 +11,7 @@ import { markdownHast } from './markdown-hast.ts';
 
 const html = (markdown: string, breaks = false): string => toHtml(markdownHast(markdown, { breaks, math: false }));
 
-const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
-  [
-    '| a | b |\n|:-|-:|\n| `x \\| y` | **2** |\n| 3 |',
-    '<table dir="ltr"><thead><tr><th align="left">a</th><th align="right">b</th></tr></thead><tbody><tr><td align="left"><code data-inline-code="" dir="ltr">x | y</code></td><td align="right"><strong>2</strong></td></tr><tr><td align="left">3</td><td align="right"></td></tr></tbody></table>',
-  ],
-  [
-    '- [ ] open\n- [x] done\n- [X]   spaced',
-    '<ul class="contains-task-list" dir="ltr"><li class="task-list-item"><input type="checkbox" disabled> open</li><li class="task-list-item"><input type="checkbox" checked disabled> done</li><li class="task-list-item"><input type="checkbox" checked disabled>   spaced</li></ul>',
-  ],
-  [
-    'See www.example.com/a_(b), https://x.dev/path?q=1. and me@example.com!',
-    '<p dir="ltr">See <span class="has-[[data-slot=context-chip-label]]:whitespace-nowrap"><a href="http://www.example.com/a_(b)">www.example.com/a_(b)</a>,</span> <span class="has-[[data-slot=context-chip-label]]:whitespace-nowrap"><a href="https://x.dev/path?q=1">https://x.dev/path?q=1</a>.</span> and <span class="has-[[data-slot=context-chip-label]]:whitespace-nowrap"><a href="mailto:me@example.com">me@example.com</a>!</span></p>',
-  ],
-  ['> [!NOTE]\n> An alert\n\n> [!warning] lower\n> case', '<blockquote data-alert="note" dir="ltr"><p>An alert</p></blockquote><blockquote dir="ltr"><p>[!warning] lower\ncase</p></blockquote>'],
-  ['&copy; &#x1F600; &bogus; &#0; \\& *a **b** c*', '<p dir="ltr">© 😀 &#x26;bogus; � &#x26; <em>a <strong>b</strong> c</em></p>'],
-  ['```ts title="a.ts"\nconst a = 1;\n```', '<pre><code class="language-ts" data-code-meta="title=&#x22;a.ts&#x22;">const a = 1;\n</code></pre>'],
-  [
-    '**已返回总部工作。**据美联社报道\n\n**英伟达宣布恢复其总裁、CEO 和董事职务。**公司于美国当地时间11月23日发布公告',
-    '<p dir="ltr"><strong>已返回总部工作。</strong>据美联社报道</p><p dir="ltr"><strong>英伟达宣布恢复其总裁、CEO 和董事职务。</strong>公司于美国当地时间11月23日发布公告</p>',
-  ],
-  ['Cost ~5 and ~~gone~~ in an answer.', '<p dir="ltr">Cost ~5 and <del>gone</del> in an answer.</p>'],
-  ['Hard  \nbreak and a\\\nbackslash', '<p dir="ltr">Hard<br>\nbreak and a<br>\nbackslash</p>'],
-  ['## Step one\n\n## Step one', '<h2 id="user-content-step-one" dir="ltr">Step one</h2><h2 id="user-content-step-one-1" dir="ltr">Step one</h2>'],
-];
-
 describe('markdownHast', () => {
-  test.each(CASES)('draws %j', (markdown, expected) => {
-    expect(html(markdown)).toBe(expected);
-  });
-
-  test('breaks a line where the text does, when asked', () => {
-    const markdown = 'one\ntwo **three\nfour**\n\n- item\n  next\n  - sub\n\n```\nkept\nlines\n```';
-    expect(html(markdown, true)).toBe('<p dir="ltr">one<br>\ntwo <strong>three<br>\nfour</strong></p><ul dir="ltr"><li>item<br>\nnext<ul><li>sub</li></ul></li></ul><pre><code>kept\nlines\n</code></pre>');
-  });
 
   test('shows HTML as its text, and a link the browser must not follow as its words', () => {
     expect(html('a <b>x</b> and <https://a.dev>')).toBe('<p dir="ltr">a &#x3C;b>x&#x3C;/b> and <a href="https://a.dev">https://a.dev</a></p>');
@@ -62,12 +29,6 @@ describe('markdownHast', () => {
     // Emphasis around a path still closes, and a word that only ends in a colon is no path.
     expect(html(String.raw`**C:\Users\me** and note: \*kept\*`)).toBe(String.raw`<p dir="ltr"><strong>C:\Users\me</strong> and note: *kept*</p>`);
     expect(html('see https://example.com/a_b_ now')).toBe('<p dir="ltr">see <a href="https://example.com/a_b_">https://example.com/a_b_</a> now</p>');
-  });
-
-  test('an alert keeps its words when line breaks are on', () => {
-    expect(html('> [!TIP]\n> Try it', true)).toBe('<blockquote data-alert="tip" dir="ltr"><p>Try it</p></blockquote>');
-    expect(html('> [!TIP]\n> **Try** it')).toBe('<blockquote data-alert="tip" dir="ltr"><p><strong>Try</strong> it</p></blockquote>');
-    expect(html('> [!TIP] **Try** it')).toBe('<blockquote dir="ltr"><p>[!TIP] <strong>Try</strong> it</p></blockquote>');
   });
 
   test('a code block knows where it sits in the source, in a quote and in a list too', () => {

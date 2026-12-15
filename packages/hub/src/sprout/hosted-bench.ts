@@ -19,6 +19,9 @@ import { until } from './testing.ts';
 export const ANA = { 'x-forwarded-user': 'ana@example.com' };
 export const BEN = { 'x-forwarded-user': 'ben@example.com' };
 export const MACHINE = 'studio-mac';
+/** The one item in the hub, Ana's. */
+export const ITEM = { key: 'ANA-1', title: 'Cache the prices' } as const;
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 
 type Headers = Record<string, string>;
 export interface Answer {
@@ -91,6 +94,11 @@ const named = world(async (t) => {
   const call = caller(t.app, originOf(t));
   expect(await allowHosts(call, true)).toBe('saved');
   expect((await call(ANA, `/api/v1/hosts/${MACHINE}`, 'PUT')).status).toBe(200);
+  // An item of Ana's, to send to her machine.
+  const ws = ((await call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await call(ANA, `/api/v1/workspaces/${ws.slug}/documents`, 'POST', { yaml: WORK })).status).toBe(201);
+  const item = await call({ ...ANA, 'idempotency-key': crypto.randomUUID() }, '/api/v1/items', 'PUT', { kind: 'SW', title: 'Cache the prices', owner: 'me' });
+  expect(item.status).toBeLessThan(300);
   return made;
 });
 
@@ -108,8 +116,8 @@ export async function hostBench(o: { readonly bare?: boolean } = {}) {
 
   const allow = (on: boolean, as: Headers = ANA): Promise<string> => allowHosts(call, on, as);
   const name = (as: Headers, machine = MACHINE): Promise<Answer> => call(as, `/api/v1/hosts/${machine}`, 'PUT');
-  const open = async (as: Headers, machine = MACHINE): Promise<ConversationSummary> => {
-    const r = await call(as, SPROUT_API, 'POST', { host: machine });
+  const open = async (as: Headers, machine = MACHINE, more: Record<string, unknown> = {}): Promise<ConversationSummary> => {
+    const r = await call(as, SPROUT_API, 'POST', { host: machine, ...more });
     expect(r.status).toBe(201);
     return r.body as unknown as ConversationSummary;
   };

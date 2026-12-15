@@ -1,6 +1,6 @@
 /** A quiet conversation is compacted while its cache still lives (VAN-5042 point 8). */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { COMPACT, compactQuiet, QUIET_FROM, quietAfter } from './quiet.ts';
 import { append, createConversation, eventsAfter } from './store.ts';
 
@@ -12,7 +12,7 @@ afterEach(async () => {
 const tokens = (read: number) => ({ input: 10, output: 50, cacheRead: read, cacheWrite: 0 });
 
 async function world() {
-  const t = await testApp();
+  const t = await bare();
   opened.push(t);
   const ada = await t.bearer('ada');
   const owner = { orgId: ada.principal.orgId, userId: ada.principal.userId };

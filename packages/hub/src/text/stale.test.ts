@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { bare, SAMPLE_YAML } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
@@ -27,7 +27,7 @@ const changes = {
 
 describe('what may be stale in a document', () => {
   test('a git batch keeps the history, and the document reads exactly which ties a later commit touched, with the diff', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author', { admin: true });
     const a = await agent(t, me.headers);
     const saved = await a.call('vantage_write', { writes: [{ address: '~/shop', text: YAML }, { address: '~/shop/pages/guide.md', text: PAGE }] });

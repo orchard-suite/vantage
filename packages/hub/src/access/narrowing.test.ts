@@ -1,7 +1,7 @@
 /** What a narrowing left where it stands keeps from everyone else (VAN-2012); nothing sets one now (VAN-2033); and a guard holds what a save adds that looks sensitive. */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
@@ -43,8 +43,7 @@ views:
 const GUIDE = '# Guide\n\nShoppers buy here.\n\n## Prices {#prices}\n\nThe margin is forty percent.\n\n## Returns {#returns}\n\nThirty days.\n';
 const PLANS = '# Plans\n\nWe open a second store.\n';
 
-async function shop() {
-  const t = await testApp();
+const shopWorld = world(async (t) => {
   const ada = await t.bearer('ada');
   const bo = await t.bearer('bo');
   expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
@@ -52,9 +51,13 @@ async function shop() {
   const made = await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: YAML, pages: { 'pages/guide.md': GUIDE, 'pages/plans.md': PLANS } }) });
   expect(made.status).toBe(201);
   const slug = (made.body['document'] as { slug: string }).slug;
-  const a = await agent(t, ada.headers);
-  const b = await agent(t, bo.headers);
-  return { t, ada, bo, a, b, doc: `shop/${slug}` };
+  return { ada, bo, doc: `shop/${slug}` };
+});
+
+async function shop() {
+  const t = await shopWorld();
+  const { ada, bo, doc } = t.made;
+  return { t, ada, bo, a: await agent(t, ada.headers), b: await agent(t, bo.headers), doc };
 }
 
 describe('a narrowing left where it stands keeps a thing to its readers', () => {
@@ -151,7 +154,7 @@ describe('the viewer and search read what the reader may', () => {
 });
 
 describe('the guard holds what a save adds that looks sensitive', () => {
-  test('a matching line holds its version, the steward reads what matched, and a pass clears it', async () => {
+  test('a matching line holds its version, the steward reads what matched, a pass clears it, and a save with no match is not held', async () => {
     const { a, doc } = await shop();
     expect((await a.attempt('vantage_access', { act: 'patterns', address: 'shop', patterns: ['@nothing'] })).text).toMatch(/not a shape/);
     await a.call('vantage_access', { act: 'patterns', address: 'shop', patterns: ['@ip', 'project falcon'] });
@@ -165,15 +168,12 @@ describe('the guard holds what a save adds that looks sensitive', () => {
 
     await a.call('vantage_access', { act: 'pass', address: doc, version });
     expect(await a.call('vantage_access', { act: 'show', address: 'shop' })).not.toContain('held (');
-  });
 
-  test('a save that adds nothing that matches is not held, and marks are listed', async () => {
-    const { a, doc } = await shop();
-    await a.call('vantage_access', { act: 'patterns', address: 'shop', patterns: ['@ip'] });
-    await a.call('vantage_patch', { edits: [{ address: `${doc}/pages/guide.md`, old: 'Thirty days.', new: 'Sixty days.' }] });
+    // A save that adds nothing that matches is not held, and marks are listed.
+    await a.call('vantage_patch', { edits: [{ address: `${doc}/pages/guide.md`, old: 'Thirty days. Call 10.0.0.12 for Project Falcon.', new: 'Sixty days.' }] });
     await a.call('vantage_access', { act: 'mark', address: `${doc}/pages/guide.md#prices` });
-    const shown = await a.call('vantage_access', { act: 'show', address: 'shop' });
-    expect(shown).not.toContain('held (');
-    expect(shown).toContain(`sensitive: ${doc.split('/')[1]}/pages/guide.md#prices`);
+    const marked = await a.call('vantage_access', { act: 'show', address: 'shop' });
+    expect(marked).not.toContain('held (');
+    expect(marked).toContain(`sensitive: ${doc.split('/')[1]}/pages/guide.md#prices`);
   });
 });

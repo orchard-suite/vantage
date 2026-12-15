@@ -1,5 +1,5 @@
 /** The opt-in listener resumes this machine's own sessions in the app each started in, once each (ORCR-233). */
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,8 +22,9 @@ function hub(wakes: Wake[]) {
   return { rest, beats };
 }
 
-describe('the listener', () => {
-  test('resumes a desktop app thread by the app send, and a terminal session by its id', () => {
+test('the listener resumes only this machine’s sessions, in the app each started in, each wake once across a restart, and a failed one again', async () => {
+  // resumes a desktop app thread by the app send, and a terminal session by its id
+  {
     expect(resumeOf(T3, PROGRAMS)).toEqual({ command: '/bin/t3', args: ['thread', 'send', 'thread-1', wakeMessage(T3)] });
     expect(resumeOf(TERMINAL, PROGRAMS)).toEqual({ command: '/bin/claude', args: ['--resume', 'session-2', '--print', wakeMessage(TERMINAL)] });
     expect(wakeMessage(T3)).toBe('Vantage: the wait on SW-1 (Put the shop behind the gateway) ended. Claim SW-1 again, read where it stands, and go on where you stopped.');
@@ -32,9 +33,9 @@ describe('the listener', () => {
     expect(wakeMessage({ ...T3, item: 'ADA-3', title: 'Ship the price cache', message })).toBe(message);
     // A machine without the app resumes nothing.
     expect(resumeOf(T3, { claude: '/bin/claude' })).toBeUndefined();
-  });
-
-  test('says its machine and apps on each beat, resumes each wake once, and keeps that across a restart', async () => {
+  }
+  // says its machine and apps on each beat, resumes each wake once, and keeps that across a restart
+  {
     const dir = mkdtempSync(join(tmpdir(), 'listener-'));
     const h = hub([T3, TERMINAL]);
     const ran: Resume[] = [];
@@ -45,9 +46,9 @@ describe('the listener', () => {
     // A restarted listener reads what it sent.
     expect(await listenOnce({ ...o, sent: new Sent(join(dir, 'sent.json')) })).toEqual([]);
     expect(ran).toHaveLength(2);
-  });
-
-  test('acts on no session of another machine, and tries a failed resume again on the next beat', async () => {
+  }
+  // acts on no session of another machine, and tries a failed resume again on the next beat
+  {
     const h = hub([{ ...T3, seat: { ...T3.seat, machine: 'laptop-2' } }, TERMINAL]);
     let ok = false;
     const sent = new Sent();
@@ -55,22 +56,24 @@ describe('the listener', () => {
     expect(await listenOnce(o)).toEqual([]);
     ok = true;
     expect(await listenOnce(o)).toEqual(['SW-2']);
-  });
+  }
 });
 
-describe('a session seat', () => {
-  const inApp = () => ['sh', 'claude', 'T3 Code'];
-  const inShell = () => ['sh', '/usr/local/bin/claude', 'zsh', 'claude', 'T3 Code'];
+const inApp = () => ['sh', 'claude', 'T3 Code'];
+const inShell = () => ['sh', '/usr/local/bin/claude', 'zsh', 'claude', 'T3 Code'];
 
-  test('names the machine, and a T3 Code thread or a Claude Code session', () => {
+test('a session seat names its machine and app, and a session started from an agent’s shell is not the thread it inherited', () => {
+  // names the machine, and a T3 Code thread or a Claude Code session
+  {
     expect(machineName('Laptop-1.local')).toBe('laptop-1');
     expect(seatOf({ CLAUDE_CODE_SESSION_ID: '6a5d93a4-b1c8-4652-82d8-7245df752d53', T3CODE_THREAD_ID: 'mcp:thread-1' }, '/work/shop', 'laptop-1', inApp)).toEqual({ machine: 'laptop-1', app: 't3', session: '6a5d93a4-b1c8-4652-82d8-7245df752d53', thread: 'mcp:thread-1', dir: '/work/shop' });
     expect(seatOf({ CLAUDE_CODE_SESSION_ID: '6a5d93a4-b1c8-4652-82d8-7245df752d53' }, '/work/shop', 'laptop-1', inApp)).toMatchObject({ app: 'claude', session: '6a5d93a4-b1c8-4652-82d8-7245df752d53' });
     expect(seatOf({}, '/work/shop', 'laptop-1', inApp)).toEqual({ machine: 'laptop-1', dir: '/work/shop' });
-  });
-
-  test('a session an agent started from its own shell is a terminal session, not the thread it inherited', () => {
+  }
+  // a session an agent started from its own shell is a terminal session, not the thread it inherited
+  {
     const env = { CLAUDE_CODE_SESSION_ID: 'fb9a4e44-a761-44f3-a3ff-d210dd5a8141', T3CODE_THREAD_ID: 'mcp:thread-1' };
     expect(seatOf(env, '/work/shop', 'laptop-1', inShell)).toEqual({ machine: 'laptop-1', app: 'claude', session: 'fb9a4e44-a761-44f3-a3ff-d210dd5a8141', dir: '/work/shop' });
-  });
+  }
 });
+

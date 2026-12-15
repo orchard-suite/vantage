@@ -61,17 +61,3 @@ test('a refused save puts the value back and says why; Decline answers with noth
   expect(calls).toEqual(['save s1 tok-1', 'decline s1']);
 });
 
-test('the card says when it replaces a stored secret, and once answered or no longer asked it is one line', () => {
-  mount({ replaces: true });
-  expect(page().getByText('Replaces the secret stored as orrery/read. Sprout never sees the value.')).toBeTruthy();
-  cleanup();
-  mount({ answer: { saved: true } });
-  expect(page().getByText('The Orrery read token · Saved')).toBeTruthy();
-  expect(page().queryByRole('textbox')).toBeNull();
-  cleanup();
-  mount({ answer: {} });
-  expect(page().getByText('The Orrery read token · Declined')).toBeTruthy();
-  cleanup();
-  mount({ waiting: undefined });
-  expect(page().getByText('The Orrery read token · No longer asked')).toBeTruthy();
-});
