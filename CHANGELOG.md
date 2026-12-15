@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.112.0](https://github.com/orchard-suite/vantage/compare/v6.111.1...v6.112.0) (2026-12-15)
+
+### Features
+
+* **vantage:** bench stops at 1x, drops 100x ([636fa73](https://github.com/orchard-suite/vantage/commit/636fa7334a62987ff5d673081489c4c2c25791a3))
+
 ## [6.111.1](https://github.com/orchard-suite/vantage/compare/v6.111.0...v6.111.1) (2026-12-15)
 
 ### Bug Fixes
