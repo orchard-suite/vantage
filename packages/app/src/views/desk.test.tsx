@@ -8,6 +8,7 @@ import type { FloorRun } from '../../../hub/src/floor/read.ts';
 import type { Act, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { NO_WEIGHT } from '../../../hub/src/desk/weight.ts';
 import { drawIn } from '../testing/frame.tsx';
+import { LIVE_EVENTS } from '../testing/wire.ts';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { DeskView } from './desk.tsx';
 
@@ -49,7 +50,7 @@ const acts = (o: Partial<Acts> = {}): Acts => ({ act: () => undefined, say: () =
 function wire(answer: unknown = {}, status = 200): { readonly sent: { url: string; method: string; headers: Record<string, string>; body: unknown }[] } {
   const sent: { url: string; method: string; headers: Record<string, string>; body: unknown }[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-    sent.push({ url, method: init.method ?? 'GET', headers: init.headers as Record<string, string>, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (!url.startsWith(LIVE_EVENTS)) sent.push({ url, method: init.method ?? 'GET', headers: init.headers as Record<string, string>, body: init.body ? JSON.parse(String(init.body)) : undefined });
     return new Response(JSON.stringify(answer), { status, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
   return { sent };

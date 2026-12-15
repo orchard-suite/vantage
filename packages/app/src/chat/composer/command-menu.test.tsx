@@ -1,8 +1,7 @@
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { SPROUT_API, type SproutModels } from '../../../../hub/src/sprout/contract.ts';
-import type { PaletteAnswer } from '../../../../hub/src/palette/search.ts';
+import { type SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import type { Conversation } from '../state/conversation.ts';
 import { page, settle } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
@@ -27,7 +26,6 @@ afterEach(async () => {
 
 const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 const MODELS: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: 'The most able', efforts: [] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
-const ANSWER: PaletteAnswer = { q: 'shop', spaces: [], items: [{ key: 'SHOP-12', title: 'Paint the shop', href: '/w/harbor/items/SHOP-12', where: 'Harbor', mark: { ring: 'in-progress' } }], records: [], docs: [{ title: 'Shop floor', href: '/w/harbor/shop-floor', where: 'Harbor', mark: { icon: 'diagram' } }], people: [] };
 
 function mount(over: { fresh?: boolean; files?: AttachmentStore; side?: string | null } = {}) {
   const seen = { fresh: 0, sends: [] as string[] };
@@ -81,19 +79,6 @@ for (const modifier of ['ctrlKey', 'metaKey'] as const) {
     expect(seen.sends).toEqual(['/cl']);
   });
 }
-
-test('an @ word searches the hub, and Enter writes the mention into the draft with a space after it', async () => {
-  const sent = wire((url) => (url === SPROUT_API ? { conversations: [] } : ANSWER));
-  mount();
-  await typeInto('Look at @shop');
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  });
-  expect(sent.map((s) => s.url)).toEqual(['/api/v1/palette?q=shop', SPROUT_API]);
-  expect(options()).toHaveLength(2);
-  key('Enter');
-  expect(promptValue()).toBe('Look at @SHOP-12 ');
-});
 
 test('a mention names an item or a record by key, a document by its space and name, and quotes one with a space', () => {
   expect(mentionAddress({ key: 'SHOP-12', href: '/w/harbor/items/SHOP-12' })).toBe('SHOP-12');

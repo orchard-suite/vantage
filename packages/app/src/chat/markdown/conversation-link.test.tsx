@@ -15,9 +15,6 @@ interface Hub {
   answer(status: number, body: unknown): Promise<void>;
 }
 
-/** Long enough for an answer to be read and handed to the page. */
-const ANSWER_MS = 20;
-
 let realFetch: typeof fetch;
 let hub: Hub;
 
@@ -35,7 +32,7 @@ beforeEach(() => {
       act(async () => {
         waiting?.(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
         waiting = null;
-        await new Promise((done) => setTimeout(done, ANSWER_MS));
+        await new Promise((done) => setTimeout(done, 0));
       }),
   };
 });
@@ -58,8 +55,7 @@ describe('a link to a conversation', () => {
   test('a conversation that is gone, or is not theirs, says so and is no link', async () => {
     draw();
     await hub.answer(404, { error: 'not found' });
-    // The answer draws on a later turn of the page, later still on a busy machine.
-    expect(await page().findByText('Conversation no longer available')).toBeTruthy();
+      expect(await page().findByText('Conversation no longer available')).toBeTruthy();
     expect(page().queryByRole('link')).toBeNull();
   });
 });

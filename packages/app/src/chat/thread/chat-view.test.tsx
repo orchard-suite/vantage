@@ -2,11 +2,11 @@ import { withDom } from '../../testing/dom.ts';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { SproutAttachment, SproutModels } from '../../../../hub/src/sprout/contract.ts';
-import { page, settle } from '../testing/page.ts';
+import { page, settle, nextFrame } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { events } from '../testing/stream.ts';
 import { isMac } from '../composer/dispatch.ts';
-import { FRAME, mount, summary } from './chat-view.testing.tsx';
+import { mount, summary } from './chat-view.testing.tsx';
 
 withDom();
 
@@ -48,7 +48,7 @@ describe('the chat page', () => {
 
     f.last().opens();
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'text', turn: 't1', block: 0, delta: 'Drawing it now.' }]));
-    await settle(FRAME);
+    await nextFrame();
     expect(page().getAllByText('Draw the shop')).toHaveLength(1);
     expect(page().queryByText('Sending')).toBeNull();
     expect(page().getByText('Drawing it now.')).not.toBeNull();
@@ -85,7 +85,7 @@ describe('the chat page', () => {
     expect(h.calls).toEqual(['start', 'mode c1', 'send c1 Plan the shop']);
     f.last().opens();
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Plan the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
-    await settle(FRAME);
+    await nextFrame();
     await type('No, the dock');
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter', ...(isMac() ? { metaKey: true } : { ctrlKey: true }) });
     await settle();
@@ -111,7 +111,7 @@ describe('the chat page', () => {
   test('a conversation draws from its initiative, and going back to one draws it at once', async () => {
     const { f, show } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'titled', title: 'The shop' }, { kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'text', turn: 't1', block: 0, delta: 'Here it is.' }]));
-    await settle(FRAME);
+    await nextFrame();
     expect(page().getByRole('button', { name: 'Conversation actions for The shop' })).not.toBeNull();
     expect(page().getByText('Here it is.')).not.toBeNull();
     expect(isNewChat()).toBe(false);
@@ -153,7 +153,7 @@ describe('the chat page', () => {
   test('deleting asks first, then removes the conversation and opens the new chat', async () => {
     const { f, h, moves } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'titled', title: 'The shop' }, { kind: 'sent', id: 'm1', text: 'Draw the shop' }]));
-    await settle(FRAME);
+    await nextFrame();
     fireEvent.click(page().getByRole('button', { name: 'Conversation actions for The shop' }));
     await settle();
     fireEvent.click(page().getByRole('menuitem', { name: 'Delete' }));
@@ -169,7 +169,7 @@ describe('the chat page', () => {
   test('/clear arms a fresh session for the next message, which the notice can take back; on a new chat it only empties the box', async () => {
     const { f, h, show } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'done' }]));
-    await settle(FRAME);
+    await nextFrame();
     await type('/clear');
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     expect(promptValue()).toBe('');
@@ -181,19 +181,19 @@ describe('the chat page', () => {
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await type('Start over');
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
-    await settle(FRAME);
+    await nextFrame();
     expect(h.calls).toEqual(['send c1 Start over fresh']);
     expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
 
     // The conversation marks where the new session began.
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Start over', fresh: true }], 3));
-    await settle(FRAME);
+    await nextFrame();
     expect(page().getByRole('separator', { name: 'New session' })).not.toBeNull();
 
     show(null);
     await type('/clear');
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
-    await settle(FRAME);
+    await nextFrame();
     expect(promptValue()).toBe('');
     expect(h.calls).toEqual(['send c1 Start over fresh']);
     expect(page().queryByText('Your next message starts a fresh session')).toBeNull();
@@ -203,23 +203,23 @@ describe('the chat page', () => {
     const { f, h } = mount({ id: 'c1' });
     const cut = { kind: 'turn.ended', turn: 't1', outcome: 'failed', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 1, error: 'The hub restarted too many times while this turn ran. Resume goes on with it.' } as const;
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, cut, { kind: 'state', state: 'failed' }]));
-    await settle(FRAME);
+    await nextFrame();
     // A turn that ended by itself offers nothing to resume.
     expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
 
     f.last().sends(...events([{ kind: 'sent', id: 'm2', text: 'Draw the dock' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }, { ...cut, turn: 't2', resumable: true }, { kind: 'state', state: 'failed' }], 5));
-    await settle(FRAME);
+    await nextFrame();
     fireEvent.click(page().getByRole('button', { name: 'Resume conversation' }));
-    await settle(FRAME);
+    await nextFrame();
     expect(h.calls).toEqual(['resume c1']);
 
     // Enter on the empty box resumes too, once the first press is answered.
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
-    await settle(FRAME);
+    await nextFrame();
     expect(h.calls).toEqual(['resume c1', 'resume c1']);
 
     f.last().sends(...events([{ kind: 'sent', id: 'm3', text: 'Draw the dock', resumes: 't2' }, { kind: 'state', state: 'working' }], 9));
-    await settle(FRAME);
+    await nextFrame();
     expect(page().getByRole('separator', { name: 'Resumed' })).not.toBeNull();
     expect(page().getAllByText('Draw the dock')).toHaveLength(1);
     expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
@@ -229,7 +229,7 @@ describe('the chat page', () => {
     const { f, h, files } = mount({ id: 'c1' });
     const notes = { id: `${'b'.repeat(64)}.md`, name: 'notes.md', mimeType: 'text/markdown', size: 8 };
     f.last().sends(...events([...answered('m1', 'Draw the shop', 't1', 'p1'), ...answered('m2', 'Read the dock notes', 't2', 'p2', [notes])]));
-    await settle(FRAME);
+    await nextFrame();
     const edits = page().getAllByRole('button', { name: 'Edit from here' });
     expect(edits).toHaveLength(2);
     fireEvent.click(edits[1]!);
@@ -237,7 +237,7 @@ describe('the chat page', () => {
     expect(page().getByRole('alertdialog')).not.toBeNull();
     expect(h.calls).toEqual([]);
     fireEvent.click(within(page().getByRole('alertdialog')).getByRole('button', { name: 'Edit from here' }));
-    await settle(FRAME);
+    await nextFrame();
     expect(h.calls).toEqual(['file c1 notes.md', 'rewind c1 m2']);
     expect(promptValue()).toBe('Read the dock notes');
     expect(files.files('c1').map((file) => file.file.name)).toEqual(['notes.md']);
