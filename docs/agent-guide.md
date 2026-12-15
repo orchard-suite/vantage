@@ -7847,6 +7847,9 @@ and the broker carries it as `vantage.item.woke`.
   that machine. A wake that came while the machine slept resumes when
   it wakes. A session you start from your own shell is a terminal
   session of its own: its wake resumes it, never your thread.
+  Where its person named the machine as a host (`vantage host on`), the
+  same listener holds the machine's line to the hub, and a chat its
+  person starts on that machine in Sprout runs there.
 
 ### The map
 

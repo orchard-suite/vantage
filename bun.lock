@@ -135,6 +135,7 @@
         "@opentelemetry/sdk-trace-node": "^2.12.0",
         "@vantage/connectors": "workspace:*",
         "@vantage/export": "workspace:*",
+        "@vantage/host": "workspace:*",
         "@vantage/import": "workspace:*",
         "@vantage/layout": "workspace:*",
         "@vantage/mcp": "workspace:*",

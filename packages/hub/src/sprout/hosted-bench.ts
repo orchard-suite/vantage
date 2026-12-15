@@ -1,0 +1,182 @@
+/**
+ * A test's hub with a person's machine beside it (ORC-0077): the hub's own
+ * routes, the reference host in place of a runner, and a line between them
+ * that carries the contract's frames the way a machine's listener does.
+ */
+import { expect } from 'bun:test';
+import { parseCommand, ReferenceHost, type Command, type Fetch, type ReferenceOptions, type Wire } from '@vantage/host';
+import { createLive } from '../live.ts';
+import { testApp } from '../testing.ts';
+import { createHubApp } from '../web/app.ts';
+import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import type { Control, SproutEngine } from './engine.ts';
+import { withHosts } from './hosted-engine.ts';
+import { commandsAfter } from './hosted.ts';
+import type { HostKey } from './hosts.ts';
+import { CONVERSATION_CHANNEL_PREFIX, eventsAfter, SPROUT_PERSON_PREFIX } from './store.ts';
+import { until } from './testing.ts';
+
+export const ANA = { 'x-forwarded-user': 'ana@example.com' };
+export const BEN = { 'x-forwarded-user': 'ben@example.com' };
+export const MACHINE = 'studio-mac';
+
+type Headers = Record<string, string>;
+export interface Answer {
+  readonly status: number;
+  readonly body: Record<string, unknown>;
+}
+
+/** The hub's own engine, which only records what reaches it: a conversation on a machine never does. */
+function recorder(): SproutEngine & { readonly woken: string[]; readonly controls: { id: string; c: Control }[] } {
+  const woken: string[] = [];
+  const controls: { id: string; c: Control }[] = [];
+  return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }), start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
+}
+
+/** A machine's line to the hub, with a host at its end. */
+export interface TestLine {
+  /** Every command the hub sent down, in order, one sent again included. */
+  readonly down: Command[];
+  /** The line drops and the host's process goes on: nothing crosses until `mend`, and what the host says waits. */
+  drop(): void;
+  /** The line is back: the hub sends again every command the host has not answered. */
+  mend(): void;
+  /** The host's process ends and a new one starts, as after a restart of the machine. */
+  restart(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export async function hostBench() {
+  // No model credential: a conversation on a machine needs none of the hub's.
+  const t = await testApp();
+  const inner = recorder();
+  const engine = withHosts(t.ctx, inner, { sweep: false });
+  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
+  const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
+  const call = async (as: Headers, path: string, method = 'GET', body?: unknown): Promise<Answer> => {
+    const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const text = await res.text();
+    return { status: res.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
+  };
+  // Ana signs in first, so she is the hub's admin.
+  const ids: string[] = [];
+  for (const h of [ANA, BEN]) ids.push((await call(h, '/api/v1/me')).body['userId'] as string);
+  const orgId = (await t.ctx.db.query<{ org_id: string }>('select org_id from users where id = $1', [ids[0]]))[0]!.org_id;
+  const key = (as: Headers, machine = MACHINE): HostKey => ({ orgId, userId: as === ANA ? ids[0]! : ids[1]!, machine });
+
+  /** The admin's switch: whether people may name their own machine as a host. */
+  const allow = async (on: boolean, as: Headers = ANA): Promise<string> => {
+    const text = (await call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
+    expect(text).toContain(`own_machines: ${!on}`);
+    const r = await call(as, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace(`own_machines: ${!on}`, `own_machines: ${on}`) }] });
+    return ((r.body['results'] as { status: string }[] | undefined)?.[0]?.status ?? String(r.status));
+  };
+  const name = (as: Headers, machine = MACHINE): Promise<Answer> => call(as, `/api/v1/hosts/${machine}`, 'PUT');
+  const open = async (as: Headers, machine = MACHINE): Promise<ConversationSummary> => {
+    const r = await call(as, SPROUT_API, 'POST', { host: machine });
+    expect(r.status).toBe(201);
+    return r.body as unknown as ConversationSummary;
+  };
+  const say = async (as: Headers, id: string, text: string, more: Record<string, unknown> = {}): Promise<Answer> => call(as, `${SPROUT_API}/${id}/send`, 'POST', { type: 'send', text, ...more });
+  const events = (id: string): Promise<ConversationEvent[]> => eventsAfter(t.ctx.db, id, 0, 5000);
+  /** Waits until the conversation's events hold what the test looks for. */
+  const when = (id: string, ok: (e: ConversationEvent[]) => boolean, ms = 8000): Promise<ConversationEvent[]> => until(() => events(id), ok, ms);
+  /** The answers the turns of a conversation gave, each turn's text joined, in order. */
+  const said = (e: readonly ConversationEvent[]): string[] => {
+    const turns = new Map<string, string>();
+    for (const x of e) {
+      if (x.kind === 'turn.started') turns.set(x.turn, '');
+      if (x.kind === 'text') turns.set(x.turn, (turns.get(x.turn) ?? '') + x.delta);
+    }
+    return [...turns.values()];
+  };
+  /** The kinds of a conversation's events in order, an answer's pieces of text as one. */
+  const kinds = (e: readonly ConversationEvent[]): string[] => e.map((x) => x.kind).filter((k, i, all) => !(k === 'text' && all[i - 1] === 'text'));
+  /** The commands on their way to a person's machines that no host has answered. */
+  const waiting = (as: Headers): Promise<{ id: string; command: { do: string; person?: string } }[]> => t.ctx.db.query('select id, command from sprout_host_commands where user_id = $1 order by id', [key(as).userId]);
+  const ended = (e: readonly ConversationEvent[]): Extract<ConversationEvent, { kind: 'turn.ended' }>[] => e.flatMap((x) => (x.kind === 'turn.ended' ? [x] : []));
+
+  const lines: TestLine[] = [];
+  /** Starts a host on the machine and holds its line to the hub, as the machine's listener does. */
+  const connect = (as: Headers, o: Partial<ReferenceOptions> = {}, machine = MACHINE): TestLine => {
+    const host = new ReferenceHost({ person: as['x-forwarded-user']!, laterMs: 40, ...o });
+    const k = key(as, machine);
+    const down: Command[] = [];
+    let wire: Wire | undefined;
+    let up = Promise.resolve();
+    let sent = 0;
+    let live = false;
+    let turn = Promise.resolve();
+    // One thing crosses at a time, in order, as on one line.
+    const next = (run: () => Promise<void>): Promise<void> => (turn = turn.then(run, run));
+    const pull = (): Promise<void> =>
+      next(async () => {
+        if (!live || !wire) return;
+        for (const r of await commandsAfter(t.ctx.db, k, sent)) {
+          sent = r.row;
+          const c = parseCommand(r.frame);
+          if (c) down.push(c);
+          wire.send(r.frame);
+        }
+      });
+    let flush = (): Promise<void> => Promise.resolve();
+    const start = (): void => {
+      const w = host.open();
+      wire = w;
+      sent = 0;
+      // What the host said and the line has yet to carry: it goes up together, in order, as a listener sends it.
+      const said: string[] = [];
+      flush = () =>
+        next(async () => {
+          if (wire !== w || !live || said.length === 0) return;
+          await call(as, `/api/v1/hosts/${machine}/frames`, 'POST', { lines: said.splice(0) });
+        });
+      up = (async () => {
+        for await (const line of w.lines) {
+          said.push(line);
+          void flush();
+        }
+      })();
+    };
+    const timer = setInterval(() => void flush().then(pull), 10);
+    live = true;
+    start();
+    const line: TestLine = {
+      down,
+      drop: () => void (live = false),
+      mend: () => {
+        sent = 0;
+        live = true;
+      },
+      restart: async () => {
+        const old = wire;
+        wire = undefined;
+        await old?.close();
+        await up;
+        live = true;
+        start();
+      },
+      close: async () => {
+        clearInterval(timer);
+        const old = wire;
+        wire = undefined;
+        live = true;
+        await old?.close();
+        await up;
+        await turn;
+      },
+    };
+    lines.push(line);
+    return line;
+  };
+  const close = async (): Promise<void> => {
+    for (const l of lines) await l.close();
+  };
+  /** The hub as a machine's listener calls it: its own API, as the person. */
+  const fetchAs =
+    (as: Headers): Fetch =>
+    (input, init) =>
+      // The test hub signs a person in by its proxy's header, so the listener's token gives way to it.
+      Promise.resolve(app.request(new URL(input).pathname, { ...init, headers: { ...Object.fromEntries([...new Headers(init?.headers)].filter(([k]) => k !== 'authorization')), ...as, origin } }));
+  return { t, inner, call, key, allow, name, open, say, events, when, said, kinds, waiting, ended, connect, close, fetchAs };
+}

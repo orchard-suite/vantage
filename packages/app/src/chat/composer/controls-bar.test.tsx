@@ -38,4 +38,32 @@ describe('the controls under the box', () => {
     expect(row.querySelector('[data-resting-block="mode"]')?.getAttribute('data-composer-block-icon-only')).toBe('true');
     expect(row.querySelector('[data-composer-control-label]')?.textContent).toBe('Plan');
   });
+
+  test('a conversation on a machine says where it runs, and offers no model, persona, or plan mode: those are the machine\'s agent\'s', () => {
+    const row = render(
+      <div>
+        <ComposerControlsBar modelPicker={undefined} hostPicker={{ hosts: [{ machine: 'studio-mac', here: true }], host: 'studio-mac', agent: 'claude-code' }} pickerOpen={false} onPickerOpenChange={() => undefined} mode="default" onMode={() => undefined} collapsed={false} hidden={false} measuredHiddenBlockCount={0} iconOnlyBlockCount={0} />
+      </div>,
+    ).container;
+    expect(row.querySelector('[data-chat-host="studio-mac"]')?.textContent).toBe('On studio-mac, in Claude Code');
+    expect(row.querySelector('[data-resting-block="mode"]')).toBeNull();
+    expect(row.querySelector('[data-resting-controls-overflow]')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  test('a new chat offers the machines its person named, and none when they named none', () => {
+    const picker = (hosts: readonly { machine: string; here: boolean }[], host = '') =>
+      render(
+        <div>
+          <ComposerControlsBar modelPicker={undefined} hostPicker={{ hosts, host, onHost: () => undefined }} pickerOpen={false} onPickerOpenChange={() => undefined} mode="default" onMode={() => undefined} collapsed={false} hidden={false} measuredHiddenBlockCount={0} iconOnlyBlockCount={0} />
+        </div>,
+      ).container;
+    expect(picker([]).querySelector('[data-chat-host-picker]')).toBeNull();
+    const named = picker([{ machine: 'studio-mac', here: false }]);
+    expect(named.querySelector('[data-chat-host-picker]')?.getAttribute('aria-label')).toBe('Runs: Sprout, in Vantage');
+    // In the hub until a machine is picked: the plan block is Sprout's still.
+    expect(named.querySelector('[data-resting-block="mode"]')).not.toBeNull();
+    const picked = picker([{ machine: 'studio-mac', here: true }], 'studio-mac');
+    expect(picked.querySelector('[data-chat-host-picker]')?.getAttribute('aria-label')).toBe('Runs: On studio-mac');
+    expect(picked.querySelector('[data-resting-block="mode"]')).toBeNull();
+  });
 });
