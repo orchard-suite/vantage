@@ -1,6 +1,6 @@
 /**
  * The head of an item's move panel in its look (hub/src/web/item-hero.ts):
- * a certified item's certificate, with its seal; work building or at rest;
+ * a certified item's certificate, with its seal; work building or paused;
  * an item on someone's word or dropped. The look's tone is the panel's
  * (look-item-hero.ts); the facts below say what backs it.
  */

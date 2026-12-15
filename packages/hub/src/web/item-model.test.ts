@@ -104,7 +104,7 @@ describe('an item page in plain words', () => {
     expect([done({ grade: 'proven' })?.look, done({ grade: 'approved' })?.look, done({ grade: 'attested' })?.look]).toEqual(['certified', 'certified', 'unproven']);
     expect(done({ grade: 'attested', awaitsProof: true })?.line).toBe('The proof it names has not certified it yet.');
     // Work under way reads as building only while someone or a run is on it.
-    expect([page(card({})).hero?.look, page(card({ holders: [] })).hero?.look, page(card({ holders: [], state: 'planned', class: 'not-started' })).hero]).toEqual(['building', 'resting', undefined]);
+    expect([page(card({})).hero?.look, page(card({ holders: [] })).hero?.look, page(card({ holders: [], state: 'planned', class: 'not-started' })).hero]).toEqual(['building', 'paused', undefined]);
   });
 
   test('work it waits on that has not started is a warning, and the forecast leads with its two dates and its range', () => {
