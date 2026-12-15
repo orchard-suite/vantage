@@ -93,7 +93,7 @@ describe('snooze', () => {
     await snooze(t.ctx, ada.principal, 'ADA-2', 'Next week');
     await t.json('/api/v1/items/ADA-2/notes', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ text: 'Halfway there.' }) });
     expect(await snoozed()).toEqual(['ADA-2']);
-    await ask(t.ctx, session, 'ADA-2', 'Which host?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true });
+    await ask(t.ctx, session, 'ADA-2', 'Which host?', 'a1', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
     expect(await snoozed()).toEqual([]);
     expect(await desk()).toContain('ADA-2');
     await t.json('/api/v1/items/ADA-2/withdraw', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ note: 'Settled.' }) });

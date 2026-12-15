@@ -3594,8 +3594,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (orphan, unowned), counted by space on the catalog's workspace row,
   and the check that carries orders gives it an owner by rule (its
   scope's steward, then the person who asked for it, then its space's
-  owner) or, when no rule names one, asks the space's people with each
-  of them as a choice, in the same pass (VAN-0014), except on an item a
+  owner) or, when no rule names one, picks one of the space's people
+  itself and asks nobody, in the same pass (VAN-3186), except on an item a
   tracker mirrors, whose owner is set in the tracker; it withdraws its
   own owner question once the item has an owner or a tracker mirrors
   it. Every question the
@@ -4536,7 +4536,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the started items of each stream, a top level outcome and its parts,
   or work under no outcome (VAN-3165); a hold or claim past it is
   refused with the stream and who holds what, and every board lists
-  what is in flight first, by stream. `now` has a gate (VAN-3164 point
+  what is in flight first, by stream, then how fast the type fills and
+  empties: items filed in each of the last four weeks, and how long the
+  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). `now` has a gate (VAN-3164 point
   5, ORC-0072, `tracking/now-gate.ts`), judged as each event of a write
   is appended so no door skips it: a new roadmap item with no `Seen in
   use` section lands in `later`; a move into `now` is made only by a
@@ -4627,7 +4629,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   words on purpose, when the answer is a fact only the person holds. A
   question with neither, with no pick, or with a pick that gives no
   reason is refused with the shape, and so is one that lists choices in
-  its words and sends none. The side that asked rewords an open question
+  its words and sends none. An agent's question is one of three things,
+  which it names (VAN-3186): a ruling where the work clashes with a
+  record or an item it names, a choice between two answers that are each
+  the best, or a step only the person can do, or a fact only they hold.
+  Any other is refused with what to do in its place: leave to go on is
+  never asked, and where an item is filed is the agent's pick, noted on
+  the item. A woken conversation tells its person what shipped and what
+  waits on them, never what runs next. The side that asked rewords an open question
   in place, and it keeps whom it asks, who asked, and the run that waits
   on it. A question still open when its item closes closes with it. The
   item page leads with an open question, above the item, and

@@ -17,30 +17,6 @@ export interface Candidate {
 /** The most people one question offers. */
 export const CANDIDATES_MAX = 8;
 
-/**
- * Who should own an item no rule gives an owner: the people of its space
- * as choices, the hub's pick first with its reason. Picking one makes them
- * the owner.
- */
-export function ownerQuestion(key: string, people: readonly Candidate[], because: string): HubQuestion {
-  return {
-    text: `**Who should own ${key}?** It has no owner. The hub looked for one and found none: nobody is set to look after this area of work, nobody is recorded as asking for it, and its space has no owner.`,
-    shape: {
-      header: 'Who owns it?',
-      why: 'An owner approves its plan and answers its questions. Until it has one, no person or agent picks it up.',
-      before: `${key} was filed with no owner, and the hub could not work one out.`,
-      silent: `With no answer, ${key} stays as it is and nobody works on it.`,
-      choices: people.slice(0, CANDIDATES_MAX).map((c, i) => ({
-        label: c.name,
-        line: `Makes ${c.name} its owner.`,
-        then: `${c.name} owns ${key} from then on, and is asked for whatever it needs next.`,
-        owner: c.owner,
-        ...(i === 0 ? { pick: true as const, because } : {}),
-      })),
-    },
-  };
-}
-
 /** Whether work is left on an item whose commits all shipped with nothing saying whose turn it is (VAN-3129). */
 export function orphanQuestion(key: string): HubQuestion {
   return {

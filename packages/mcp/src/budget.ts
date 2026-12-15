@@ -26,8 +26,8 @@ export const BUDGET = {
     coreTools: 7_500,
     /** The same on a laptop, where the bridge adds paths, checkout, and sync. Measured 9,153. */
     laptopTools: 9_500,
-    /** The connect instructions. Measured 1,474 on a hub and 1,641 on a laptop, with the rewrite, lease, and worktree rules (VAN-3066), the rule that work is tracked (VAN-3169), and where an item's path is read (VAN-3182). */
-    instructions: 1_650,
+    /** The connect instructions. Measured 1,474 on a hub and 1,641 on a laptop, with the rewrite, lease, and worktree rules (VAN-3066), the rule that work is tracked (VAN-3169), where an item's path is read (VAN-3182), and the rule that go means build, with what an agent asks and tells (VAN-3186): 1,666 and 1,833 with it. */
+    instructions: 1_850,
     /** The first paragraph of the instructions. Codex asks that the first 512 characters stand alone. */
     instructionsLead: 512,
     /** The descriptions of every skill the plugin ships. Measured 2,419 with twelve skills. */

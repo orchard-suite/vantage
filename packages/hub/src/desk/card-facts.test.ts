@@ -40,7 +40,7 @@ describe('the lines the hub writes on a question card', () => {
     const { t, ada, agent, card } = await seeded();
     await claim(t.ctx, agent, 'ADA-1', undefined, 'c1');
     await note(t.ctx, agent, 'ADA-1', 'The supplier allows 100 calls a day.', 'n1');
-    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', choices: CHOICES });
+    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', asks: 'choice', choices: CHOICES });
     const c = await card();
     expect(c.before).toBe('You last acted on ADA-1 today: you filed it. Since then an agent worked on it once and a note was added.');
     // Each choice says what picking it starts: the hub's own read of where the answer goes.
@@ -56,7 +56,7 @@ describe('the lines the hub writes on a question card', () => {
     const { t, ada, bob, agent, card } = await seeded();
     const wsId = (await findItem(t.ctx, ada.principal, 'ADA-1')).item.workspaceId;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
-    await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', { header: 'Region', why: 'The deploy waits on it.', words: true });
+    await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', { header: 'Region', why: 'The deploy waits on it.', words: true, asks: 'yours' });
     const c = await card(bob.principal);
     expect(c.before).toBe('ada@example.com filed ADA-1 today, and you have not acted on it. Nothing else happened on it before this question.');
     expect(c.silent).toStartWith('With no answer, the question stays open, and ADA-1 stays in Open.');

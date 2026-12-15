@@ -18,6 +18,15 @@ export interface Choice {
   readonly owner?: { readonly kind: 'user' | 'team'; readonly id: string };
 }
 
+/**
+ * The three things an agent may ask a person (VAN-3186 point 3): a ruling
+ * where the work clashes with a record, a choice between two answers that
+ * are each the best, or a step only the person can do. Leave to start or
+ * go on, and where a thing is filed, are the agent's to settle.
+ */
+export const ASKS = ['ruling', 'choice', 'yours'] as const;
+export type Asks = (typeof ASKS)[number];
+
 /** A question's shape beside its words (VAN-3142, VAN-3147): its header, why it is asked now, and its choices, or `words` for a fact only the person holds. */
 export interface QuestionShape {
   readonly header?: string;
@@ -25,6 +34,8 @@ export interface QuestionShape {
   readonly choices?: readonly Choice[];
   readonly multi?: true;
   readonly words?: true;
+  /** Which of the three things it asks, on a question an agent asked (VAN-3186). */
+  readonly asks?: Asks;
   /** What happened on the item that led here, on a question the hub wrote. */
   readonly before?: string;
   /** What stays stuck with no answer, on a question the hub wrote. */
@@ -51,7 +62,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 export function questionLine(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {

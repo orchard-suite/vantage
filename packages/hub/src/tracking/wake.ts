@@ -81,7 +81,7 @@ export interface ListenerWake {
   readonly until: string;
   /** What moved, when an order's news woke the session that wrote it (VAN-5049): its log line. */
   readonly news?: string;
-  /** The whole wake the session hears for an order's news: what shipped, what is next, and what waits on its person. */
+  /** The whole wake the session hears for an order's news: what shipped and what waits on its person, to tell them, and what runs next, to act on. */
   readonly message?: string;
 }
 
