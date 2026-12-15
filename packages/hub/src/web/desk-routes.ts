@@ -1,6 +1,7 @@
 /**
  * The Inbox's model and routes (VAN-5017, VAN-5044). `/inbox` is the
- * Inbox, read by `deskModel`, with the open row's stage inside it. An old
+ * Inbox, read by `deskModel`, with the open row's stage inside it; a move
+ * from row to row reads only that stage, by `deskCard`. An old
  * Desk address names a lane as its tab, or Mentioned; each reads as the
  * Inbox tab that holds it now.
  */
@@ -31,7 +32,7 @@ import { loadText } from '../people/load.ts';
 import { adminAsks } from '../desk/admin-asks.ts';
 import { stageView } from './desk-stage.ts';
 import { INBOX_TABS, INBOX_VIEWS, rowsOf, type DeskModel, type InboxTab, type InboxView, type Told } from './desk-model.ts';
-import type { StageAt } from './desk-stage-model.ts';
+import type { DeskCard, StageAt } from './desk-stage-model.ts';
 
 /** The Inbox tab an address names, an old Desk tab among them: a lane of asks, upkeep (`check`), or Mentioned. */
 export function tabOf(asked: string | undefined): { readonly tab: InboxTab; readonly lane?: Lane } {
@@ -110,10 +111,9 @@ export function inboxAsk(c: Context<HubEnv>, workspaces: readonly AccessibleWork
   return { workspaces, documents, tab: q('tab'), lane: q('lane'), open: q('open'), part: q('part'), run: q('run'), view, asView: q('view') };
 }
 
-/** The Desk, or undefined on a first run: nothing waits, no agent works, and the reader has no document yet. */
-export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskModel | undefined> {
-  const [{ desk, mine }, admin] = await Promise.all([deskOf(ctx, p, namesOf(i.workspaces, p.userId)), adminAsks(ctx, p)]);
-  if (!admin?.length && !desk.rows.length && !desk.mentioned.length && !desk.waits?.total && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && i.documents.every((d) => d.form === 'kind')) return undefined;
+/** What an Inbox address opens: the queue, the tab and lane it names, and the row whose card opens, with the rows that card counts among. */
+async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise<boolean>) {
+  const [{ desk, mine }, admin] = await Promise.all([deskOf(ctx, p, namesOf(i.workspaces, p.userId)), admins]);
   // A job's notice opens its delivery, which Updates holds.
   const named = tabOf(i.tab ?? (i.part ? 'updates' : undefined));
   // Only an admin has the Admin lane; anyone else who asks for it reads their asks.
@@ -125,7 +125,27 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
   // Updates and Snoozed open no card of their own: what happened shows until the reader opens a mention.
   const row = asked ?? (i.open || tab === 'updates' || tab === 'snoozed' || tab === 'admin' || tab === 'waits' ? undefined : list[0]);
   const among = asked?.plain ? rowsOf(desk, 'updates') : asked ? rowsOf(desk, asked.lane === 'check' ? 'upkeep' : 'needs') : list;
-  const [stage, told, runs, jobRuns, acts] = await Promise.all([i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row, i.workspaces), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
+  const stage = (): Promise<StageAt> => (i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row, i.workspaces));
+  return { desk, mine, tab, lane, row, stage };
+}
+
+/**
+ * The card a move in the Inbox opens, alone: a move from one row to the
+ * next reads the queue and that row's card, and nothing else of the page,
+ * which the reader already holds (VANW-1179).
+ */
+export async function deskCard(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskCard> {
+  // The Admin lane opens no card, so a card never waits on the admin's asks.
+  const o = await opened(ctx, p, i, Promise.resolve(true));
+  return { ...(o.row ? { open: o.row.id } : {}), stage: await o.stage() };
+}
+
+/** The Desk, or undefined on a first run: nothing waits, no agent works, and the reader has no document yet. */
+export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskModel | undefined> {
+  const asks = adminAsks(ctx, p);
+  const [admin, { desk, mine, tab, lane, row, stage: stageNow }] = await Promise.all([asks, opened(ctx, p, i, asks.then((a) => !!a))]);
+  if (!admin?.length && !desk.rows.length && !desk.mentioned.length && !desk.waits?.total && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && i.documents.every((d) => d.form === 'kind')) return undefined;
+  const [stage, told, runs, jobRuns, acts] = await Promise.all([stageNow(), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
   const delivered = await deliveriesOf(ctx, p, jobRuns);
   const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts, delivered })]);
   const floor = floorGroups(runs);
