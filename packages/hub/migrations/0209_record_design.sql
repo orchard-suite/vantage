@@ -39,3 +39,6 @@ update item_rows i
  where i.footing is not null
    and jsonb_typeof(i.footing -> 'records') = 'array'
    and exists (select 1 from jsonb_array_elements(i.footing -> 'records') e join design_split s on s.id = e ->> 'id' and s.was_v = e ->> 'v');
+
+-- The hub reads which revisions a person wrote by this column.
+analyze decision_revisions;

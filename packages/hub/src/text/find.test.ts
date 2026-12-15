@@ -9,6 +9,7 @@ status: accepted
 category: 2
 decided: 2026-11-01
 deciders: [maintainers@example.com]
+said: [decide it as written]
 ---
 
 ## Context

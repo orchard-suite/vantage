@@ -40,7 +40,7 @@ workspaces:
 
 function record(title: string, line: string, topic?: string, category = 2): string {
   const position = { line, binding: 'must', binds: ['systems'], ...(topic ? { topic } : {}) };
-  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 const ends = dayOf(new Date(Date.now() + 30 * 86_400_000));

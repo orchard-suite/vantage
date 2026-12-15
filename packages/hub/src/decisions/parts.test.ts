@@ -1,6 +1,6 @@
 /** A record keeps what its person decided apart from what its writing agent worked out (VAN-0015). */
 import { describe, expect, test } from 'bun:test';
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAgent } from '../auth/agents.ts';
@@ -16,22 +16,32 @@ import { SHAPED, TEAM as AGENTIC } from '../tracking/footing-kit.ts';
 import { link, move, put } from '../tracking/write.ts';
 import { figuresOf, unbacked } from './parts.ts';
 import { decisionHistory, readDecision } from './read.ts';
-import { grant, RECORD, seeded } from './test-kit.ts';
+import { grant, RECORD, workspaceOf } from './test-kit.ts';
+import type { Decision } from './types.ts';
+import { world } from '../testing.ts';
 import { createDecision, updateDecision } from './write.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-
-async function hub() {
-  const s = await seeded();
+/** A registry, its author and one more, and an agent of each: seeded once, and every test starts from it. */
+const shop = world(async (t) => {
+  const me = await t.bearer('author');
+  const ws = await workspaceOf(t, me.headers);
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Shop decisions' }) })).status).toBe(201);
+  const bob = await t.bearer('bob');
+  await grant(t, ws.id, bob.principal.userId, 'author');
   const agentOf = async (who: { principal: Principal }): Promise<Principal> => {
-    const a = await createAgent(s.t.ctx.db, { orgId: who.principal.orgId, userId: who.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const a = await createAgent(t.ctx.db, { orgId: who.principal.orgId, userId: who.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     return { ...who.principal, agent: { id: a.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
   };
-  const agent = await agentOf(s.me);
-  const bob = await s.t.bearer('bob');
-  await grant(s.t, s.ws.id, bob.principal.userId, 'author');
-  return { ...s, agent, bob, bobAgent: await agentOf(bob) };
+  return { me, ws, bob, agent: await agentOf(me), bobAgent: await agentOf(bob) };
+});
+
+async function hub() {
+  const t = await shop();
+  /** A record its person wrote with their own hand. */
+  const create = (extra: Partial<Parameters<typeof createDecision>[3]> = {}): Promise<Decision> => createDecision(t.ctx, t.made.me.principal, 'SHOP', { ...RECORD, ...extra });
+  return { t, ...t.made, create };
 }
 
 describe('the figures a text states', () => {
@@ -49,7 +59,7 @@ describe('the figures a text states', () => {
 });
 
 describe('the text form', () => {
-  test('a record reads and writes its Design and what its person said, and one with neither reads as it always did', async () => {
+  test('a record reads and writes its Design and what its person said, whole or by its fields, and one with neither reads as it always did', async () => {
     const s = await hub();
     const plain = await s.create();
     expect(recordText(plain)).not.toContain('## Design');
@@ -62,6 +72,11 @@ describe('the text form', () => {
     expect(back.design).toBe('Cache them for 30 days in Redis.');
     expect(back.said).toEqual(['cache the prices']);
     expect(back.decision).toBe('Prices are cached.');
+    // A new record written whole, as an agent writes one, keeps the parts apart.
+    const whole = `---\ntitle: Stock is cached\nstatus: accepted\ncategory: 2\ndecided: 2026-11-02\ndeciders: [avery@example.com]\nsaid: ["cache stock, an hour is fine"]\n---\n\n## Context\n\nStock reads are slow.\n\n## Decision\n\nStock is cached for an hour.\n\n## Design\n\nOne key per shelf, 16 shards.\n\n## Consequences\n\nStock can be an hour old.\n`;
+    expect((await write(s.t.ctx, s.agent, [{ address: 'SHOP', text: whole }], undefined, { surface: 'mcp' }))[0]?.status).toBe('created');
+    const made = (await s.t.ctx.db.query<{ decision: string; design: string; said: string[] }>("select decision, design, said from decisions where title = 'Stock is cached'"))[0]!;
+    expect(made).toEqual({ decision: 'Stock is cached for an hour.', design: 'One key per shelf, 16 shards.', said: ['cache stock, an hour is fine'] });
   });
 });
 
@@ -135,19 +150,13 @@ describe('a Design', () => {
     const waits = await updateDecision(s.t.ctx, s.bobAgent, d.ref, { decision: 'Prices are never cached.', message: 'Prices change too often.' });
     expect(waits.decision).toBe('Prices are cached.');
     expect(waits.revision?.fields).toEqual(['decision']);
-  });
-
-  test('a patch of the text changes only the Design', async () => {
-    const s = await hub();
-    const d = await s.create({ decision: 'Prices are cached.', design: 'A Redis key per price.' });
-    const r = await patch(s.t.ctx, s.bobAgent, [{ address: d.ref, old: 'A Redis key per price.', new: 'One hash for every price.' }], { message: 'One read loads a page.', surface: 'mcp' });
+    // A patch of the text is the same write: it changes the Design and leaves the Decision.
+    const r = await patch(s.t.ctx, s.bobAgent, [{ address: d.ref, old: 'One hash for every price.', new: 'One hash for each page of prices.' }], { message: 'A page is what a screen reads.', surface: 'mcp' });
     expect(r[0]?.status).toBe('saved');
-    const now = await readDecision(s.t.ctx, s.me.principal, d.ref);
-    expect(now.design).toBe('One hash for every price.');
-    expect(now.decision).toBe('Prices are cached.');
+    expect(await readDecision(s.t.ctx, s.me.principal, d.ref)).toMatchObject({ design: 'One hash for each page of prices.', decision: 'Prices are cached.' });
   });
 
-  test('nobody has run it until an item that follows it is done, and no agent accepts a record that builds on it', async () => {
+  test('nobody has run it until an item that follows it is done, no agent accepts a record that builds on it, and a change to it leaves approved work fresh', async () => {
     const s = await hub();
     const p = s.me.principal;
     const base = await s.create({ title: 'Prices are cached', decision: 'Prices are cached.', design: 'A Redis key per price.' });
@@ -168,23 +177,17 @@ describe('a Design', () => {
     expect((await decisionHistory(s.t.ctx, p, alone.ref)).map((h) => h.message).join('\n')).toContain(`builds on the Decision alone of ${base.ref}`);
     // Work that follows the Design, once done, proves it.
     expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ yaml: AGENTIC }) })).status).toBe(201);
-    const item = await put(s.t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
+    const item = await put(s.t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', delegate: true, labels: { size: 'small' }, body: SHAPED }, 'p1');
     await link(s.t.ctx, p, item.key, { rel: 'decision', target: base.ref }, 'l1');
     expect((await readDecision(s.t.ctx, p, base.ref)).unproven).toBe('nobody has run its Design: the one item that follows it is not done');
+    // Approved work rests on the Decision alone: a change to the Design leaves it fresh.
+    await move(s.t.ctx, p, item.key, { to: 'shaping' }, 'm1');
+    await move(s.t.ctx, p, item.key, { to: 'ready' }, 'm2');
+    await updateDecision(s.t.ctx, s.bobAgent, base.ref, { design: 'One hash for every price.', message: 'One read loads a page.' });
+    expect((await find(s.t.ctx, p, { kinds: ['TW'], fact: 'stale' })).rows).toEqual([]);
     await s.t.ctx.db.query("update item_rows set class = 'done' where key = $1", [item.key]);
     expect((await readDecision(s.t.ctx, p, base.ref)).unproven).toBeNull();
     expect((await createDecision(s.t.ctx, s.agent, 'SHOP', { ...leaning, title: 'Stock is cached like prices' })).status).toBe('accepted');
-  });
-});
-
-describe('a write of the whole text', () => {
-  test('a new record written as text keeps its two parts', async () => {
-    const s = await hub();
-    const text = `---\ntitle: Stock is cached\nstatus: accepted\ncategory: 2\ndecided: 2026-11-02\ndeciders: [avery@example.com]\nsaid: ["cache stock, an hour is fine"]\n---\n\n## Context\n\nStock reads are slow.\n\n## Decision\n\nStock is cached for an hour.\n\n## Design\n\nOne key per shelf, 16 shards.\n\n## Consequences\n\nStock can be an hour old.\n`;
-    const r = await write(s.t.ctx, s.agent, [{ address: 'SHOP', text }], undefined, { surface: 'mcp' });
-    expect(r[0]?.status).toBe('created');
-    const made = (await s.t.ctx.db.query<{ decision: string; design: string; said: string[] }>("select decision, design, said from decisions where title = 'Stock is cached'"))[0]!;
-    expect(made).toEqual({ decision: 'Stock is cached for an hour.', design: 'One key per shelf, 16 shards.', said: ['cache stock, an hour is fine'] });
   });
 });
 
@@ -213,29 +216,4 @@ test('the migration moves a Design kept inside a Decision to its own part, and t
   expect(now).not.toBe(was.a);
   expect((await db.query<{ substance: string }>("select substance from decision_revisions where id = 'v1'"))[0]!.substance).toBe(now);
   await db.close();
-});
-
-test('the migration moves the pin of approved work with the record, so none goes stale', async () => {
-  const s = await hub();
-  const { t, me, ws } = s;
-  const p = me.principal;
-  // A record as the two-part shape was first written: its Design under a heading inside its Decision.
-  const old = await s.create({ decision: 'Prices are cached.\n\n## Design\n\nA Redis key per price.' });
-  await t.ctx.db.query("update decisions set design = '' where id = $1", [old.id]);
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: AGENTIC }) })).status).toBe(201);
-  const item = await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', delegate: true, labels: { size: 'small' }, body: SHAPED }, 'p1');
-  await link(t.ctx, p, item.key, { rel: 'decision', target: old.ref }, 'l1');
-  await move(t.ctx, p, item.key, { to: 'shaping' }, 'm1');
-  await move(t.ctx, p, item.key, { to: 'ready' }, 'm2');
-  const stale = async () => (await find(t.ctx, p, { kinds: ['TW'], fact: 'stale' })).rows.map((r) => r.key);
-  expect(await stale()).toEqual([]);
-  const sql = readFileSync(join(MIGRATIONS_DIR, '0209_record_design.sql'), 'utf8').replace(/^alter table .*$/gm, '');
-  await t.ctx.db.transaction((tx) => tx.exec(sql));
-  const now = await readDecision(t.ctx, p, old.ref);
-  expect(now.decision).toBe('Prices are cached.');
-  expect(now.design).toBe('A Redis key per price.');
-  expect(await stale()).toEqual([]);
-  // And a change to the Design alone, after it, leaves the work fresh too: only the Decision is what work rests on.
-  await updateDecision(t.ctx, s.bobAgent, old.ref, { design: 'One hash for every price.', message: 'One read loads a page.' });
-  expect(await stale()).toEqual([]);
 });

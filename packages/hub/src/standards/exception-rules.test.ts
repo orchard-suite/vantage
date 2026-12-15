@@ -58,7 +58,7 @@ describe('the rules an exception bends', () => {
     await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }, { address: 'org/checks', text: 'title: Standard checks\nkind: { prefix: SC, name: Standard checks, base: work-item }\nviews: []\n' }] });
     await admin.call('vantage_patch', { edits: [{ address: 'standard', old: 'packs: {}\n', new: PACKS }, { address: 'standard', old: 'clash: hold', new: 'clash: hold\nchecks: SC' }] });
     const position = { line: 'No store is open to the internet.', binding: 'must', binds: ['systems'], checked_by: [PRIVATE, TLS] };
-    const header = { title: 'Stores stay private', status: 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], position };
+    const header = { title: 'Stores stay private', status: 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], position };
     await admin.call('vantage_write', { writes: [{ address: 'ORG', text: `---\n${stringify(header, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n` }] });
   }, 30_000);
   afterAll(async () => {

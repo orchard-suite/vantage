@@ -167,7 +167,7 @@ export async function relatedTo(db: Db, orgId: string, ids: readonly string[]): 
 
 export async function placedByIds(db: Db, orgId: string, ids: readonly string[]): Promise<PlacedRow[]> {
   if (!ids.length) return [];
-  return db.query<PlacedRow>(`${PLACED} where d.org_id = $1 and d.id = any($2::text[])`, [orgId, [...ids]]);
+  return db.query<PlacedRow>(`${PLACED} where d.org_id = $1 and d.id = any($2::text[]) order by r.prefix, d.number`, [orgId, [...ids]]);
 }
 
 /** The record a citation names, through the one resolver (VAN-3045); a number it held before it moved still finds it. */

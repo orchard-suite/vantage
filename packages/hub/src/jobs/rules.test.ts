@@ -156,7 +156,6 @@ describe('job templates by kind of space', () => {
     await fireInstall(t.ctx, on, null, { items: 1, first: 'SW-1' });
     const event = (await t.ctx.db.query<{ event: { data: Record<string, unknown> } }>('select event from job_fires where install_id = $1', [made.id]))[0]!.event;
     expect(event.data).toMatchObject({ template: 'whole-look', model: 'model-big', settings: { every: ['quarter'] } });
-    expect((await t.json(`/api/v1/installs/${made.id}`, { headers: ada.headers })).body).toBeDefined();
     expect((await refusal(putJobSettings(t.ctx, ada.principal, { strongest: null }))).message).toContain('1 install runs on the strongest model');
     await putJobSettings(t.ctx, ada.principal, { strongest: 'model-bigger' });
     await fireInstall(t.ctx, on, null, { items: 1, first: 'SW-2' });

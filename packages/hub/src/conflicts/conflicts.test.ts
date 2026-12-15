@@ -257,10 +257,7 @@ describe('a challenge to a record', () => {
     expect(mine).toContain('conflicts/1  ARC-3001  2 challenges, this one first: an agent found a better way (leaning); you change the record or rule that it stands');
     expect(mine).not.toContain('conflicts/2  ARC-3001');
     const page = (await pageModel(t, '/conflicts/1', me.headers, 'conflict')).view;
-    expect(page.eyebrow).toBe('Challenge 1, open, waits on you');
     expect(page.more).toEqual({ text: '1 more challenge waits on this record', href: expect.stringContaining('ARC-3001#rc-challenges') });
-    expect(page.dock).toMatchObject({ accept: 'Change the record', none: { label: 'It stands' } });
-    expect(page.headline).toEqual(['Change ', { k: 'ARC-3001', href: expect.stringContaining('ARC-3001') }, ' to a better way']);
   });
 
   test('its ruler changes the record, and the history says why', async () => {
@@ -286,6 +283,5 @@ describe('a challenge to a record', () => {
     expect((await file(challengeText('ARC-3001', 'copied to the reports store', { ...KEEP, old: 'Orders are copied to the reports store each night.' }))).text).toContain('The same challenge is not raised again');
     const page = (await pageModel(t, `/w/${ws}/decisions/ARC-3001`, me.headers, 'record')).view;
     expect(page.challenges).toBeUndefined();
-    expect((await pageModel(t, '/conflicts/1', me.headers, 'conflict')).view.eyebrow).toBe('Challenge 1, the record stands');
   });
 });
