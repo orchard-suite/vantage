@@ -21,7 +21,7 @@ import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { overLimit, type Costs } from './test-cost.ts';
-import { changedSince, reach, readTree } from './test-reach.ts';
+import { changedSince, reach, readTree, WITNESS } from './test-reach.ts';
 import { estimates, failures, part, print, shards, tally, units, type Tally } from './test-shards.ts';
 import { Slots } from './test-slots.ts';
 
@@ -158,13 +158,13 @@ function saveTimes(costs: Costs): void {
 
 /**
  * What fails the run on cost: a file over the limit that the list does not
- * own. GitHub's machines are another make of processor, which the
+ * own and that is no witness test. GitHub's machines are another make of processor, which the
  * yardstick does not span, so there a file over the limit is named and
  * fails nothing: the limit is held on the machine that lands.
  */
 function tooSlow(costs: Costs): string[] {
   const owed = new Set(existsSync(OWED) ? readFileSync(OWED, 'utf8').split('\n').filter(Boolean) : []);
-  const over = overLimit(Object.fromEntries(Object.entries(costs).filter(([file]) => !owed.has(file))));
+  const over = overLimit(Object.fromEntries(Object.entries(costs).filter(([file]) => !owed.has(file) && !WITNESS.test(file))));
   if (!process.env.CI) return over;
   if (over.length) console.error(`bun test: over the limit on this machine, which fails nothing here:\n${over.join('\n')}`);
   return [];
