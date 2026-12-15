@@ -74,7 +74,9 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
   if (!p) return null;
   const q = p.question;
   const live = p.live;
-  const needs = !q && !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && p.author;
+  // A failed run's acts stand beside an open question, never behind it: a question the hub asked
+  // can sit on an item from its start, and the person still retries the run here.
+  const needs = !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && p.author;
   // An approval leads (VAN-0014 point 11): the decision the item most needs sits first, before any question.
   const approvals = (p.approvals ?? []).map((a) => (
     <section className="ym" key={a.id} aria-label="Waits on your approval">
@@ -105,34 +107,17 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
     </div>
   ) : null;
   const done = m.move.done && p.author ? <ActButton url={`${p.api}/move`} body={{ to: m.move.done }} label="Mark done" plain /> : null;
-  // A question leads the page (VAN-3147): the card alone, with what the last try brought; Still to do stays in Done when below.
-  if (q)
-    return (
-      <>
-      {approvals}
-      <section className="ym" aria-labelledby="ym-h">
-        <p className="ym-top" id="ym-h">
-          Waits on your answer
-        </p>
-        <ItemQuestion card={{ ...q, api: `${p.api}/answer` }} />
-        {result}
-        {done ? <div className="ym-acts">{done}</div> : null}
-      </section>
-      </>
-    );
-  const run = live!;
-  return (
-    <>
-    {approvals}
-    <section className="ym" aria-labelledby="ym-h">
+  const run = needs ? live : null;
+  const acts = run ? (
+    <section className="ym" aria-labelledby="ym-run">
       <p className="ym-top">Your move</p>
-      <h2 id="ym-h">{`Try ${run.round} ${RUN_ENDED[run.outcome!]}.`}</h2>
+      <h2 id="ym-run">{`Try ${run.round} ${RUN_ENDED[run.outcome!]}.`}</h2>
       <p className="ym-why">{run.retry === false ? "Trying again won't help. Change the instructions, or withdraw it." : 'Try again, change the instructions, or withdraw it.'}</p>
-      {result}
-      {left}
+      {q ? null : result}
+      {q ? null : left}
       <div className="ym-acts">
         {run.retry === false ? null : <ActButton url={`${p.api}/runs/act`} body={{ act: 'retry' }} label="Try again" primary />}
-        {done}
+        {q ? null : done}
         <ActButton url={`${p.api}/runs/act`} body={{ act: 'withdraw' }} label="Withdraw" title="Stop the agent trying: the item stays where it is" />
         <details className="ym-say">
           <summary className="btn ghost">Change and try again</summary>
@@ -140,6 +125,22 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
         </details>
       </div>
     </section>
+  ) : null;
+  // A question leads the page (VAN-3147): the card, with what the last try brought; Still to do stays in Done when below.
+  return (
+    <>
+      {approvals}
+      {q ? (
+        <section className="ym" aria-labelledby="ym-h">
+          <p className="ym-top" id="ym-h">
+            Waits on your answer
+          </p>
+          <ItemQuestion card={{ ...q, api: `${p.api}/answer` }} />
+          {result}
+          {done ? <div className="ym-acts">{done}</div> : null}
+        </section>
+      ) : null}
+      {acts}
     </>
   );
 }
