@@ -35,6 +35,7 @@ const JOB_DAYS = 7;
 import { agentsView, agentView, type AgentStatus } from './agents-page.ts';
 import { agentName } from '../floor/words.ts';
 import { jobOnlyView, runView, type RunPlace } from './run-page.ts';
+import { pickUpOf } from '../floor/pick-up.ts';
 import { delegationView, type EditorInput, type Reach } from './delegation-editor.ts';
 import { overrides } from '../roles.ts';
 
@@ -174,7 +175,8 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const [floor, row] = await Promise.all([runOnFloor(ctx, p, id), maybe<{ agent_id: string | null; facts: RunPlace | null }>(ctx.dbRead, 'select agent_id, facts from runs where org_id = $1 and id = $2', [p.orgId, id])]);
     const links = await linksFor(ctx, p, [...whole.items.map((i) => i.key), ...whole.filed.map((x) => x.key), ...whole.events.map((e) => e.key), ...(whole.handout?.items ?? []), ...(floor?.left.map((l) => l.key) ?? [])]);
     const name = agentName({ name: whole.agent ?? 'an agent', host: whole.machine });
-    const view = runView({ whole, floor, agentId: row?.agent_id ?? null, links, place: row?.facts ?? null, reader: p.userId, ...(job ? { job } : {}), ...(whole.next !== undefined ? { more: `/runs/${encodeURIComponent(id)}?after=${whole.next}` } : {}) });
+    const pickUp = floor ? await pickUpOf(ctx.dbRead, p, floor) : null;
+    const view = runView({ whole, floor, agentId: row?.agent_id ?? null, links, place: row?.facts ?? null, reader: p.userId, pickUp, ...(job ? { job } : {}), ...(whole.next !== undefined ? { more: `/runs/${encodeURIComponent(id)}?after=${whole.next}` } : {}) });
     return sendPage(ctx, c, { title: `Run ${whole.name}`, place, view: { kind: 'run', ...view }, crumbs: [{ label: 'Agents', href: '/floor' }, row?.agent_id ? { label: name, href: `/agents/${encodeURIComponent(row.agent_id)}` } : { label: name }, { label: 'Run' }], actions: [{ label: 'Copy link', icon: 'link', copy: `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}` }] });
   });
 

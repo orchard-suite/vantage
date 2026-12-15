@@ -12,6 +12,8 @@ import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { FloorCard } from './floor-card.tsx';
 import { AskButton } from './desk-stage-ends.tsx';
+import { useWrite } from '../lib/write.ts';
+import { WriteError } from '../kit/controls.tsx';
 
 /** A key as a chip, carrying its title for the hover card when the reader may open it. */
 const Key = ({ k }: { readonly k: RunKey }) => <KeyChip k={k.k} {...(k.href ? { href: k.href } : {})} {...(k.title ? { card: { title: k.title } } : {})} />;
@@ -91,6 +93,8 @@ function JobBox({ j }: { readonly j: NonNullable<ViewOf<'run'>['job']> }) {
 
 /** How a stopped run ended: what happened, what it finished, what each item it left needs next, and a way to talk it through. */
 function EndedBox({ e }: { readonly e: NonNullable<ViewOf<'run'>['ended']> }) {
+  const w = useWrite();
+  const u = e.pickUp;
   return (
     <section className="rn-box ended" aria-labelledby="rn-end">
       <h2 id="rn-end">How it ended</h2>
@@ -98,7 +102,7 @@ function EndedBox({ e }: { readonly e: NonNullable<ViewOf<'run'>['ended']> }) {
         {e.how}
         {e.wentOn ? ` ${e.wentOn}` : null}
       </p>
-      <p>{e.worked ? `It finished ${e.shipped} of the ${e.worked} item${e.worked === 1 ? '' : 's'} it worked.` : 'It finished no item.'}</p>
+      <p>{e.counts}</p>
       {e.left.length ? (
         <>
           <h3 className="fl-h">{`Left unfinished (${e.left.length})`}</h3>
@@ -112,9 +116,17 @@ function EndedBox({ e }: { readonly e: NonNullable<ViewOf<'run'>['ended']> }) {
           </ul>
         </>
       ) : null}
+      {u && !u.can ? <p className="fl-note">{`Its conversation cannot be reopened from here: ${u.why}. Press Start on each item above to give it to a new one.`}</p> : null}
+      {u?.can && u.sent ? <p className="fl-note">{`Sent back to work. ${u.machine} reopens the conversation on its next check, in a few seconds when it is awake.`}</p> : null}
       <div className="rn-beside">
+        {u?.can && !u.sent ? (
+          <button className="btn sm primary" type="button" disabled={w.busy} title={`Reopens this same conversation on ${u.machine}, with everything it knew, and asks it to finish what it left`} onClick={() => void w.run('POST', `/api/v1/runs/${encodeURIComponent(e.run)}/pick-up`, {})}>
+            Pick it back up
+          </button>
+        ) : null}
         <AskButton about={{ run: e.run }} small />
       </div>
+      <WriteError text={w.error} />
     </section>
   );
 }
@@ -139,7 +151,7 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
       <PageHeader tile={{ form: 'agent', label: m.agent.name, live: m.agent.live }} title={m.title} sub={[sub]} />
       <div className="rn-chips">
         <span className={`pill${TONE[m.status.tone] ? ` ${TONE[m.status.tone]}` : ''}`}>{m.status.text}</span>
-        <span className="pill">{m.took}</span>
+        {m.took ? <span className="pill">{m.took}</span> : null}
         <span className="pill">{`${m.total} step${m.total === 1 ? '' : 's'}`}</span>
         {m.spend ? <span className="pill">{m.spend}</span> : null}
       </div>

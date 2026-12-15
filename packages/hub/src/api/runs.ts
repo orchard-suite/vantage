@@ -19,6 +19,8 @@ import { REPORTED, reportWake } from '../tracking/wake-outcome.ts';
 import { LISTEN_SECONDS, listenerKeyPerson, listenerOn, QUIET_SECONDS, wakeLines } from '../tracking/listener.ts';
 import { HttpError } from '../http.ts';
 import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
+import { pickUp } from '../floor/pick-up.ts';
+import { runOnFloor } from '../floor/agents.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
 import { JoinBody, joinSessions, piecesOf } from '../tracking/run-parts.ts';
 import { badRequest } from '../http.ts';
@@ -107,6 +109,14 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   app.post('/runs/:run/stop', async (c) => c.json(await stopRun(ctx, principal(c), c.req.param('run'))));
   reg.add({ method: 'post', path: '/runs/:run/resume', summary: 'Resume a run a person stopped, while it still beats: it may claim those items again, and hears so on its next beat', tag: 'floor', params: ['run'], auth: 'user', responses: { '200': '{ items }' } });
   app.post('/runs/:run/resume', async (c) => c.json(await resumeRun(ctx, principal(c), c.req.param('run'))));
+  reg.add({ method: 'post', path: '/runs/:run/pick-up', summary: "Send a stopped run's own conversation back to the work it left (VANW-2152): the listener on its machine reopens that conversation, which hears each item it left unfinished and goes on. Only the run's person sends it, and only while a listener runs on its machine", tag: 'floor', params: ['run'], auth: 'user', responses: { '200': '{ items, machine }', '400': 'it left no work, or nothing can reopen its conversation' } });
+  app.post('/runs/:run/pick-up', async (c) => {
+    const p = principal(c);
+    const id = c.req.param('run');
+    const f = await runOnFloor(ctx, p, id);
+    if (!f) throw new HttpError(404, `no agent run ${id}`);
+    return c.json(await pickUp(ctx, p, f));
+  });
   reg.add({ method: 'post', path: '/runs/:run/steer', summary: 'Steer a run with a line: a note on the item it works now, which it hears on its next beat', tag: 'floor', params: ['run'], body: { text: 'what the run should know' }, auth: 'user', responses: { '200': '{ status, line, key }' } });
   app.post('/runs/:run/steer', async (c) => c.json(await steerRun(ctx, principal(c), c.req.param('run'), (await body(c, SteerBody)).text)));
   return app;

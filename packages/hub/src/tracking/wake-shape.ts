@@ -46,6 +46,8 @@ export interface Woke extends WaitBy {
   readonly session?: string | undefined;
   readonly seat?: Seat;
   readonly until: string;
+  /** What the resumed session hears, when a person sent it back to work it left (VANW-2152). */
+  readonly words?: string;
 }
 
 /** How a claim after a wake took the item: the session that waited resumed it, or a new one took it once that one was gone. */

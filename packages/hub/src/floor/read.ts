@@ -12,7 +12,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { spentByRun } from '../tracking/spend.ts';
-import type { Principal } from '../auth/principal.ts';
+import { hubNamed, type Principal } from '../auth/principal.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { scopeSql } from '../tracking/owner.ts';
@@ -255,8 +255,9 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
     const claim = claims.find((c) => c.run === r.id);
     const last = lasts.find((l) => l.run === r.id);
     const spend = spends.find((s) => s.run === r.id);
-    // The newest end that left work unfinished for an agent.
-    const end = ends.find((e) => e.run === r.id);
+    // The newest end that left work unfinished for an agent. Calls that named no session are no conversation, so they never stop: their items stand on their own pages.
+    const loose = hubNamed(r.id);
+    const end = loose ? undefined : ends.find((e) => e.run === r.id);
     const resumed = !!(end && end.how === 'stopped' && r.resumed_at && r.resumed_at > end.at);
     const stop: FloorStop | null =
       !claim && end && !resumed
@@ -291,7 +292,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       waits: state === 'working' && live && r.turn === 'person' && r.turn_at && r.turn_at >= r.last_at ? iso(r.turn_at) : null,
       job: r.background ? (r.background.startsWith('delegation:') ? 'delegation' : 'routine') : null,
       ...(state === 'finished' && handed ? { next: { key: handed.key, who: moverText(movers.get(handed.item_id)!.mover) } } : {}),
-      left: ends.filter((e, n, all) => e.run === r.id && all.findIndex((x) => x.run === r.id && x.item_id === e.item_id) === n).map((e) => {
+      left: ends.filter((e, n, all) => !loose && e.run === r.id && all.findIndex((x) => x.run === r.id && x.item_id === e.item_id) === n).map((e) => {
         const m = movers.get(e.item_id);
         return { key: e.key, workspace: e.workspace, title: e.title, state: e.state, class: e.class, how: e.how, at: iso(e.at), next: m ? m.turn.text : null };
       }),
