@@ -1,6 +1,6 @@
 /**
- * What each kind of row shows on the Desk's stage (VAN-5017): a record the
- * line it adds to the standard; a conflict its fix; a question the item it
+ * What each kind of row shows on the Desk's stage (VAN-5017): a record its
+ * whole case (desk-record.tsx); a conflict its fix; a question the item it
  * is on; a proposal its changes as cards, old to new, each with a tick; a
  * move the item and the move that waits; a check the finished item and
  * what proves it.
@@ -18,6 +18,7 @@ import { KeyChip } from '../kit/marks.tsx';
 import { FixCards, FixHeadline } from './conflict-fix.tsx';
 import { ProseBlock } from './desk-marks.tsx';
 import { Time } from '../kit/time.tsx';
+import { RecordCase } from './desk-record.tsx';
 
 const isUrl = (l: string): boolean => /^https?:\/\//.test(l);
 const Out = ({ l }: { readonly l: string }) =>
@@ -209,33 +210,7 @@ export function ItemFolds({ s }: { readonly s: StageView }) {
 export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks: Ticks }) {
   switch (s.form) {
     case 'record':
-      return (
-        <>
-          {s.rest ? <ProseBlock p={s.rest} /> : null}
-          {s.position ? (
-            <section className="sg-std">
-              <h3>
-                <Icon name="standard" size={14} />
-                If you accept, this becomes a rule
-              </h3>
-              <p className="sg-line">
-                <span className="sg-pill">{s.position.binding}</span>
-                {s.position.line}
-              </p>
-              <Meta>
-                <span>Applies to {s.position.binds.join(', ')}</span>
-              </Meta>
-            </section>
-          ) : null}
-          {s.changes.length ? (
-            <ul className="sg-list">
-              {s.changes.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
-          ) : null}
-        </>
-      );
+      return <RecordCase s={s} />;
     case 'conflict':
       return (
         <>

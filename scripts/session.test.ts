@@ -196,7 +196,7 @@ describe("a session's run and key", () => {
 });
 
 describe("a session's hooks", () => {
-  test('a prompt names the run by its first prompt and makes the turn the agent\'s, once; a stop hands it to the person', async () => {
+  test('a prompt names the run once and tells the hub of every turn, so a woken turn counts; a stop hands it to the person', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });
     await helper(m);
@@ -208,16 +208,18 @@ describe("a session's hooks", () => {
     expect(name!.headers).toMatchObject({ 'x-vantage-run': 'session-1', authorization: `Bearer vrk_${m.file('key')!}` });
     expect(name!.headers['x-vantage-run-key']).toBeUndefined();
     expect((await called('turn', 1, from))[0]!.body).toEqual({ turn: 'agent' });
-    // The turn has not changed, and the run is named: nothing more is sent.
+    // A tool call in the same turn changes nothing; the run keeps its first name.
     await m.hook('turn');
-    await m.hook('prompt', { session_id: 'session-1', prompt: 'And another thing' });
     await Bun.sleep(300);
-    expect(calls.slice(from).map((c) => c.path)).toEqual(expect.arrayContaining(['/api/v1/session/name', '/api/v1/session/turn']));
     expect(calls.slice(from)).toHaveLength(2);
+    // The next prompt is a new turn, though the last one never handed it back (it paused on its own work): the hub hears it.
+    await m.hook('prompt', { session_id: 'session-1', prompt: 'And another thing' });
+    expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'agent' });
+    expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/name')).toHaveLength(1);
     expect(await m.hook('stop', { session_id: 'session-1', hook_event_name: 'Stop' })).toBe('');
     expect(m.file('turn')).toBe('person');
     await m.hook('turn');
-    expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'agent' });
+    expect((await called('turn', 3, from))[2]!.body).toEqual({ turn: 'agent' });
   });
 
   test('a tool that asks the person makes the turn theirs while it waits, and the agent\'s once they answer', async () => {

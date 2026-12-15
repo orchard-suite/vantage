@@ -1321,7 +1321,17 @@ export interface IndexTarget {
   own call (a ruling, a settle, a move that accepts the ticked parts of a
   proposal, an answer, a reply); and the Floor of their agents at work,
   each card with Steer (a note on the item) and Stop (letting go of the
-  claim). Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
+  claim). A proposed record's card is its whole case (VANW-1179): the
+  ask written from its title, its Context, Decision, Consequences, and
+  Alternatives considered, each folded open or shut and kept so on the
+  next record, and what it rests on (the records it supersedes, amends,
+  inherits, and names, the documents it governs, the links and files in
+  its text, and the notes left on it); Accept and Decline with a note
+  stay pinned at the foot of the pane while the case scrolls. A link on
+  any card opens beside the queue, drawn from that page's own model, in
+  a third column where there is room and over the card where there is
+  not, so the person keeps their place; j and k still move the queue.
+  Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
   notices of the week sit under Updates, and
   `/?show=mentions` lands on the Inbox. Every card about an item says who
   is on the other end first (an agent's run that works it or waits on the

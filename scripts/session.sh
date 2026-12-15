@@ -7,7 +7,8 @@
 #   loop    the beat: every 15 seconds while the process lives, with where
 #           the session sits and stands in git; then it ends the run.
 #   prompt  UserPromptSubmit: keeps the session where no first hook did,
-#           as turn does; the turn is the agent's, the first prompt's
+#           as turn does; the turn is the agent's, said for every prompt
+#           so the hub counts each turn a wake starts; the first prompt's
 #           first line names the run, the session says when it opened,
 #           and it hears its news.
 #   turn    PreToolUse: keeps the session where no first hook did, and
@@ -263,6 +264,8 @@ case "$cmd" in
     fi
     keep_opened "$input"
     heard UserPromptSubmit
+    # A prompt is a new turn even where the last one ended paused on its own work, still the agent's: the hub hears each, so a wake it answers counts.
+    rm -f "$dir/sent-turn"
     [ -z "$adopted" ] || turn agent 3 >/dev/null 2>&1
     (name; opened; turn agent) </dev/null >/dev/null 2>&1 &
     ;;

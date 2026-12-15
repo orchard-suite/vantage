@@ -78,7 +78,7 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
     expect((await w.told(key)).flatMap((x) => x.next)).toEqual([expect.stringContaining(`${planned} (Read prices through the cache) is next`), `${resting} (Retire the old API) waits its turn.`]);
   });
 
-  test('a goal paused starts in its turn: when the goal before it ships, the order names it next, once', async () => {
+  test('a goal paused starts in its turn: when the goal before it ships, the order names it next, once, through its proof moving it, and says each part that ships', async () => {
     const w = await seeded();
     const first = await w.plan('Cache the price list', await w.plan('Prices answer from a cache'));
     const resting = await w.plan('Retire the old API', await w.plan('The old API retires'));
@@ -95,7 +95,15 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
     // Started by the order, it is under way for it: a later pass starts it no more.
     await w.happen(resting, { type: 'noted', text: 'Reading the old API.' });
     await w.pass();
+    // Nor does its proof moving it, as its parts are held and let go; a part that ships is news.
+    const part = await w.plan('Move the readers off the old API', resting);
+    await w.happen(resting, { type: 'moved', from: 'resting', to: 'building', class: 'in-progress' });
+    await w.happen(resting, { type: 'moved', from: 'building', to: 'resting', class: 'in-progress' });
+    await w.pass();
+    await w.happen(part, { type: 'moved', from: 'planned', to: 'shipped', class: 'done' });
+    await w.pass();
     expect((await w.told(key)).flatMap((x) => x.next).filter((l) => l.includes(`${resting} (Retire the old API) is next`))).toHaveLength(1);
+    expect((await w.told(key)).at(-1)!.shipped).toEqual([`${part} (Move the readers off the old API), a part of ${resting}, is done.`]);
   });
 
   test("when the next goal's initiative is full, the wake names what fills it, under what waits on the person, and it is their move", async () => {

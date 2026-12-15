@@ -25,11 +25,10 @@ import { parseProposal, resolveProposal, staleKeys, againstOf, type Resolved } f
 import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
+import { recordAsk, recordCase, type RecordCase } from './record-case.ts';
 import { conflictView } from '../web/conflict-routes.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
-import { keysOf } from '../web/decisions-page.ts';
-import { linksFor, workspaceSlug } from '../text/links.ts';
-import type { KeyLinks } from '@vantage/model';
+import { workspaceSlug } from '../text/links.ts';
 import type { Asker, DeskRow } from './queue.ts';
 import { runHistory, type RunHistory } from './history.ts';
 import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
@@ -108,7 +107,7 @@ export type Stage = BareStage & {
 };
 
 type BareStage =
-  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly links: KeyLinks; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
@@ -394,7 +393,7 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const parts = splitDecision(d.decision);
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
       const changes = [...(d.amends.length ? [`It amends ${d.amends.map((a) => a.ref).join(', ')}.`] : []), ...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
-      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, links: await linksFor(ctx, p, keysOf(d.decision)), position: d.position ?? null, changes, acts: rulingActs(api, d.waitsOn?.suggested) };
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts: rulingActs(api, d.waitsOn?.suggested) };
     }
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));
@@ -449,7 +448,7 @@ const CHECK_ASK: Partial<Record<DeskRow['form'], string>> = {
 export function askOf(s: BareStage): string {
   switch (s.form) {
     case 'record':
-      return s.row.what === 'revision' ? 'Accept this revision?' : 'Accept this decision?';
+      return recordAsk(s.case.title, s.row.what === 'revision');
     case 'conflict':
       return s.row.title;
     case 'question':

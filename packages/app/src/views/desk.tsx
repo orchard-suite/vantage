@@ -33,6 +33,7 @@ import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Waits } from './desk-waits.tsx';
 import { dock } from '../frame/dock-store.ts';
+import { DeskPeek, peekable, usePeek } from './desk-peek.tsx';
 
 /** Where a row, a tab, or a lane opens: the visit's own view rides along when it is not the reader's kept one. */
 interface Here {
@@ -445,11 +446,14 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
     void refresh();
   };
 
+  // A link on the open card opens beside the queue; another card closes it.
+  const [peek, setPeek] = usePeek(m.open);
+
   return (
     <div className="inbox" data-view={m.view} data-tab={m.tab}>
       <Head m={m} here={here} open={m.open} />
       <Ahead m={m} />
-      <div className="ib-split">
+      <div className={`ib-split${peek ? ' peek-on' : ''}`}>
         <Tabs m={m} here={here} />
         <List m={m} list={list} here={rowHere} />
         <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
@@ -462,12 +466,23 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
           ) : m.tab === 'admin' ? (
             <p className="dq-none">Each ask opens the room that fixes it. Only an admin sees these.</p>
           ) : (
-            <div className="ds-card" id="desk-stage" aria-live="polite">
+            <div
+              className="ds-card"
+              id="desk-stage"
+              aria-live="polite"
+              onClick={(e) => {
+                const href = peekable(e);
+                if (!href) return;
+                e.preventDefault();
+                setPeek(href);
+              }}
+            >
               {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
               <DeskStage at={m.stage} onDone={done} />
             </div>
           )}
         </section>
+        {peek ? <DeskPeek href={peek} onClose={() => setPeek(undefined)} /> : null}
       </div>
     </div>
   );
