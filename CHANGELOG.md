@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.7](https://github.com/orchard-suite/vantage/compare/v6.109.6...v6.109.7) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** refuse a kept kind's delete plainly ([ab7369e](https://github.com/orchard-suite/vantage/commit/ab7369ea4af74a02b66cc9fc2e485baa21e9e33c))
+
 ## [6.109.6](https://github.com/orchard-suite/vantage/compare/v6.109.5...v6.109.6) (2026-12-15)
 
 ### Bug Fixes
