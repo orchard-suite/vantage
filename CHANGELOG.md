@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.80.0](https://github.com/orchard-suite/vantage/compare/v6.79.0...v6.80.0) (2026-12-15)
+
+### Features
+
+* **vantage:** start an item on any template ([37c7d0b](https://github.com/orchard-suite/vantage/commit/37c7d0b470810c3716ceedeeb3d0f9843da33e2f))
+
 ## [6.79.0](https://github.com/orchard-suite/vantage/compare/v6.78.0...v6.79.0) (2026-12-15)
 
 ### Features
