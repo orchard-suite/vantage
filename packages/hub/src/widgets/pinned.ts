@@ -67,7 +67,7 @@ const AnswerSchema = z
     columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: MoneySchema.optional().catch(undefined) }).loose()),
     rows: z.array(z.object({ key: z.string(), values: z.array(z.unknown()) }).loose()),
     kept: z.number(),
-    groups: z.array(z.object({ column: z.string(), value: z.unknown(), count: z.number() }).loose()).optional(),
+    groups: z.array(z.object({ column: z.string(), value: z.unknown(), count: z.number(), totals: z.record(z.string(), z.unknown()).optional() }).loose()).optional(),
   })
   .loose();
 
@@ -110,10 +110,13 @@ export async function pinnedQuery(ctx: AppContext, p: Principal, id: string, siz
     const href = setting.web ? { href: `${setting.web}/query/${encodeURIComponent(id)}` } : {};
     const title = query?.title ?? 'Orrery query';
     ctx.log.debug('widget.orrery.read', { query: id, rows: a.rows.length, kept: a.kept, ms: Date.now() - started });
-    // A grouped query shows a row for each group and how many it holds, as Orrery's own page does.
+    // A grouped query shows a row for each group, how many it holds, and its totals, as Orrery's own page does.
     if (a.groups?.length) {
-      const by = a.columns.find((c) => c.id === a.groups![0]!.column);
-      return { title, ...href, columns: [columnOf(by ?? { id: a.groups[0]!.column, title: a.groups[0]!.column }), { id: 'rows', title: 'Rows' }], rows: a.groups.slice(0, limit).map((g, i) => ({ key: `${i}`, values: [cell(g.value), String(g.count)] })), kept: a.groups.length };
+      const groups = a.groups;
+      const by = a.columns.find((c) => c.id === groups[0]!.column);
+      const summed = a.columns.filter((c) => groups.some((g) => g.totals && c.id in g.totals));
+      const columns = [columnOf(by ?? { id: groups[0]!.column, title: groups[0]!.column }), { id: 'rows', title: 'Rows' }, ...summed.map((c) => ({ id: c.id, title: c.title }))];
+      return { title, ...href, columns, rows: groups.slice(0, limit).map((g, i) => ({ key: `${i}`, values: [cell(g.value), String(g.count), ...summed.map((c) => cell(g.totals?.[c.id], c.format))] })), kept: groups.length };
     }
     return { title, ...href, columns: a.columns.map(columnOf), rows: a.rows.slice(0, limit).map((r) => ({ key: r.key, values: r.values.map((v, i) => cell(v, a.columns[i]?.format)) })), kept: a.kept };
   } catch (err) {
