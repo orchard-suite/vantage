@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.100.2](https://github.com/orchard-suite/vantage/compare/v6.100.1...v6.100.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** page hint for front matter markdown ([459a155](https://github.com/orchard-suite/vantage/commit/459a155703ab1a82f5051f504b847e866a2f2bf0))
+
 ## [6.100.1](https://github.com/orchard-suite/vantage/compare/v6.100.0...v6.100.1) (2026-12-15)
 
 ### Bug Fixes
