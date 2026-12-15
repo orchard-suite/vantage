@@ -5,7 +5,8 @@
  * (`auth/people.ts`). A delegation hands the item to the owner's agents or
  * to one named agent. A scope is one of the tree's (VAN-3017); a new item
  * serves its workspace's, and with no owner takes that scope's steward,
- * then the person who asked for it, then its space's owner (VAN-0014).
+ * then the person who asked for it, then its space's owner (VAN-0014),
+ * except in a space a tracker mirrors, whose tracker sets the owner.
  */
 import { ownSpace } from '../areas/area.ts';
 import { personLabels } from '../auth/people.ts';
@@ -14,6 +15,7 @@ import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabels, agentLabel } from '../auth/agents.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
+import { liveMirrors } from './mirrored.ts';
 import type { Delegation, ItemState, Owner } from './state.ts';
 import { addressesIn, peopleByAddress, personByAddress } from '../auth/people.ts';
 
@@ -128,6 +130,8 @@ export async function defaultsFor(db: Db, orgId: string, workspaceId: string, sc
   const at = scope ?? ws?.scope ?? null;
   const steward = at ? await stewardOf(db, orgId, at) : person;
   if (steward) return { scope: at, steward, person, owner: steward, rule: 'steward' };
+  // A tracker sets a mirrored item's owner, never Vantage (VAN-3076).
+  if ((await liveMirrors(db, [workspaceId])).size) return { scope: at, steward, person, owner: null, rule: null };
   if (asker) return { scope: at, steward, person, owner: { kind: 'user', id: asker }, rule: 'asker' };
   if (ws?.owner_user_id) return { scope: at, steward, person, owner: { kind: 'user', id: ws.owner_user_id }, rule: 'space' };
   return { scope: at, steward, person, owner: null, rule: null };
