@@ -38,7 +38,14 @@ const base = world(async (t) => {
 async function seeded() {
   const t = await base();
   const { me, other, ws } = t.made;
-  const board = async () => (await workPage(t, `/w/${ws.slug}?tab=work&kind=FLW&view=board`, me.headers)).list?.source.groupings.find((g) => g.id === 'state')?.groups.find((g) => g.id === 'doing')?.limit;
+  // The board by its states, and the view it opens on, whose In progress column holds Doing alone and so keeps its limit.
+  const groups = async (view: string) => (await workPage(t, `/w/${ws.slug}?tab=work&kind=FLW&view=board${view}`, me.headers)).list?.source.groupings.find((g) => g.id === 'state')?.groups ?? [];
+  const board = async () => {
+    const byState = (await groups('&bv=all')).find((g) => g.id === 'doing')?.limit;
+    const opened = (await groups('&bv=to-do-in-progress-done')).find((g) => g.text === 'In progress')?.limit;
+    expect(opened).toEqual(byState);
+    return byState;
+  };
   return { t, me, other, board };
 }
 

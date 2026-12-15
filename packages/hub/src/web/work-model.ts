@@ -4,7 +4,8 @@
  * kind's own), reads the rows that display needs through the tracking
  * verbs, so a person sees what an agent or a module would, and hands the
  * list engine its source. A board by state reads each state as its own
- * column, its done columns only this week's (VAN-3060); a tree reads each
+ * column, its done columns what its view's done query holds, this week's
+ * finished work by default (VAN-3060); a tree reads each
  * top row's parts; Schedule, Ranked, and Timeline are the roadmap surface,
  * mounted, and read nothing here (VAN-3168). A board's
  * columns are the lifecycle, and a shared view of it narrows and shapes it
@@ -30,7 +31,6 @@ import { BUILT_VIEWS } from './work-saved.ts';
 import type { Sort } from '../tracking/query.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
-import { dayOf } from '../day.ts';
 import { floorRuns } from '../floor/read.ts';
 import { money } from '../floor/words.ts';
 import { whoOf } from './work-who.ts';
@@ -44,9 +44,8 @@ import { isMounted, isView, MOUNTED, resolveDisplay, VIEW_TEXT, type Display, ty
 import type { ListSource } from './list/model.ts';
 import { itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
 import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
+import { DONE_WINDOW } from '../prefs/board-views.ts';
 
-const DAY_MS = 86_400_000;
-const WEEK_DAYS = 7;
 /** How many rows a page reads at most, and how many each column of a board or section of a list by state. */
 const PAGE = 100;
 const PER_STATE: Partial<Record<ViewId, number>> = { board: 25, list: 20 };
@@ -146,9 +145,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const within: FindQuery = current ? { kinds: [current.address], ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) } : {};
   const sort = sortOf(display.order);
   let error: string | undefined;
-  const read = async (extra: FindQuery, limit: number): Promise<{ rows: readonly Row[]; total: number }> => {
+  const read = async (extra: FindQuery, limit: number, more?: string): Promise<{ rows: readonly Row[]; total: number }> => {
     const q2: FindQuery = { ...within, ...extra, ...(sort && !lineup ? { sort } : {}) };
-    const text = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query);
+    const text = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query, more);
     if (!text) return find(ctx, p, { ...q2, limit });
     return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
       error = (err as Error).message;
@@ -167,8 +166,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   for (const b of BUILT_VIEWS) if (b.count && b.query) viewCounts[b.id] = (await runQuery(ctx, p, allOf(base, b.query), { within: kindWithin, limit: 1 }).catch(() => ({ total: 0 }))).total;
 
   // The rows the display draws.
-  const today = dayOf();
-  const weekAgo = new Date(Date.parse(`${today}T00:00:00Z`) - WEEK_DAYS * DAY_MS).toISOString().slice(0, 10);
+  // A board's done columns hold what its view's done query says, this week's finished work by default (VAN-3060).
+  const doneQuery = boardViews?.active?.done ?? DONE_WINDOW;
   const byState = current && display.group === 'state' && PER_STATE[display.view] !== undefined;
   let rows: Row[] = [];
   const parts = new Map<string, string>();
@@ -178,8 +177,8 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   else if (display.view === 'focus') ({ focus, rows } = await focusOf(ctx, p, ws, current, kinds, read));
   else if (byState && current) {
     const each = await Promise.all(current.definition.states.map(async (s) => {
-      const week = display.view === 'board' && s.class === 'done';
-      const got = await read({ state: s.id, ...(week ? { dates: [{ field: 'moved', from: weekAgo }] } : {}) }, PER_STATE[display.view]!);
+      const recent = display.view === 'board' && s.class === 'done';
+      const got = await read({ state: s.id }, PER_STATE[display.view]!, recent ? doneQuery : undefined);
       stateCounts[s.id] = got.total;
       return got.rows;
     }));
@@ -217,7 +216,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(byState ? { stateCounts } : {}),
     ...(current ? { stateTotals: counts } : {}),
     ...(current ? { stateMore: (s: string) => viewHref(ws, current.address, 'list', { ...keep, state: s }) } : {}),
-    ...(byState && display.view === 'board' ? { weekNote: 'Finished this week' } : {}),
+    ...(byState && display.view === 'board' ? { weekNote: doneQuery === DONE_WINDOW ? 'Finished this week' : `Holds ${doneQuery}` } : {}),
     check,
   });
   const events = current ? await eventsOf(ctx, current) : undefined;
