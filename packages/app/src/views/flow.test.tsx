@@ -29,7 +29,7 @@ const VIEW: ViewOf<'flow'> = {
   self: 'Here, nobody approves their own work unless a check allows it.',
   picture: '<svg class="fl-rail"><text>first</text></svg>',
   rules: [{ html: '<b>Shipped</b> when deployed to production.' }],
-  editor: { address: 'shop/shop', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, tiers: ['production', 'test'], intro: 'Change what moves an item into each step.' },
+  editor: { address: 'shop/shop', version: 'v1', spec: templateSpec('expedited'), templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, tiers: ['production', 'test'], intro: 'Change what moves an item into each step.', lifecycle: { states: [{ id: 'open', text: 'Open', class: 'not-started' }, { id: 'done', text: 'Done', class: 'done' }], moves: [{ from: 'open', to: 'done', label: 'finish', who: ['author'], approval: false, note: false }] }, roles: [] },
 };
 
 const wait = (ms: number): Promise<void> => act(() => new Promise<void>((r) => setTimeout(r, ms)));
@@ -47,6 +47,20 @@ describe('how a kind flows', () => {
     await settle();
     const save = sent.find((s) => s.url === '/api/v1/kinds/shop%3Ashop/flow')!;
     expect(save.body).toMatchObject({ expectedVersion: 'v1', stages: [{ id: 'shipped', text: 'Live' }] });
+  });
+
+  test('a lifecycle that is no delivery path edits by its states and moves: a new state takes an id from its name, and its moves follow it', async () => {
+    const sent = wire((url) => (url.endsWith('/preview') ? { svg: '<svg/>', problems: [] } : { status: 'saved' }));
+    const c = drawIn(<FlowView view={{ ...VIEW, editor: { ...VIEW.editor!, spec: null } }} />).container;
+    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Add a state'))!);
+    fireEvent.change(c.querySelectorAll('.fl-state-row [aria-label="State name"]')[2]!, { target: { value: 'In review' } });
+    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Add a move'))!);
+    fireEvent.change(c.querySelectorAll('.fl-move-row [aria-label="To"]')[1]!, { target: { value: 'fresh-1' } });
+    await wait(300);
+    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent === 'Save these steps')!);
+    await settle();
+    const save = sent.find((s) => s.url === '/api/v1/kinds/shop%3Ashop/flow')!;
+    expect(save.body).toMatchObject({ expectedVersion: 'v1', lifecycle: { states: [{ id: 'open' }, { id: 'done' }, { id: 'in-review', text: 'In review' }], moves: [{ from: 'open', to: 'done' }, { from: 'open', to: 'in-review' }] } });
   });
 
   test('a fresh stage takes an id from its name, unique among the rest', () => {

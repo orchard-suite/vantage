@@ -5,6 +5,7 @@ import { world, type TestApp } from '../testing.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { lifecycleOf, specOf, specProblems, templateSpec } from '../flow/shape.ts';
 import { withFlow } from '../flow/write.ts';
+import { editOf } from '../flow/lifecycle-edit.ts';
 
 /** Ada's own space with a gated kind, Shop roadmap, and a work kind with one open item; Grace reads nothing there. */
 const shop = world(async (t) => {
@@ -89,5 +90,25 @@ describe('the flow pages', () => {
     const refused = await t.json('/api/v1/kinds/SW/flow', { method: 'POST', headers: me, body: JSON.stringify({ ...templateSpec('expedited'), expectedVersion: head.version }) });
     expect(refused.status).toBeGreaterThanOrEqual(400);
     expect((await headOf(t, 'SW', orgId)).version).toBe(head.version);
+  });
+
+  test('any lifecycle edits by its states and moves: one that strands items is refused and names them, and a save keeps the rules the form does not show', async () => {
+    const t = await shop();
+    const { me, orgId } = t.made;
+    const head = await headOf(t, 'SW', orgId);
+    const def = (await kindNamed(t.ctx.db, orgId, 'SW'))!.definition;
+    const edit = editOf(def.states, def.moves);
+    // The open item stands in Open: taking Open away would strand it.
+    const without = { states: edit.states.filter((s) => s.id !== 'open'), moves: edit.moves.filter((m) => m.from !== 'open' && m.to !== 'open') };
+    const seen = (await t.json('/api/v1/kinds/SW/flow/preview', { method: 'POST', headers: me, body: JSON.stringify({ lifecycle: without }) })).body as { problems: string[]; impact?: { stranded: unknown[] } };
+    expect(seen.problems.length + (seen.impact?.stranded.length ?? 0)).toBeGreaterThan(0);
+    expect((await t.json('/api/v1/kinds/SW/flow', { method: 'POST', headers: me, body: JSON.stringify({ lifecycle: without, expectedVersion: head.version }) })).status).toBeGreaterThanOrEqual(400);
+    expect((await headOf(t, 'SW', orgId)).version).toBe(head.version);
+    const added = { states: [...edit.states.map((s) => (s.id === 'review' ? { ...s, text: 'Checking' } : s)), { id: 'qa', text: 'In QA', class: 'in-progress' }], moves: [...edit.moves, { from: 'review', to: 'qa', label: 'to qa', who: ['author'], approval: false, note: true }] };
+    expect((await t.json('/api/v1/kinds/SW/flow', { method: 'POST', headers: me, body: JSON.stringify({ lifecycle: added, expectedVersion: head.version }) })).status).toBe(200);
+    const after = (await kindNamed(t.ctx.db, orgId, 'SW'))!.definition;
+    expect(after.states.find((s) => s.id === 'review')?.text).toBe('Checking');
+    expect(after.moves).toContainEqual({ from: 'review', to: 'qa', label: 'to qa', who: ['author'], needs: ['note'] });
+    expect(after.moves.find((m) => m.from === 'review' && m.to === 'done')?.step).toBe('check');
   });
 });

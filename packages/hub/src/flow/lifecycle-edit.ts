@@ -1,0 +1,99 @@
+/**
+ * Any kind's lifecycle as a person edits it in the one flow editor
+ * (VAN-3062): its states, each with its name and class, and its moves,
+ * each with who makes it, whether it is an approval, and whether it needs
+ * a note. A delivery path has its own stage editor (shape.ts); this is the
+ * editor for every other shape. What the form does not show (a state's
+ * evidence or limit, a move's step or gates) stays as the kind had it, so
+ * an edit never drops a rule it cannot see. The save refuses a change
+ * that strands items or breaks setup, as every flow save does (impact.ts).
+ */
+import type { LifecycleMove, LifecycleState, StateClass } from '@vantage/model';
+
+export interface StateEdit {
+  readonly id: string;
+  readonly text: string;
+  readonly class: StateClass;
+  readonly description?: string | undefined;
+}
+
+export interface MoveEdit {
+  readonly from: string;
+  readonly to: string;
+  readonly label: string;
+  /** Who makes it: author, owner, holder, asker, proof, job, or a role the kind names. */
+  readonly who: readonly string[];
+  readonly approval: boolean;
+  /** It needs a note. */
+  readonly note: boolean;
+}
+
+export interface LifecycleEdit {
+  readonly states: readonly StateEdit[];
+  readonly moves: readonly MoveEdit[];
+}
+
+/** A kind's lifecycle as the editor holds it; a move a free lifecycle gives on its own is not the kind's to edit. */
+export function editOf(states: readonly LifecycleState[], moves: readonly LifecycleMove[]): LifecycleEdit {
+  return {
+    states: states.map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class, ...(s.description ? { description: s.description } : {}) })),
+    moves: moves.filter((m) => !m.free).map((m) => ({ from: m.from, to: m.to, label: m.label ?? `${m.from} to ${m.to}`, who: [...(m.who ?? ['author'])], approval: !!m.approval, note: (m.needs ?? []).includes('note') })),
+  };
+}
+
+const ID = /^[a-z][a-z0-9-]*$/;
+
+/** What keeps an edit from being saved, in plain words; none means it can be. */
+export function editProblems(e: LifecycleEdit): string[] {
+  const out: string[] = [];
+  const ids = new Set<string>();
+  for (const s of e.states) {
+    if (!s.text.trim()) out.push('Every state needs a name.');
+    if (!ID.test(s.id)) out.push(`${s.text || s.id}: a state's id is a short name in lower case.`);
+    if (ids.has(s.id)) out.push(`Two states share the id ${s.id}; give each its own.`);
+    ids.add(s.id);
+  }
+  if (!e.states.some((s) => s.class === 'not-started')) out.push('A lifecycle needs a state where work has not started.');
+  if (!e.states.some((s) => s.class === 'done')) out.push('A lifecycle needs a done state.');
+  const seen = new Set<string>();
+  for (const m of e.moves) {
+    const name = m.label.trim() || `${m.from} to ${m.to}`;
+    if (!ids.has(m.from) || !ids.has(m.to)) out.push(`The move ${name} names a state the lifecycle lacks.`);
+    if (m.from === m.to) out.push(`The move ${name} goes nowhere: its from and to are the same state.`);
+    if (!m.who.length) out.push(`The move ${name} needs someone who makes it.`);
+    const k = `${m.from}>${m.to}>${name}`;
+    if (seen.has(k)) out.push(`The move ${name} is drawn twice.`);
+    seen.add(k);
+  }
+  return [...new Set(out)];
+}
+
+/** A state id from a name, unique among the others. The app runs this in the browser, so it imports nothing. */
+export function stateId(text: string, taken: ReadonlySet<string>): string {
+  const base =
+    text
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^[^a-z]+|-$/g, '') || 'state';
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/** The states and moves an edit writes, each keeping what the kind had that the form does not show. */
+export function lifecycleFrom(e: LifecycleEdit, before: { readonly states: readonly LifecycleState[]; readonly moves: readonly LifecycleMove[] }): { states: LifecycleState[]; moves: LifecycleMove[] } {
+  const states = e.states.map((s): LifecycleState => {
+    const { description: _, ...was } = before.states.find((x) => x.id === s.id) ?? ({ id: s.id } as LifecycleState);
+    const desc = s.description?.trim();
+    return { ...was, id: s.id, text: s.text.trim(), class: s.class, ...(desc ? { description: desc } : {}) };
+  });
+  const moves = e.moves.map((m): LifecycleMove => {
+    const label = m.label.trim();
+    const was = before.moves.find((x) => !x.free && x.from === m.from && x.to === m.to && (x.label ?? '') === label);
+    const { approval: _a, needs: oldNeeds, who: _w, ...rest } = was ?? ({ from: m.from, to: m.to } as LifecycleMove);
+    const needs = [...new Set([...(oldNeeds ?? []).filter((n) => n !== 'note'), ...(m.note ? ['note'] : [])])];
+    return { ...rest, from: m.from, to: m.to, ...(label ? { label } : {}), who: [...m.who], ...(m.approval ? { approval: true } : {}), ...(needs.length ? { needs } : {}) };
+  });
+  return { states, moves };
+}

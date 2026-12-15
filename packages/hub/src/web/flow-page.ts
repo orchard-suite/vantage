@@ -16,6 +16,7 @@ import type { LifecycleMove, LifecycleState, StepLevel } from '@vantage/model';
 import { escapeHtml } from './html.ts';
 import { chipsFor, gateText, railSvg } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec, type Template } from '../flow/shape.ts';
+import { editOf, type LifecycleEdit } from '../flow/lifecycle-edit.ts';
 import { who } from './people.ts';
 import { viewsOf, workHeadModel, workTabList, type WorkHeadModel } from './work-head.ts';
 import type { Prose } from './desk-stage-model.ts';
@@ -169,6 +170,10 @@ export interface FlowEditorModel {
   readonly tiers: readonly string[];
   readonly intro: string;
   readonly document?: string;
+  /** The kind's states and moves, for the editor every lifecycle takes (lifecycle-edit.ts). */
+  readonly lifecycle: LifecycleEdit;
+  /** The roles the kind names, beside the built-in ones, for who makes a move. */
+  readonly roles: readonly string[];
 }
 
 export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): FlowView {
@@ -194,7 +199,9 @@ export function flowView(ws: AccessibleWorkspace, wsName: string, m: FlowPageMod
             spec: m.spec ?? null,
             templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') },
             tiers: m.tiers,
-            intro: m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Edit these steps in their document, or start over from a template.',
+            intro: m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Change its states, what each one means, and the moves between them. Nothing changes until you save.',
+            lifecycle: editOf(def.states, def.moves),
+            roles: Object.keys(def.roles),
             ...(m.documentUrl ? { document: m.documentUrl } : {}),
           },
         }
@@ -225,6 +232,10 @@ export const FLOW_CSS = `
 .fl-gate-opts{display:grid;grid-template-columns:140px 1fr;gap:6px 10px;align-items:center}
 .fl-row-acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .fl-row-extra:empty{display:none}
+.fl-state-row,.fl-move-row{border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg);padding:10px;display:grid;gap:8px;align-items:center}
+.fl-state-row{grid-template-columns:minmax(140px,200px) 130px minmax(0,1fr) auto}
+.fl-move-row{grid-template-columns:minmax(100px,1fr) auto minmax(100px,1fr) minmax(100px,1fr) minmax(100px,1fr) auto auto auto}
+.fl-move-row label{display:flex;gap:6px;align-items:center;font-size:var(--fs-s)}
 .fl-problems{margin:0;color:var(--warn-ink)}
 .fl-impact{border:1px solid var(--warn-line);background:var(--warn-bg);border-radius:var(--r-m);padding:8px 14px}
 .fl-impact h3{margin:0 0 4px;font-size:var(--fs-m)}
@@ -245,5 +256,5 @@ export const FLOW_CSS = `
 .fl-sprout-step textarea.field{width:100%;min-height:120px;resize:vertical}
 .fl-sprout-save{display:flex;gap:10px;align-items:center;justify-content:flex-end}
 .fl-sprout-save small{color:var(--muted);font-size:var(--fs-s)}
-@media (max-width:760px){.fl-stage-row,.fl-sprout-step{grid-template-columns:1fr}.fl-sprout-step>*{grid-column:auto!important}.fl-ev{grid-template-columns:1fr 1fr}.fl-gate-opts{grid-template-columns:1fr}.fl-row-acts{justify-content:flex-start}}
+@media (max-width:760px){.fl-stage-row,.fl-state-row,.fl-move-row,.fl-sprout-step{grid-template-columns:1fr}.fl-sprout-step>*{grid-column:auto!important}.fl-ev{grid-template-columns:1fr 1fr}.fl-gate-opts{grid-template-columns:1fr}.fl-row-acts{justify-content:flex-start}}
 `;
