@@ -4,8 +4,9 @@
  * in that person's personal workspace, and nothing else there, read only
  * (VAN-3108). An automation token sees only inside the
  * workspaces its scope covers, so an item that names its maker elsewhere is
- * out of its reach (VAN-2014). One token reads past that: a showcase job's
- * run reads the direct pieces of the item it is for (VAN-3143). Every read path goes through here: one item
+ * out of its reach (VAN-2014). Two read past that: a showcase job's
+ * run reads the direct pieces of the item it is for (VAN-3143), and a
+ * triage run reads the spaces its requests' askers may open (VAN-3189). Every read path goes through here: one item
  * by its key, and the condition a list puts in its own query, so a page of
  * twenty rows is twenty the caller may see.
  */

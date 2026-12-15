@@ -15,6 +15,9 @@ import { append, HUB, stateById } from '../tracking/store.ts';
 import { itemTransaction } from '../tracking/feed.ts';
 import { classOf, kindById, type KindDef } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
+import type { Principal } from '../auth/principal.ts';
+import { liveWorkspace } from '../in-service.ts';
+import { holds, levelOf } from '../scopes/level.ts';
 
 /** The job acts installed and on in each of these workspaces. */
 export async function jobActsIn(db: Db, workspaceIds: readonly string[]): Promise<Map<string, JobAct[]>> {
@@ -108,4 +111,37 @@ export async function handBack(db: Db, orgId: string, workspaceId: string, act: 
 export async function installAct(db: Db, installId: string): Promise<{ act: JobAct; workspaceId: string; orgId: string } | undefined> {
   const r = await maybe<{ on: string; workspace_id: string; org_id: string }>(db, "select trigger->>'on' as on, workspace_id, org_id from job_installs where id = $1", [installId]);
   return r && r.on === 'triage' ? { act: 'triage', workspaceId: r.workspace_id, orgId: r.org_id } : undefined;
+}
+
+/**
+ * The spaces a triage run reads beside its install's (VAN-3189): each space
+ * that every asker of the requests waiting on it may open by their own
+ * grants, in service, never restricted, at the install space's level or
+ * lower. It opens them as a viewer, so it writes nothing there. A waiting
+ * request with no person as its asker leaves it none.
+ */
+export async function triageReads(db: Db, p: Pick<Principal, 'orgId' | 'run' | 'token'>): Promise<string[]> {
+  const scope = p.token?.scope;
+  if (!p.run || p.token?.kind !== 'automation' || scope?.reach !== 'installs' || !scope.workspaceIds?.length) return [];
+  const fire = await maybe<{ workspace_id: string; level: string | null }>(
+    db,
+    "select j.workspace_id, w.level from job_fires f join job_installs j on j.id = f.install_id and j.removed_at is null and j.trigger ->> 'on' = 'triage' join workspaces w on w.id = j.workspace_id where f.org_id = $1 and f.run = $2 and j.workspace_id = any($3::text[])",
+    [p.orgId, p.run, [...scope.workspaceIds]],
+  );
+  if (!fire) return [];
+  const waiting = await itemsWithJob(db, fire.workspace_id, 'triage');
+  if (!waiting.length) return [];
+  const askers = await db.query<{ asker_id: string | null }>('select asker_id from items where id = any($1::text[])', [waiting.map((w) => w.id)]);
+  if (askers.some((a) => !a.asker_id)) return [];
+  const rows = await db.query<{ id: string; level: string | null }>(
+    `select w.id, w.level from workspaces w
+      where w.org_id = $1 and w.id <> $3 and ${liveWorkspace('w')} and coalesce(w.level, 'internal') <> 'restricted'
+        and not exists (select 1 from unnest($2::text[]) a(uid) where not (
+          w.owner_user_id = a.uid or exists (select 1 from grants g where g.workspace_id = w.id and g.role in ('author', 'viewer') and (
+            (g.subject_kind = 'org' and g.subject_id = w.org_id)
+            or (g.subject_kind = 'user' and g.subject_id = a.uid)
+            or (g.subject_kind = 'team' and g.subject_id in (select tm.team_id from team_members tm where tm.user_id = a.uid))))))`,
+    [p.orgId, [...new Set(askers.map((a) => a.asker_id!))], fire.workspace_id],
+  );
+  return rows.filter((r) => holds(levelOf(fire.level), levelOf(r.level))).map((r) => r.id);
 }

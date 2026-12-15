@@ -8,7 +8,8 @@
  * search, lists) holds the workspaces they own or were shared, and the
  * admin console or the estate zoom holds the rest. An automation token reaches one workspace, a set, or every
  * workspace its maker is a member of, at its role, never past its maker
- * (VAN-2014).
+ * (VAN-2014). A triage run also reads, as a viewer, the spaces its
+ * requests' askers may open (VAN-3189).
  * Numbers about a person (load, pace, time, and utilization by person) need
  * more than a workspace role (VAN-3094): they open to the person, their
  * manager, Platform admins, org readers, and holders of an analytics grant on
@@ -30,6 +31,7 @@ import { can, overrides } from './roles.ts';
 
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
 import { jobFence } from './jobs/fence.ts';
+import { triageReads } from './jobs/triage.ts';
 
 /** A person's own space, a team's, or an area inside either (VAN-2025, VAN-2033). */
 export type WorkspaceKind = 'personal' | 'team' | 'area';
@@ -197,9 +199,14 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; list
   // Reaching every workspace keeps rank 0 ones, which an org reader opens as a viewer.
   const keepAll = opts.reach || installsReach(p);
   const rows = (await rankedWorkspaces(db, p)).filter((r) => keepAll || Number(r.rank) > 0);
+  // A triage run reads the spaces its requests' askers may open, as a viewer (VAN-3189).
+  const reads = installsReach(p) ? new Set(await triageReads(db, p)) : undefined;
   const out: AccessibleWorkspace[] = [];
   for (const { rank, ...r } of rows) {
-    if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
+    if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) {
+      if (reads?.has(r.id)) out.push({ ...r, granted: 'viewer', role: 'viewer' });
+      continue;
+    }
     // An agent finds an area that protects only by its name, never in a list or a search, so every read of it marks its run (VAN-2023, VAN-2033).
     if (protects(r) && opts.listing && marks(p)) continue;
     // A Platform admin who views the hub as its person never sees an area that protects (VAN-2023).

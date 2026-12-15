@@ -96,6 +96,37 @@ describe('the triage agent', () => {
     expect((await jobPass(s.t.ctx, s.org)).checks).toBe(1);
   });
 
+  test("a triage run reads, never writes, the spaces its asker opens, and never one they cannot or a restricted one (VAN-3189)", async () => {
+    const s = await shop();
+    const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });
+    await switchInstall(s.t.ctx, s.ada.principal, triage.id, true);
+    await jobPass(s.t.ctx, s.org);
+    await s.bob('PUT', '/items', { kind: 'REQ', title: 'A price feed for the shop', owner: 'me' });
+    await s.bob('POST', '/items/REQ-1/move', { to: 'triaging' });
+    await jobPass(s.t.ctx, s.org);
+    const [queued] = await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'job-check' and state = 'queued'");
+    await check(s.t.ctx, queued!.payload, s.org);
+    const [fire] = await s.t.ctx.db.query<{ run: string }>('select run from job_fires');
+    const space = async (slug: string, bobRole: string | null, level?: string) => {
+      expect((await s.t.json('/api/v1/workspaces', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: slug, slug }) })).status).toBe(201);
+      if (bobRole) await s.t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select $1, w.org_id, w.id, $2, 'user', g.subject_id from workspaces w, grants g where w.slug = $3 and g.id = 'g-bob'", [`g-${slug}`, bobRole, slug]);
+      if (level) await s.t.ctx.db.query('update workspaces set level = $1 where slug = $2', [level, slug]);
+    };
+    await space('payments-records', 'author');
+    await space('ledger', null);
+    await space('vault', 'author', 'restricted');
+    const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'triage', kind: 'automation', workspace: 'installs', role: 'author', agent: 'triage' }) });
+    const token = minted.body['token'] as string;
+    const run = s.as({ authorization: `Bearer ${token}`, 'x-vantage-install': triage.id, 'x-vantage-run': fire!.run });
+    expect((await run('GET', '/workspaces/payments-records/documents')).status).toBe(200);
+    expect((await run('POST', '/workspaces/payments-records/documents', { yaml: 'title: Notes\nviews: []\n' })).status).toBe(403);
+    expect((await run('GET', '/workspaces/ledger/documents')).status).not.toBe(200);
+    expect((await run('GET', '/workspaces/vault/documents')).status).not.toBe(200);
+    // Outside a triage run the same token reaches its install's space alone.
+    const plain = s.as({ authorization: `Bearer ${token}`, 'x-vantage-install': triage.id });
+    expect((await plain('GET', '/workspaces/payments-records/documents')).status).not.toBe(200);
+  });
+
   test('an install that triages by itself is sent each new request, and turned off it gives them back', async () => {
     const s = await shop();
     const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage', itself: true } });

@@ -6371,7 +6371,11 @@ never fires a run (ORC-4007):
   hub sends each new request, and each one answered by its asker, to
   the agent; with `itself: false` a person sends one with the Triage
   button. Turning it off, removing it, or changing its trigger moves
-  every request still with it back to `new`, with a note.
+  every request still with it back to `new`, with a note. Beside its
+  own space, a triage run reads, never writes, every space that each
+  asker of the requests waiting on it may open, short of a restricted
+  one (VAN-3189), so it weighs a request against the program and
+  records it touches wherever they live.
 - `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
   only when something changed in the space since the last run.
 - `{"on": "nightly", "at": "21:00"}`, for a personal job: each night at
