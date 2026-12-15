@@ -36,7 +36,7 @@ import { parseAddress } from '../text/address.ts';
 import { guardFor, text } from './run.ts';
 import { WORKSPACE_ICONS, type IconFormat } from '@vantage/mcp';
 import { clockOf } from '../day.ts';
-import { publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
+import { publishedStyles, publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
 import { writeDeckFrom } from '../documents/deck-from.ts';
 import { documentLink } from '../text/links.ts';
 import { journalWorkspace, versionLine } from '../journal/text.ts';
@@ -301,10 +301,15 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   server.registerTool(
     'vantage_styles',
     {
-      description: 'A style decks are drawn in (guide#styles): its editions, or publish its head as the next edition. Only its stewards, the authors of its space, publish; the answer lists the decks that follow it and the slides that no longer fit.',
-      inputSchema: { address: z.string().describe('The style document, workspace/document'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
+      description: 'The styles decks are drawn in (guide#styles): with no address, every published style you can name in a deck; with one, its editions, or publish its head as the next edition. Only its stewards, the authors of its space, publish; the answer lists the decks that follow it and the slides that no longer fit.',
+      inputSchema: { address: z.string().optional().describe('The style document, workspace/document; leave out to list the published styles'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
     },
-    guarded<{ address: string; publish?: string | undefined }>('vantage_styles', async ({ address, publish }) => {
+    guarded<{ address?: string | undefined; publish?: string | undefined }>('vantage_styles', async ({ address, publish }) => {
+      if (address === undefined) {
+        if (publish !== undefined) return text('name the style to publish: address is its document, workspace/document', true);
+        const styles = await publishedStyles(ctx, p.orgId);
+        return text(styles.length ? ['published styles; name one in a deck as style: <address>, or read its editions with address:', ...styles.map((s) => `  ${s.address}@${s.edition}  ${s.title}${s.note ? `  ${s.note}` : ''}`)].join('\n') : 'no style is published yet; a style is a document with a style: block, published with address and publish: "<note>" (guide#styles)');
+      }
       if (publish === undefined) {
         const at = styleAddress(address);
         if (!at) return text('a style is named by its document, workspace/document', true);

@@ -351,7 +351,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
   const review = reviewBar(move, item, caller);
   if (review) return refuse(review, move.agentsOnly ? 'A second agent has to check this.' : caller.agent ? 'A person has to review this.' : 'Someone who did not work on it has to review it.');
-  if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
+  if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it. Stage it for your person to confirm in one press: {"item": "${item.key}", "suggest": {"move": "${to}", "values": {"note": "<what you would say>"}, "why": {"note": "<why>"}}} (guide#the-triage-job)`, 'Only a person can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
   // Every need it lacks, named at once, so one answer says all that is missing.

@@ -83,7 +83,7 @@ export interface PlannedMove {
 }
 
 export interface ReorganizeReport {
-  /** The act, to read or undo it; null on a dry run. */
+  /** The act, to read or undo it; null on a dry run, and when every thing was already in place. */
   readonly id: string | null;
   readonly dryRun: boolean;
   readonly moves: readonly PlannedMove[];
@@ -93,6 +93,8 @@ export interface ReorganizeReport {
   readonly hidden: number;
   /** The plan that undoes this one. */
   readonly inverse: { readonly steps: readonly Step[] };
+  /** Things the plan named that were already where it puts them: left as they are, and no fault. */
+  readonly already?: readonly string[];
 }
 
 type RecordStep = { readonly kind: 'record'; readonly row: PlacedRow; readonly m: Move; readonly workspace: string; readonly exit: AreaExit | undefined };
@@ -102,6 +104,8 @@ type DocumentStep = { readonly kind: 'document'; readonly doc: DocumentRow; read
 /** A folder made, moved, or dropped: `before` and `after` its names, empty for none. */
 type FolderStep = { readonly kind: 'folder'; readonly act: 'make' | 'move' | 'drop'; readonly model: FolderModel; readonly ws: AccessibleWorkspace; readonly id: string; readonly before: readonly string[]; readonly after: readonly string[]; readonly back: readonly string[] };
 type Planned = RecordStep | DocumentStep | FolderStep;
+/** A step whose thing is already where the plan puts it: nothing to do, and the rest of the plan goes on. */
+type Already = { readonly kind: 'already'; readonly name: string };
 
 /** The folder models of the workspaces a plan touches, each loaded once. */
 type Models = Map<string, FolderModel>;
@@ -149,7 +153,7 @@ interface Source {
   readonly id: string;
 }
 
-async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>, models: Models, why: string | undefined): Promise<Planned> {
+async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>, models: Models, why: string | undefined): Promise<Planned | Already> {
   if (phaseOf(s) !== 1) return planFolder(ctx, p, s, models);
   if (s.from !== undefined || s.drop !== undefined) throw badRequest(`${s.thing}: from and drop name a folder step, whose thing is a space`);
   const found = await resolve(ctx.db, p.orgId, s.thing);
@@ -163,7 +167,7 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     if ((await workspaceScope(ctx.db, row.workspace_id)) !== (await workspaceScope(ctx.db, to.workspace_id))) throw badRequest(`${refOf(row)} would move to another scope, which promotes it; move it alone with vantage_decision_move`);
     const held = reserved.get(to.id) ?? new Set<number>();
     const number = await targetNumber(ctx.db, row, to, s, held);
-    if (to.id === row.registry_id && number === row.number) throw badRequest(`${refOf(row)} is already there`);
+    if (to.id === row.registry_id && number === row.number) return { kind: 'already', name: refOf(row) };
     held.add(number);
     reserved.set(to.id, held);
     // A record that crosses into or out of an area passes the same check a move of it alone does (VAN-2033).
@@ -200,7 +204,7 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
         filing = { model, at, before, after: model.namesOf(at) };
       }
     }
-    if (!across && slug === doc.slug && !filing) throw badRequest(`${from.slug}/${doc.slug} is already there`);
+    if (!across && slug === doc.slug && !filing) return { kind: 'already', name: `${from.slug}/${doc.slug}` };
     if (!across && slug === doc.slug) {
       slugs.add(`${to.id}/${slug}`);
       return { kind: 'document', doc, from, to, slug, filing };
@@ -285,15 +289,23 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   const models: Models = new Map();
   const planned: Planned[] = [];
   const seen = new Set<string>();
+  const already: string[] = [];
   // Folders made and moved first, then documents and records, then folders dropped; each phase keeps the plan's order.
   const ordered = v.steps.map((s, i) => ({ s, i })).sort((a, b) => phaseOf(a.s) - phaseOf(b.s) || a.i - b.i);
   for (const { s } of ordered) {
     const step = await planStep(ctx, p, s, reserved, slugs, models, v.message);
+    if (step.kind === 'already') {
+      already.push(step.name);
+      continue;
+    }
     const id = step.kind === 'record' ? step.row.id : step.kind === 'folder' ? step.id : step.doc.id;
     if (seen.has(id)) throw badRequest(`${s.from ?? s.thing} is in the plan twice; one step moves it once`);
     seen.add(id);
     planned.push(step);
   }
+  const there = already.length ? { already } : {};
+  // Nothing left to move: every thing the plan named is where it puts it. That is an answer, never a fault.
+  if (!planned.length) return { id: null, dryRun, moves: [], rewritten: [], cannot: [], hidden: 0, inverse: { steps: [] }, ...there };
   // A plan that changes an address waits for a person (VAN-3045); one that only files and moves folders is an author's edit.
   if (!dryRun && isAgent(p) && planned.some(changesAddress)) throw forbidden('an agent drafts a reorganization that changes an address and runs it with dryRun: true; a person applies it. A plan that only files documents and moves folders an agent applies');
   const records = planned.filter((s): s is RecordStep => s.kind === 'record');
@@ -317,7 +329,7 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
     });
   const folders = planned.filter((s): s is FolderStep => s.kind === 'folder');
   ctx.log.info('reorganize.plan', { steps: planned.length, records: records.length, documents: documents.length, folders: folders.length, filed: documents.filter((d) => d.filing).length, sources: sources.size, cannot: cannot.length, hidden, dryRun });
-  if (dryRun) return { id: null, dryRun, moves: movesOf(new Map()), rewritten: [...sources.values()].map((s) => s.place), cannot, hidden, inverse: { steps: inverseSteps(planned, models, new Map()) } };
+  if (dryRun) return { id: null, dryRun, moves: movesOf(new Map()), rewritten: [...sources.values()].map((s) => s.place), cannot, hidden, inverse: { steps: inverseSteps(planned, models, new Map()) }, ...there };
 
   const message = v.message ?? `reorganized ${planned.length} thing${planned.length === 1 ? '' : 's'}`;
   const who = whoOf(p);
@@ -346,7 +358,7 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
     }
   }
   const id = randomId();
-  const report = { id, dryRun, moves, rewritten, cannot, hidden, inverse };
+  const report = { id, dryRun, moves, rewritten, cannot, hidden, inverse, ...there };
   await ctx.db.transaction(async (tx) => {
     await tx.query('insert into reorganizations (id, org_id, by_user_id, message, plan, inverse, report) values ($1, $2, $3, $4, $5, $6, $7)', [id, p.orgId, p.userId, message, JSON.stringify({ steps: v.steps }), JSON.stringify(inverse), JSON.stringify(report)]);
     await audit(tx, ctx.log, { orgId: p.orgId, who, what: 'reorganize', surface: p.surface, target: `reorganization:${id}`, details: { message, moves: moves.map((m) => `${m.from} -> ${m.to}`), rewritten: rewritten.map((x) => x.source), cannot: cannot.map((x) => x.source), hidden } });
@@ -357,10 +369,13 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
 
 /** A report as the lines a tool answers: each move, each rewrite, each source it could not write, and how to undo it. */
 export function reorganizeText(r: ReorganizeReport): string {
+  const there = r.already?.length ? [`already in place, left as ${r.already.length === 1 ? 'it is' : 'they are'}:`, ...r.already.map((a) => `  ${a}`)] : [];
+  if (!r.moves.length && there.length) return ['nothing to move: every thing named is already where the plan puts it', ...there].join('\n');
   const head = r.dryRun ? `would move ${r.moves.length} thing${r.moves.length === 1 ? '' : 's'}; nothing changed (dryRun)` : `reorganization ${r.id} moved ${r.moves.length} thing${r.moves.length === 1 ? '' : 's'}; undo: vantage_move with undo: ${r.id}`;
   return [
     head,
     ...r.moves.map((m) => `  ${m.from} -> ${m.to}`),
+    ...there,
     `${r.dryRun ? 'would rewrite' : 'rewrote'} ${r.rewritten.length} source${r.rewritten.length === 1 ? '' : 's'}${r.rewritten.length ? ':' : ''}`,
     ...r.rewritten.map((x) => `  ${x.source}: ${x.places.join(', ')}`),
     ...(r.cannot.length ? [`cannot rewrite ${r.cannot.length}; each old address still resolves:`, ...r.cannot.map((x) => `  ${x.source}: ${x.reason ?? ''}`)] : []),

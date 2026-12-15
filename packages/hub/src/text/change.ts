@@ -26,7 +26,7 @@ import { documentAt, pagePaths, readThing, recordAt, type DocumentAt } from './t
 import { workspaceAt } from './workspace-at.ts';
 import { pathLines } from '../documents/edit.ts';
 import { commitItem, itemThing, placeAddress } from './items.ts';
-import { taught, topicOf, type Topic } from './teach.ts';
+import { mixedLine, notSaved, pageSentAsDocument, taught, topicOf, type Topic } from './teach.ts';
 import { documentLink, recordLink } from './links.ts';
 import { writeScopes } from '../scopes/write.ts';
 import { SCOPES } from '../scopes/text.ts';
@@ -102,6 +102,7 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
   const pagesDoc = w.slug !== undefined && w.yaml === undefined && w.pages.size > 0 && (at?.head ? isPagesDocument(at.head.yaml) : w.slug === OPS || ownSpace(ws));
   const yaml = pagesDoc ? pagesYaml(w.slug!, at?.head?.yaml, w.pages.keys(), w.pages) : (w.yaml ?? at?.head?.yaml);
   const named = w.slug ? `${ws.slug}/${w.slug}` : ws.slug;
+  if (w.yaml !== undefined && pageSentAsDocument(w.yaml)) return { address: named, status: 'refused', message: pageSentAsDocument(w.yaml, w.slug ? named : `${named}/<document>`)! };
   if (yaml === undefined) return { address: named, status: 'refused', message: `${named} is not saved yet; write its YAML at ${named} in the same call as its pages` };
   const r = await saveDocument(ctx, {
     orgId: p.orgId,
@@ -584,7 +585,8 @@ export function changeText(results: readonly ChangeResult[]): { text: string; is
     const line = r.link && !r.message.includes(r.link) ? [`${head} ${r.link}`, ...rest].join('\n') : r.message;
     return r.status === 'conflict' && r.preview ? `${line}\n${r.preview.split('\n').slice(0, 60).join('\n')}` : line;
   });
-  return { text: lines.join('\n'), isError: results.some((r) => r.status === 'refused' || r.status === 'conflict') };
+  const failed = notSaved(results);
+  return { text: [...mixedLine(results, failed), ...lines].join('\n'), isError: failed.length > 0 };
 }
 
 /** Governance is worked out from the hub; it is never written. */

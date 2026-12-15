@@ -3,6 +3,7 @@
  * names the guide topic that explains the rule it broke. A refusal that
  * already names one keeps it; any other is taught by what it was about.
  */
+import { isMap, parseDocument } from 'yaml';
 import { HttpError } from '../http.ts';
 import type { Address } from './address.ts';
 
@@ -90,4 +91,22 @@ export function taught(err: unknown, topic: Topic): string {
 export function teach(err: unknown, topic: Topic): unknown {
   if (!(err instanceof HttpError)) return err instanceof Error ? new HttpError(400, taught(err, topic)) : err;
   return new HttpError(err.status, taught(err, topic), err.details);
+}
+
+/** The results of one change that did not save. */
+export function notSaved<R extends { status: string }>(results: readonly R[]): R[] {
+  return results.filter((r) => r.status === 'refused' || r.status === 'conflict');
+}
+
+/** The first line of a change where some things saved and some did not, so one refusal never reads as the whole change lost. */
+export function mixedLine(results: readonly { address: string }[], failed: readonly { address: string }[]): string[] {
+  if (failed.length === 0 || failed.length === results.length) return [];
+  return [`${results.length - failed.length} of ${results.length} saved. Not saved: ${failed.map((r) => r.address).join(', ')}. The rest below is saved; send only ${failed.length === 1 ? 'that one' : 'those'} again.`];
+}
+
+/** A page's Markdown sent where a document's YAML goes: the refusal that names the page's own address. Undefined when the text is YAML. */
+export function pageSentAsDocument(text: string, address = ''): string | undefined {
+  const first = text.split('\n').find((line) => line.trim() !== '') ?? '';
+  if (!/^#{1,6}[ \t]+\S/.test(first) || isMap(parseDocument(text).contents)) return undefined;
+  return `${address} is a document, and its text is YAML. What you sent is a page's Markdown: write it to ${address}/pages/<name>.md, and the hub makes the document for it (guide#working-in-a-hub)`;
 }
