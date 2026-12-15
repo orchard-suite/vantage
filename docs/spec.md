@@ -4234,8 +4234,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   before the tool runs, so a call never lands on the connection's own
   name once a hook has run (VANW-1460). A
   client with no such hook takes the MCP session the hub's door names
-  its connection with, which it sends back on every call; with
-  neither, the agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
+  its connection with, which it sends back on every call. An agent the
+  hub runs itself is named a session for each conversation or order it
+  works, so each Sprout conversation is its own run; with neither, the
+  agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
   (VAN-2009). The audit log does the same for every write: each row
   names the caller's agent, its run, and a background run's kind, read

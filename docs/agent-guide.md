@@ -4915,7 +4915,8 @@ note you may change has Edit or retract under it.
 A run is one working session of one agent: on a laptop your session,
 however it reaches the hub and however often its connection drops, over
 plain HTTP the `X-Vantage-Run` header, else the MCP session the hub's
-door names each connection with as it starts. A session is a run from
+door names each connection with as it starts. Sprout in the hub is one
+run for each conversation. A session is a run from
 its first moment, before it touches an item. Every item event an agent
 makes names its run; a person's own act names none. So a session's work
 reads as that session, never as the person, and two sessions read as two

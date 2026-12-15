@@ -40,7 +40,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import type { Principal } from '../auth/principal.ts';
+import { hubSession, type Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { personPrincipal } from '../models/desk.ts';
@@ -413,7 +413,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   const machine = seat === MACHINE && owner ? await machineOf(ctx, order, owner) : undefined;
   const c = workOut(order, goals, all.filter((e) => ids.has(e.item_id)), ranOut, machine);
   if (c.none) return;
-  const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT } : undefined;
+  const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT, session: hubSession(ORDER_AGENT.id, orderId) } : undefined;
   // A start acts as the order's person: it delegates the goal to the template it runs on, or to their own agents and starts its conversation on their machine; with no machine to start on, the conversation that wrote the order opens the worker.
   // A goal that could not start waits on its person, who hears why.
   const failed: string[] = [];
