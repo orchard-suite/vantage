@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.86.0](https://github.com/orchard-suite/vantage/compare/v6.85.2...v6.86.0) (2026-12-15)
+
+### Features
+
+* **vantage:** redesign the item page around its move ([6d9bf49](https://github.com/orchard-suite/vantage/commit/6d9bf4945caec1a5acd2cda2c4731d16d9dc6e51))
+* **vantage:** tighten the item page's move card ([c5689bd](https://github.com/orchard-suite/vantage/commit/c5689bde5d2f6ccab93073663606cfa137cb4806))
+* **vantage:** one card shape on the item page ([68d7172](https://github.com/orchard-suite/vantage/commit/68d717228b5e42ff7d93f088b0664fbb60b3e7ee))
+
+### Bug Fixes
+
+* **vantage:** keep the item page's sheet rules ([25dda75](https://github.com/orchard-suite/vantage/commit/25dda752c3dba6345fb0d5dbdb2c6e8ba4bc385d))
+
 ## [6.85.2](https://github.com/orchard-suite/vantage/compare/v6.85.1...v6.85.2) (2026-12-15)
 
 ### Bug Fixes
