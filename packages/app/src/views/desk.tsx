@@ -237,7 +237,7 @@ function SnoozedList({ m }: { readonly m: DeskModel }) {
             <a className="dq-told-t" href={s.href}>
               {s.title}
             </a>
-            <span className="dq-told-w">{s.auto ? `Until ${s.until}, the day its first part starts` : `Until ${s.until}`}</span>
+            <span className="dq-told-w">{s.follows ? `Until ${s.follows} moves to now` : s.auto ? `Until ${s.until}, the day its first part starts` : `Until ${s.until}`}</span>
             <UnsnoozeButton item={s.key} />
           </li>
         ))}

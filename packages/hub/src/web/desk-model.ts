@@ -234,7 +234,9 @@ export interface SnoozedView {
   readonly key: string;
   readonly title: string;
   readonly href: string;
-  /** When it comes back, as a person reads it. */
-  readonly until: string;
+  /** When it comes back, as a person reads it; none for a task that follows its work. */
+  readonly until?: string;
   readonly auto: boolean;
+  /** A task's work that is not now yet, as its key and title: it comes back when that work moves to now. */
+  readonly follows?: string;
 }

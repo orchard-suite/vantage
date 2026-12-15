@@ -35,7 +35,8 @@ export async function snoozeMine(ctx: AppContext, p: Principal, m: Mine, parts?:
     watched: keep(m.watched),
     due: keep(m.due),
     waiting: { ...w, ...waitRows },
-    snoozed: [...snoozed.values()].sort((a: Snoozed, b: Snoozed) => a.until.localeCompare(b.until)),
+    // One that follows its work has no day, so it sorts last.
+    snoozed: [...snoozed.values()].sort((a: Snoozed, b: Snoozed) => (a.until ?? '~').localeCompare(b.until ?? '~')),
   };
 }
 

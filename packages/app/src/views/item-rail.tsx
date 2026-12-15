@@ -192,9 +192,9 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
           </Fact>
         ) : null}
         <Days m={m} />
-        {m.snooze?.until ? (
+        {m.snooze?.until || m.snooze?.follows ? (
           <Fact label="Snoozed">
-            {m.snooze.auto ? `Until ${m.snooze.until}, the day its first part starts` : `Until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
+            {m.snooze.follows ? `Until ${m.snooze.follows} moves to now` : m.snooze.auto ? `Until ${m.snooze.until}, the day its first part starts` : `Until ${m.snooze.until}`} <UnsnoozeButton item={m.key} />
           </Fact>
         ) : null}
         {more.map((r, i) => (

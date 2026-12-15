@@ -1,4 +1,4 @@
-/** Snooze (VAN-3141): a person takes an item off their own Desk until a time; something that needs them wakes it; an item whose open parts all wait on a day snoozes itself. */
+/** Snooze (VAN-3141): a person takes an item off their own Desk until a time; something that needs them wakes it; an item whose open parts all wait on a day snoozes itself; a task follows the work it frees (VAN-3183). */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -15,7 +15,7 @@ import { SNOOZE_CHOICES, choicesOf, snooze, unsnooze, untilOf } from './snooze.t
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
-  'title: Shop roadmap\nkind: { prefix: SR, name: Shop roadmap, base: roadmap-item, parts: [SW] }\nviews: []\n',
+  'title: Shop roadmap\nkind: { prefix: SR, name: Shop roadmap, base: roadmap-item, parts: [SW], labels: [{ name: horizon, type: choice, choices: [now, next] }] }\nviews: []\n',
   'title: Tasks\nkind: { prefix: ST, name: Tasks, base: task }\nviews: []\n',
 ];
 
@@ -109,7 +109,7 @@ describe('snooze', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Hang the sign', parent: 'ADA-2', labels: { start: addDays(today, 2) } }, 'p4');
     const view = async () => {
       const m = await openWork(t.ctx, ada.principal);
-      return { owned: m.owned.rows.map((r) => r.key), snoozed: (m.snoozed ?? []).map((s) => [s.key, s.until.slice(0, 10), s.auto ?? false]) };
+      return { owned: m.owned.rows.map((r) => r.key), snoozed: (m.snoozed ?? []).map((s) => [s.key, s.until?.slice(0, 10), s.auto ?? false]) };
     };
     const v = await view();
     expect(v.owned).not.toContain('ADA-2');
@@ -122,5 +122,20 @@ describe('snooze', () => {
     expect((await view()).snoozed).toEqual([['ADA-2', addDays(today, 3), true]]);
     expect((await unsnooze(t.ctx, ada.principal, 'ADA-2')).status).toBe('done');
     expect((await view()).owned).toContain('ADA-2');
+  });
+  test("a task whose work is not now stays off its person's Desk, comes back the moment that work moves to now, and Unsnooze keeps it", async () => {
+    const { t, ada, session, desk } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SR', title: 'Open the shop', owner: 'me', labels: { horizon: 'next' } }, 'p2');
+    await fileStep(t.ctx, session, 'ADA-2', { title: 'Sign the lease' }, 's1');
+    const follows = async () => ((await openWork(t.ctx, ada.principal)).snoozed ?? []).map((s) => [s.key, s.follows?.key ?? null]);
+    expect(await follows()).toEqual([['ADA-3', 'ADA-2']]);
+    expect(await desk()).not.toContain('ADA-3');
+    await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { horizon: 'now' } }, 'h1');
+    expect(await follows()).toEqual([]);
+    expect(await desk()).toContain('ADA-3');
+    await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { horizon: 'next' } }, 'h2');
+    expect((await unsnooze(t.ctx, ada.principal, 'ADA-3')).status).toBe('done');
+    expect(await follows()).toEqual([]);
+    expect(await desk()).toContain('ADA-3');
   });
 });

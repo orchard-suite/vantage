@@ -169,6 +169,6 @@ export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Prom
     delivered: delivered.map((d) => ({ run: d.run, template: d.template, at: d.at.toISOString(), state: d.state, words: d.words, things: d.things, acts: d.acts.map((a) => ({ id: a.id, title: a.title, href: a.href, undo: a.undo })), fresh: d.fresh, space: d.space })),
     ...(i.part === 'delivered' ? { side: { part: 'delivered' as const, ...(i.run ? { run: i.run } : {}) } } : {}),
     reader: p.userId,
-    snoozed: (mine.snoozed ?? []).map((s) => ({ key: s.key, title: s.title, href: `/w/${encodeURIComponent(s.workspace)}/work/${encodeURIComponent(s.key)}`, until: untilText(s.until), auto: !!s.auto })),
+    snoozed: (mine.snoozed ?? []).map((s) => ({ key: s.key, title: s.title, href: `/w/${encodeURIComponent(s.workspace)}/work/${encodeURIComponent(s.key)}`, ...(s.until ? { until: untilText(s.until) } : {}), auto: !!s.auto, ...(s.follows ? { follows: `${s.follows.key} ${s.follows.title}` } : {}) })),
   };
 }
