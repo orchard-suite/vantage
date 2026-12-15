@@ -2185,7 +2185,12 @@ export interface IndexTarget {
   offers each agent template the catalog lets its person hold, run on
   the shared host in a sandbox of its own. A template its person does not
   hold is refused, so a person with no coding template cannot have code
-  written. The hub keeps the conversation's
+  written. A person holds a few conversations open on the shared host at
+  once (`SPROUT_HOSTED_PER_PERSON`, ORC-0077 point 15): one that goes
+  quiet ends its sandbox and counts for nothing, and a job's counts
+  against its install's budget instead. Past the cap the next waits,
+  closed, and its chat says why and that the person's own machine runs
+  more; it opens when one of theirs goes quiet. The hub keeps the conversation's
   events as it keeps any other, so its person reads it live in the
   browser, and keeps the line of messages that wait, handing the host one
   at a time. A message its person sends while a turn runs goes into that

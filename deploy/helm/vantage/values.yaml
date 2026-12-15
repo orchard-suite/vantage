@@ -126,6 +126,9 @@ engine:
   slots: 4
   # Turns one person runs at once, across every pod; their next waits for one to end.
   personSessions: 2
+  # Conversations one person holds open on the shared host at once; a quiet
+  # one counts for nothing. Their next waits until one goes quiet.
+  hostedPerPerson: 5
   # The limits on one turn. At either one Sprout is told to stop and say
   # what it did, and a turn that keeps going is stopped. A turn also never
   # spends more than its person, or the organization, has left (ai.dailyUsd

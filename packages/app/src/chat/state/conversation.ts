@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationMode, ConversationState, ConversationSummary, Effort, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import { personaLine } from '../../../../hub/src/sprout/contract.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
@@ -55,8 +55,8 @@ export interface Queued {
   readonly fresh?: true;
   /** The files sent with it. */
   readonly attachments?: readonly SproutAttachment[];
-  /** The hub said it waits for a turn to start: every slot is taken, or its person runs as many turns as one may. */
-  readonly waits?: 'slots' | 'person';
+  /** The hub said it waits for a turn to start: every slot is taken, its person runs as many turns as one may, or holds as many conversations open on the shared host as one may. */
+  readonly waits?: QueueWait;
 }
 
 /** A subagent or background task. */

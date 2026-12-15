@@ -133,6 +133,8 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ if include "vantage.sproutInWeb" . }}"true"{{ else }}"false"{{ end }}
 - name: SPROUT_PERSON_SESSIONS
   value: {{ .Values.engine.personSessions | int | quote }}
+- name: SPROUT_HOSTED_PER_PERSON
+  value: {{ .Values.engine.hostedPerPerson | int | quote }}
 - name: SPROUT_TURN_STEPS
   value: {{ .Values.engine.turn.steps | int | quote }}
 - name: SPROUT_TURN_USD
