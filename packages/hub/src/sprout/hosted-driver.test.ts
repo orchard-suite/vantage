@@ -14,8 +14,6 @@ const TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 /** A hub with one machine named, and the host on it played by the test. */
 async function byHand() {
   const h = (bench = await hostBench());
-  await h.allow(true);
-  await h.name(ANA);
   const up = (...frames: object[]) => h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: frames.map((f) => JSON.stringify(f)) });
   /** The oldest command of a verb the host has yet to answer. */
   const next = async (verb: string) => {

@@ -6,7 +6,7 @@
 import { expect } from 'bun:test';
 import { parseCommand, ReferenceHost, type Command, type Fetch, type ReferenceOptions, type Wire } from '@vantage/host';
 import { createLive } from '../live.ts';
-import { testApp } from '../testing.ts';
+import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import type { Control, SproutEngine } from './engine.ts';
@@ -43,34 +43,70 @@ export interface TestLine {
   mend(): void;
   /** The host's process ends and a new one starts, as after a restart of the machine. */
   restart(): Promise<void>;
+  /** Carries once, now, what waits to cross either way. */
+  cross(): Promise<void>;
   close(): Promise<void>;
 }
 
-export async function hostBench() {
-  // No model credential: a conversation on a machine needs none of the hub's.
-  const t = await testApp();
-  const inner = recorder();
-  const engine = withHosts(t.ctx, inner, { sweep: false });
-  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
-  const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
-  const call = async (as: Headers, path: string, method = 'GET', body?: unknown): Promise<Answer> => {
+type Call = (as: Headers, path: string, method?: string, body?: unknown) => Promise<Answer>;
+
+/** Calls a hub's routes as a person its proxy signed in. */
+function caller(app: { request: TestApp['app']['request'] }, origin: string): Call {
+  return async (as, path, method = 'GET', body) => {
     const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     const text = await res.text();
     return { status: res.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
   };
-  // Ana signs in first, so she is the hub's admin.
+}
+
+const originOf = (t: TestApp): string => new URL(t.ctx.config.PUBLIC_URL).origin;
+
+/** The admin's switch: whether people may name their own machine as a host. */
+async function allowHosts(call: Call, on: boolean, as: Headers = ANA): Promise<string> {
+  const text = (await call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
+  expect(text).toContain(`own_machines: ${!on}`);
+  const r = await call(as, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace(`own_machines: ${!on}`, `own_machines: ${on}`) }] });
+  return (r.body['results'] as { status: string }[] | undefined)?.[0]?.status ?? String(r.status);
+}
+
+interface Made {
+  readonly ids: readonly string[];
+  readonly orgId: string;
+}
+
+/** Ana signs in first, so she is the hub's admin; then Ben. */
+async function people(t: TestApp): Promise<Made> {
+  const call = caller(t.app, originOf(t));
   const ids: string[] = [];
   for (const h of [ANA, BEN]) ids.push((await call(h, '/api/v1/me')).body['userId'] as string);
   const orgId = (await t.ctx.db.query<{ org_id: string }>('select org_id from users where id = $1', [ids[0]]))[0]!.org_id;
+  return { ids, orgId };
+}
+
+/** A hub as it is first set up: nobody may name a machine yet. */
+const bare = world(people);
+/** A hub whose admin allowed hosts, where Ana named her machine. */
+const named = world(async (t) => {
+  const made = await people(t);
+  const call = caller(t.app, originOf(t));
+  expect(await allowHosts(call, true)).toBe('saved');
+  expect((await call(ANA, `/api/v1/hosts/${MACHINE}`, 'PUT')).status).toBe(200);
+  return made;
+});
+
+/** `bare` is the hub before its admin allowed hosts; without it, hosts are allowed and Ana named `MACHINE`. */
+export async function hostBench(o: { readonly bare?: boolean } = {}) {
+  // No model credential: a conversation on a machine needs none of the hub's.
+  const t = await (o.bare ? bare : named)();
+  const inner = recorder();
+  const engine = withHosts(t.ctx, inner, { sweep: false });
+  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
+  const origin = originOf(t);
+  const call = caller(app, origin);
+  const { ids, orgId } = t.made;
   const key = (as: Headers, machine = MACHINE): HostKey => ({ orgId, userId: as === ANA ? ids[0]! : ids[1]!, machine });
 
-  /** The admin's switch: whether people may name their own machine as a host. */
-  const allow = async (on: boolean, as: Headers = ANA): Promise<string> => {
-    const text = (await call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
-    expect(text).toContain(`own_machines: ${!on}`);
-    const r = await call(as, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace(`own_machines: ${!on}`, `own_machines: ${on}`) }] });
-    return ((r.body['results'] as { status: string }[] | undefined)?.[0]?.status ?? String(r.status));
-  };
+  const allow = (on: boolean, as: Headers = ANA): Promise<string> => allowHosts(call, on, as);
   const name = (as: Headers, machine = MACHINE): Promise<Answer> => call(as, `/api/v1/hosts/${machine}`, 'PUT');
   const open = async (as: Headers, machine = MACHINE): Promise<ConversationSummary> => {
     const r = await call(as, SPROUT_API, 'POST', { host: machine });
@@ -148,6 +184,7 @@ export async function hostBench() {
         sent = 0;
         live = true;
       },
+      cross: () => flush().then(pull),
       restart: async () => {
         const old = wire;
         wire = undefined;
