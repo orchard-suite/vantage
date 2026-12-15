@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.75.0](https://github.com/orchard-suite/vantage/compare/v6.74.0...v6.75.0) (2026-12-15)
+
+### Features
+
+* **vantage:** time a hosted conversation's start ([898a1c4](https://github.com/orchard-suite/vantage/commit/898a1c48b3fc3d60f14929a09adbb339d742b82f))
+
 ## [6.74.0](https://github.com/orchard-suite/vantage/compare/v6.73.1...v6.74.0) (2026-12-15)
 
 ### Features
