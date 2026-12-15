@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.54.0](https://github.com/orchard-suite/vantage/compare/v6.53.0...v6.54.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run only the tests a change reaches ([cc22321](https://github.com/orchard-suite/vantage/commit/cc2232189699a77c39c632329f2616217d54227d))
+
 ## [6.53.0](https://github.com/orchard-suite/vantage/compare/v6.52.1...v6.53.0) (2026-12-14)
 
 ### Features

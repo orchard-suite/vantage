@@ -71,7 +71,7 @@ export class LookBar {
     this.help.setAttribute('aria-label', 'How to read this');
     this.legend = h('p', 'rm-legend');
     this.legend.hidden = true;
-    this.help.addEventListener('click', () => this.openHelp(this.legend.hidden));
+    this.help.addEventListener('click', () => this.openHelp(this.legend.hidden !== false));
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.legend.hidden) (this.openHelp(false), e.stopPropagation());
     });
