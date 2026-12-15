@@ -1,16 +1,11 @@
 /** A kind that takes a label off, by itself or by moving onto another base, names where its items' values go: a relabel map, beside the restate map (VAN-3085). */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { parseDocumentText } from '@vantage/model';
-import { testApp, headVersionOf, type TestApp } from '../testing.ts';
+import { headVersionOf, world } from '../testing.ts';
 import { findItem } from './access.ts';
 import { kindOf } from './kinds.ts';
 import { history } from './read.ts';
 import { move, put } from './write.ts';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const kind = (yaml: string) => kindOf(parseDocumentText(yaml, 'k.vantage.yaml').document!);
 
@@ -20,13 +15,21 @@ kind: { prefix: TG, name: Team goals, base: roadmap-item }
 views: []
 `;
 
+const spaces = new Map<string, ReturnType<typeof space>>();
+function space(yaml: string) {
+  return world(async (t) => {
+    const owner = await t.bearer('author');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+    expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'TG')"))[0]!.slug;
+    return { owner, ws, slug };
+  });
+}
+
 async function seeded(yaml = OLD) {
-  const t = await testApp();
-  opened.push(t);
-  const owner = await t.bearer('author');
-  const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-  expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.id = (select kind_id from key_codes where code = 'TG')"))[0]!.slug;
+  if (!spaces.has(yaml)) spaces.set(yaml, space(yaml));
+  const t = await spaces.get(yaml)!();
+  const { owner, ws, slug } = t.made;
   const save = async (text: string) => t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: owner.headers, body: JSON.stringify({ yaml: text, expectedVersion: await headVersionOf(t, ws, slug) }) });
   return { t, owner, save };
 }

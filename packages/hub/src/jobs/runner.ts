@@ -7,7 +7,9 @@
  * it, sent once that commits, tried again with a longer wait each time the
  * runtime could not take it, and kept with the reason when the runtime
  * refuses it for good. The runtime knows a fire by its run id, so a fire
- * sent twice is one run.
+ * sent twice is one run. While the runtime holds the shared host's line, a
+ * fire of a template it runs there goes as a conversation instead
+ * (ORC-0077 point 1, conversation.ts); any other goes to the events port.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -17,6 +19,8 @@ import { enqueue } from '../worker/jobs.ts';
 import { retryAfter } from '../events/outbox.ts';
 import { SEND_TIMEOUT_MS } from '../events/broker.ts';
 import { CLOUDEVENTS_JSON, type CloudEvent } from '../events/envelope.ts';
+import { sharedLineLive, startJob, type FiredJob } from './conversation.ts';
+import { jobTemplates } from './templates.ts';
 
 export const JobRunnerSchema = z
   .object({
@@ -52,7 +56,9 @@ export const refusedForGood = (status: number): boolean => status >= 400 && stat
 interface DueRow {
   readonly id: string;
   readonly run: string;
-  readonly event: CloudEvent;
+  readonly install_id: string;
+  readonly person: string | null;
+  readonly event: CloudEvent & { readonly data: FiredJob };
   readonly attempts: number;
 }
 
@@ -71,14 +77,25 @@ export async function sendFires(ctx: AppContext, orgId: string, now = new Date()
     log.info('jobs.send.none', { reason: 'JOB_RUNNER is not set; the fires wait' });
     return { sent: 0, refused: 0, failed: 0, next: null };
   }
-  const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
+  // The events port's token is read only when a fire goes there: a fire on the shared line needs none.
+  let token: string | undefined;
   let sent = 0;
   let refused = 0;
   let failed = 0;
-  const rows = await ctx.db.query<DueRow>('select id, run, event, attempts from job_fires where org_id = $1 and sent_at is null and refused is null and held is null and next_at <= $2 order by at, id limit $3', [orgId, now, SEND_BATCH]);
+  const rows = await ctx.db.query<DueRow>('select id, run, install_id, person, event, attempts from job_fires where org_id = $1 and sent_at is null and refused is null and held is null and next_at <= $2 order by at, id limit $3', [orgId, now, SEND_BATCH]);
+  // A fire runs on the shared line only where its template's runtime says the shared host runs it, every tool it needs served there.
+  const hosted = rows.length > 0 && (await sharedLineLive(ctx.db, orgId)) ? new Set((await jobTemplates(ctx, { orgId }))?.templates.filter((t) => t.hosted).map((t) => t.name)) : new Set<string>();
   for (const r of rows) {
     const attempts = r.attempts + 1;
     try {
+      if (hosted.has(r.event.data.template)) {
+        const conversationId = await startJob(ctx, orgId, r);
+        await ctx.db.query('update job_fires set sent_at = $2, attempts = $3, last_error = null where id = $1', [r.id, now, attempts]);
+        sent++;
+        log.info('jobs.sent', { run: r.run, conversationId });
+        continue;
+      }
+      token ??= await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
       const res = await ctx.fetch(runner.events, { method: 'POST', headers: { 'content-type': CLOUDEVENTS_JSON, authorization: `Bearer ${token}` }, body: JSON.stringify(r.event), signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
       const said = res.ok ? '' : (await res.text().catch(() => '')).slice(0, 400);
       if (res.ok) {

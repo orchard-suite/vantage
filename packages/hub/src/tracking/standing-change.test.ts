@@ -1,6 +1,6 @@
 /** A delegation's terms per act (VAN-2010, VAN-5017): alone, ask first, or never; a change of terms is an event, and never holds even in a proposal. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -20,8 +20,7 @@ const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -31,6 +30,12 @@ async function seeded() {
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
+  return { ada, bob, bot, row };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, bob, bot, row } = t.made;
   return { t, ada, bob, bot, agentId: row.id };
 }
 

@@ -4,7 +4,7 @@ Vantage owns every agent conversation: its words, its person, its template,
 and the host it runs on (ORC-0077). A host is whatever runs the agent: a
 sandbox, a person's own machine, or an agent app behind an adapter. The hub
 talks to every host the same way, with the six verbs of this contract:
-start, send, interrupt, stream, resume, stop.
+start, send, steer, interrupt, stream, resume, stop.
 
 This page is the contract in words. `packages/host/src/contract.ts` is the
 same contract as types and parsers, and `packages/host/src/suite.ts` is the
@@ -19,7 +19,7 @@ socket, or a pair of web requests. The hub's side sends commands. The host
 answers each command with one reply, and sends what its conversations do as
 numbered events.
 
-A host runs for one person and holds many conversations at once. Every
+A host runs for one person, or for every person where it is shared, and holds many conversations at once. Every
 command and every event names its conversation by the id the hub keeps it
 under.
 
@@ -37,9 +37,14 @@ The host's first frame says what it speaks:
 
 `hello` is the contract's version. `agent` is the agent the host runs.
 `person` is the sign-in address the host runs for. A host that has no way
-to do a verb says so with `cannot`, which may hold `interrupt` and
-`stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
+to do a verb says so with `cannot`, which may hold `interrupt`, `steer`,
+and `stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
 Every host does the other four verbs.
+
+A shared host runs every person's conversations on agent templates: Graft, which opens a
+sandbox of its own for each one. Its hello names no person, `"person": ""`,
+and it runs each conversation for the person its start or resume names. Only
+the hub's own runtime may hold a shared host's line.
 
 ## Commands
 
@@ -47,12 +52,19 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 
 | `do` | More fields | What the host does |
 |---|---|---|
-| `start` | `person`, `name` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
-| `resume` | `person`, `name`, `session` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
+| `start` | `person`, `name`, `template` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
+| `resume` | `person`, `name`, `session`, `template` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
 | `send` | `turn`, `message`, `words` | Hands the agent one message. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
 | `stream` | `after` | Sends again every event after place `after`, then goes on live. |
 | `stop` | | Ends the session's process and closes the conversation. What the host keeps of the session stays, for a resume. |
+
+`template`, on a shared host alone, is the agent template the conversation
+runs on (ORC-0077 point 10): the hub held it to one its person may use.
+The host runs that template's model, instructions, and tools, and refuses
+a template it does not know as `failed`. A person's own machine runs its
+own agent and gets no `template`.
 
 `person` is the sign-in address the conversation runs for. `name` is what
 the conversation is called where its person sees it on the host: a session's
@@ -89,7 +101,9 @@ read.
 | `no-conversation` | The conversation is not open on this host. The hub opens it with a start or a resume. |
 | `no-session` | A resume names a session the host does not hold. The hub starts a new one. |
 | `busy` | A send while a turn runs, or while one was sent and has not begun. The hub keeps the line of waiting messages and sends the next when a turn ends. |
+| `no-turn` | A steer names a turn that is not running: it ended first. The hub sends the message as the next turn. |
 | `cannot` | The host has no way to do this verb, and said so in its hello. |
+| `failed` | A start or a resume could not open the conversation, because what runs it did not start: a shared host's sandbox, say. `says` says why. |
 | `bad-frame` | The line is not a command of this contract. The reply names the frame's `id` when it had one, and `""` when it had none. |
 
 ## Events
@@ -113,6 +127,7 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `tool.ended` | `call`, `output`, `error` | The call ended. `output` is text, cut where it is very long. |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
 | `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. |
+| `steered` | `message`, `taken` | A steer's message: the agent read it in the turn (`taken` true), or the turn ended before it did (`false`), and the hub sends it as the next turn. Each steer the host took is told once, before its turn ends. |
 | `session.ended` | `why`, `error` | The session's process is gone: `stopped` by a stop, `idle` after it rested too long, or `exited` when it fell over. The conversation is closed on the host. The next message needs a resume. |
 
 Every turn that starts ends, with one `turn.ended`. A turn under way when
@@ -121,7 +136,18 @@ its session ends is ended first.
 An agent may begin a turn itself, with no message from its person: work it
 left running ended and woke it. The host tells that turn like any other,
 with a turn id of its own making that starts `own_` and an empty `message`.
-A send while it runs is refused as `busy`.
+A send while it runs is refused as `busy`, and a steer goes into it.
+
+## Steering a turn
+
+A person's message while a turn runs goes into that turn, where the host
+can steer: the hub sends `steer` with the running turn, shows the message
+in the conversation at once, and the agent reads it between its steps.
+Only the person the conversation runs for sends to it. Where the host said
+it `cannot` steer, or refuses a steer as a verb it does not know, the hub
+keeps the message and sends it as the next turn, as before. A message the
+hub scheduled, and one that begins the conversation again, always waits
+for the next turn.
 
 ## What a host keeps
 
@@ -148,10 +174,42 @@ the hub and the frames ride two web requests, as the signed-in person:
 The carrier (`packages/host/src/carrier.ts`) is the machine's end: it
 starts the host, sends its hello up before it lets a command through, and
 opens a dropped line again. `vantage host run` runs it, and so does the
-listener (`vantage listen --install`) while its person names the machine
-as a host with `vantage host on`. The hub refuses a line for a machine its
+listener the plugin sets up, on a machine with a checkout, while its
+person names the machine as a host with `vantage host on`. The hub refuses a line for a machine its
 person has not named, where its admins turned hosts off, and a hello that
 names another person.
+
+The shared host holds the same line for every person's conversations, as
+the hub's own runtime: `GET` and `POST /api/v1/shared-host/frames`. A
+conversation on it names its host `sandbox`. Where an admin turns the shared
+host on (`hosts.shared` in Sprout's settings), a conversation that names an
+agent template its person holds runs there (ORC-0077 point 13); one that
+names none stays in the hub, as the assistant, and the shared host refuses
+it. Graft reads each one back before it opens a sandbox
+for it (`GET /api/v1/sprout/shared/<conversation>`): its person, whether it
+still runs there, and what its person may still spend. Each turn there
+counts against its person's model allowance.
+
+A job the hub fires runs there too, as a conversation (ORC-0077 point 1),
+while the runtime holds the shared host's line and the job's template is
+one its catalog entry marks `hosted`: the runtime serves every tool it
+needs there. Its conversation is its
+person's, or for a space job its installer's, on the job's template, and
+its first message is the fire's brief. Its read-back names the job
+(`job`: the install, the run, its workspace, mode, and how it acts), and
+what it may spend is what the install may still spend. Graft lends its
+tools that job's authority and writes each turn as the run's entry in
+the catalog, where the hub meters the install. So a job's turns never
+count against its person's allowance, and its person's list of
+conversations leaves it out.
+
+A sandbox is throwaway (ORC-0077 point 9). When a conversation there goes
+quiet, Graft packs its work folder, with the agent's own session in it, and
+keeps it in the hub (`PUT /api/v1/sprout/shared/<conversation>/files`, one
+zstd tar of at most 2 GiB, in place of the last). The next message's
+sandbox unpacks it (`GET` on the same path, 404 when none was kept) before
+the session resumes. The pack goes when the conversation goes. Only the
+runtime's own agent or an admin keeps or reads it.
 
 ## Not in contract 1
 
@@ -187,6 +245,9 @@ rule for each message it is sent:
 - `Write the whole numbers from 1 to 2000 in order, one on each line, and nothing else.`
   is answered with those numbers, one to a line, each its own piece of text
   with a pause of a few milliseconds before the next.
+- A steer into a turn is read before the turn's next piece: the turn goes
+  on as that message's own ask, by these same rules, and the host tells
+  it `steered` and taken.
 - A message that ends `: echo <word>` calls the tool `Bash` with
   `{"command": "echo <word>"}`, which answers the word, and is then
   answered with the word.

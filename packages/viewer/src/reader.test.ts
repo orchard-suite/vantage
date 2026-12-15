@@ -1,5 +1,5 @@
 /** A newer copy of the page being read keeps the reader's place; another page opens at its top. */
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import type { BundleView } from './bundle.ts';
 import { withDom } from './test-dom.ts';
 
@@ -27,20 +27,22 @@ async function reader() {
   return { r, scroll };
 }
 
-describe('the reader', () => {
-  test('a live edit to the page being read keeps the reader where they scrolled', async () => {
+test('a live edit to the page being read keeps the reader where they scrolled, and another page opens at its top', async () => {
+  // a live edit to the page being read keeps the reader where they scrolled
+  {
     const { r, scroll } = await reader();
     r.show(page('runbook', '<p>Berth four lights turn on at dusk.</p>'));
     scroll.scrollTop = 480;
     r.show(page('runbook', '<p>Berth four lights turn on at dusk.</p><p>Ada checked the timer.</p>'));
     expect(scroll.scrollTop).toBe(480);
-  });
-
-  test('another page opens at its top', async () => {
+  }
+  // another page opens at its top
+  {
     const { r, scroll } = await reader();
     r.show(page('runbook', '<p>Berth four lights turn on at dusk.</p>'));
     scroll.scrollTop = 480;
     r.show(page('handbook', '<p>Every crane is checked on Monday.</p>'));
     expect(scroll.scrollTop).toBe(0);
-  });
+  }
 });
+

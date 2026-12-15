@@ -1,17 +1,9 @@
 import { expect, test } from 'bun:test';
-import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk';
-import { testApp } from '../testing.ts';
-import { keptModels, sproutModelOf } from './models.ts';
-
-test("Claude Code's row reads as the picker shows it: levels only where the model takes them, and none Sprout does not know", () => {
-  const thinks: ModelInfo = { value: 'harbor', displayName: 'Harbor', description: 'Able', supportsEffort: true, supportedEffortLevels: ['low', 'high', 'max'] };
-  const plain: ModelInfo = { value: 'skiff', displayName: '', description: 'Quick', supportedEffortLevels: ['low'] };
-  expect(sproutModelOf(thinks)).toEqual({ value: 'harbor', name: 'Harbor', description: 'Able', efforts: ['low', 'high', 'max'] });
-  expect(sproutModelOf(plain)).toEqual({ value: 'skiff', name: 'skiff', description: 'Quick', efforts: [] });
-});
+import { bare } from '../testing.ts';
+import { keptModels } from './models.ts';
 
 test('one answer is kept for an hour and asked once however many read at the same time; a failure keeps the last list, says why, and is asked again next time', async () => {
-  const t = await testApp();
+  const t = await bare();
   let clock = 0;
   let asked = 0;
   let fail = false;

@@ -146,7 +146,7 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
       if (!(await wanted(tx, orgId, detector.id, f.subject, fp))) return undefined;
       const { series, number, key } = await mint(tx, kind);
       const bodyId = await saveBody(tx, id, findingBody(detector, f, by, today, key));
-      const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject: clip(f.subject, 200), severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.steward, scope: at.scope };
+      const data: EventData = { type: 'created', key, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject: clip(f.subject, 200), severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.owner, scope: at.scope };
       return { data, s: await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named: (x) => namedBy(def, x, members) }) };
     });
     if (!made) continue;

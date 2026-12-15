@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { batchItemKey, unreadableTicketItem, youtrackConnector, type Connector } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
 import { findItem } from './access.ts';
@@ -21,13 +21,18 @@ kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp({ connectors: [youtrackConnector as Connector] });
+const base = world(async (t) => {
   const me = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [SW, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
   await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('yt1', $1, 'YouTrack', 'youtrack', $2, 'youtrack', 'yt-client', $3)", [w.org_id, w.id, JSON.stringify({ url: 'https://tracker.example.com', token: 'YT_TOKEN' })]);
+  return { me, w, ws };
+}, { connectors: [youtrackConnector as Connector] });
+
+async function seeded() {
+  const t = await base();
+  const { me, w, ws } = t.made;
   let run = 0;
   // One connector run: the tickets it reports open, and those it reports it cannot read, keyed as a run stores them.
   const read = async (open: Record<string, string>, unreadable: readonly string[] = []) => {

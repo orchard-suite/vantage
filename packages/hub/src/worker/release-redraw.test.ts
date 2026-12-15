@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testContext, testUser, SAMPLE_YAML } from '../testing.ts';
+import { bare, testUser, SAMPLE_YAML } from '../testing.ts';
 import type { AppContext } from '../context.ts';
 import { createLogger } from '../log.ts';
 import { accessibleWorkspaces } from '../authz.ts';
@@ -16,7 +16,7 @@ const TWO_VIEWS = `${SAMPLE_YAML}  - id: store
 
 /** A hub with three drawn documents and the person's task and work lists, all drawn by an older release, and the log lines it writes. */
 async function drawnByAnOlderRelease(): Promise<{ ctx: AppContext; lines: Record<string, unknown>[]; docs: { id: string; version: string }[]; save: (doc: { id: string; version: string }, yaml: string) => Promise<string> }> {
-  const base = await testContext();
+  const { ctx: base } = await bare();
   const lines: Record<string, unknown>[] = [];
   const ctx = { ...base, log: createLogger('info', { write: (l) => lines.push(JSON.parse(l) as Record<string, unknown>) }) };
   const { principal } = await testUser(ctx, 'author');
@@ -101,7 +101,7 @@ describe('a new release redraws in the background', () => {
   }, 30_000);
 
   test('a redraw is claimed after every other draw, and a save that comes while it waits takes its place', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const release = await enqueueDraw(ctx.db, { orgId: 'default', kind: 'redraw', documentId: 'a', payload: { release: RENDERER } });
     const refresh = await enqueueDraw(ctx.db, { orgId: 'default', kind: 'overlay', documentId: 'b' });
     const save = await enqueueDraw(ctx.db, { orgId: 'default', kind: 'render', documentId: 'c' });

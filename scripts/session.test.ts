@@ -5,7 +5,7 @@
  * packages/hub/src/api/session.ts.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,6 +40,14 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
+// The start hook sets up the machine's listener: a test's never reaches the real login agents.
+const fakes = join(scratch, 'bin');
+mkdirSync(fakes, { recursive: true });
+for (const name of ['launchctl', 'systemctl']) {
+  writeFileSync(join(fakes, name), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(fakes, name), 0o755);
+}
+
 let n = 0;
 /** One Claude process: a live process to stand for it, and a home of its own. */
 function machine(opts: { readonly link?: string } = {}) {
@@ -48,7 +56,7 @@ function machine(opts: { readonly link?: string } = {}) {
   if (opts.link) writeFileSync(join(home, 'config', 'vantage', 'hub.json'), JSON.stringify({ url: opts.link, token: 'vt_saved' }, null, 2));
   const claude = Bun.spawn(['sleep', '120']);
   sleepers.push(claude);
-  const env = { PATH: process.env['PATH'] ?? '', HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'), CLAUDE_PID: String(claude.pid), CLAUDE_PROJECT_DIR: home, VANTAGE_BEAT_SECONDS: '1' };
+  const env = { PATH: `${fakes}:${process.env['PATH'] ?? ''}`, HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CONFIG_HOME: join(home, 'config'), XDG_CACHE_HOME: join(home, 'cache'), CLAUDE_PID: String(claude.pid), CLAUDE_PROJECT_DIR: home, VANTAGE_BEAT_SECONDS: '1' };
   const dir = join(home, 'state', 'vantage', 'sessions', String(claude.pid));
   const run = async (script: string, args: readonly string[], input?: unknown, from = HERE, more: Record<string, string> = {}): Promise<string> => {
     const p = Bun.spawn(['sh', join(from, script), ...args], { env: { ...env, ...more }, stdin: input === undefined ? 'ignore' : Buffer.from(JSON.stringify(input)), stdout: 'pipe', stderr: 'ignore' });
@@ -71,7 +79,9 @@ async function helper(m: ReturnType<typeof machine>, from = HERE): Promise<Recor
   const p = Bun.spawn(['sh', join(from, 'mcp-headers.sh')], { env: m.helperEnv, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' });
   const out = await new Response(p.stdout).text();
   await p.exited;
-  return JSON.parse(out) as Record<string, string>;
+  // The machine's listener key rides beside the run's (mcp-headers.test.ts).
+  const { 'x-vantage-listener-key': _listener, ...sent } = JSON.parse(out) as Record<string, string>;
+  return sent;
 }
 /** Waits for the calls to a route, since a hook sends in the background. */
 async function called(path: string, count = 1, from = 0): Promise<Call[]> {
@@ -186,7 +196,7 @@ describe("a session's run and key", () => {
 });
 
 describe("a session's hooks", () => {
-  test('a prompt names the run by its first prompt and makes the turn the agent\'s, once; a stop hands it to the person', async () => {
+  test('a prompt names the run once and tells the hub of every turn, so a woken turn counts; a stop hands it to the person', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });
     await helper(m);
@@ -198,16 +208,18 @@ describe("a session's hooks", () => {
     expect(name!.headers).toMatchObject({ 'x-vantage-run': 'session-1', authorization: `Bearer vrk_${m.file('key')!}` });
     expect(name!.headers['x-vantage-run-key']).toBeUndefined();
     expect((await called('turn', 1, from))[0]!.body).toEqual({ turn: 'agent' });
-    // The turn has not changed, and the run is named: nothing more is sent.
+    // A tool call in the same turn changes nothing; the run keeps its first name.
     await m.hook('turn');
-    await m.hook('prompt', { session_id: 'session-1', prompt: 'And another thing' });
     await Bun.sleep(300);
-    expect(calls.slice(from).map((c) => c.path)).toEqual(expect.arrayContaining(['/api/v1/session/name', '/api/v1/session/turn']));
     expect(calls.slice(from)).toHaveLength(2);
+    // The next prompt is a new turn, though the last one never handed it back (it paused on its own work): the hub hears it.
+    await m.hook('prompt', { session_id: 'session-1', prompt: 'And another thing' });
+    expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'agent' });
+    expect(calls.slice(from).filter((c) => c.path === '/api/v1/session/name')).toHaveLength(1);
     expect(await m.hook('stop', { session_id: 'session-1', hook_event_name: 'Stop' })).toBe('');
     expect(m.file('turn')).toBe('person');
     await m.hook('turn');
-    expect((await called('turn', 2, from))[1]!.body).toEqual({ turn: 'agent' });
+    expect((await called('turn', 3, from))[2]!.body).toEqual({ turn: 'agent' });
   });
 
   test('a tool that asks the person makes the turn theirs while it waits, and the agent\'s once they answer', async () => {

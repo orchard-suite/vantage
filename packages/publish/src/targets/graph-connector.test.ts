@@ -1,5 +1,5 @@
 /** The Graph connectors target (VAN-3084) against a stand-in Graph: sign-in, two connections, schemas waited for, items, members groups, throttling, and the nightly check. */
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { INDEX_SCHEMAS, type IndexedItem } from '../index-target.ts';
 import { graphConnectorTarget, membersGroupId, type GraphConnectorConfig } from './graph-connector.ts';
 
@@ -131,8 +131,9 @@ const page = (id: string, acl: IndexedItem['acl'] = [{ kind: 'person', objectId:
   acl,
 });
 
-describe('the Graph connectors target (VAN-3084)', () => {
-  test('makes two connections, sends each schema with its labels, and waits until each is ready', async () => {
+test('each connection gets its schema and labels, and a schema not ready within its wait ends the pass for now', async () => {
+  // makes two connections, sends each schema with its labels, and waits until each is ready
+  {
     const g = standIn();
     await target.register(ctxOf(g), Object.values(INDEX_SCHEMAS));
     expect([...g.connections.keys()]).toEqual(['vantagedocs', 'vantagework']);
@@ -145,14 +146,17 @@ describe('the Graph connectors target (VAN-3084)', () => {
     const before = g.calls.filter((c) => c.startsWith('PATCH')).length;
     await target.register(ctxOf(g), Object.values(INDEX_SCHEMAS));
     expect(g.calls.filter((c) => c.startsWith('PATCH')).length).toBe(before);
-  });
-
-  test('gives up for now when a schema is not ready within its wait', async () => {
+  }
+  // gives up for now when a schema is not ready within its wait
+  {
     const g = standIn();
     await expect(target.register(ctxOf(g, { schemaWaitSeconds: 0 }), [INDEX_SCHEMAS.documents])).rejects.toThrow('not ready yet');
-  });
+  }
+});
 
-  test('puts items with their access list and content, removes them, and counts a missing removal as done', async () => {
+test('items go with their access list and content, a failed item is named with why, and a missing removal counts as done; a connection that is gone ends the pass', async () => {
+  // puts items with their access list and content, removes them, and counts a missing removal as done
+  {
     const g = standIn();
     const c = ctxOf(g);
     await target.register(c, Object.values(INDEX_SCHEMAS));
@@ -170,9 +174,31 @@ describe('the Graph connectors target (VAN-3084)', () => {
     expect(await target.held(c, 'documents', ['page_a', 'page_b'])).toEqual({ held: new Set(['page_a']), unknown: new Map() });
     await target.apply(c, [{ op: 'remove', id: 'page_a', collection: 'documents' }]);
     expect(g.items.size).toBe(0);
-  });
+  }
+  // names each failed item with why, and fails the rest of nothing
+  {
+    const g = standIn();
+    const c = ctxOf(g, { tries: 1 });
+    await target.register(c, Object.values(INDEX_SCHEMAS));
+    g.throttle = 1;
+    const r = await target.apply(c, [{ op: 'put', item: page('page_1') }]);
+    expect(r.done).toEqual([]);
+    expect(r.failed).toEqual([{ id: 'page_1', reason: '429 TooManyRequests' }]);
+  }
+  // a connection that is gone ends the pass
+  {
+    const g = standIn();
+    const c = ctxOf(g);
+    await target.register(c, Object.values(INDEX_SCHEMAS));
+    g.refused.add('page_a');
+    g.connections.delete('vantagedocs');
+    await expect(target.held(c, 'documents', ['page_a', 'page_b'])).rejects.toThrow('Graph has no connection vantagedocs');
+  }
+});
 
-  test('keeps at most 25 calls in flight per connection, and a 429 waits and tries again', async () => {
+test('calls stay under the per-connection limit, and a throttled or unanswered check is tried again or left unknown, never an error', async () => {
+  // keeps at most 25 calls in flight per connection, and a 429 waits and tries again
+  {
     const g = standIn();
     const c = ctxOf(g);
     // A target of its own, so its one sign-in is counted here.
@@ -185,28 +211,9 @@ describe('the Graph connectors target (VAN-3084)', () => {
     expect(g.items.size).toBe(120);
     expect(g.peak.get('vantagedocs')).toBe(25);
     expect(g.tokens).toBe(1);
-  });
-
-  test('names each failed item with why, and fails the rest of nothing', async () => {
-    const g = standIn();
-    const c = ctxOf(g, { tries: 1 });
-    await target.register(c, Object.values(INDEX_SCHEMAS));
-    g.throttle = 1;
-    const r = await target.apply(c, [{ op: 'put', item: page('page_1') }]);
-    expect(r.done).toEqual([]);
-    expect(r.failed).toEqual([{ id: 'page_1', reason: '429 TooManyRequests' }]);
-  });
-
-  test('keeps a members group in each connection, adding and removing people by object id', async () => {
-    const g = standIn();
-    const c = ctxOf(g);
-    await target.register(c, Object.values(INDEX_SCHEMAS));
-    expect(await target.syncMembers(c, [{ workspaceId: 'w_1', add: ['oid-ada', 'oid-ben'], remove: [] }])).toEqual({ done: ['w_1'], failed: [] });
-    expect(await target.syncMembers(c, [{ workspaceId: 'w_1', add: [], remove: ['oid-ben'] }])).toEqual({ done: ['w_1'], failed: [] });
-    for (const conn of ['vantagedocs', 'vantagework']) expect(g.groups.get(`${conn}/${membersGroupId('w_1')}`)).toEqual(new Set(['oid-ada']));
-  });
-
-  test('a 504 on an existence check is tried again, and one that never answers is unknown, not an error', async () => {
+  }
+  // a 504 on an existence check is tried again, and one that never answers is unknown, not an error
+  {
     const g = standIn();
     const c = ctxOf(g, { backoffSeconds: 0, tries: 3 });
     await target.register(c, Object.values(INDEX_SCHEMAS));
@@ -215,9 +222,9 @@ describe('the Graph connectors target (VAN-3084)', () => {
     g.failing.set('page_b', 3);
     expect(await target.held(c, 'documents', ['page_a', 'page_b', 'page_c'])).toEqual({ held: new Set(['page_a']), unknown: new Map([['page_b', '504 UnknownError']]) });
     expect(g.calls.filter((x) => x === 'GET /v1.0/external/connections/vantagedocs/items/page_a')).toHaveLength(3);
-  });
-
-  test('a 403 on one existence check leaves that item unknown, and the rest are checked', async () => {
+  }
+  // a 403 on one existence check leaves that item unknown, and the rest are checked
+  {
     const g = standIn();
     const c = ctxOf(g, { backoffSeconds: 0, tries: 3 });
     await target.register(c, Object.values(INDEX_SCHEMAS));
@@ -228,21 +235,25 @@ describe('the Graph connectors target (VAN-3084)', () => {
       held: new Set(ids.slice(0, 30).filter((id) => id !== 'page_7')),
       unknown: new Map([['page_7', "403 AccessDenied The client doesn't have permission to perform the action."]]),
     });
-  });
+  }
+});
 
-  test('a connection that is gone ends the pass', async () => {
+test('each connection keeps a members group by object id, and a person is found by mail or principal name only when one alone matches', async () => {
+  // keeps a members group in each connection, adding and removing people by object id
+  {
     const g = standIn();
     const c = ctxOf(g);
     await target.register(c, Object.values(INDEX_SCHEMAS));
-    g.refused.add('page_a');
-    g.connections.delete('vantagedocs');
-    await expect(target.held(c, 'documents', ['page_a', 'page_b'])).rejects.toThrow('Graph has no connection vantagedocs');
-  });
-
-  test('finds a person by mail or user principal name, and leaves out one it cannot name alone', async () => {
+    expect(await target.syncMembers(c, [{ workspaceId: 'w_1', add: ['oid-ada', 'oid-ben'], remove: [] }])).toEqual({ done: ['w_1'], failed: [] });
+    expect(await target.syncMembers(c, [{ workspaceId: 'w_1', add: [], remove: ['oid-ben'] }])).toEqual({ done: ['w_1'], failed: [] });
+    for (const conn of ['vantagedocs', 'vantagework']) expect(g.groups.get(`${conn}/${membersGroupId('w_1')}`)).toEqual(new Set(['oid-ada']));
+  }
+  // finds a person by mail or user principal name, and leaves out one it cannot name alone
+  {
     const g = standIn();
     g.people.push({ mail: 'ada@example.com', upn: 'ada@example.onmicrosoft.com', id: 'oid-ada' }, { mail: '', upn: "o'neil@example.com", id: 'oid-oneil' }, { mail: 'twin@example.com', upn: 'twin1@example.com', id: 'oid-t1' }, { mail: 'twin@example.com', upn: 'twin2@example.com', id: 'oid-t2' });
     const found = await target.objectIds(ctxOf(g), ['Ada@Example.com', "o'neil@example.com", 'twin@example.com', 'ghost@example.com']);
     expect(found).toEqual(new Map([['Ada@Example.com', 'oid-ada'], ["o'neil@example.com", 'oid-oneil']]));
-  });
+  }
 });
+

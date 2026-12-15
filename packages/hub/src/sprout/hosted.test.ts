@@ -1,8 +1,11 @@
-/** A conversation that runs on its person's own machine (ORC-0077), through the hub's routes with the reference host on the machine. */
+/** A conversation that runs on a host (ORC-0077): its person's own machine, or the shared host, through the hub's routes with the reference host at the line's end. */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
 import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
-import { ANA, BEN, hostBench, MACHINE } from './hosted-bench.ts';
+import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED, UNHOSTED } from './hosted-bench.ts';
+import { sendFires } from '../jobs/runner.ts';
+import { sharedLineLive } from '../jobs/conversation.ts';
 import { tellAway } from './hosted.ts';
 import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
@@ -17,8 +20,10 @@ afterEach(async () => {
 const hostsOf = (body: Record<string, unknown>): SproutHost[] => body['hosts'] as SproutHost[];
 
 describe('a conversation on a machine of its person', () => {
-  test('a chat started on a named machine runs there, and the hub keeps every word of it', async () => {
-    const h = await hub();
+  test('a chat started on a named machine runs there, and the hub keeps every word of it, and times its start', async () => {
+    const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+    const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 });
+    const h = await hub({ meter: new MeterProvider({ readers: [reader] }).getMeter('test') });
     expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, here: false }]);
     const line = h.connect(ANA);
     expect(await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (hosts) => hosts[0]?.here === true)).toEqual([{ machine: MACHINE, agent: 'scripted', here: true }]);
@@ -30,22 +35,45 @@ describe('a conversation on a machine of its person', () => {
     expect(h.kinds(first)).toEqual(['queued', 'sent', 'titled', 'state', 'turn.started', 'text', 'turn.ended', 'state']);
     expect(h.said(first)).toEqual(['PLUM']);
     expect(h.ended(first)[0]).toMatchObject({ outcome: 'done', model: 'scripted' });
-
     // The second message goes to the same session, which knows what was said.
     await h.say(ANA, c.id, ASKS.recall);
     const second = await h.when(c.id, (e) => h.ended(e).length === 2);
     expect(h.said(second)).toEqual(['PLUM', 'PLUM']);
     expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'send']);
+    // The start is timed once, from the ask, to a ready host and to the agent's first word, by kind of host and template (the estate's alert reads these).
+    await reader.forceFlush();
+    const started = (name: string) => (exporter.getMetrics().flatMap((r) => r.scopeMetrics.flatMap((m) => m.metrics)).find((m) => m.descriptor.name === name) as HistogramMetricData | undefined)?.dataPoints.map((p) => ({ host: p.attributes['host'], template: p.attributes['template'], count: p.value.count })) ?? [];
+    expect(started('vantage.sprout.host.ready')).toEqual([{ host: 'machine', template: 'scripted', count: 1 }]);
+    expect(started('vantage.sprout.host.first_word')).toEqual([{ host: 'machine', template: 'scripted', count: 1 }]);
+
     expect(line.down[0]).toMatchObject({ do: 'start', person: 'ana@example.com', conversation: c.id });
 
     const kept = (await h.call(ANA, `${SPROUT_API}/${c.id}`)).body as unknown as ConversationSummary;
     // The hub keeps where it runs and the agent it runs in, with its words and its person.
     expect(kept).toMatchObject({ host: MACHINE, template: 'scripted', state: 'done' });
     expect(kept.title).not.toBe('');
+    // On the machine it is named for what it is, beside the ones its person started there.
+    expect(line.down[0]).toMatchObject({ name: `Vantage: ${kept.title}` });
     // The hub's own engine never ran it, and never may: no model of the hub's answered.
     expect(h.inner.woken).toEqual([]);
     // Nothing is left on its way to the machine: each command went when the host answered it.
     expect(await h.t.ctx.db.query('select id from sprout_host_commands')).toEqual([]);
+  });
+
+  test("an item sent to a machine opens there under the item's key and title, and its agent reads the item before the person's words", async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA, MACHINE, { about: { item: ITEM.key } });
+    expect(c).toMatchObject({ host: MACHINE, title: `${ITEM.key}: ${ITEM.title}` });
+    await h.say(ANA, c.id, 'Start on it.');
+    await h.when(c.id, (e) => h.ended(e).length === 1);
+    await h.say(ANA, c.id, ASKS.reply('PEAR'));
+    expect(h.said(await h.when(c.id, (e) => h.ended(e).length === 2))[1]).toBe('PEAR');
+    const [start, first, second] = line.down;
+    expect(start).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}` });
+    // The item goes to the agent once, with the first words; the next message is the person's alone.
+    expect(first?.do === 'send' && first.words.startsWith(`[Opened from ${ITEM.key}: ${ITEM.title}]`) && first.words.endsWith('Start on it.')).toBe(true);
+    expect(second).toMatchObject({ do: 'send', words: ASKS.reply('PEAR') });
   });
 
   test("the listener's carrier holds the machine's line over the hub's API, and a runner that ends is started again", async () => {
@@ -77,21 +105,34 @@ describe('a conversation on a machine of its person', () => {
     expect(await carry({ start, line, signal: new AbortController().signal, retryMs: 20 })).toBe('refused');
   });
 
-  test('a message sent while a turn runs waits in the hub, and stop ends the turn on the machine', async () => {
+  test('a message sent while a turn runs reaches the agent in that turn, and on a host that cannot steer it waits; stop ends the turn on the machine', async () => {
     const h = await hub();
     const line = h.connect(ANA);
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.long);
     await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
     await h.say(ANA, c.id, ASKS.reply('KIWI'));
-    // The machine holds one turn of a conversation: the second message is not sent to it yet.
-    await line.cross();
-    expect(line.down.map((d) => d.do)).toEqual(['start', 'send']);
-    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
-    const e = await h.when(c.id, (x) => h.ended(x).length === 2);
-    expect(h.ended(e).map((x) => x.outcome)).toEqual(['stopped', 'done']);
-    expect(h.said(e)[1]).toBe('KIWI');
-    expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'interrupt', 'send']);
+    // The words go into the turn under way, as an instruction, and the turn answers them.
+    const e = await h.when(c.id, (x) => h.ended(x).length === 1);
+    expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'steer']);
+    expect(h.ended(e).map((x) => x.outcome)).toEqual(['done']);
+    expect(h.said(e)[0]).toEndWith('KIWI');
+    expect(e.filter((x) => x.kind === 'sent').map((x) => x.text)).toEqual([ASKS.long, ASKS.reply('KIWI')]);
+
+    // A host that has no way to steer holds one turn at a time: the message waits for it to end.
+    await line.close();
+    const old = h.connect(ANA, { cannot: ['steer'] });
+    const d = await h.open(ANA);
+    await h.say(ANA, d.id, ASKS.long);
+    await h.when(d.id, (x) => x.some((y) => y.kind === 'text'));
+    await h.say(ANA, d.id, ASKS.reply('LIME'));
+    await old.cross();
+    expect(old.down.map((x) => x.do)).toEqual(['start', 'send']);
+    expect((await h.call(ANA, `${SPROUT_API}/${d.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
+    const f = await h.when(d.id, (x) => h.ended(x).length === 2);
+    expect(h.ended(f).map((x) => x.outcome)).toEqual(['stopped', 'done']);
+    expect(h.said(f)[1]).toBe('LIME');
+    expect(old.down.map((x) => x.do)).toEqual(['start', 'send', 'interrupt', 'send']);
   });
 
   test('work the agent left running wakes it, and the turn it begins itself lands in the conversation', async () => {
@@ -193,6 +234,23 @@ describe('whose machine it is', () => {
     expect(await h.events(c.id)).toEqual(before);
     expect(await h.waiting(BEN)).toEqual([]);
     expect(hostsOf((await h.call(BEN, SPROUT_HOSTS_API)).body).map((x) => x.machine)).toEqual([MACHINE]);
+
+    // A run of Ana's item: Ben may not join it until he is an admin of its space. Then he reads it and steers it in words, signed, and the rest of it stays hers.
+    const run = (await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body['conversation'] as ConversationSummary;
+    await h.when(run.id, (e) => h.ended(e).length === 1);
+    expect((await h.call(BEN, `${SPROUT_API}/${run.id}`)).status).toBe(404);
+    expect((await h.say(BEN, run.id, 'Ship it.')).status).toBe(404);
+    const ben = (await h.call(BEN, '/api/v1/me')).body['userId'] as string;
+    expect((await h.call(ANA, `/api/v1/admin/users/${ben}`, 'PATCH', { system: 'platform' })).status).toBe(200);
+    // A sign-in made after the grant, as his next one is.
+    const admin = { ...BEN, 'x-forwarded-preferred-username': 'ben@example.com' };
+    expect((await h.call(admin, `${SPROUT_API}/${run.id}`)).status).toBe(200);
+    expect((await h.say(admin, run.id, 'Ship it.')).status).toBe(202);
+    const joined = await h.when(run.id, (e) => h.ended(e).length === 2);
+    expect(joined.filter((x) => x.kind === 'queued').at(-1)).toMatchObject({ text: '[ben@example.com, an admin of this space, writes:] Ship it.' });
+    expect((await h.say(admin, run.id, 'Begin again.', { fresh: true })).status).toBe(403);
+    // A chat of Ana's that runs no item stays hers alone, admin or not.
+    expect((await h.say(admin, c.id, 'hello')).status).toBe(404);
   });
 
   test("a start the host refuses as another person's shows on the conversation, and runs nothing", async () => {
@@ -289,5 +347,80 @@ describe('a machine that sleeps', () => {
     await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' });
     const e = await h.when(c.id, (x) => h.ended(x).length === 1);
     expect(h.ended(e)[0]).toMatchObject({ outcome: 'stopped' });
+  });
+});
+
+describe('the shared host', () => {
+  test("a chat and a run on an item start through one path onto the shared host, only on a template their person holds, which only the runtime holds, and each turn spends its person's allowance", async () => {
+    const h = await hub({ shared: true });
+    // Only the hub's own runtime holds the shared host's line: a person's own sign-in is refused.
+    expect((await h.call(ANA, '/api/v1/shared-host/frames', 'POST', { lines: [] })).status).toBe(403);
+    // No one may name a machine as the shared host.
+    expect((await h.name(ANA, 'sandbox')).status).toBe(409);
+    const line = h.connect(SHARED);
+    // The shared host runs Claude Code with a shell and files, so only a template its person holds goes there (ORC-0077 point 13).
+    // A chat that names none is the assistant in the hub, one that asks for the sandbox bare is refused, and so is a template the catalog keeps from them.
+    expect(((await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary).host).toBeUndefined();
+    expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(400);
+    expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }, { name: JOB, title: JOB, discipline: 'work' }, { name: UNHOSTED, title: UNHOSTED, discipline: 'work' }]);
+    const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
+    const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
+    expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
+    expect(run).toMatchObject({ host: 'sandbox', template: CODER, title: `${ITEM.key}: ${ITEM.title}` });
+    await h.say(BEN, chat.id, ASKS.reply('FIG'));
+    await h.say(ANA, run.id, 'Start on it.');
+    expect(h.said(await h.when(chat.id, (e) => h.ended(e).length === 1))).toEqual(['FIG']);
+    expect(h.ended(await h.when(run.id, (e) => h.ended(e).length === 1))[0]).toMatchObject({ outcome: 'done' });
+    // One line carried both, each started for its own person.
+    expect(line.down.filter((d) => d.do === 'start').map((d) => [d.conversation, 'person' in d ? d.person : ''])).toEqual(expect.arrayContaining([[chat.id, 'ben@example.com'], [run.id, 'ana@example.com']]));
+    expect(h.inner.woken).toEqual([]);
+    // Each turn counts against its person's allowance, as a turn the hub runs does.
+    expect((await h.t.ctx.db.query<{ conversation_id: string }>('select conversation_id from sprout_turns order by conversation_id')).map((r) => r.conversation_id).sort()).toEqual([chat.id, run.id].sort());
+
+    // A quiet conversation's files are the runtime's to keep and read back, never a person's, and they go with the conversation.
+    const files = (as: Readonly<Record<string, string>>, method: 'GET' | 'PUT', body?: Uint8Array) => h.t.app.request(`/api/v1/sprout/shared/${chat.id}/files`, { method, headers: { ...as, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin }, ...(body ? { body: body as BodyInit } : {}) });
+    const pack = new Uint8Array([40, 181, 47, 253, 1, 2, 3]);
+    expect((await files(h.runtime!, 'GET')).status).toBe(404);
+    expect((await files(BEN, 'PUT', pack)).status).toBe(403);
+    expect((await files(h.runtime!, 'PUT', pack)).status).toBe(200);
+    expect(new Uint8Array(await (await files(h.runtime!, 'GET')).arrayBuffer())).toEqual(pack);
+    expect((await files(BEN, 'GET')).status).toBe(403);
+    await h.call(BEN, `${SPROUT_API}/${chat.id}`, 'DELETE');
+    expect((await files(h.runtime!, 'GET')).status).toBe(404);
+  });
+  test("a fired job runs as a conversation on the shared host on its template, for its person, with its brief first; its install pays for its turns, and its person's list leaves it out (ORC-0077 point 1)", async () => {
+    const h = await hub({ shared: true });
+    const line = h.connect(SHARED);
+    await until(() => sharedLineLive(h.t.ctx.db, h.orgId), (live) => live);
+    const ws = ((await h.call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
+    const fire = async (template: string): Promise<{ install: string; run: string }> => {
+      const install = (await h.call(ANA, '/api/v1/installs', 'POST', { workspace: ws.slug, template, people: ['ana@example.com'] })).body['id'] as string;
+      expect((await h.call(ANA, `/api/v1/installs/${install}/switch`, 'POST', { on: true })).status).toBe(200);
+      const fired = await h.call(ANA, `/api/v1/installs/${install}/run`, 'POST', {});
+      expect(fired.status).toBe(202);
+      return { install, run: fired.body['run'] as string };
+    };
+    const { install, run } = await fire(JOB);
+    // A template whose runtime does not say the shared host runs it, every tool it needs served there, still goes to the events port, which this hub holds no token for.
+    const elsewhere = await fire(UNHOSTED);
+    expect(await sendFires(h.t.ctx, h.orgId)).toMatchObject({ sent: 1, failed: 1 });
+    expect(await h.t.ctx.db.query('select id from sprout_conversation_rows where job_run = $1', [elsewhere.run])).toEqual([]);
+    const [job] = await h.t.ctx.db.query<{ id: string; user_id: string }>('select id, user_id from sprout_conversation_rows where job_run = $1', [run]);
+    expect(job?.user_id).toBe(h.key(ANA).userId);
+    await h.when(job!.id, (e) => h.ended(e).length === 1);
+    const [start, brief] = line.down.filter((d) => d.conversation === job!.id);
+    expect(start).toMatchObject({ do: 'start', person: 'ana@example.com', template: JOB });
+    expect(brief?.do === 'send' && brief.words.startsWith('## The job') && brief.words.includes('- You work for: ana@example.com')).toBe(true);
+    // Sent again, the fire is the same run: no second conversation.
+    await h.t.ctx.db.query('update job_fires set sent_at = null where run = $1', [run]);
+    await sendFires(h.t.ctx, h.orgId);
+    expect(await h.t.ctx.db.query('select id from sprout_conversation_rows where job_run = $1', [run])).toHaveLength(1);
+    // The runtime reads the job back with it, to lend its tools the install's authority and meter its turns against the install.
+    const back = await h.t.app.request(`/api/v1/sprout/shared/${job!.id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } });
+    expect(await back.json()).toMatchObject({ person: 'ana@example.com', open: true, job: { install, run, workspace: ws.slug, mode: 'personal' } });
+    // Its turn spent nothing of its person's allowance, and their list shows only their own conversations.
+    expect(await h.t.ctx.db.query('select 1 from sprout_turns where conversation_id = $1', [job!.id])).toEqual([]);
+    expect(((await h.call(ANA, SPROUT_API)).body['conversations'] as { id: string }[]).map((c) => c.id)).not.toContain(job!.id);
   });
 });

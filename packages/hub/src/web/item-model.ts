@@ -7,7 +7,7 @@
  * Words a helper the browser cannot run would say come laid out here; keys
  * in prose come as links the hub rendered.
  */
-import { standingAsk } from '../tracking/order-start.ts';
+import type { StartOffer } from '../sprout/item-start.ts';
 import { listed } from '../tracking/plan-ready.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
@@ -48,6 +48,8 @@ import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
+import type { PathView } from './item-path.ts';
+import type { RunSheet } from './item-run.ts';
 
 export interface KeyRef {
   readonly key: string;
@@ -155,8 +157,8 @@ export interface ItemModel {
   readonly stops?: string;
   /** The agent templates the reader may hand it to. */
   readonly hand: readonly { readonly name: string; readonly title: string; readonly hint: string }[];
-  /** Start (ORC-1025): order it on the reader's machine, which wakes the conversation they named for its program; with none named, what to do and the templates it may run on. */
-  readonly start?: { readonly machine?: string; readonly says?: string; readonly templates: readonly { readonly name: string; readonly title: string }[] };
+  /** Start: every place a run of it may go, the one a press takes, and why there is none (ORC-0077 point 10). */
+  readonly start?: StartOffer;
   readonly author: boolean;
   /** Whether an agent will read a note sent now (VAN-5039). */
   readonly noteReach?: string;
@@ -178,7 +180,7 @@ export interface ItemModel {
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | { readonly kind: 'work'; readonly prose?: Prose };
   readonly goal?: GoalModel;
   readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
-  readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
+  readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly sealed: readonly { readonly cls: Card['class']; readonly state: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
   /** Plan this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
   /** Handed to the owner's agents to chart, and waiting for one to take it. */
@@ -186,6 +188,8 @@ export interface ItemModel {
   /** Its owner may say what is wrong with it now that it shipped (VAN-3135). */
   readonly feedback?: true;
   readonly stamp?: { readonly starter: boolean; readonly open: string };
+  /** Its run sheet, when it is an initiative with open parts (VAN-3181). */
+  readonly run?: RunSheet;
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly unknown?: UnknownKind;
@@ -194,6 +198,8 @@ export interface ItemModel {
   readonly timeline: TimelineModel;
   /** When it should be done, leading the page (item-forecast.ts). */
   readonly forecast?: ItemForecast;
+  /** Every step to its done, beside the forecast (item-path.ts). */
+  readonly path?: PathView;
   readonly side: { readonly who: readonly Prop[]; readonly plan: readonly Prop[]; readonly whence: readonly Prop[]; readonly delegation?: DelegationBox };
 }
 
@@ -377,6 +383,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const shownParts = c.goal ? [] : r.parts;
   const partsTotal = c.goal ? 0 : r.partsTotal;
   const partsHidden = c.goal ? 0 : r.partsHidden;
+  const sealed = c.goal ? [] : r.partsSealed;
   const add = m.author && m.partKinds.length ? `Add a part by its key, like ${m.partKinds[0]!}-12` : undefined;
   const f = m.frontier;
   const unknown = m.author ? m.unknownKind : undefined;
@@ -417,7 +424,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     hand: offer?.mayHand ? offer.templates.map((t) => ({ name: t.name, title: t.title, hint: [t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', ') })) : [],
-    ...(m.start ? { start: { ...(m.start.machine ? { machine: m.start.machine } : { says: standingAsk(m.start.scope) }), templates: m.start.templates } } : {}),
+    ...(m.start ? { start: m.start } : {}),
     author: m.author,
     held: m.held,
     watching: m.watching,
@@ -438,13 +445,14 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       : c.hasBody ? { body: { kind: 'work' as const, ...(prose.trim() ? { prose: { html: bodyHtml(`${c.key}-b`, prose, m.keys) } } : {}) } } : {}),
     ...(goal ? { goal } : {}),
     ...(c.criteria?.length ? { criteria: { words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}`, ...pictureOf(c.key, x.tick.evidence) } : {}) })) } } : {}),
-    ...(partsTotal || partsHidden || add
+    ...(partsTotal || partsHidden || sealed.length || add
       ? {
           parts: {
             total: partsTotal,
             done: c.goal ? 0 : r.partsDone,
             rows: shownParts.map((x) => ({ key: x.key, url: x.url, title: x.title, cls: x.class, state: x.stateText, owner: x.owner, ...(x.holder ? { holder: x.holder } : {}), ...(x.forecast && x.class !== 'done' ? { when: `By ${calendarDay(x.forecast.p85)}` } : {}), setsDate: !!x.setsDate, ...(x.workspace !== r.workspace ? { away: x.workspace } : {}) })),
             ...(partsTotal > shownParts.length ? { more: { n: partsTotal - shownParts.length, read: `vantage_read ${c.key}#parts` } } : {}),
+            sealed: sealed.map((x) => ({ cls: x.class, state: x.stateText })),
             hidden: partsHidden,
             ...(add ? { add } : {}),
           },
@@ -454,6 +462,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.feedback ? { feedback: true as const } : {}),
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
+    ...(m.run ? { run: m.run } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
       : {}),
@@ -479,6 +488,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       return t ? cap(t) : undefined;
     }),
     ...(forecast ? { forecast } : {}),
+    ...(m.path ? { path: m.path } : {}),
     side: { ...sideOf(m), ...(m.agents?.delegation ? { delegation: m.agents.delegation } : {}) },
   };
 }

@@ -10,7 +10,8 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { bodyHtml } from './decisions-page.ts';
 import { fixCards, fixHeadline } from './conflict-fix.ts';
 import { whyOf } from './approval-why.ts';
-import type { HistoryView, ItemView, Prose, StageCore, StageView } from './desk-stage-model.ts';
+import type { HistoryView, ItemView, Prose, RecordCaseView, StageCore, StageView } from './desk-stage-model.ts';
+import type { RecordCase } from '../desk/record-case.ts';
 
 const prose = (html: string): Prose => ({ html });
 
@@ -23,6 +24,19 @@ function item(i: ItemFacts): ItemView {
   return { key: i.key, title: i.title, state: i.state, href: i.href, owner: i.owner, holders: i.holders, excerpt: i.excerpt, done: i.done, history: history(i.history) };
 }
 
+/** A record's case with its prose rendered: an empty section is none, so the card leaves it out. */
+function caseView(key: string, c: RecordCase): RecordCaseView {
+  const md = (id: string, text: string): Prose | null => (text.trim() ? prose(bodyHtml(`desk-${key}-${id}`, text, c.links)) : null);
+  return {
+    context: md('context', c.context),
+    consequences: md('consequences', c.consequences),
+    alternatives: c.alternatives.map((a, i) => ({ option: a.option, body: prose(bodyHtml(`desk-${key}-alt-${i}`, a.rejected, c.links)) })),
+    rests: c.rests,
+    notes: c.notes,
+    notesAll: c.notesAll,
+  };
+}
+
 /** A stage as the page reads it, with the question it asks. */
 export function stageView(s: Stage): StageView {
   return { ...bareView(s), ask: s.ask };
@@ -31,7 +45,7 @@ export function stageView(s: Stage): StageView {
 function bareView(s: Stage): StageCore {
   switch (s.form) {
     case 'record':
-      return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.links)) : null, position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts };
+      return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.case.links)) : null, case: caseView(s.row.key, s.case), position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts };
     case 'conflict': {
       const v = s.view;
       const p = v.c.pick;

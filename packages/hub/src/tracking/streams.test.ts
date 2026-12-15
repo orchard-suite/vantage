@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { hold, move, put, release } from './write.ts';
@@ -11,12 +11,17 @@ kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [PLAN] 
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
   const p = me.principal;
+  return { me, p };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, p } = t.made;
   const state = async (key: string): Promise<string> => (await findItem(t.ctx, p, key)).item.state;
   const refused = async (key: string): Promise<string> => {
     try {

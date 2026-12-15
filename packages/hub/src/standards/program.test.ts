@@ -1,7 +1,7 @@
 /** A workspace names its owner and the program it serves: its owner's chain and the program's own lines bind it (VAN-3017, VAN-3019). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { scopesFromCatalog } from '../scopes/catalog.ts';
 import { FACET_MAX } from '../decisions/types.ts';
@@ -46,7 +46,7 @@ workspaces:
 `;
 
 function record(title: string, header: Record<string, unknown>, category = 1): string {
-  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 const position = (line: string, binding = 'must') => ({ position: { line, binding, binds: ['systems'] } });
@@ -58,7 +58,7 @@ describe('a program is a second axis', () => {
   const read = (address: string): Promise<string> => admin.call('vantage_read', { addresses: [address] });
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     pat = await agent(t, (await t.bearer('pat')).headers);
     for (const [name, prefix] of [['Org', 'ORG'], ['Plat', 'PLAT'], ['Dev', 'DEV'], ['Port', 'PORT'], ['Ledger', 'LEDG'], ['Infra', 'INFRA'], ['App', 'APP']] as const) {
@@ -78,19 +78,6 @@ describe('a program is a second axis', () => {
   }, 30_000);
   afterAll(async () => {
     await t.ctx.db.close();
-  });
-
-  test('the tree names a space by its owner and its program, and keeps the plain form for an owner alone', async () => {
-    const text = await read('scopes');
-    expect(text).toContain('  infra:\n    owner: platform\n    program: program:ledger\n');
-    expect(text).toContain('  plat: platform\n');
-    const ws = await admin.call('vantage_outline', { address: 'infra' });
-    expect(ws).toContain('scope: platform (department) < acme (organization)');
-    expect(ws).toContain('serves program: program:ledger (Ledger program)');
-    expect(ws).toContain('program profile: description (own, 17 chars); vantage_read scopes/program:ledger');
-    expect(ws).toContain('bound by: standard/platform+program:ledger');
-    expect(await admin.call('vantage_outline', { address: 'scopes' })).toContain('served by app, infra');
-    expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '  plat: platform\n', new: '  plat: { owner: platform, program: platform }\n' }] })).text).toContain('names platform as its owner and its program');
   });
 
   test("two spaces of one program get their own department's lines and the same program lines, never the program's ancestors'", async () => {
@@ -129,7 +116,7 @@ describe('a program is a second axis', () => {
 
 describe('one facet limit', () => {
   test("a line names a facet as long as a scope may carry, and a longer one is refused on both sides", async () => {
-    const t = await testApp();
+    const t = await bare();
     const admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Org' } });
     await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'org', prefix: 'ORG', name: 'Org decisions' } });

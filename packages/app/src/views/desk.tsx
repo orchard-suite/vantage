@@ -33,6 +33,8 @@ import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Waits } from './desk-waits.tsx';
 import { dock } from '../frame/dock-store.ts';
+import { DeskPeek, peekable, usePeek } from './desk-peek.tsx';
+import { useCardMove } from './desk-move.ts';
 
 /** Where a row, a tab, or a lane opens: the visit's own view rides along when it is not the reader's kept one. */
 interface Here {
@@ -45,6 +47,7 @@ const hrefOf = (h: Here, open?: string): string => deskHref(h.tab, open, { lane:
 
 /** One row: its mark, what it asks, how long it waited, its key and state, who asked, and why it sits here. */
 function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; readonly open: string | undefined }) {
+  const move = useCardMove();
   const look = lookOf(r);
   const detail = detailOf(r);
   const href = hrefOf(here, r.id);
@@ -57,7 +60,7 @@ function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; read
         onClick={(e) => {
           if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
           e.preventDefault();
-          navigate(href, { replace: true });
+          move(href);
         }}
       >
         {r.title}
@@ -343,7 +346,7 @@ function Ahead({ m }: { readonly m: DeskModel }) {
   if (!m.ahead.length) return null;
   return (
     <nav className="ib-ahead" aria-label="Ahead of you">
-      <span className="ib-al">Ahead</span>
+      <span className="ib-al">Also yours</span>
       {m.ahead.map((f) => (
         <a key={f.text} href={f.href} className={f.over ? 'over' : undefined}>
           <b>{f.n}</b>
@@ -414,6 +417,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   const here: Here = { tab: m.tab, lane: m.lane, view: m.view !== kept ? m.view : undefined };
   const rowHere: Here = m.view === 'list' ? { ...here, view: 'focus' } : here;
 
+  const move = useCardMove();
   // j and k step through the rows, in the order the list shows them.
   useEffect(() => {
     const press = (e: KeyboardEvent): void => {
@@ -422,7 +426,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
       const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'j' ? 1 : -1)))];
       if (!next || next.id === m.open) return;
       e.preventDefault();
-      navigate(hrefOf(here, next.id), { replace: true });
+      move(hrefOf(here, next.id));
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
@@ -441,15 +445,19 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
     const i = list.findIndex((r) => r.id === m.open);
     const next = list[i + 1] ?? list[i - 1];
     if (m.open) setGone(new Set([...gone, m.open]));
+    // An act changed the queue, so the next card comes with the whole page read again.
     navigate(hrefOf(here, next?.id), { replace: true });
     void refresh();
   };
+
+  // A link on the open card opens beside the queue; another card closes it.
+  const [peek, setPeek] = usePeek(m.open);
 
   return (
     <div className="inbox" data-view={m.view} data-tab={m.tab}>
       <Head m={m} here={here} open={m.open} />
       <Ahead m={m} />
-      <div className="ib-split">
+      <div className={`ib-split${peek ? ' peek-on' : ''}`}>
         <Tabs m={m} here={here} />
         <List m={m} list={list} here={rowHere} />
         <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
@@ -462,12 +470,23 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
           ) : m.tab === 'admin' ? (
             <p className="dq-none">Each ask opens the room that fixes it. Only an admin sees these.</p>
           ) : (
-            <div className="ds-card" id="desk-stage" aria-live="polite">
+            <div
+              className="ds-card"
+              id="desk-stage"
+              aria-live="polite"
+              onClick={(e) => {
+                const href = peekable(e);
+                if (!href) return;
+                e.preventDefault();
+                setPeek(href);
+              }}
+            >
               {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
               <DeskStage at={m.stage} onDone={done} />
             </div>
           )}
         </section>
+        {peek ? <DeskPeek href={peek} onClose={() => setPeek(undefined)} /> : null}
       </div>
     </div>
   );

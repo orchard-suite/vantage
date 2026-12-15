@@ -30,6 +30,12 @@ import { runHref } from '../floor/words.ts';
 /** The hub's own message that starts Sprout's first turn on a step: the person wrote nothing. */
 export const STEP_OPENED = "The person pressed the step's button.";
 
+/** The hub's own message that starts a run on an item: the person pressed Start, and wrote nothing (ORC-0077 point 11). */
+export const RUN_STARTED = 'Work this item to done.';
+
+/** What starting an item did: this conversation is its run. */
+const STARTED = 'The person pressed Start on this item: this conversation is its run. It was planned before it was handed, so work it to done without waiting on the person. Claim it and move it as the hub allows.';
+
 /** What opening a conversation from a card did: nothing beyond the conversation itself. */
 const OPENED = 'The person opened this conversation from the card above. Opening it moved nothing and woke nothing.';
 
@@ -56,7 +62,7 @@ function sproutMay(job: StepJob, def: KindDef, item: ItemState, caller: Caller, 
 }
 
 /** A card's item as Sprout reads it; on a step, with that step's work. */
-async function aboutItem(ctx: AppContext, p: Principal, key: string, step = false): Promise<About> {
+async function aboutItem(ctx: AppContext, p: Principal, key: string, step = false, start = false): Promise<About> {
   const f = await findItem(ctx, p, key);
   const s = f.item;
   const href = `/w/${encodeURIComponent(await workspaceSlug(ctx, s.workspaceId))}/work/${encodeURIComponent(s.key)}`;
@@ -74,13 +80,13 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     `Link: ${href}`,
     `State: ${stateOf(def, s.state)?.text ?? s.state}.`,
     `Who is on the other end: ${end.line}`,
-    ...(q ? ['', `## The question it asks: ${q.card.header}${q.card.multi ? ', several picks' : ''}`, ...(q.card.why ? [`Why now: ${q.card.why}`] : []), q.card.text, ...q.card.choices.map((c, i) => `${i + 1}. ${c.label}${c.pick ? ` (the asker's pick${c.because ? `, because ${c.because}` : ''})` : ''}${c.line ? `: ${c.line}` : ''}`)] : []),
+    ...(q ? ['', `## The question it asks: ${q.card.header}${q.card.multi ? ', several picks' : ''}`, ...(q.card.before ? [`What led here: ${q.card.before}`] : []), ...(q.card.why ? [`Why now: ${q.card.why}`] : []), q.card.text, ...q.card.choices.map((c, i) => `${i + 1}. ${c.label}${c.pick ? ` (the asker's pick${c.because ? `, because ${c.because}` : ''})` : ''}${c.line ? `: ${c.line}` : ''}${c.then ? ` Picking it: ${c.then}` : ''}`), ...(q.card.silent ? [q.card.silent] : [])] : []),
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),
     ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
-    ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', OPENED]),
+    ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];
-  return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n') };
+  return { href, title: `${s.key}: ${s.title}`, text: lines.join('\n'), ...(job || start ? { works: true as const } : {}) };
 }
 
 /** What opening a conversation from a job's run did, and how its moves are put back. */
@@ -107,7 +113,7 @@ async function aboutRun(ctx: AppContext, p: Principal, run: string): Promise<Abo
 
 /** What a conversation opened from this thing starts with. */
 export async function aboutOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<About> {
-  return 'item' in ref ? aboutItem(ctx, p, ref.item, ref.step === true) : aboutRun(ctx, p, ref.run);
+  return 'item' in ref ? aboutItem(ctx, p, ref.item, ref.step === true, ref.start === true) : aboutRun(ctx, p, ref.run);
 }
 
 /**

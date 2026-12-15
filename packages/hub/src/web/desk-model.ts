@@ -82,7 +82,7 @@ export function foldAt(rows: readonly DeskRow[], lane: Lane): number {
 }
 
 /** What each lane's heading says of its order. */
-export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer: 'By what your answer frees', do: 'By what finishing frees', decide: 'By what waits on it', start: 'Nobody is on these yet: start one, or hand it to your agents', check: 'By what it frees' };
+export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer: 'First, the answer that frees the most work', do: 'By what finishing frees', decide: 'By what waits on it', start: 'Nobody is on these yet: start one, or hand it to your agents', check: 'By what it frees' };
 
 export type Glyph = 'approve' | 'waiting' | 'stopped' | 'decide' | 'review' | 'freed' | 'noticed' | 'mention' | 'task';
 export type Tone = 'amber' | 'red' | 'vio' | 'blue' | 'green' | 'slate';

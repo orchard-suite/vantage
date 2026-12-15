@@ -43,5 +43,6 @@ describe('the docker build context', () => {
     expect(ignored('README.md')).toBe(true);
     expect(ignored('docs/agent-guide.md')).toBe(false);
     expect(ignored('skills/orchestrate/SKILL.md')).toBe(false);
+    expect(ignored('packages/hub/src/desk/cold-reader.md')).toBe(false);
   });
 });

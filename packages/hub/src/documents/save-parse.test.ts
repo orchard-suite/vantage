@@ -13,14 +13,14 @@ mock.module('@vantage/model', () => ({
   },
 }));
 
-const { testContext, testUser, SAMPLE_YAML } = await import('../testing.ts');
+const { bare, testUser, SAMPLE_YAML } = await import('../testing.ts');
 const { saveDocument } = await import('./save.ts');
 const { accessibleWorkspaces } = await import('../authz.ts');
 const { runTask } = await import('../render/tasks.ts');
 
 describe('a save parses its text', () => {
   test('only on a render thread, never on the thread that answers requests', async () => {
-    const base = await testContext();
+    const base = (await bare()).ctx;
     // The pool runs in this process in tests; mark what runs as one of its tasks.
     const render = {
       ...base.render,

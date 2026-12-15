@@ -22,6 +22,8 @@ import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { SEND_BACK, SendBackForm } from './item-send-back.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { RunSheet } from './item-run.tsx';
+import { PinMenu } from '../widgets/pin.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { ActButton, HandMenu, LiveStrip, Runs, StartMenu, YourMove } from './item-runs.tsx';
 import { Alignment, Body, Criteria, Files, Frontier, Parts, Proposal, Stale, Stamp, Standing, Steps, Unknown, Waits } from './item-sections.tsx';
@@ -147,12 +149,14 @@ function Band({ m }: { readonly m: ItemModel }) {
   const moves = m.state.moves;
   // While a question is open, the answer is the move (VAN-3147): no move on shows, only moves back or aside, and the card says whose turn it is.
   const asking = !!m.agents?.runs?.question;
-  const shown = asking ? moves.filter((o) => o.way !== 'on') : moves;
+  // A move an approval card offers is made on the card alone (VAN-0014 point 11).
+  const carded = m.agents?.runs?.decides ?? [];
+  const shown = (asking ? moves.filter((o) => o.way !== 'on') : moves).filter((o) => !carded.includes(o.to));
   // When its parent waits on the reader, that is the move: the parent's ask leads, and this item's own moves follow, quiet.
   const up = m.partOf?.parent.asks ? m.partOf.parent : undefined;
   // A step whose plan lacks what its approval needs leads with its Sprout button, not a move (VAN-5043).
   const leadSprout = !asking && !up && !!m.sprout?.lead;
-  const lead = asking || leadSprout || up ? undefined : moves.find((o) => o.way === 'on');
+  const lead = asking || leadSprout || up ? undefined : shown.find((o) => o.way === 'on');
   const step = m.sprout ? <SproutStart about={{ item: m.key, step: true }} label={m.sprout.button} says={STEP_SAYS} lead={leadSprout} /> : null;
   const note = moves.find((o) => o.to === open);
   const press = (o: MoveModel): void => {
@@ -172,6 +176,7 @@ function Band({ m }: { readonly m: ItemModel }) {
   const tools = (
     <div className="ic-tools">
       {m.snooze && !m.snooze.until ? <SnoozeMenu item={m.key} choices={m.snooze.choices} /> : null}
+      <PinMenu what={{ kind: 'item', ref: m.key }} />
       <MoreMenu m={m} aside={shown.filter((o) => o.way === 'aside')} press={press} />
     </div>
   );
@@ -208,7 +213,7 @@ function Band({ m }: { readonly m: ItemModel }) {
             </p>
             {tools}
           </div>
-        ) : m.state.ask && !asking ? (
+        ) : m.state.ask && !asking && !carded.length ? (
           <p className="ic-ask">{m.state.ask}</p>
         ) : null}
         <div className="it-moves">
@@ -218,7 +223,7 @@ function Band({ m }: { readonly m: ItemModel }) {
               {o.button}
             </button>
           ))}
-          {m.sendBack ? (
+          {m.sendBack && !carded.length ? (
             <button type="button" className="btn" disabled={w.busy} aria-expanded={open === SEND_BACK} title={`Tell ${m.sendBack} what to change in the plan`} onClick={() => setOpen(open === SEND_BACK ? null : SEND_BACK)}>
               Send back
             </button>
@@ -297,6 +302,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
       </header>
       {/* What waits on the reader leads, above the moves: a run's question (VAN-3147), or a run that ended needing them. */}
       <YourMove item={m} />
+      {m.run ? <RunSheet r={m.run} /> : null}
       <Band m={m} />
       <div className="ic-body">
         <div className="ic-work">

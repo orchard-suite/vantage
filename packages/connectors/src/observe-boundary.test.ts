@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { DocumentSchema, type NodeOutput, type RelationView } from '@vantage/model';
 import { expandObserved } from './observe.ts';
 import { emptyObserved, mergeObserved } from './observed.ts';
@@ -47,25 +47,27 @@ const box = (id: string): NodeOutput | undefined => {
   return walk(out.nodes);
 };
 
-describe('boundaries', () => {
-  test('a member without a policy for the guarded direction is red and says so; a covered one names its policies', () => {
+test('a boundary names every member with no policy for a guarded direction, colors its container, and lists every gap', () => {
+  // a member without a policy for the guarded direction is red and says so; a covered one names its policies
+  {
     expect(box('net.wl.db.dump')).toMatchObject({ color: 'red', subtitle: 'no Ingress policy' });
     expect(box('net.wl.app.web')?.color).toBeUndefined();
     expect(box('net.wl.app.web')?.subtitle).toBe('lan-egress, web-from-traefik');
-  });
-
-  test('a container is amber when some members are bare, red when all are, plain when none are', () => {
+  }
+  // a container is amber when some members are bare, red when all are, plain when none are
+  {
     expect(box('net.ns.app')).toMatchObject({ subtitle: '1 covered' });
     expect(box('net.ns.app')?.color).toBeUndefined();
     expect(box('net.ns.db')).toMatchObject({ color: 'amber', subtitle: '1 of 2 with no Ingress policy' });
     expect(box('net.ns.kube-system')).toMatchObject({ color: 'red', subtitle: '1 of 1 with no Ingress policy' });
-  });
-
-  test('the boundaries view lists the gaps for every direction the policies govern', () => {
+  }
+  // the boundaries view lists the gaps for every direction the policies govern
+  {
     const v = out.views.find((x) => x.id === 'net-boundaries') as RelationView;
     expect(v.title).toBe('Network boundaries');
     expect(v.group).toBe('Live');
     expect(out.views.map((x) => x.id)).toEqual(['net-boundaries']);
     expect(v.annotations?.map((a) => a.text)).toEqual(['2 of 4 have no Ingress policy: dns, dump.', '1 of 4 have no Egress policy: dns.']);
-  });
+  }
 });
+

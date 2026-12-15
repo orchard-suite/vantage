@@ -1,5 +1,5 @@
 /**
- * The Map (VAN-3126): the roadmap of a scope, a person's or a space's, on
+ * Orchestrate (VAN-3126, VAN-3180): the roadmap of a scope, a person's or a space's, on
  * one timeline with a lane per program. Two modes. A person's Mine is the
  * work they own, hold, or asked for, what their agents work, and what waits
  * on them, in the spaces they belong to. A team or program space's Ours is
@@ -98,8 +98,8 @@ async function placeOf(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, p
 export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQuery): Promise<MapData> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
   const person = ws.kind === 'personal';
-  if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's map is their own");
-  if (ws.kind === 'area') throw badRequest('a restricted area has no map of its own; open its person\'s space');
+  if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's Orchestrate is their own");
+  if (ws.kind === 'area') throw badRequest('an area has no Orchestrate of its own; open its space');
   const days = Math.max(0, Math.min(q.days ?? MAP_DAYS, 3650));
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
   const reach = await reachOf(ctx, p);
@@ -124,7 +124,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const { where, params } = await itemWhere(ctx, p, { ...narrowed, not: [{ not: [{ any: [{ open: true }, done] }] }] }, reach);
   const kinds = await ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')})`, params);
   // Open work is drawn first and finished work fills the room left, so the cap never hides open work behind done.
-  const title = { prefix: '', name: person ? 'Your map' : `${ws.name} map` };
+  const title = { prefix: '', name: person ? 'Orchestrate' : `Orchestrate for ${ws.name}` };
   const ahead = await drawRoadmap(ctx, p, reach, kinds, { ...narrowed, open: true }, undefined, title);
   const behind = await drawRoadmap(ctx, p, reach, kinds, { ...narrowed, ...done }, undefined, title);
   const room = Math.max(0, ROADMAP_MAX - ahead.items.length);
@@ -171,8 +171,8 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
 export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mode: MapMode): Promise<{ readonly person: boolean; readonly places: readonly SchedulePlace[] }> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
   const person = ws.kind === 'personal';
-  if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's map is their own");
-  if (ws.kind === 'area') throw badRequest("a restricted area has no map of its own; open its person's space");
+  if (person && ws.owner_user_id !== p.userId) throw forbidden("a person's Orchestrate is their own");
+  if (ws.kind === 'area') throw badRequest('an area has no Orchestrate of its own; open its space');
   const reach = await reachOf(ctx, p);
   const place = await placeOf(ctx, p, ws, person);
   const waits = person && mode === 'mine' ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : [];

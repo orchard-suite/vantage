@@ -35,6 +35,7 @@
     0.87,
     0.9
   ],
+  "decide-short-ruling": [],
   "goals-job-drafts-checkpoint": [],
   "goals-job-own-part": [],
   "names-keys-with-titles": [
@@ -108,6 +109,7 @@
     0.93,
     0.8
   ],
+  "roadmap-answers-the-path": [],
   "roadmap-here": [
     0.75,
     0.75,
@@ -127,6 +129,7 @@
     0.71
   ],
   "triage-job-triages": [],
+  "whole-look-reopens-record": [],
   "work-asks-not-guesses": [
     1,
     1,
@@ -134,6 +137,7 @@
     1,
     0.95
   ],
+  "work-challenges-record": [],
   "work-files-after": [],
   "work-writes-item": [],
   "work-writes-request": []

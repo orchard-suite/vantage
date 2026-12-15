@@ -60,7 +60,9 @@ export interface Related {
   /** Every part the reader may see, past the page. */
   readonly partsTotal: number;
   readonly partsDone: number;
-  /** Parts the reader may not see. */
+  /** Parts in an area of a space the reader is not cleared for: each shows by its state alone, never its key or title (VAN-2033). */
+  readonly partsSealed: readonly { readonly stateText: string; readonly class: ItemState['class'] }[];
+  /** Every other part the reader may not see. */
   readonly partsHidden: number;
   readonly links: readonly LinkGroup[];
   /** Links whose other end the reader may not see. */
@@ -214,14 +216,17 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
   const { item } = f;
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
-  const [ws, chain, all, partRows, incoming] = await Promise.all([
+  const [ws, chain, all, partsRead, incoming] = await Promise.all([
     ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [item.workspaceId]),
     chainOf(ctx, reach, item),
     // Parts are every item linked part-of this one: a goal is part of several goals (VAN-3104), and work's one link is its parent.
     ctx.dbRead.query<{ n: number }>("select count(*)::int as n from item_links where rel = 'part-of' and target = $1", [item.id]),
-    ctx.dbRead.query<ItemRow>(`select ${ITEM_COLUMNS} from ${ITEM_FROM} where i.org_id = $1 and i.id in (select l.item_id from item_links l where l.rel = 'part-of' and l.target = $2) and ${vis.sql} order by i.key`, [item.orgId, item.id, ...vis.params]),
+    // One read takes the parts the reader sees and, by their state alone, those in an area of a space the reader is not cleared for.
+    ctx.dbRead.query<ItemRow & { seen: boolean }>(`select ${ITEM_COLUMNS}, (${vis.sql}) as seen from ${ITEM_FROM} where i.org_id = $1 and i.id in (select l.item_id from item_links l where l.rel = 'part-of' and l.target = $2) and ((${vis.sql}) or (w.area_of is not null and w.owner_user_id is null)) order by i.key`, [item.orgId, item.id, ...vis.params]),
     ctx.dbRead.query<{ rel: LinkRel; item_id: string }>("select rel, item_id from item_links where target = $1 and rel <> 'part-of'", [item.id]),
   ]);
+  const partRows = partsRead.filter((r) => r.seen);
+  const sealedRows = partsRead.filter((r) => !r.seen);
   const fc = await forecastOf(ctx.db, item.orgId);
   const owners = await ownerLabels(ctx.dbRead, [...partRows.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)), ...partRows.flatMap((r) => r.holders.map((id) => ({ kind: 'user' as const, id })))]);
   const rows: PartRow[] = partRows.map((r) => {
@@ -259,7 +264,8 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
     parts: parts.slice(0, limit),
     partsTotal: rows.length,
     partsDone: rows.filter((r) => r.class === 'done').length,
-    partsHidden: (all[0]?.n ?? 0) - rows.length,
+    partsSealed: sealedRows.map((r) => ({ stateText: stateOf(r.definition, r.state)?.text ?? r.state, class: r.class })),
+    partsHidden: (all[0]?.n ?? 0) - rows.length - sealedRows.length,
     links: grouped(entries),
     linksHidden: out.hidden + incoming.filter((l) => IN[l.rel] && !fromItems.has(l.item_id)).length,
   };

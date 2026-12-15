@@ -1,6 +1,6 @@
 /** Follow-ups (VAN-3116): a person's promises as items in their own space, read late by their due date, kept one kind to a space, and not work. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { forecastsWork } from '../forecast/read.ts';
 import { addDays } from './due.ts';
 import { dayOf } from '../day.ts';
@@ -21,7 +21,7 @@ describe('the follow-up kind', () => {
   });
 
   test('a late one reads overdue until it is done, and a space keeps one kind', async () => {
-    const t = await testApp();
+    const t = await bare();
     const ada = await t.bearer('ada');
     const p = ada.principal;
     const home = await workspaceAt(t.ctx, p, '~', 'author');
@@ -39,6 +39,5 @@ describe('the follow-up kind', () => {
     const second = await post(KIND.replace('prefix: FUP', 'prefix: FUP2').replace('My follow-ups', 'More follow-ups'));
     expect(second.status).toBe(400);
     expect(JSON.stringify(second.body)).toContain('already has a follow-up kind');
-    await t.ctx.db.close();
   });
 });

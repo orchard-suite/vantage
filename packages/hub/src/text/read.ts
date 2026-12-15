@@ -4,12 +4,13 @@
  * on. A thing whose version the caller already holds answers one line.
  * Every thing with a page on the hub names its URL once (VAN-0005).
  */
+import { headLink } from './read-lines.ts';
 import { glossaryWord } from '../glossary/text.ts';
 import { goalsPlaceText } from './goals-place-text.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { BUDGET, guideOutline, schemaOutline } from '@vantage/mcp';
-import { DOCUMENTS_PART, MAP_PART, parseAddress, partOf, type Address } from './address.ts';
+import { DOCUMENTS_PART, MAP_PART, UNUSED_PART, parseAddress, partOf, type Address } from './address.ts';
 import { outline, workspaceDocuments } from './outline.ts';
 import { taught, topicOf } from './teach.ts';
 import { partOfThing } from './parts.ts';
@@ -24,6 +25,7 @@ import { runsThing } from '../tracking/runs-text.ts';
 import { isSweepPart, sweepText } from '../conflicts/sweep.ts';
 import { dayPart } from '../journal/text.ts';
 import { workspaceGoalsText } from './goal-text.ts';
+import { workspaceUnused } from '../setup/unused.ts';
 import { mapText } from './map-text.ts';
 import { yourDayPart } from '../day/text.ts';
 import { leaseLine, leasesOn, rememberLines, rememberRead, renewLeases, thingAt } from '../leases/lease.ts';
@@ -59,7 +61,7 @@ async function leaseNote(ctx: AppContext, p: Principal, a: Address, seen: Seen |
 /** The text of an address that is not a thing's own lines: an item's or a program's part, a run, a seam, a day's part, and the rest the hub works out. Undefined for a thing read by its lines. */
 export async function specialText(ctx: AppContext, p: Principal, a: Address): Promise<string | undefined> {
   const part = partOf(a);
-  return a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : a.kind === 'routine' && part === 'runs' ? (await routineRuns(ctx, p, a.number)).join('\n') : a.kind === 'program' && part !== undefined ? await programPartText(ctx, p, a.scope, part) : a.kind === 'runs' ? await runsThing(ctx, p, a.id, part) : a.kind === 'analytics' ? await analyticsThing(ctx, p, a.id, part) : a.kind === 'utilization' ? await utilizationThing(ctx, p, a.id, part) : a.kind === 'registry' && part !== undefined && isSweepPart(part) ? await sweepText(ctx, p, a.prefix, part, 'read') : a.kind === 'journal-day' && part !== undefined ? await dayPart(ctx, p, a.workspace, a.day, part) : a.kind === 'workspace' && part !== undefined ? await (MAP_PART.test(part) ? mapText : DOCUMENTS_PART.test(part) ? workspaceDocuments : workspaceGoalsText)(ctx, p, a.workspace, part) : a.kind === 'glossary' && part !== undefined ? await glossaryWord(ctx, p, a.workspace, part) : a.kind === 'day' && part !== undefined ? await yourDayPart(ctx, p, a.day, part) : a.kind === 'goals' && part !== undefined ? await goalsPlaceText(ctx, p, a.cut, part) : undefined;
+  return a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : a.kind === 'routine' && part === 'runs' ? (await routineRuns(ctx, p, a.number)).join('\n') : a.kind === 'program' && part !== undefined ? await programPartText(ctx, p, a.scope, part) : a.kind === 'runs' ? await runsThing(ctx, p, a.id, part) : a.kind === 'analytics' ? await analyticsThing(ctx, p, a.id, part) : a.kind === 'utilization' ? await utilizationThing(ctx, p, a.id, part) : a.kind === 'registry' && part !== undefined && isSweepPart(part) ? await sweepText(ctx, p, a.prefix, part, 'read') : a.kind === 'journal-day' && part !== undefined ? await dayPart(ctx, p, a.workspace, a.day, part) : a.kind === 'workspace' && part !== undefined ? await (MAP_PART.test(part) ? mapText : DOCUMENTS_PART.test(part) ? workspaceDocuments : UNUSED_PART.test(part) ? workspaceUnused : workspaceGoalsText)(ctx, p, a.workspace, part) : a.kind === 'glossary' && part !== undefined ? await glossaryWord(ctx, p, a.workspace, part) : a.kind === 'day' && part !== undefined ? await yourDayPart(ctx, p, a.day, part) : a.kind === 'goals' && part !== undefined ? await goalsPlaceText(ctx, p, a.cut, part) : undefined;
 }
 
 export interface ReadAnswer {
@@ -122,7 +124,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const from = piece.range?.from ?? 1;
       const span = piece.range ? `  lines ${from}-${from + taken - 1} of ${piece.total}` : '';
       // An item or a record as a ready link to copy whole; anything else's page, once: in the header unless the text already names it (VAN-0005).
-      const url = thing.name ? `  link ${thing.name}` : thing.link && !body.includes(thing.link) ? `  url ${thing.link}` : '';
+      const url = headLink(thing.name, thing.link, body);
       const leased = await leaseNote(ctx, p, a, piece.range ? { version: thing.version, from, to: from + taken - 1, total: piece.total } : undefined);
       out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url}${leased} ===\n${body}`);
       room -= body.length;

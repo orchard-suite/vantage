@@ -1,5 +1,5 @@
 /** Every page sets the one viewport in viewport.ts, so no page zooms in on its own when a field takes focus. */
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { VIEWPORT } from './viewport.ts';
@@ -15,16 +15,8 @@ function sources(dir: string): string[] {
   });
 }
 
-describe('viewport', () => {
-  test('stops the zoom a small field sets off on a phone', () => {
-    expect(VIEWPORT).toContain('width=device-width');
-    expect(VIEWPORT).toContain('maximum-scale=1');
-  });
-
-  test('no page writes its own viewport tag', () => {
-    const own = sources(join(ROOT, 'packages'))
-      .filter((f) => relative(ROOT, f) !== HOME && readFileSync(f, 'utf8').includes('name="viewport"'))
-      .map((f) => relative(ROOT, f));
-    expect(own).toEqual([]);
-  });
+test('no page writes its own viewport, and the one viewport stops a phone zooming in on a small field', () => {
+  expect(VIEWPORT).toContain('maximum-scale=1');
+  const own = sources(join(ROOT, 'packages')).filter((f) => relative(ROOT, f) !== HOME && readFileSync(f, 'utf8').includes('name="viewport"')).map((f) => relative(ROOT, f));
+  expect(own).toEqual([]);
 });

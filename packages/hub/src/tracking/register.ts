@@ -5,7 +5,8 @@
  * the writer can read; a chain of bases ends at a shipped kind, and a loop
  * is refused. A change to a base reaches every kind built on it in the same
  * transaction, and is refused when it would strand one of their items or
- * drop what one of them relies on.
+ * drop what one of them relies on. A save is refused too when it would
+ * break setup that names what it takes away (`../setup/`).
  */
 import { BASE_KINDS, parseDocumentText, type BaseKind as BaseKindName, type Document } from '@vantage/model';
 import type { Db } from '../db/db.ts';
@@ -17,6 +18,7 @@ import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
 import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
+import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
 import { renameKinds } from './roster.ts';
 import { openDoor } from '../filers.ts';
@@ -28,6 +30,7 @@ import { lockItems } from './feed.ts';
 import { carryQuestion, parkedIn } from './questions.ts';
 import type { ItemState } from './state.ts';
 import { enqueue } from '../worker/jobs.ts';
+import { breaksRefusal, brokenLine, setupBreaks, spaceOf } from '../setup/impact.ts';
 
 export interface Registering {
   readonly orgId: string;
@@ -217,6 +220,8 @@ async function relayOne(tx: Db, orgId: string, base: Pick<KindRow, 'id' | 'defin
   // Its labels come from its base, so a label the base takes off moves by the base's relabel map unless it names its own.
   const relabel = def.relabel ?? base.definition.relabel ?? {};
   problems.push(...(await stranded(tx, d, def, restate)), ...(await strandedLabels(tx, d, def, relabel)));
+  // A board, a list's default, or a saved query that names what the base takes away from it breaks with it (VAN-3179).
+  problems.push(...(await setupBreaks(tx, { kind: d, space: await spaceOf(tx, d), before: d.definition, after: def })).map((b) => `kind ${d.address}: ${brokenLine(b)}`));
   if (!problems.length) {
     await restateItems(tx, orgId, d, def, restate, actor, versionId);
     await relabelItems(tx, orgId, d, def, relabel, actor, versionId);
@@ -289,6 +294,7 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   const address = at.address;
   const id = existing?.id ?? randomId();
   const def = await resolved(tx, input.orgId, { id, address }, laid, block?.parts ?? [], built);
+  await checkTiers(tx, input.orgId, def);
   const held = await maybe<{ name: string }>(tx, 'select name from item_kinds where org_id = $1 and address = $2 and document_id is distinct from $3', [input.orgId, address, input.documentId]);
   if (held) throw badRequest(`this space's ${held.name} list is at ${address} already; save this kind under another name`);
   // A space keeps one kind for each front door and inbox (VAN-3103): a second is refused, naming the one it has.
@@ -307,6 +313,9 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   if (labelsLeft.length) throw badRequest(`nothing was saved: ${labelsLeft.join('; ')}`);
   const actor = input.writer ? actorOf(input.writer) : HUB;
   if (existing) {
+    // Setup that names a state or a field this save takes away breaks with it, so the save is refused and names each piece (VAN-3179 point 6).
+    const breaks = await setupBreaks(tx, { kind: existing, space: await spaceOf(tx, existing), before: existing.definition, after: def });
+    if (breaks.length) throw badRequest(breaksRefusal(address, breaks), { breaks });
     await tx.query('update item_kinds set address = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, address, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
     if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);

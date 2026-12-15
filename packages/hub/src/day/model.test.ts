@@ -1,6 +1,6 @@
 /** The day Today draws (VAN-5052), over HTTP: the hub's own rows first, then the whole day, with the days on either side. */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { dayOf } from '../day.ts';
 import { forgetDays } from './read.ts';
@@ -14,14 +14,20 @@ afterEach(forgetDays);
 /** The kinds the hub's own sources fill: they draw a lane whether or not any tool is connected. */
 const HUB: ActivityKind[] = ['closed', 'asked', 'run', 'made'];
 
+/** Ada's Shop work kind, with one item she closed today. */
+const closed = world(async (t) => {
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) });
+  await put(t.ctx, ada.principal, { kind: 'SW', title: 'Show the sale price', owner: 'me' }, 'p');
+  await move(t.ctx, ada.principal, 'ADA-1', { to: 'done', note: 'Shipped.' }, 'm');
+  return {};
+});
+
 describe('GET /api/v1/day', () => {
   test("answers the hub's own rows at once, then the whole day with the gap it cannot see", async () => {
-    const t = await testApp();
+    const t = await closed();
     const ada = await t.bearer('ada');
-    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-    await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) });
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Show the sale price', owner: 'me' }, 'p');
-    await move(t.ctx, ada.principal, 'ADA-1', { to: 'done', note: 'Shipped.' }, 'm');
     const own = (await t.json('/api/v1/day?sources=own', { headers: ada.headers })).body as unknown as DayModel;
     expect([own.own, own.today, own.label, own.next, own.gaps]).toEqual([true, true, 'today', undefined, []]);
     expect(own.fold.counts.closed).toBe(1);
@@ -42,7 +48,6 @@ describe('GET /api/v1/day', () => {
     expect(((await t.json(`/api/v1/day?day=${own.prev}&sources=own`, { headers: ada.headers })).body as unknown as DayModel).sees).toEqual(HUB);
     expect((await t.json('/api/v1/day?day=soon', { headers: ada.headers })).status).toBe(400);
     expect((await t.json('/api/v1/day/transcript', { headers: ada.headers })).status).toBe(400);
-    await t.ctx.db.close();
   });
 
   test('sees a live source when it answered, and when it was not asked or only failed, once it reached before', () => {
@@ -58,7 +63,7 @@ describe('GET /api/v1/day', () => {
   });
 
   test('Today says when the person was last away: none on a first look, the same through a stretch of looking, and the last look after an absence', async () => {
-    const t = await testApp();
+    const t = await closed();
     const ada = await t.bearer('ada');
     const t0 = Date.parse('2026-12-14T13:00:00Z');
     expect(await dayLook(t.ctx, ada.principal, t0)).toEqual({ since: null });
@@ -67,6 +72,5 @@ describe('GET /api/v1/day', () => {
     expect(await dayLook(t.ctx, ada.principal, back)).toEqual({ since: new Date(t0 + 60_000).toISOString() });
     expect(await dayLook(t.ctx, ada.principal, back + 60_000)).toEqual({ since: new Date(t0 + 60_000).toISOString() });
     expect((await t.json('/api/v1/day/look', { method: 'POST', headers: ada.headers })).status).toBe(200);
-    await t.ctx.db.close();
   });
 });

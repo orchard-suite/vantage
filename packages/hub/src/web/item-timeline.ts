@@ -201,12 +201,21 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'reworded':
         push('reworded its question', [], { text: d.text });
         break;
+      case 'explain-asked':
+        push('pressed Explain on its card');
+        break;
+      case 'explained':
+        push('explained its card', [], { text: d.text });
+        break;
       case 'renumbered':
         push('gave it a new key', change('Key', d.from, d.key));
         break;
       case 'rekinded':
         push('changed what kind of work it is', change('State', state ?? d.state, d.state));
         state = d.state;
+        break;
+      case 'relocated':
+        push('moved it to another part of its space', [], d.why ? { text: d.why } : {});
         break;
       case 'restated':
         push('updated it after its steps changed', change('State', state ?? d.from, d.to));

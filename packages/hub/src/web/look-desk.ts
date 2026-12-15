@@ -18,6 +18,20 @@ export const DESK_CSS = `
 .sg-twin{display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--warn-bg);box-shadow:inset 0 0 0 1px var(--warn-line);color:var(--warn-ink);font-size:var(--fs-s);line-height:1.45}
 .sg-twin>span:nth-child(2){flex:1;min-width:0}
 .sg-twin-eq{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,currentColor 18%,transparent);font:var(--w-strong) var(--fs-m)/1 var(--font)}
+.sg-acts{display:contents}
+.sg-pin{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:12px;margin:0 -24px;padding:14px 24px;background:var(--raise);border-top:1px solid var(--line)}
+.sg-pin .sg-verdicts{margin-top:0}
+.rc-fold .rc-fold-b .sg-prose{padding:0;background:none;box-shadow:none}
+.rc-fold .rc-fold-b .sg-prose a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
+.rc-fold-b{padding:0 16px 14px;font-size:var(--fs-m);line-height:1.55;color:var(--ink2)}
+.rc-alt+.rc-alt{margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.rc-rests{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:var(--r-l);box-shadow:inset 0 0 0 1px var(--line)}
+.rc-rest{display:flex;flex-direction:column;gap:6px}
+.rc-rest ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.rc-rest li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:var(--fs-s);overflow-wrap:anywhere}
+.rc-rest li>span{color:var(--muted)}
+.rc-note{flex-direction:column;align-items:stretch!important}
+.rc-note p{margin:2px 0 0;color:var(--ink2);white-space:pre-wrap}
 .sg-verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:4px}
 .sg-v{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:56px;padding:10px 14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel);color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:background-color var(--d-1) var(--ease),border-color var(--d-1) var(--ease)}
 .sg-v:hover:not(:disabled){background:var(--hover);border-color:var(--faint)}

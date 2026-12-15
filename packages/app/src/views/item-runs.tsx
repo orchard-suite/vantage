@@ -14,6 +14,11 @@ import { NEEDS_SOMEONE, type LiveRun } from '../../../hub/src/tracking/state.ts'
 import { RUN_ACTED, RUN_ENDED } from '../../../hub/src/tracking/event-text.ts';
 import { whenText } from '../../../hub/src/day.ts';
 import { useWrite } from '../lib/write.ts';
+import { useState } from 'react';
+import { send } from '../lib/api.ts';
+import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
+import type { StartPick } from '../../../hub/src/sprout/item-start.ts';
+import { dock, type DockStore } from '../frame/dock-store.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { AgentFace } from '../kit/marks.tsx';
@@ -70,7 +75,14 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
   const q = p.question;
   const live = p.live;
   const needs = !q && !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && p.author;
-  if (!q && !needs) return null;
+  // An approval leads (VAN-0014 point 11): the decision the item most needs sits first, before any question.
+  const approvals = (p.approvals ?? []).map((a) => (
+    <section className="ym" key={a.id} aria-label="Waits on your approval">
+      <p className="ym-top">Waits on your approval</p>
+      <ItemQuestion card={a} />
+    </section>
+  ));
+  if (!q && !needs) return approvals.length ? <>{approvals}</> : null;
   // What the newest try brought, when it ended: the reader judges it here, not below.
   const got = p.rounds[0]?.result;
   const result = got ? (
@@ -96,6 +108,8 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
   // A question leads the page (VAN-3147): the card alone, with what the last try brought; Still to do stays in Done when below.
   if (q)
     return (
+      <>
+      {approvals}
       <section className="ym" aria-labelledby="ym-h">
         <p className="ym-top" id="ym-h">
           Waits on your answer
@@ -104,9 +118,12 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
         {result}
         {done ? <div className="ym-acts">{done}</div> : null}
       </section>
+      </>
     );
   const run = live!;
   return (
+    <>
+    {approvals}
     <section className="ym" aria-labelledby="ym-h">
       <p className="ym-top">Your move</p>
       <h2 id="ym-h">{`Try ${run.round} ${RUN_ENDED[run.outcome!]}.`}</h2>
@@ -123,6 +140,7 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
         </details>
       </div>
     </section>
+    </>
   );
 }
 
@@ -245,41 +263,58 @@ export function Runs({ p }: { readonly p: RunsShown }) {
 }
 
 /**
- * Start with agents (ORC-1025): order the item. On the reader's machine it is one
- * press, which wakes the conversation they named there for its program.
- * With none named, the menu says what to do, and offers the agent
- * templates it may run on instead.
+ * Start (ORC-0077 points 10 and 11): run the item as a conversation, on an
+ * agent template on the shared host or a machine of the reader's own. One
+ * press takes the default; the menu beside it picks another. The run opens
+ * in Sprout, already at work.
  */
-export function StartMenu({ api, start }: { readonly api: string; readonly start: ItemModel['start'] }) {
-  const w = useWrite();
+export function StartMenu({ api, start, from = dock }: { readonly api: string; readonly start: ItemModel['start']; readonly from?: DockStore }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (!start) return null;
-  if (start.machine) {
-    return (
-      <>
-        <button type="button" className="btn sm" disabled={w.busy} title={`Order it: your conversation (${start.machine}) opens a worker on it`} onClick={() => void w.run('POST', `${api}/start`, {})}>
-          <Icon name="play" size={14} />
-          Start with agents
-        </button>
-        <WriteError text={w.error} />
-      </>
-    );
-  }
+  const run = (pick: StartPick | undefined): void => {
+    setBusy(true);
+    setError(null);
+    send<{ conversation: ConversationSummary }>('POST', `${api}/start`, pick ? { host: pick.host, ...(pick.template ? { template: pick.template } : {}) } : {})
+      .then((r) => {
+        setBusy(false);
+        from.open(r.conversation.id);
+      })
+      .catch((e: Error) => {
+        setBusy(false);
+        setError(e.message);
+      });
+  };
+  const others = start.picks.filter((x) => x !== start.default && !(x.host === start.default?.host && x.template === start.default?.template));
   return (
-    <details className="item-more item-hand item-start">
-      <summary className="btn sm">
-        <Icon name="play" size={14} />
-        Start with agents
-      </summary>
-      <div className="menu" role="menu">
-        <p className="item-quiet">{start.says}</p>
-        {start.templates.map((t) => (
-          <button key={t.name} role="menuitem" type="button" disabled={w.busy} onClick={() => void w.run('POST', `${api}/start`, { seat: t.name })}>
-            {`Run on ${t.title}`}
-          </button>
-        ))}
-      </div>
-      <WriteError text={w.error} />
-    </details>
+    <>
+      {start.runs?.map((r) => (
+        <button key={r.id} type="button" className="btn sm" title={`Open it in Sprout: ${r.state === 'working' ? 'it works now, and you can talk to it as it does' : 'its words so far'}`} onClick={() => from.open(r.id)}>
+          <Icon name="chat" size={14} />
+          {`${r.state === 'working' ? 'Join' : 'Open'} ${r.title || 'the conversation'}`}
+        </button>
+      ))}
+      {start.default ? (
+        <button type="button" className="btn sm" disabled={busy} title={`Start it: a conversation on ${start.default.title} works it to done`} onClick={() => run(undefined)}>
+          <Icon name="play" size={14} />
+          {`Start on ${start.default.title}`}
+        </button>
+      ) : null}
+      {others.length || (!start.default && (start.picks.length || start.says)) ? (
+        <details className="item-more item-hand item-start">
+          <summary className="btn sm">{start.default ? 'Start elsewhere' : 'Start a run'}</summary>
+          <div className="menu" role="menu">
+            {start.says ? <p className="item-quiet">{start.says}</p> : null}
+            {others.map((x) => (
+              <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={busy} onClick={() => run(x)}>
+                {`Start on ${x.title}`}
+              </button>
+            ))}
+          </div>
+        </details>
+      ) : null}
+      <WriteError text={error} />
+    </>
   );
 }
 

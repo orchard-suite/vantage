@@ -115,12 +115,14 @@ function swapLast<T>(list: readonly T[], is: (item: T) => boolean, change: (item
 /** More of an answer's text or thinking: onto the part it belongs to, or a new part at the end. */
 function grow(entries: readonly Entry[], kind: 'text' | 'thinking', e: ConversationEvent & { readonly turn: string; readonly block: number; readonly delta: string }): readonly Entry[] {
   const id = `${e.turn}:${e.block}`;
-  const grown = swapLast(
-    entries,
-    (x) => x.kind === kind && x.id === id,
-    (x) => ({ ...(x as EntryOf<'text' | 'thinking'>), text: (x as EntryOf<'text' | 'thinking'>).text + e.delta }),
-  );
-  return grown === entries ? [...entries, { kind, id, seq: e.seq, at: e.at, turn: e.turn, text: e.delta }] : grown;
+  const at = entries.findLastIndex((x) => x.kind === kind && (x.id === id || x.id.startsWith(`${id}:`)));
+  // A message steered into the turn ends the block before it: what the agent writes after it reads below it.
+  const crossed = at >= 0 && entries.slice(at + 1).some((x) => x.kind === 'message');
+  if (at < 0 || crossed) return [...entries, { kind, id: at < 0 ? id : `${id}:${e.seq}`, seq: e.seq, at: e.at, turn: e.turn, text: e.delta }];
+  const next = entries.slice();
+  const x = entries[at] as EntryOf<'text' | 'thinking'>;
+  next[at] = { ...x, text: x.text + e.delta };
+  return next;
 }
 
 /** The turns, none of which can be forked any more: the session they ran in is gone. */

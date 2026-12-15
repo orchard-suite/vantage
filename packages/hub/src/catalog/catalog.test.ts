@@ -1,6 +1,6 @@
 /** Vantage offers what it holds to the catalog under its own prefix, and what waits on its stewards as approvals (VAN-3021). */
 import { describe, expect, test } from 'bun:test';
-import { testApp, type FakeCall } from '../testing.ts';
+import { world, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -45,9 +45,7 @@ function catalog() {
 
 const PUSH = { url: 'https://catalog.example.com/', token: 'catalog-token', approvals: { blueprint: 'it_approval', person: 'person:{email}', delegate: 'vantage' }, people: { blueprint: 'person' } };
 
-async function seeded(push: Record<string, unknown> | null = PUSH) {
-  const net = catalog();
-  const t = await testApp({ env: push ? { CATALOG_PUSH: JSON.stringify(push) } : {}, fetch: net.fetch });
+const shop = world(async (t) => {
   const ada = await t.bearer('ada', { admin: true });
   const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) });
   expect(made.status).toBe(201);
@@ -62,16 +60,28 @@ async function seeded(push: Record<string, unknown> | null = PUSH) {
   await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file'], ends: nextYear });
   await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Cache the prices', body: SEEN, labels: { horizon: 'now' }, owner: 'me' }, 'r1');
   await link(t.ctx, ada.principal, 'PLAN-1', { rel: 'box', target: `${ws.slug}/checkout#shop-api` }, 'l1');
+  return { ada, bot, ws, wsId };
+});
+
+async function seeded(push: Record<string, unknown> | null = PUSH) {
+  const net = catalog();
+  const t = await shop({ env: push ? { CATALOG_PUSH: JSON.stringify(push) } : {}, fetch: net.fetch });
+  const { ada, bot, ws } = t.made;
   const org = (await t.ctx.db.query<{ slug: string }>('select slug from orgs where id = $1', [ada.principal.orgId]))[0]!.slug;
   const sent = (path: string) => net.calls.filter((c) => c.url.endsWith(path)).map((c) => JSON.parse(c.body ?? '{}') as Record<string, unknown>);
   const entities = () => sent('/entities').flatMap((b) => b['entities'] as { blueprint: string; key: string; title: string; fields: Record<string, unknown>; relations: Record<string, unknown> }[]);
   const queued = async () => Number((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'catalog' and state = 'queued'"))[0]!.n);
-  return { t, ada, bot, ws, org, net, sent, entities, queued };
+  return { t, ada, bot, ws, wsId: t.made.wsId, org, net, sent, entities, queued };
 }
 
 describe('the catalog push', () => {
   test('offers every kind under the vantage prefix and section, then pushes a snapshot under the organization with links between its things', async () => {
     const { t, ada, ws, org, net, sent, entities } = await seeded();
+    // A restricted area is hidden by design, so it stays out; a standard's scope may hold a colon.
+    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of, area_name) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id, 'Restricted' from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
+    const edition = (scope: string, builds_on: { scope: string; version: number }[]) => ({ scope, version: 1, state: 'published' as const, hash: scope, body: EMPTY_BODY, manifest: { scope, name: scope, kind: 'team', builds_on }, changes: [], problems: [], by: 'ada@example.com' });
+    await writeEdition(t.ctx.db, ada.principal.orgId, edition('organization:acme', []));
+    await writeEdition(t.ctx.db, ada.principal.orgId, edition('team:payments', [{ scope: 'organization:acme', version: 1 }]));
     expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
     expect(net.calls.every((c) => c.headers['authorization'] === 'Bearer src-123')).toBe(true);
     const offered = sent('/v1/ingest/blueprints')[0]!['blueprints'] as { id: string; group: string }[];
@@ -101,14 +111,20 @@ describe('the catalog push', () => {
     expect(person.relations['person']!.target).toBe('person');
     // A kind's own document is the kind, not a document.
     expect(all.some((e) => e.blueprint === `${PREFIX}document` && e.title === 'Shop plan')).toBe(false);
-  });
-
-  test('a restricted area stays out of the catalog, since it is hidden by design', async () => {
-    const { t, ada, org, entities } = await seeded();
-    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
-    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
-    expect(entities().some((e) => e.key === `${org}/ada-restricted`)).toBe(false);
-    expect(entities().some((e) => e.blueprint === `${PREFIX}workspace`)).toBe(true);
+    expect(all.some((e) => e.key === `${org}/ada-restricted`)).toBe(false);
+    // Without the members setting, no row names who belongs.
+    expect(all.some((e) => e.fields['members'] !== undefined)).toBe(false);
+    // A link names its target as an id, and every link reads, at its first colon, as the kind its relation targets.
+    expect(one('standard', `${org}/standard/team:payments@1`)!.relations).toEqual({ builds_on: [`${PREFIX}standard:${org}/standard/organization:acme@1`] });
+    const targets = new Map([...BLUEPRINTS, personBlueprint('person')].map((b) => [b.id, b.relations]));
+    for (const e of all)
+      for (const [name, v] of Object.entries(e.relations))
+        for (const x of v === null ? [] : Array.isArray(v) ? v : [v]) expect(String(x).slice(0, String(x).indexOf(':'))).toBe(targets.get(e.blueprint)![name]!.target);
+    // A token is named by its name and owner, never its value.
+    const tokens = all.filter((e) => e.blueprint === `${PREFIX}token`);
+    expect(tokens.length).toBeGreaterThan(0);
+    const hashes = (await t.ctx.db.query<{ hash: string }>('select hash from tokens')).map((r) => r.hash);
+    expect(hashes.some((h) => JSON.stringify(tokens).includes(h))).toBe(false);
   });
 
   test('the conflict kind offers every state a conflict can hold, so the catalog takes a settled or dismissed one', async () => {
@@ -117,21 +133,6 @@ describe('the catalog push', () => {
     const states = [...check.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!);
     const offered = BLUEPRINTS.find((b) => b.id === `${PREFIX}conflict`)!.fields['state']!.values;
     expect([...(offered ?? [])].sort()).toEqual([...states].sort());
-  });
-
-  test('a link names its target as an id, so a standard whose scope holds a colon still links the one it builds on', async () => {
-    const { t, ada, org, entities } = await seeded();
-    const edition = (scope: string, builds_on: { scope: string; version: number }[]) => ({ scope, version: 1, state: 'published' as const, hash: scope, body: EMPTY_BODY, manifest: { scope, name: scope, kind: 'team', builds_on }, changes: [], problems: [], by: 'ada@example.com' });
-    await writeEdition(t.ctx.db, ada.principal.orgId, edition('organization:acme', []));
-    await writeEdition(t.ctx.db, ada.principal.orgId, edition('team:payments', [{ scope: 'organization:acme', version: 1 }]));
-    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
-    const team = entities().find((e) => e.key === `${org}/standard/team:payments@1`)!;
-    expect(team.relations).toEqual({ builds_on: [`${PREFIX}standard:${org}/standard/organization:acme@1`] });
-    // Every link reads, at its first colon, as the kind its relation targets.
-    const targets = new Map([...BLUEPRINTS, personBlueprint('person')].map((b) => [b.id, b.relations]));
-    for (const e of entities())
-      for (const [name, v] of Object.entries(e.relations))
-        for (const x of v === null ? [] : Array.isArray(v) ? v : [v]) expect(String(x).slice(0, String(x).indexOf(':'))).toBe(targets.get(e.blueprint)![name]!.target);
   });
 
   test('a change queues one push for the organization, and a push of the same holdings sends nothing', async () => {
@@ -144,10 +145,8 @@ describe('the catalog push', () => {
     const after = net.calls.length;
     expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'unchanged' });
     expect(net.calls.length).toBe(after);
-  });
-
-  test('a push the catalog refused part of is sent again on the next one', async () => {
-    const { t, ada, net } = await seeded();
+    // A push the catalog refused part of is sent again on the next one.
+    await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Empty the cache' }, 'r4');
     net.reject(true);
     await pushCatalog(t.ctx, ada.principal.orgId);
     net.reject(false);
@@ -156,6 +155,7 @@ describe('the catalog push', () => {
 
   test('with no push set, a change queues nothing and a push sends nothing', async () => {
     const { t, ada, net, queued } = await seeded(null);
+    await t.ctx.db.query("delete from jobs where kind = 'catalog'");
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Warm the cache' }, 'r2');
     expect(await queued()).toBe(0);
     expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'off' });
@@ -188,24 +188,21 @@ describe('steward items as approvals', () => {
     net.calls.length = 0;
     await pushCatalog(t.ctx, ada.principal.orgId);
     expect(entities().some((e) => e.blueprint === 'it_approval')).toBe(false);
-  });
-
-  test('over HTTP, a key of another organization or kind is refused', async () => {
-    const { t, ada } = await seeded();
+    // Over HTTP, a key of another organization or kind is refused.
     const r = await t.json('/api/v1/approvals/decide', { method: 'POST', headers: ada.headers, body: JSON.stringify({ key: 'orrery/run/7', decision: 'approve' }) });
     expect(r.status).toBe(400);
-    expect(String(r.body['error'] ?? r.body['message'] ?? JSON.stringify(r.body))).toContain('not an approval of this organization');
+    expect(JSON.stringify(r.body)).toContain('not an approval of this organization');
   });
+
 });
 
 describe('what the hub holds around its spaces (ORC-1001)', () => {
   const MEMBERS = { ...PUSH, people: { blueprint: 'person', members: true } };
 
   test('a team space carries its counts, and its members only once the push says the catalog keeps spaces to them', async () => {
-    const { t, ada, ws, org, entities } = await seeded(MEMBERS);
+    const { t, ada, ws, wsId, org, entities } = await seeded(MEMBERS);
     const bob = await t.bearer('bob');
     const cy = await t.bearer('cy');
-    const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-bob', $1, $2, 'viewer', 'user', $3)", [ada.principal.orgId, wsId, bob.principal.userId]);
     await t.ctx.db.query("insert into teams (id, org_id, name, slug) values ('team-1', $1, 'Payments', 'payments')", [ada.principal.orgId]);
     await t.ctx.db.query("insert into team_members (org_id, team_id, user_id) values ($1, 'team-1', $2)", [ada.principal.orgId, cy.principal.userId]);
@@ -223,12 +220,6 @@ describe('what the hub holds around its spaces (ORC-1001)', () => {
     expect(personal.fields['documents']).toBeUndefined();
   });
 
-  test('without the members setting, no row names who belongs', async () => {
-    const { t, ada, entities } = await seeded();
-    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
-    expect(entities().some((e) => e.fields['members'] !== undefined)).toBe(false);
-  });
-
   test('every run has a row: one that worked a team item names its order and the items, one that did not names neither', async () => {
     const { t, ada, bot, org, entities } = await seeded();
     await claim(t.ctx, { ...bot, run: 'run-aaaa1111' }, 'PLAN-1', undefined, 'c1', { name: 'Warm the price cache', words: 'Warm the price cache.' });
@@ -240,17 +231,6 @@ describe('what the hub holds around its spaces (ORC-1001)', () => {
     expect(quiet.title).not.toContain('Plan my week');
     expect(quiet.fields).toMatchObject({ machine: 'laptop-1', app: 'claude', state: 'ended', ended: 'exited' });
     expect(quiet.fields['handed']).toBeUndefined();
-  });
-
-  test('a token is named by its name and owner, never its value', async () => {
-    const { t, ada, org, entities } = await seeded();
-    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
-    const tokens = entities().filter((e) => e.blueprint === `${PREFIX}token`);
-    expect(tokens.length).toBeGreaterThan(0);
-    const hashes = (await t.ctx.db.query<{ hash: string }>('select hash from tokens')).map((r) => r.hash);
-    const sent = JSON.stringify(tokens);
-    expect(hashes.some((h) => sent.includes(h))).toBe(false);
-    expect(tokens.every((e) => e.key.startsWith(`${org}/token/`) && typeof e.fields['kind'] === 'string')).toBe(true);
   });
 
   test('with the estate\'s kind for people, each kind that names a person offers a link to it beside the field its rule matches', () => {

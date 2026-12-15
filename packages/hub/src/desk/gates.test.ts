@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { bare, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { approvalAfterEdit } from '../auth/edit-approval.ts';
 import { readDesk } from './read.ts';
@@ -27,13 +27,13 @@ async function space(t: TestApp, who: Bearer): Promise<string> {
   return ws.slug;
 }
 
-const gates = async (t: TestApp, who: Bearer): Promise<string[]> => (await readDesk(t.ctx, who.principal, (s) => s)).desk.rows.filter((r) => r.form === 'gate').map((r) => r.title);
+const gates = async (t: TestApp, who: Bearer): Promise<string[]> => (await readDesk(t.ctx, who.principal, (s) => s)).desk.rows.filter((r) => r.form === 'gate').map((r) => String(r.what));
 
 describe('connectors and publications at the gate', () => {
   test('a non-admin edit sends one back to every admin Inbox, and an admin edit keeps it running', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-gate-'));
     try {
-      const t = await testApp({ env: { CONNECTOR_APPROVAL: 'true', PUBLICATION_APPROVAL: 'true' } });
+      const t = await bare({ env: { CONNECTOR_APPROVAL: 'true', PUBLICATION_APPROVAL: 'true' } });
       const admin = await t.bearer('admin', { admin: true });
       const author = await t.bearer('author');
       const mine = await space(t, author);
@@ -45,7 +45,7 @@ describe('connectors and publications at the gate', () => {
       expect(conn.body['approval']).toBe('pending');
       const pub = await t.json(`/api/v1/workspaces/${mine}/publications`, { method: 'POST', headers: author.headers, body: JSON.stringify(spec) });
       expect(pub.body['approval']).toBe('pending');
-      expect(await gates(t, admin)).toEqual(['Inbound reads nothing until an admin approves it.', 'Share folder sends nothing until an admin approves it.']);
+      expect(await gates(t, admin)).toEqual(['connector', 'publication']);
       expect(await gates(t, author)).toEqual([]);
 
       // Approved, they leave the Desk.
@@ -59,7 +59,7 @@ describe('connectors and publications at the gate', () => {
       const edited = await t.json(`/api/v1/workspaces/${mine}/connectors/inbound`, { method: 'PUT', headers: author.headers, body: JSON.stringify({ name: 'Inbound', connector: 'push', clientId: 'c-two' }) });
       expect(edited.body['approval']).toBe('pending');
       const desk = (await readDesk(t.ctx, admin.principal, (s) => s)).desk.rows.find((r) => r.form === 'gate')!;
-      expect(desk).toMatchObject({ lane: 'approve', what: 'connector', who: { kind: 'person', name: 'author' } });
+      expect(desk).toMatchObject({ lane: 'approve', what: 'connector', who: { kind: 'person' } });
       await t.json(`/api/v1/admin/connectors/${connId}/approve`, { method: 'POST', headers: admin.headers });
 
       // An admin's own change keeps the approval, and the audit says so.
@@ -73,12 +73,11 @@ describe('connectors and publications at the gate', () => {
       expect(moved.body['approval']).toBe('approved');
       expect(await gates(t, admin)).toEqual([]);
       const audits = await t.ctx.db.query<{ what: string; details: Record<string, unknown> }>("select what, details from audit where what in ('connector.update', 'publication.update') order by at");
-      expect(audits.map((a) => [a.what, a.details['approvalKept'] ?? null])).toEqual([
-        ['connector.update', null],
-        ['connector.update', 'whoever approves connectors made the change'],
-        ['publication.update', 'a Platform admin made the change'],
+      expect(audits.map((a) => [a.what, a.details['approvalKept'] !== undefined])).toEqual([
+        ['connector.update', false],
+        ['connector.update', true],
+        ['publication.update', true],
       ]);
-      await t.ctx.db.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

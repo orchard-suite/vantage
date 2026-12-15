@@ -75,6 +75,11 @@ async function groupTeam(ctx: AppContext, tx: Db, p: Principal, group: string): 
 export async function setMembers(ctx: AppContext, p: Principal, slug: string, members: readonly Member[], replace = false): Promise<MembersAnswer> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'author', { over: 'membership' });
   alone(ws);
+  return setRoster(ctx, p, ws, members, replace, ws.owner_user_id);
+}
+
+/** Sets a workspace's roster, already authorized; `keep` is the one person `replace` never takes off (its owner, or an area's steward). */
+export async function setRoster(ctx: AppContext, p: Principal, ws: Space & { readonly id: string }, members: readonly Member[], replace: boolean, keep: string | null): Promise<MembersAnswer> {
   let granted = 0;
   let invited = 0;
   let removed = 0;
@@ -118,7 +123,7 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
     if (!replace) return;
     const gone = await tx.query(
       "delete from grants where workspace_id = $1 and ((subject_kind = 'user' and subject_id <> all($2::text[]) and subject_id is distinct from $4) or (subject_kind = 'team' and subject_id <> all($3::text[]))) returning id",
-      [ws.id, keepUsers, keepTeams, ws.owner_user_id],
+      [ws.id, keepUsers, keepTeams, keep],
     );
     const filers = await tx.query(
       "delete from filers where workspace_id = $1 and ((subject_kind = 'user' and subject_id <> all($2::text[])) or (subject_kind = 'team' and subject_id <> all($3::text[]))) returning id",

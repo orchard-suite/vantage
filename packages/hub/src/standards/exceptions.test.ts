@@ -1,7 +1,7 @@
 /** Exceptions are hub records granted by the steward of the line they bend (VAN-3020). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
@@ -35,7 +35,7 @@ views: []
 `;
 
 function record(title: string, header: Record<string, unknown>, category = 2): string {
-  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 const plus = (days: number): string => new Date(Date.parse(`${dayOf()}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -54,7 +54,7 @@ describe('exceptions', () => {
   const setting = async (from: string, to: string): Promise<void> => void (await admin.call('vantage_patch', { edits: [{ address: 'standard', old: from, new: to }] }));
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     bob = await agent(t, (await t.bearer('bob')).headers);
     dee = await agent(t, (await t.bearer('dee')).headers);

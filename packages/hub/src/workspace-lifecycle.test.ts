@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from './mcp/testing.ts';
-import { pageModel, SAMPLE_YAML, testApp } from './testing.ts';
+import { bare, pageModel, SAMPLE_YAML, world } from './testing.ts';
 import { addDays, newlyDue } from './tracking/due.ts';
 import { dayOf } from './day.ts';
 import { searchDocuments } from './search.ts';
@@ -28,8 +28,7 @@ Kept from a tracker that is gone.
 `;
 
 /** A team workspace holding a diagram, a kind with items, a person named on an item, a delegated item, a due item, and a guest link. */
-async function seeded() {
-  const t = await testApp();
+const closed = world(async (t) => {
   const admin = await t.bearer('admin', { admin: true });
   const owner = await t.bearer('owner', { admin: false });
   const named = await t.bearer('named', { admin: false });
@@ -44,7 +43,12 @@ async function seeded() {
   await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'CW-1', hold: 'named@example.com' }, { item: 'CW-1', delegate: true }] } });
   const guest = await t.json(`/api/v1/workspaces/${ws.slug}/documents/legacy-map/guest-links`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ expiresInHours: 24 }) });
   expect(guest.status).toBe(201);
-  return { t, owner, named, viewer, admin, ws, hub, today, guestPath: new URL(guest.body['url'] as string).pathname };
+  return { owner, named, viewer, admin, ws, today, guestPath: new URL(guest.body['url'] as string).pathname };
+});
+
+async function seeded() {
+  const t = await closed();
+  return { t, ...t.made, hub: await agent(t, t.made.owner.headers) };
 }
 
 /** Everything each caller can reach of the workspace, so the before and after compare as one picture. */
@@ -109,7 +113,7 @@ describe('archived spaces (VAN-3077)', () => {
   });
 
   test('a personal space is never archived, and deleting an archived space gives it a purge date', async () => {
-    const t = await testApp();
+    const t = await bare();
     const admin = await t.bearer('admin', { admin: true });
     const owner = await t.bearer('owner', { admin: false });
     const personal = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [owner.principal.userId]))[0]!;
@@ -124,7 +128,7 @@ describe('archived spaces (VAN-3077)', () => {
 
 describe('purging a deleted space (VAN-3077)', () => {
   test('a deleted space with tracked work and files purges, and its files leave the store', async () => {
-    const t = await testApp();
+    const t = await bare();
     const admin = await t.bearer('admin', { admin: true });
     const owner = await t.bearer('owner', { admin: false });
     const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Gone' }) })).body as { slug: string; id: string };
@@ -145,11 +149,11 @@ describe('purging a deleted space (VAN-3077)', () => {
 });
 
 describe('what else an archived space holds (VAN-3077)', () => {
-  const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
+  const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\nsaid: [decide it as written]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
   const REQUESTS = 'title: Old requests\nkind: { prefix: OLDQ, name: Old requests, base: request }\nviews: []\n';
 
   test('its records, its request kind, its publications, and its connectors stop with it, and come back on restore', async () => {
-    const t = await testApp();
+    const t = await bare();
     const admin = await t.bearer('admin', { admin: true });
     const owner = await t.bearer('owner', { admin: false });
     const outsider = await t.bearer('outsider', { admin: false });

@@ -19,6 +19,7 @@
 import type { JobsData, AdminJobsData, SpaceJobsData } from './jobs-data.ts';
 import { plural } from './library.ts';
 import { lastKey } from '../jobs/last-run.ts';
+import { pickable } from '../jobs/install.ts';
 import { personalRow, toolRow, usd, workspaceRow, type JobRow, type JobStop, type ToolRow } from './job-card.ts';
 import type { MeteredInstall } from '../jobs/view.ts';
 
@@ -40,7 +41,7 @@ export function jobsPage(d: JobsData): JobsPage {
   return {
     ...(d.error ? { error: d.error } : {}),
     personal: mine.map((i) => personalRow(i, d.me, d.me, d.catalog, scale, d.last.get(lastKey(i.id, d.me)))),
-    spaces: owned.map((i) => workspaceRow(i, { holds: true, models: d.settings.models, catalog: d.catalog, scale, last: d.last.get(i.id) })),
+    spaces: owned.map((i) => workspaceRow(i, { holds: true, models: pickable(d.settings), catalog: d.catalog, scale, last: d.last.get(i.id) })),
     tools: d.installs.filter((i) => i.mode === 'live' && d.owns.has(i.workspace)).map((i) => toolRow(i, true)),
     stops: [...d.owns].filter((slug) => d.installs.some((i) => i.workspace === slug)).map((slug) => ({ slug, name: slug, stopped: d.stopped.has(slug) })),
   };
@@ -130,6 +131,8 @@ export interface AdminJobsPage {
     readonly acts: readonly (Share & { readonly line: string })[];
     readonly byWorkspace: readonly Share[];
     readonly models: string;
+    /** The model the estate names as its strongest, or empty. */
+    readonly strongest: string;
     readonly cap: number | null;
   };
 }
@@ -145,7 +148,7 @@ export const jobsHref = (tab: JobsTab, into?: string): string => `/admin/jobs${t
 
 /** One install as the admin's rows: a workspace job once, a personal job once for each person it serves; the first carries Remove. */
 function rowsOf(i: MeteredInstall, d: AdminJobsData, scale: number): JobRow[] {
-  const rows = i.mode === 'workspace' ? [workspaceRow(i, { holds: true, models: d.settings.models, catalog: d.catalog, scale, last: d.last.get(i.id) })] : i.people.map((x) => personalRow(i, x.address, d.me, d.catalog, scale, d.last.get(lastKey(i.id, x.address))));
+  const rows = i.mode === 'workspace' ? [workspaceRow(i, { holds: true, models: pickable(d.settings), catalog: d.catalog, scale, last: d.last.get(i.id) })] : i.people.map((x) => personalRow(i, x.address, d.me, d.catalog, scale, d.last.get(lastKey(i.id, x.address))));
   const all = i.mode === 'personal' && i.people.length > 1 ? `, for all ${i.people.length} people it serves` : '';
   return rows.map((r, n) => (n === 0 ? { ...r, remove: { url: `/api/v1/installs/${encodeURIComponent(i.id)}`, confirm: `Remove ${i.template} from ${i.workspace}${all}? It fires no more.` } } : r));
 }
@@ -192,6 +195,7 @@ export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?
               .map(([template, c]) => ({ name: template, line: `${plural(c.moved, 'move')} for people: ${c.undone} undone (${Math.round(pctOf(c.undone, c.moved))}%), ${c.dismissed} dismissed, ${c.moved - c.undone - c.dismissed} left as they are.`, text: `${Math.round(pctOf(c.undone, c.moved))}%`, pct: pctOf(c.undone, c.moved) })),
             byWorkspace: byWorkspace.map(([slug, spent]) => ({ name: names.get(slug) ?? slug, text: usd(spent), pct: pctOf(spent, byWorkspace[0]![1]) })),
             models: d.settings.models.join(', '),
+            strongest: d.settings.strongest ?? '',
             cap: d.settings.cap,
           },
         }

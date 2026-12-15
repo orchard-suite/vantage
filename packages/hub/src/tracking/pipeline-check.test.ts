@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { gitConnector, GitConfigSchema, memoryLogger, type Batch, type Connector, type FetchLike } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem, type Found } from './access.ts';
 import { cardOf, linksOf, notes } from './read.ts';
@@ -42,8 +42,7 @@ const forge: FetchLike = async (input) => {
   return new Response('{"message":"404"}', { status: 404 });
 };
 
-async function seeded() {
-  const t = await testApp({ connectors: [gitConnector as Connector] });
+const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
@@ -52,6 +51,12 @@ async function seeded() {
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'git', config, clientId: 'c-git' }) });
   const sourceId = created.body['id'] as string;
   const reads: string[] = [];
+  return { config, me, reads, sourceId };
+}, { connectors: [gitConnector as Connector] });
+
+async function seeded() {
+  const t = await base();
+  const { config, me, reads, sourceId } = t.made;
   const run = async (): Promise<Batch> => {
     const settings = await t.json(`/api/v1/connector/${sourceId}`, { headers: await t.connector('c-git') });
     const served = GitConfigSchema.parse(settings.body['config']);
@@ -100,7 +105,6 @@ describe('3070: an item names a commit\'s pipeline as proof, and ships once it p
     await run();
     expect(reads.some((u) => u.includes('/pipelines'))).toBe(false);
     expect((await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `pipeline:${REPO}@${LANDED}` }, 'l3')).status).toBe('unchanged');
-    await t.ctx.db.close();
   });
 
   test('a verified pipeline is never named by hand, and a pipeline is only ever proof', async () => {
@@ -109,6 +113,5 @@ describe('3070: an item names a commit\'s pipeline as proof, and ships once it p
     const refused = (rel: string, target: string) => link(t.ctx, p, 'AUTH-1', { rel, target }, `${rel}${target}`).then(() => '', (e: Error) => e.message);
     expect(await refused('proof', `verified:${REPO}@41@2025-06-01T10:08:00.000Z@${LANDED}`)).toContain('never named by hand');
     expect(await refused('relates', `pipeline:${REPO}@${LANDED}`)).toContain('only ever proof');
-    await t.ctx.db.close();
   });
 });

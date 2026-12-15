@@ -2,6 +2,343 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.85.2](https://github.com/orchard-suite/vantage/compare/v6.85.1...v6.85.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** name the perf database need as its copy ([3cc7585](https://github.com/orchard-suite/vantage/commit/3cc75850fb7ba35263d7d56264dd4b7846698e3c))
+
+## [6.85.1](https://github.com/orchard-suite/vantage/compare/v6.85.0...v6.85.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** run only hosted job templates on the line ([ae9e6cd](https://github.com/orchard-suite/vantage/commit/ae9e6cd25bab72267c93de3c777e03cf7f31bbd5))
+
+## [6.85.0](https://github.com/orchard-suite/vantage/compare/v6.84.0...v6.85.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run a fired job as a conversation ([3f8eba3](https://github.com/orchard-suite/vantage/commit/3f8eba3f787ae33d1e05c23209b53c29b6cca26f))
+
+### Bug Fixes
+
+* **vantage:** break the order check's import loop ([c7a5c67](https://github.com/orchard-suite/vantage/commit/c7a5c674b6d3c7c1be801a443622581ec111a4c6))
+
+## [6.84.0](https://github.com/orchard-suite/vantage/compare/v6.83.1...v6.84.0) (2026-12-15)
+
+### Features
+
+* **vantage:** start an order's next goal on a host ([45a229b](https://github.com/orchard-suite/vantage/commit/45a229ba37860148f81ee37f103b4b91c68e0653))
+
+## [6.83.1](https://github.com/orchard-suite/vantage/compare/v6.83.0...v6.83.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** offer only templates that run agents ([2d9bd44](https://github.com/orchard-suite/vantage/commit/2d9bd447f2d4e19be3e787688d4a42ea1f0c6e7f))
+
+## [6.83.0](https://github.com/orchard-suite/vantage/compare/v6.82.1...v6.83.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run only held templates in a sandbox ([c8879f0](https://github.com/orchard-suite/vantage/commit/c8879f09dc422aeb606395e6011ba082155d28c9))
+
+## [6.82.1](https://github.com/orchard-suite/vantage/compare/v6.82.0...v6.82.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** steer and join a run from the dock ([f8cc00d](https://github.com/orchard-suite/vantage/commit/f8cc00def2831ba5e3979b330901f7eab2168618))
+
+## [6.82.0](https://github.com/orchard-suite/vantage/compare/v6.81.2...v6.82.0) (2026-12-15)
+
+### Features
+
+* **vantage:** each sprout answer links what it read ([b7495aa](https://github.com/orchard-suite/vantage/commit/b7495aa956a5573c39721c862c070136602e4748))
+
+## [6.81.2](https://github.com/orchard-suite/vantage/compare/v6.81.1...v6.81.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** an inbox move reads only its card ([a113a73](https://github.com/orchard-suite/vantage/commit/a113a7393e1c2b046ea1a9e5fe154c20b1471a8c))
+
+## [6.81.1](https://github.com/orchard-suite/vantage/compare/v6.81.0...v6.81.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** read an item's runs in one statement ([e4dcf1c](https://github.com/orchard-suite/vantage/commit/e4dcf1c917a03795bbb95ed3af59b3603cc09e7e))
+
+## [6.81.0](https://github.com/orchard-suite/vantage/compare/v6.80.0...v6.81.0) (2026-12-15)
+
+### Features
+
+* **vantage:** steer a run as it works ([1e8749e](https://github.com/orchard-suite/vantage/commit/1e8749e8b8a07c3f8fef02039edbda3a477bc8fd))
+
+## [6.80.0](https://github.com/orchard-suite/vantage/compare/v6.79.0...v6.80.0) (2026-12-15)
+
+### Features
+
+* **vantage:** start an item on any template ([37c7d0b](https://github.com/orchard-suite/vantage/commit/37c7d0b470810c3716ceedeeb3d0f9843da33e2f))
+
+## [6.79.0](https://github.com/orchard-suite/vantage/compare/v6.78.0...v6.79.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a pipeline approval meets a gate ([680f5b5](https://github.com/orchard-suite/vantage/commit/680f5b5d42b7fab0fe7830b79d15d5971a8550a3))
+
+## [6.78.0](https://github.com/orchard-suite/vantage/compare/v6.77.0...v6.78.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a delivery path names a tier ([91f7ce9](https://github.com/orchard-suite/vantage/commit/91f7ce9e432925efcfea1e3e4bc2e61ba5ae13b6))
+
+## [6.77.0](https://github.com/orchard-suite/vantage/compare/v6.76.0...v6.77.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a record's whole case in the inbox ([aa9e38c](https://github.com/orchard-suite/vantage/commit/aa9e38c33524c39631848b9116502ca3e5bc106b))
+
+### Bug Fixes
+
+* **vantage:** an order's wake tells what moved ([972b5c7](https://github.com/orchard-suite/vantage/commit/972b5c7b0efed7a03cce1971583314503179f978))
+
+## [6.76.0](https://github.com/orchard-suite/vantage/compare/v6.75.2...v6.76.0) (2026-12-15)
+
+### Features
+
+* **vantage:** keep a quiet chat's files ([30fc986](https://github.com/orchard-suite/vantage/commit/30fc98628effc72b3fd27dc6663322675810278c))
+
+## [6.75.2](https://github.com/orchard-suite/vantage/compare/v6.75.1...v6.75.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** only a person's own home sets up ([ec34169](https://github.com/orchard-suite/vantage/commit/ec3416978c2fa9cbe41f273e63dc351eb6dade4f))
+
+## [6.75.1](https://github.com/orchard-suite/vantage/compare/v6.75.0...v6.75.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** keep the listener's log free of noise ([845347b](https://github.com/orchard-suite/vantage/commit/845347bcd058203004051cee9b7de3ddfa73b0b4))
+
+## [6.75.0](https://github.com/orchard-suite/vantage/compare/v6.74.0...v6.75.0) (2026-12-15)
+
+### Features
+
+* **vantage:** time a hosted conversation's start ([898a1c4](https://github.com/orchard-suite/vantage/commit/898a1c48b3fc3d60f14929a09adbb339d742b82f))
+
+## [6.74.0](https://github.com/orchard-suite/vantage/compare/v6.73.1...v6.74.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the hub knows how each wake ended ([c2d661f](https://github.com/orchard-suite/vantage/commit/c2d661faf7224c2b94825e5a56965a98af27f696))
+
+## [6.73.1](https://github.com/orchard-suite/vantage/compare/v6.73.0...v6.73.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** start the listener after it stops ([57a9ed1](https://github.com/orchard-suite/vantage/commit/57a9ed153951e92ad45d96936870e705599dd8d0))
+
+## [6.73.0](https://github.com/orchard-suite/vantage/compare/v6.72.0...v6.73.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the hub works an owner out itself ([33ce65f](https://github.com/orchard-suite/vantage/commit/33ce65f83ec98a1527532425c4732431a9b3017b))
+* **vantage:** a card says what led to it ([745b9fe](https://github.com/orchard-suite/vantage/commit/745b9fe3862ae5e040db9999c4cfc8ba9bb1f322))
+* **vantage:** an approval is a card with choices ([fbd63fe](https://github.com/orchard-suite/vantage/commit/fbd63fe2096b54009fb1c030f629baa183c011c3))
+* **vantage:** explain, misses, and a cold reader ([fa14a4b](https://github.com/orchard-suite/vantage/commit/fa14a4bdd2767fa865757f9a93a28271c27ba26f))
+
+### Bug Fixes
+
+* **vantage:** leave a mirrored item's owner to it ([069490b](https://github.com/orchard-suite/vantage/commit/069490b4fb3fbc3110a9a12626d76d5bbcbfe145))
+* **vantage:** fit the chief's brief and cover hosts ([be6cbdd](https://github.com/orchard-suite/vantage/commit/be6cbddff32905f3725423a426491359d580846d))
+* **vantage:** keep the item state file in size ([675ea8b](https://github.com/orchard-suite/vantage/commit/675ea8b4b5df0bf86be7b76e5ae4759588963374))
+* **vantage:** move sprout's pin onto main's brief ([88f97bf](https://github.com/orchard-suite/vantage/commit/88f97bf79021a1ef978ba71966b26da82ae1c936))
+
+## [6.72.0](https://github.com/orchard-suite/vantage/compare/v6.71.0...v6.72.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the listener comes with the plugin ([ca64e5f](https://github.com/orchard-suite/vantage/commit/ca64e5fd23179e9becaa3a187e09f238e24e4bea))
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin to main's tools ([9d20f0c](https://github.com/orchard-suite/vantage/commit/9d20f0c97874d2f76ee277a809e6cea832de4873))
+* **vantage:** move sprout's pin for supersede ([ac8fff3](https://github.com/orchard-suite/vantage/commit/ac8fff3e0033a5ec889553c44f056e0b844764a9))
+* **vantage:** keep listener keys out of the catalog ([3ff47c2](https://github.com/orchard-suite/vantage/commit/3ff47c29acc60d27806cd8983b032336e9aa0443))
+
+## [6.71.0](https://github.com/orchard-suite/vantage/compare/v6.70.1...v6.71.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a kind shows as its base's difference ([4b9247b](https://github.com/orchard-suite/vantage/commit/4b9247b23a40e7fc7d19e4769134dafdda4eac28))
+
+## [6.70.1](https://github.com/orchard-suite/vantage/compare/v6.70.0...v6.70.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** a migration reaches the catalog test ([10a437e](https://github.com/orchard-suite/vantage/commit/10a437e0f62b940cc95d5b58c4fd1aceb1ddb2dd))
+* **vantage:** seed the large program test lean ([3e44711](https://github.com/orchard-suite/vantage/commit/3e447113c4b30cdfdba00fd25d87753e12325509))
+* **vantage:** move sprout's pin, split card reads ([7f2dea3](https://github.com/orchard-suite/vantage/commit/7f2dea3f070d22bed17b4a53a4742b09b5762172))
+
+## [6.70.0](https://github.com/orchard-suite/vantage/compare/v6.69.3...v6.70.0) (2026-12-15)
+
+### Features
+
+* **vantage:** dashboards as tabs beside today ([2fa48a1](https://github.com/orchard-suite/vantage/commit/2fa48a121aace2da4537181bc94cf2b0e69a815c))
+* **vantage:** shared dashboards as unused setup ([27e79d2](https://github.com/orchard-suite/vantage/commit/27e79d2c2b0b337e10762bf1b4d526b832e35575))
+
+### Bug Fixes
+
+* **vantage:** dashboard phone targets and action list ([7f88996](https://github.com/orchard-suite/vantage/commit/7f88996d0f21a5694338121f50f3219758ebf732))
+* **vantage:** give the shared host its catalog answer ([43b63bf](https://github.com/orchard-suite/vantage/commit/43b63bf277b576c2a031fdce4700c4e153f7de2d))
+* **vantage:** keep main's shared host answer ([887d9a0](https://github.com/orchard-suite/vantage/commit/887d9a0cd4b4bfeccaea83f13125ee9d8b3815ba))
+
+## [6.69.3](https://github.com/orchard-suite/vantage/compare/v6.69.2...v6.69.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** count every part as the item's own work ([b1521a6](https://github.com/orchard-suite/vantage/commit/b1521a6850d3801c11cedbe11b5c48e880865bd8))
+* **vantage:** forecast work in its line of the lineup ([ecadbee](https://github.com/orchard-suite/vantage/commit/ecadbeef25268f9d3bd6faa7bef3761eb88f1f3d))
+* **vantage:** read the forecast's lines with no new query ([48827b5](https://github.com/orchard-suite/vantage/commit/48827b502e84e3856c562abc3509614600c354fb))
+
+## [6.69.2](https://github.com/orchard-suite/vantage/compare/v6.69.1...v6.69.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give the shared host table its answer ([7e1720c](https://github.com/orchard-suite/vantage/commit/7e1720cfebdedacf71e6f0b822ef4726dfc3352e))
+
+## [6.69.1](https://github.com/orchard-suite/vantage/compare/v6.69.0...v6.69.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** older tests send their person's words ([10b6ca8](https://github.com/orchard-suite/vantage/commit/10b6ca8769ff34bf6738ebcf4257d7d66c95b67d))
+
+## [6.69.0](https://github.com/orchard-suite/vantage/compare/v6.68.0...v6.69.0) (2026-12-15)
+
+### Features
+
+* **vantage:** land tracker workflows on a base ([5aea22f](https://github.com/orchard-suite/vantage/commit/5aea22f989a8f037582f9ce600b23a06ed1183b9))
+
+## [6.68.0](https://github.com/orchard-suite/vantage/compare/v6.67.1...v6.68.0) (2026-12-15)
+
+### Features
+
+* **vantage:** records keep decision and design apart ([525c0c1](https://github.com/orchard-suite/vantage/commit/525c0c1f5dd0d6b00f3028a99f85a0a8bef60983))
+* **vantage:** agents say when a record is wrong ([0c8e5df](https://github.com/orchard-suite/vantage/commit/0c8e5df6cd58937a78915af16a976048fe302251))
+
+## [6.67.1](https://github.com/orchard-suite/vantage/compare/v6.67.0...v6.67.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin for area tools ([c0dfb2b](https://github.com/orchard-suite/vantage/commit/c0dfb2bacb01f9c7f9f678ed08df28119633ef9f))
+
+## [6.67.0](https://github.com/orchard-suite/vantage/compare/v6.66.0...v6.67.0) (2026-12-15)
+
+### Features
+
+* **vantage:** space areas, twin fold, no narrowing ([af89255](https://github.com/orchard-suite/vantage/commit/af89255f0a2156bb1d9fe9297a7fee7ef3fb8d01))
+
+## [6.66.0](https://github.com/orchard-suite/vantage/compare/v6.65.0...v6.66.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run chats on the shared host ([e8974ef](https://github.com/orchard-suite/vantage/commit/e8974ef61025bf985612057c0528db5ab1a5473e))
+
+## [6.65.0](https://github.com/orchard-suite/vantage/compare/v6.64.0...v6.65.0) (2026-12-15)
+
+### Features
+
+* **vantage:** show an item's path and teach it ([bd8c7d3](https://github.com/orchard-suite/vantage/commit/bd8c7d30a136171e1aa1a61d21a1e09627fa790a))
+
+### Bug Fixes
+
+* **vantage:** keep the path's fast path past its asks ([2cacd8c](https://github.com/orchard-suite/vantage/commit/2cacd8c908e2f509a60d6c1d0fcbd343770fa455))
+
+## [6.64.0](https://github.com/orchard-suite/vantage/compare/v6.63.2...v6.64.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run the hub and its twin through dev ([73068c5](https://github.com/orchard-suite/vantage/commit/73068c5b9639c22c87f19d41f45457b3782bc194))
+
+## [6.63.2](https://github.com/orchard-suite/vantage/compare/v6.63.1...v6.63.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give stage use its catalog answer ([408a950](https://github.com/orchard-suite/vantage/commit/408a9509d66979862d8f14960168515b7afa25b3))
+
+## [6.63.1](https://github.com/orchard-suite/vantage/compare/v6.63.0...v6.63.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** run costly witness tests only on CI ([f8ef54d](https://github.com/orchard-suite/vantage/commit/f8ef54da188a047a6e693ad867cfa5eca1b46435))
+
+## [6.63.0](https://github.com/orchard-suite/vantage/compare/v6.62.1...v6.63.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a flow save names the setup it breaks ([b49bd6c](https://github.com/orchard-suite/vantage/commit/b49bd6c15507eb7e1ab2292f2b9a8236a9edcb6e))
+* **vantage:** leads clean up a space's unused setup ([47047c6](https://github.com/orchard-suite/vantage/commit/47047c6722132a09c1f059a9307d2dfb1da455b7))
+* **vantage:** setup tests start from one world ([8e1a5d5](https://github.com/orchard-suite/vantage/commit/8e1a5d5e81f72279db61e94c8f587eca0e471c7f))
+* **vantage:** keep only setup tests that guard ([9db72a0](https://github.com/orchard-suite/vantage/commit/9db72a0f7b9a360c02be5e4599c056780c0b78d6))
+
+### Bug Fixes
+
+* **vantage:** keep stage use in main's words ([c3c5ff0](https://github.com/orchard-suite/vantage/commit/c3c5ff055d5ba8b81563cf3236c1e8f75411e1ff))
+
+## [6.62.1](https://github.com/orchard-suite/vantage/compare/v6.62.0...v6.62.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** name every wait on an initiative ([8694ffe](https://github.com/orchard-suite/vantage/commit/8694ffef851aba49dfd5522f22ef22c9a97b7653))
+
+## [6.62.0](https://github.com/orchard-suite/vantage/compare/v6.61.1...v6.62.0) (2026-12-15)
+
+### Features
+
+* **vantage:** orchestrate whole initiatives ([b96a340](https://github.com/orchard-suite/vantage/commit/b96a340de56d7ea6fe5e9d698828febaea7eb1ac))
+
+## [6.61.1](https://github.com/orchard-suite/vantage/compare/v6.61.0...v6.61.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** split the render pool test as it ran green ([48b731d](https://github.com/orchard-suite/vantage/commit/48b731d1a96d0f19908af3284b5028f4c119b984))
+
+## [6.61.0](https://github.com/orchard-suite/vantage/compare/v6.60.0...v6.61.0) (2026-12-15)
+
+### Features
+
+* **vantage:** mark mail by who sent it ([8b76be7](https://github.com/orchard-suite/vantage/commit/8b76be7fe357df9c56925966c2f07d27027cf907))
+
+## [6.60.0](https://github.com/orchard-suite/vantage/compare/v6.59.0...v6.60.0) (2026-12-15)
+
+### Features
+
+* **vantage:** load-test a twin by its address ([aa45120](https://github.com/orchard-suite/vantage/commit/aa451200e4a8089d31f685475ef49cea267b608f))
+
+## [6.59.0](https://github.com/orchard-suite/vantage/compare/v6.58.0...v6.59.0) (2026-12-15)
+
+### Features
+
+* **vantage:** send an item to a person's machine ([c55c356](https://github.com/orchard-suite/vantage/commit/c55c356bfa5183b479c15fc39ca2f9239451c30a))
+
+## [6.58.0](https://github.com/orchard-suite/vantage/compare/v6.57.0...v6.58.0) (2026-12-15)
+
+### Features
+
+* **vantage:** build hub data from counts alone ([98f2ea8](https://github.com/orchard-suite/vantage/commit/98f2ea8303b39898cf45f1815e2de9953d63db65))
+
+### Bug Fixes
+
+* **vantage:** keep one scenario test, on names ([018fe6d](https://github.com/orchard-suite/vantage/commit/018fe6d456577a4e6e6dbf39d287f027dbc742d0))
+
+## [6.57.0](https://github.com/orchard-suite/vantage/compare/v6.56.1...v6.57.0) (2026-12-15)
+
+### Features
+
+* **vantage:** any item answers its path ([26eeb0e](https://github.com/orchard-suite/vantage/commit/26eeb0e8d3a842ca25b6471c8c22ce04333c99ac))
+
+### Bug Fixes
+
+* **vantage:** order a stream's parts by horizon ([173aaaf](https://github.com/orchard-suite/vantage/commit/173aaafc5c01f887e2624ac6871baa50e4797932))
+
 ## [6.56.1](https://github.com/orchard-suite/vantage/compare/v6.56.0...v6.56.1) (2026-12-15)
 
 ### Bug Fixes

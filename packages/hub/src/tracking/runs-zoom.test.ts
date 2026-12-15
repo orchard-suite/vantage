@@ -1,6 +1,6 @@
 /** Runs at three zooms (VAN-3081): a scope, every workspace the reader may open (`runs/~`), and the estate (`runs/estate`), each with `#mine`; everyone's runs hold only items the reader may open. */
 import { describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { type TestApp, world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { HttpError } from '../http.ts';
@@ -29,8 +29,7 @@ const personal = async (t: TestApp, who: Person): Promise<string> => ((await t.j
  * Bob owns his own (BW), which Ada cannot open. Ada's run works ADA-1 and SX-1;
  * Bob's shared run works SX-2 and BOB-1; Bob's solo run works BOB-2 alone.
  */
-async function estate() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada', { admin: false });
   const bob = await t.bearer('bob', { admin: false });
   const root = await t.bearer('root', { admin: true });
@@ -52,6 +51,12 @@ async function estate() {
   await claim(t.ctx, bobSolo, 'BOB-2', undefined, 'b3');
   // Cy is an org reader: no workspace of anyone else's is shared with them.
   expect((await t.json(`/api/v1/admin/users/${cy.principal.userId}`, { method: 'PATCH', headers: root.headers, body: JSON.stringify({ reader: true }) })).status).toBe(200);
+  return { ada, bob, cy, mine, root, team, theirs };
+});
+
+async function estate() {
+  const t = await base();
+  const { ada, bob, cy, mine, root, team, theirs } = t.made;
   return { t, ada, bob, root, cy: { ...cy, principal: { ...cy.principal, reader: true as const } }, mine, theirs, team };
 }
 

@@ -14,6 +14,7 @@ import { measureCounts } from './sprout/measures.ts';
 import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
 import { orderMeasures } from './tracking/order-measures.ts';
+import { cardMeasures, MISSES } from './tracking/card-misses.ts';
 
 export interface HubMetrics {
   /** One per finished job, by `task` (the job kind) and `outcome`. */
@@ -59,6 +60,10 @@ export interface HubMetrics {
   readonly sproutQueueTime: Histogram;
   /** How long a Sprout turn ran before its answer's first word. */
   readonly sproutFirstWord: Histogram;
+  /** How long a hosted conversation's opening ask waited for a ready host, by `host` (machine, shared) and `template`. */
+  readonly sproutHostReady: Histogram;
+  /** How long a hosted conversation's opening ask waited for the agent's first word, by `host` and `template`. */
+  readonly sproutHostFirstWord: Histogram;
   /** One per live session the hub asked the runtime's gate for, by `outcome` (opened, failed). */
   readonly liveSessions: Counter;
   /** One per call Sprout made to a tool at the runtime's gate, by `state` (succeeded, failed, waiting, ended, unreachable). */
@@ -103,6 +108,8 @@ export interface HubMetrics {
 const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60];
 /** Render times, with edges at the 4 s target a person waits for a picture and the 1 to 2 s objective. */
 const RENDER_SECONDS = [0.5, 1, 1.5, 2, 3, 4, 6, 10, 30, 60, 120, 300];
+/** A host's start, from a warm sandbox in a second to a pod pulled cold in minutes. */
+const START_SECONDS = [0.25, 0.5, 1, 2, 3, 5, 8, 13, 20, 30, 45, 60, 90, 120, 300];
 
 /** For the seams a call crosses many times (a query, a file, a host), down to a millisecond. */
 const FINE_SECONDS = [0.001, 0.0025, ...SECONDS];
@@ -175,12 +182,14 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),
     sproutMoved: meter.createCounter('vantage.sprout.turns.moved', { description: 'Sprout turns that moved to another engine copy and went on, by why: stopping (their copy was told to stop and handed them over) or lost (their copy died, and the answer began again).' }),
-    sproutOpened: meter.createCounter('vantage.sprout.conversations.opened', { description: 'Sprout conversations opened, by where from: item (Ask on an Inbox card), step (the Sprout button of a step), run (Ask on a job run), day (the conversation for the day, at its first message), or new (a new chat).' }),
+    sproutOpened: meter.createCounter('vantage.sprout.conversations.opened', { description: 'Sprout conversations opened, by where from: item (Ask on an Inbox card), step (the Sprout button of a step), run (Ask on a job run), start (Start on an item: its run), host (a chat on a machine its person named), shared (a chat on the shared host), day (the conversation for the day, at its first message), or new (a new chat).' }),
     sproutCut: meter.createCounter('vantage.sprout.turns.cut', { description: 'Sprout turns cut short because engine copies stopped or died under them: they moved more times than a turn may, and ended as failed. A deploy leaves this at zero.' }),
     sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by initiative.' }),
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by initiative and by whose tool." }),
     sproutQueueTime: meter.createHistogram('vantage.sprout.queue.time', { unit: 's', description: 'How long a message waited before a Sprout turn took it.' }),
     sproutFirstWord: meter.createHistogram('vantage.sprout.first_word', { unit: 's', description: "How long a Sprout turn ran before its answer's first word." }),
+    sproutHostReady: meter.createHistogram('vantage.sprout.host.ready', { unit: 's', description: "How long a hosted conversation's opening ask waited for a ready host, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),
+    sproutHostFirstWord: meter.createHistogram('vantage.sprout.host.first_word', { unit: 's', description: "How long a hosted conversation's opening ask waited for the agent's first word, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),
     liveSessions: meter.createCounter('vantage.live.sessions', { description: "Live sessions the hub asked the runtime's gate for, by initiative." }),
     liveCalls: meter.createCounter('vantage.live.calls', { description: "Calls Sprout made to a tool at the runtime's gate, by state." }),
     dayReads: meter.createCounter('vantage.day.reads', { description: "Reads of a person's day, by source and initiative." }),
@@ -319,6 +328,24 @@ export function observeOrders(db: Db, meter: Meter = hubMeter()): void {
       if (m.move === 'machine') r.observe(waited, m.waitedSeconds, { org: m.org });
     }
   }, [open, tries, waited]);
+}
+
+/**
+ * Reports, for each organization, the last week's questions on items and the
+ * misses among them, by who wrote the card: agent, job, person, or hub
+ * (VAN-0014 point 9). A miss is a card its reader could not act on as
+ * written. Misses per hundred questions is one over the other; which
+ * writer it was rides on the `card.miss` event, never here.
+ */
+export function observeCards(db: Db, meter: Meter = hubMeter()): void {
+  const questions = meter.createObservableGauge('vantage.cards.questions', { description: 'Questions asked on items in the last 7 days, by organization and who wrote the card: agent, job, person, or hub.' });
+  const misses = meter.createObservableGauge('vantage.cards.misses', { description: 'Cards a reader could not act on as written in the last 7 days, by organization, who wrote the card, and miss: explain, question-back, refused-ask, or cold-read.' });
+  meter.addBatchObservableCallback(async (r) => {
+    for (const m of (await cardMeasures(db).catch(() => undefined)) ?? []) {
+      r.observe(questions, m.questions, { org: m.org, writer: m.writer });
+      for (const miss of MISSES) r.observe(misses, m.misses[miss], { org: m.org, writer: m.writer, miss });
+    }
+  }, [questions, misses]);
 }
 
 /**

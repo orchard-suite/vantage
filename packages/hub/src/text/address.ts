@@ -7,7 +7,7 @@
  * one routine, the budgets, the job installs and one install, the caller's
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
- * a workspace's journal and one of its days, the organization's time settings and a
+ * a workspace's journal and one of its days, a workspace's dashboards and one of them, the organization's time settings and a
  * person's timesheet (VAN-3095), the glossary as it reaches a workspace
  * (VAN-3099), the guide, or the schema; or any thing by its permanent id,
  * `x/<id>` (VAN-3045).
@@ -23,7 +23,7 @@ import { badRequest } from '../http.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files', 'goals']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files', 'goals']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -34,6 +34,7 @@ export const LOAD_BUDGETS = 'load/budgets';
 export const HUB_SETTINGS = 'hub/settings';
 export const loadAddress = (h: LoadHours | undefined): string => (h && h !== 24 ? `load/${Object.entries(LOAD_WINDOWS).find(([, n]) => n === h)![0]}` : 'load');
 import { JOURNAL, requireDay } from '../journal/day.ts';
+import { DASHBOARDS } from '../dashboards/model.ts';
 
 export type Address =
   | { readonly kind: 'root' }
@@ -96,6 +97,7 @@ export type Address =
   | { readonly kind: 'load-budgets'; readonly part?: string }
   /** The Control room (VAN-5048): the hub as a map, its needs, and the week's changes by people; admins and org readers. */
   | { readonly kind: 'hub'; readonly part?: string }
+  | { readonly kind: 'wakes'; readonly part?: string }
   | { readonly kind: 'hub-settings'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
@@ -121,7 +123,7 @@ export type Address =
   | { readonly kind: 'queries' }
   /** One saved query, `queries/<slug>`: its read is its text, its outline its items. */
   | { readonly kind: 'query'; readonly slug: string }
-  /** A workspace; its parts are its goals for a year (VAN-3085), `#goals` for this year or `#goals:2027`, and its map (VAN-3126), `#map` or `#map:everything`. */
+  /** A workspace; its parts are its goals for a year (VAN-3085), `#goals` for this year or `#goals:2027`, its Orchestrate (VAN-3126, VAN-3180), `#orchestrate` or `#orchestrate:everything`, with `#map` its old name, and its unused setup (VAN-3179), `#unused` or `#unused:30`. */
   | { readonly kind: 'workspace'; readonly workspace: string; readonly part?: string }
   | { readonly kind: 'document'; readonly workspace: string; readonly document: string; readonly part?: string }
   | { readonly kind: 'page'; readonly workspace: string; readonly document: string; readonly page: string; readonly part?: string }
@@ -129,6 +131,10 @@ export type Address =
   | { readonly kind: 'journal'; readonly workspace: string; readonly part?: string }
   /** One day of a workspace's journal, `<workspace>/journal/YYYY-MM-DD`; a day with no page reads as empty. */
   | { readonly kind: 'journal-day'; readonly workspace: string; readonly day: string; readonly part?: string }
+  /** A workspace's dashboards (VAN-5058): `<workspace>/dashboards` lists them; a write to `<workspace>/dashboards/<slug>` makes one. */
+  | { readonly kind: 'dashboards'; readonly workspace: string }
+  /** One dashboard, `<workspace>/dashboards/<slug>`: its name and widgets in order, as YAML. */
+  | { readonly kind: 'dashboard'; readonly workspace: string; readonly slug: string }
   | { readonly kind: 'registry'; readonly prefix: string; readonly part?: string }
   | { readonly kind: 'record'; readonly ref: string; readonly part?: string }
   /** A kind's list of items (VAN-3144), `<workspace>/work/<kind>`: `prefix` is the kind's address, `<workspace>/<kind>`. A code that was once a kind's prefix reads the same list, once the hub knows it names a kind and not a registry. */
@@ -148,8 +154,11 @@ export const PACK_PART = /^goals\.([a-z][a-z0-9-]*)(?::(\d{4}(?:-\d{2}-\d{2})?))
 /** A page of a workspace's documents (VANW-912): from the nth, counted from 1, in the order its outline lists them. */
 export const DOCUMENTS_PART = /^documents(?::(\d{1,6}))?$/;
 
+/** A workspace's unused setup (VAN-3179 point 8), over 90 days or the days it names. */
+export const UNUSED_PART = /^unused(?::(\d{1,4}))?$/;
+
 /** A workspace's map (VAN-3126): Mine or Ours, or Everything, and a lane to open. */
-export const MAP_PART = /^map(?::(mine|ours|everything))?(?::(.+))?$/;
+export const MAP_PART = /^(?:orchestrate|map)(?::(mine|ours|everything))?(?::(.+))?$/;
 
 /** A thing's permanent address: x/ and its id. */
 const PERMANENT = /^x\/[A-Za-z0-9_-]{8,64}$/;
@@ -181,6 +190,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'load') return { kind: 'load', ...withPart };
   if (head === HUB_SETTINGS) return { kind: 'hub-settings', ...withPart };
   if (head === 'hub') return { kind: 'hub', ...withPart };
+  if (head === 'wakes') return { kind: 'wakes', ...withPart };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
   if (head.startsWith('load/')) {
     const hours = LOAD_WINDOWS[head.slice('load/'.length) as keyof typeof LOAD_WINDOWS];
@@ -254,7 +264,7 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part)) throw badRequest(`a space has three parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its map (${workspace}#map or ${workspace}#map:everything, guide#the-map), and its documents from the nth (${workspace}#documents:61); for anything else name a document: ${workspace}/<document>#${part}`);
+    if (part !== undefined && !GOALS_PART.test(part) && !PACK_PART.test(part) && !MAP_PART.test(part) && !DOCUMENTS_PART.test(part) && !UNUSED_PART.test(part)) throw badRequest(`a space has four parts: its goals for a year (${workspace}#goals:${new Date().getUTCFullYear()}, and a checkpoint's pack at ${workspace}#goals.<checkpoint>, guide#goals), its Orchestrate (${workspace}#orchestrate or ${workspace}#orchestrate:everything, guide#orchestrate), its documents from the nth (${workspace}#documents:61), and its setup nobody used (${workspace}#unused, or #unused:30 for 30 days, guide#unused-setup); for anything else name a document: ${workspace}/<document>#${part}`);
     return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);
@@ -262,6 +272,12 @@ export function parseAddress(text: string | undefined): Address {
     if (!rest.length) return { kind: 'journal', workspace, ...withPart };
     if (rest.length === 1) return { kind: 'journal-day', workspace, day: requireDay(rest[0]!), ...withPart };
     throw badRequest(`${raw} is not an address; a journal day is ${workspace}/${JOURNAL}/YYYY-MM-DD`);
+  }
+  if (document === DASHBOARDS) {
+    if (part !== undefined) throw badRequest(`a dashboard has no parts; read ${head} whole, or vantage_outline it`);
+    if (!rest.length) return { kind: 'dashboards', workspace };
+    if (rest.length === 1 && rest[0]) return { kind: 'dashboard', workspace, slug: rest[0] };
+    throw badRequest(`${raw} is not an address; a dashboard is ${workspace}/${DASHBOARDS}/<slug>`);
   }
   if (document === WORK && rest.length === 1 && rest[0]) return { kind: 'kind', prefix: `${workspace}/${rest[0]}`, ...withPart };
   if (rest.length) return { kind: 'page', workspace, document, page: rest.join('/'), ...withPart };
@@ -328,6 +344,8 @@ export function thingAddress(a: Address): string {
       return LOAD_BUDGETS;
     case 'hub':
       return 'hub';
+    case 'wakes':
+      return 'wakes';
     case 'hub-settings':
       return HUB_SETTINGS;
     case 'timesheet':
@@ -370,6 +388,10 @@ export function thingAddress(a: Address): string {
       return `${a.workspace}/${JOURNAL}`;
     case 'journal-day':
       return `${a.workspace}/${JOURNAL}/${a.day}`;
+    case 'dashboards':
+      return `${a.workspace}/${DASHBOARDS}`;
+    case 'dashboard':
+      return `${a.workspace}/${DASHBOARDS}/${a.slug}`;
     case 'registry':
       return a.prefix;
     case 'record':

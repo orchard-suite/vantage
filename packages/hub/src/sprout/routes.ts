@@ -6,6 +6,7 @@
  * The stream sends every event after the last one the reader holds (the
  * SSE id it reconnects with, or `after`), then each new one as it is written.
  */
+import { heldTemplate, usableTemplates } from '../catalog/templates.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -24,7 +25,8 @@ import { sendPage, type PageModel } from '../web/app-page.ts';
 import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
-import { aboutOf, openedFrom, STEP_OPENED } from './about.ts';
+import { openedFrom } from './about.ts';
+import { defaultModel, startConversation } from './start.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
@@ -38,7 +40,10 @@ import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
 import { openPersonas } from './persona-follow.ts';
 import { endHosted } from './hosted.ts';
-import { heldHost, hostsOf, MACHINE_MAX } from './hosts.ts';
+import { heldHost, hostsOf, MACHINE_MAX, personOf, SHARED_HOST, sharedHost } from './hosts.ts';
+import { fromAdmin, joinedConversation } from './join.ts';
+import type { Principal } from '../auth/principal.ts';
+import { allowance, refusal } from '../revise/limits.ts';
 import { PERSONA_NAME } from './personas.ts';
 import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
@@ -85,9 +90,9 @@ export const SendSchema = z.discriminatedUnion('type', [
 
 const About = z.union([z.object({ item: z.string().min(1).max(100), step: z.literal(true).optional() }), z.object({ run: z.string().min(1).max(200) })]);
 const NewSchema = z
-  .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional() })
+  .object({ model: z.string().max(100).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
-  .refine((n) => !(n.host && (n.today || n.about)), { message: 'a conversation on a machine of your own is a new one: it is not today\'s, and it opens from no card', path: ['host'] });
+  .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] });
 /** What a conversation that runs on a host takes from the chat (ORC-0077): words, a stop, and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
 const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'stop', 'queue.edit', 'queue.drop', 'queue.now']);
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
@@ -96,11 +101,17 @@ const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
 
 /** The caller as the owner of conversations: a person acting as themself, never an admin viewing as them. */
 function owner(c: Context<HubEnv>): Owner {
+  const p = person(c);
+  return { orgId: p.orgId, userId: p.userId };
+}
+
+/** The caller as a person who may join a run: its own person, or an admin of its item's space. */
+function person(c: Context<HubEnv>): Principal {
   const p = c.get('principal');
   if (!p) throw new HttpError(401, 'sign in to talk to Sprout');
   if (p.viewAs) throw new HttpError(403, "a person's conversations are their own; viewing as them does not open them");
   if (p.connector || p.module || p.mirror) throw new HttpError(403, 'conversations belong to people');
-  return { orgId: p.orgId, userId: p.userId };
+  return p;
 }
 
 export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversations: Live, lists: Live, list: ListModels = claudeModels(ctx)): Hono<HubEnv> {
@@ -123,7 +134,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   app.get(`${SPROUT_PAGE}/:id`, async (c) => {
-    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
     return sendPage(ctx, c, await page(row.org_id, summaryOf(row), await openedFrom(ctx.db, row.id)));
   });
 
@@ -134,8 +145,12 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     return c.json({ models: list, default: defaultModel(ctx), reach } satisfies SproutModels);
   });
 
-  // The machines the person named as hosts: a new conversation may run on one.
-  app.get(SPROUT_HOSTS_API, async (c) => c.json({ hosts: await hostsOf(ctx.db, owner(c)) } satisfies SproutHosts));
+  // Where a new conversation may run: the machines the person named, and, where the hub runs the shared host, each agent template they hold.
+  app.get(SPROUT_HOSTS_API, async (c) => {
+    const o = owner(c);
+    const usable = (await sharedHost(ctx.db, o.orgId)) ? await usableTemplates(ctx, c.get('principal')!) : undefined;
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
+  });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
     owner(c);
@@ -163,24 +178,11 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
       }
       return c.json(summaryOf(row), made ? 201 : 200);
     }
-    // On a machine of the person's own (ORC-0077): only one they named, where the estate lets them. Its model is the machine's agent's own.
-    if (input.host !== undefined) {
-      await heldHost(ctx.db, { ...o, machine: input.host });
-      const hosted = await createConversation(ctx.db, o, '', input.host);
-      ctx.log.info('sprout.conversation.new', { conversationId: hosted.id, userId: o.userId, host: input.host });
-      ctx.metrics.sproutOpened.add(1, { from: 'host' });
-      return c.json(summaryOf(hosted), 201);
-    }
-    // Opened from a card: what it shows is read first, so a thing the reader may not see is refused before anything is made.
-    const about = input.about ? await aboutOf(ctx, c.get('principal')!, input.about) : undefined;
-    const row = await createConversation(ctx.db, o, input.model ?? defaultModel(ctx));
-    if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: `About ${about.title}`.slice(0, 200) }]);
-    // A step's button does the step's work, so Sprout speaks first: the hub starts its turn, and the person wrote nothing (VAN-5043 point 5).
-    const step = input.about && 'item' in input.about && input.about.step === true;
-    if (about && step) await enqueue(ctx.db, row.id, STEP_OPENED, { scheduled: true, ...(input.zone ? { zone: input.zone } : {}) });
-    ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(input.about ? { about: 'item' in input.about ? input.about.item : input.about.run } : {}), ...(step ? { started: true } : {}) });
-    ctx.metrics.sproutOpened.add(1, { from: input.about ? ('item' in input.about ? (input.about.step ? 'step' : 'item') : 'run') : 'new' });
-    return c.json(summaryOf(about ? await ownConversation(ctx.db, o, row.id) : row), 201);
+    const p = c.get('principal')!;
+    // A template runs only for a person who holds it, as the catalog says now (ORC-0077 point 13).
+    const template = input.template !== undefined ? await heldTemplate(ctx, p, input.template) : undefined;
+    const { row } = await startConversation(ctx, p, o, { model: input.model ?? defaultModel(ctx), ...(input.about ? { about: input.about } : {}), ...(input.host !== undefined ? { host: input.host } : {}), ...(template ? { template } : {}), ...(input.zone ? { zone: input.zone } : {}) });
+    return c.json(summaryOf(row), 201);
   });
 
   app.delete(SPROUT_API, async (c) => {
@@ -193,7 +195,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     return c.json({ deleted: removed.length + hidden.length });
   });
 
-  app.get(`${SPROUT_API}/:id`, async (c) => c.json(summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id')))));
+  app.get(`${SPROUT_API}/:id`, async (c) => c.json(summaryOf((await joinedConversation(ctx, person(c), c.req.param('id'))).row)));
 
   app.patch(`${SPROUT_API}/:id`, async (c) => {
     const o = owner(c);
@@ -307,14 +309,24 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   app.post(`${SPROUT_API}/:id/send`, async (c) => {
-    const o = owner(c);
-    const row = await ownConversation(ctx.db, o, c.req.param('id'));
-    if (!sends.allow(o.userId)) throw new HttpError(429, 'too many messages; wait a moment');
+    const p = person(c);
+    const { row, admin } = await joinedConversation(ctx, p, c.req.param('id'));
+    // The conversation's person: their machine runs it, and their allowance pays for it.
+    const o: Owner = { orgId: row.org_id, userId: row.user_id };
+    if (!sends.allow(p.userId)) throw new HttpError(429, 'too many messages; wait a moment');
     const s = await body(c, SendSchema);
+    // An admin of the item's space steers a run in words, and may stop it; the rest of it is its person's.
+    if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
     if (row.host !== null) {
       if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words and a stop`);
-      // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
-      if (s.type === 'send') await heldHost(ctx.db, { ...o, machine: row.host });
+      if (s.type === 'send' && row.host === SHARED_HOST) {
+        // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
+        const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
+        if (no) throw no;
+      } else if (s.type === 'send') {
+        // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
+        await heldHost(ctx.db, { ...o, machine: row.host });
+      }
     }
     switch (s.type) {
       case 'send': {
@@ -323,7 +335,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         if (s.background && (s.background.usd > caps.SPROUT_BACKGROUND_USD || s.background.steps > caps.SPROUT_BACKGROUND_STEPS)) throw new HttpError(400, `a turn in the background may cost up to ${usd(caps.SPROUT_BACKGROUND_USD)} and take up to ${caps.SPROUT_BACKGROUND_STEPS} steps`);
         if (s.attachments?.length && !(await holdsAttachments(ctx.blob, row.id, s.attachments))) throw new HttpError(409, 'a file this message names is not on the conversation; attach it again');
         // A zone the hub does not know is left out, never a reason to refuse the message.
-        const id = await enqueue(ctx.db, row.id, s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, background: s.background });
+        const id = await enqueue(ctx.db, row.id, admin ? fromAdmin(await personOf(ctx.db, p.userId), s.text) : s.text, { page: s.page, zone: s.zone && knownZone(s.zone) ? s.zone : undefined, ahead: s.now === true, fresh: s.fresh === true, attachments: s.attachments, background: s.background });
         // Sent now, it does not wait for the answer under way: that one stops, unless it is already this message's own.
         if (s.now) await engine.control(row.id, { kind: 'stop', unless: id });
         wake(row.id);
@@ -385,7 +397,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   app.get(`${SPROUT_API}/:id/events`, async (c) => {
-    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
     let held = placeOf(c.req.header('last-event-id') ?? c.req.query('after'));
     return eventStream(c, ctx, async (write, end) => {
       // One reader at a time: a notice that lands while a read runs reads again after it.
@@ -441,11 +453,6 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   });
 
   return app;
-}
-
-function defaultModel(ctx: AppContext): string {
-  const m = ctx.config.AI_MODEL;
-  return m && /^claude/i.test(m) ? m : '';
 }
 
 function placeOf(v: string | undefined): number {

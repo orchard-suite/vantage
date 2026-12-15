@@ -139,6 +139,8 @@ export interface About {
   readonly href: string;
   readonly title: string;
   readonly text: string;
+  /** The conversation works its item: a run Start began, or a step's button. Opening any other moved nothing. */
+  readonly works?: true;
 }
 
 /**
@@ -146,7 +148,8 @@ export interface About {
  * id. `step` opens it on the work of the step the item stands in (VAN-5043):
  * what the step asks, its guide, and the move that ends it.
  */
-export type AboutRef = { readonly item: string; readonly step?: true | undefined } | { readonly run: string };
+/** What a conversation is opened from: an item; a step of one, whose button the person pressed; an item the person started, whose work it does from go; or a job's run. */
+export type AboutRef = { readonly item: string; readonly step?: true | undefined; readonly start?: true | undefined } | { readonly run: string };
 
 /** One fact about a conversation, in the order it happened. */
 export type EventBody =
@@ -395,9 +398,24 @@ export interface SproutHost {
   readonly here: boolean;
 }
 
-/** What `SPROUT_HOSTS_API` answers. */
+/** An agent template a person holds, which runs on the shared host in a sandbox of its own (ORC-0077 point 13). */
+export interface SproutTemplate {
+  readonly name: string;
+  readonly title: string;
+  /** `change` writes code in a repository; `work` does work a person accepts. */
+  readonly discipline?: string;
+}
+
+/** Where a new chat runs: a machine of its person's, or the shared host with a template they hold; an empty host runs in the hub. */
+export type SproutPlace = { readonly host: string; readonly template?: string };
+
+/** What `SPROUT_HOSTS_API` answers. A new conversation that names neither runs in the hub, as the assistant every person has. */
 export interface SproutHosts {
   readonly hosts: readonly SproutHost[];
+  /** The templates the person holds, where the hub runs the shared host. */
+  readonly templates?: readonly SproutTemplate[];
+  /** Why no template is listed, when the catalog did not answer. */
+  readonly says?: string;
 }
 
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */

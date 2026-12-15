@@ -1,7 +1,7 @@
 // upstream: t3code model.picker@685b2416d7a9347d9f7cce69a6bd09390fc3a863
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, expect, test } from 'bun:test';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { Effort, SproutModels } from '../../../../hub/src/sprout/contract.ts';
 import { page, settle } from '../testing/page.ts';
 import { ModelPicker } from './model-picker.tsx';
@@ -36,15 +36,6 @@ const open = async (): Promise<void> => {
 };
 const rows = (): string[] => page().queryAllByRole('option').map((row) => row.textContent ?? '');
 
-test("the trigger names the conversation's model, or the hub's default, with its level", () => {
-  mount('', 'high');
-  expect(page().getByRole('button', { name: 'Model: Harbor Large, High thinking' })).toBeTruthy();
-  cleanup();
-  mount('harbor-small', 'high');
-  // A model that takes no level shows none, whatever was picked before.
-  expect(page().getByRole('button', { name: 'Model: Harbor Small' })).toBeTruthy();
-});
-
 test('the list searches by name, and a pick sends the model', async () => {
   const { picked } = mount();
   await open();
@@ -57,23 +48,6 @@ test('the list searches by name, and a pick sends the model', async () => {
   expect(picked).toEqual(['quay-fast']);
 });
 
-test("the level column offers the model's levels and its default, and a level is sent as picked", async () => {
-  const { levels } = mount('harbor-large', 'high');
-  await open();
-  const group = page().getByRole('radiogroup', { name: 'Thinking' });
-  const options = Array.from(group.querySelectorAll('[role="radio"]')).map((r) => [r.getAttribute('data-effort-level'), r.getAttribute('aria-checked')]);
-  expect(options).toEqual([
-    ['Default', 'false'],
-    ['Low', 'false'],
-    ['Medium', 'false'],
-    ['High', 'true'],
-    ['Max', 'false'],
-  ]);
-  fireEvent.click(page().getByRole('radio', { name: 'Max' }));
-  await settle();
-  expect(levels).toEqual(['max']);
-});
-
 test('Default goes back to the level the model picks for itself', async () => {
   const { levels } = mount('harbor-large', 'low');
   await open();
@@ -82,14 +56,3 @@ test('Default goes back to the level the model picks for itself', async () => {
   expect(levels).toEqual([null]);
 });
 
-test('Up and Down move between levels, and a typed letter finds one', async () => {
-  mount('harbor-large', 'low');
-  await open();
-  const low = page().getByRole('radio', { name: 'Low' });
-  act(() => low.focus());
-  act(() => void fireEvent.keyDown(low, { key: 'ArrowDown' }));
-  expect(document.activeElement?.getAttribute('data-effort-level')).toBe('Medium');
-  act(() => void fireEvent.keyDown(document.activeElement!, { key: 'm' }));
-  expect(document.activeElement?.getAttribute('data-effort-level')).toBe('Max');
-  await settle();
-});

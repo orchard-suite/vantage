@@ -45,7 +45,7 @@ export function sproutForm(t: { readonly version: string; readonly text: string 
     personas: c.personas,
     skills: { workspaces: s.skills.workspaces, chief: s.skills.chief ?? '', teams: c.teams, chiefs: c.chiefs, shipped: c.shipped },
     seat: { name: s.seat?.name ?? '', usdMonth: s.seat?.usd_month ?? null, bought: s.seat?.bought ?? null, notRenewed: s.seat?.not_renewed ?? null },
-    kept: [m ? `Skills come from the marketplace ${m.repository}${m.ref ? ` at ${m.ref}` : ''}.` : 'No marketplace.', s.records?.mode === 'records' ? 'Conversations are kept as records.' : 'Conversations are private.', s.hosts.own_machines ? 'People may name their own machine as a host.' : 'Conversations run only in the hub.'],
+    kept: [m ? `Skills come from the marketplace ${m.repository}${m.ref ? ` at ${m.ref}` : ''}.` : 'No marketplace.', s.records?.mode === 'records' ? 'Conversations are kept as records.' : 'Conversations are private.', s.hosts.shared ? 'A conversation on an agent template a person holds runs in a sandbox of its own; every other runs in the hub.' : 'Every conversation runs in the hub.', ...(s.hosts.own_machines ? ['People may name their own machine as a host.'] : [])],
   };
 }
 

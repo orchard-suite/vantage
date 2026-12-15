@@ -36,7 +36,7 @@ import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
 import { checkDates } from './dates.ts';
 import { checkLabels, goalLabels } from './labels.ts';
-import { measureNow } from './measure.ts';
+import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
@@ -225,7 +225,7 @@ export interface PutInput {
   readonly parent?: string | undefined;
   /** Where it goes among the items of its kind in its horizon. */
   readonly place?: Place | undefined;
-  /** Who answers for it (VAN-3024): me, a person by email, or team:<slug>; null leaves it with nobody. A new item with none takes its scope's steward. */
+  /** Who answers for it (VAN-3024): me, a person by email, or team:<slug>; null leaves it with nobody. A new item with none takes its scope's steward, then the person who asked for it, then its space's owner. */
   readonly owner?: string | null | undefined;
   /** The scope it serves, from the scope tree; null serves its workspace's. A new item with none serves its workspace's. */
   readonly scope?: string | null | undefined;
@@ -271,7 +271,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     // A new body for an item approved work rests on marks each item it shakes (VAN-3111).
     const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];
     const shaken = grounds.length || input.touches ? await requireMarks(ctx, p, `${found.item.key}'s new text`, grounds, input.touches) : [];
-    const a = await measured(ctx, p.orgId, await change(ctx, p, found, input, key), input);
+    const a = await afterWrite(ctx, p, await change(ctx, p, found, input, key), input.labels, false);
     if (shaken.length && a.status === 'done') await applyMarks(ctx, p, shaken, input.touches, grounds, `${found.item.key}'s text changed`);
     return a;
   }
@@ -303,9 +303,9 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
-  // An item serves the scope it names, or its workspace's; with no owner named it takes that scope's steward.
-  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null);
-  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (orderOwner(def, p) ?? at.steward);
+  const askerId = p.module ? (input.asker ?? null) : p.userId;
+  const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
+  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (orderOwner(def, p) ?? at.owner);
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
@@ -316,7 +316,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const start = startState(def);
     const placed = input.place ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId: p.module ? (input.asker ?? null) : p.userId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...(placed ? placedEvents(id, placed) : []),
@@ -324,15 +324,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     ];
     return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
-  return measured(ctx, p.orgId, made, input);
-}
-
-/** A goal whose measure now reads a source takes its value from it at once (VAN-3085), and the answer says so. */
-async function measured(ctx: AppContext, orgId: string, a: WriteAnswer, input: PutInput): Promise<WriteAnswer> {
-  if (a.status !== 'done' || !input.labels || !('reads' in input.labels || 'measure' in input.labels)) return a;
-  const s = await maybe<{ id: string; workspace_id: string; labels: Record<string, LabelValue> }>(ctx.db, 'select id, workspace_id, labels from items where org_id = $1 and key = $2', [orgId, a.key]);
-  const keys = s ? await measureNow(ctx, { id: s.id, workspaceId: s.workspace_id, labels: s.labels }) : [];
-  return keys.length ? { ...a, line: `${a.line}; measured from its source` } : a;
+  return afterWrite(ctx, p, made, input.labels, true);
 }
 
 async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {

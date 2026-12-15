@@ -1,7 +1,7 @@
 /** Forecasts in the hub (VAN-3030): flow from the events, a range on each open item and milestone, a milestone at risk when its 85th percentile passes its date, the critical path at an address, the proposal diff before and after, and an item's own dates never written. */
 import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { describe, expect, test } from 'bun:test';
-import { itemPage, testApp } from '../testing.ts';
+import { itemPage, world } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { dayOf, dayText } from '../day.ts';
 import { addDays } from '../tracking/due.ts';
@@ -18,15 +18,15 @@ const kept = (t: { ctx: { db: Parameters<typeof keepForecast>[0] } }, orgId: str
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
-  'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
+  // No start limit, so plan items form no line and each owner's lane is its own: these tests weigh waits, not lines.
+  'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item, start_limit: 0 }\nviews: []\n',
   'title: Shop milestones\nkind: { prefix: PLANM, name: Shop milestones, base: milestone }\nviews: []\n',
   'title: Shop proposals\nkind: { prefix: PROP, name: Shop proposals, base: proposal }\nviews: []\n',
 ];
 
 const DAY = 86_400_000;
 
-async function seeded() {
-  const t = await testApp();
+const flowing = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -47,7 +47,13 @@ async function seeded() {
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and type = 'moved' and data ->> 'to' = 'done'", [id, new Date(done)]);
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and (type <> 'moved' or data ->> 'to' <> 'done')", [id, new Date(done - 4 * DAY)]);
   }
-  return { t, a, ada, ws };
+  return { ada, ws };
+});
+
+async function seeded() {
+  const t = await flowing();
+  const { ada, ws } = t.made;
+  return { t, a: ada.principal, ada, ws };
 }
 
 describe('forecasts in the hub', () => {
@@ -100,7 +106,7 @@ describe('forecasts in the hub', () => {
     expect((await findItem(t.ctx, a, 'ADA-9')).item.labels).toEqual({ horizon: 'later', start: today, end: addDays(today, 6) });
   });
 
-  test('a forecast is kept at the feed position; after an event a read serves the kept one and asks the worker once', async () => {
+  test('a forecast is kept at the feed position; after an event a read serves the kept one and asks the worker once; another release computes it again', async () => {
     const { t, a } = await seeded();
     await put(t.ctx, a, { kind: 'SW', title: 'Open work' }, 'o1');
     const first = await forecastOf(t.ctx.db, a.orgId);
@@ -117,19 +123,15 @@ describe('forecasts in the hub', () => {
     await kept(t, a.orgId);
     const second = await forecastOf(t.ctx.db, a.orgId);
     expect(Object.values(second.items).map((f) => f.key).sort()).toEqual(['ADA-7', 'ADA-8']);
-  });
-
-  test('a forecast another release made is computed again', async () => {
-    const { t, a } = await seeded();
-    await put(t.ctx, a, { kind: 'SW', title: 'Open work' }, 'o1');
+    // A forecast another release made is computed again.
     const now = new Date();
     await forecastOf(t.ctx.db, a.orgId, now, '1.0.0');
     // The older release's answer, as it sits in the table: not what this code would say.
     await t.ctx.db.query(`update forecasts set body = jsonb_set(body, '{trials}', '7'::jsonb) where org_id = $1`, [a.orgId]);
     const read = await forecastOf(t.ctx.db, a.orgId, now, '2.0.0');
     expect(read.trials).not.toBe(7);
-    const stored = await t.ctx.db.query<{ version: string; trials: number }>(`select version, (body ->> 'trials')::int as trials from forecasts where org_id = $1`, [a.orgId]);
-    expect(stored[0]).toEqual({ version: '2.0.0', trials: read.trials });
+    const again = await t.ctx.db.query<{ version: string; trials: number }>(`select version, (body ->> 'trials')::int as trials from forecasts where org_id = $1`, [a.orgId]);
+    expect(again[0]).toEqual({ version: '2.0.0', trials: read.trials });
   });
 
   test('a proposal shows the forecast before and after its changes', async () => {

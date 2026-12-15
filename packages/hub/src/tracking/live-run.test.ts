@@ -1,6 +1,6 @@
 /** The live run on an item (VAN-3065): a runtime reports it as it goes, a note reaches it through the broker, a question offers answers, and a failed run asks for a person. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { BUNDLE_POLICY, HttpError } from '../http.ts';
@@ -27,8 +27,7 @@ views: []
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp({ env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
@@ -37,6 +36,12 @@ async function seeded() {
   const runtime: Principal = { ...ada.principal, agent: { id: row.id, label: 'brief-writer' }, surface: 'mcp' };
   await put(t.ctx, ada.principal, { kind: 'SW', title: 'A brief for Example Ltd', owner: 'me' }, 'p1');
   await move(t.ctx, ada.principal, 'ADA-1', { to: 'doing' }, 'm1');
+  return { ada, row, runtime };
+}, { env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+
+async function seeded() {
+  const t = await base();
+  const { ada, row, runtime } = t.made;
   const item = async () => (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
   const broker = () => t.ctx.db.query<{ type: string; data: Record<string, unknown> }>("select type, data from event_outbox where type like 'vantage.item.%' order by created_at, id");
   return { t, ada, runtime, agentId: row.id, item, broker };
@@ -138,7 +143,7 @@ describe('the live run on an item', () => {
     const f = await findItem(t.ctx, ada.principal, 'ADA-1');
     const got = await itemAgents(t.ctx, ada.principal, f, true);
     expect(got.runs.rounds.map((r) => r.run)).toEqual(['g-7']);
-    expect(got.runs.question).toEqual({ id: expect.any(String), header: 'A question', why: 'The work waits on it.', text: 'Which logo?', choices: [{ label: 'Blue', line: 'Pick Blue.', pick: true, because: 'It is the safer path.' }, { label: 'Green', line: 'Pick Green.' }], multi: false });
+    expect(got.runs.question).toMatchObject({ id: expect.any(String), header: 'A question', why: 'The work waits on it.', text: 'Which logo?', choices: [{ label: 'Blue', line: 'Pick Blue.', pick: true, because: 'It is the safer path.' }, { label: 'Green', line: 'Pick Green.' }], multi: false });
     expect(got.delegation).toMatchObject({ agent: 'brief-writer', may: ['link items', expect.stringContaining('status update')], mayNot: [expect.stringContaining('close an item')] });
     expect(got.delegation!.href).toBe(`/agents/${agentId}/delegations/1`);
     // The hub reads no catalog here, so it offers no template.

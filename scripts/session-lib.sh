@@ -83,3 +83,28 @@ vantage_json() {
 vantage_field() {
   sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
 }
+
+# This machine's name, as a session's seat and the listener say it: its
+# host name, lower case, without a local suffix.
+vantage_machine() {
+  hostname 2>/dev/null | tr 'A-Z' 'a-z' | sed -E 's/\.(local|lan|home)$//'
+}
+
+# The listener's key for a hub (ORC-1027), made once in the person's own
+# config folder, and printed. The headers helper sends it over the signed-in
+# connection, so the hub ties it to the person; the listener then beats with
+# it. Each call marks the hub as still in use, and the listener lets go of a
+# hub no connection named for thirty days.
+vantage_listener_key() {
+  v_hub="${1%/}"
+  case "$v_hub" in http://?* | https://?*) ;; *) return 1 ;; esac
+  v_lh="${XDG_CONFIG_HOME:-$HOME/.config}/vantage/listener/hubs/$(printf '%s' "$v_hub" | sed -E 's#^[a-z]+://##; s#[^A-Za-z0-9._-]+#_#g')"
+  (umask 077 && mkdir -p "$v_lh") || return 1
+  if [ "$(cat "$v_lh/url" 2>/dev/null)" = "$v_hub" ]; then touch "$v_lh/url"; else (umask 077 && printf '%s' "$v_hub" > "$v_lh/url"); fi
+  if [ ! -s "$v_lh/key" ]; then
+    (umask 077 && od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > "$v_lh/key.$$") || return 1
+    ln "$v_lh/key.$$" "$v_lh/key" 2>/dev/null
+    rm -f "$v_lh/key.$$"
+  fi
+  [ -s "$v_lh/key" ] && cat "$v_lh/key"
+}

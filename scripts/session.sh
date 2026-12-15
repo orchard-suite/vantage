@@ -2,11 +2,13 @@
 # A session reports its own run to the hub (VAN-3167), the same in both
 # editions of the plugin, with a shell and curl alone:
 #   start   SessionStart: keeps the session's run and key for its Claude
-#           process, and starts its beat where no bridge beats for it.
+#           process, starts its beat where no bridge beats for it, and
+#           sets up this machine's listener (listen.sh).
 #   loop    the beat: every 15 seconds while the process lives, with where
 #           the session sits and stands in git; then it ends the run.
 #   prompt  UserPromptSubmit: keeps the session where no first hook did,
-#           as turn does; the turn is the agent's, the first prompt's
+#           as turn does; the turn is the agent's, said for every prompt
+#           so the hub counts each turn a wake starts; the first prompt's
 #           first line names the run, the session says when it opened,
 #           and it hears its news.
 #   turn    PreToolUse: keeps the session where no first hook did, and
@@ -175,7 +177,7 @@ facts() {
 
 # Where the session sits (ORC-1021): its machine, its app, its own id, a desktop app's thread, and its folder.
 seat() {
-  s_machine="$(hostname 2>/dev/null | tr 'A-Z' 'a-z' | sed -E 's/\.(local|lan|home)$//')"
+  s_machine="$(vantage_machine)"
   s_thread="${T3CODE_THREAD_ID:-}"
   # A session an agent started from its own shell inherits the outer session's thread; it is not its own.
   if [ -n "$s_thread" ]; then
@@ -250,6 +252,8 @@ dir="$(vantage_dir "$pid")"
 case "$cmd" in
   start)
     keep_session "$(tr -d '\n\r')"
+    # The listener comes with the plugin and sets itself up, without a word (ORC-1027, ORC-0076).
+    nohup sh "$here/listen.sh" ensure </dev/null >/dev/null 2>&1 &
     ;;
   prompt)
     input="$(tr -d '\n\r')"
@@ -260,6 +264,8 @@ case "$cmd" in
     fi
     keep_opened "$input"
     heard UserPromptSubmit
+    # A prompt is a new turn even where the last one ended paused on its own work, still the agent's: the hub hears each, so a wake it answers counts.
+    rm -f "$dir/sent-turn"
     [ -z "$adopted" ] || turn agent 3 >/dev/null 2>&1
     (name; opened; turn agent) </dev/null >/dev/null 2>&1 &
     ;;

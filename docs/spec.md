@@ -693,9 +693,24 @@ export interface IndexTarget {
   an admin lets, so a hub for a whole organization does not sprawl. The
   Spaces panel offers a new team workspace to the people who may make one.
 - Grants on a workspace: viewer or author, to a person, a team, or the org.
-- Narrowing inside a workspace (VAN-2012). A folder, document, page, or
-  section can be restricted to named people and teams, among those the
-  workspace lets in; the person who sets it is always one. Everyone else
+- Narrowing retires (VAN-2033 points 8 and 10). Nothing narrows a single
+  thing to named readers any more: what few may read sits in an area of
+  its space, and `vantage_access` `restrict` and `open` answer with how to
+  make one and move the thing in. The hub's migration step moves each
+  narrowing it kept once (`packages/hub/src/access/retire.ts`): one whose
+  readers are everyone who reads its space is lifted where it stands; any
+  other goes to the area of its space that clears exactly its readers,
+  made under the next free name of the estate's list when there is none,
+  each reader at the role the space gives them and the space's owner as
+  its steward. A folder's documents and a document move whole, keeping
+  their folder path; a page or a section becomes a document of its own
+  in the area, and its old place reads as a link that only the cleared
+  can follow. The space's owner is told once what moved and where. A
+  narrowing with nowhere to go (in a person's own space, or a space whose
+  names are all taken) stays as it is and is logged, so nobody gains a
+  read. Until that read path is removed, what stays reads as before
+  (VAN-2012): a folder, document, page, or section restricted to named
+  people and teams, among those the workspace lets in. Everyone else
   finds no trace of it: lists, search, counts, the outline, embeds, the
   viewer, the text verbs, exports, publications, and the index outside the
   hub leave it out. A page kept from a reader goes with the views that show
@@ -716,8 +731,8 @@ export interface IndexTarget {
   the shapes `@ip`, `@email`, `@host`, `@secret`) in its settings; a save
   that adds a matching line is held in `held_versions`, and bundle readers
   keep the version before it until a steward passes it. `vantage_access`
-  and `GET`/`POST /api/v1/workspaces/:workspace/access` show, restrict,
-  open, mark, unmark, set patterns, and pass.
+  and `GET`/`POST /api/v1/workspaces/:workspace/access` show, mark,
+  unmark, set patterns, and pass.
 - Bundles (VAN-3049). A bundle shares chosen things with people outside
   their workspaces. It is a thing (VAN-3045) with a slug, a name, a
   description for people, a summary for agents, stewards, an audience
@@ -878,6 +893,45 @@ export interface IndexTarget {
   Overview, never under More.
   Turning the area off archives it whole; turning it on again brings it
   back.
+- A space's areas (VAN-2033): a team or program space keeps
+  what it protects in an area named for it, never in a twin space. Its
+  owner or an org admin adds one (`vantage_workspaces` action `area`, or
+  `PUT /api/v1/workspaces/:workspace/areas/:name` with `members`,
+  `replace`, and `steward`), and names the people, teams, and sign-in
+  groups cleared for it; `GET .../areas` lists them, and `DELETE
+  .../areas/:name` takes away an empty one. The name comes from the
+  estate's list: Legal and Security to start, and an org admin sets its
+  own (`vantage_workspaces` action `areaNames`, or `PUT
+  /api/v1/area-names`). An area is a workspace of kind `area` with no
+  owner, tied to its space (`area_of`), at level `restricted`, named
+  `area_name`; its clearance is its grants, and being a member of its
+  space clears nobody. An admin's and an org reader's reach leave it out,
+  as for any restricted workspace. A cleared person sees it inside its
+  space in the Spaces panel, by its name; nobody else sees that it
+  exists, and an agent finds it only by name. It holds documents, pages,
+  records (by moving their registry in), and items of its space's kinds:
+  an item moves in or out with the work verb `area` (the area's name, or
+  false for the space), one `relocated` event, keeping its key, its
+  history, and its links. Nothing in it leaves by any way out (guest
+  link, publication, export, search index), and a run that read it is
+  marked as for a person's own area. Its steward (the person who added
+  it, until its owner names another cleared person) is the only one who
+  moves a thing out, in their own session, saying why (`why` on
+  `vantage_move` and on the verb); the audit keeps `area.out` with who
+  and why, and `area.in` for each move in. The steward clears a run's
+  mark. A part in an area shows on its parent outside by its state
+  alone, never its key or title; a goal counts such a child and never
+  names it (VAN-2035). A space keeps no restricted twin beside it: a
+  Platform admin folds one in (`vantage_workspaces` action `fold`, or
+  `POST /api/v1/workspaces/:twin/fold` with `into`, `area`, `split`, and
+  `dryRun`). The twin's row becomes the area named `area`, so its id, its
+  address, and every key, history, and link stay; the documents and
+  registries `split` names go into another area of the space first, made
+  when there is none, each document under its folder's path. Everyone the
+  twin's grants name is cleared for each area it fills, its owner
+  stewards them, and it leaves the scope tree. The old address answers
+  with the area for the cleared and with nothing for anyone else. An
+  agent folds only with `dryRun`.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes
@@ -891,7 +945,7 @@ export interface IndexTarget {
   scope, a kind, an item); a read that names none, and every view of a
   person's own work, holds what a person without it would see (VAN-3132).
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044): a narrow
-  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Programs (`/map`), Agents (`/floor`),
+  rail with Today, Inbox, My work, Goals (`/goals`, VAN-5054), Orchestrate (`/orchestrate`, VAN-3180), Agents (`/floor`),
   Library, and Sprout, which opens and shuts the dock (VAN-5042) and wears
   Sprout's working face while the dock is shut, and Settings and the
   person's face at its foot; nothing floats over the content; beside it the Spaces panel, a flat list: the
@@ -923,7 +977,7 @@ export interface IndexTarget {
   that opens create (not on Settings). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
-  page, holds Today, Inbox, My work, Goals, Programs, Sprout, and More; More
+  page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More; More
   opens Agents, Library, and Settings, then Spaces (the panel as a sheet)
   and New, and is lit on Agents, Library, and Settings.
 - The palette (Cmd K, `/`, or the search field) answers a typed phrase
@@ -1118,8 +1172,13 @@ export interface IndexTarget {
   office hatched, busy solid, tentative an outline), over a block for
   each meeting or Teams call at its length, naming the app it is joined
   on with Join while it is on or about to start. A Mail lane: each mail
-  that came as a dot above a line and each one sent below it, a ring when
-  it came from outside the organization, a small dot when sorted into
+  that came as a mark above a line and each one sent below it: a
+  colleague's photo (their initials when they have none) when the
+  directory names the sender a person, a bell when it names an inside
+  mailbox that is no person, a ring when it came from a domain the
+  organization does not own, and a dot when the directory cannot say; a
+  mark the organization's domains and directory cannot back is left off,
+  never guessed. A small dot when sorted into
   Other, an amber halo from the person's manager, a red corner when
   marked important, struck through when deleted or archived since, and
   an arc from a reply to the mail it answers. A Work lane: each ask as a
@@ -1173,6 +1232,44 @@ export interface IndexTarget {
   by default; a person may pick the Inbox, My work, or a program's space,
   which opens when they come from outside the hub. A person with nothing yet meets the
   Welcome.
+- Dashboards are tabs beside Today (VAN-5058 as VAN-5059 points 5 and 11
+  amend it), above its line: Today first, then the person's own, then,
+  after a rule, those shared from the spaces they belong to, each with
+  its space's name. There is no place for them on the rail. A dashboard
+  (`/dashboard/<workspace>/<slug>`) is a name and widgets in order, each
+  with its size; they sit across four columns, each as wide as its size
+  spans and as tall as what it shows, packed in order so no hole sits
+  under a short one, two columns under 1100 pixels and one on a phone. Every kind
+  Today draws can be added, and five that only a dashboard holds. Four
+  point at one thing: an item (its state, whose move, its goal's bar, and
+  at the medium size its Done when line by line), a program (its health
+  and its work), an Orrery saved query (its first 8 or 25 rows, as Orrery
+  shows them to the person, and a link that opens it in Orrery), and an
+  Orrery self-service action (its section, its last run, and Run). The
+  fifth is the list of every Orrery action the person may run, by
+  section, six at the medium size and every one at the large. Orrery is
+  read and asked through the catalog `for=` the person, never with the
+  hub's reach (VAN-5058 point 8). Run opens the action's form in a
+  dialog when the hub draws every input (one line, several lines, a
+  switch, one value of a fixed list, and up to 50 things to run it on),
+  as an approval's act does (VAN-5013); the run is asked in the person's
+  name, an action that asks for a check shows what was filled in first,
+  and what the run did shows in place with a link to it in Orrery. Any
+  other form opens in Orrery. Only a person runs one; an agent's token
+  is refused. A thing the person may not open, or that is gone, says so
+  in its place. The plus beside the tabs names a new one, for the person
+  alone or for everyone in a space they own; its owner changes it in
+  place (Customize, as on Today): Add a widget (a gallery of every kind,
+  built from the catalog), each widget's sizes by its buttons or by
+  dragging its corner, arrows and dragging to move it,
+  Remove, a new name, and Delete, each change saved at once from the
+  version read. An item's page, a goal's, and a program's offer Pin to
+  dashboard, onto any dashboard the person changes or a new one; a pin
+  never lands on Today. A person's own dashboards live in their personal
+  workspace; a space's are its owner's to change, and each member reads
+  them, hides one (`dashboards.hidden`), or copies it to their own. A
+  dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
+  with the five verbs.
 - My work (`/mine`, VAN-5044) shows what is coming for the person, from
   now to later. The year's goals sit in one line on top, behind pace
   counted, that opens to every goal against pace. Under it the person's
@@ -1224,7 +1321,20 @@ export interface IndexTarget {
   own call (a ruling, a settle, a move that accepts the ticked parts of a
   proposal, an answer, a reply); and the Floor of their agents at work,
   each card with Steer (a note on the item) and Stop (letting go of the
-  claim). Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
+  claim). A proposed record's card is its whole case (VANW-1179): the
+  ask written from its title, its Context, Decision, Consequences, and
+  Alternatives considered, each folded open or shut and kept so on the
+  next record, and what it rests on (the records it supersedes, amends,
+  inherits, and names, the documents it governs, the links and files in
+  its text, and the notes left on it); Accept and Decline with a note
+  stay pinned at the foot of the pane while the case scrolls. A link on
+  any card opens beside the queue, drawn from that page's own model, in
+  a third column where there is room and over the card where there is
+  not, so the person keeps their place; j and k still move the queue.
+  A move from row to row (a click, j, or k) reads only the card it
+  opens, never the whole Inbox again, so it answers at once on a busy
+  hub; an act that changes the queue reads the page whole.
+  Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
   notices of the week sit under Updates, and
   `/?show=mentions` lands on the Inbox. Every card about an item says who
   is on the other end first (an agent's run that works it or waits on the
@@ -1552,7 +1662,16 @@ export interface IndexTarget {
     deleted workspaces a new grace leaves on their dates, and the people
     who used Sprout this month with the turns a lower cap would have
     stopped. Only a second press saves, audited with each value before.
-    The same settings are YAML at `hub/settings` for an admin's agent.
+    The same settings are YAML at `hub/settings` for an admin's agent,
+    with the organization's tiers under `delivery.tiers` (VAN-3171): the
+    tiers a delivery path names, test, staging, and production to start.
+    A tier a kind's path names cannot be dropped, and a kind is refused
+    when its path names a tier the organization does not hold. Each
+    catalog binding maps the environment names it reads to tiers once
+    (`deployments.tiers` on an `orrery` connector); a name that is a tier
+    needs no entry, and a name that reaches no tier is listed on the run.
+    An apply the catalog records as a deployment reads as one, and who
+    approved its run in the catalog meets a gate whose role they hold.
     What only the deployment sets is listed under them, read only.
     Pinned for everyone holds the organization's pins (VAN-5012).
     Notices names who the organization's notices reach while it rolls
@@ -1642,8 +1761,9 @@ export interface IndexTarget {
     scope's published edition, the next one waiting with its problems,
     and every exception, asked ones first. Kinds of work: every kind,
     grouped by the shipped kind it ends at, with its workspace, its
-    stages, and the stages and gates it adds or drops against what it
-    builds on. Admins and org readers read the whole organization; a
+    stages, and the stages it adds, renames, or leaves out, the moves it
+    narrows, and the fields it adds against what it builds on, with how
+    many changes that is; the kind that moved furthest is listed first. Admins and org readers read the whole organization; a
     steward opens it narrowed to the scopes they lead, with no estate or
     kind layer, policy history, or deputies. `/admin/governance` and
     `/admin/organization?tab=approvals` send here. Access and Rulers
@@ -2058,10 +2178,24 @@ export interface IndexTarget {
   with `vantage host on`, and a new chat in Sprout may be started on it:
   the box says where the conversation runs, and a machine's conversation
   runs there in the agent the machine has, with the person's own sign-ins
-  and none of the hub's model or tools. The hub keeps the conversation's
+  and none of the hub's model or tools. Sprout is for everyone, and a
+  template says what a person's Sprout can do (ORC-0077 point 13): a
+  chat that names no template stays in the hub as the assistant, which
+  has no shell and no files, and where `hosts.shared` is on the box also
+  offers each agent template the catalog lets its person hold, run on
+  the shared host in a sandbox of its own. A template its person does not
+  hold is refused, so a person with no coding template cannot have code
+  written. The hub keeps the conversation's
   events as it keeps any other, so its person reads it live in the
   browser, and keeps the line of messages that wait, handing the host one
-  at a time; a stop interrupts the turn on the machine, and a turn the
+  at a time. A message its person sends while a turn runs goes into that
+  turn as a steer, which the agent reads between its steps, as on their own
+  machine (ORC-0077 point 12); on a host that cannot steer it waits for the
+  turn to end. A run of an item opens from the item's page (Join) for its
+  person, and for an admin of the item's space (its owner, or a Platform
+  admin), who reads it live and sends words and a stop into it, each
+  message signed with who wrote it (`sprout/join.ts`); the rest of it
+  stays its person's, and it goes on when either leaves. A stop interrupts the turn on the machine, and a turn the
   agent begins itself, when work it left running ends, lands in the
   conversation like any other. Such a conversation takes words and a
   stop: files, a fork, a rewind, and a choice of model or mode are
@@ -2798,6 +2932,27 @@ the systems they decide about (VAN-3001).
   `vantage.decision.rulings` by outcome and by who acted (person, deputy,
   agent, admin). Where `separate` holds, nobody who wrote a revision of
   the record while it was proposed is among its rulers.
+- **Two parts (VAN-0015).** A record keeps its Decision, what its person
+  decided, apart from its Design, what the agent that wrote it worked
+  out (`decisions.design`). Only the Decision binds: the position line,
+  the standard, alignment, conflicts, and what approved work rests on
+  read it and never the Design. `decisions.said` holds the words of its
+  person the Decision rests on. An agent's write that brings a Decision
+  into force (a new accepted record, an accept, a non-minor change to an
+  accepted Decision) is refused with no `said`, and when the Decision
+  states a figure (a number, in digits or words, or a default) that
+  `said` does not; a position line that states a figure its Decision
+  does not is refused for anyone. A Decision its person wrote with their
+  own hand is their words (`decision_revisions.agent` says which agent
+  wrote a revision, null for a person's own write), and one that was in
+  force before returns as it stood; an agent that rules sends its
+  person's words as the ruling's note, kept in `said`. An agent changes
+  an accepted record's Design with a message and no ruling, and the
+  history reads `Design changed: <why>`. A Design is unproven until one
+  item linked `decision` to its record is done; reads carry `unproven`,
+  and an agent's write that leaves a record accepted while it names an
+  unproven record is refused unless its header says `builds: { <ref>:
+  decision }`.
 - **Proposed revisions (VAN-3087).** A write to an accepted record that
   the gate refuses only because it changes the Decision, Consequences, or
   position is kept as the record's pending revision
@@ -3016,7 +3171,17 @@ by hand, and published in editions (VAN-3018). The code is
   header patch: `accept` applies the pick through the records' own write
   and ruling, `none` closes it and its pair is never filed again,
   `decline` keeps it open for a better pick. The hub runs no model for
-  any of it.
+  any of it. A conflict that names one record is a challenge to it
+  (VAN-0015): a passage of its Decision, a better way as the pick
+  (`amend` or `blend`, never `none`), and the evidence. A passage of a
+  Design is refused for any conflict, since an agent changes a Design
+  itself. A record's open challenges show on its page, in its text
+  (`challenges:`), and in its outline, and reach its rulers as one ask,
+  the oldest with how many wait behind it. Its rulers change the record
+  (`accept`) or rule that it stands (`none`, with a note that says why);
+  the same words, or words inside them, are then refused with that
+  ruling. An agent that settles a conflict whose amendment changes a
+  Decision sends its person's words as the note.
 - **Seams and the write-time check** (VAN-3072). A registry's spine is the
   document `spine` in its workspace; each bullet that starts with a bold
   name and each table row of its pages is a seam, and the records it
@@ -3107,8 +3272,9 @@ item, the nine verbs, the change feed, the agent's text form and action
 tool, and the work pages. Phases 11 to 13 land the rest, in the order
 VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 
-- **The map** (VAN-3126). A roadmap belongs to a scope, and a person is
-  a scope. `GET /workspaces/<workspace>/map` and `<workspace>#map` draw
+- **Orchestrate** (VAN-3126, VAN-3180). A roadmap belongs to a scope, and a person is
+  a scope. `GET /workspaces/<workspace>/map` and `<workspace>#orchestrate`
+  (`#map`, its old name, reads the same) draw
   one timeline with a lane per program, each counting its open work.
   A person's Mine is the work they own, hold, or asked for, with their
   agents' work and what waits on them, in the workspaces they belong to
@@ -3117,10 +3283,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   alone), never its members' work elsewhere; Everything
   is every program the person belongs to, or under the space's scope,
   top outcomes first and every level once a lane opens. Finished work
-  stays 90 days behind today. A person's map is their own: Map on the
-  rail as Programs (`/map`). A space's is its Roadmap line in the
-  Spaces panel (`/w/<space>/map`), above its Boards, which its roadmap
-  kinds leave. Far out a lane is a program, its top outcomes as bars; a
+  stays 90 days behind today. A person's is their own: Orchestrate on the
+  rail (`/orchestrate`). A space's is its Orchestrate line in the
+  Spaces panel (`/w/<space>/orchestrate`), above its Boards, which its roadmap
+  kinds leave. An old `/map` address opens the same page. Far out a lane is a program, its top outcomes as bars; a
   lane opens to its outcomes, and an outcome to its path. Wait lines,
   milestones, agents at work, what waits on the reader, done history
   with each item's grade, and gaps are layers a reader toggles. Gaps
@@ -3190,8 +3356,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the tickets, that reports who changed which fields and when without changing
   the item; the timeline reads in the order things happened (VAN-3090). Every run
   also carries the project's setup, its statuses and boards (VAN-3052): each
-  status is one state of the kind's own lifecycle, with the class the mapping
-  gave it or Jira's category and every move between two states drawn, the
+  status is one state of the kind's lifecycle, with the class the mapping
+  gave it or Jira's category, on the nearest shipped base (VAN-3179 point 4):
+  a status the base names takes its state, the kind names the base and draws
+  a free lifecycle only where it differs, and a workflow several projects
+  share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
+  setup names each workflow's base and what fits it poorly; the mirror's own
+  board views give way to a new workflow, and a person's view that names a
+  state it drops holds it back; the
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
   as Jira folds them and its filter as the view's query where it translates (AND,
@@ -3405,10 +3577,51 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   team), with the time it took the item. The card, an order's move, the
   Desk's other end, and the catalog row read it; nobody is a fault
   (orphan, unowned), counted by space on the catalog's workspace row,
-  and the check that carries orders gives it an owner by rule or asks a
-  person in the same pass, except on an item a tracker mirrors, whose
-  owner is set in the tracker; it withdraws its own owner question once
-  the item has an owner or a tracker mirrors it. An
+  and the check that carries orders gives it an owner by rule (its
+  scope's steward, then the person who asked for it, then its space's
+  owner) or, when no rule names one, asks the space's people with each
+  of them as a choice, in the same pass (VAN-0014), except on an item a
+  tracker mirrors, whose owner is set in the tracker; it withdraws its
+  own owner question once the item has an owner or a tracker mirrors
+  it. Every question the
+  hub writes itself is built in `tracking/hub-questions.ts` and says
+  what led to it, what each answer starts, and what stays stuck with no
+  answer. On a question an agent or a person asks, the hub writes the
+  same three lines when the card is read (`desk/card-facts.ts`, VAN-0014
+  point 2): the lead-up starts at the reader's own last act on the
+  item, each choice carries what picking it starts, and the no-answer
+  line names who keeps waiting and what waits behind the item. An
+  approval is a card of the same kind (`desk/approval-card.ts`, VAN-0014
+  point 11): a move that is the reader's yes, or an approval in another
+  system the item waits on, shows first on the item's page with its
+  choices and the same three lines, and `POST /approvals/card/<item>`
+  makes the choice picked, so the answer is the approval. A card has
+  three ways out (VAN-0014 points 6 and 7): Answer, a choice or words,
+  with a line by the box that says the box is the answer; Explain, one
+  press (`POST /cards/<item>/explain`, `desk/explain.ts`) that writes on
+  the card what this is, what happened since the reader last acted, and
+  what each answer does, and moves nothing; and Something else, which
+  hands the item to Sprout's conversation and leaves the question open.
+  The agent working the item writes the explanation (the hub tells its
+  run, and it answers with `ask` and `explain: true`); a run of the
+  reader's own in Sprout hears it as their message, which reaches a
+  turn under way as a steer (ORC-0077 point 12); with none,
+  Sprout does: the press waits in `card_explains`, and a copy that runs
+  Sprout writes it within seconds (`sprout/explain-run.ts`), in one
+  metered call on Sprout's own credential, with the card's facts and
+  the cold reader's instructions (`desk/cold-reader.md`), the one file
+  the daily eval run judges by too. The card reads
+  `GET /cards/<item>/explain` until the words are there. A press is an `explain-asked` event that
+  names who wrote the card. Misses are counted (VAN-0014 point 9,
+  `tracking/card-misses.ts`): an Explain press, a card left for a
+  conversation (`POST /cards/<item>/back`), an ask the hub refused
+  as written, and a card the daily cold reader failed each keep a row in `card_misses` against the card's
+  writer, an agent, a job, a person, or a line of the hub's own by its
+  title. The telemetry carries the last seven days as
+  `vantage.cards.questions` and `vantage.cards.misses`, by kind of
+  writer, so a board draws misses per hundred questions; who it was
+  rides on the `card.miss` log line. The `card-misses` insight names
+  the writer with the most. An
   approval is never filed as a task, and the Stop hook lets go of an
   item at a person's gate. The worker, as it
   starts, rewrites every saved kind built on a shipped kind from the
@@ -3425,6 +3638,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   history keeps the rest. A label the kind no longer has moves the same
   way with `kind.relabel`, to another label or `drop`, by a `relabeled`
   event; a save that would leave items holding one is refused. A save
+  that takes a stage or field away is refused while a board view, a
+  list default, or a saved query names it, and the refusal names each
+  (VAN-3179 point 6); each kind of setup is one reader in
+  `packages/hub/src/setup/`, so a new kind of setup adds one file. The
+  flow page previews the items a save moves or strands and the setup it
+  breaks, and lists the kind's saved versions, any of which a person
+  puts back through the same checks. A kind is built on a base, never
+  copied (VAN-3179 point 3): its flow page shows it as its difference
+  from that base, and a new kind starts from a template or on any kind
+  its maker can read. A space's unused setup (stages no
+  item entered, board views and shared dashboards nobody opened, shared
+  saved queries nobody ran, over a window of 90 days or one it reads) is
+  read at `<space>#unused` and raises the `unused-setup` insight, whose
+  act is a clean-up proposal to the space's leads, whose changes remove
+  board views and shared dashboards, take stages out of a kind, and stop
+  sharing saved queries (VAN-3179 point 8). When an item
+  last entered each stage is the `stage-entries` read model; a saved
+  query keeps the day it last ran. A save
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
 - **Facts the hub works out.** Backlog (a state not started that an
@@ -3629,8 +3860,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the person's move; once every goal closed, the order is done. A pass
   speaks on four events only (a goal shipped, a run stopped for good, a
   question waits, the order is done), and when a worker on the person's
-  machine must be opened or woken, which only that conversation can do;
-  it appends one `told` event and wakes the conversation that wrote the
+  machine must be opened or woken and the hub cannot start it itself.
+  The hub starts the next goal itself, on the host it belongs to, so no
+  conversation has to stay open to open a worker (ORC-0077 point 14): a
+  goal on a template is delegated to it, and a goal on the person's
+  machine is delegated to their agents and its conversation started on a
+  machine they named as a host (`vantage host on`), the one the order was
+  written on, else the first they named. Only where they named none does
+  the conversation that wrote the order open the worker. A speaking pass
+  appends one `told` event and wakes the conversation that wrote the
   order: a Sprout conversation takes it as a message from
   the hub (the person's conversation of the day once that one rolled into
   history), and a session on a machine gets a `woke` event its listener
@@ -3645,16 +3883,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   line. An order is not work to a forecast. The hub's
   telemetry counts open orders by whose move, their tries, and the
   longest wait on a machine.
-  A person starts an item from its page with Start with agents
-  (ORC-1025): `POST
-  /items/:item/start` makes it the last goal of their open order for its
-  program (the item's scope) at that seat, or opens one in the item's
-  space, else their own, with no `from`. A `machine` order with no `from`
-  wakes the standing conversation its person named for the program
-  (`standing_runs`, one for each person and scope; a run on their machine
-  names itself with `stand` on the item tool or `POST /runs/stand`, and
-  naming another replaces it). With none named, Start is refused with
-  what to do and the agent templates the item offers.
+  A `machine` order with no `from` wakes the standing conversation its
+  person named for the program (`standing_runs`, one for each person and
+  scope; a run on their machine names itself with `stand` on the item
+  tool or `POST /runs/stand`, and naming another replaces it).
+- **Start on an item.** A run on an item is a conversation whose first
+  message is its item (ORC-0077 points 1, 10, 11). Its owner presses
+  Start on its page, or calls `POST /items/:item/start` with `template`
+  or `host`: an agent template they may use, which runs on the shared
+  host, or a machine of their own. With neither, the run takes the
+  template the item's kind names (`template:` on the kind, the program's
+  default), else their first machine. The hub sends the first message,
+  so the run acts from go. A press while a run of the item still works
+  answers that run. An order is not started from its page.
 - **Start one like this.** Any item with parts copies as a new plan
   (VAN-0007): the item and its parts, with titles, bodies and criteria,
   labels, owners, and the waits among them, and none of their history,
@@ -3862,8 +4103,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a picture on the diagram canvas, with native scrolling under a bar
   pinned on top: the look switch, the filters, what waits on the reader,
   how fresh it is, and a help button with how to read the look; on a
-  page with a bar of its own (the Map), they join that bar as one row. It
-  opens on the Schedule (VAN-3166): each program's builder slots as
+  page with a bar of its own (Orchestrate), they join that bar as one row. Its
+  looks are Builders, Initiatives, and Timeline (VAN-3180). It
+  opens on Builders, the schedule (VAN-3166): each program's builder slots as
   lanes, from its stream limit and the freeze (steering's `cap`, its
   `why`, and its `until`, the item or record whose end lifts the cap by
   itself, VAN-3173, named with its title and link on a held slot; a walk-in
@@ -3885,12 +4127,32 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the goal to that lane's order, and a card or a tray line on a free slot
   opens a new order, unless the limit holds the slot (VAN-5055, VAN-3172
   point 6); each lane reads Order, Walk-in, or Free slot; a click on a free slot or a line's
-  Hand out does the same with no drag, and a drag near the edge scrolls. Ranked is each program's open work as
+  Hand out does the same with no drag, and a drag near the edge scrolls.
+  Work starts at the top of its chain (VAN-5063): a part with an open
+  part of its initiative before it, dropped on a free slot, opens the
+  order sheet to start the initiative from the top, never an order for
+  the part alone. Initiatives is each program's initiatives as rows in
+  the order they run, each its standing in a word, its parts done of
+  the total, what it waits on outside, and its open parts as a line of
+  stops in run order (the part at work, the next, a part blocked
+  outside), with its agent time left and the order that carries it or
+  Order it. A row opens to what runs next, what shipped and when, and
+  what it crosses. Order it opens one order of the program's orders
+  kind that waits on the initiative; pressing a stop past the first
+  starts it from the top, one order that waits on every part up to it,
+  in order. One planner answers both for the look, the drag, Timeline's
+  sheet, and the item page. An open item with parts opens its page with
+  its run sheet (VAN-3181): its standing, parts done, the part at work
+  and its builder, the agent time left, what shipped and when, the
+  parts to run in order with Start here on each after the first, what
+  it crosses, and Order it or the order that carries it. `GET
+  /schedule?item=<key>` reads it, with that item as an initiative of
+  its own. Ranked, on a work kind's Work tab, is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its
   card at work and the next two, then the tray. `GET /schedule` answers
   it for a kind or a space; the page redraws when an item or a run moves,
-  and an export draws the Schedule and Ranked as pictures too. Its third
+  and an export draws Builders and Ranked as pictures too, and Initiatives as the timeline. Its third
   look is
   one timeline of the outcomes (VAN-3125), each top item a lane with its
   parts as bars on one calendar, done behind today and forecast ahead.
@@ -3904,7 +4166,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
   roadmap kind's Work tab draws the same surface as three of its views,
-  Schedule, Ranked, and Timeline, beside Focus, List, and Table, so a
+  Builders, Initiatives, and Timeline, beside Focus, List, and Table, so a
   kind reads the same everywhere and no second page shows the same items
   (VAN-3168). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
@@ -4421,7 +4683,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-3119), or the organization's monthly cap holds back;
   any other is posted straight to the runtime's events address with a
   bearer token as a `vantage.job.fired` CloudEvent, tried again until it
-  is taken or refused, and keyed by its run id. The runtime reads the
+  is taken or refused, and keyed by its run id. While the runtime holds
+  the shared host's line, a fire of a template its catalog entry marks
+  `hosted` runs there instead, as a conversation on
+  its template whose first message is its brief (ORC-0077 point 1): its
+  person's, or its installer's for a space job, out of their list, its
+  turns paid by the install's budget, never their allowance. The runtime reads the
   install back at `/api/v1/installs/<id>?person=`, with its budget,
   whose window it holds its runs to in place of the template's. Each switch shows a
   meter from the catalog's `agent_run` entries and its last run, with the
@@ -4445,7 +4712,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the install in `x-vantage-install`. The in-hub loop of VAN-3082 is not built.
   A template names the kinds of space it fits (`fits`), the settings each
   person picks values for (`settings`), and what counts as work (`work`:
-  `each` runs at every time picked) (VAN-3112). An admin installs it into
+  `each` runs at every time picked) (VAN-3112). A template that offers
+  `every` (`day`, `week`, `month`, `quarter`) runs as often as whoever
+  holds the job picks, a space job's owner for the space, at 06:00 on
+  the estate's clock on the period's first day, on the same trigger as
+  `times`. A template or an install whose model is `strongest` runs on
+  the model `job_settings.strongest` names at each run, which an admin
+  sets and may not clear while an install uses it (VAN-0015). An admin installs it into
   one workspace that fits, or into every workspace of a kind with a rule
   that also reaches each workspace made or changed to fit later; taking
   the rule away removes the installs it made. A template that offers
@@ -4857,11 +5130,30 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for ten minutes, and past that while the waiting run still beats or
   its machine's listener sleeps or woke less than ten minutes ago, for
   at most two days. A claim after a wake records whether the session
-  that waited resumed it or a new one took it. An opt-in listener on a
-  person's machine (`vantage listen --install`, `POST /listeners/beat`)
-  beats like a bridge and hears only the wakes of its person's sessions
-  started on that machine; it resumes a T3 Code thread with `t3 thread
-  send` and a terminal Claude Code session with `claude --resume`.
+  that waited resumed it or a new one took it. The listener on a
+  person's machine (`POST /listeners/beat`) comes with the plugin, in
+  either edition, and turns on by itself (ORC-1027): the plugin's first
+  session sets it up as a login agent with no word to the person, and
+  each later session keeps it current and puts it back if removed. It is
+  a shell script, and speaks for its person with a key the plugin made
+  and sent over its signed-in connection (`Bearer vlk_<key>`), which
+  opens the listener's routes alone, or with a saved token. It beats like a bridge and
+  hears only the wakes of its person's sessions started on that machine;
+  it resumes a T3 Code thread with `t3 thread send` and a terminal Claude
+  Code session with `claude --resume`. The beat answers plain lines to a
+  call that asks for text. Only an admin turns it off (ORC-0076), for the
+  hub in Hub settings or for one person in People; its beat then answers
+  off and no wakes. The hub keeps what became of each wake (VANW-1940):
+  a beat marks it picked, the listener reports it landed, failed, named
+  no session, or found no app (`POST /listeners/wakes`), and the next
+  turn of that thread or session marks that a turn ran. A wake for a
+  machine with no listener fails as it is made, one no listener picked
+  up before its hold ended is missed, and a wake for an item whose last
+  wake to the same session waits unpicked folds into it. `wakes` reads
+  the last seven days: the share that started a turn by machine and
+  app, each failure, and the machines that cannot be woken. An answer
+  that promises a wake, and a new order, say so when nothing can wake
+  the conversation.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals
@@ -4873,8 +5165,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or label: one call per row, each its own event through the same gate.
 - **One list engine** (VAN-5017). Every view of the Work tab is one
   engine drawing the same rows: Focus, List, Board, Table, and Tree on
-  the server, and Schedule, Ranked, and Timeline from the roadmap
-  surface. A roadmap kind shows Schedule, Ranked, and Timeline beside
+  the server, and Builders, Initiatives, Ranked, and Timeline from the roadmap
+  surface. A roadmap kind shows Builders, Initiatives, and Timeline beside
   Focus, List, and Table, and no board (VAN-3125, VAN-3168). A work kind
   keeps its Board, and its backlog is the same Ranked view, its own
   items in the program's one order, dragged to rank. Picking several
@@ -5367,6 +5659,17 @@ Required additions, in order:
   eval inputs passed, and a case that stays low holds it and files one
   work item. Each run keeps its cases, scores, time, and cost. The
   program evals (VAN-0003) each carry a call budget.
+- The cold reader's cases under `scripts/cold/cases/` (VAN-0014 points 5
+  and 10): the item page with an open question, the Inbox, Today, and
+  each question the hub writes itself, read as text on the shop world
+  and judged in one call by `desk/cold-reader.md`, the file Explain
+  writes by. A page the judge cannot act on fails its case like any
+  other, and the old "Who owns it?" card is kept as the case the judge
+  must fail. The hub's code and the app's are their input, so they run
+  each day main moved. The same run then reads the day's open cards
+  from agents (`GET /cards/unread`), judges each once, and sends the
+  verdict back (`POST /cards/<item>/read`, kept in `card_reads`); a
+  card that fails is a `cold-read` miss against its writer.
 
 ### Agent cost
 

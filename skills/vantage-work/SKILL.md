@@ -76,6 +76,34 @@ lifecycle moves it through, and the people and runs that hold it. Read
    open to you; a refused move names them too, so you never read the
    lifecycle first.
 
+## Read each record for what its person wanted
+
+A record the item follows is what its person decided on the day they
+decided it. Read it for what they wanted, never as a fence
+(`guide#challenging-a-record`). Its Decision and `said:` are theirs. Its
+Design is the writing agent's advice, and binds nobody.
+
+Before you build to a record, ask one thing: is this still the best way
+to get what its person wanted? The item's notes, what the code does now,
+and the records written since all count. Agreeing because it is written
+is not an answer.
+
+- **A better way than its Design:** change the Design with a
+  `vantage_patch` and a `message` that says why
+  (`guide#a-records-two-parts`), and build your way. Ask nobody.
+- **A better way than its Decision:** file a challenge on the record, a
+  `vantage_write` to `conflicts` naming the one record: the passage, the
+  better way, and the evidence you saw. Never change the Decision, and
+  never build around it.
+- **Keep working to the record** while the challenge waits. Stop, and
+  ask on the item, only when the work would be thrown away if the
+  challenge wins.
+- **Tell your person in your closing reply:** the record, the challenge
+  as its link, the better way in a line, and that it waits on the
+  record's rulers.
+- Words its rulers ruled to stand are not challenged again. The hub
+  refuses with their ruling: work to the record.
+
 ## Start from a conversation
 
 Work a person asks for in a conversation is tracked work too, and it is
@@ -265,6 +293,11 @@ you; these are the ones that differ:
   from the version you last read whole, so read before you write
   (guide#many-writers-at-once).
 - Edit code only in your own worktree, and land from it.
+- Asked when an item lands, what it waits on, or what must happen to get
+  it done, or refused a claim because its line is busy, read
+  `<KEY>#path` and answer from it in its order: the person steps first,
+  then each lane's steps, then the finish in agent time and the fast
+  path, as choices you take none of (guide#the-path).
 - A note is what a teammate would write on the ticket for whoever picks
   it up later: a finding that changes the work, a change you made and how
   to undo it, a blocker, or a link to proof or a diagram. A few lines
@@ -289,12 +322,21 @@ you; these are the ones that differ:
   (what the answer unblocks), and `"choices": [{"label": "East", "line":
   "Closer to the shop."}, {"label": "West", "line": "Cheaper.", "pick":
   true, "because": "The shop reads prices once a day."}]`: every choice
-  needs a line, and one is your pick with its reason. When the answer is
-  a fact only they hold, send `"words": true` in place of choices. The
+  needs a line, and one is your pick with its reason. Choices are the
+  norm: send them whenever the answers can be listed (people, items,
+  dates, yes or no). Only when the answer is a fact nobody but they
+  hold, send `"words": true` in place of choices. The reader is a
+  person back from a month away (VAN-0014): the hub adds what led
+  here, what each answer starts, and what stays stuck with no answer,
+  so never write those, and never let `why` say the question again. The
   hub refuses any other shape. A question that reads badly is reworded
   in place with `"reword": true`, never withdrawn and asked
-  again. It moves nothing: the item stays in its state, reads as
-  waiting on that person, and leaves the queue until they answer. Stop; do not guess. The hub
+  again. When the hub tells you your person pressed Explain on a card
+  you wrote, send the explanation with `"explain": true` (what this
+  is, what happened since they last acted, what each answer does) and
+  keep waiting: the question stays open. A question moves nothing: the
+  item stays in its state, reads as waiting on that person, and leaves
+  the queue until they answer. Stop; do not guess. The hub
   tells the item's owner through Dispatch, and tells your person when it
   is answered; you never send the notice yourself.
 - A question you asked is no longer needed: the fact that settles it

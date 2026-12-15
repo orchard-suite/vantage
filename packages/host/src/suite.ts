@@ -182,6 +182,31 @@ export const CASES: readonly Case[] = [
     },
   ],
   [
+    'a steer reaches the turn under way as an instruction, and one with no turn running is refused',
+    async (t) => {
+      const c = t.fresh();
+      await t.start(c);
+      const long = await t.send(c, ASKS.long);
+      await t.bench.event(c, 'text', (e) => e.turn === long);
+      const steer = { do: 'steer' as const, conversation: c, turn: long, message: `msg_steer_${long}`, words: ASKS.reply('PEAR') };
+      const r = await t.bench.ask(steer);
+      if (t.cannot('steer')) {
+        refused(r, 'cannot', 'a steer on a host that said it cannot');
+        await t.bench.ask({ do: 'interrupt', conversation: c });
+        await t.ended(c, long);
+        return;
+      }
+      expect(r.ok, `the steer was refused: ${r.ok ? '' : `${r.why}: ${r.says}`}`);
+      const read = await t.bench.event(c, 'steered', (e) => e.message === steer.message);
+      expect(read.event.taken, 'the agent let the steer go unread while its turn ran');
+      const end = await t.ended(c, long);
+      expect(end.outcome === 'done' && end.said.includes('PEAR'), `the steered turn ended ${end.outcome} and said "${end.said.slice(-200)}"`);
+      const began = t.bench.heard(c).filter((f) => f.event.kind === 'turn.started').length;
+      expect(began === 1, `the steer began ${began - 1} turns of its own, and it joins the turn under way`);
+      refused(await t.bench.ask({ ...steer, message: 'msg_steer_late' }), 'no-turn', 'a steer into a turn that ended');
+    },
+  ],
+  [
     'a send the host already took begins nothing when it comes again',
     async (t) => {
       const c = t.fresh();

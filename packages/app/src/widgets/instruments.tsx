@@ -214,14 +214,14 @@ export function ShippedWidget({ data, size }: { readonly data: WidgetData['shipp
   );
 }
 
-const GRADE: Readonly<Record<TodayProgram['grade'], string>> = {
+export const GRADE: Readonly<Record<TodayProgram['grade'], string>> = {
   'on track': 'ok',
   watch: 'warn',
   'at risk': 'bad',
 };
 
 /** A program's work as one bar: done, in progress, not started, and parked. */
-function Split({ s }: { readonly s: TodayProgram['split'] }) {
+export function Split({ s }: { readonly s: TodayProgram['split'] }) {
   const all = s['not-started'] + s['in-progress'] + s.done + s.parked;
   if (!all) return <span className="wg-none">No work yet</span>;
   const parts = [
@@ -238,7 +238,7 @@ function Split({ s }: { readonly s: TodayProgram['split'] }) {
       <span className="wg-key">
         {parts
           .filter(([, n]) => n)
-          .map(([, n, w]) => `${n} ${w}`)
+          .map(([, n, w], i) => `${n}${i ? '' : n === 1 ? ' item' : ' items'} ${w}`)
           .join(' · ')}
       </span>
     </span>
@@ -272,7 +272,7 @@ export function ProgramsWidget({ data, size }: { readonly data: WidgetData['prog
           </span>
         ) : undefined
       }
-      more={{ href: '/map', text: 'Programs' }}
+      more={{ href: '/orchestrate', text: 'Orchestrate' }}
     >
       {data.rows.length ? (
         <Few items={data.rows} keep={3} word="programs">
@@ -281,7 +281,7 @@ export function ProgramsWidget({ data, size }: { readonly data: WidgetData['prog
               {shown.map((p) => (
                 <li key={p.scope}>
                   <p>
-                    <a href={p.href}>{p.name}</a> is <span className={`wg-grade g-${GRADE[p.grade]}`}>{p.grade}</span>
+                    <a href={p.href}>{p.name}</a> is <span className={`wg-grade g-${GRADE[p.grade]}`}>{p.grade === 'watch' ? 'on watch' : p.grade}</span>
                     {p.why ? `: ${p.why}` : '.'}
                   </p>
                   <Split s={p.split} />

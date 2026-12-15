@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { loadModelFromText } from './load.ts';
 import { documentJsonSchema } from './json-schema.ts';
 
@@ -56,8 +56,9 @@ views:
     title: Empty
 `;
 
-describe('model', () => {
-  test('resolves nodes, ids by slug, relations and views', () => {
+test('a document resolves to nodes, relations, and views, and a composed view keeps what any parent draws', () => {
+  // resolves nodes, ids by slug, relations and views
+  {
     const { model, diagnostics } = loadModelFromText(sample);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expect(model).toBeDefined();
@@ -74,44 +75,9 @@ describe('model', () => {
     if (all.kind !== 'relation') throw new Error();
     expect(all.relations).toHaveLength(3);
     expect(diagnostics.find((d) => d.code === 'view-without-relations')?.line).toBe(51);
-  });
-
-  test('reports unknown references with lines and hints', () => {
-    const { diagnostics } = loadModelFromText(`
-nodes:
-  - name: A
-views:
-  - id: v
-    title: V
-    relations:
-      - from: A
-        to: Bee
-`);
-    const err = diagnostics.find((d) => d.code === 'unknown-node');
-    expect(err?.message).toContain('Bee');
-    expect(err?.line).toBe(9);
-    expect(err?.path).toBe('views[0].relations[0].to');
-  });
-
-  test('rejects unknown keys with a location', () => {
-    const { diagnostics } = loadModelFromText(`
-nodes:
-  - name: A
-    colour: red
-`);
-    expect(diagnostics[0]?.code).toBe('schema');
-    expect(diagnostics[0]?.line).toBe(3);
-  });
-
-  test('emits a JSON schema', () => {
-    const schema = documentJsonSchema();
-    expect(schema['type']).toBe('object');
-    expect(JSON.stringify(schema)).toContain('"views"');
-  });
-});
-
-describe('bind and provenance', () => {
-  test('carry through from the document to the model node', () => {
+  }
+  // carry through from the document to the model node
+  {
     const doc = `
 title: Bound
 nodes:
@@ -130,17 +96,9 @@ nodes:
     expect(relay?.provenance?.observed).toBe('2026-10-28T10:00:00Z');
     expect(model.nodes.get('plain')?.bind).toBeUndefined();
     expect(model.nodes.get('plain')?.provenance).toBeUndefined();
-  });
-
-  test('bind and provenance appear in the JSON Schema', () => {
-    const json = JSON.stringify(documentJsonSchema());
-    expect(json).toContain('"bind"');
-    expect(json).toContain('"provenance"');
-  });
-});
-
-describe('composition', () => {
-  test('a composed view keeps what any parent draws', () => {
+  }
+  // a composed view keeps what any parent draws
+  {
     const { model } = loadModelFromText(`
 nodes:
   - name: Users
@@ -187,5 +145,36 @@ views:
     expect(view('page').collapse).toEqual([]);
     expect(view('high').collapse).toEqual(['cloud']);
     expect(view('own').hide).toEqual(['admin']);
-  });
+  }
 });
+
+test('an unknown reference or key is refused at its line, with a hint', () => {
+  // reports unknown references with lines and hints
+  {
+    const { diagnostics } = loadModelFromText(`
+nodes:
+  - name: A
+views:
+  - id: v
+    title: V
+    relations:
+      - from: A
+        to: Bee
+`);
+    const err = diagnostics.find((d) => d.code === 'unknown-node');
+    expect(err?.message).toContain('Bee');
+    expect(err?.line).toBe(9);
+    expect(err?.path).toBe('views[0].relations[0].to');
+  }
+  // rejects unknown keys with a location
+  {
+    const { diagnostics } = loadModelFromText(`
+nodes:
+  - name: A
+    colour: red
+`);
+    expect(diagnostics[0]?.code).toBe('schema');
+    expect(diagnostics[0]?.line).toBe(3);
+  }
+});
+

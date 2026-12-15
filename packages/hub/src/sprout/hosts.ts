@@ -5,8 +5,11 @@
  * conversations, and only where the estate lets people name one
  * (`hosts.own_machines` in Sprout's settings). The setting is the admin's
  * switch: off, no machine is named, no conversation is sent to one, and a
- * machine's line to the hub is refused.
+ * machine's line to the hub is refused. The shared host is Graft, which runs
+ * a conversation on an agent template its person holds, in a sandbox of its
+ * own, where the estate turns it on (`hosts.shared`).
  */
+import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
@@ -17,6 +20,27 @@ import type { Owner } from './store.ts';
 /** One person's machine. */
 export interface HostKey extends Owner {
   readonly machine: string;
+}
+
+/** The host a conversation names when it runs on the shared host, Graft, in a sandbox of its own. No machine takes this name. */
+export const SHARED_HOST = 'sandbox';
+
+/** The shared host's line: every person's conversations on it, in one organization. */
+export interface SharedLine {
+  readonly orgId: string;
+  readonly machine: typeof SHARED_HOST;
+  readonly userId?: undefined;
+}
+
+/** A line to a host: one person's machine, or the shared host. */
+export type Line = HostKey | SharedLine;
+
+/** The shared host's line for an organization. */
+export const sharedLine = (orgId: string): SharedLine => ({ orgId, machine: SHARED_HOST });
+
+/** Whether the organization runs conversations on agent templates on the shared host. */
+export async function sharedHost(db: Db, orgId: string): Promise<boolean> {
+  return (await sproutSettings(db, orgId)).sharedHost;
 }
 
 /** How long a machine's line may be quiet before a conversation says it waits on the machine. */
@@ -35,6 +59,7 @@ export async function ownMachines(db: Db, orgId: string): Promise<boolean> {
 /** Names a machine as a host of its person's conversations. Naming one again changes nothing. */
 export async function nameHost(db: Db, key: HostKey): Promise<void> {
   if (!(await ownMachines(db, key.orgId))) throw new HttpError(403, OFF);
+  if (key.machine === SHARED_HOST) throw new HttpError(409, `${SHARED_HOST} is the name of the hub's shared host; give the machine another`);
   await db.query('insert into sprout_hosts (org_id, user_id, machine) values ($1, $2, $3) on conflict do nothing', [key.orgId, key.userId, key.machine]);
 }
 

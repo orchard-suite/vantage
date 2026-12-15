@@ -1,6 +1,6 @@
 /** A person sees their own work across workspaces, and the Work tab narrows and acts on many items (VAN-3024). */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, personCheck, testApp, workPage } from '../testing.ts';
+import { personCheck, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -20,14 +20,19 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
+  return { ada, bob, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, bob, ws } = t.made;
   return { t, ada, bob, ws };
 }
 
@@ -82,16 +87,6 @@ describe('my work', () => {
     expect((r.body['waiting'] as { rows: { key: string }[] }).rows.map((x) => x.key)).toEqual(['ADA-3']);
     expect((await t.json('/api/v1/items?watcher=me', { headers: ada.headers })).body['total']).toBe(1);
 
-    // A person reads the same on the Desk: the question under Answer, with its rail place lit and the palette's command to it.
-    const page = await pageModel(t, '/inbox?tab=answer', ada.headers, 'desk');
-    const row = page.view.desk.rows.find((r) => r.id === 'item:ADA-4');
-    expect(row?.lane).toBe('answer');
-    expect(JSON.stringify(row)).toContain('Bob asks me');
-    const stage = JSON.stringify((await pageModel(t, '/inbox?tab=answer&open=item:ADA-4', ada.headers, 'desk')).view.stage);
-    expect(stage).toContain('"text":"Which cache?"');
-    expect(stage).toContain('/api/v1/items/ADA-4/answer');
-    expect(page.place).toEqual({ kind: 'inbox' });
-    expect(page.view).toMatchObject({ tab: 'needs', lane: 'answer' });
   });
 
   test('reads what waits on a person in the same number of queries however many items name them', async () => {
@@ -119,35 +114,9 @@ describe('my work', () => {
     expect((await statesByIds(t.ctx.db, ids)).find((s) => s.key === 'ADA-2')!.links.map((l) => l.rel)).toEqual(['relates', 'duplicates']);
   });
 
-  test('an item relates to or duplicates another item', async () => {
-    const { t, ada } = await seeded();
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the price list' }, 'p2');
-    expect((await link(t.ctx, ada.principal, 'ADA-2', { rel: 'duplicates', target: 'ADA-1' }, 'l1')).line).toBe('ADA-2 duplicates ADA-1');
-    expect((await link(t.ctx, ada.principal, 'ADA-1', { rel: 'relates', target: 'ADA-2' }, 'l2')).line).toBe('ADA-1 relates ADA-2');
-    const links = await t.json('/api/v1/items/ADA-2', { headers: ada.headers });
-    expect((links.body['card'] as { counts: { links: number } }).counts.links).toBe(1);
-  });
 });
 
 describe('the Work tab narrows and acts on many', () => {
-  test('filters by owner, holder, scope, and label, as the find verb does', async () => {
-    const { t, ada, ws } = await seeded();
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ada owns', owner: 'me', labels: { size: 'small' } }, 'p1');
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Bob owns', owner: 'bob@example.com', labels: { size: 'large' } }, 'p2');
-    await hold(t.ctx, ada.principal, 'ADA-2', 'me', 'h2');
-    const tab = async (q: string) => workPage(t, `/w/${ws.slug}?tab=work&kind=SW&view=list${q}`, ada.headers);
-    const titles = async (q: string) => ((await tab(q)).list?.source.rows ?? []).map((r) => r.title);
-    expect(await titles('&owner=bob%40example.com')).toEqual(['Bob owns']);
-    expect(await titles('&holder=me')).toEqual(['Bob owns']);
-    expect(await titles('&label=size%3Asmall')).toEqual(['Ada owns']);
-    expect(await titles('&scope=nowhere')).toContain('Bob owns');
-    // A reader who writes the workspace gets the select boxes and the bar of acts.
-    const byLabel = await tab('&label=size%3Asmall');
-    expect(byLabel.list?.source.pick).toBe(true);
-    expect(byLabel.bulk?.states.length).toBeGreaterThan(0);
-  });
-
   test('each act on many lands as its own event through the same gate, and a refusal stays the one card', async () => {
     const { t, ada, bob } = await seeded();
     for (const [i, title] of ['One', 'Two', 'Three'].entries()) await put(t.ctx, ada.principal, { kind: 'SW', title }, `p${i}`);

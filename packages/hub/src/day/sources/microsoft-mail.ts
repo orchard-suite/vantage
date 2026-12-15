@@ -1,15 +1,20 @@
 /**
  * A person's mail for their day, read on Graph as them (VAN-3157): what
  * came, wherever it sits now, and what they sent. Each mail that came says
- * whether it came from outside the organization, from their manager, marked
- * important, or sorted out of Focused; whether they replied to it or
+ * whether it came from outside the organization, from an inside mailbox
+ * that is no person (an alert), or from a colleague (with their directory
+ * id, for their photo); from their manager, marked important, or sorted
+ * out of Focused; whether they replied to it or
  * forwarded it; and whether it was deleted, archived, or filed since. A
  * sent mail that answers a mail of the same day names it, and that mail
  * names its answer.
  *
  * Only the ids of the person's well-known folders are kept, in memory, so
- * a read costs no call to find them again. The organization's domains and
- * the manager's address are read with the day and dropped with it.
+ * a read costs no call to find them again. The organization's domains, the
+ * manager's address, and who in the directory sent each mail are read with
+ * the day and dropped with it. A mark the directory cannot back is left
+ * off: unread domains mark nothing outside, and an unread directory marks
+ * no alert.
  */
 import type { Activity, DayWindow, MovedTo, ProductCall } from '../activity.ts';
 
@@ -80,12 +85,44 @@ export async function wellKnown(call: ProductCall, person: string | undefined): 
   return out;
 }
 
-/** The domains the organization owns, lower case; the person's own domain when the organization cannot be read. */
-export async function domainsOf(call: ProductCall, person: string | undefined): Promise<ReadonlySet<string>> {
-  const own = person?.split('@')[1]?.toLowerCase();
+/**
+ * The domains the organization owns, lower case; none when the organization
+ * cannot be read. An organization holds many domains, so the person's own
+ * is never a stand-in: a colleague on another would read as outside.
+ */
+export async function domainsOf(call: ProductCall): Promise<ReadonlySet<string>> {
   const got = await call('/v1.0/organization', { $select: 'verifiedDomains' }).catch(() => undefined);
-  const listed = got && got.status < 300 ? ((got.body as List<{ verifiedDomains?: readonly { name?: string }[] }>).value ?? []).flatMap((o) => o.verifiedDomains ?? []).flatMap((d) => (d.name ? [d.name.toLowerCase()] : [])) : [];
-  return new Set([...listed, ...(own ? [own] : [])]);
+  if (!got || got.status >= 300) return new Set();
+  return new Set(((got.body as List<{ verifiedDomains?: readonly { name?: string }[] }>).value ?? []).flatMap((o) => o.verifiedDomains ?? []).flatMap((d) => (d.name ? [d.name.toLowerCase()] : [])));
+}
+
+/** How many addresses one directory read asks about: Graph takes at most 15 values in an `in` filter. */
+const ASKED = 15;
+
+/** Who in the directory an address is: a person, with their id for their photo, or a mailbox that is no person. */
+export type Sender = { readonly person: true; readonly id: string } | { readonly person: false };
+
+/**
+ * Who in the directory sent each inside mail, by address; none when the
+ * directory cannot be read. A user with a given name or a surname is a
+ * person; one with neither (a shared mailbox) or an address no user holds
+ * (a group, an app) is not.
+ */
+export async function sendersOf(call: ProductCall, addresses: readonly string[]): Promise<ReadonlyMap<string, Sender> | undefined> {
+  const asked = [...new Set(addresses)].filter((a) => a.includes('@') && !a.includes("'"));
+  if (!asked.length) return new Map();
+  const out = new Map<string, Sender>();
+  for (let i = 0; i < asked.length; i += ASKED) {
+    const part = asked.slice(i, i + ASKED);
+    const got = await call('/v1.0/users', { $filter: `mail in (${part.map((a) => `'${a}'`).join(',')})`, $select: 'id,givenName,surname,mail', $top: String(ASKED) }).catch(() => undefined);
+    if (!got || got.status >= 300) return undefined;
+    const users = (got.body as List<{ id?: string; givenName?: string | null; surname?: string | null; mail?: string | null }>).value ?? [];
+    for (const a of part) {
+      const u = users.find((x) => x.mail?.toLowerCase() === a);
+      out.set(a, u?.id && (u.givenName || u.surname) ? { person: true, id: u.id } : { person: false });
+    }
+  }
+  return out;
 }
 
 /** The person's manager's address, lower case; none when they have none or it cannot be read. */
@@ -114,6 +151,8 @@ export interface MailMarks {
   readonly folders: ReadonlyMap<string, WellKnown>;
   readonly domains: ReadonlySet<string>;
   readonly manager?: string;
+  /** Who in the directory sent each inside mail, by address; none when it was not read. */
+  readonly senders?: ReadonlyMap<string, Sender>;
 }
 
 /** The names of the person's own folders that hold mail of the day, a few at most. */
@@ -135,6 +174,8 @@ function cameOf(m: Message, marks: MailMarks, names: ReadonlyMap<string, string>
   const moved: MovedTo | undefined = !m.parentFolderId || !marks.folders.size || folder === 'inbox' ? undefined : folder ? MOVED[folder] : 'filed';
   const verb = Number(m.singleValueExtendedProperties?.find((p) => p.id?.toLowerCase() === VERB.toLowerCase())?.value);
   const named = moved === 'filed' && m.parentFolderId ? (folder === 'junkemail' ? 'Junk Email' : names.get(m.parentFolderId)) : undefined;
+  const outside = !!from && outsideOf(from, marks.domains);
+  const sender = !outside && from ? marks.senders?.get(from) : undefined;
   return {
     id: `mail:${m.id}`,
     kind: 'mail-in',
@@ -142,7 +183,8 @@ function cameOf(m: Message, marks: MailMarks, names: ReadonlyMap<string, string>
     title: m.subject || '(no subject)',
     who: [nameOf(m.from)],
     ...(m.webLink ? { href: m.webLink } : {}),
-    ...(from && outsideOf(from, marks.domains) ? { outside: true } : {}),
+    ...(outside ? { outside: true } : {}),
+    ...(sender ? (sender.person ? { photo: sender.id } : { alert: true }) : {}),
     ...(from && marks.manager && from === marks.manager ? { manager: true } : {}),
     ...(m.importance === 'high' ? { important: true } : {}),
     ...(m.inferenceClassification === 'other' ? { other: true } : {}),
@@ -163,8 +205,11 @@ export async function mailIn(call: ProductCall, w: DayWindow, marks: MailMarks):
   const got = everywhere ?? (await all<Message>(call, '/v1.0/me/mailFolders/inbox/messages', query));
   const came = got.filter((m) => m.receivedDateTime && !NOT_IN.has(marks.folders.get(m.parentFolderId ?? '') ?? 'inbox'));
   const own = came.flatMap((m) => (m.parentFolderId && !marks.folders.has(m.parentFolderId) ? [m.parentFolderId] : []));
-  const names = own.length && everywhere ? await folderNames(call, own) : new Map<string, string>();
-  return came.map((m) => cameOf(m, everywhere ? marks : { ...marks, folders: new Map() }, names));
+  // Only an organization whose domains were read tells inside from outside, so only it asks the directory.
+  const inside = marks.domains.size ? came.map((m) => addressOf(m.from)).filter((a) => a && !outsideOf(a, marks.domains)) : [];
+  const [names, senders] = await Promise.all([own.length && everywhere ? folderNames(call, own) : new Map<string, string>(), inside.length ? sendersOf(call, inside) : undefined]);
+  const marked = { ...marks, ...(everywhere ? {} : { folders: new Map() }), ...(senders ? { senders } : {}) };
+  return came.map((m) => cameOf(m, marked, names));
 }
 
 /** The mail the person sent in the window. */

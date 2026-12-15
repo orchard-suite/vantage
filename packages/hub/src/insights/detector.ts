@@ -9,6 +9,8 @@
  */
 import { sha256 } from '../crypto.ts';
 import type { Health } from './health.ts';
+import type { WriterMisses } from '../tracking/card-misses.ts';
+import type { Unused } from '../setup/readers.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -126,6 +128,15 @@ export interface DoubleKind {
   readonly kinds: readonly { readonly address: string; readonly name: string; readonly items: number; readonly document: string }[];
 }
 
+/** A space's setup that nobody used over the window it reads (VAN-3179 point 8). */
+export interface UnusedSpace {
+  readonly workspace: string;
+  readonly name: string;
+  readonly scope: string | null;
+  readonly days: number;
+  readonly lines: readonly Unused[];
+}
+
 /** A scope that serves a workspace or open work whose steward names nobody on the hub, so what it serves gets no owner (VAN-3024). */
 export interface LostSteward {
   readonly scope: string;
@@ -202,8 +213,12 @@ export interface Facts {
   readonly lostStewards: readonly LostSteward[];
   readonly stale: readonly StaleRef[];
   readonly doubles: readonly DoubleKind[];
+  /** Spaces with setup nobody used in the window. */
+  readonly unused: readonly UnusedSpace[];
   readonly sizes: readonly SizeFit[];
   readonly estimates: readonly EstimateFit[];
+  /** Each writer of a card that missed in the last week, the most misses first (VAN-0014 point 9). */
+  readonly cardMisses: readonly WriterMisses[];
   /** The roadmaps' health (VAN-3067). */
   readonly health: Health;
 }

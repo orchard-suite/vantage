@@ -32,6 +32,7 @@ import { recordText } from './record-text.ts';
 import { FIND_PAGE, blankUrl, indexedItemHays, itemHays, placeAddress } from './items.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { documentLink, recordLink, titledLink } from './links.ts';
+import { findHead } from './read-lines.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
 
@@ -158,6 +159,8 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'ask':
     case 'queries':
     case 'query':
+    case 'dashboards':
+    case 'dashboard':
     case 'mine':
     case 'status':
     case 'program':
@@ -168,6 +171,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'load':
     case 'load-budgets':
     case 'hub':
+    case 'wakes':
     case 'hub-settings':
     case 'permanent':
     case 'utilization':
@@ -376,7 +380,7 @@ async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promi
   for (const x of shown) {
     const h = byAddress.get(x.address);
     const link = h?.link;
-    if (link && link !== under) lines.push(h.name ?? `${x.address}  ${link}`);
+    if (link && link !== under) lines.push(findHead(x.address, h.name, link));
     under = link;
     lines.push(`${x.address}:${x.line}: ${clip(x.text)}`);
   }

@@ -1,19 +1,21 @@
 /**
  * Setting up how a kind's work flows (VAN-3062): a picture of a path not yet
  * saved, saving a path into the kind's own document, and a new kind from a
- * template. Every save goes through the document save path, so the version
+ * template or built on another kind (VAN-3179 point 3), never copied. Every save goes through the document save path, so the version
  * history, the check, and the kind's registration are the document's, and a
  * refusal comes back in its words. Only a workspace's authors change a flow.
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { EvidenceEntrySchema } from '@vantage/model';
+import { EvidenceEntrySchema, parseDocumentText } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { requireWorkspace, requireWorkspaceById } from '../authz.ts';
-import { kindNamed } from '../tracking/kinds.ts';
+import { kindNamed, kindOf, type KindRow } from '../tracking/kinds.ts';
+import { kindImpact, type KindImpact } from '../setup/impact.ts';
+import { baseOf } from '../setup/kind-diff.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
@@ -33,7 +35,10 @@ const StageBody = z.object({
 const FlowBody = z.object({ stages: z.array(StageBody).min(1).max(12) });
 const SaveBody = FlowBody.extend({ expectedVersion: z.string().min(1) });
 const StepSproutBody = z.object({ button: z.string().max(40).optional(), instructions: z.string().max(4000).optional(), expectedVersion: z.string().min(1) });
-const NewBody = z.object({ name: z.string().min(1).max(80), template: z.enum(TEMPLATES), approvers: z.array(z.string().max(200)).max(50).default([]) });
+const NewBody = z.union([
+  z.object({ name: z.string().min(1).max(80), template: z.enum(TEMPLATES), approvers: z.array(z.string().max(200)).max(50).default([]) }).strict(),
+  z.object({ name: z.string().min(1).max(80), base: z.string().min(1).max(200) }).strict(),
+]);
 
 /** The message a save of Sprout's work at a step leaves in the document's history. */
 export const STEP_SPROUT_MESSAGE = "set Sprout's work at a step, on the flow page";
@@ -52,12 +57,14 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return { p, kind, ws };
   };
 
-  reg.add({ method: 'post', path: '/kinds/:kind/flow/preview', summary: "Draw a kind's flow as the editor holds it, unsaved: the picture and what keeps it from being saved", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/kinds/:kind/flow/preview', summary: "Draw a kind's flow as the editor holds it, unsaved: the picture, what keeps it from being saved, and what a save would touch: the items it moves or strands and the setup it breaks (VAN-3179)", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order' }, auth: 'author', responses: { '200': '{ svg, problems, impact?: { moves, stranded, breaks } }' } });
   app.post('/kinds/:kind/flow/preview', async (c) => {
     const { kind, ws } = await kindOf(c);
     const spec: FlowSpec = await body(c, FlowBody);
     const w = lifecycleOf(spec, kind.definition.states);
-    return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf: selfOf(ws.settings) }), problems: specProblems(spec) });
+    const problems = specProblems(spec);
+    const impact = problems.length ? undefined : await flowImpact(ctx, kind, spec);
+    return c.json({ svg: railSvg({ states: w.states, moves: w.moves, roles: { ...kind.definition.roles, ...w.roles }, workspaceSelf: selfOf(ws.settings) }), problems, ...(impact ? { impact } : {}) });
   });
 
   reg.add({ method: 'post', path: '/kinds/:kind/flow', summary: "Save a kind's flow into its own document as a new version: its lifecycle view and its gates' roles. 422 with the reason when the path or the save would break the kind", tag: 'documents', params: ['kind'], body: { stages: 'the stages past in delivery, in order', expectedVersion: 'the version of the kind document the edit started from' }, auth: 'author', responses: { '200': 'saved or unchanged', '409': 'the document changed since; reload', '422': 'refused, with the reason' } });
@@ -99,18 +106,35 @@ export function flowRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ status: r.status, version: r.version.id });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/kinds', summary: 'A new kind of work from a template (expedited or gated), saved as a document of its own that follows the template until its flow is changed', tag: 'documents', params: ['workspace'], body: { name: 'the kind as people say it', template: 'expedited or gated', approvers: 'for gated: who approves, by email or team:<slug>' }, auth: 'author', responses: { '201': 'made', '422': 'refused, with the reason' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/kinds', summary: 'A new kind of work, saved as a document of its own: from a template (expedited or gated), or built on another kind you can read, which it follows until its flow is changed. No call copies a kind (VAN-3179 point 3)', tag: 'documents', params: ['workspace'], body: { name: 'the kind as people say it', template: 'expedited or gated', approvers: 'for gated: who approves, by email or team:<slug>', base: 'in place of a template: the address of the kind it builds on (space/kind)' }, auth: 'author', responses: { '201': 'made', '400': 'refused, with the reason' } });
   app.post('/workspaces/:workspace/kinds', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, NewBody);
-    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, name: input.name, yaml: newKindYaml(input), message: `a new kind of work from the ${input.template} template`, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
-    ctx.log.info('flow.kind-made', { kind: `${ws.slug}/${r.document.slug}`, template: input.template, workspaceId: ws.id, status: r.status, by: p.userId });
+    const from = 'base' in input ? `built on ${input.base}` : `from the ${input.template} template`;
+    const r = await saveDocument(ctx, { orgId: p.orgId, workspaceId: ws.id, name: input.name, yaml: newKindYaml(input), message: `a new kind of work ${from}`, authorUserId: p.userId, writer: p, who: who(p), surface: p.surface });
+    ctx.log.info('flow.kind-made', { kind: `${ws.slug}/${r.document.slug}`, ...('base' in input ? { base: input.base } : { template: input.template }), workspaceId: ws.id, status: r.status, by: p.userId });
     if (r.status === 'conflict') return c.json({ error: 'a document by that name changed while you made it' }, 409);
     return c.json({ kind: `${ws.slug}/${r.document.slug}`, document: r.document.slug }, 201);
   });
 
   return app;
+}
+
+/** What saving this path would touch, read as the save reads it: the kind's document with the path laid in, over its base. Undefined for a kind the hub ships, which no save changes. */
+async function flowImpact(ctx: AppContext, kind: KindRow, spec: FlowSpec): Promise<KindImpact | undefined> {
+  const doc = kind.document_id ? await documentById(ctx.db, kind.document_id) : undefined;
+  const head = doc ? await headVersion(ctx.db, doc) : undefined;
+  if (!head) return undefined;
+  try {
+    const parsed = parseDocumentText(withFlow(head.yaml, spec, kind.definition.states), 'kind.vantage.yaml').document;
+    const def = parsed ? kindOf(parsed, await baseOf(ctx.db, kind.definition)) : undefined;
+    return def ? await kindImpact(ctx.db, kind, def) : undefined;
+  } catch (err) {
+    // A path the kind cannot take is what the save refuses, in its own words.
+    ctx.log.debug('flow.impact.unread', { prefix: kind.address, error: err as Error });
+    return undefined;
+  }
 }
 
 /** Whether a workspace's settings let a person approve their own submission: yes unless they say `approvals.self_approve: false` (VAN-2031). */

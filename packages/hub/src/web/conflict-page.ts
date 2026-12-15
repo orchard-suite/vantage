@@ -10,14 +10,18 @@
 import type { ConflictPick, ConflictRow } from '../standards/repo.ts';
 import { refOf } from '../decisions/repo.ts';
 import { dayOf } from '../day.ts';
+import { recordUrl } from '../decisions/read.ts';
 import { bodyHtml } from './decisions-page.ts';
 import { fixCards, fixHeadline, type FixCard, type FixPart, type FixView } from './conflict-fix.ts';
+import { isChallenge } from '../conflicts/challenge.ts';
 import type { Prose } from './desk-stage-model.ts';
 
 export interface ConflictView extends FixView {
   readonly rulers: readonly string[];
   /** Whether the reader settles it. */
   readonly rules: boolean;
+  /** For a challenge: how many other open challenges wait on the same record. */
+  readonly others?: number;
 }
 
 const STATE_WORDS: Record<ConflictRow['state'], string> = { open: 'Open', ruled: 'Settled', settled: 'Settled', dismissed: 'Not a conflict' };
@@ -43,6 +47,8 @@ export type ConflictDock =
       readonly decline?: { readonly label: string; readonly ask: string };
       /** Rule it not a conflict, with a note. */
       readonly notConflict: boolean;
+      /** That ruling's own words, where they differ: for a challenge, that the record stands. */
+      readonly none?: { readonly label: string; readonly ask: string };
       /** Say an agent can suggest a different fix. */
       readonly other: boolean;
     };
@@ -52,6 +58,8 @@ export interface ConflictPage {
   readonly headline: readonly FixPart[];
   readonly sure: ConflictPick['confidence'] | null;
   readonly filed: { readonly day: string; readonly by?: string };
+  /** For a challenge: the other challenges that wait on its record, on the record's page. */
+  readonly more?: { readonly text: string; readonly href: string };
   readonly outcome?: ConflictOutcome;
   readonly fixTitle: string;
   readonly cards: readonly FixCard[];
@@ -62,22 +70,25 @@ export interface ConflictPage {
 function outcome(c: ConflictRow): ConflictOutcome | undefined {
   const when = c.ruled_at ? dayOf(c.ruled_at) : 'a day not recorded';
   const who = { ...(c.ruled_by ? { by: c.ruled_by } : {}), ...(c.note ? { note: c.note } : {}) };
-  if (c.state === 'dismissed') return { declined: false, text: `Ruled not a conflict on ${when}${c.ruled_by ? ' by' : ''}`, ...who, tail: 'It will not come up again.' };
-  if (c.state !== 'open') return { declined: false, text: `Settled on ${when}: ${SETTLED_WORDS[c.ruling ?? ''] ?? 'the suggested fix was used'}${c.ruled_by ? ' by' : ''}`, ...who };
-  if (c.ruling === 'declined') return { declined: true, text: 'The fix below was declined:', ...(c.note ? { note: c.note } : {}), tail: 'An agent suggests a better one next.' };
+  const one = isChallenge(c);
+  if (c.state === 'dismissed') return { declined: false, text: `${one ? 'Ruled that the record stands' : 'Ruled not a conflict'} on ${when}${c.ruled_by ? ' by' : ''}`, ...who, tail: one ? 'The same challenge will not come up again.' : 'It will not come up again.' };
+  if (c.state !== 'open') return { declined: false, text: `Settled on ${when}: ${one ? (c.ruling === 'blend' ? 'the record was replaced' : 'the record was changed to the better way') : (SETTLED_WORDS[c.ruling ?? ''] ?? 'the suggested fix was used')}${c.ruled_by ? ' by' : ''}`, ...who };
+  if (c.ruling === 'declined') return { declined: true, text: `The ${one ? 'change' : 'fix'} below was declined:`, ...(c.note ? { note: c.note } : {}), tail: 'An agent suggests a better one next.' };
   return undefined;
 }
 
 function dock(v: ConflictView): ConflictDock | undefined {
   const c = v.c;
   if (c.state !== 'open') return undefined;
-  if (!v.rules) return { waits: `Only the people who approve ${v.records.map((r) => refOf(r.row)).join(' and ')} settle it:`, people: v.rulers };
+  if (!v.rules) return { waits: `Only the people who approve ${v.records.map((r) => refOf(r.row)).join(' and ')} ${isChallenge(c) ? 'rule on it' : 'settle it'}:`, people: v.rulers };
   const fresh = c.ruling !== 'declined' && !!c.pick;
   const none = c.pick?.way === 'none';
+  const one = isChallenge(c);
   return {
     api: `/api/v1/conflicts/${c.number}/rule`,
-    ...(fresh ? { accept: none ? 'Close: not a conflict' : 'Use this fix', decline: none ? { label: 'They do clash', ask: 'Why they clash, for the next fix' } : { label: 'Decline', ask: 'What is wrong with this fix?' } } : {}),
+    ...(fresh ? { accept: none ? 'Close: not a conflict' : one ? 'Change the record' : 'Use this fix', decline: none ? { label: 'They do clash', ask: 'Why they clash, for the next fix' } : { label: 'Decline', ask: one ? 'What is wrong with this change?' : 'What is wrong with this fix?' } } : {}),
     notConflict: !(fresh && none),
+    ...(one ? { none: { label: 'It stands', ask: 'Why does the record stand? Agents read this, and do not raise it again.' } } : {}),
     other: !none,
   };
 }
@@ -88,17 +99,19 @@ export function conflictPage(v: ConflictView): ConflictPage {
   const sec = (title: string, id: string, md: string, against?: true) => ({ title, prose: { html: bodyHtml(`cf-${c.number}-${id}`, md, v.links) }, ...(against ? { against } : {}) });
   const out = outcome(c);
   const docked = dock(v);
+  const one = isChallenge(c);
   return {
-    eyebrow: `Conflict ${c.number}, ${STATE_WORDS[c.state].toLowerCase()}${c.state === 'open' && v.rules ? ', waits on you' : ''}`,
+    eyebrow: `${one ? 'Challenge' : 'Conflict'} ${c.number}, ${(one && c.state === 'dismissed' ? 'the record stands' : STATE_WORDS[c.state]).toLowerCase()}${c.state === 'open' && v.rules ? ', waits on you' : ''}`,
+    ...(one && v.others && v.records[0] ? { more: { text: `${v.others} more ${v.others === 1 ? 'challenge waits' : 'challenges wait'} on this record`, href: `${recordUrl(v.records[0].workspace, refOf(v.records[0].row))}#rc-challenges` } } : {}),
     headline: fixHeadline(v),
     sure: pick?.confidence ?? null,
     filed: { day: dayOf(c.filed_at), ...(c.filed_by ? { by: c.filed_by } : {}) },
     ...(out ? { outcome: out } : {}),
-    fixTitle: pick?.way === 'none' || !pick ? 'What each says' : c.ruling === 'declined' ? 'The fix you declined' : 'The fix',
+    fixTitle: pick?.way === 'none' || !pick ? 'What each says' : one ? (c.ruling === 'declined' ? 'The change you declined' : 'The better way') : c.ruling === 'declined' ? 'The fix you declined' : 'The fix',
     cards: fixCards(v),
     sections: [
-      sec(pick?.way === 'none' ? 'Why they seem to clash' : 'Why they clash', 'why', c.why),
-      ...(pick?.reason ? [sec(pick.way === 'none' ? 'Why it may not be a conflict' : 'What the fix keeps', 'pick', pick.reason)] : []),
+      sec(one ? 'What is wrong with the record' : pick?.way === 'none' ? 'Why they seem to clash' : 'Why they clash', 'why', c.why),
+      ...(pick?.reason ? [sec(one ? 'Why this way is better' : pick.way === 'none' ? 'Why it may not be a conflict' : 'What the fix keeps', 'pick', pick.reason)] : []),
       ...(c.evidence ? [sec('Evidence', 'ev', c.evidence)] : []),
       ...(c.against ? [sec('The case against', 'ag', c.against, true)] : []),
     ],

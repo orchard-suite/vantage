@@ -1,20 +1,30 @@
 import { describe, expect, test } from 'bun:test';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { agent } from '../mcp/testing.ts';
-import { seeded } from './test-kit.ts';
+import { world } from '../testing.ts';
+import { workspaceOf } from './test-kit.ts';
 import type { Decision } from './types.ts';
 
-/** A registry with a record marked superseded that names no successor (LEGACY-2001), its replacement (LEGACY-2002), and a record with a successor (LEGACY-2003 by LEGACY-2004). */
-async function hub() {
-  const { t, me, ws } = await seeded();
+/** A registry with a record marked superseded that names no successor (LEGACY-2001), its replacement (LEGACY-2002), and a record with a successor (LEGACY-2003 by LEGACY-2004); and an empty SHOP registry beside it. */
+const legacy = world(async (t) => {
+  const me = await t.bearer('author');
+  const ws = await workspaceOf(t, me.headers);
   const a = await agent(t, me.headers);
   const door = (tool: string, args: Record<string, unknown>): Promise<string> => a.call(TOOL_DOOR, { tool, arguments: args });
+  await door('vantage_registries', { action: 'create', workspace: ws.slug, prefix: 'SHOP', name: 'Shop decisions' });
   await door('vantage_registries', { action: 'create', workspace: ws.slug, prefix: 'LEGACY', name: 'Legacy' });
   const file = (n: number, title: string, status: string, extra = ''): { path: string; text: string } => ({ path: `docs/decisions/${n}-x.md`, text: `# ADR-${n}: ${title}\n\n## Status\n\n${status}${extra}\n\n## Context\n\nA.\n\n## Decision\n\nB.\n` });
   await door('vantage_decision_import', {
     registry: 'LEGACY',
     files: [file(2001, 'Orders leave the suite', 'Superseded'), file(2002, 'Orders join the suite', 'Accepted'), file(2003, 'Old queue', 'Superseded by ADR-2004'), file(2004, 'New queue', 'Accepted'), file(2005, 'Still standing', 'Accepted')],
   });
+  return { me: me.headers };
+});
+
+async function hub() {
+  const t = await legacy();
+  const me = { headers: t.made.me };
+  const a = await agent(t, me.headers);
   const record = async (ref: string): Promise<Decision> => (await t.json(`/api/v1/decisions/${ref}`, { headers: me.headers })).body['decision'] as Decision;
   return { t, me, a, record };
 }

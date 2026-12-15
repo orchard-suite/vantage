@@ -34,6 +34,8 @@ export function proposedAct(r: Resolved): PolicyAct | undefined {
       return 'close';
     case 'kind':
     case 'board':
+    case 'query':
+    case 'dashboard':
       return undefined;
   }
 }

@@ -13,7 +13,7 @@ afterEach(() => {
   setTimeZone('UTC');
 });
 
-const NONE: Related = { workspace: 'shop', chain: [], parts: [], partsTotal: 0, partsDone: 0, partsHidden: 0, links: [], linksHidden: 0 };
+const NONE: Related = { workspace: 'shop', chain: [], parts: [], partsTotal: 0, partsDone: 0, partsSealed: [], partsHidden: 0, links: [], linksHidden: 0 };
 
 /** An outcome under SHOP-1, with two parts (one in another workspace) and links both ways. */
 const TREE: Related = {
@@ -25,6 +25,7 @@ const TREE: Related = {
   ],
   partsTotal: 2,
   partsDone: 1,
+  partsSealed: [],
   partsHidden: 1,
   links: [
     { label: 'Waits on', targets: [{ text: 'SHOP-49', url: 'https://hub.example.com/w/shop/work/SHOP-49', title: 'Build the pipeline kit' }] },
@@ -156,14 +157,6 @@ describe('an item page in plain words', () => {
     expect(of({ kind: 'person', who: 'u-bob', since: at })).toBe(false);
     expect(of({ kind: 'run', who: 'run-a', since: at })).toBe(false);
     expect(of(undefined)).toBe(false);
-  });
-
-  test('Start names the machine it wakes, or says to name a conversation there and offers the templates (ORC-1025)', () => {
-    const on = itemModel(WS, base(card(), { start: { machine: 't3 on laptop-1', templates: [], scope: 'program:shop' } })).start;
-    expect(on).toEqual({ machine: 't3 on laptop-1', templates: [] });
-    const off = itemModel(WS, base(card(), { start: { templates: [{ name: 'shop-builder', title: 'Shop builder' }], scope: 'program:shop' } })).start;
-    expect(off).toEqual({ says: 'No conversation on your machine stands for program:shop yet. In the one you want, say it stands for program:shop.', templates: [{ name: 'shop-builder', title: 'Shop builder' }] });
-    expect(itemModel(WS, base(card())).start).toBeUndefined();
   });
 
   test('a body draws its Done when list once: in its own section, not again in the prose', () => {

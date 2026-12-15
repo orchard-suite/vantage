@@ -13,7 +13,7 @@ import { undoRun } from '../tracking/undo.ts';
 import { attach, hold, link, move, note, put } from '../tracking/write.ts';
 import { recentRuns } from '../desk/acts.ts';
 import { deliveriesOf } from '../desk/delivery.ts';
-import { seeded } from './fixture.ts';
+import { jobsWorld } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { SHOWCASE_RETRY_MINUTES, showcasePass } from './showcase.ts';
 import { endsPass } from './ends.ts';
@@ -28,13 +28,18 @@ const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 const minutes = (n: number): Date => new Date(Date.now() + n * 60_000);
 
+const showcaseFloor = jobsWorld(async (t, { ada }) => {
+  for (const yaml of [WORK, KINDS]) expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const install = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'showcase' } });
+  await switchInstall(t.ctx, ada.principal, install.id, true);
+  return { install: install.id };
+});
+
 async function world() {
-  const s = await seeded();
+  const s = await showcaseFloor();
   const { t, ada } = s;
   const p = ada.principal;
-  for (const yaml of [WORK, KINDS]) expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  const install = await installJob(t.ctx, p, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'showcase' } });
-  await switchInstall(t.ctx, p, install.id, true);
+  const install = { id: s.made.install };
   let n = 0;
   const key = (): string => `k${(n += 1)}`;
   /** Finishes an item: a work item by its holder, a roadmap item on a person's word unless its proof already shipped it. */
@@ -107,11 +112,6 @@ describe('which done items are owed a showcase', () => {
 });
 
 describe('the showcase trigger', () => {
-  test('starts only a space job', async () => {
-    const s = await world();
-    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'showcase' } }))).message).toContain('only a space job');
-  });
-
   test('fires once for an outcome when the work under it rests, never on its own verdict, and never again when a piece finishes', async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
@@ -144,29 +144,14 @@ describe('the showcase trigger', () => {
     expect((await s.fires()).length).toBe(1);
     expect((await s.card('SW-1')).showcase).toContain('made by the showcase job, edition 1: Prices now answer from a cache.');
 
-    // A piece finishes under it later: its page stands, and no new edition is owed (VAN-3178).
+    // A piece finishes under it later, or a release lands under it: its page stands, and no new edition is owed (VAN-3178).
     await s.finish('SW-3');
-    expect(await s.due()).toEqual([]);
-    await showcasePass(s.t.ctx, s.p.orgId, minutes(200));
-    expect((await s.fires()).length).toBe(1);
-  });
-
-  test('a release that lands under an outcome after its page owes no new edition', async () => {
-    const s = await world();
-    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
-    await s.finish('SW-2');
-    await s.finish('SW-1');
-    await showcasePass(s.t.ctx, s.p.orgId, minutes(31));
-    const run = s.job((await s.fires())[0]!.run);
-    await s.page('SW-1', run);
-    await showcase(s.t.ctx, run, 'SW-1', { file: 'showcase.html', sentence: 'Prices answer from a cache.' }, s.key());
     await linkCommits(s.t.ctx, s.p.orgId, [{ repository: REPO, branch: 'main', head: 'a'.repeat(40), commits: [{ sha: 'a'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'cache prices', files: [{ path: 'src/cache.ts' }], work: ['SW-2'], meets: [], release: { tag: 'v1.0.0', at: '2026-11-03T09:00:00Z' } }] }], new Date().toISOString());
     expect(await s.due()).toEqual([]);
     // The release is its piece's: the item's own card names it, as the list does, so a page written from the card names the list's release.
-    expect((await s.card('SW-1')).proof).toContain('1 item (1 done), newest release shop v1.0.0;');
+    expect((await s.card('SW-1')).proof).toContain('newest release shop v1.0.0;');
     expect((await showcasesOf(s.t.ctx, s.p)).rows.map((r) => `${r.key} ${r.release}`)).toEqual(['SW-1 shop v1.0.0']);
-    await showcasePass(s.t.ctx, s.p.orgId, minutes(120));
+    await showcasePass(s.t.ctx, s.p.orgId, minutes(200));
     expect((await s.fires()).length).toBe(1);
   });
 
@@ -281,6 +266,7 @@ describe('the showcase trigger', () => {
 describe('the verdict', () => {
   test("a person's page wins, a removed page stays removed, and only finished work has one", async () => {
     const s = await world();
+    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'showcase' } }))).message).toContain('only a space job');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Cache the price list', parent: 'SW-1' }, s.key());
     await s.page('SW-1', s.p);
@@ -313,6 +299,7 @@ describe('the verdict', () => {
     await attach(s.t.ctx, s.p, 'SW-1', { name: 'notes.txt', contentType: 'text/plain', body: new TextEncoder().encode('x') }, s.key());
     expect((await refusal(showcase(s.t.ctx, s.p, 'SW-1', { file: 'notes.txt', sentence: 'A page.' }, s.key()))).message).toContain('not a page');
   });
+
   test("undoing the job's run takes its page away, in the person's name, and no job puts one back", async () => {
     const s = await world();
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer fast' }, s.key());

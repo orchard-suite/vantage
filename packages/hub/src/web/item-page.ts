@@ -3,7 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
-import type { StartOffer } from '../tracking/order-start.ts';
+import type { StartOffer } from '../sprout/item-start.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import type { Snoozed } from '../desk/snooze.ts';
 import type { Card } from '../tracking/read.ts';
@@ -18,6 +18,8 @@ import type { TimelineEntry } from './item-timeline.ts';
 import type { ItemAgents } from './item-runs-data.ts';
 import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
+import type { PathView } from './item-path.ts';
+import type { RunSheet } from './item-run.ts';
 
 import type { ParentTurn } from './item-parent.ts';
 
@@ -25,6 +27,8 @@ export interface ItemPageModel {
   readonly card: Card;
   /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */
   readonly parent?: ParentTurn | undefined;
+  /** Every step to its done, across programs, beside its forecast (VAN-3182). */
+  readonly path?: PathView | undefined;
   readonly body: string;
   readonly moves: readonly MoveOption[];
   /** Its kind's states in order, and the one it stands in, for the track across the page's head. */
@@ -64,6 +68,8 @@ export interface ItemPageModel {
   readonly frontier?: Frontier | undefined;
   /** For a plan copies were stamped from: how long each step took across them (VAN-0007). */
   readonly steps?: Steps | undefined;
+  /** For an open item with open parts: its run sheet, the head of its page (VAN-3181). */
+  readonly run?: RunSheet | undefined;
   /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on, and answer one on the frontier (VAN-0007). */
   readonly unknownKind?: UnknownKind | undefined;
   /** For its owner, an open item that takes parts: Plan this hands it to their agents to chart, stamped with its event count (VAN-0007). */
@@ -86,7 +92,7 @@ export interface ItemPageModel {
   readonly alignment?: Alignment | undefined;
   /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
   readonly agents?: ItemAgents | undefined;
-  /** Start, for a reader who may order it (ORC-1025). */
+  /** Start, for the owner, who may run it on an agent template or a machine of theirs (ORC-0077). */
   readonly start?: StartOffer | undefined;
   /** The reader's user id, to say a run's question waits on them. */
   readonly reader?: string | undefined;

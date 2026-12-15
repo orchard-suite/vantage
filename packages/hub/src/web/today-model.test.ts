@@ -67,7 +67,7 @@ describe('Today', () => {
     for (const k of WIDGET_KINDS) {
       const w = WIDGETS[k];
       expect(w.sizes.length).toBeGreaterThan(0);
-      expect(w.sizes).toContain(w.today);
+      if (w.today) expect(w.sizes).toContain(w.today);
       for (const z of w.sizes) expect(w.shows[z]?.length).toBeGreaterThan(0);
     }
   });

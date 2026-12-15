@@ -13,8 +13,9 @@
  * a sheet over the page, above the tab bar (look-dock.ts).
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { ConversationSummary, PageRef } from '../../../hub/src/sprout/contract.ts';
-import { SHOW_TOOLS, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
+import { SHOW_TOOLS, SPROUT_API, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
 import { composerDrafts } from '../chat/composer/draft-store.ts';
 import type { Conversation } from '../chat/state/conversation.ts';
 import { addressOf } from '../chat/list/conversation-list.tsx';
@@ -24,6 +25,7 @@ import { ChatView } from '../chat/thread/chat-view.tsx';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../chat/ui/menu.tsx';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { Icon } from '../kit/icon.tsx';
+import { get } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { dock, NEW_CHAT, todayOf, useDock, type DockStore } from './dock-store.ts';
@@ -172,6 +174,13 @@ function useHandOver(from: DockStore, draftKey: string, open: boolean): void {
  * (VAN-5030), the app opens and closes it, so it has no close, no full
  * screen, and no way to the hub's pages.
  */
+/** What the hub says of the conversation shown: from the reader's list, else read on its own, as for a run of another person's they joined from its item. */
+function useSummary(id: string | null, listed: readonly ConversationSummary[]): ConversationSummary | undefined {
+  const mine = id === null ? undefined : listed.find((c) => c.id === id);
+  const read = useQuery({ queryKey: ['sprout-summary', id], queryFn: ({ signal }) => get<ConversationSummary>(`${SPROUT_API}/${encodeURIComponent(id!)}`, signal), enabled: id !== null && mine === undefined, staleTime: Infinity });
+  return mine ?? read.data;
+}
+
 export function SproutDock({ configured, page, from = dock, inPane = false }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore; readonly inPane?: boolean }) {
   const state = useDock(from);
   const { conversations } = useConversationList();
@@ -179,7 +188,8 @@ export function SproutDock({ configured, page, from = dock, inPane = false }: { 
   const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
   // Today's until the person picks another; a new one-off is none.
   const shown = forToday ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation;
-  const held = useConversation(shown, conversations.find((c) => c.id === shown));
+  const summary = useSummary(shown, conversations);
+  const held = useConversation(shown, summary);
   const conversation = held?.conversation;
   const title = forToday && !conversation ? TODAY_TITLE : conversation?.title || NEW_TITLE;
   const face = faceOf(conversation?.state, state.open, false);
@@ -210,7 +220,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false }: { 
       <DockHeader conversation={forToday ? null : shown} today={today} title={title} face={face} onClose={() => from.close()} from={from} inPane={inPane} />
       <div className="sdock-chat">
         <ToastProvider>
-          <ChatView conversationId={shown} configured={configured} embedded page={readPage} today={forToday} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
+          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} today={forToday} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
         </ToastProvider>
       </div>
     </aside>

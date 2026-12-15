@@ -6,34 +6,12 @@
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
-import type { Principal } from '../auth/principal.ts';
-import { HttpError, unauthorized } from '../http.ts';
-import { requireDecision } from '../decisions/read.ts';
-import { placedByIds, refOf, type PlacedRow } from '../decisions/repo.ts';
-import { mayRuleAll } from '../decisions/rule.ts';
-import { conflictOf } from '../standards/repo.ts';
-import { conflictRulers } from '../conflicts/records.ts';
-import { linksFor } from '../text/links.ts';
-import { keysOf } from './decisions-page.ts';
-import { conflictPage, type ConflictView } from './conflict-page.ts';
+import { unauthorized } from '../http.ts';
+import { refOf } from '../decisions/repo.ts';
+import { isChallenge } from '../conflicts/challenge.ts';
+import { conflictPage } from './conflict-page.ts';
+import { conflictView } from './conflict-view.ts';
 import { sendPage } from './app-page.ts';
-
-/**
- * One conflict as its compare view and the Desk's stage read it: each record
- * is read as its own page would be, so a reader who may not open one may not
- * compare it; and whether the reader settles it.
- */
-export async function conflictView(ctx: AppContext, p: Principal, n: number): Promise<ConflictView> {
-  const conflict = Number.isInteger(n) && n > 0 ? await conflictOf(ctx.dbRead, p.orgId, n) : undefined;
-  if (!conflict || conflict.kind !== 'records') throw new HttpError(404, 'no such conflict between records');
-  const placed = async (row: PlacedRow) => ({ row, workspace: (await requireDecision(ctx, p, refOf(row), 'viewer')).workspace });
-  const rows = new Map((await placedByIds(ctx.dbRead, p.orgId, [...conflict.lines, ...(conflict.pick?.by ? [conflict.pick.by] : [])])).map((r) => [r.id, r]));
-  const records = await Promise.all(conflict.lines.flatMap((id) => (rows.has(id) ? [placed(rows.get(id)!)] : [])));
-  const by = conflict.pick?.by && rows.has(conflict.pick.by) ? await placed(rows.get(conflict.pick.by)!) : undefined;
-  const sides = records.map((r) => r.row);
-  const links = await linksFor(ctx, p, keysOf(conflict.why, conflict.evidence ?? '', conflict.against ?? '', conflict.pick?.reason ?? '', conflict.pick?.old ?? '', conflict.pick?.new ?? '', ...(conflict.passages ?? []).map((x) => x.quote), ...sides.map((r) => r.decision)), sides[0]?.registry_id);
-  return { c: conflict, records, ...(by ? { by } : {}), rulers: (await conflictRulers(ctx.dbRead, p.orgId, sides)).names, rules: conflict.state === 'open' && (await mayRuleAll(ctx.dbRead, p, sides)), links };
-}
 
 export function conflictRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -43,7 +21,7 @@ export function conflictRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!p) throw unauthorized();
     const n = Number(c.req.param('n'));
     const view = await conflictView(ctx, p, n);
-    return sendPage(ctx, c, { title: `Conflict ${n}: ${view.records.map((r) => refOf(r.row)).join(' and ')}`, place: { kind: 'home' }, crumbs: [{ label: `Conflict ${n}` }], view: { kind: 'conflict', ...conflictPage(view) } });
+    return sendPage(ctx, c, { title: `${isChallenge(view.c) ? 'Challenge' : 'Conflict'} ${n}: ${view.records.map((r) => refOf(r.row)).join(' and ')}`, place: { kind: 'home' }, crumbs: [{ label: `${isChallenge(view.c) ? 'Challenge' : 'Conflict'} ${n}` }], view: { kind: 'conflict', ...conflictPage(view) } });
   });
 
   return app;

@@ -74,9 +74,9 @@ const action = {
     })
     .optional()
     .describe('End the run in one action: its record, its move, and letting the item go'),
-  ask: z.string().optional().describe('A question for a person, on any item in any state; it moves nothing, and the item waits on that person until they answer. At most 600 characters of Markdown: the ask in bold with its link by name, what it does, its risk and undo, and what follows, in short paragraphs (guide#writing-for-a-person)'),
+  ask: z.string().optional().describe('A question for a person, on any item in any state; it moves nothing, and the item waits on that person until they answer. At most 600 characters of Markdown: the ask in bold with its link by name, what it does, its risk and undo, and what follows, in short paragraphs (guide#writing-for-a-person). Write it for a person back from a month away, who saw none of the work. The hub adds what led here, what each answer starts, and what stays stuck with no answer (VAN-0014): never write those'),
   header: z.string().max(40, tooLongError('header', 'a question\'s header is at most 40 characters')).optional().describe('With ask, required: the ask in a few words, the card\'s title, such as "Retire the copy?"'),
-  why: z.string().max(200, tooLongError('why', 'a question\'s why is one line of at most 200 characters')).optional().describe('With ask, required: one line that says what the answer unblocks now, for a person who opens it cold (VAN-3147)'),
+  why: z.string().max(200, tooLongError('why', 'a question\'s why is one line of at most 200 characters')).optional().describe('With ask, required: one line that says what the answer unblocks now, for a person who opens it cold (VAN-3147); never the question said again. With area: why it moves, kept with who moved it'),
   choices: z
     .array(
       z.object({
@@ -89,10 +89,11 @@ const action = {
     .min(2)
     .max(8)
     .optional()
-    .describe('With ask: the choices a person picks from, each with a label and a line, your pick marked with its because; they may always answer in words instead. Send choices, or words: true (VAN-3142, VAN-3147)'),
+    .describe('With ask: the choices a person picks from, each with a label and a line, your pick marked with its because; they may always answer in words instead. Choices are the norm: send them whenever the answers can be listed, as people, items, dates, and yes or no can (VAN-3142, VAN-3147, VAN-0014)'),
   multi: z.boolean().optional().describe('With choices: true lets the person pick several'),
-  words: z.boolean().optional().describe('With ask, in place of choices: true when the answer is a fact only the person holds, such as a name or a number'),
+  words: z.boolean().optional().describe('With ask, in place of choices: true only when the answer is a fact nobody but the person holds, such as a number; a question whose answers can be listed sends choices'),
   reword: z.union([z.literal(true), z.string().min(1).max(64)]).optional().describe("With ask: true rewords the newest open question your side asked (or the hub asked on an item your person owns) in place, with the new words and shape; it keeps whom it asks and the run that waits on it. Never withdraw and ask again"),
+  explain: z.boolean().optional().describe("With ask: true when your person pressed Explain on a card you wrote (the hub tells you). The ask is the explanation, 1200 characters at most: what this is, what happened since they last acted on the item, and what each answer does, for a person back from a month away. It shows on the card; the question stays open and you keep waiting (VAN-0014)"),
   withdraw: z.object({ note: z.string().describe('Why: the fact that settled the question, or that it was asked in error'), question: z.string().max(64).optional().describe("Which open question, by id; else the newest your side asked") }).optional().describe("Take back an open question your side asked and no longer needs: the fact that settles it landed, or it was asked in error. It answers nothing; only the person asked answers. You may withdraw a question you or your person's agents asked, or one the hub asked on an item your person owns"),
   task: z
     .object({
@@ -121,6 +122,7 @@ const action = {
     .strict()
     .optional()
     .describe("In place of item, on your person's word only: this conversation stands for a program (ORC-1025). An order they start for it in a browser wakes this conversation, which opens the worker. One for each person and program; naming another replaces it. Only a conversation on their own machine"),
+  area: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Move it into an area of its space by the area's name (Legal, Security), or false back out to the space (VAN-2033). It keeps its key; the area's people read it from then on. Only the area's steward moves one out, with why"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
   snooze: z.union([z.string().min(1).max(40), z.literal(false)]).optional().describe("Take it off your person's own Inbox and lists until a choice of its space (Later today, Tomorrow, Next week) or a day YYYY-MM-DD; a question, a task, a mention, a stopped run, or going overdue brings it back sooner. false brings it back now (VAN-3141)"),
   discard: z
@@ -264,7 +266,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), name this conversation the one an order for a program wakes (stand), move it, ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it out of your Inbox, place it in order, delegate it to agents, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), name this conversation the one an order for a program wakes (stand), move it, put it in an area of its space or take it out (area), ask a person a question on it or withdraw one your side asked, file a step a person must do as their task (task), finish a run on it, hold or release it, watch it, snooze it out of your Inbox, place it in order, delegate it to agents, accept a proposal, measure a goal, keep a round of its checkpoint, say a stale item still holds, tick a criterion of its Done when, give a done item its showcase, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, suggest the values a move needs, weigh it against the lines its program wrote down (align), attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional(), shot: z.object({ screen: z.string().min(1).max(120).describe('The screen the picture is of'), when: z.enum(['before', 'after']).describe('Taken before or after the change'), data: z.string().max(200).optional().describe('The test or demo data it was taken on') }).strict().optional().describe('For a picture: what it shows. A showcase uses pictures that say this') }).optional() }).strict())

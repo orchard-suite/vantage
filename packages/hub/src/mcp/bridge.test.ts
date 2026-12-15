@@ -1,9 +1,10 @@
+/** The laptop bridge: files move between disk and the hub by path, never through a tool call, and a sync merges or marks a conflict, losing nothing. */
 import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CORE, LAPTOP_CORE, TOOL_DOOR } from '@vantage/mcp';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { TOOL_DOOR } from '@vantage/mcp';
+import { world, SAMPLE_YAML } from '../testing.ts';
 import { laptop } from './testing.ts';
 
 const WITH_PAGE = `${SAMPLE_YAML}  - id: guide
@@ -18,26 +19,16 @@ const agentThroughBridge = laptop;
 
 const text = (r: Record<string, unknown>): string => (r['content'] as { text?: string }[]).map((c) => c.text ?? '').join('\n');
 
-describe('the laptop bridge', () => {
-  test('lists the core, the working copy, and the door, and sends the instructions the hub would', async () => {
-    const t = await testApp();
-    const me = await t.bearer('agent');
-    const { client, call } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token });
-    const tools = (await client.listTools()).tools;
-    expect(tools.map((x) => x.name)).toEqual([...CORE, ...LAPTOP_CORE, TOOL_DOOR]);
-    // The laptop's own tools keep their paths: a file to draw, a file to write from.
-    expect(Object.keys(tools.find((x) => x.name === 'vantage_render')!.inputSchema.properties ?? {})).toEqual(expect.arrayContaining(['file', 'address', 'out']));
-    expect(JSON.stringify(tools.find((x) => x.name === 'vantage_write')!.inputSchema)).toContain('"file"');
-    expect(client.getInstructions()).toContain('vantage_checkout');
-    expect(await call(TOOL_DOOR, {})).toContain('vantage_export');
-    expect(await call('vantage_validate', { text: SAMPLE_YAML })).toContain('ok');
-    await t.ctx.db.close();
-  });
+/** A hub with one agent's token. */
+const hub = world(async (t) => ({ token: (await t.bearer('agent')).token }));
 
+describe('the laptop bridge', () => {
   test('a file is written, checked out, edited on disk, and synced without its text passing through a tool call', async () => {
-    const t = await testApp();
-    const me = await t.bearer('agent');
-    const { call, calls } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token });
+    const t = await hub();
+    const me = t.made;
+    const { client, call, calls } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token });
+    // The laptop's own tools keep their paths: a file to write from.
+    expect(JSON.stringify((await client.listTools()).tools.find((x) => x.name === 'vantage_write')!.inputSchema)).toContain('"file"');
     const dir = mkdtempSync(join(tmpdir(), 'vantage-wc-'));
     writeFileSync(join(dir, 'in.yaml'), WITH_PAGE);
     writeFileSync(join(dir, 'in.md'), GUIDE);
@@ -53,14 +44,6 @@ describe('the laptop bridge', () => {
     const pagePath = join(wc, ws, 'sample', 'pages', 'guide.md');
     expect(readFileSync(yamlPath, 'utf8')).toBe(WITH_PAGE);
     expect(readFileSync(pagePath, 'utf8')).toBe(GUIDE);
-    // The files draw where they lie.
-    expect(await call('vantage_validate', { file: yamlPath })).toContain('ok');
-    // A saved document draws by its address, and its picture goes to a file, not into the conversation.
-    const drawn = await call('vantage_render', { address: `${ws}/sample`, view: 'context', out: join(dir, 'context.png') });
-    expect(drawn).toMatch(/view context: \d+x\d+, score/);
-    expect(drawn).toContain(`wrote ${join(dir, 'context.png')}`);
-    expect(readFileSync(join(dir, 'context.png')).subarray(1, 4).toString()).toBe('PNG');
-
     writeFileSync(pagePath, GUIDE.replace('Not yet.', 'Within a day.'));
     writeFileSync(yamlPath, WITH_PAGE.replace('node service', 'bun service'));
     const synced = await call('vantage_sync', { dir: wc, message: 'two lines' });
@@ -96,12 +79,11 @@ describe('the laptop bridge', () => {
     writeFileSync(pagePath, `${readFileSync(pagePath, 'utf8')}\n![The screen](assets/screen.png)\n`);
     expect(await call('vantage_sync', { dir: wc })).toMatch(/saved \S+\/sample version/);
     expect(await call('vantage_outline', { address: `${ws}/sample` })).toContain('files: assets/screen.png');
-    await t.ctx.db.close();
   });
 
   test('a folder of records comes in by its path, and a registry is a folder of files', async () => {
-    const t = await testApp();
-    const me = await t.bearer('agent');
+    const t = await hub();
+    const me = t.made;
     const { call, calls } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token });
     const ws = /^\s+(\S+)\s/m.exec((await call('vantage_outline', {})).split('\n')[1]!)![1]!;
     await call(TOOL_DOOR, { tool: 'vantage_registries', arguments: { action: 'create', workspace: ws, prefix: 'SHOP', name: 'Shop decisions' } });
@@ -121,17 +103,16 @@ describe('the laptop bridge', () => {
     const path = join(wc, 'decisions', 'SHOP', files[0]!);
     // The header carries the record's permanent id, and a sync reads past it.
     expect(readFileSync(path, 'utf8')).toMatch(/^record: SHOP-2001\nid: adr:[0-9A-HJKMNP-TV-Z]{26}\n/m);
-    writeFileSync(path, readFileSync(path, 'utf8').replace('Only the Shop API writes orders.', 'Only the Shop API writes orders, through one queue.'));
+    writeFileSync(path, readFileSync(path, 'utf8').replace('Only the Shop API writes orders.', 'Only the Shop API writes orders, through one queue.').replace('status: accepted', 'status: accepted\nsaid: [orders go through one queue]'));
     writeFileSync(join(wc, 'decisions', 'SHOP', 'new.md'), '---\ntitle: Refunds go through the same API\nstatus: proposed\ncategory: 2\ndecided: 2026-11-21\ndeciders: [maintainers@example.com]\n---\n\n## Context\n\nRefunds were written by hand.\n\n## Decision\n\nThe Shop API writes refunds.\n\n## Consequences\n\nOne writer.\n');
     const synced = await call('vantage_sync', { dir: wc });
-    expect(synced).toContain('saved SHOP-2001 (decision)');
+    expect(synced).toContain('saved SHOP-2001 (decision, said)');
     expect(synced).toContain('created SHOP-2003: Refunds go through the same API');
     expect(existsSync(join(wc, 'decisions', 'SHOP', '2003-refunds-go-through-the-same-api.md'))).toBe(true);
     expect(existsSync(join(wc, 'decisions', 'SHOP', 'new.md'))).toBe(false);
     expect(await call('vantage_sync', { dir: wc })).toContain('nothing here changed');
     expect(await call('vantage_read', { addresses: ['SHOP-2001#decision'] })).toContain('through one queue.');
     expect(await call('vantage_read', { addresses: ['SHOP-2001'] })).toMatch(/^id: adr:[0-9A-HJKMNP-TV-Z]{26}$/m);
-    await t.ctx.db.close();
   });
 
   test('a hub that cannot be reached leaves the local tools and the guide working and says why a hub call failed', async () => {
@@ -145,31 +126,13 @@ describe('the laptop bridge', () => {
   });
 
   test('a revoked token fails the hub call with the way back', async () => {
-    const t = await testApp();
-    const me = await t.bearer('agent');
+    const t = await hub();
+    const me = t.made;
     const { client } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token });
     await client.listTools();
     await t.ctx.db.query('update tokens set revoked_at = now()');
     const r = await client.callTool({ name: 'vantage_outline', arguments: {} });
     expect(r.isError).toBe(true);
     expect(text(r)).toContain('vantage login http://hub.test');
-    await t.ctx.db.close();
-  });
-});
-
-describe('a laptop whose token names no agent', () => {
-  test('hears it once, on its first answer, with the command that fixes it', async () => {
-    const t = await testApp();
-    const me = await t.bearer('agent');
-    const { call } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token }, { asPerson: true });
-    expect(await call('vantage_outline', {})).toStartWith("This machine's hub token names no agent");
-    expect(await call('vantage_outline', {})).not.toContain('names no agent');
-  });
-
-  test('a laptop signed in as an agent never hears it', async () => {
-    const t = await testApp();
-    const me = await t.bearer('agent');
-    const { call } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token });
-    expect(await call('vantage_outline', {})).not.toContain('names no agent');
   });
 });

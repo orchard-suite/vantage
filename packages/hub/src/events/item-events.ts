@@ -59,6 +59,8 @@ function runFields(d: EventData): Record<string, unknown> {
       return { question: d.asked, ...(d.answer !== undefined ? { answer: d.answer } : {}), ...(d.picks ? { picks: d.picks } : {}), ...(d.text ? { text: d.text } : {}) };
     case 'withdrawn':
     case 'reworded':
+    case 'explain-asked':
+    case 'explained':
       return { question: d.asked };
     case 'told':
       return { news: d.news, ...(d.quiet ? { quiet: true } : {}) };

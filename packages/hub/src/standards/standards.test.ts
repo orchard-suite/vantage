@@ -1,7 +1,7 @@
 /** Records carry positions, and the hub builds each scope's standard and publishes it in editions (VAN-3018). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { parse, stringify } from 'yaml';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 
 const TREE = `source: hub
@@ -33,7 +33,7 @@ workspaces:
 
 /** A record whose header carries `position`, or any other header field given. */
 function record(title: string, header: Record<string, unknown>, category = 2): string {
-  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 const VAULT = { line: 'Every secret lives in the vault.', binding: 'must', binds: ['people', 'agents'] };
@@ -50,7 +50,7 @@ describe('standards built from positions', () => {
   const read = (address: string): Promise<string> => admin.call('vantage_read', { addresses: [address] });
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     bob = await agent(t, (await t.bearer('bob')).headers);
     cy = await agent(t, (await t.bearer('cy')).headers);

@@ -167,7 +167,7 @@ async function answerGoes(ctx: AppContext, s: ItemState, word: string): Promise<
     if (s.waiter?.run === q.run && s.questions.length === 1) return { reach: 'run', before: `${word} wakes the session of ${who} that asked, and it goes on with ${s.key}. If that session cannot resume, ${s.key} waits first in ${who}'s queue.`, after: `Sent. The session that asked wakes and goes on with ${s.key}.` };
     return { reach: 'queue', before: `${word} goes back to ${who}, which asked. ${s.key} waits first in its queue, and its next session reads your answer.`, after: `Sent back to ${who}. ${s.key} waits first in its queue.` };
   }
-  if (q.by === null && s.owner) return { reach: 'queue', before: `${word} goes to the owner's agents. ${s.key} waits first in their queue, and their next session reads your answer.`, after: `Sent to the owner's agents. ${s.key} waits first in their queue.` };
+  if (q.by === null && s.owner) return { reach: 'queue', before: `${word} goes to the agents that work for the owner of ${s.key}. They read it the next time one starts, and take up ${s.key} first.`, after: `Sent. The owner's agents take up ${s.key} first, the next time one starts.` };
   return undefined;
 }
 

@@ -2,8 +2,8 @@
  * `vantage host`: the host contract's commands (ORC-0077). `check` holds a
  * host to the contract. `on`, `off`, and `list` name this machine as a host
  * of its person's own conversations, and `run` holds this machine's line
- * to the hub with the runner at its end. The opt-in listener does what
- * `run` does while it is installed.
+ * to the hub with the runner at its end. The listener the plugin sets up
+ * runs `run` beside its beats on a machine with a checkout (ORC-1027).
  */
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -15,8 +15,8 @@ export const HOST_HELP = `  host on         Name this machine as a host: a conve
                   this machine has, with your own sign-ins. Refused where the hub's admins have not let people.
   host off        Take this machine away as a host. Its conversations keep their words, and run nowhere.
   host list       The machines you named, and whether the hub reaches each now.
-  host run        Hold this machine's line to the hub until stopped. The listener does this once installed
-                  (vantage listen --install).
+  host run        Hold this machine's line to the hub until stopped. The listener the plugin sets up runs it
+                  by itself on a machine with a checkout.
   ${CHECK_HELP}`;
 
 /** How long the loop waits before it looks again: for the machine to be named, or to start a runner that ended. */
@@ -112,7 +112,7 @@ export async function hostCommand(argv: readonly string[], env: NodeJS.ProcessEn
     const named = (await (await rest('GET', '/hosts')).json()) as Named;
     console.log(`vantage host: ${machine} is a host of your conversations. Start one on it in Sprout.`);
     if (!hostArgv(named.person, env)) console.log('vantage host: this machine has no runner yet: install graft-runner, or set VANTAGE_HOST_COMMAND.');
-    console.log('vantage host: the listener holds its line to the hub (vantage listen --install), or vantage host run does until stopped.');
+    console.log('vantage host: the listener the plugin set up holds its line to the hub, or vantage host run does until stopped.');
     return 0;
   }
   if (verb === 'off') {

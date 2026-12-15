@@ -39,6 +39,8 @@ export interface ConversationRow {
   readonly host: string | null;
   /** The agent it runs in, as its host names it (ORC-0077 point 2); none is Sprout's own. */
   readonly template: string | null;
+  /** The fired job's run it is, null for a person's own (ORC-0077 point 1): its install's budget pays for it, and its person's list leaves it out. */
+  readonly job_run: string | null;
   /** The copy of the hub that runs it now, and until when, if any does. */
   readonly runner: string | null;
   readonly runner_until: Date | null;
@@ -92,14 +94,14 @@ export interface Owner {
   readonly userId: string;
 }
 
-/** A new conversation. With `host`, one that runs on that machine of its person's (ORC-0077): the caller holds the machine to being theirs. */
-export async function createConversation(db: Db, owner: Owner, model: string, host?: string): Promise<ConversationRow> {
+/** A new conversation. With `host`, one that runs on that machine of its person's (ORC-0077): the caller holds the machine to being theirs. With `template`, the agent template it runs on, which the caller held to one its person may use. */
+export async function createConversation(db: Db, owner: Owner, model: string, host?: string, template?: string, jobRun?: string): Promise<ConversationRow> {
   const id = `cnv_${randomId()}`;
   return db.transaction(async (tx) => {
-    // Its template is the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
+    // Its template is the one picked, else the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
     const rows = await tx.query<ConversationRow>(
-      'insert into sprout_conversations (id, org_id, user_id, model, host, template) values ($1, $2, $3, $4, $5, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)) returning *',
-      [id, owner.orgId, owner.userId, model, host ?? null],
+      'insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7) returning *',
+      [id, owner.orgId, owner.userId, model, host ?? null, template ?? null, jobRun ?? null],
     );
     if (host !== undefined) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
     await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
@@ -129,7 +131,7 @@ export async function dayConversation(db: Db, owner: Owner, model: string, day: 
 
 /** A person's conversations, newest first, every one not settled before any settled one, so a long settled shelf never pushes out a pinned one. */
 export async function listConversations(db: Db, owner: Owner, limit: number): Promise<ConversationRow[]> {
-  return db.query<ConversationRow>('select * from sprout_conversations where org_id = $1 and user_id = $2 order by (settled_at is null) desc, updated_at desc limit $3', [owner.orgId, owner.userId, limit]);
+  return db.query<ConversationRow>('select * from sprout_conversations where org_id = $1 and user_id = $2 and job_run is null order by (settled_at is null) desc, updated_at desc limit $3', [owner.orgId, owner.userId, limit]);
 }
 
 /** The owner's conversation; one that is missing and one that is someone else's answer alike, so neither is told from the other. */
@@ -305,7 +307,7 @@ export async function enqueue(db: Db, conversationId: string, text: string, o: E
 }
 
 /** A message a turn has: taken, naming its turn, and not done. With no copy running its conversation, the turn is one to take up. */
-export const RUNNING = "q.state = 'taken' and q.turn is not null";
+export const RUNNING = "q.state = 'taken' and q.turn is not null and q.steered is null";
 
 /**
  * The message this copy's next turn works on, marked taken so no other turn

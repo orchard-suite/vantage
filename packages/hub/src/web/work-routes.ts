@@ -4,7 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
-import { startOffer } from '../tracking/order-start.ts';
+import { startOffer } from '../sprout/item-start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { shownDocument } from '../access/narrowing.ts';
@@ -45,6 +45,7 @@ import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
 import type { ItemPageModel } from './item-page.ts';
 import { parentTurn } from './item-parent.ts';
+import { pathView } from './item-path.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
@@ -69,6 +70,7 @@ import { queryModel, type QueryLook } from './query-model.ts';
 import type { UnknownKind } from './item-tree.ts';
 import { frontierOf } from '../tracking/frontier.ts';
 import { stepsOf } from '../forecast/steps.ts';
+import { runSheetOf } from './item-run.ts';
 import { levelOf, shownStates, spaceSteps } from '../tracking/steps.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
@@ -183,7 +185,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const id = c.req.param('scope');
     const part = c.req.query('part') || undefined;
     const text = part ? await programPartText(ctx, p, id, part) : (await programThing(ctx, p, id)).text;
-    return sendPage(ctx, c, { title: `program/${id}`, place: { kind: 'work' }, crumbs: part ? [{ label: `program/${id}`, href: `/program/${encodeURIComponent(id)}` }, { label: part }] : [{ label: `program/${id}` }], view: { kind: 'text', ...programModel(id, text, part, await linksFor(ctx, p, keysOf(text))) } });
+    return sendPage(ctx, c, { title: `program/${id}`, place: { kind: 'work' }, actions: [{ label: 'Pin to dashboard', icon: 'pin', act: `pin:program:${encodeURIComponent(id)}` }], crumbs: part ? [{ label: `program/${id}`, href: `/program/${encodeURIComponent(id)}` }, { label: part }] : [{ label: `program/${id}` }], view: { kind: 'text', ...programModel(id, text, part, await linksFor(ctx, p, keysOf(text))) } });
   });
 
   // Analytics (VAN-3081): a week of counted facts at any zoom, as analytics/<zoom> answers it.
@@ -240,6 +242,12 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const page: ItemPageModel = {
       card,
       parent,
+      // An open item shows its path; a goal measures and has none. An item with no parts, no parent, no wait, and no line
+      // limit has nothing before it, so the page reads nothing for it.
+      path:
+        !card.goal && (f.item.class === 'not-started' || f.item.class === 'in-progress') && (card.related.partsTotal || f.kind.definition.startLimit || f.item.links.some((l) => l.rel === 'part-of' || l.rel === 'waits-on'))
+          ? await pathView(ctx, p, f)
+          : undefined,
       keys,
       body,
       moves,
@@ -268,13 +276,14 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       charting: charting || undefined,
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
+      run: card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
       ...(f.caller.role === 'author' && f.item.class !== 'done' && f.item.class !== 'parked' ? { noteReach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
       insight,
       agents: working,
-      start: await startOffer(ctx, p, f, working.offer?.templates ?? []),
+      start: await startOffer(ctx, p, f),
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       alignment,
       reader: p.userId,

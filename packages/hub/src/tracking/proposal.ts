@@ -28,7 +28,7 @@ import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type Labe
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
 import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
-import { resolveSetup, type SetupResolved } from './setup-change.ts';
+import { isSetup, resolveSetup, type SetupResolved } from './setup-change.ts';
 import { ViewIdSchema } from '../prefs/board-views.ts';
 
 export function isProposal(def: KindDef): boolean {
@@ -56,6 +56,8 @@ const ChangeSchema = z.discriminatedUnion('do', [
   // A space's setup, which only its leads change (VAN-3179): a kind's whole document, or one of a board's shared views.
   z.object({ id: Id, do: z.literal('kind'), space: z.string().min(1), document: z.string().min(1).max(64), base: z.string().min(1).nullable(), yaml: z.string().min(1).max(KIND_YAML_MAX) }).strict(),
   z.object({ id: Id, do: z.literal('board'), space: z.string().min(1), board: z.string().min(1), view: ViewIdSchema, set: z.record(z.string(), z.unknown()).optional(), remove: z.boolean().optional() }).strict(),
+  z.object({ id: Id, do: z.literal('query'), space: z.string().min(1), query: z.string().min(1).max(64), unshare: z.literal(true) }).strict(),
+  z.object({ id: Id, do: z.literal('dashboard'), space: z.string().min(1), dashboard: z.string().min(1).max(64), remove: z.literal(true) }).strict(),
 ]);
 const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
@@ -153,7 +155,7 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
       out.push({ change: c, kind });
       continue;
     }
-    if (c.do === 'kind' || c.do === 'board') {
+    if (isSetup(c)) {
       out.push({ change: c, setup: await resolveSetup(ctx, p, c) });
       continue;
     }
@@ -210,7 +212,7 @@ const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} i
 /** One change as a line of the diff against the plan now. */
 export function changeLine(r: Resolved): string {
   const c = r.change;
-  if (c.do === 'kind' || c.do === 'board') return r.setup?.line ?? `${c.id}  ${c.space}: a change of its setup`;
+  if (isSetup(c)) return r.setup?.line ?? `${c.id}  ${c.space}: a change of its setup`;
   if (c.do === 'create') return `${c.id}  new ${c.kind.toUpperCase()} item: ${c.title}${c.labels && Object.keys(c.labels).length ? ` (${Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}${c.parent ? `, part of ${c.parent}` : ''}`;
   const s = r.target!.item;
   const same = (a: LabelValue | null | undefined, b: LabelValue | null): string => (value(a) === value(b) ? ' (already so)' : '');

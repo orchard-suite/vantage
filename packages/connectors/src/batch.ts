@@ -113,31 +113,37 @@ export const DeploymentSchema = z
   .object({
     id: z.string().min(1).max(300).describe("Stable within the source: the catalog entity's id"),
     repository: z.string().regex(REPOSITORY, 'host/owner/name'),
-    environment: z.string().min(1).max(100).describe('The environment it ran in, lower case'),
+    environment: z.string().min(1).max(100).describe('The environment it ran in, as the source names it, lower case'),
+    tier: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional().describe("The tier the source's binding maps that environment to (VAN-3171); absent when it maps none"),
     sha: z.string().regex(/^[0-9a-f]{40,64}$/).describe('The commit it ran'),
     at: z.string().datetime({ offset: true }).describe('When it finished'),
     status: z.enum(['succeeded', 'failed']).default('succeeded').describe('How it ended; only a succeeded deployment is evidence that carries a commit'),
     url: z.string().url().optional(),
+    approvals: z
+      .array(z.object({ by: z.string().min(3).max(320).describe('Who approved it, by address'), at: z.string().datetime({ offset: true }).describe('When') }).strict())
+      .max(20)
+      .optional()
+      .describe('The approvals given in the pipeline run that made it (VAN-3171 point 5): a gate whose role the approver holds is met by it'),
   })
   .strict();
 
-/** What the hub serves a code reader so it can find a commit's delivery evidence: branch globs, environments, and their deployments. */
+/** What the hub serves a code reader so it can find a commit's delivery evidence: branch globs, tiers, and their deployments, each environment served as the tier its binding maps it to (VAN-3171). */
 export const DeliverySchema = z
   .object({
     branches: z.array(z.string().min(1).max(200)).max(50).default([]).describe('Globs of the branches a kind names as evidence'),
-    environments: z.array(z.string().min(1).max(100)).max(50).default([]).describe('The environments a kind names as evidence, lower case'),
+    environments: z.array(z.string().min(1).max(100)).max(50).default([]).describe('The tiers a kind names as evidence (VAN-3171), lower case'),
     kinds: z.array(z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/)).max(500).optional().describe('The key codes the hub has: a key of any other code, such as a record citation or SHA-256, names no item, and the run spends no forge call on it'),
     deployments: z
       .array(z.object({ repository: z.string().regex(REPOSITORY), environment: z.string().min(1).max(100), sha: z.string().regex(/^[0-9a-f]{40,64}$/), at: z.string().datetime({ offset: true }) }).strict())
       .max(5000)
       .default([])
-      .describe('Succeeded deployments to those environments of the repositories the connector reads'),
+      .describe('Succeeded deployments to those tiers of the repositories the connector reads, each `environment` the tier'),
   })
   .strict();
 
 const carried = {
   branches: z.array(BranchCarrySchema).max(20).optional().describe('The branches that carry it, for a commit that names an item: the run\'s own branch, and any the hub names as evidence'),
-  deployed: z.array(DeployCarrySchema).max(20).optional().describe('Per environment the hub names, the first deployment that carries it'),
+  deployed: z.array(DeployCarrySchema).max(20).optional().describe('Per tier the hub names, the first deployment that carries it'),
 };
 
 /** What one commit changed: the files, each with the start of its diff, and the items it names. */

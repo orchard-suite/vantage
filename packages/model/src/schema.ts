@@ -354,7 +354,7 @@ export const OWN_KIND = '.';
 /** A kind's address as one path segment of a URL, `shop:work`: a slash would split it. The hub reads it back as the address. */
 export const kindPath = (address: string): string => address.replace('/', ':');
 
-export const ROADMAP_LOOKS = ['schedule', 'ranked', 'timeline', 'path', 'flow', 'lanes'] as const;
+export const ROADMAP_LOOKS = ['schedule', 'initiatives', 'ranked', 'timeline', 'path', 'flow', 'lanes'] as const;
 export type RoadmapLook = (typeof ROADMAP_LOOKS)[number];
 
 /** A roadmap: a kind's items, drawn from the hub each time it is read, never held in the file (VAN-3036). */
@@ -362,7 +362,7 @@ export const RoadmapViewSchema = viewBase
   .extend({
     kind: z.literal('roadmap'),
     of: z.string().regex(KIND_REF, 'a kind, as space/kind').optional().describe("The kind whose items it draws, by its address (space/kind); by default the kind this document defines. With a query and no kind, it draws what the query names across kinds"),
-    look: z.enum(ROADMAP_LOOKS).optional().describe("What it opens on (VAN-3166): schedule, each program's builders as lanes of the cards they run next in agent time (the default); ranked, each program's open work as one list in its order; timeline, each outcome a lane of its parts on one calendar; path, the timeline opened on the outcome toward names; or flow, each outcome a lane with every item after the work it waits on. lanes is read as schedule"),
+    look: z.enum(ROADMAP_LOOKS).optional().describe("What it opens on (VAN-3166, VAN-3180): schedule, shown as Builders, each program's builders as lanes of the cards they run next in agent time (the default); initiatives, each initiative one line of its parts in the order they run, drawn live on a page and as the timeline in an export; ranked, each program's open work as one list in its order; timeline, each outcome a lane of its parts on one calendar; path, the timeline opened on the outcome toward names; or flow, each outcome a lane with every item after the work it waits on. lanes is read as schedule"),
     toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('An item, by key: the outcome a path follows, or a milestone the timeline marks'),
     query: z.string().max(2000).optional().describe('The item query that narrows what it draws (VAN-3042): label: area=api state: open, or a saved query as saved: <slug>. Each reader sees the items of it they may see'),
   })
@@ -389,19 +389,27 @@ export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', '
 /**
  * The kinds of evidence a lifecycle state may name (VAN-3059). Each is one
  * key on an evidence entry, whose value says which one of its kind: a branch
- * or a tag by glob, a deployment by environment. The hub reads each kind
+ * or a tag by glob, a deployment by tier. The hub reads each kind
  * through its own reader, so a new kind is one more name here and one more
  * reader in the hub.
  */
 export const EVIDENCE_KINDS = ['branch', 'release', 'deployment'] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 
+/**
+ * A tier of environment a delivery path names (VAN-3171): never a spelling.
+ * Each source that reads deployments maps the names it finds to a tier, and
+ * an organization names its own tiers; the hub starts it with these.
+ */
+export const DEFAULT_TIERS: readonly string[] = ['test', 'staging', 'production'];
+export const TierSchema = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a tier is lower case letters, digits, and dashes');
+
 /** One piece of evidence that can put an item in a state: exactly one kind key, and shared modifiers. */
 export const EvidenceEntrySchema = z
   .object({
     branch: z.string().min(1).max(200).optional().describe('A branch that carries every commit, by glob: main, release/*'),
     release: z.string().min(1).max(200).optional().describe('A release tag that carries every commit, by glob: v*'),
-    deployment: z.string().min(1).max(100).optional().describe('An environment a deployment that carries every commit went to, as the catalog names it: production, test'),
+    deployment: TierSchema.optional().describe("The tier a deployment that carries every commit went to, one the organization holds: production, test. Each catalog binding maps its environments' names to tiers"),
     undeployed: z.literal(true).optional().describe('Applies only to a repository the catalog shows no deployment for, such as a library that ships on its tag'),
   })
   .strict()
@@ -497,6 +505,7 @@ export const KindSchema = z
     goals: GoalsSchema.optional().describe('For a kind built on goal (VAN-3108, VAN-3161): its review categories, whether personal goals may roll up into its goals, and its checkpoints'),
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     sprout: KindSproutSchema.optional(),
+    template: z.string().regex(/^[a-z0-9][a-z0-9._@-]*$/).max(120).optional().describe("The agent template Start runs this kind's items on when its person picks none (ORC-0077 point 10): a template from the estate's catalog, by name. The program's default for this kind of item"),
     start_limit: z.number().int().min(0).max(50).optional().describe('Items one stream starts at a time (VAN-3165): a stream is a top level outcome and its parts, and work under no outcome is one stream. A start past it waits and says why. 0 turns it off. Taken from the base unless named here'),
     now_limit: z.number().int().min(0).max(50).optional().describe('Top level outcomes a program holds in now at a time (VAN-3164 point 5): a move into now past it waits and says why. 0 turns it off. Taken from the base unless named here'),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),

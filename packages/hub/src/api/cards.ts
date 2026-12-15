@@ -1,0 +1,56 @@
+/**
+ * A card's way out that is not an answer (VAN-0014 points 6 and 7):
+ * Explain, one press, in place. The other two ways are an answer, on the
+ * item's own routes, and a conversation, which the page opens with Sprout;
+ * leaving a card for one is counted here (point 9). The daily cold reader
+ * reads the cards agents wrote through it too (point 5).
+ */
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import { dayCards, keepRead } from '../desk/cold-cards.ts';
+import { explain, explainedOn, leftForTalk } from '../desk/explain.ts';
+import type { HubEnv } from '../web/env.ts';
+import { body, principal } from './common.ts';
+import type { OpenApiRegistry } from './openapi.ts';
+
+export function cardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+  const CardBody = z.object({ card: z.string().min(1).max(600) }).strict();
+  reg.add({
+    method: 'post',
+    path: '/cards/:item/explain',
+    summary: "Explain a card on an item, in place (VAN-0014 point 7): what this is, what happened since the reader last acted, and what each answer does. The agent working the item writes it, on its next beat; with none, Sprout does, in a few seconds. The answer says who is writing, and GET reads what the card shows. It answers nothing, moves nothing, and the question stays open. A person's press only",
+    tag: 'cards',
+    params: ['item'],
+    body: { card: 'the card, by its id: an open question, or an approval card' },
+    auth: 'user',
+    responses: { '200': 'who is writing it: writing is agent or sprout', '404': 'no agent works the item and this hub has no Sprout', '409': 'the item no longer shows this card' },
+  });
+  app.post('/cards/:item/explain', async (c) => c.json(await explain(ctx, principal(c), c.req.param('item'), (await body(c, CardBody)).card)));
+  reg.add({ method: 'get', path: '/cards/:item/explain', summary: "What a card's Explain shows now: the words and who wrote them, who is writing them, or that Sprout could not. A card with none answers an empty object", tag: 'cards', params: ['item'], query: ['card'], auth: 'user', responses: { '200': 'text and by, or writing, or failed' } });
+  app.get('/cards/:item/explain', async (c) => c.json(await explainedOn(ctx, principal(c), c.req.param('item'), c.req.query('card') ?? '')));
+  reg.add({
+    method: 'post',
+    path: '/cards/:item/back',
+    summary: "The reader left a card for a conversation (Something else, VAN-0014 point 6): a question back, or an instruction. It is counted as a miss against whoever wrote the card (point 9). It answers nothing, moves nothing, and the question stays open. A person's press only",
+    tag: 'cards',
+    params: ['item'],
+    body: { card: 'the card, by its id' },
+    auth: 'user',
+    responses: { '204': 'counted', '409': 'the item no longer shows this card' },
+  });
+  app.post('/cards/:item/back', async (c) => {
+    await leftForTalk(ctx, principal(c), c.req.param('item'), (await body(c, CardBody)).card);
+    return c.body(null, 204);
+  });
+  reg.add({ method: 'get', path: '/cards/unread', summary: "The open cards agents wrote that the daily cold reader has not read (VAN-0014 point 5), oldest first, each as the plain facts its reader sees. For the eval run; a platform admin's call", tag: 'cards', auth: 'user', responses: { '200': 'cards: item, card, text' } });
+  app.get('/cards/unread', async (c) => c.json({ cards: await dayCards(ctx, principal(c)) }));
+  const ReadBody = z.object({ card: z.string().min(1).max(600), pass: z.boolean(), why: z.string().max(4_000) }).strict();
+  reg.add({ method: 'post', path: '/cards/:item/read', summary: "Keeps the cold reader's verdict on a card. A card that fails is a miss against whoever wrote it (VAN-0014 points 5 and 9). A card is read once: a second verdict changes nothing. A platform admin's call", tag: 'cards', params: ['item'], body: { card: 'the card, by its id', pass: 'whether the reader could act on it', why: "the judge's reason" }, auth: 'user', responses: { '204': 'kept', '409': 'the item no longer shows this card' } });
+  app.post('/cards/:item/read', async (c) => {
+    await keepRead(ctx, principal(c), c.req.param('item'), await body(c, ReadBody));
+    return c.body(null, 204);
+  });
+  return app;
+}

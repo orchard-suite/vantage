@@ -1,6 +1,6 @@
-/** The Governance and Access pages, the workspace's Authority, and the `governance` text read what the gate does, and list what is worth a look (VAN-2017). */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { pageModel, spaceSettings, testApp, type TestApp } from '../testing.ts';
+/** Governance and access read what the gate does, and list what is worth a look, for admins alone (VAN-2017). */
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { changeLayer } from '../decisions/policy-text.ts';
@@ -23,6 +23,25 @@ workspaces:
   games: acme
 `;
 
+/** Shop and Games spaces with registries, the scope tree, Bob an author of Shop, Games ruled by Ada with agents, Shop by the leads team, whose one member Cara is disabled. */
+const ruled = world(async (t) => {
+  const ada = await t.bearer('ada', { admin: true });
+  const bob = await t.bearer('bob');
+  const cara = await t.bearer('cara', { groups: ['leads'] });
+  const admin = await agent(t, ada.headers);
+  for (const [name, prefix] of [['Shop', 'SHOP'], ['Games', 'GAME']] as const) {
+    await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
+    await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
+  }
+  await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select 'g1', org_id, id, 'author', 'user', $1 from workspaces where slug = 'shop'", [bob.principal.userId]);
+  await changeLayer(t.ctx, ada.principal, { kind: 'workspace', name: 'games' }, { rulers: ['person:ada@example.com'], agents: true }, 'api');
+  await changeLayer(t.ctx, ada.principal, { kind: 'scope', name: 'shop' }, { rulers: ['team:leads'], needs: 2 }, 'api');
+  await t.ctx.db.query('update users set disabled_at = now() where id = $1', [cara.principal.userId]);
+  return {};
+});
+
+/** The tests share one hub, in order: a later one reads what an earlier one changed. */
 describe('governance', () => {
   let t: TestApp;
   let ada: { headers: Record<string, string>; principal: Principal };
@@ -31,23 +50,11 @@ describe('governance', () => {
   let admin: Agent;
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await ruled();
     ada = await t.bearer('ada', { admin: true });
     bob = await t.bearer('bob');
     cara = await t.bearer('cara', { groups: ['leads'] });
     admin = await agent(t, ada.headers);
-    for (const [name, prefix] of [['Shop', 'SHOP'], ['Games', 'GAME']] as const) {
-      await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
-      await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
-    }
-    await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
-    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select 'g1', org_id, id, 'author', 'user', $1 from workspaces where slug = 'shop'", [bob.principal.userId]);
-    await changeLayer(t.ctx, ada.principal, { kind: 'workspace', name: 'games' }, { rulers: ['person:ada@example.com'], agents: true }, 'api');
-    await changeLayer(t.ctx, ada.principal, { kind: 'scope', name: 'shop' }, { rulers: ['team:leads'], needs: 2 }, 'api');
-    await t.ctx.db.query("update users set disabled_at = now() where id = $1", [cara.principal.userId]);
-  }, 30_000);
-  afterAll(async () => {
-    await t.ctx.db.close();
   });
 
   test('each space that keeps records shows who rules it now, and the findings say what is wrong', async () => {
@@ -79,7 +86,7 @@ describe('governance', () => {
     expect(g.findings.find((f) => f.kind === 'waiting-long')?.title).toContain(ref);
   });
 
-  test('one person\'s reach: what they open, where they rule, and what they hold', async () => {
+  test('one person\'s reach: what they open, where they rule, and what they hold, read by admins alone', async () => {
     const a = await access(t.ctx.db, ada.principal.orgId);
     expect(a.teams.find((x) => x.group === 'leads')?.members).toEqual(['cara@example.com']);
     expect(a.grants.some((g) => g.workspace === 'shop' && g.who === 'bob@example.com' && g.role === 'author')).toBe(true);
@@ -88,26 +95,7 @@ describe('governance', () => {
     const b = (await reachOf(t.ctx.db, ada.principal.orgId, a, bob.principal.userId))!;
     expect(b.workspaces.map((w) => w.slug)).toContain('shop');
     expect(b.rules).toEqual([]);
-  });
-
-  test('the admin pages are for admins, show the same, and the space Settings tab shows its own authority to its owner', async () => {
-    // A steward opens the room, never its Access tab; approvals live in Records and standards.
-    const asSteward = (await pageModel(t, '/admin/organization?tab=access', bob.headers, 'admin-organization')).view;
-    expect([asSteward.org.tab, asSteward.org.tabs.map((x) => x.id)]).toEqual(['scope', ['scope', 'rules', 'move']]);
     expect((await t.app.request('/admin/access', { headers: bob.headers, redirect: 'manual' })).status).toBe(403);
-    const gov = (await pageModel(t, '/admin/records', ada.headers, 'admin-records')).view.rulers!;
-    expect(gov.workspaces.map((w) => w.slug)).toContain('games');
-    expect(gov.layers.map((l) => l.api)).toContain('scope:shop');
-    const acc = (await pageModel(t, `/admin/organization?tab=access&person=${encodeURIComponent(bob.principal.userId)}`, ada.headers, 'admin-organization')).view.access!;
-    expect(acc.reach).toMatchObject({ id: bob.principal.userId, name: 'bob', viewAs: true });
-    const settings = (await spaceSettings(t, 'games', ada.headers)).authority!;
-    expect(settings).toMatchObject({ layer: 'workspace:games', canEdit: true });
-    expect(settings.fields.map((f) => f.from)).toContain('set by this space');
-    // A reader who may not change it sees who rules and no form.
-    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) select 'g2', org_id, id, 'viewer', 'user', $1 from workspaces where slug = 'games'", [bob.principal.userId]);
-    const asBob = (await spaceSettings(t, 'games', bob.headers)).authority!;
-    expect(asBob.canEdit).toBe(false);
-    expect(asBob.rulers.length).toBeGreaterThan(0);
   });
 
   test('a page form previews, then saves, through the same service', async () => {

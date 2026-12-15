@@ -1,5 +1,6 @@
 /**
- * The rail beside an item's work: when it should be done first, then its
+ * The rail beside an item's work: when it should be done first, and the
+ * path to its done, then its
  * facts as one list a reader scans (who owns it, who works on it, who
  * asked, its size, and its days), every link it has by relation with each
  * target's state, and the rest of its record. Nothing
@@ -15,7 +16,7 @@ import { AgentFace, Nobody, PersonFace, PersonLine, Ring } from '../kit/marks.ts
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Delegation } from './item-runs.tsx';
-import { Fact, Forecast } from './item-lead.tsx';
+import { Fact, Forecast, Path } from './item-lead.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 /** How many targets of one relation the rail lists before it offers the rest. */
@@ -179,6 +180,7 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
   return (
     <aside className="ic-rail" aria-label="Its facts">
       {held ? <p className="ic-held">{held}: the forecast waits too.</p> : m.forecast ? <Forecast f={m.forecast} /> : null}
+      {m.path ? <Path p={m.path} /> : null}
       <dl className="ic-facts">
         <OwnerFact m={m} />
         <HoldersFact m={m} />

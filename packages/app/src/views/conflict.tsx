@@ -69,11 +69,11 @@ function Ruling({ d }: { readonly d: Acts }) {
           </button>
         ) : null}
         {d.decline ? opener('decline', d.decline.label) : null}
-        {d.notConflict ? opener('none', 'Not a conflict') : null}
+        {d.notConflict ? opener('none', d.none?.label ?? 'Not a conflict') : null}
         {d.other ? <span className="cf-other">Want a different fix? Ask your agent.</span> : null}
       </div>
       {open === 'decline' && d.decline ? <Note id="cf-decline" ask={d.decline.ask} busy={w.busy} onSend={(note) => send({ decline: note })} /> : null}
-      {open === 'none' ? <Note id="cf-none" ask="Why do they not clash?" busy={w.busy} onSend={(note) => send({ none: note })} /> : null}
+      {open === 'none' ? <Note id="cf-none" ask={d.none?.ask ?? 'Why do they not clash?'} busy={w.busy} onSend={(note) => send({ none: note })} /> : null}
       <WriteError text={w.error} />
     </div>
   );
@@ -121,6 +121,7 @@ export function ConflictView({ view: m }: { readonly view: Conflict }) {
             {m.filed.by ? ' by' : ''}
           </span>
           {m.filed.by ? <PersonLine who={toWho(m.filed.by)} /> : null}
+          {m.more ? <a href={m.more.href}>{m.more.text}</a> : null}
         </div>
         {m.outcome ? <Outcome o={m.outcome} /> : null}
       </header>

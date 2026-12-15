@@ -513,7 +513,11 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'asked':
     case 'reworded':
     case 'withdrawn':
+    case 'explained':
       return ['ask'];
+    case 'explain-asked':
+      // A person's press on a card: it reads, and changes nothing an act guards.
+      return [];
     case 'answered':
       return ['people'];
     case 'placed':

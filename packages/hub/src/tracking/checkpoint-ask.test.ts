@@ -1,15 +1,15 @@
 /** A checkpoint's ask (VAN-3161): one task for each person when a round opens, shown once on Today and in the Inbox, the person's own fields kept on it, the whole pack kept as sent when they mark it done, and a week that asks only about goals that need their owner, and no second ask for one its person discarded. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { accessibleWorkspaces } from '../authz.ts';
+import { todayModel } from '../web/today.ts';
+import { todayAsks } from '../web/today-model.ts';
 import { dayOf } from '../day.ts';
 import { readDesk } from '../desk/read.ts';
 import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { read as readText } from '../text/read.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
-import { todayModel } from '../web/today.ts';
-import { todayAsks } from '../web/today-model.ts';
 import { fileAsks } from './checkpoint-ask.ts';
 import { packHref } from './checkpoint-read.ts';
 import { keepCheckpoint } from './checkpoint.ts';
@@ -26,34 +26,44 @@ const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { 
 
 const CHECKPOINTS = `[ { id: mid-year, name: Mid-year review, due: { month: 6 }, system: the review system, goal: [ { id: status, name: Status, reads: percent, map: [ { from: 100, says: Completed }, { from: 0, says: In Progress } ] }, { id: comment, name: Comment, drafted: true } ], person: [ { id: overall, name: Overall percent, reads: percent }, { id: story, name: Narrative, drafted: true } ] }, { id: check-in, name: Weekly check-in, every: week, goal: [ { id: confidence, name: Confidence, reads: confidence } ] } ]`;
 
+const years = new Map<number, ReturnType<typeof yearOf>>();
+
 /** Ada owns three goals for a year: a department goal and two of her own, the last with a number nobody measured. Bob is her manager. */
-async function world(year: number) {
-  const t = await testApp();
-  const ada = await t.bearer('ada');
-  const bob = await t.bearer('bob');
-  const mine = (await workspaceAt(t.ctx, ada.principal, '~', 'author')).slug;
-  const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
-  const kind = async (slug: string, yaml: string): Promise<void> => {
-    expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  };
-  await kind(team, `title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal, goals: { checkpoints: ${CHECKPOINTS} } }\nviews: []\n`);
-  await kind(mine, 'title: My goals\nkind: { prefix: PER, name: My goals, base: goal }\nviews: []\n');
-  // The worker gives a person's own space its task list; the ask goes there.
-  for (const w of await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [mine])) await listsFor(t.ctx, w.id);
-  await t.ctx.db.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3)', [ada.principal.orgId, ada.principal.userId, bob.principal.userId]);
-  const a = ada.principal;
-  const dept = (await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year, weight: 50, baseline: 0, target: 100 } }, 'd1')).key;
-  const own = (await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year, weight: 30, baseline: 0, target: 10 } }, 'p1')).key;
-  const never = (await put(t.ctx, a, { kind: 'PER', title: 'Mentor two people', owner: 'me', labels: { year, weight: 20, baseline: 0, target: 2 } }, 'p2')).key;
-  await measure(t.ctx, a, dept, { value: 100, note: 'Every service ships daily.' }, 'm1');
-  await measure(t.ctx, a, own, { value: 5, note: 'Half the course.' }, 'm2');
+function yearOf(year: number) {
+  return world(async (t) => {
+    const ada = await t.bearer('ada');
+    const bob = await t.bearer('bob');
+    const mine = (await workspaceAt(t.ctx, ada.principal, '~', 'author')).slug;
+    const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
+    const kind = async (slug: string, yaml: string): Promise<void> => {
+      expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    };
+    await kind(team, `title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal, goals: { checkpoints: ${CHECKPOINTS} } }\nviews: []\n`);
+    await kind(mine, 'title: My goals\nkind: { prefix: PER, name: My goals, base: goal }\nviews: []\n');
+    // The worker gives a person's own space its task list; the ask goes there.
+    for (const w of await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [mine])) await listsFor(t.ctx, w.id);
+    await t.ctx.db.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3)', [ada.principal.orgId, ada.principal.userId, bob.principal.userId]);
+    const a = ada.principal;
+    const dept = (await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year, weight: 50, baseline: 0, target: 100 } }, 'd1')).key;
+    const own = (await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year, weight: 30, baseline: 0, target: 10 } }, 'p1')).key;
+    const never = (await put(t.ctx, a, { kind: 'PER', title: 'Mentor two people', owner: 'me', labels: { year, weight: 20, baseline: 0, target: 2 } }, 'p2')).key;
+    await measure(t.ctx, a, dept, { value: 100, note: 'Every service ships daily.' }, 'm1');
+    await measure(t.ctx, a, own, { value: 5, note: 'Half the course.' }, 'm2');
+    return { a, org: a.orgId, bob: bob.principal, mine, dept, own, never };
+  });
+}
+
+async function seeded(year: number) {
+  if (!years.has(year)) years.set(year, yearOf(year));
+  const t = await years.get(year)!();
+  const { a } = t.made;
   const asks = async (checkpoint: string): Promise<{ key: string; title: string; state: string; labels: Record<string, unknown> }[]> => (await find(t.ctx, a, { owner: 'me', limit: 50 })).rows.filter((r) => r.labels['checkpoint'] === checkpoint).map((r) => ({ key: r.key, title: r.title, state: r.state, labels: { ...r.labels } }));
-  return { t, a, org: a.orgId, bob: (await t.bearer('bob')).principal, mine, dept, own, never, asks };
+  return { t, ...t.made, asks };
 }
 
 describe("a checkpoint asks its person once (VAN-3161)", () => {
-  test('an open round files one task for a person with three goals, due on its day, and Today and the Inbox show it as one ask that opens the pack', async () => {
-    const { t, a, org, mine, asks } = await world(2027);
+  test('an open round files one task for a person with three goals, due on its day, and the Inbox shows it as one ask that opens the pack', async () => {
+    const { t, a, org, mine, asks } = await seeded(2027);
     // The mid-year review is due June 30 and opens fourteen days before.
     await fileAsks(t.ctx, org, '2027-06-15');
     expect(await asks('mid-year')).toEqual([]);
@@ -69,14 +79,14 @@ describe("a checkpoint asks its person once (VAN-3161)", () => {
     const href = packHref(mine, 'mid-year', '2027');
     const rows = (await readDesk(t.ctx, a, (s) => s)).desk.rows.filter((r) => r.key === ask!.key);
     expect(rows.map((r) => [r.lane, r.form, r.href])).toEqual([['do', 'task', href]]);
-    const today = await todayModel(t.ctx, a, { workspaces: await accessibleWorkspaces(t.ctx.db, a), documents: [], widgets: { hidden: [], sizes: {} } });
+    const today = await todayModel(t.ctx, a, { workspaces: await accessibleWorkspaces(t.ctx.db, a), documents: [], widgets: { hidden: [], sizes: {} }, hiddenTabs: [] });
     expect((today ? todayAsks(today) : []).filter((x) => x.row.href === href).map((x) => x.row.key)).toEqual([ask!.key]);
     // The pack names its ask.
     expect((await packOf(t.ctx, a, mine, 'mid-year', '2027')).ask).toEqual({ key: ask!.key, done: false });
   });
 
   test("the person's own fields are kept on the ask, a job's draft never writes over their words, and marking the ask done keeps the whole pack as sent", async () => {
-    const { t, a, org, bob, mine, dept, own, never, asks } = await world(2027);
+    const { t, a, org, bob, mine, dept, own, never, asks } = await seeded(2027);
     await fileAsks(t.ctx, org, '2027-06-16');
     const ask = (await asks('mid-year'))[0]!.key;
     const job: Principal = { ...a, background: { kind: 'routine', ref: 'r1' } };
@@ -111,7 +121,7 @@ describe("a checkpoint asks its person once (VAN-3161)", () => {
 
   test('a weekly check-in asks only about goals with no confidence this week or a stale number, and never twice in a week', async () => {
     const week = mondayOf(dayOf());
-    const { t, a, org, mine, dept, own, never, asks } = await world(roundYear(week));
+    const { t, a, org, mine, dept, own, never, asks } = await seeded(roundYear(week));
     // Ada says how sure she is of two goals; the third she does not, and its number was never measured.
     await setConfidence(t.ctx, a, dept, { level: 'high' }, 'c1');
     await setConfidence(t.ctx, a, own, { level: 'high' }, 'c2');

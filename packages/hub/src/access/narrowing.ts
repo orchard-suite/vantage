@@ -1,7 +1,10 @@
 /**
  * Access narrows inside a workspace (VAN-2012). The workspace grant stays
  * the base; a restriction keeps a folder, a document, a page, or a section
- * to the people and teams it names. Everyone else finds no trace of it.
+ * to the people and teams it names, and everyone else finds no trace of it.
+ * Nothing sets one any more (VAN-2033): what few may read sits in an area,
+ * and the hub moves each restriction there once (`retire.ts`). The read
+ * path stays for what the move leaves where it stands.
  * A sensitive mark keeps a thing out of every bundle (VAN-3049), which
  * withholds it and says so. Both are judged on every read, so a change
  * takes effect at once.
@@ -104,7 +107,7 @@ async function documentsUnder(db: Db, t: Pick<Target, 'kind' | 'id'>): Promise<s
  * the hub takes each document again, and a document whose pages narrow
  * is drawn again, which writes its search text.
  */
-async function refreshAfter(tx: Db, orgId: string, t: Pick<Target, 'kind' | 'id'>): Promise<void> {
+export async function refreshAfter(tx: Db, orgId: string, t: Pick<Target, 'kind' | 'id'>): Promise<void> {
   for (const id of await documentsUnder(tx, t)) {
     await queueIndex(tx, orgId, 'document', id);
     if (t.kind === 'page' || t.kind === 'section') await enqueueDraw(tx, { orgId, kind: 'overlay', documentId: id, payload: { reason: 'access changed' } });
@@ -135,37 +138,6 @@ export async function namedReaders(db: Db, orgId: string, names: readonly string
   return out;
 }
 
-/**
- * Keeps a folder, document, page, or section to the readers named. The
- * person who sets it is always one of them, so no one restricts a thing
- * away from themselves. Setting it again replaces its readers.
- */
-export async function restrict(ctx: AppContext, p: Principal, t: Target, readers: readonly NamedReader[]): Promise<string> {
-  if (t.kind === 'workspace') throw badRequest('a space narrows by its own members; restrict a folder, a document, a page, or a section in it');
-  const all = dedupe([{ kind: 'user', id: p.userId }, ...readers]);
-  await ctx.db.transaction(async (tx) => {
-    await tx.query(
-      `insert into restrictions (org_id, workspace_id, target_kind, target_id, readers, set_by) values ($1, $2, $3, $4, $5, $6)
-         on conflict (target_kind, target_id) do update set readers = excluded.readers, set_by = excluded.set_by, set_at = now()`,
-      [p.orgId, t.workspace.id, t.kind, t.id, JSON.stringify(all), p.userId],
-    );
-    await refreshAfter(tx, p.orgId, t);
-    await audit(tx, ctx.log, { orgId: p.orgId, who: p.userId, what: 'access.restrict', surface: p.surface, target: `workspace:${t.workspace.id}`, details: { kind: t.kind, id: t.id, label: t.label, readers: all.length } });
-  });
-  return `${t.label} is restricted to ${all.length === 1 ? 'you' : `${all.length} readers`}; everyone else in ${t.workspace.slug} finds no trace of it`;
-}
-
-/** Lifts a restriction: the thing opens to the workspace again. */
-export async function unrestrict(ctx: AppContext, p: Principal, t: Target): Promise<string> {
-  const gone = await ctx.db.transaction(async (tx) => {
-    const rows = await tx.query('delete from restrictions where target_kind = $1 and target_id = $2 returning target_id', [t.kind, t.id]);
-    if (rows.length) await refreshAfter(tx, p.orgId, t);
-    if (rows.length) await audit(tx, ctx.log, { orgId: p.orgId, who: p.userId, what: 'access.open', surface: p.surface, target: `workspace:${t.workspace.id}`, details: { kind: t.kind, id: t.id, label: t.label } });
-    return rows.length > 0;
-  });
-  return gone ? `${t.label} opens to everyone in ${t.workspace.slug} again` : `${t.label} was not restricted`;
-}
-
 /** Marks a thing sensitive, or clears the mark. A bundle never shows a sensitive thing (VAN-2012). */
 export async function markSensitive(ctx: AppContext, p: Principal, t: Target, on: boolean): Promise<string> {
   const changed = await ctx.db.transaction(async (tx) => {
@@ -177,11 +149,6 @@ export async function markSensitive(ctx: AppContext, p: Principal, t: Target, on
   });
   if (on) return changed ? `${t.label} is marked sensitive; no bundle shows it` : `${t.label} was already marked sensitive`;
   return changed ? `${t.label} is no longer marked sensitive` : `${t.label} was not marked sensitive`;
-}
-
-function dedupe(rs: readonly NamedReader[]): NamedReader[] {
-  const seen = new Set<string>();
-  return rs.filter((r) => !seen.has(`${r.kind}:${r.id}`) && Boolean(seen.add(`${r.kind}:${r.id}`)));
 }
 
 /** The FROM item a list, a count, or a search joins once to judge its documents: `spaces` the workspace ids the read covers, `who` and `teams` the reader, `bundle` the one bundle a site's reader holds (VAN-2012, VAN-3089). It names the view `av`. */

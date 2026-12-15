@@ -88,6 +88,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `took the key ${d.key}; it was ${d.from}`;
     case 'rekinded':
       return `became another kind of work, now ${stateWords(d.state)}`;
+    case 'relocated':
+      return `moved it to another part of its space${d.why ? `: ${line(d.why)}` : ''}`;
     case 'restated':
       return `updated it after its steps changed${d.from === d.to ? '' : `, now ${stateWords(d.to)}`}`;
     case 'relabeled': {
@@ -148,6 +150,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `withdrew its question: ${line(d.note)}`;
     case 'reworded':
       return `reworded its question: ${plainText(line(d.text))}`;
+    case 'explain-asked':
+      return 'pressed Explain on its card';
+    case 'explained':
+      return `explained its card: ${plainText(line(d.text))}`;
     case 'waited':
       return `heard that ${d.target} it waits on ${endedWords(d)}${!d.well && d.reason ? `: ${line(d.reason)}` : ''}`;
     case 'unlinked':

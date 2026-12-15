@@ -1,13 +1,18 @@
 /** A workspace's members name a sign-in group, granted before anyone in it signs in (VAN-3076, VAN-2015). */
 import { describe, expect, test } from 'bun:test';
 import { agent } from './mcp/testing.ts';
-import { testApp } from './testing.ts';
+import { world } from './testing.ts';
 
-async function seeded() {
-  const t = await testApp();
+const shop = world(async (t) => {
   const admin = await t.bearer('root', { admin: true });
   const ada = await t.bearer('ada', { admin: false });
   expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).status).toBe(201);
+  return { admin, ada };
+});
+
+async function seeded() {
+  const t = await shop();
+  const { admin, ada } = t.made;
   const members = (headers: Record<string, string>, who: string) => t.json('/api/v1/workspaces/shop/members', { method: 'PUT', headers, body: JSON.stringify({ members: [{ who, role: 'viewer' }] }) });
   const teams = (group: string) => t.ctx.db.query<{ id: string; slug: string }>('select id, slug from teams where external_group = $1', [group]);
   const grants = (teamId: string) => t.ctx.db.query<{ role: string; origin: string }>("select g.role, g.origin from grants g join workspaces w on w.id = g.workspace_id where w.slug = 'shop' and g.subject_kind = 'team' and g.subject_id = $1", [teamId]);

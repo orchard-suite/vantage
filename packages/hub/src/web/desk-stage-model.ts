@@ -1,7 +1,7 @@
 /**
  * The Desk's review stage as data (VAN-5017): the selected row drawn on what
- * it changes, with its acts. A record shows the decision large and the line
- * it adds to the standard; a conflict its fix; a question the question, the
+ * it changes, with its acts. A record shows the decision large and its whole
+ * case: its sections and what it rests on; a conflict its fix; a question the question, the
  * item it is on, and the answer box; a proposal its changes as cards, old
  * to new; a move the item and the move that waits; a check the finished item
  * and what proves it. Prose a person wrote comes as `Prose`, rendered and
@@ -16,6 +16,7 @@ import type { PageNeed } from '../desk/needs.ts';
 import type { Gate } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
 import type { SproutPick } from '../sprout/desk-read.ts';
+import type { CaseNote, Rests } from '../desk/record-case.ts';
 
 export type { Act, ChangeCard, Ends, Repeat, SproutPick };
 
@@ -46,6 +47,16 @@ export interface ItemView {
   readonly history: HistoryView | null;
 }
 
+/** A record's whole case on its card (VANW-1179): its sections as prose, what it rests on, and the notes left on it. */
+export interface RecordCaseView {
+  readonly context: Prose | null;
+  readonly consequences: Prose | null;
+  readonly alternatives: readonly { readonly option: string; readonly body: Prose }[];
+  readonly rests: Rests;
+  readonly notes: readonly CaseNote[];
+  readonly notesAll: number;
+}
+
 /** The standard's line a record adds when accepted. */
 export interface PositionView {
   readonly binding: string;
@@ -62,7 +73,7 @@ export type StageView = StageCore & {
 
 /** A stage without its question: what each kind of row draws. */
 export type StageCore =
-  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly case: RecordCaseView; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemView; readonly acts: readonly Act[] } & Ends)
@@ -75,6 +86,12 @@ export type StageCore =
 
 /** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
 export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly empty: true; readonly gone: boolean };
+
+/** A move in the Inbox: the row it opens and that row's card, which take their place in the page the reader holds. */
+export interface DeskCard {
+  readonly open?: string;
+  readonly stage: StageAt;
+}
 
 /** What the asker did, after their name. */
 export const VERB: Record<RowForm, string> = {

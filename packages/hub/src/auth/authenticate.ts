@@ -18,7 +18,7 @@ import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal, SystemRole } from './principal.ts';
-import { IMPORT_HEADER, INSTALL_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
+import { IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
 import { appOf } from '../tracking/apps.ts';
 import { keyedRun } from '../tracking/run-key.ts';
@@ -300,8 +300,8 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
 function bearersOf(req: Request): string[] {
   const auth = req.headers.get('authorization');
   const fromAuth = auth?.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : undefined;
-  // A run key is no sign-in (VAN-3167): the session routes read it themselves, and it opens nothing else.
-  return [req.headers.get(TOKEN_HEADER)?.trim(), fromAuth].filter((b): b is string => Boolean(b) && !b!.startsWith(RUN_KEY_BEARER));
+  // A run key or a listener key is no sign-in (VAN-3167, ORC-1027): the routes it opens read it themselves, and it opens nothing else.
+  return [req.headers.get(TOKEN_HEADER)?.trim(), fromAuth].filter((b): b is string => Boolean(b) && !b!.startsWith(RUN_KEY_BEARER) && !b!.startsWith(LISTENER_KEY_BEARER));
 }
 
 function runHeader(req: Request): string | undefined {

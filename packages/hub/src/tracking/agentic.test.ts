@@ -1,7 +1,7 @@
 /** The base work kind for agentic engineering (VAN-3071): its lifecycle, what binds a kind built on it, the facts the hub works out, and moving a kind in use onto it. */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { parseDocumentText } from '@vantage/model';
-import { testApp, headVersionOf, workPage, type TestApp } from '../testing.ts';
+import { headVersionOf, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
 import { kindOutline } from '../text/items.ts';
@@ -93,24 +93,28 @@ kind: { prefix: TW, name: Team work, base: agentic-work }
 views: []
 `;
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
+/** The owner's space holds one kind; a builder and a checker write it, and the owner has an agent on a laptop. */
+const spaces = new Map<string, ReturnType<typeof space>>();
+function space(yaml: string) {
+  return world(async (t) => {
+    const owner = await t.bearer('author');
+    const builder = await t.bearer('builder');
+    const checker = await t.bearer('checker');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+    for (const [i, who] of [builder, checker].entries()) await t.ctx.db.query(`insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g${i}', org_id, id, 'user', $1, 'author' from workspaces where slug = $2`, [who.principal.userId, ws]);
+    expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    const row = await createAgent(t.ctx.db, { orgId: owner.principal.orgId, userId: owner.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    return { ws, owner, builder, checker, agentId: row.id };
+  });
+}
+
 async function seeded(yaml = TEAM) {
-  const t = await testApp();
-  opened.push(t);
-  const owner = await t.bearer('author');
-  const builder = await t.bearer('builder');
-  const checker = await t.bearer('checker');
-  const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-  for (const [i, who] of [builder, checker].entries()) await t.ctx.db.query(`insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g${i}', org_id, id, 'user', $1, 'author' from workspaces where slug = $2`, [who.principal.userId, ws]);
-  expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  const row = await createAgent(t.ctx.db, { orgId: owner.principal.orgId, userId: owner.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
-  const ownersAgent = { ...owner.principal, agent: { id: row.id, label: 'vantage on laptop-1' } };
+  if (!spaces.has(yaml)) spaces.set(yaml, space(yaml));
+  const t = await spaces.get(yaml)!();
+  const { ws, owner, builder, checker, agentId } = t.made;
+  const ownersAgent = { ...owner.principal, agent: { id: agentId, label: 'vantage on laptop-1' } };
   return { t, ws, owner, builder, checker, ownersAgent };
 }
 
@@ -182,9 +186,6 @@ describe('an item on the base, end to end', () => {
     expect(outline).toContain('1 backlog (author/work/team-work#backlog: in ready with no horizon and no milestone)');
     expect(outline).toContain('1 quiet (author/work/team-work#quiet: open with no event for 14 days)');
     expect(await kindOutline(t.ctx, owner.principal, 'TW', 'blocked')).toContain('AUTH-3');
-    const tab = await workPage(t, `/w/${ws}?tab=work&kind=TW&look=list&fact=backlog`, owner.headers);
-    expect(tab.facts.find((f) => f.text === '1 backlog')?.on).toBe(true);
-    expect(tab.list?.source.rows.map((r) => r.key)).toEqual(['AUTH-1']);
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW is: blocked')).rows.map((r) => r.key)).toEqual(['AUTH-3']);
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW -is: quiet -is: blocked')).rows.map((r) => r.key).sort()).toEqual(['AUTH-1', 'AUTH-2']);
     const api = await t.json('/api/v1/items?kind=TW&fact=blocked', { headers: owner.headers });

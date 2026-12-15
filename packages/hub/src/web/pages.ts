@@ -63,13 +63,15 @@ import { spacePage } from './room-page.ts';
 import { startsProjects } from './create-model.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
-import { deskModel, inboxAsk } from './desk-routes.ts';
+import { deskCard, deskModel, inboxAsk } from './desk-routes.ts';
+import { CARD_HEADER } from './app-paths.ts';
 import { mineRoutes } from './mine-page.ts';
 import { goalsPlaceRoutes } from './goals-place-page.ts';
 import { INBOX, type DeskModel } from './desk-model.ts';
 import { MINE } from './inbox-ahead.ts';
 import { deskCount } from './rail-badges.ts';
 import { todayModel } from './today.ts';
+import { dashboardModel } from './dashboard.ts';
 import { newProject, sendPage, type PageAction } from './app-page.ts';
 import { apiView } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
@@ -127,7 +129,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
     if (c.req.query('open') || c.req.query('tab') || c.req.query('part')) return c.redirect(`${INBOX}?${new URL(c.req.url).searchParams}`, 301);
-    const today = await todayModel(ctx, p, { workspaces, documents, widgets: prefs['today.widgets'] });
+    const today = await todayModel(ctx, p, { workspaces, documents, widgets: prefs['today.widgets'], hiddenTabs: prefs['dashboards.hidden'] });
     if (today) return sendPage(ctx, c, { title: 'Today', place: { kind: 'home' }, crumbs: [{ label: 'Today' }], actions: [newProject()], view: { kind: 'today', ...today } }, { asks: today.counts.asks, upkeep: today.counts.upkeep });
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await openWork(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
@@ -139,6 +141,15 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return sendPage(ctx, c, { title: 'Vantage', place: { kind: 'home' }, actions: [newProject()], view: { kind: 'start', ...(first ? { own: first.slug } : {}), examples: first ? startExamples() : [] } });
   });
 
+  // A dashboard is a tab beside Today (VAN-5058, VAN-5059 point 5): the same place, the reader's own layout.
+  app.get('/dashboard/:ws/:slug', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const [workspaces, prefs] = await Promise.all([memberWorkspaces(ctx.db, p), readPrefs(ctx.dbRead, p.userId)]);
+    const m = await dashboardModel(ctx, p, workspaces, prefs['dashboards.hidden'], c.req.param('ws'), c.req.param('slug'));
+    return sendPage(ctx, c, { title: m.board.name, place: { kind: 'home' }, crumbs: [{ label: 'Today', href: '/' }, { label: m.board.name }], actions: [newProject()], view: { kind: 'dashboard', ...m } });
+  });
+
   /** The Inbox page: what asks the reader for something, with its count in the title and the badge. */
   const sendInbox = (c: Context<HubEnv>, desk: DeskModel): Promise<Response> | Response =>
     sendPage(ctx, c, { title: desk.desk.counts.all ? `Inbox (${desk.desk.counts.all})` : 'Inbox', place: { kind: 'inbox' }, crumbs: [{ label: 'Inbox' }], actions: [newProject()], view: { kind: 'desk', ...desk } }, deskCount(desk.desk.counts));
@@ -147,6 +158,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspaces = await memberWorkspaces(ctx.db, p);
+    // A move from row to row reads only the card it opens (VANW-1179).
+    if (c.req.header(CARD_HEADER)) return c.json(await deskCard(ctx, p, inboxAsk(c, workspaces, [], 'inbox')));
     const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const prefs = await readPrefs(ctx.dbRead, p.userId);
     const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, documents, prefs['inbox.view']));

@@ -1,7 +1,7 @@
 /** What the job pages read: the installs a reader holds a switch on, a space's jobs, or every install for the admin, each with its meter. */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { heldWorkspace, jobSettings, liveInstalls, type JobSettings } from '../jobs/install.ts';
+import { heldWorkspace, jobSettings, liveInstalls, pickable, type JobSettings } from '../jobs/install.ts';
 import { lastRuns, type LastRun } from '../jobs/last-run.ts';
 import { isWorkspaceOwner, type AccessibleWorkspace } from '../authz.ts';
 import { jobTemplates, type JobTemplate } from '../jobs/templates.ts';
@@ -91,5 +91,5 @@ export async function adminJobsData(ctx: AppContext, p: Principal): Promise<Admi
 export async function spaceJobsData(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceJobsData> {
   const all = (await liveInstalls(ctx.db, p.orgId, ws.id)).filter((i) => can(p, 'jobs', 'read') || i.mode !== 'personal' || i.people.some((x) => x.user === p.userId));
   const [read, settings, me, held, last] = await Promise.all([metered(ctx, p.orgId, all), jobSettings(ctx.db, p.orgId), addressesOf(ctx, [p.userId]), heldWorkspace(ctx.db, ws.id), lastRuns(ctx, p.orgId, all, can(p, 'jobs', 'read') ? null : p.userId)]);
-  return { slug: ws.slug, installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', holds: isWorkspaceOwner(p, ws) || can(p, 'jobs', 'act'), admin: can(p, 'jobs', 'act'), stopped: held !== undefined, models: settings.models, last };
+  return { slug: ws.slug, installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', holds: isWorkspaceOwner(p, ws) || can(p, 'jobs', 'act'), admin: can(p, 'jobs', 'act'), stopped: held !== undefined, models: pickable(settings), last };
 }

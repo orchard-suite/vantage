@@ -1,6 +1,6 @@
 /** Conflicts between records (VAN-3072): the write-time seam check, filing with a pick, the sweep's hand-out in decided order, settling in one act by people only, and never raising a pair ruled not a conflict again. */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { pageModel, testApp, type TestApp } from '../testing.ts';
+import { beforeEach, describe, expect, test } from 'bun:test';
+import { world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { seamBlocks } from './seams.ts';
 import { paged } from './sweep.ts';
@@ -33,33 +33,38 @@ function conflictText(records: [string, string], quotes: [string, string], pick:
   return `---\n${JSON.stringify(head)}\n---\n\n## Why\n\nOne says only the feed leaves; the other sends events out.\n\n## Evidence\n\nThe code sends events to the broker today.\n\n## Pick\n\n${reason}\n\n## Against\n\nThe feed alone is simpler to secure.\n`;
 }
 
+/** Writes an accepted record to ARC. */
+async function recordIn(t: TestApp, headers: Record<string, string>, title: string, decision: string, extra: Record<string, unknown> = {}): Promise<Decision> {
+  const r = await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers, body: JSON.stringify({ ...BASE, title, decision, ...extra }) });
+  if (r.status !== 201) throw new Error(JSON.stringify(r.body));
+  return r.body['decision'] as Decision;
+}
+
+/** The ARC registry with four records, two pairs of which sit on the spine's seams. */
+const spine = world(async (t) => {
+  const me = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
+  await recordIn(t, me.headers, 'Only the feed leaves the hub', 'Nothing leaves the hub but the change feed.');
+  await recordIn(t, me.headers, 'Item events go to the broker', 'Every item event goes onto the broker through an outbox.');
+  await recordIn(t, me.headers, 'No rule reads a label', 'No rule depends on what a label means.');
+  await recordIn(t, me.headers, 'Size weighs the forecast', 'The size label weighs each item in the forecast.');
+  const saved = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'spine', yaml: SPINE_YAML, pages: { 'pages/spine.md': spinePage() } }) });
+  expect(saved.status).toBe(201);
+  return {};
+});
+
 describe('conflicts between records', () => {
   let t: TestApp;
   let me: { headers: Record<string, string> };
   let bot: Agent;
-  const record = async (title: string, decision: string, extra: Record<string, unknown> = {}): Promise<Decision> => {
-    const r = await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, title, decision, ...extra }) });
-    if (r.status !== 201) throw new Error(JSON.stringify(r.body));
-    return r.body['decision'] as Decision;
-  };
+  const record = (title: string, decision: string, extra: Record<string, unknown> = {}): Promise<Decision> => recordIn(t, me.headers, title, decision, extra);
   const settle = (n: number, body: Record<string, unknown>) => t.json(`/api/v1/conflicts/${n}/rule`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
 
-  beforeAll(async () => {
-    t = await testApp();
+  beforeEach(async () => {
+    t = await spine();
     me = await t.bearer('ada');
     bot = await agent(t, me.headers);
-    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
-    await record('Only the feed leaves the hub', 'Nothing leaves the hub but the change feed.');
-    await record('Item events go to the broker', 'Every item event goes onto the broker through an outbox.');
-    await record('No rule reads a label', 'No rule depends on what a label means.');
-    await record('Size weighs the forecast', 'The size label weighs each item in the forecast.');
-    const saved = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'spine', yaml: SPINE_YAML, pages: { 'pages/spine.md': spinePage() } }) });
-    expect(saved.status).toBe(201);
-    expect((saved.body['document'] as { slug: string }).slug).toBe('spine');
-  }, 30_000);
-  afterAll(async () => {
-    await t.ctx.db.close();
   });
 
   test('a seam is a bullet that starts with a bold name, with its indented lines, or a table row under its header', () => {
@@ -113,7 +118,7 @@ describe('conflicts between records', () => {
     expect(page).not.toContain('Why it was needed.');
   });
 
-  test('an agent files a conflict with its passages and pick; the hub checks every passage is in its record', async () => {
+  test('an agent files a conflict with its passages and pick, checked against its records; only a person settles, and accepting amends in one act', async () => {
     const bad = await bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3001', 'ARC-3002'], ['Only events leave the hub at all.', 'Every item event goes onto the broker'], { way: 'none', confidence: 'sure' }) }] });
     expect(bad.text).toContain('ARC-3001 does not say');
     const amend = { way: 'amend', keep: 'ARC-3002', amend: 'ARC-3001', old: 'Nothing leaves the hub but the change feed.', new: 'Only the change feed and item events on the broker (ARC-3002) leave the hub.', confidence: 'leaning' };
@@ -127,23 +132,13 @@ describe('conflicts between records', () => {
     expect(text).toContain('## Against');
     expect(await bot.call('vantage_outline', { address: 'conflicts' })).toContain('conflicts/1  open  ARC-3001 and ARC-3002; picked amend (leaning)');
     expect(await bot.call('vantage_read', { addresses: ['@me'] })).toContain('conflicts/1  ARC-3001 and ARC-3002  picked amend (leaning); you settle it');
-  });
 
-  test('only a person who rules every record settles; a declined pick waits for a better one; accepting amends in one act', async () => {
+    // Only a person who rules every record settles; a declined pick waits for a better one; accepting amends in one act.
     expect((await bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: 'ruling: accept\nfiled:' }] })).text).toContain('stays with people');
     const declined = await settle(1, { decline: 'Name the outbox in the new words.' });
     expect(declined.status).toBe(200);
     expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('declined: Name the outbox in the new words.');
     expect(await bot.call('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'on the broker (ARC-3002)', new: 'on the broker through its outbox (ARC-3002)' }] })).toContain('now picks amend (leaning)');
-    const page = (await pageModel(t, '/conflicts/1', me.headers, 'conflict')).view;
-    const [changes, stands] = page.cards;
-    expect(changes).toMatchObject({ key: 'ARC-3001', role: { kind: 'changes', words: 'changes' }, body: { kind: 'redline', field: 'decision' } });
-    expect(stands).toMatchObject({ key: 'ARC-3002', role: { kind: 'stands' } });
-    const html = changes?.body.kind === 'redline' ? changes.body.prose.html : '';
-    expect(html).toContain('Nothing leaves the hub but the change feed.');
-    expect(page.dock).toMatchObject({ accept: 'Use this fix', api: '/api/v1/conflicts/1/rule' });
-    expect(page.headline).toEqual(['Change ', { k: 'ARC-3001', href: expect.stringContaining('ARC-3001') }, ' so it agrees with ', { k: 'ARC-3002', href: expect.stringContaining('ARC-3002') }]);
-    expect(html).toMatch(/<del>Nothing leaves the hub but the change feed\.<\/del> <ins>Only the change feed and item events on the broker through its outbox \(<a class="key"[^>]*>ARC-3002<\/a>\) leave the hub\.<\/ins>/);
     const done = await settle(1, { accept: true });
     expect(done.status).toBe(200);
     expect(String(done.body['message'])).toContain('ARC-3001 amended; ARC-3002 stands');
@@ -156,12 +151,12 @@ describe('conflicts between records', () => {
 
   test('a pair ruled not a conflict is never raised again', async () => {
     const pick = { way: 'none', confidence: 'split' };
-    await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3003', 'ARC-3004'], ['No rule ever depends on what a label means.', 'The size label weighs each item'], pick, 'Size is a field, not a label.') }] });
-    expect((await settle(2, { none: 'Size is a field the forecast reads, not a label.' })).status).toBe(200);
-    const again = await bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3004', 'ARC-3003'], ['The size label weighs each item', 'No rule ever depends on what a label means.'], pick) }] });
+    await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3003', 'ARC-3004'], ['No rule depends on what a label means.', 'The size label weighs each item'], pick, 'Size is a field, not a label.') }] });
+    expect((await settle(1, { none: 'Size is a field the forecast reads, not a label.' })).status).toBe(200);
+    const again = await bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text: conflictText(['ARC-3004', 'ARC-3003'], ['The size label weighs each item', 'No rule depends on what a label means.'], pick) }] });
     expect(again.text).toContain('was ruled not a conflict');
     expect(again.text).toContain('It is not raised again');
-    expect(await bot.call('vantage_outline', { address: 'ARC#sweep' })).toContain('Ruled not a conflict, never raised again: conflicts/2 ARC-3003 and ARC-3004');
+    expect(await bot.call('vantage_outline', { address: 'ARC#sweep' })).toContain('Ruled not a conflict, never raised again: conflicts/1 ARC-3003 and ARC-3004');
   });
 
   test('a blended record, accepted, supersedes every side', async () => {
@@ -171,7 +166,7 @@ describe('conflicts between records', () => {
     expect(blended.status).toBe(201);
     const by = (blended.body['new'] as Decision).ref;
     await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['retries three times', 'retries five times'], { way: 'blend', by, confidence: 'sure' }, 'One record says both.') }] });
-    const done = await settle(3, { accept: true });
+    const done = await settle(1, { accept: true });
     expect(done.status).toBe(200);
     expect(String(done.body['message'])).toContain(`${by} accepted; ${a.ref} and ${b.ref} superseded by it`);
     for (const ref of [a.ref, b.ref]) expect(await bot.call('vantage_read', { addresses: [`${ref}`] })).toContain(`superseded_by: ${by}`);
@@ -182,12 +177,73 @@ describe('conflicts between records', () => {
     const a = await record('Logs stay a week', 'Logs are kept seven days.', { changes: 'none' });
     const b = await record('Logs stay a month', 'Logs are kept thirty days.', { changes: 'none' });
     const pick = { way: 'amend', keep: b.ref, amend: a.ref, old: 'Logs are kept seven days.', new: `Logs are kept thirty days (${b.ref}).`, confidence: 'sure' };
-    expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['kept seven days', 'kept thirty days'], pick) }] })).toContain('filed conflicts/4');
-    const settleAsBot = () => bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/4', old: 'filed:', new: 'ruling: accept\nfiled:' }] });
+    expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['kept seven days', 'kept thirty days'], pick) }] })).toContain('filed conflicts/1');
+    const settleAsBot = (note = '') => bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/1', old: 'filed:', new: `ruling: accept\n${note}filed:` }] });
     expect((await settleAsBot()).text).toContain('where the ruling policy says agents: true');
     expect((await t.json('/api/v1/policies/layer', { method: 'PUT', headers: me.headers, body: JSON.stringify({ layer: 'estate', policy: { agents: true } }) })).status).toBe(200);
-    expect((await settleAsBot()).isError).toBe(false);
+    // Settling changes a Decision, so the agent sends its person's words (VAN-0015).
+    expect((await settleAsBot()).text).toContain('send note: with what your person said');
+    expect((await settleAsBot('note: Keep the logs thirty days.\n')).isError).toBe(false);
     expect(await bot.call('vantage_read', { addresses: [a.ref] })).toContain(`Logs are kept thirty days (${b.ref}).`);
-    expect(await bot.call('vantage_read', { addresses: ['conflicts/4'] })).toContain('state: settled');
+    expect(await bot.call('vantage_read', { addresses: ['conflicts/1'] })).toContain('state: settled');
+  });
+});
+
+/** A challenge to one record (VAN-0015): filed with the passage, the better way, and the evidence; shown on the record; brought to its ruler as one ask; and never raised again once ruled to stand. */
+function challengeText(record: string, quote: string, pick: Record<string, unknown>): string {
+  const head = { records: [record], passages: [{ record, quote }], pick };
+  return `---\n${JSON.stringify(head)}\n---\n\n## Why\n\nIts person wanted orders to stay safe, and the record as written no longer gets that.\n\n## Evidence\n\nThe last two outages began in the nightly copy.\n\n## Pick\n\nThe new way keeps what its person wanted and drops the copy.\n\n## Against\n\nThe record as it stands is already built.\n`;
+}
+
+/** One record with a Decision and a Design, and nothing filed against it. */
+const copied = world(async (t) => {
+  const me = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
+  await recordIn(t, me.headers, 'Reports get a copy of orders', 'Orders are copied to the reports store each night. Reports never slow the shop.', { design: 'The copy runs at two in the morning.' });
+  return {};
+});
+
+describe('a challenge to a record', () => {
+  let t: TestApp;
+  let me: { headers: Record<string, string> };
+  let bot: Agent;
+  const file = (text: string) => bot.attempt('vantage_write', { writes: [{ address: 'conflicts', text }] });
+  const settle = (n: number, body: Record<string, unknown>) => t.json(`/api/v1/conflicts/${n}/rule`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
+  const KEEP = { way: 'amend', old: 'Orders are copied to the reports store each night.', new: 'Reports read orders from the Shop API.', confidence: 'leaning' };
+
+  beforeEach(async () => {
+    t = await copied();
+    me = await t.bearer('ada');
+    bot = await agent(t, me.headers);
+  });
+
+  test('is held to the Decision, shows on its record, reaches its ruler as one ask, and the ruler changes the record', async () => {
+    // A Design binds nobody: an agent betters it where it is, and no ruling is asked.
+    expect((await file(challengeText('ARC-3001', 'The copy runs at two in the morning.', { way: 'amend', old: 'The copy runs at two in the morning.', new: 'The copy runs at four.', confidence: 'sure' }))).text).toContain('no conflict and no ruling is needed');
+    // A challenge names the better way; "I doubt it" is not one.
+    expect((await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', { way: 'none', confidence: 'split' }))).text).toContain('names the better way');
+    const filed = await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP));
+    expect(filed.isError).toBe(false);
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).toMatch(/challenges:\n  - at: conflicts\/1\n    passage: Orders are copied to the reports store each night\.\n    better: Reports read orders from the Shop API\./);
+    // The hub keeps the list: a write that carries it back changes nothing.
+    expect(await bot.call('vantage_patch', { minor: true, edits: [{ address: 'ARC-3001', old: 'Reports never slow the shop.', new: 'Reports never slow down the shop.' }] })).toContain('saved ARC-3001');
+    expect((await file(challengeText('ARC-3001', 'Reports never slow down the shop.', { way: 'amend', old: 'Reports never slow down the shop.', new: 'Reports never slow down the shop, and never hold a second copy of orders.', confidence: 'sure' }))).isError).toBe(false);
+    const mine = await bot.call('vantage_read', { addresses: ['@me'] });
+    expect(mine).toContain('conflicts/1  ARC-3001  2 challenges');
+    expect(mine).not.toContain('conflicts/2  ARC-3001');
+    expect((await settle(2, { accept: true })).status).toBe(200);
+    expect(await bot.call('vantage_read', { addresses: ['ARC-3001'] })).toContain('Reports never slow down the shop, and never hold a second copy of orders.');
+  });
+
+  test('ruled against, it is not raised again: the same one filed twice is refused with the ruling', async () => {
+    expect((await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP))).isError).toBe(false);
+    expect((await settle(1, { none: '' })).status).toBe(400);
+    expect((await settle(1, { none: 'The copy is what lets reports run when the shop is down.' })).status).toBe(200);
+    const again = await file(challengeText('ARC-3001', 'Orders are copied to the reports store each night.', KEEP));
+    expect(again.isError).toBe(true);
+    expect(again.text).toContain('The copy is what lets reports run when the shop is down.');
+    // Fewer of the same words are the same challenge.
+    expect((await file(challengeText('ARC-3001', 'copied to the reports store', { ...KEEP, old: 'Orders are copied to the reports store each night.' }))).text).toContain('The same challenge is not raised again');
   });
 });

@@ -22,12 +22,11 @@ import { randomId } from '../crypto.ts';
 import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { cronMatches } from '../worker/cron.ts';
 import { envelope } from '../events/envelope.ts';
-import { EVENT_TRIGGERS, INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
+import { EVENT_TRIGGERS, INSTALLS, STRONGEST, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
-import { defaultValues, timesOf } from './fit.ts';
-import { jobRuns, metersOf, spentSince } from './meter.ts';
-import { budgetText, windowStart } from './budget.ts';
+import { defaultValues, periodsOf, timesOf, type Option, type Values } from './fit.ts';
+import { installRoom } from './room.ts';
 import { feedBehind } from './feed.ts';
 import { feedBound } from '../tracking/feed.ts';
 import { stateById } from '../tracking/store.ts';
@@ -218,10 +217,13 @@ const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> 
 /** Whether a clock time (`HH:MM`, the estate's) is the minute containing `at`. */
 const atClock = (clock: string, at: Date): boolean => cronMatches(`${Number(clock.slice(3))} ${Number(clock.slice(0, 2))} * * *`, at);
 
+/** Whether picks come due in the minute containing `at`: a clock time picked, or how often picked. */
+const picked = (options: readonly Option[], values: Values | undefined, at: Date): boolean => timesOf(options, values).some((c) => atClock(c, at)) || periodsOf(options, values).some((c) => cronMatches(c, at));
+
 /** Who an install on picked times serves in the minute containing `at`: the workspace (null), or each person on whose picks include it (VAN-3112). */
 export function dueFor(i: Pick<Install, 'mode' | 'options' | 'values' | 'people' | 'onBy'>, at: Date): (string | null)[] {
-  if (i.mode === 'workspace') return i.onBy !== null && timesOf(i.options, i.values).some((c) => atClock(c, at)) ? [null] : [];
-  return i.people.filter((x) => x.on && timesOf(i.options, x.values).some((c) => atClock(c, at))).map((x) => x.user);
+  if (i.mode === 'workspace') return i.onBy !== null && picked(i.options, i.values, at) ? [null] : [];
+  return i.people.filter((x) => x.on && picked(i.options, x.values, at)).map((x) => x.user);
 }
 
 /** A person's own time zone: the one they picked, else the estate's. */
@@ -370,21 +372,6 @@ async function notEligible(ctx: AppContext, i: Install, person: string | null): 
   return undefined;
 }
 
-/** Why a fire holds back for money: the install spent its budget in its window (VAN-3119), the organization is at its cap this month, or the meter cannot say. */
-async function overBudget(ctx: AppContext, i: Install, now: Date): Promise<string | undefined> {
-  const settings = await jobSettings(ctx.db, i.orgId);
-  if (i.budget === null && settings.cap === null) return undefined;
-  const runs = await jobRuns(ctx, i.orgId, now);
-  if (!runs) return 'a budget is set, but this hub reads no catalog to meter it';
-  if (runs.error) return `the meter could not be read: ${runs.error}`;
-  const meters = metersOf(runs.rows, now);
-  if (i.budget !== null && spentSince(runs.rows, i.id, windowStart(i.budget, now)) >= i.budget.amount) return `the job is at its budget of ${budgetText(i.budget)}`;
-  // The cap counts every job's runs this month, an install removed since among them: the money was spent.
-  const total = [...meters.values()].reduce((s, m) => s + m.month, 0);
-  if (settings.cap !== null && total >= settings.cap) return 'the organization is at its cap for jobs this month';
-  return undefined;
-}
-
 /**
  * Fires one run of an install for its person (a personal job) or its
  * workspace: keeps the fire and its event in one transaction, unless a
@@ -400,7 +387,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     return { install: i.id, person, skipped: why };
   }
   // A personal job acts as its person, so it waits while the runtime holds no grant for them (VAN-3114); a runtime that cannot say holds nothing back.
-  const held = (await overBudget(ctx, i, now)) ?? (person && (await askGrant(ctx, i.orgId, person)) === 'none' ? WAITS_ON_VISIT : undefined);
+  const held = (await installRoom(ctx, i, now)).held ?? (person && (await askGrant(ctx, i.orgId, person)) === 'none' ? WAITS_ON_VISIT : undefined);
   const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [i.workspaceId]))[0]!.slug;
   const address = person ? ((await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1', [person]))?.email ?? null) : null;
   if (person && !address) return { install: i.id, person, skipped: 'its person has no sign-in address' };
@@ -411,6 +398,8 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   const today = person && 'hand' in cause ? clockIn(await zoneOf(ctx.db, person), now).day : undefined;
   const trigger = 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.item ? { item: cause.item } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'turns' in cause ? { on: 'turns', waiting: cause.turns.waiting } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
   const subject = `${INSTALLS}/${i.id}`;
+  // An install that names the strongest model runs on the one the estate names now.
+  const model = i.model === STRONGEST ? (await jobSettings(ctx.db, i.orgId)).strongest : i.model;
   const event = envelope({
     id: fireId,
     source: ctx.config.PUBLIC_URL,
@@ -418,7 +407,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     subject,
     time: now.toISOString(),
     suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'hand' in cause ? `hand:${cause.hand}` : 'stale' in cause ? `stale:${cause.stale.change}@${cause.stale.version}` : 'released' in cause ? `released:${cause.released.items.map((x) => x.key).join(',')}` : 'showcase' in cause ? `showcase:${cause.showcase.item}@${cause.showcase.version}` : 'turns' in cause ? `turns:${cause.turns.newest}` : 'journal' in cause ? `journal:${cause.journal}` : 'night' in cause ? `night:${cause.night}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
-    data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(i.model ? { model: i.model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
+    data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(model ? { model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
   });
   const kept = await ctx.db.transaction(async (tx) => {
     const rows = await tx.query<{ id: string }>('insert into job_fires (id, org_id, install_id, person, run, key, at, cause, held, event, next_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $7) on conflict (key) do nothing returning id', [fireId, i.orgId, i.id, person, run, key ?? null, now, JSON.stringify(cause), held ?? null, JSON.stringify(event)]);

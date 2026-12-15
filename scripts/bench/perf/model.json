@@ -1,0 +1,67 @@
+{
+ "made": "2026-12-14",
+ "sources": [
+  {
+   "hours": 720,
+   "personHours": 145,
+   "agentHours": 265
+  },
+  {
+   "hours": 720,
+   "personHours": 130,
+   "agentHours": 266
+  }
+ ],
+ "person": {
+  "perHour": 56,
+  "peakPerHour": 637,
+  "burst": 11.4
+ },
+ "agent": {
+  "perHour": 92,
+  "peakPerHour": 592,
+  "burst": 6.4
+ },
+ "mix": {
+  "today-open": 0,
+  "today": 0.121,
+  "day": 0.0378,
+  "frame": 0.3868,
+  "inbox": 0.0195,
+  "mine": 0.0057,
+  "space": 0.0513,
+  "board": 0,
+  "journal": 0.0689,
+  "insights": 0,
+  "item": 0.111,
+  "plan": 0.0088,
+  "schedule": 0.0591,
+  "goals": 0.0014,
+  "space-goals": 0.0022,
+  "floor": 0.0364,
+  "program": 0,
+  "library": 0.0074,
+  "search": 0.0037,
+  "records": 0.0016,
+  "record": 0.0193,
+  "document": 0.0258,
+  "space-map": 0.0088,
+  "space-settings": 0.0045,
+  "hub": 0.0069,
+  "note": 0.012,
+  "mcp-read": 0.1204,
+  "mcp-find": 0.1179,
+  "mcp-outline": 0.0578,
+  "mcp-program": 0,
+  "mcp-path": 0,
+  "mcp-queue": 0.0007,
+  "mcp-item": 0.0766,
+  "mcp-record": 0,
+  "mcp-patch": 0.0551,
+  "api-mine": 0.1101,
+  "api-item": 0.1668,
+  "api-text-read": 0.2383,
+  "api-text-list": 0.0562,
+  "api-changes": 0
+ }
+}

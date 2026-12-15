@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,8 +16,9 @@ function meter(): string {
   return `${path} cost`;
 }
 
-describe('the run meter, one rule for the bridge and the hook (VAN-3010, VAN-3124)', () => {
-  test('a finish with no cost or seconds gets the cost, and the seconds since this session claimed the item', async () => {
+test('a finish carries the cost and seconds of its run: the meter fills what it lacks and keeps what it names (VAN-3010, VAN-3124)', async () => {
+  // a finish with no cost or seconds gets the cost, and the seconds since this session claimed the item
+  {
     const asked: Array<string | undefined> = [];
     const claims = new Map<string, string>();
     const costOf = async (_run: string, since?: string) => (asked.push(since), { cost: COST, seconds: 120 });
@@ -27,9 +28,9 @@ describe('the run meter, one rule for the bridge and the hook (VAN-3010, VAN-312
     expect(done).toEqual({ item: 'SW-12', finish: { proof: 'tests pass', cost: COST, seconds: 120 } } as typeof finish);
     expect(asked).toEqual([CLAIMED]);
     expect(claims.size).toBe(0);
-  });
-
-  test('a finish that names its own cost and seconds, or an item this session never claimed, keeps what it names', async () => {
+  }
+  // a finish that names its own cost and seconds, or an item this session never claimed, keeps what it names
+  {
     const asked: Array<string | undefined> = [];
     const costOf = async (_run: string, since?: string) => (asked.push(since), { cost: COST, seconds: 120 });
     const named = { item: 'SW-12', finish: { seconds: 30, cost: { amount: 1, currency: 'USD' } } };
@@ -40,18 +41,9 @@ describe('the run meter, one rule for the bridge and the hook (VAN-3010, VAN-312
     const [idle] = await priceActions([{ item: 'SW-14', finish: {} }], new Map([['SW-14', CLAIMED]]), async () => ({ cost: COST, seconds: 0 }), RUN, CLAIMED);
     expect(idle).toEqual({ item: 'SW-14', finish: { cost: COST } });
     expect(asked).toEqual([undefined]);
-  });
-
-  test('the hook finds the item actions in the item tool and in the door that calls it', () => {
-    const actions = [{ item: 'SW-12', claim: true }];
-    expect(itemCall('mcp__plugin_vantage_vantage__vantage_item', { actions })?.actions).toEqual(actions);
-    const door = itemCall('mcp__plugin_vantage_vantage__vantage_tool', { tool: 'vantage_item', arguments: { actions } });
-    expect(door?.with([])).toEqual({ tool: 'vantage_item', arguments: { actions: [] } });
-    expect(itemCall('mcp__plugin_vantage_vantage__vantage_tool', { tool: 'vantage_history', arguments: { actions } })).toBeUndefined();
-    expect(itemCall('mcp__plugin_vantage_vantage__vantage_read', { actions })).toBeUndefined();
-  });
-
-  test('the hook keeps the claim time across calls and answers the finish with what the meter added', async () => {
+  }
+  // the hook keeps the claim time across calls and answers the finish with what the meter added
+  {
     const claims = join(mkdtempSync(join(tmpdir(), 'vantage-claims-')), 'claims.json');
     const call = (actions: unknown[]) => JSON.stringify({ tool_name: 'mcp__plugin_vantage_vantage__vantage_tool', tool_input: { tool: 'vantage_item', arguments: { actions } } });
     expect(await hook(call([{ item: 'SW-12', claim: true }]), claims, RUN, meter(), () => {}, CLAIMED)).toBe('');
@@ -59,13 +51,26 @@ describe('the run meter, one rule for the bridge and the hook (VAN-3010, VAN-312
     const out = JSON.parse(await hook(call([{ item: 'SW-12', finish: { proof: 'tests pass' } }]), claims, RUN, meter(), () => {}));
     expect(out).toEqual({ hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-12', finish: { proof: 'tests pass', cost: COST, seconds: 120 } }] } } } });
     expect(JSON.parse(readFileSync(claims, 'utf8'))).toEqual({});
-  });
+  }
+});
 
-  test('a meter that fails, or no meter, leaves the call as it was', async () => {
+test('the hook finds the item actions in the tool and its door, and a meter that fails leaves the call as it was', async () => {
+  // the hook finds the item actions in the item tool and in the door that calls it
+  {
+    const actions = [{ item: 'SW-12', claim: true }];
+    expect(itemCall('mcp__plugin_vantage_vantage__vantage_item', { actions })?.actions).toEqual(actions);
+    const door = itemCall('mcp__plugin_vantage_vantage__vantage_tool', { tool: 'vantage_item', arguments: { actions } });
+    expect(door?.with([])).toEqual({ tool: 'vantage_item', arguments: { actions: [] } });
+    expect(itemCall('mcp__plugin_vantage_vantage__vantage_tool', { tool: 'vantage_history', arguments: { actions } })).toBeUndefined();
+    expect(itemCall('mcp__plugin_vantage_vantage__vantage_read', { actions })).toBeUndefined();
+  }
+  // a meter that fails, or no meter, leaves the call as it was
+  {
     const claims = join(mkdtempSync(join(tmpdir(), 'vantage-claims-')), 'claims.json');
     const finish = JSON.stringify({ tool_name: 'mcp__vantage__vantage_item', tool_input: { actions: [{ item: 'SW-12', finish: {} }] } });
     expect(await hook(finish, claims, RUN, '/nonexistent/meter', () => {})).toBe('');
     expect(await hook(finish, claims, RUN, undefined, () => {})).toBe('');
     expect(await hook('not json', claims, RUN, meter(), () => {})).toBe('');
-  });
+  }
 });
+

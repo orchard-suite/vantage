@@ -4,7 +4,9 @@
  * Nothing in a pipeline calls the hub. The git connector that reads a
  * repository is served the branches and environments the organization's
  * kinds name as evidence, and the deployments of its repositories to those
- * environments, and answers which deployment first carried each commit; a
+ * tiers (VAN-3171), each served as its tier, and answers which deployment
+ * first carried each commit. A deployment's tier is the one its source's
+ * binding mapped it to, else its environment's own name; a
  * deployment that is new to the hub queues that connector's run, so the
  * evidence is read at once, never on the next schedule.
  */
@@ -15,23 +17,23 @@ import { orgSources, type SourceRow } from '../sources/repo.ts';
 import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import type { KindDef } from './kinds.ts';
 
-/** The newest deployments served per repository and environment. */
-const SERVED_PER_ENVIRONMENT = 100;
+/** The newest deployments served per repository and tier. */
+const SERVED_PER_TIER = 100;
 
 /** Keeps a run's deployments, failed ones too; answers the repositories with a succeeded one the hub had not kept. */
 export async function keepDeployments(db: Db, source: SourceRow, deployments: readonly Deployment[]): Promise<string[]> {
   const fresh = new Set<string>();
   for (const d of deployments) {
     const rows = await db.query<{ inserted: boolean }>(
-      'insert into deployments (org_id, source_id, id, repository, environment, sha, at, url, status) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (org_id, source_id, id) do update set repository = excluded.repository, environment = excluded.environment, sha = excluded.sha, at = excluded.at, url = excluded.url, status = excluded.status returning (xmax = 0) as inserted',
-      [source.org_id, source.id, d.id, d.repository, d.environment.toLowerCase(), d.sha, d.at, d.url ?? null, d.status],
+      'insert into deployments (org_id, source_id, id, repository, environment, tier, sha, at, url, status, approvals) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict (org_id, source_id, id) do update set repository = excluded.repository, environment = excluded.environment, tier = excluded.tier, sha = excluded.sha, at = excluded.at, url = excluded.url, status = excluded.status, approvals = excluded.approvals returning (xmax = 0) as inserted',
+      [source.org_id, source.id, d.id, d.repository, d.environment.toLowerCase(), d.tier ?? null, d.sha, d.at, d.url ?? null, d.status, d.approvals?.length ? JSON.stringify(d.approvals) : null],
     );
     if (rows[0]?.inserted && d.status === 'succeeded') fresh.add(d.repository);
   }
   return [...fresh];
 }
 
-/** The branch globs and environments the organization's kinds name as evidence. */
+/** The branch globs and tiers the organization's kinds name as evidence. */
 export async function namedEvidence(db: Db, orgId: string): Promise<{ branches: string[]; environments: string[] }> {
   const kinds = await db.query<{ definition: KindDef }>('select definition from item_kinds where org_id = $1', [orgId]);
   const branches = new Set<string>();
@@ -47,7 +49,7 @@ export async function namedEvidence(db: Db, orgId: string): Promise<{ branches: 
   return { branches: [...branches].sort(), environments: [...environments].sort() };
 }
 
-/** What a code reader is served: the evidence the kinds name, and the deployments of the repositories it reads to those environments. */
+/** What a code reader is served: the evidence the kinds name, and the deployments of the repositories it reads to those tiers, each as its tier. */
 export async function deliveryFor(db: Db, source: SourceRow, reads: (repository: string) => boolean): Promise<Delivery | undefined> {
   const named = await namedEvidence(db, source.org_id);
   // Every code a key carries or carried (VAN-3144), so a code reader spends nothing on a key that names no item (a record's citation, SHA-256), and a commit that names a key an item gave up still finds it.
@@ -55,8 +57,8 @@ export async function deliveryFor(db: Db, source: SourceRow, reads: (repository:
   if (!kinds.length && !named.branches.length && !named.environments.length) return undefined;
   const rows = named.environments.length
     ? await db.query<{ repository: string; environment: string; sha: string; at: Date }>(
-        "select repository, environment, sha, at from (select repository, environment, sha, at, row_number() over (partition by repository, environment order by at desc) as n from deployments where org_id = $1 and environment = any($2::text[]) and status = 'succeeded') d where n <= $3 order by repository, environment, at",
-        [source.org_id, named.environments, SERVED_PER_ENVIRONMENT],
+        "select repository, tier as environment, sha, at from (select repository, coalesce(tier, environment) as tier, sha, at, row_number() over (partition by repository, coalesce(tier, environment) order by at desc) as n from deployments where org_id = $1 and coalesce(tier, environment) = any($2::text[]) and status = 'succeeded') d where n <= $3 order by repository, tier, at",
+        [source.org_id, named.environments, SERVED_PER_TIER],
       )
     : [];
   const deployments = rows.filter((r) => reads(r.repository)).map((r) => ({ repository: r.repository, environment: r.environment, sha: r.sha, at: new Date(r.at).toISOString() }));

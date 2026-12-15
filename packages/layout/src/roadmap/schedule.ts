@@ -1,5 +1,5 @@
 /**
- * What a roadmap's Schedule and Ranked looks draw (VAN-3166): each
+ * What a roadmap's Builders, Initiatives, and Ranked looks draw (VAN-3166, VAN-3180): each
  * program's builder slots and the cards each runs next, in the program's
  * one order (VAN-3164, VAN-5055), laid out in agent time from now; what
  * each lane shipped today; the lines no builder carries; and every gate
@@ -74,6 +74,8 @@ export interface ScheduleCard {
   /** The lane that carries it. */
   readonly lane?: string;
   readonly live?: ScheduleLive;
+  /** A person or a run holds it, with no builder at work on it here. */
+  readonly held?: true;
 }
 
 /** One item a lane or a program finished today, and the release that carries it. */
@@ -136,6 +138,40 @@ export interface ScheduleLine {
   readonly frees: number;
 }
 
+/** A part an initiative shipped, and the day it shipped. */
+export interface ScheduleShippedPart {
+  readonly key: string;
+  readonly title: string;
+  readonly url?: string;
+  /** When it shipped, as an instant. */
+  readonly at: string;
+}
+
+/**
+ * One initiative (VAN-3180): a stream's top item, what it shipped, and the
+ * order that carries it. Its open parts are the program's cards whose
+ * stream it is, in the order initiatives.ts reads them.
+ */
+export interface ScheduleStream {
+  readonly key: string;
+  readonly title: string;
+  readonly short?: string;
+  readonly url?: string;
+  readonly horizon?: string;
+  /** How many of its parts are open, counted past the cards the answer draws. */
+  readonly open: number;
+  /** How many of its parts shipped. */
+  readonly shipped: number;
+  /** Its newest shipped parts, newest first. */
+  readonly recent: readonly ScheduleShippedPart[];
+  /** The open order that carries it, when one does. */
+  readonly order?: { readonly key: string; readonly title: string; readonly url?: string };
+  /** A person or a run holds the initiative itself. */
+  readonly held?: true;
+  /** The initiative itself was started. */
+  readonly started?: true;
+}
+
 /** One program, or a space that serves none. */
 export interface ScheduleProgram {
   readonly id: string;
@@ -152,6 +188,8 @@ export interface ScheduleProgram {
   readonly walkins?: number;
   readonly lanes: readonly ScheduleLane[];
   readonly tray: readonly ScheduleLine[];
+  /** Its initiatives, in the order their first open part stands (VAN-3180). */
+  readonly streams: readonly ScheduleStream[];
   /** What it finished today that no lane carried. */
   readonly shipped: readonly ScheduleShipped[];
   /** No builder works it: it folds to one row. */
@@ -159,6 +197,8 @@ export interface ScheduleProgram {
   /** Its open items in its one order, by key. */
   readonly order: readonly string[];
   readonly cards: Readonly<Record<string, ScheduleCard>>;
+  /** What its cards wait on that is no card here (a top item, a record, another space's item), by key, with its title, where the reader may see it. */
+  readonly names?: Readonly<Record<string, { readonly title: string; readonly url?: string }>>;
   /** Open items past what the answer holds. */
   readonly more: number;
   /** Whether the reader may steer it: place, move a goal, and hand a line out. */

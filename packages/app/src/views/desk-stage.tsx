@@ -220,6 +220,8 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
           <SproutPickLine s={s} />
           {picked ? null : <SuggestionLines acts={s.acts} />}
           {next.first ? <FixStrip s={s} first={next.first} /> : null}
+          {/* A record's verdicts and their note stay pinned at the foot of the pane while its case scrolls (VANW-1179). */}
+          <div className={s.form === 'record' ? 'sg-pin' : 'sg-acts'}>
           <Verdicts s={s} on={on.size} all={all.length} busy={busy} picked={picked} choose={choose} />
           <WaitLines acts={s.acts} lead={next.first?.act} />
           {picked ? (
@@ -248,6 +250,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
               </div>
             </>
           ) : null}
+          </div>
         </>
       )}
       {err ? (

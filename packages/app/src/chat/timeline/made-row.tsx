@@ -7,7 +7,8 @@
  * person's own store takes the same Undo from the versions its store keeps
  * (VAN-5028 point 11). A document is dragged by its card to a space or a
  * folder to keep it there, and a file into the chat's box as a mention.
- * The chat's own card: T3 Code has no thing for it to open.
+ * The chat's own card: T3 Code has no thing for it to open. Beside it, a
+ * line links each thing the steps read, each opening the same way (VANW-151).
  */
 import { createContext, use, useEffect, useState } from 'react';
 import { send } from '../../lib/api.ts';
@@ -141,5 +142,41 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
         Open
       </Button>
     </section>
+  );
+}
+
+/** How many things the line names before it folds the rest. */
+const READ_SHOWN = 5;
+
+/** What the steps read, as links: each opens beside the chat, the way a card does. */
+export function ReadRow({ row }: { readonly row: TimelineRowOf<'read'> }) {
+  const open = use(OpenThingCtx);
+  const [all, setAll] = useState(false);
+  const shown = all ? row.things : row.things.slice(0, READ_SHOWN);
+  const more = row.things.length - shown.length;
+  return (
+    <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted text-xs" data-row="read">
+      <span className="font-medium">Read</span>
+      {shown.map((t) => (
+        <a
+          key={t.link}
+          href={t.href}
+          className="max-w-full truncate text-ink hover:underline"
+          title={t.title ? `${t.address} ${t.title}` : t.address}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            open(t.href);
+          }}
+        >
+          {t.title ? `${t.address} ${t.title}` : t.address}
+        </a>
+      ))}
+      {more > 0 ? (
+        <button type="button" className="text-muted hover:underline" onClick={() => setAll(true)}>
+          {`and ${more} more`}
+        </button>
+      ) : null}
+    </p>
   );
 }

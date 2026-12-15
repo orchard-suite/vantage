@@ -1,7 +1,8 @@
 /**
  * The flow editor (VAN-3062): a row per stage past in delivery, each reached
  * by evidence or by an approval. Every change asks the hub to draw the
- * picture again, unsaved, with what keeps the path from saving; Save writes
+ * picture again, unsaved, with what keeps the path from saving and what a
+ * save would touch (VAN-3179); Save writes
  * the kind's document through the flow API. A stage keeps its id once it
  * has one, so items in it stay put; a new stage takes one from its name.
  */
@@ -13,6 +14,8 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
+import type { KindImpact } from '../../../hub/src/setup/impact.ts';
+import { blocks, FlowImpact } from './flow-impact.tsx';
 
 type Evidence = EvidenceEntry;
 type Entry = Stage['entry'];
@@ -70,7 +73,7 @@ function EvidenceRow({ e, onSet, onRemove }: { readonly e: Evidence; readonly on
           </option>
         ))}
       </select>
-      <input className="field" value={value} placeholder={kind === 'deployment' ? 'production' : kind === 'release' ? 'v*' : 'main or release/*'} {...(kind === 'deployment' ? { list: 'fl-envs' } : {})} aria-label={KINDS[kind]} onChange={(x) => onSet(evidenceAs(kind, x.target.value, flag))} />
+      <input className="field" value={value} placeholder={kind === 'deployment' ? 'production' : kind === 'release' ? 'v*' : 'main or release/*'} {...(kind === 'deployment' ? { list: 'fl-tiers' } : {})} aria-label={KINDS[kind]} onChange={(x) => onSet(evidenceAs(kind, x.target.value, flag))} />
       <label>
         <input
           type="checkbox"
@@ -170,6 +173,7 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
   const w = useWrite();
   const [stages, setStages] = useState<readonly Draft[]>(() => asDrafts(m.spec?.stages ?? [], () => false));
   const [problems, setProblems] = useState('');
+  const [impact, setImpact] = useState<KindImpact | undefined>(undefined);
   const touched = useRef(false);
   const change = (next: readonly Draft[]): void => {
     touched.current = true;
@@ -179,11 +183,12 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
     if (!touched.current) return;
     let gone = false;
     const t = setTimeout(() => {
-      send<{ svg: string; problems?: string[] }>('POST', `${flowApi(m.address)}/preview`, { stages: payload(stages) })
+      send<{ svg: string; problems?: string[]; impact?: KindImpact }>('POST', `${flowApi(m.address)}/preview`, { stages: payload(stages) })
         .then((j) => {
           if (gone) return;
           onPicture(j.svg);
           setProblems((j.problems ?? []).join(' '));
+          setImpact(j.impact);
         })
         .catch((e: unknown) => !gone && setProblems(e instanceof Error ? e.message : 'The path cannot be drawn yet.'));
     }, 250);
@@ -258,20 +263,21 @@ export function FlowEditor({ m, onPicture }: { readonly m: FlowEditorModel; read
           {problems}
         </p>
       ) : null}
+      <FlowImpact impact={impact} />
       <WriteError text={w.error} />
       <div className="fl-save">
-        <button className="btn primary" type="button" disabled={w.busy} onClick={() => void w.run('POST', `${flowApi(m.address)}`, { stages: payload(stages), expectedVersion: m.version })}>
+        <button className="btn primary" type="button" disabled={w.busy || blocks(impact)} onClick={() => void w.run('POST', `${flowApi(m.address)}`, { stages: payload(stages), expectedVersion: m.version })}>
           Save this flow
         </button>
-        <span className="none">Items keep their step. You cannot remove a step that items are in.</span>
+        <span className="none">Items keep their step. You cannot remove a step that items are in, or one a board or a saved query names.</span>
       </div>
       <datalist id="fl-roles">
         <option value="approver" />
         <option value="author" label="anyone who writes the space" />
         <option value="owner" label="the item's owner" />
       </datalist>
-      <datalist id="fl-envs">
-        {m.environments.map((e) => (
+      <datalist id="fl-tiers">
+        {m.tiers.map((e) => (
           <option key={e} value={e} />
         ))}
       </datalist>

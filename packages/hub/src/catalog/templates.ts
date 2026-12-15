@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { scopeReaches, type TokenScope } from '../auth/principal.ts';
-import { HttpError } from '../http.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
 import { personOf } from '../standards/steward.ts';
 import { findItem } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
@@ -36,9 +36,9 @@ const EntitySchema = z
     key: z.string().min(1),
     title: z.string().nullish(),
     fields: z
-      .object({ version: z.number().nullish(), owner: text, discipline: text, model: text, offered: text, tested: text })
+      .object({ version: z.number().nullish(), owner: text, discipline: text, model: text, offered: text, tested: text, runs: text })
       .loose()
-      .default({ version: null, owner: null, discipline: null, model: null, offered: null, tested: null }),
+      .default({ version: null, owner: null, discipline: null, model: null, offered: null, tested: null, runs: null }),
   })
   .loose();
 const ListSchema = z.object({ entities: z.array(EntitySchema).default([]) }).loose();
@@ -66,6 +66,67 @@ export interface Offer {
   readonly templates: readonly Template[];
   readonly mayHand: boolean;
   readonly error?: string;
+}
+
+type Entity = z.infer<typeof EntitySchema>;
+
+/** A template whose tools the hub's own agent calls, with no agent of its own. */
+const LIVE = 'live';
+
+/** Every template the catalog lists. */
+async function listed_(ctx: AppContext, p: Principal, setting: NonNullable<ReturnType<typeof catalogAsk>>): Promise<Entity[]> {
+  return ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested,runs&limit=${ROWS}`)).entities;
+}
+
+/** The templates of these the catalog lets the person see: one held for vetting is seen by its vetting audience alone (ORY-2005). */
+async function seenBy(ctx: AppContext, p: Principal, setting: NonNullable<ReturnType<typeof catalogAsk>>, entities: readonly Entity[]): Promise<Entity[]> {
+  const person = await personOf(ctx.db, p);
+  const seen = await Promise.all(entities.map(async (e) => LetsInSchema.parse(await catalogCall(ctx, p.orgId, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` })).letsIn));
+  return entities.filter((_, n) => seen[n]);
+}
+
+/** A template as a person picks it. */
+export type Usable = Omit<Template, 'agentId'>;
+
+const usable = (e: Entity): Usable => ({ name: e.key, title: e.title?.trim() || e.key, discipline: e.fields.discipline, version: e.fields.version ?? null, owner: e.fields.owner, model: e.fields.model, tested: e.fields.tested });
+
+/** What a person may start a conversation on, with the reason the catalog did not answer when it did not. */
+export interface Usables {
+  readonly templates: readonly Usable[];
+  readonly error?: string;
+}
+
+/**
+ * Every template the person may start a conversation on (ORC-0077 point
+ * 10): any the catalog lets them see, on any item. A conversation runs as
+ * its person, so it needs no agent of the template's here. A live template
+ * is left out: its tools are called by the hub's own agent, and it has no
+ * agent of its own to run a conversation. Undefined when the hub reads no
+ * catalog.
+ */
+export async function usableTemplates(ctx: AppContext, p: Principal): Promise<Usables | undefined> {
+  const setting = catalogAsk(ctx.config);
+  if (!setting) return undefined;
+  const started = Date.now();
+  try {
+    const templates = (await seenBy(ctx, p, setting, (await listed_(ctx, p, setting)).filter((e) => e.fields.runs !== LIVE))).map(usable).sort((a, b) => a.title.localeCompare(b.title));
+    ctx.log.info('catalog.templates.usable', { usable: templates.length, ms: Date.now() - started });
+    return { templates };
+  } catch (err) {
+    const error = (err as Error).name === 'TimeoutError' ? 'the catalog did not answer in time' : (err as Error).message;
+    ctx.log.warn('catalog.templates.failed', { error, ms: Date.now() - started });
+    return { templates: [], error };
+  }
+}
+
+/** The template by this name the person may use, as the catalog says now (ORC-0077 point 13): what lets a conversation run on the shared host. A refusal says why. */
+export async function heldTemplate(ctx: AppContext, p: Principal, name: string): Promise<Usable> {
+  const usable = await usableTemplates(ctx, p);
+  if (!usable) throw badRequest('this hub reads no catalog, so it runs no agent template');
+  if (usable.error) throw new HttpError(502, `the catalog did not answer for the agent templates: ${usable.error}`);
+  const t = usable.templates.find((x) => x.name === name);
+  if (!t) throw forbidden(`${name} is not an agent template you may use`);
+  return t;
 }
 
 /** The kinds a template's `offered` field names, as the runtime writes it: kind names joined by commas, each an address or a code that was a kind's prefix. */
@@ -105,19 +166,14 @@ export async function offerFor(ctx: AppContext, p: Principal, item: ItemState): 
   const log = ctx.log.child({ task: 'catalog.templates' });
   const started = Date.now();
   try {
-    const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,offered,tested&limit=${ROWS}`)).entities;
+    const listed = await listed_(ctx, p, setting);
     const offers = new Map<string, boolean>();
     for (const e of listed) offers.set(e.key, (await kindIds(ctx.db, p.orgId, offeredKinds(e.fields.offered))).includes(item.kindId));
     const onKind = listed.filter((e) => offers.get(e.key));
     const agents = await templateAgents(ctx, p.orgId, onKind.map((e) => e.key));
     const reachable = onKind.filter((e) => agents.get(e.key)?.scopes.some((s) => scopeReaches(s, item.workspaceId)));
-    const person = await personOf(ctx.db, p);
-    const seen = await Promise.all(
-      reachable.map(async (e) => LetsInSchema.parse(await catalogCall(ctx, p.orgId, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` })).letsIn),
-    );
-    const templates = reachable
-      .filter((_, n) => seen[n])
-      .map((e): Template => ({ name: e.key, title: e.title?.trim() || e.key, discipline: e.fields.discipline, version: e.fields.version ?? null, owner: e.fields.owner, model: e.fields.model, tested: e.fields.tested, agentId: agents.get(e.key)!.id }))
+    const templates = (await seenBy(ctx, p, setting, reachable))
+      .map((e): Template => ({ ...usable(e), agentId: agents.get(e.key)!.id }))
       .sort((a, b) => a.title.localeCompare(b.title));
     log.info('catalog.templates.offered', { item: item.key, listed: listed.length, onKind: onKind.length, offered: templates.length, ms: Date.now() - started });
     return { templates, mayHand };

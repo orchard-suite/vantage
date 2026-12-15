@@ -32,7 +32,7 @@ import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
 import { badRequest } from '../http.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
-import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
+import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, UNUSED_PART, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
@@ -52,6 +52,7 @@ import { favoritesOutline } from '../favorites/text.ts';
 import { loadBudgetsThing, loadOutline } from '../load/text.ts';
 import { hubSettingsThing } from '../hub-settings-text.ts';
 import { hubOutline } from '../web/hub-text.ts';
+import { wakesOutline } from '../tracking/wakes-text.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsOutline } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -75,7 +76,9 @@ import { countDays, JOURNAL } from '../journal/store.ts';
 import { isGoal } from '../tracking/goal.ts';
 import { showcasesText } from '../tracking/showcases.ts';
 import { workspaceGoalsText } from './goal-text.ts';
+import { UNUSED_DAYS, workspaceUnused } from '../setup/unused.ts';
 import { dayAddress, yourDayOutline } from '../day/text.ts';
+import { dashboardOutline, dashboardsText } from '../dashboards/text.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -161,6 +164,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
   for (const k of kinds) tail.push(`  kind ${k.name}  (outline ${listAddress(k.address)} for its items)${gatesLine(k.definition) ? `; ${gatesLine(k.definition)}` : ''}`);
   if (kinds.some((k) => isGoal(k.definition))) tail.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
+  if (kinds.length) tail.push(`  ${ws.slug}#unused  its stages, board views, and shared saved queries nobody used in ${UNUSED_DAYS} days`);
   // Its documents fill the room the rest leaves, and a page that stops names the call for the next.
   const room = BUDGET.outlineChars - [...lines, ...tail].join('\n').length - 200;
   return fit([...lines, ...pageOf(docs.map(docLine), 1, Math.max(1000, room), ws.slug), ...tail], `vantage_find with in: ${ws.slug}`);
@@ -253,6 +257,8 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
     ...(d.promotion ? [`promotion to ${d.promotion.to} waits on ${d.promotion.owner}, asked by ${d.promotion.by ?? 'someone'} at ${d.promotion.at}`] : []),
     ...(d.revision ? [`revision waits on ${d.waitsOn?.rulers.join(', ') || 'its rulers'}: proposed by ${d.revision.by ?? 'someone'}${d.revision.via ? ` through ${d.revision.via}` : ''} at ${d.revision.at}, changes ${d.revision.fields.join(', ')}${d.revision.stale ? ' (stale: the record changed since)' : ''}: ${d.revision.why}`, ...d.revision.diff.map((l) => `  ${l}`)] : []),
     ...(d.reach ? [`reach if accepted: ${d.reach}`] : []),
+    ...(d.unproven ? [`design unproven: ${d.unproven}`] : []),
+    ...(d.challenges.length ? [`challenges waiting on its rulers: ${d.challenges.map((c) => `conflicts/${c.number}`).join(', ')}; work to the record as it stands until they rule`] : []),
     ...(d.supersededBy ? [`superseded by ${d.supersededBy.ref} ${d.supersededBy.title}`] : []),
     ...(d.supersedes ? [`supersedes ${d.supersedes.ref} ${d.supersedes.title}`] : []),
     ...(d.aliases.length ? [`formerly ${d.aliases.join(', ')}`] : []),
@@ -324,6 +330,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await loadBudgetsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${LOAD_BUDGETS}`);
     case 'hub':
       return fit(await hubOutline(ctx, p), 'vantage_read hub#<section>');
+    case 'wakes':
+      return fit(await wakesOutline(ctx, p), 'vantage_read wakes#<section>');
     case 'hub-settings':
       return fit((await hubSettingsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${HUB_SETTINGS}`);
     case 'timesheet': {
@@ -392,10 +400,15 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await queriesText(ctx, p)).split('\n'), 'GET /api/v1/queries');
     case 'query':
       return fit((await savedOutline(ctx, p, a.slug)).split('\n'), `vantage_outline "?saved: ${a.slug} page: 2"`);
+    case 'dashboards':
+      return fit((await dashboardsText(ctx, p, a.workspace)).split('\n'), `vantage_outline ${a.workspace}/dashboards/<slug>`);
+    case 'dashboard':
+      return fit((await dashboardOutline(ctx, p, a.workspace, a.slug)).split('\n'), `vantage_read ${a.workspace}/dashboards/${a.slug}`);
     case 'mine':
       return fit(mineText(await openWork(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
       if (a.part && DOCUMENTS_PART.test(a.part)) return workspace(ctx, p, a.workspace, Number(DOCUMENTS_PART.exec(a.part)![1] ?? 1));
+      if (a.part && UNUSED_PART.test(a.part)) return fit((await workspaceUnused(ctx, p, a.workspace, a.part)).split('\n'), `vantage_read ${a.workspace}#unused`);
       return a.part ? fit((await workspaceGoalsText(ctx, p, a.workspace, a.part)).split('\n'), `vantage_outline "?workspace: ${a.workspace} base: goal"`) : workspace(ctx, p, a.workspace);
     case 'document':
       return withLinks(ctx, p, `${thingAddress(a)}${a.part !== undefined ? `#${a.part}` : ''}`, await document(ctx, p, a));

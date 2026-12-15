@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { casesIn, HOOK_PARTS, HOOK_SCRIPTS, isInput, pick, skillsOf, SPROUT_DIR, type Case } from './eval-pick.ts';
+import { casesIn, COLD_DIR, HOOK_PARTS, HOOK_SCRIPTS, isInput, pick, skillsOf, SPROUT_DIR, type Case } from './eval-pick.ts';
 
 const SHOP = 'evals/worlds/shop.ts';
 const FLOOR = 'evals/worlds/floor.ts';
@@ -14,7 +14,10 @@ const cases: Case[] = [
   { name: 'orchestrate-catches-up', dir: 'evals', skills: ['orchestrate'], worlds: [FLOOR, SHOP] },
   { name: 'says-cannot', dir: SPROUT_DIR, skills: [], worlds: [] },
   { name: 'send-waits', dir: SPROUT_DIR, skills: [], worlds: [] },
+  { name: 'inbox-page', dir: COLD_DIR, skills: [], worlds: [] },
+  { name: 'old-who-owns-card', dir: COLD_DIR, skills: [], worlds: [] },
 ];
+const COLD = ['inbox-page', 'old-who-owns-card'];
 const names = (changed: string[]): string[] => pick(changed, cases).map((c) => c.name);
 
 describe('which cases a change touches', () => {
@@ -30,7 +33,7 @@ describe('which cases a change touches', () => {
   });
 
   test('a changed world runs the cases seeded from it, and one no seed reads runs none', () => {
-    expect(names([SHOP])).toEqual(['decide-asks-who', 'names-keys-with-titles', 'orchestrate-catches-up']);
+    expect(names([SHOP])).toEqual(['decide-asks-who', 'names-keys-with-titles', 'orchestrate-catches-up', ...COLD]);
     expect(names([FLOOR])).toEqual(['orchestrate-catches-up']);
     expect(names(['evals/worlds/unused.ts'])).toEqual([]);
   });
@@ -42,7 +45,7 @@ describe('which cases a change touches', () => {
     expect(names(['hooks/hooks.json'])).toEqual(harness);
     expect(names(['scripts/eval-reply.sh'])).toEqual(harness);
     expect(names(['scripts/eval-hub.ts'])).toEqual(harness);
-    expect(names(['packages/hub/src/evals/case-hub.ts'])).toEqual(harness);
+    expect(names(['packages/hub/src/evals/case-hub.ts'])).toEqual([...harness, ...COLD]);
     expect(names(['packages/hub/src/sprout/evals/surface.json'])).toEqual(['says-cannot', 'send-waits']);
     expect(names(['scripts/sprout-eval.ts'])).toEqual(['says-cannot', 'send-waits']);
   });
@@ -67,13 +70,23 @@ describe('which cases a change touches', () => {
 
   test('no change to an eval input runs none', () => {
     expect(names([])).toEqual([]);
-    // The hub's own code is held by its tests, never judged for itself.
-    expect(names(['packages/layout/src/style.ts', 'docs/spec.md', 'scripts/eval-gate.ts', 'packages/hub/src/tracking/write.ts', 'docs/agent-guide.md'])).toEqual([]);
+    // Code that draws no word of the hub's, a test, and the docs are no input.
+    expect(names(['packages/layout/src/style.ts', 'docs/spec.md', 'scripts/eval-gate.ts', 'packages/hub/src/tracking/write.test.ts', 'packages/app/src/views/today.test.tsx', 'docs/agent-guide.md'])).toEqual([]);
     // A case's seed scores, and what a run writes, are no input.
     expect(names(['evals/baseline.json', 'evals/results/2031-01-01/report.html', 'evals/.port'])).toEqual([]);
     expect(isInput('evals/baseline.json')).toBe(false);
     // A case taken away leaves nothing to run.
     expect(names(['evals/gone-case/prompt.md', `${SPROUT_DIR}/gone-case.ts`])).toEqual([]);
+  });
+
+  test("the hub's own words run the cold reader's cases, and only them (VAN-0014 point 10)", () => {
+    expect(names(['packages/hub/src/tracking/write.ts'])).toEqual(COLD);
+    expect(names(['packages/app/src/views/today.tsx'])).toEqual(COLD);
+    expect(names(['packages/hub/src/desk/cold-reader.md'])).toEqual(COLD);
+    expect(names(['scripts/cold/world.ts', 'scripts/cold-eval.ts'])).toEqual(COLD);
+    // A case's own file runs it alone; one taken away runs nothing.
+    expect(names([`${COLD_DIR}/inbox-page.ts`])).toEqual(['inbox-page']);
+    expect(names([`${COLD_DIR}/gone-case.ts`])).toEqual([]);
   });
 
   test('a case names the skill it loads in a grader on the Skill tool', () => {
@@ -83,7 +96,7 @@ describe('which cases a change touches', () => {
     expect(skillsOf(['type: llm_judge\nrubric: It names the key.\n'], skills)).toBe('every');
   });
 
-  test('the cases of a tree are its case folders and the Sprout case files', () => {
+  test("the cases of a tree are its case folders, the Sprout case files, and the cold reader's", () => {
     const tree = mkdtempSync(join(tmpdir(), 'eval-pick-'));
     const put = (path: string, text: string): void => {
       mkdirSync(dirname(join(tree, path)), { recursive: true });
@@ -101,11 +114,14 @@ describe('which cases a change touches', () => {
       put('evals/sweep/case.yaml', 'graders:\n  - type: tool_used\n    tool: Skill\n    input_match: decide\n');
       put(`${SPROUT_DIR}/says-cannot.ts`, 'export default {};\n');
       put(`${SPROUT_DIR}/index.ts`, 'export {};\n');
+      put(`${COLD_DIR}/inbox-page.ts`, 'export default {};\n');
+      put(`${COLD_DIR}/index.ts`, 'export {};\n');
       expect(casesIn(tree)).toEqual([
         { name: 'decide-asks-who', dir: 'evals', skills: ['decide'], worlds: ['evals/worlds/floor.ts', 'evals/worlds/shop.ts'] },
         { name: 'names-keys', dir: 'evals', skills: 'every', worlds: [] },
         { name: 'sweep', dir: 'evals', skills: ['decide'], worlds: [] },
         { name: 'says-cannot', dir: SPROUT_DIR, skills: [], worlds: [] },
+        { name: 'inbox-page', dir: COLD_DIR, skills: [], worlds: [] },
       ]);
     } finally {
       rmSync(tree, { recursive: true, force: true });
@@ -115,6 +131,6 @@ describe('which cases a change touches', () => {
   test("every case in this repository's tree is found, and each skill grader names a real skill", () => {
     const found = casesIn(join(import.meta.dir, '..'));
     expect(found.length).toBeGreaterThan(30);
-    expect(found.filter((c) => c.skills !== 'every' && c.dir !== SPROUT_DIR && c.skills.length === 0)).toEqual([]);
+    expect(found.filter((c) => c.skills !== 'every' && c.dir === 'evals' && c.skills.length === 0)).toEqual([]);
   });
 });

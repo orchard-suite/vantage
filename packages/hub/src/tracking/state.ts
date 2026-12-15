@@ -212,6 +212,8 @@ export type EventData =
   | { readonly type: 'renumbered'; readonly series: string; readonly number: number; readonly key: string; readonly from: string }
   /** The item became another kind and kept its key (VAN-3144): it stands in a state of the new kind's lifecycle. */
   | { readonly type: 'rekinded'; readonly kindId: string; readonly from: string; readonly state: string; readonly class: StateClass; readonly workspaceId?: string }
+  /** It moved into an area of its space, or back out to the space (VAN-2033): only the workspace it sits in changes. */
+  | { readonly type: 'relocated'; readonly workspaceId: string; readonly from: string; readonly why?: string }
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   /** Its kind no longer has a label it held (VAN-3085): the kind's relabel map moved the value to another label, or took it off (null). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'relabeled'; readonly labels: Readonly<Record<string, LabelValue | null>>; readonly version: string }
@@ -264,6 +266,9 @@ export type EventData =
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
   | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string }
+  /** A person pressed Explain on a card (VAN-0014 point 7), and then its explanation came: neither moves anything. The press counts against the card's writer (an agent, a job, a person, or a hub line by its title); `to` is who writes it: the run working the item, or `sprout`. */
+  | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string }
+  | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent' }
   /** An open question withdrawn by the side that asked it, with why: the fact that settled it, or that it was asked in error. It answers nothing and clears the question. */
   | { readonly type: 'withdrawn'; readonly asked: string; readonly note: string }
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
@@ -462,6 +467,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, series: d.series, number: d.number, key: d.key };
     case 'rekinded':
       return { ...s, kindId: d.kindId, ...(d.workspaceId ? { workspaceId: d.workspaceId } : {}), state: d.state, class: d.class, ...(d.state !== before.state ? { stateSince: e.at, enteredFrom: before.state } : {}) };
+    case 'relocated':
+      return { ...s, workspaceId: d.workspaceId };
     case 'restated': {
       const grade = d.class === 'done' ? (before.grade ?? 'attested') : null;
       // Its state only changed class: it reached the state when it did, from where it came.
@@ -523,6 +530,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
     case 'note-edited':
+    case 'explain-asked':
+    case 'explained':
     case 'waited':
     case 'told':
     case 'suggested':

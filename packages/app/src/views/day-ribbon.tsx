@@ -20,6 +20,7 @@ import { agentsLane, calendarLane, madeLane, mailLane, workLane, runsOf, type La
 import { Pop, type Picked } from './day-pop.tsx';
 import { NowNext, Since } from './day-now.tsx';
 import { clockOf, plural } from './day-bits.tsx';
+import { usePhotos } from './day-photos.ts';
 
 /** Each stretch's width on a desk and on a phone, in pixels. */
 const WIDE: Widths = { full: 168, future: 120, fold: 26, cap: 96 };
@@ -59,6 +60,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
   const acts = [...activityOf(m.fold.chapters), ...m.fold.beside];
   const of = (...kinds: readonly Activity['kind'][]) => acts.filter((a) => kinds.includes(a.kind));
   const cal = of('meeting', 'call', 'entry');
+  const photos = usePhotos(of('mail-in'));
   const nowAt = now ? min(now) : undefined;
   const own = acts.filter((a) => isTalk(a) || a.kind === 'mail-out' || a.kind === 'closed').flatMap((a) => [min(a.at), min(a.end ?? a.at)]);
   const axis = axisOf({
@@ -91,7 +93,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
       },
     };
   };
-  const l: LaneIn = { x: axis.x, min, nowAt, now, width: axis.width, mark, clock };
+  const l: LaneIn = { x: axis.x, min, nowAt, now, width: axis.width, mark, clock, photos };
   const runs = runsOf(of('run'), l);
   const sees = (...kinds: readonly Activity['kind'][]) => kinds.some((k) => m.sees.includes(k));
   const nowPx = nowAt !== undefined ? axis.x(nowAt) : undefined;
@@ -320,7 +322,9 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
       </div>
       <details className="rb-key">
         <summary>Key</summary>
-        <span><i className="rb-dot dk-mail-in" />Mail from a person</span>
+        <span><i className="rb-dot dk-mail-in m-face"><span>AE</span></i>From a colleague</span>
+        <span><i className="rb-dot dk-mail-in m-bell"><Icon name="bell" size={9} /></i>An alert from inside</span>
+        <span><i className="rb-dot dk-mail-in" />Mail</span>
         <span><i className="rb-dot dk-mail-in m-ext" />From outside your organization</span>
         <span><i className="rb-dot dk-mail-in m-small" />Sorted into Other</span>
         <span><i className="rb-dot dk-mail-in m-mgr" />From your manager</span>

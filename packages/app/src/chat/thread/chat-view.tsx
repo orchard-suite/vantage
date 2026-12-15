@@ -14,7 +14,7 @@ import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
 import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationMode, ConversationSummary, Effort, PageRef, Send, SproutAttachment } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationMode, ConversationSummary, Effort, PageRef, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { readPersonas, useSproutPersonas, type ReadPersonas } from '../composer/persona-picker.tsx';
@@ -71,7 +71,7 @@ import { useThreadDetails } from '../details/use-thread-details.tsx';
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
   /** Starts a conversation, with the model the new chat picked, if it picked one. */
-  start(model?: string, host?: string): Promise<ConversationSummary>;
+  start(model?: string, place?: SproutPlace): Promise<ConversationSummary>;
   /** Finds or makes the person's conversation for today, for the new chat that stands for it. */
   today?(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
@@ -170,8 +170,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const [newModel, setNewModel] = useState('');
   const [newEffort, setNewEffort] = useState<Effort | undefined>();
   const [newPersona, setNewPersona] = useState('');
-  // The machine of the person's own the new chat runs on (ORC-0077); none runs in the hub. Today's conversation is Sprout's.
-  const [newHost, setNewHost] = useState('');
+  // Where the new chat runs (ORC-0077): a machine of the person's own, or a template they hold on the shared host; none runs in the hub. Today's conversation is Sprout's.
+  const [newPlace, setNewPlace] = useState<SproutPlace>({ host: '' });
+  const newHost = newPlace.host;
   const hostList = useSproutHosts(hosts);
   const personaList = useSproutPersonas(personas);
   const { models: modelList, refreshing: refreshingModels, refresh: refreshModels } = useSproutModels(models);
@@ -228,6 +229,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const effort = shown === null ? newEffort : conversation ? conversation.effort : known?.effort;
   const persona = shown === null ? newPersona : (conversation?.persona ?? known?.persona ?? '');
   const host = shown === null ? (today ? '' : newHost) : (known?.host ?? '');
+  // A conversation on a host talks to the agent there, so it needs no model of the hub's.
+  const talks = configured || host !== '';
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
@@ -283,7 +286,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   });
 
   const send = useStableCallback((said: string, now: boolean, intent: ComposerSubmissionIntent = 'foreground'): boolean => {
-    if (!configured) return false;
+    if (!talks) return false;
     // Files go only with a new message, never as an answer or over a queued one.
     const withFiles = planAsk === undefined && queued.editingId === null && files.files(key).length > 0;
     if (!said && !withFiles) return false;
@@ -334,7 +337,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     void (async () => {
       try {
         if (on === null) {
-          const made = await (newHost ? api.start(undefined, newHost) : today && api.today ? api.today(newModel || undefined) : api.start(newModel || undefined));
+          const made = await (newHost ? api.start(undefined, newPlace) : today && api.today ? api.today(newModel || undefined) : api.start(newModel || undefined));
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.
@@ -402,7 +405,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const sendInBackground = (said: string): boolean => {
     const sending = files.take(key);
     drafts.clear(key);
-    startInBackground(api, { text: said, files: sending, model: newModel, mode: newMode, effort: newEffort, persona: newPersona, host: newHost }).then(
+    startInBackground(api, { text: said, files: sending, model: newModel, mode: newMode, effort: newEffort, persona: newPersona, place: newPlace }).then(
       () => sent.current.push(...sending),
       (error: unknown) => {
         if (!drafts.read(NEW).prompt) drafts.setPrompt(NEW, said);
@@ -534,13 +537,13 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       ref={box}
                       draftKey={shown === null ? key : queued.draftKey}
                       conversation={conversation}
-                      configured={configured || host !== ''}
+                      configured={talks}
                       roomy={isNewChatState}
                       mode={mode}
                       onMode={acts.changeMode}
                       modelPicker={{ models: modelList, model, effort, onModel: acts.changeModel, onEffort: acts.changeEffort }}
                       personaPicker={{ list: personaList, persona, onPersona: acts.changePersona }}
-                      hostPicker={{ hosts: hostList, host, agent: known?.template, ...(shown === null && !today ? { onHost: setNewHost } : {}) }}
+                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, host, agent: shown === null ? newPlace.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
                       onSend={send}
                       onStop={stop}
                       onForceStop={acts.forceStop}

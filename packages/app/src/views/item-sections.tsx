@@ -319,7 +319,7 @@ function AddPart({ parent, placeholder }: { readonly parent: string; readonly pl
 export function Parts({ k, p, author, me }: { readonly k: string; readonly p: Of<'parts'>; readonly author: boolean; readonly me?: string | undefined }) {
   const add = p.add ? <AddPart parent={k} placeholder={p.add} /> : null;
   // With no parts yet, adding one is a quiet line, not a section.
-  if (!p.total && !p.hidden)
+  if (!p.total && !p.hidden && !p.sealed.length)
     return (
       <details className="item-quiet" id="parts">
         <summary>
@@ -368,6 +368,17 @@ export function Parts({ k, p, author, me }: { readonly k: string; readonly p: Of
         <p className="none">
           {p.more.n} more; <code>{p.more.read}</code> lists them all.
         </p>
+      ) : null}
+      {p.sealed.length ? (
+        <ul className="item-parts">
+          {p.sealed.map((x, i) => (
+            <li key={i} className={x.cls}>
+              <span className="dot" aria-hidden="true" />
+              <span className="t">A part in an area you are not cleared for</span>
+              <span className="m">{x.state}</span>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {p.hidden ? <p className="none">{p.hidden} more you may not see.</p> : null}
       {add ? (

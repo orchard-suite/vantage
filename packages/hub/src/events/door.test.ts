@@ -1,6 +1,6 @@
 /** The event door files a request from one CloudEvent, after checking its sender (VAN-3029, Orchard decision 1008 point 4). */
 import { describe, expect, test } from 'bun:test';
-import { testApp, TEST_MODULE_ROLE } from '../testing.ts';
+import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { findItem } from '../tracking/access.ts';
 import { parseCloudEvent } from './envelope.ts';
@@ -14,14 +14,21 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+/** The admin's space with the ASK and SW kinds, the Shop scope, Bob, and the Forms app registered to file ASK. */
+const formsApp = world(async (t) => {
   const admin = await t.bearer('admin', { admin: true });
-  const bob = await t.bearer('bob');
+  await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [ASKS, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   await replaceScopes(t.ctx.db, admin.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'admin@example.com', facets: [], profile: {}, topics: {} }]);
   expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['ASK'] }) })).status).toBe(200);
+  return {};
+});
+
+async function seeded() {
+  const t = await formsApp();
+  const admin = await t.bearer('admin', { admin: true });
+  const bob = await t.bearer('bob');
   const forms = await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] });
   const send = (headers: Record<string, string>, event: unknown) => t.json('/api/v1/events', { method: 'POST', headers: { ...headers, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify(event) });
   const event = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}) => ({ specversion: '1.0', id: 'evt-1', source: 'app:forms-client', type: 'vantage.request.filed', time: '2026-12-01T10:00:00Z', datacontenttype: 'application/json', ...over, data: { title: 'A refund page for card payments', body: 'Shoppers ask for refunds by email today.', scope: 'shop', asker: 'bob@example.com', ...data } });
@@ -30,7 +37,7 @@ async function seeded() {
 }
 
 describe('the event door', () => {
-  test('a registered app files a request for a person of the hub, once per event', async () => {
+  test('a registered app files a request for a person of the hub, once per event, with the labels its kind declares', async () => {
     const { t, admin, bob, forms, send, event, filed } = await seeded();
     const first = await send(forms, event());
     expect(first.status).toBe(201);
@@ -41,18 +48,15 @@ describe('the event door', () => {
     expect(again.status).toBe(200);
     expect(again.body).toMatchObject({ status: 'repeat', key: 'ADMI-1' });
     expect(await filed()).toBe(1);
-  });
 
-  test('a request carries the labels its kind declares, and a label the kind lacks files nothing', async () => {
-    const { t, admin, forms, send, event, filed } = await seeded();
-    const labelled = await send(forms, event({}, { labels: { offering: 'refunds', way: 'ask_us' } }));
+    // A request carries the labels its kind declares, and a label the kind lacks files nothing.
+    const labelled = await send(forms, event({ id: 'evt-2' }, { labels: { offering: 'refunds', way: 'ask_us' } }));
     expect(labelled.status).toBe(201);
-    const f = await findItem(t.ctx, admin.principal, labelled.body['key'] as string);
-    expect(f.item.labels).toMatchObject({ offering: 'refunds', way: 'ask_us' });
-    const stray = await send(forms, event({ id: 'evt-2' }, { labels: { colour: 'red' } }));
+    expect((await findItem(t.ctx, admin.principal, labelled.body['key'] as string)).item.labels).toMatchObject({ offering: 'refunds', way: 'ask_us' });
+    const stray = await send(forms, event({ id: 'evt-3' }, { labels: { colour: 'red' } }));
     expect(stray.status).toBe(400);
     expect(stray.body['error']).toContain('has no label colour');
-    expect(await filed()).toBe(1);
+    expect(await filed()).toBe(2);
   });
 
   test('an app files only for an asker who files into the space (VAN-2027)', async () => {
@@ -67,7 +71,7 @@ describe('the event door', () => {
     expect((await send(forms, event())).status).toBe(201);
   });
 
-  test('the sender is checked before anything is filed: its source, its registration, and its kinds', async () => {
+  test('nothing is filed for a sender of the wrong source, registration, or kind, an unknown asker or scope, or an event that is not CloudEvents 1.0', async () => {
     const { t, admin, forms, send, event, filed } = await seeded();
     // An event that names another sender is refused, whoever signs it.
     const spoofed = await send(forms, event({ source: 'app:billing-client' }));
@@ -80,11 +84,7 @@ describe('the event door', () => {
     expect((await send(stranger, event({ source: 'app:stranger-client' }))).status).toBe(403);
     // A kind the app does not work.
     expect((await send(forms, event({ id: 'evt-2' }, { kind: 'SW' }))).status).toBe(403);
-    expect(await filed()).toBe(0);
-  });
-
-  test('an asker who is not a person of the hub, a scope that is not in the tree, or an event that is not CloudEvents 1.0 files nothing', async () => {
-    const { forms, send, event, filed } = await seeded();
+    // An asker who is not a person of the hub, a scope that is not in the tree, or an event that is not CloudEvents 1.0.
     expect((await send(forms, event({ id: 'e1' }, { asker: 'nobody@example.com' }))).status).toBe(422);
     expect((await send(forms, event({ id: 'e2' }, { scope: 'nowhere' }))).status).toBe(400);
     const old = await send(forms, event({ id: 'e3', specversion: '0.3' }));

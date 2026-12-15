@@ -14,13 +14,14 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
 import { deskHref } from '../../../hub/src/web/desk-model.ts';
-import { WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
+import { isTodayKind, WIDGETS, type TodayKind, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { CustomizeContext, type Customize } from '../widgets/frame.tsx';
 import { Widget } from '../widgets/registry.tsx';
+import { HomeTabsBar } from './home-tabs.tsx';
 
 /** The line: the date, then each count that matters as a link to what it counts. */
 function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void }) {
@@ -60,7 +61,7 @@ function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readon
           </a>
         ) : null}
         {risk ? (
-          <a className="warn" href={shows('programs') ? '#programs' : '/map'}>
+          <a className="warn" href={shows('programs') ? '#programs' : '/orchestrate'}>
             <b>{risk}</b>
             {risk === 1 ? 'program needs a look' : 'programs need a look'}
           </a>
@@ -75,7 +76,7 @@ function Line({ m, shows, editing, flip }: { readonly m: ViewOf<'today'>; readon
 }
 
 /** While customizing: what the page keeps, Undo for the last change, Reset for all of them, and the widgets hidden, each a press from showing again. */
-function Customizing({ hidden, show, reset, undo }: { readonly hidden: readonly WidgetKind[]; readonly show: (k: WidgetKind) => void; readonly reset: () => void; readonly undo: (() => void) | undefined }) {
+function Customizing({ hidden, show, reset, undo }: { readonly hidden: readonly TodayKind[]; readonly show: (k: TodayKind) => void; readonly reset: () => void; readonly undo: (() => void) | undefined }) {
   return (
     <div className="td-edit" role="region" aria-label="Customize Today">
       <p>
@@ -165,7 +166,7 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   const [before, setBefore] = useState<TodayWidgets | undefined>();
   const at = (place: WidgetSlot['place']) => view.widgets.filter((w) => w.place === place);
   const shows = (k: WidgetKind) => view.widgets.some((w) => w.kind === k);
-  const kept = (): TodayWidgets => ({ hidden: [...view.hidden], sizes: Object.fromEntries(view.widgets.map((w) => [w.kind, w.size])) });
+  const kept = (): TodayWidgets => ({ hidden: [...view.hidden], sizes: Object.fromEntries(view.widgets.flatMap((w) => (isTodayKind(w.kind) ? [[w.kind, w.size]] : []))) });
   const save = (next: TodayWidgets, undoing = false): void => {
     setBefore(undoing ? undefined : kept());
     send('PUT', '/api/v1/me/prefs', { 'today.widgets': next })
@@ -173,8 +174,8 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
       .catch((e: Error) => say(e.message || 'That did not save.'));
   };
   const customize: Customize = {
-    size: (kind: WidgetKind, size: WidgetSize) => save({ ...kept(), sizes: { ...kept().sizes, [kind]: size } }),
-    hide: (kind: WidgetKind) => save({ ...kept(), hidden: [...view.hidden, kind] }),
+    size: (kind: WidgetKind, size: WidgetSize) => isTodayKind(kind) && save({ ...kept(), sizes: { ...kept().sizes, [kind]: size } }),
+    hide: (kind: WidgetKind) => isTodayKind(kind) && save({ ...kept(), hidden: [...view.hidden, kind] }),
   };
   const draw = (w: WidgetSlot) => <Widget key={w.kind} slot={w} />;
   const side = at('side');
@@ -183,6 +184,7 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   return (
     <CustomizeContext.Provider value={editing ? customize : undefined}>
       <div className={`td-page${editing ? ' editing' : ''}`}>
+        <HomeTabsBar tabs={view.tabs} at="today" />
         <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} />
         {editing ? <Customizing hidden={view.hidden} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} reset={() => save({ hidden: [], sizes: {} })} undo={before ? () => save(before, true) : undefined} /> : null}
         {at('top').map(draw)}

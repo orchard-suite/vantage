@@ -1,6 +1,6 @@
 /** A retaken code's old keys end, and the hub's own text that named them names their items by the keys they carry now (VAN-3144). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { bare } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { dayText, writeDay } from '../journal/store.ts';
@@ -8,13 +8,8 @@ import { findItem } from './access.ts';
 import { put } from './write.ts';
 import { rewriteKeys } from './key-text.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
 const KIND = (name: string) => `title: ${name}\nkind: { name: ${name}, base: work-item }\nviews: []\n`;
-const RECORD = `---\ntitle: Prices come first\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nSHOP-2 asked for it.\n\n## Decision\n\nPrice before stocking.\n\n## Consequences\n\n### Benefits\n\nOne price.\n\n### Costs\n\nOne wait.\n\n## Alternatives considered\n\n### Stock first\n\nPrices drift.\n`;
+const RECORD = `---\ntitle: Prices come first\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\nsaid: [decide it as written]\n---\n\n## Context\n\nSHOP-2 asked for it.\n\n## Decision\n\nPrice before stocking.\n\n## Consequences\n\n### Benefits\n\nOne price.\n\n### Costs\n\nOne wait.\n\n## Alternatives considered\n\n### Stock first\n\nPrices drift.\n`;
 const DAY = '2026-11-03';
 
 describe('text that named an ended key', () => {
@@ -24,8 +19,7 @@ describe('text that named an ended key', () => {
   });
 
   test("a retake writes every place in the hub that named its old keys: items, notes, comments, pages, records, and journal days", async () => {
-    const t = await testApp();
-    opened.push(t);
+    const t = await bare();
     const ada = await t.bearer('ada');
     const send = (method: string, path: string, body: unknown) => t.json(path, { method, headers: ada.headers, body: JSON.stringify(body) });
     const hub = await agent(t, ada.headers);

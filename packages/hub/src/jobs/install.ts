@@ -286,15 +286,26 @@ export async function rebuildInstall(db: Db, orgId: string, id: string): Promise
   return { folded: events.reduce<Install | undefined>((s, e) => foldInstall(s, e, orgId), undefined), stored };
 }
 
-/** What the admin set for every job: the models an install may pick, and the organization's monthly cap. */
+/** What the admin set for every job: the models an install may pick, the one the estate names as its strongest, and the organization's monthly cap. */
 export interface JobSettings {
   readonly models: readonly string[];
+  /** The model the estate names as its strongest, which an install whose model is `strongest` runs on; null when it names none. */
+  readonly strongest: string | null;
   readonly cap: number | null;
 }
 
+/** The model an install names to run on whichever model its estate calls strongest at each run. */
+export const STRONGEST = 'strongest';
+
+/** The models an install may name: the word `strongest` once the estate names one, then each model an admin allows. */
+export const pickable = (s: Pick<JobSettings, 'models' | 'strongest'>): string[] => [...(s.strongest ? [STRONGEST] : []), ...s.models];
+
+/** The model an install's runs use: its own, the estate's strongest when it names that, or null for its template's. */
+export const modelFor = (i: Pick<Install, 'model'>, s: Pick<JobSettings, 'strongest'>): string | null => (i.model === STRONGEST ? s.strongest : i.model);
+
 export async function jobSettings(db: Db, orgId: string): Promise<JobSettings> {
-  const r = await maybe<{ models: string[]; cap: string | number | null }>(db, 'select models, cap from job_settings where org_id = $1', [orgId]);
-  return { models: r?.models ?? [], cap: r?.cap === null || r?.cap === undefined ? null : Number(r.cap) };
+  const r = await maybe<{ models: string[]; strongest: string | null; cap: string | number | null }>(db, 'select models, strongest, cap from job_settings where org_id = $1', [orgId]);
+  return { models: r?.models ?? [], strongest: r?.strongest ?? null, cap: r?.cap === null || r?.cap === undefined ? null : Number(r.cap) };
 }
 
 /** For each of `workspaceIds`, what a reader sees on its Jobs page (every workspace job and live template, and the personal jobs that name them) and how many of those are on. */

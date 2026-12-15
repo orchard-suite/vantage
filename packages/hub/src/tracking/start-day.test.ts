@@ -1,6 +1,6 @@
 /** Any item carries the day it starts and the day it is due (VAN-3140): before its start day it waits on the date, its owner may start it early, past its due day it is overdue, and a parent rolls its parts' days up. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { HttpError } from '../http.ts';
 import { addDays } from './due.ts';
@@ -21,14 +21,19 @@ const KINDS = [
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const agent = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'claude-code', host: 'laptop-1' });
   const session = { ...ada.principal, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp' as const, run: 'run-aaaa1111' };
   const today = (await t.ctx.db.query<{ d: string }>('select hub_today() as d'))[0]!.d;
+  return { ada, session, today };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, session, today } = t.made;
   const item = async (key: string) => (await findItem(t.ctx, ada.principal, key)).item;
   /** The hub's day as the clock would read it: the wait closes with no event, as the clock moves. */
   const clock = (day: string) => t.ctx.db.query(`create or replace function hub_today() returns text language sql stable as $$ select '${day}'::text $$`);

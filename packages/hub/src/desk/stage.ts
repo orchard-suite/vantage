@@ -18,16 +18,17 @@ import { findItem, type Found } from '../tracking/access.ts';
 import { bodyOf, people } from '../tracking/read.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
+import { cardFactsOf, waysOf } from './card-facts.ts';
 import { askedOf, cardOf, questionFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf, type Resolved } from '../tracking/proposal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
-import { conflictView } from '../web/conflict-routes.ts';
-import { keysOf } from '../web/decisions-page.ts';
-import { linksFor, workspaceSlug } from '../text/links.ts';
-import type { KeyLinks } from '@vantage/model';
+import { recordAsk, recordCase, type RecordCase } from './record-case.ts';
+import { conflictView } from '../web/conflict-view.ts';
+import { isChallenge } from '../conflicts/challenge.ts';
+import { workspaceSlug } from '../text/links.ts';
 import type { Asker, DeskRow } from './queue.ts';
 import { runHistory, type RunHistory } from './history.ts';
 import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
@@ -106,7 +107,7 @@ export type Stage = BareStage & {
 };
 
 type BareStage =
-  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly links: KeyLinks; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
   | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
@@ -199,7 +200,8 @@ export async function questionOf(ctx: AppContext, who: { readonly userId: string
   const agent = q.agent ? (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) : undefined;
   const person = q.by ? (await people(ctx, [q.by])).get(q.by) : undefined;
   const by: Asker = agent ? { kind: 'agent', name: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
-  return { card: cardOf(q), by, at: q.at };
+  // The hub writes what led here, what each answer starts, and what stays stuck (VAN-0014 point 2).
+  return { card: { ...cardOf(q), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id)) }, by, at: q.at };
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */
@@ -226,6 +228,8 @@ export function changeCard(r: Resolved): ChangeCard {
   const c = r.change;
   if (c.do === 'kind') return { id: c.id, kind: 'field', title: `${c.space}/${c.document}`, field: 'kind', to: r.setup?.line.replace(/^\S+\s+/, '') ?? (c.base ? 'changed' : 'new') };
   if (c.do === 'board') return { id: c.id, kind: 'field', title: `${c.space} ${c.board} board`, field: `view ${c.view}`, to: c.remove ? 'removed' : 'set' };
+  if (c.do === 'dashboard') return { id: c.id, kind: 'field', title: `${c.space} dashboard ${c.dashboard}`, field: 'dashboard', to: 'removed' };
+  if (c.do === 'query') return { id: c.id, kind: 'field', title: `${c.space} saved query ${c.query}`, field: 'shared', to: 'no longer shared' };
   if (c.do === 'create') return { id: c.id, kind: 'new', title: c.title, ...(c.labels && Object.keys(c.labels).length ? { field: Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ') } : {}), ...(c.parent ? { to: `part of ${c.parent}` } : {}) };
   const s = r.target!.item;
   const base = { id: c.id, key: s.key, title: s.title };
@@ -291,7 +295,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     // An answer clears the question and moves nothing (VAN-3137); the chat's question card takes it, a choice or words (VAN-3142).
     const q = await questionOf(ctx, p, f);
     const acts: Act[] = f.item.claim ? [{ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} }] : [];
-    const said = await outcomeOf(ctx, f, { type: 'answered' }, 'answer');
+    const said = q.card.id ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : undefined;
     const card: AskCard = { ...q.card, id: q.card.id || null, api: itemApi(row.key, 'answer'), ...(said ? { outcome: said } : {}) };
     return { form: 'question', row, card, by: q.by, at: q.at, item, note: await lastNoteOf(ctx, f), acts: await withOutcomes(ctx, f, acts), ...(await endsOf(ctx, p, f, q.by)) };
   }
@@ -389,14 +393,16 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const parts = splitDecision(d.decision);
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
       const changes = [...(d.amends.length ? [`It amends ${d.amends.map((a) => a.ref).join(', ')}.`] : []), ...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
-      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, links: await linksFor(ctx, p, keysOf(d.decision)), position: d.position ?? null, changes, acts: rulingActs(api, d.waitsOn?.suggested) };
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts: rulingActs(api, d.waitsOn?.suggested) };
     }
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));
       const api = `/api/v1/conflicts/${view.c.number}/rule`;
       const fresh = view.c.ruling !== 'declined' && view.c.pick;
-      const none: Act = { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true, result: 'closes it' };
-      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: 'the records change' }, { label: 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'a new fix is drafted' }, ...(view.c.pick?.way === 'none' ? [] : [none])];
+      // A challenge to one record (VAN-0015): its ruler changes the record, or rules that it stands and says why.
+      const one = isChallenge(view.c);
+      const none: Act = { label: one ? 'It stands' : 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true, result: one ? 'the record stands, and this is not raised again' : 'closes it' };
+      const acts: Act[] = !view.rules ? [] : !fresh ? [none] : [{ label: view.c.pick?.way === 'none' ? 'Close: not a conflict' : one ? 'Change the record' : 'Use this fix', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true, result: one ? 'the record changes' : 'the records change' }, { label: one ? 'Decline this change' : 'Decline the fix', key: 'd', icon: 'chat', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: one ? 'a new change is drafted' : 'a new fix is drafted' }, ...(view.c.pick?.way === 'none' ? [] : [none])];
       return { form: 'conflict', row, view, acts };
     }
     case 'approval': {
@@ -442,7 +448,7 @@ const CHECK_ASK: Partial<Record<DeskRow['form'], string>> = {
 export function askOf(s: BareStage): string {
   switch (s.form) {
     case 'record':
-      return s.row.what === 'revision' ? 'Accept this revision?' : 'Accept this decision?';
+      return recordAsk(s.case.title, s.row.what === 'revision');
     case 'conflict':
       return s.row.title;
     case 'question':
