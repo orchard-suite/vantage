@@ -129,6 +129,7 @@ export function RunDialog({ id, title, close }: { readonly id: string; readonly 
                 Change it
               </button>
               <button type="button" className="btn sm primary" disabled={w.busy} onClick={() => ask(check.target, check.inputs)}>
+                <Icon name="play" size={12} />
                 Run it
               </button>
             </span>
@@ -154,6 +155,7 @@ export function RunDialog({ id, title, close }: { readonly id: string; readonly 
             <span className="oa-acts">
               {f.approval ? <span className="oa-note">It waits for approval before it starts.</span> : null}
               <button className="btn sm primary" disabled={w.busy}>
+                <Icon name="play" size={12} />
                 {f.confirm ? 'Check and run' : 'Run'}
               </button>
             </span>

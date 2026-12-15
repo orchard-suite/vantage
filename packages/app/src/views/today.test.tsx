@@ -70,7 +70,7 @@ describe('Today', () => {
     expect(container.querySelector('.hb-new summary')!.getAttribute('aria-label')).toBe('New dashboard');
     expect([...container.querySelectorAll('.td-side > .wg')].map((s) => s.id)).toEqual(['agents', 'goals', 'upkeep', 'shipped', 'programs']);
     // A program that needs the reader says so in its sentence; a goal behind pace says so; a failed run reads failed.
-    expect(container.querySelector('#programs .wg-s')!.textContent).toBe('needs a look: Shop is on watch, 2 asks waiting on people.');
+    expect(container.querySelector('#programs .wg-sum')!.textContent).toBe('needs a look: Shop is on watch, 2 asks waiting on people.');
     expect(container.querySelector('#goals .wg-n')?.textContent).toBe('1');
     expect(container.querySelector('.td-goals li.behind .td-behind')?.textContent).toBe('Behind');
     // Each goal's tick stands at its own period's pace; a goal with no period has none (VAN-3159).
@@ -78,7 +78,7 @@ describe('Today', () => {
     expect(ticks).toEqual(['94%', '25%', null]);
     expect(container.querySelector('.wg-runs li.rs-failed .wg-rs')?.textContent).toBe('Failed');
     // Each count is over every run since yesterday; the rest of the runs is a link to Agents.
-    expect(container.querySelector('#agents .wg-s')?.textContent).toBe('1 failed and 2 stopped.');
+    expect(container.querySelector('#agents .wg-sum')?.textContent).toBe('1 failed and 2 stopped.');
     expect(container.querySelector('#agents a.wg-all')?.textContent).toBe('2 more runs on Agents');
   });
 

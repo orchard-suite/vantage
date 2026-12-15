@@ -68,7 +68,7 @@ function Choices({ what, done }: { readonly what: PinWhat; readonly done: () => 
           {mine?.length ? 'Or a new dashboard' : 'A new dashboard'}
           <input className="field" name="name" maxLength={120} required placeholder="Its name" autoComplete="off" />
         </label>
-        <button className="btn sm" disabled={w.busy}>
+        <button className="btn" disabled={w.busy}>
           Pin
         </button>
       </form>

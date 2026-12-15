@@ -164,7 +164,7 @@ export function Instrument({
       </Head>
       <div className="wg-v">
         <span className={`wg-n${warn ? ' warn' : ''}`}>{n}</span>
-        <span className="wg-s">{line}</span>
+        <span className="wg-sum">{line}</span>
         {viz ? <span className="wg-viz">{viz}</span> : null}
       </div>
       {link}

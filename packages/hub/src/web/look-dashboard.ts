@@ -121,6 +121,10 @@ export const DASHBOARD_CSS = `
 /* Large: the sections flow in columns, each kept whole, so Run stays beside its name however wide the widget is. */
 .wg-actions.wg-l .oa-blocks{columns:280px;column-gap:32px}
 .oa-block{break-inside:avoid}
+/* In columns a section's top margin survives only in the first column; the blocks space themselves from below so every column's heading lines up. */
+.oa-blocks>.oa-block{padding-bottom:14px}
+.oa-blocks>.oa-block>.oa-sec{margin-top:0}
+.oa-blocks>.oa-block:last-child{padding-bottom:0}
 .oa-t{display:flex;flex-direction:column;gap:2px;flex:1 1 180px;min-width:0}
 .oa-name{font-size:var(--fs-m);color:var(--ink);overflow-wrap:anywhere}
 .oa-dlg{width:min(520px,calc(100vw - 32px))}
@@ -149,6 +153,11 @@ export const DASHBOARD_CSS = `
 .db-acts{margin-left:0}
 .db-acts .btn{min-height:40px}
 .wg-mv .btn{min-height:44px;min-width:44px}
+.wgal-h .btn.sm,.pin-sheet>header .btn.sm{min-width:44px}
+.pin-new .btn,.pin-new .field{height:44px}
+.pin-ch>button{min-height:44px}
+.wg-pt{display:flex;align-items:center;min-height:44px}
+.oa-ran a{min-height:44px}
 /* One column: a widget is the page's width, so its corner has nothing to size. */
 .db-corner{display:none}
 }
