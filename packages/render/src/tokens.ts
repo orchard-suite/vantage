@@ -90,7 +90,7 @@ export const LIGHT: Surfaces = {
   line2: '#d3ccbc',
   grid: '#dcd5c6',
   accent: '#d4552a',
-  accentHover: '#c24a22',
+  accentHover: '#dc6236',
   accentInk: '#a83f1b',
   accentSoft: '#f8e6dc',
   onAccent: '#1a0f0a',

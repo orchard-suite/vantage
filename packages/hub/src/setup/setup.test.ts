@@ -4,6 +4,7 @@ import { headVersionOf, pageModel, settleModels, world, type TestApp } from '../
 import { runAction } from '../mcp/item-tools.ts';
 import { kindNamed, type KindDef } from '../tracking/kinds.ts';
 import { sharedIn } from '../tracking/saved-query.ts';
+import { dashboardAt } from '../dashboards/repo.ts';
 import { put } from '../tracking/write.ts';
 import { distance, kindDiff } from './kind-diff.ts';
 import { unusedSetup } from './unused.ts';
@@ -109,14 +110,16 @@ describe("a space's unused setup (VAN-3179 point 8)", () => {
   type Space = { id: string; slug: string; settings: Record<string, unknown> };
   const unused = async (t: TestApp, orgId: string, space: Space, at?: Date) => (await unusedSetup(t.ctx.db, orgId, space, 90, at)).lines.filter((l) => l.kind !== 'shop/shop-proposals');
 
-  test('a stage no item entered, a view nobody opened, and a shared query nobody ran show; using each takes it off, and the stage read is the same before and after the fold and after a rebuild', async () => {
+  test('a stage no item entered, a view or a shared dashboard nobody opened, and a shared query nobody ran show; using each takes it off, and the stage read is the same before and after the fold and after a rebuild', async () => {
     const { t, ada, ws, view, query, space } = await seeded();
     await view('flow', { name: 'Flow', ...FOLDED });
     await query('shop-open', 'kind: SHOP state: open', ws.slug);
+    await t.json('/api/v1/dashboards', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Ops', workspace: ws.slug }) });
     await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ kind: 'SHOP', title: 'Check the till' }) });
     // Everything was made a while ago, and the item has stood in open since.
     await t.ctx.db.query("update item_kinds set created_at = now() - interval '200 days' where workspace_id = $1", [ws.id]);
     await t.ctx.db.query("update saved_queries set created_at = now() - interval '200 days', opened_at = now() - interval '120 days' where slug = 'shop-open'");
+    await t.ctx.db.query("update dashboards set created_at = now() - interval '200 days' where workspace_id = $1", [ws.id]);
     const boards = (await space()).settings['boards'] as Record<string, { made: string }[]>;
     for (const views of Object.values(boards)) for (const v of views) v.made = '2026-01-01';
     await t.ctx.db.query("update workspaces set settings = jsonb_set(settings, '{boards}', $2::jsonb) where id = $1", [ws.id, JSON.stringify(boards)]);
@@ -126,9 +129,12 @@ describe("a space's unused setup (VAN-3179 point 8)", () => {
       ['stage', 'Done in Shop work'],
       ['board view', 'Flow'],
       ['saved query', 'shop-open'],
+      ['dashboard', 'Ops'],
     ]);
     await t.json(`/api/v1/items?query=${encodeURIComponent('saved: shop-open')}`, { headers: ada.headers });
+    await pageModel(t, `/dashboard/${ws.slug}/ops`, ada.headers, 'dashboard');
     expect((await unused(t, orgId, await space())).map((l) => l.what)).not.toContain('saved query');
+    expect((await unused(t, orgId, await space())).map((l) => l.what)).not.toContain('dashboard');
     for (const to of ['review', 'done']) await t.json('/api/v1/items/SHOP-1/move', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to }) });
     const entered = (await unused(t, orgId, await space())).map((l) => l.name);
     expect(entered).toEqual(['Flow']);
@@ -140,18 +146,21 @@ describe("a space's unused setup (VAN-3179 point 8)", () => {
     expect(await t.ctx.db.query('select kind_id, state, last_at from stage_entries order by kind_id, state')).toEqual(kept);
   });
 
-  test("only a lead accepts a clean-up proposal; then the view is gone and the query is its owner's own again", async () => {
+  test("only a lead accepts a clean-up proposal; then the view and the shared dashboard are gone and the query is its owner's own again", async () => {
     const { t, ada, bo, ws, view, query, space } = await seeded();
     await view('flow', { name: 'Flow' });
     await query('shop-open', 'kind: SHOP state: open', ws.slug, bo);
-    const body = `Nobody used these in 90 days.\n\n\`\`\`proposal\nreason: Nobody used them.\nevidence: [${ws.slug}#unused]\nchanges:\n  - { id: c1, do: board, space: ${ws.slug}, board: SHOP, view: flow, remove: true }\n  - { id: c2, do: query, space: ${ws.slug}, query: shop-open, unshare: true }\n\`\`\`\n`;
+    await t.json('/api/v1/dashboards', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Ops', workspace: ws.slug }) });
+    const body = `Nobody used these in 90 days.\n\n\`\`\`proposal\nreason: Nobody used them.\nevidence: [${ws.slug}#unused]\nchanges:\n  - { id: c1, do: board, space: ${ws.slug}, board: SHOP, view: flow, remove: true }\n  - { id: c2, do: query, space: ${ws.slug}, query: shop-open, unshare: true }\n  - { id: c3, do: dashboard, space: ${ws.slug}, dashboard: ops, remove: true }\n\`\`\`\n`;
     const made = await put(t.ctx, bo.principal, { kind: 'PROP', title: 'Clean up unused setup', body, owner: 'ada@example.com' }, 'cleanup-1');
     const refused = await runAction(t.ctx, bo.principal, { item: made.key, accept: true }).then(() => undefined, (e: unknown) => e);
     expect(refused).toBeInstanceOf(Error);
     expect(await sharedIn(t.ctx.db, ada.principal.orgId, ws.id, 'shop-open')).toBeDefined();
+    expect(await dashboardAt(t.ctx.db, ws.id, 'ops')).toBeDefined();
     await runAction(t.ctx, ada.principal, { item: made.key, accept: true });
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/boards/SHOP`, { headers: ada.headers })).body['views']).toEqual([]);
     expect(await sharedIn(t.ctx.db, ada.principal.orgId, ws.id, 'shop-open')).toBeUndefined();
+    expect(await dashboardAt(t.ctx.db, ws.id, 'ops')).toBeUndefined();
     expect((await t.json('/api/v1/queries/shop-open', { headers: bo.headers })).status).toBe(200);
     const later = new Date(Date.now() + 200 * 86_400_000);
     expect((await unused(t, ada.principal.orgId, await space(), later)).filter((l) => l.what !== 'stage')).toEqual([]);

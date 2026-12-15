@@ -55,7 +55,7 @@ export const TODAY_CSS = `
 .wg-v{display:flex;align-items:flex-end;gap:12px;margin-top:8px}
 .wg-n{font:400 36px/1 var(--display);letter-spacing:-.01em;color:var(--ink);font-variant-numeric:lining-nums}
 .wg-n.warn{color:var(--accent-ink)}
-.wg-s{flex:1;min-width:0;padding-bottom:3px;font-size:var(--fs-s);line-height:1.4;color:var(--ink2);overflow-wrap:anywhere;text-wrap:pretty}
+.wg-sum{flex:1;min-width:0;padding-bottom:3px;font-size:var(--fs-s);line-height:1.4;color:var(--ink2);overflow-wrap:anywhere;text-wrap:pretty}
 .wg-viz{flex:none;display:flex;align-items:flex-end;padding-bottom:3px}
 .wg-body{margin-top:12px;padding-top:4px;border-top:1px solid var(--line)}
 .wg-none{margin:8px 0 0;font-size:var(--fs-s);color:var(--faint)}
@@ -213,6 +213,10 @@ export const TODAY_CSS = `
 .ak-rb{display:contents}
 .wg-ed{flex-basis:100%;justify-content:flex-start}
 .wg-ed:not(:has(.wg-sz)){flex-basis:auto}
+/* Thumb sizes on a phone: the widget's own controls are tapped, not clicked. */
+.wg-all{min-height:44px;margin-top:0}
+.wg-sz button{min-height:44px}
+.td-facts a{display:inline-flex;align-items:center;min-height:44px}
 .ak-row>.ak-dia{grid-row:1}
 .ak-rt{grid-column:2/-1;grid-row:1}
 .ak-rm{grid-column:2;grid-row:2;align-self:center}

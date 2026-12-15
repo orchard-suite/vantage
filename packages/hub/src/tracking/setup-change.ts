@@ -1,8 +1,9 @@
 /**
  * A change of a space's setup carried by a proposal (VAN-3179 point 2):
  * a kind's document as an author who does not lead the space wrote it,
- * one of a board's shared views, or a saved query the space shares, which
- * a clean-up of unused setup stops sharing (VAN-3179 point 8). It resolves against the space as the
+ * one of a board's shared views, a saved query the space shares, which
+ * a clean-up of unused setup stops sharing, or a shared dashboard such a
+ * clean-up removes (VAN-3179 point 8). It resolves against the space as the
  * reader sees it, reads as one line of the proposal's diff, and lands only
  * when a lead accepts it: a kind as the lead's own save, merged with what
  * changed since the version it was written against; a view as the lead's
@@ -21,6 +22,8 @@ import { requireLead } from '../leads.ts';
 import { BoardViewInputSchema } from '../prefs/board-views.ts';
 import { boardAt, checkBoardView, writeBoardView } from '../prefs/board-view-write.ts';
 import { sharedIn, unshareSaved } from './saved-query.ts';
+import { dashboardAt } from '../dashboards/repo.ts';
+import { saveDashboard } from '../dashboards/write.ts';
 
 /** A kind's document as proposed: the space, the document by slug, the version it was written against (null for a new one), and its whole YAML. */
 export interface KindChange {
@@ -52,10 +55,19 @@ export interface QueryChange {
   readonly unshare: true;
 }
 
-export type SetupChange = KindChange | BoardChange | QueryChange;
+/** A dashboard the space shares, by its slug, that a clean-up removes. */
+export interface DashboardChange {
+  readonly id: string;
+  readonly do: 'dashboard';
+  readonly space: string;
+  readonly dashboard: string;
+  readonly remove: true;
+}
+
+export type SetupChange = KindChange | BoardChange | QueryChange | DashboardChange;
 
 /** Whether a proposal's change is one of a space's setup. */
-export const isSetup = (c: { readonly do: string }): c is SetupChange => c.do === 'kind' || c.do === 'board' || c.do === 'query';
+export const isSetup = (c: { readonly do: string }): c is SetupChange => c.do === 'kind' || c.do === 'board' || c.do === 'query' || c.do === 'dashboard';
 
 /** A setup change resolved: the space it changes, and its line in the diff. */
 export interface SetupResolved {
@@ -75,6 +87,11 @@ export async function resolveSetup(ctx: AppContext, p: Principal, c: SetupChange
     throw badRequest(`change ${c.id}: ${why}`);
   };
   const space = await requireWorkspace(ctx.db, p, c.space, 'viewer').catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err)));
+  if (c.do === 'dashboard') {
+    const d = await dashboardAt(ctx.db, space.id, c.dashboard);
+    if (!d) fail(`${space.slug} shares no dashboard ${c.dashboard}`);
+    return { space, line: `${c.id}  ${space.slug}: removes the dashboard ${c.dashboard} (${d!.name}) from every member's home` };
+  }
   if (c.do === 'query') {
     const q = await sharedIn(ctx.db, p.orgId, space.id, c.query);
     if (!q) fail(`${space.slug} shares no saved query ${c.query}`);
@@ -99,6 +116,11 @@ export async function resolveSetup(ctx: AppContext, p: Principal, c: SetupChange
 
 /** Lands an accepted setup change as the lead's own act; a kind that changed since in the same places is refused with 409. */
 export async function applySetup(ctx: AppContext, p: Principal, c: SetupChange, space: AccessibleWorkspace, proposal: string): Promise<string> {
+  if (c.do === 'dashboard') {
+    await requireLead(ctx.db, p, space, 'dashboards');
+    if (!(await dashboardAt(ctx.db, space.id, c.dashboard))) return `${space.slug} already shares no dashboard ${c.dashboard}`;
+    return (await saveDashboard(ctx, p, space.slug, c.dashboard, undefined)).message;
+  }
   if (c.do === 'query') {
     await requireLead(ctx.db, p, space, 'saved queries');
     return (await unshareSaved(ctx.db, p.orgId, space.id, c.query)) ? `${space.slug} no longer shares the saved query ${c.query}` : `${space.slug} already shares no saved query ${c.query}`;

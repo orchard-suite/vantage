@@ -26,8 +26,9 @@ import { find } from '../tracking/read.ts';
 import { personGoals } from '../tracking/my-goals.ts';
 import { clockIn, dayStart, timeZone } from '../day.ts';
 import { daysLeftIn, questionsOf, todayGoal, todayRows, type AskLane, type TodayAgents, type TodayAsk, type TodayGoals, type TodayProgram, type TodayRun, type WidgetData, type WidgetSlot } from '../web/today-model.ts';
-import type { TodayPick } from '../prefs/today.ts';
-import type { WidgetKind, WidgetSize } from './kinds.ts';
+import type { TodayPlace, WidgetKind, WidgetSize } from './kinds.ts';
+import { pinnedItem, pinnedProgram, pinnedQuery } from './pinned.ts';
+import { pinnedAction, pinnedActions } from './orrery-actions.ts';
 
 /** How many asks after the next one each size of the asks widget lists. */
 export const QUEUE: Readonly<Record<WidgetSize, number>> = { s: 5, m: 5, l: 12 };
@@ -35,12 +36,17 @@ export const QUEUE: Readonly<Record<WidgetSize, number>> = { s: 5, m: 5, l: 12 }
 const PROGRAMS = 4;
 const RUNS = 6;
 
+/** The reader's Inbox and their own work, read once for a page and only when a widget on it needs them. */
+export interface Inbox {
+  readonly desk: Desk;
+  readonly mine: Mine;
+}
+
 /** What every read on one page shares: the person, their Inbox, the day, and a memo so a part two widgets need is read once. */
 export interface WidgetEnv {
   readonly ctx: AppContext;
   readonly p: Principal;
-  readonly desk: Desk;
-  readonly mine: Mine;
+  readonly inbox: () => Promise<Inbox>;
   /** The hub's day, `YYYY-MM-DD`. */
   readonly day: string;
   readonly once: <T>(key: string, read: () => Promise<T>) => Promise<T>;
@@ -57,7 +63,8 @@ export function memo(): WidgetEnv['once'] {
 
 /** The asks Today lists, each with its card, read beside one another. */
 async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
-  const { ctx, p, desk, mine } = env;
+  const { ctx, p } = env;
+  const { desk, mine } = await env.inbox();
   const top = todayRows(desk.rows, n);
   const mentions = top.some((r) => r.form === 'mention') ? await unansweredMentions(ctx, p) : [];
   return Promise.all(
@@ -73,6 +80,13 @@ async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
   );
 }
 
+/** One program as the reader sees it: its health, why, and its work by class, with the weight its grade carries. */
+export async function programRow(ctx: AppContext, p: Principal, s: { readonly id: string; readonly name: string }): Promise<TodayProgram & { readonly weight: number }> {
+  const [health, counts] = await Promise.all([programFacts(ctx, p, s.id).then(healthOf), find(ctx, p, { scope: s.id, countBy: 'class', limit: 1 }).then((r) => r.counts ?? {})]);
+  const n = (k: string): number => counts[k] ?? 0;
+  return { scope: s.id, name: s.name, href: `/program/${encodeURIComponent(s.id)}`, grade: health.grade, why: health.grade === 'on track' ? '' : (health.why[0] ?? ''), split: { 'not-started': n('not-started'), 'in-progress': n('in-progress'), done: n('done'), parked: n('parked') }, weight: health.weight };
+}
+
 /** The programs the reader stewards, worst first, each with its health and its work by class. */
 async function programsOf(ctx: AppContext, p: Principal): Promise<TodayProgram[]> {
   const scopes = await listScopes(ctx.dbRead, p.orgId, (await scopeSetting(ctx.dbRead, p.orgId)).source);
@@ -86,13 +100,7 @@ async function programsOf(ctx: AppContext, p: Principal): Promise<TodayProgram[]
         break;
       }
   }
-  const rows = await Promise.all(
-    mine.slice(0, PROGRAMS).map(async (s): Promise<TodayProgram & { weight: number }> => {
-      const [health, counts] = await Promise.all([programFacts(ctx, p, s.id).then(healthOf), find(ctx, p, { scope: s.id, countBy: 'class', limit: 1 }).then((r) => r.counts ?? {})]);
-      const n = (k: string): number => counts[k] ?? 0;
-      return { scope: s.id, name: s.name, href: `/program/${encodeURIComponent(s.id)}`, grade: health.grade, why: health.grade === 'on track' ? '' : (health.why[0] ?? ''), split: { 'not-started': n('not-started'), 'in-progress': n('in-progress'), done: n('done'), parked: n('parked') }, weight: health.weight };
-    }),
-  );
+  const rows = await Promise.all(mine.slice(0, PROGRAMS).map((s) => programRow(ctx, p, s)));
   return rows.sort((a, b) => b.weight - a.weight).map(({ weight: _w, ...r }) => r);
 }
 
@@ -152,28 +160,28 @@ export const programsToday = (env: WidgetEnv): Promise<TodayProgram[]> => env.on
  */
 export const agentsToday = (env: WidgetEnv): Promise<TodayAgents> =>
   env.once('agents', async () => {
-    const a = await agentsOf(env.ctx, env.p);
-    const held: TodayRun[] = env.desk.rows
+    const [a, { desk }] = await Promise.all([agentsOf(env.ctx, env.p), env.inbox()]);
+    const held: TodayRun[] = desk.rows
       .filter((r) => r.form === 'stopped')
       .map((r) => ({ id: r.id, kind: 'agent', who: r.who.kind === 'agent' ? r.who.name : 'An agent', state: 'stopped', at: r.at, text: `stopped on ${r.key} before it finished`, href: r.href }));
     return { ...a, runs: [...held, ...a.runs.filter((r) => r.state !== 'stopped')].slice(0, RUNS), total: a.total - a.stopped + held.length, stopped: held.length };
   });
 
-/** Each kind's read: what its size draws. */
-export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetSize) => Promise<WidgetData[K]> } = {
+/** Each kind's read: what its size draws, of the thing it points at for a kind that points at one. */
+export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetSize, ref: string) => Promise<WidgetData[K]> } = {
   day: async () => null,
   asks: async (env, size) => {
-    const c = env.desk.counts;
+    const c = (await env.inbox()).desk.counts;
     const lanes: Record<AskLane, number> = { approve: c.approve, answer: c.answer, decide: c.decide, do: c.do };
     return { rows: await asksOf(env, QUEUE[size]), shown: QUEUE[size], total: c.all, lanes };
   },
   sprout: async (env) => {
-    const [programs, agents, goals] = await Promise.all([programsToday(env), agentsToday(env), goalsToday(env)]);
-    return { questions: questionsOf({ counts: { asks: env.desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(env.desk.rows) }) };
+    const [programs, agents, goals, { desk }] = await Promise.all([programsToday(env), agentsToday(env), goalsToday(env), env.inbox()]);
+    return { questions: questionsOf({ counts: { asks: desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(desk.rows) }) };
   },
   agents: (env) => agentsToday(env),
   goals: (env) => goalsToday(env),
-  upkeep: async (env) => ({ batches: upkeepBatches(env.desk.rows) }),
+  upkeep: async (env) => ({ batches: upkeepBatches((await env.inbox()).desk.rows) }),
   shipped: async (env) => {
     const rows = await shippedToday(env);
     const hours = Array.from({ length: 24 }, () => 0);
@@ -184,11 +192,24 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
     return { rows: rows.map((s) => ({ key: s.key, title: s.title, href: s.href })), hours };
   },
   programs: async (env) => ({ rows: await programsToday(env) }),
+  item: (env, size, ref) => pinnedItem(env.ctx, env.p, ref, size),
+  program: (env, _size, ref) => pinnedProgram(env.ctx, env.p, ref),
+  orrery: (env, size, ref) => pinnedQuery(env.ctx, env.p, ref, size),
+  action: (env, _size, ref) => pinnedAction(env.ctx, env.p, ref),
+  actions: (env, size) => pinnedActions(env.ctx, env.p, size),
 };
 
-/** One widget with its data, read for the place and size it was picked at. */
-export async function readSlot(env: WidgetEnv, pick: TodayPick): Promise<WidgetSlot> {
+/** One widget as a page asks for it: its kind, its size, what it points at, and where Today puts it. */
+export interface WidgetPick {
+  readonly kind: WidgetKind;
+  readonly size: WidgetSize;
+  readonly ref?: string;
+  readonly place?: TodayPlace;
+}
+
+/** One widget with its data, read for the size it was picked at. A widget whose read fails says why in place, and the page still draws. */
+export async function readSlot(env: WidgetEnv, pick: WidgetPick): Promise<WidgetSlot> {
   // Each kind's read answers its own kind's data, which TypeScript cannot follow through the union of kinds.
-  const data = await (READS[pick.kind] as (env: WidgetEnv, size: WidgetSize) => Promise<WidgetData[WidgetKind]>)(env, pick.size);
+  const data = await (READS[pick.kind] as (env: WidgetEnv, size: WidgetSize, ref: string) => Promise<WidgetData[WidgetKind]>)(env, pick.size, pick.ref ?? '');
   return { ...pick, data } as WidgetSlot;
 }

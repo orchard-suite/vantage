@@ -14,10 +14,13 @@ export function ViewMenu({ label, tabs }: { readonly label: string; readonly tab
   const on = tabs.find((t) => t.current) ?? tabs[0];
   return (
     <div className="vtabs-ph">
-      <MenuButton label={`View: ${on?.label ?? ''}`} ariaLabel={label} align="left" items={tabs.map((t) => ({ label: `View: ${t.label}`, href: t.href }))} />
+      <MenuButton label={`View: ${on?.label ?? ''}`} ariaLabel={label} align="left" items={tabs.map((t) => ({ label: `View: ${t.label}${t.from ? `, ${t.from}` : ''}`, href: t.href }))} />
     </div>
   );
 }
+
+/** Past this many letters a tab's name ends early in the row, its whole name on the page it opens and in its tip (`.vtab-t`). */
+const LONG = 26;
 
 /** The row of tabs; with no menu set apart, the phone's menu with it. */
 export function ViewTabs({ label, tabs, menuApart = false }: { readonly label: string; readonly tabs: readonly ViewTab[]; readonly menuApart?: boolean }) {
@@ -25,9 +28,10 @@ export function ViewTabs({ label, tabs, menuApart = false }: { readonly label: s
     <div className="vtabs-at">
       <nav className="vtabs" aria-label={label}>
         {tabs.map((t) => (
-          <a key={t.href} className={t.sep ? 'vtab sep' : 'vtab'} href={t.href} {...(t.current ? { 'aria-current': 'page' as const } : {})} {...(t.view ? { 'data-view': t.view } : {})}>
+          <a key={t.href} className={t.sep ? 'vtab sep' : 'vtab'} href={t.href} {...(t.current ? { 'aria-current': 'page' as const } : {})} {...(t.view ? { 'data-view': t.view } : {})} {...(t.label.length > LONG ? { title: t.label } : {})}>
             {t.icon ? <Icon name={t.icon} size={14} /> : null}
-            {t.label}
+            <span className="vtab-t">{t.label}</span>
+            {t.from ? <small>{t.from}</small> : null}
           </a>
         ))}
       </nav>

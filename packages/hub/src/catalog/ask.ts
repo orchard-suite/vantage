@@ -16,18 +16,17 @@ import { personOf } from '../standards/steward.ts';
 import { APPROVAL_KEY } from './approvals.ts';
 import { reasonPartsOf, type ReasonPart } from './reason-parts.ts';
 import { catalogAsk, type CatalogAsk } from './setting.ts';
+import { CatalogInputSchema } from './form.ts';
 
 /** How long one call waits for the catalog. */
 export const ASK_TIMEOUT_MS = 2_000;
 /** The most rows one read asks for; the catalog answers at most 50. */
 const ROWS = 50;
 
-const InputSchema = z.object({ type: z.string(), title: z.string().optional(), description: z.string().optional(), required: z.boolean().optional(), values: z.union([z.array(z.string()), z.string()]).optional(), many: z.boolean().optional() }).loose();
-const ActionSchema = z.object({ id: z.string(), title: z.string(), description: z.string().default(''), approval: z.union([z.boolean(), z.literal('self')]), inputs: z.record(z.string(), InputSchema).default({}), ownSignIn: z.literal(true).optional() });
+const ActionSchema = z.object({ id: z.string(), title: z.string(), description: z.string().default(''), approval: z.union([z.boolean(), z.literal('self')]), inputs: z.record(z.string(), CatalogInputSchema).default({}), ownSignIn: z.literal(true).optional() });
 const RowSchema = z.object({ key: z.string(), title: z.string(), fields: z.record(z.string(), z.unknown()).default({}), requester: z.string().nullable().default(null), updatedAt: z.string(), actions: z.array(ActionSchema).default([]) });
 const WaitingSchema = z.object({ blueprint: z.string().nullable(), waiting: z.number(), rows: z.array(RowSchema).default([]) });
 
-export type ApprovalInput = z.output<typeof InputSchema>;
 export type ApprovalAction = z.output<typeof ActionSchema>;
 
 /** One approval that waits on the reader in another system. */
@@ -124,6 +123,16 @@ export interface Acted {
   readonly link?: string;
 }
 
+const RunSchema = z.object({ id: z.string(), state: z.string(), link: z.string().nullish(), summary: z.string().nullish(), log: z.array(z.object({ message: z.string() })).default([]) }).loose();
+
+/** Asks the catalog for one run of an action in the person's name, as if they asked there, and says what it did in words. */
+export async function askRun(ctx: AppContext, orgId: string, setting: CatalogAsk, action: { readonly id: string; readonly title: string }, ask: { readonly entity?: { readonly blueprint: string; readonly key: string }; readonly inputs: Record<string, unknown>; readonly for: string }, elsewhere?: string): Promise<Acted & { readonly run: string }> {
+  const run = RunSchema.parse(await catalogCall(ctx, orgId, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, ask));
+  const last = run.log.at(-1)?.message;
+  if (run.state === 'failed') return { run: run.id, state: run.state, message: last ?? `${action.title} did not go through`, ...(elsewhere ? { link: elsewhere } : {}) };
+  return { run: run.id, state: run.state, message: run.summary ?? (run.state === 'succeeded' ? `${action.title}: done` : `${action.title}: sent, ${run.state}`), ...(run.link ? { link: run.link } : {}) };
+}
+
 /** Runs one of the record's own row actions for the reader. The catalog judges them as itself would, and the owning system decides. */
 export async function actOn(ctx: AppContext, p: Principal, key: string, actionId: string, inputs: Record<string, unknown>): Promise<Acted> {
   const setting = catalogAsk(ctx.config);
@@ -136,9 +145,7 @@ export async function actOn(ctx: AppContext, p: Principal, key: string, actionId
   if (!approval || !w.blueprint) throw new HttpError(404, 'this approval no longer waits on you');
   const action = approval.actions.find((a) => a.id === actionId);
   if (!action) throw new HttpError(403, 'that act is not open to you on this approval');
-  const run = z.object({ id: z.string(), state: z.string(), link: z.string().nullish(), summary: z.string().nullish(), log: z.array(z.object({ message: z.string() })).default([]) }).loose().parse(await catalogCall(ctx, p.orgId, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, { entity: { blueprint: w.blueprint, key }, inputs, for: person }));
-  const last = run.log.at(-1)?.message;
-  ctx.log.info('catalog.ask.acted', { key, action: action.id, run: run.id, state: run.state });
-  if (run.state === 'failed') return { state: run.state, message: last ?? `${action.title} did not go through`, ...(approval.url ? { link: approval.url } : {}) };
-  return { state: run.state, message: run.summary ?? (run.state === 'succeeded' ? `${action.title}: done` : `${action.title}: sent, ${run.state}`), ...(run.link ? { link: run.link } : {}) };
+  const { run, ...acted } = await askRun(ctx, p.orgId, setting, action, { entity: { blueprint: w.blueprint, key }, inputs, for: person }, approval.url);
+  ctx.log.info('catalog.ask.acted', { key, action: action.id, run, state: acted.state });
+  return acted;
 }

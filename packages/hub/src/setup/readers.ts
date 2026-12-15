@@ -33,7 +33,7 @@ export interface Unused extends SetupThing {
 }
 
 /** How a clean-up takes one piece away: a stage leaves its kind's flow, a view or a query is deleted. */
-export type Removal = { readonly stage: string; readonly kind: string } | { readonly boardView: string; readonly place: string } | { readonly savedQuery: string } | { readonly listDefault: string };
+export type Removal = { readonly stage: string; readonly kind: string } | { readonly boardView: string; readonly place: string } | { readonly savedQuery: string } | { readonly listDefault: string } | { readonly dashboard: string };
 
 /** The space a reader looks in. */
 export interface SetupSpace {

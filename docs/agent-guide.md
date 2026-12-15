@@ -2350,6 +2350,51 @@ space, so fix those by hand. A deleted document's address answers
 410 with where its views went (`details.went`), when a split recorded
 them.
 
+## Dashboards
+
+A dashboard is a tab beside Today that a person lays out: a name and
+widgets in order, each at a size its kind offers. Its address is
+`<space>/dashboards/<slug>`; `<space>/dashboards` lists a space's.
+A person's own live in their personal space (`~`); a
+space's show for every member of the space, after their own, and only
+the space's owner changes them. Its text is YAML, the order of the list
+the order on the page:
+
+```yaml
+name: Launch week
+widgets:
+  - kind: asks
+    size: m
+  - kind: item
+    size: m
+    ref: SHOP-12
+  - kind: orrery
+    size: l
+    ref: open-tickets
+```
+
+The kinds are Today's (`day`, `asks`, `sprout`, `agents`, `goals`,
+`upkeep`, `shipped`, `programs`), each read as the person who opens the
+dashboard, four that point at one thing in `ref`: `item` (a key),
+`program` (a program's scope id), `orrery` (an Orrery saved query's id),
+and `action` (an Orrery self-service action's id), and `actions`, the
+list of every Orrery action the person may run. Orrery is read as the
+person through the catalog. Only a person runs an action, from its Run
+on the page: `GET /orrery/actions/<id>` answers its form and what it
+runs on, and `POST /orrery/actions/<id>/run` with `target` and `inputs`
+asks Orrery in their name. An agent's token is refused; an agent runs
+an action through Orrery's own tools. A size the kind does not
+offer, an unknown kind, or a `ref` where none belongs is refused, never
+dropped. `vantage_outline <workspace>/dashboards/<slug>` says what each
+widget shows; `vantage_patch` changes a size or the order; a write of
+empty text removes it. A pin, a copy, and the list of the ones a person
+changes are over HTTP: `GET /dashboards`, `POST /dashboards`,
+`PUT` and `DELETE /dashboards/<workspace>/<slug>`, and `POST
+/dashboards/<workspace>/<slug>/pin` or `/copy`. A document cannot take
+the slug `dashboards`. A space's shared dashboard is part of its setup:
+one nobody opened in the window shows at `<space>#unused`, for its
+leads to clean up (guide#unused-setup).
+
 ## Journal
 
 A personal space keeps a journal: one Markdown page a day, addressed
@@ -3241,15 +3286,16 @@ views: []
 ### Unused setup
 
 A space's setup is what its people built to see and move their work:
-its kinds' stages, its board views, its list defaults, and the saved
-queries shared in it. A space shows the pieces nobody used over a
+its kinds' stages, its board views, its list defaults, the saved
+queries shared in it, and the dashboards it shares. A space shows the pieces nobody used over a
 window, 90 days unless it asks for another (VAN-3179 point 8):
 
 - a stage no item entered in the window and none stands in now, on a
   kind older than the window that draws its own flow. A parked stage and
   a stage a binding base keeps are never offered;
 - a board view nobody opened in the window;
-- a saved query shared in the space that nobody ran in the window.
+- a saved query shared in the space that nobody ran in the window;
+- a dashboard the space shares that nobody opened in the window.
 
 `vantage_read <space>#unused` lists them, each with when it was last
 used and where it opens; `<space>#unused:<days>` reads another window,
@@ -3262,10 +3308,11 @@ proposal in the space's Proposals list, owned by the space's owner and
 linked `came-from` the insight, and leave the insight to end itself. Each piece is one change
 (guide#delegations-and-proposals): a board view is `{ do: board, space, board, view,
 remove: true }`; a shared saved query is `{ do: query, space, query,
-unshare: true }`; stages are one `kind` change, the kind's document
+unshare: true }`; a shared dashboard is `{ do: dashboard, space,
+dashboard, remove: true }`; stages are one `kind` change, the kind's document
 without them, written on its version now. A lead accepts or declines
-each change. Never take a piece away yourself: a stage, a view, or a
-query a team keeps for a season is theirs to keep, and the leads say
+each change. Never take a piece away yourself: a stage, a view, a
+query, or a dashboard a team keeps for a season is theirs to keep, and the leads say
 so by declining. Once every piece is used or gone, the hub ends the
 card.
 
@@ -5649,9 +5696,11 @@ policy.
   each as its events naming the proposal. `kind` (`space`, `document`,
   `base`: the version it was written on or null for a new one, and the
   whole `yaml`) and `board` (`space`, `board`, `view`, and `set` or
-  `remove: true`), and `query` (`space`, `query`: a saved query's
+  `remove: true`), `query` (`space`, `query`: a saved query's
   slug, and `unshare: true`, so the space stops sharing it and its
-  owner keeps it as their own) change a space's setup, which only its
+  owner keeps it as their own), and `dashboard` (`space`, `dashboard`:
+  a shared dashboard's slug, and `remove: true`, so it leaves every
+  member's home) change a space's setup, which only its
   leads do
   (guide#a-space-s-leads): the hub writes these when an author who does
   not lead the space saves one, and accepting one saves it as the lead's
@@ -8491,8 +8540,8 @@ views: []
     scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
-  - `unused-setup`: a space has stages, board views, or shared saved
-    queries nobody used in 90 days; its act is a clean-up proposal to
+  - `unused-setup`: a space has stages, board views, shared saved
+    queries, or shared dashboards nobody used in 90 days; its act is a clean-up proposal to
     the space's leads (guide#unused-setup). It ends on its own once
     each piece is used or gone.
   - Roadmap health (VAN-3067), on every type with a horizon:

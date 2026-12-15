@@ -184,7 +184,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const id = c.req.param('scope');
     const part = c.req.query('part') || undefined;
     const text = part ? await programPartText(ctx, p, id, part) : (await programThing(ctx, p, id)).text;
-    return sendPage(ctx, c, { title: `program/${id}`, place: { kind: 'work' }, crumbs: part ? [{ label: `program/${id}`, href: `/program/${encodeURIComponent(id)}` }, { label: part }] : [{ label: `program/${id}` }], view: { kind: 'text', ...programModel(id, text, part, await linksFor(ctx, p, keysOf(text))) } });
+    return sendPage(ctx, c, { title: `program/${id}`, place: { kind: 'work' }, actions: [{ label: 'Pin to dashboard', icon: 'pin', act: `pin:program:${encodeURIComponent(id)}` }], crumbs: part ? [{ label: `program/${id}`, href: `/program/${encodeURIComponent(id)}` }, { label: part }] : [{ label: `program/${id}` }], view: { kind: 'text', ...programModel(id, text, part, await linksFor(ctx, p, keysOf(text))) } });
   });
 
   // Analytics (VAN-3081): a week of counted facts at any zoom, as analytics/<zoom> answers it.
