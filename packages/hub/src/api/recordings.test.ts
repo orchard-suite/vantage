@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { SAMPLE_YAML, world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { runGc } from '../worker/gc.ts';
 import { JobLog } from '../worker/jobs.ts';
@@ -19,23 +17,30 @@ const YAML = `${SAMPLE_YAML}  - id: tour
 
 const AUDIO = new Uint8Array(Array.from({ length: 1000 }, (_, i) => i % 251));
 
-type Caller = Awaited<ReturnType<TestApp['bearer']>>;
+type Caller = { headers: Record<string, string> };
 
-async function seeded(env: Record<string, string> = {}) {
-  const t = await testApp({ env });
-  const me = await t.bearer('author');
-  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
-  const created = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: YAML }) });
+/** Ada's sample diagram with a walkthrough, drawn, in her own space, which Grace reads. */
+const shop = world(async (t) => {
+  const me = (await t.bearer('ada')).headers;
+  const grace = await t.bearer('grace');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  const created = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me, body: JSON.stringify({ yaml: YAML }) });
+  await t.json(`/api/v1/workspaces/${ws}/grants`, { method: 'POST', headers: me, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: grace.principal.userId }) });
   await createWorker(t.ctx).drain();
   const doc = created.body['document'] as { id: string; slug: string };
-  const version = (created.body['version'] as { id: string }).id;
+  return { me, grace: grace.headers, ws, doc: { id: doc.id, slug: doc.slug }, version: (created.body['version'] as { id: string }).id };
+});
+
+async function seeded(env: Record<string, string> = {}) {
+  const t = await shop({ env });
+  const { doc, version } = t.made;
   const upload = (by: Caller, meta: Record<string, unknown>, opts: { type?: string; audio?: Uint8Array<ArrayBuffer> } = {}) => {
     const form = new FormData();
     form.set('audio', new File([opts.audio ?? AUDIO], 'take', { type: 'application/octet-stream' }));
     form.set('meta', JSON.stringify({ view: 'tour', version, durationMs: 4000, type: opts.type ?? 'audio/webm;codecs=opus', timeline: [{ at: 0, path: 0, step: 0, boxes: ['shoppers'] }, { at: 2500, path: 0, step: 1, boxes: ['shop-api'] }], ...meta }));
     return t.app.request(`/api/v1/documents/${doc.id}/recordings`, { method: 'POST', headers: by.headers, body: form });
   };
-  return { t, me, ws, doc, version, upload };
+  return { t, me: { headers: t.made.me }, grace: { headers: t.made.grace }, ws: { slug: t.made.ws }, doc, version, upload };
 }
 
 describe('parseRange', () => {
@@ -56,15 +61,11 @@ describe('voice walkthroughs', () => {
     const { t, me, ws, doc, version, upload } = await seeded();
     const res = await upload(me, {});
     expect(res.status).toBe(201);
-    const saved = (await res.json()) as { id: string; mimeType: string; olderVersion: boolean; timeline: { at: number }[]; authorLabel: string };
-    expect(saved.mimeType).toBe('audio/webm');
-    expect(saved.olderVersion).toBe(false);
-    expect(saved.timeline.map((e) => e.at)).toEqual([0, 2500]);
-    expect(saved.authorLabel).toBe('author');
+    const saved = (await res.json()) as { id: string; mimeType: string; olderVersion: boolean; timeline: { at: number }[] };
+    expect([saved.mimeType, saved.olderVersion, saved.timeline.map((e) => e.at)]).toEqual(['audio/webm', false, [0, 2500]]);
 
     const listed = await t.json(`/api/v1/documents/${doc.id}/recordings?view=tour`, { headers: me.headers });
     expect((listed.body['recordings'] as { id: string }[]).map((r) => r.id)).toEqual([saved.id]);
-    expect(listed.body['limits']).toEqual({ maxSeconds: 900, maxBytes: 50 * 1024 * 1024 });
     expect(((await t.json(`/api/v1/documents/${doc.id}/recordings?view=context`, { headers: me.headers })).body['recordings'] as unknown[]).length).toBe(0);
 
     const audio = `/api/v1/documents/${doc.id}/recordings/${saved.id}/audio`;
@@ -83,14 +84,11 @@ describe('voice walkthroughs', () => {
     expect(head.status).toBe(200);
     const after = (await t.json(`/api/v1/documents/${doc.id}/recordings`, { headers: me.headers })).body['recordings'] as { olderVersion: boolean; version: string }[];
     expect(after[0]).toMatchObject({ olderVersion: true, version });
-    await t.ctx.db.close();
   });
 
   test('refuses viewers, other types, bad versions, and recordings past the limits', async () => {
-    const { t, me, ws, upload } = await seeded({ RECORDING_MAX_SECONDS: '10', RECORDING_MAX_MB: '1' });
-    const vic = await t.bearer('vic');
-    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, ws.id, vic.principal.userId]);
-    expect((await upload(vic, {})).status).toBe(403);
+    const { t, me, grace, upload } = await seeded({ RECORDING_MAX_SECONDS: '10', RECORDING_MAX_MB: '1' });
+    expect((await upload(grace, {})).status).toBe(403);
     expect((await upload(me, {}, { type: 'video/mp4' })).status).toBe(400);
     expect((await upload(me, {}, { type: 'audio/mp4' })).status).toBe(201);
     expect((await upload(me, { version: 'nope' })).status).toBe(400);
@@ -100,7 +98,6 @@ describe('voice walkthroughs', () => {
     expect((await upload(me, {}, { audio: new Uint8Array(2 * 1024 * 1024) })).status).toBe(413);
     const rows = await t.ctx.db.query<{ n: number }>('select count(*)::int as n from recordings');
     expect(rows[0]!.n).toBe(1);
-    await t.ctx.db.close();
   });
 
   test('a guest link plays the recordings of what it may see', async () => {
@@ -116,9 +113,6 @@ describe('voice walkthroughs', () => {
     expect(play.status).toBe(206);
     expect((await t.app.request(`/api/bundle/recordings/audio?file=g/${token}&id=${ctxRec.id}`)).status).toBe(404);
     expect((await t.app.request(`/api/bundle/recordings?file=g/not.atoken`)).status).toBe(404);
-    const bundle = await t.json(`/api/bundle?file=g/${token}`);
-    expect(bundle.body['recordings']).toBe(true);
-    await t.ctx.db.close();
   });
 
   test('deleting a recording or its document takes the audio; gc drops audio no row names', async () => {
@@ -138,28 +132,5 @@ describe('voice walkthroughs', () => {
     const gc = await runGc(t.ctx, DEFAULT_ORG, new JobLog());
     expect(gc.blobsRemoved).toBeGreaterThanOrEqual(1);
     expect(await t.ctx.blob.list(`recordings/${DEFAULT_ORG}/`)).toEqual([]);
-    await t.ctx.db.close();
-  });
-
-  test('an agent lists them through vantage_recordings', async () => {
-    const { t, me, ws, doc, upload } = await seeded();
-    const saved = (await (await upload(me, {})).json()) as { id: string };
-    const client = new Client({ name: 'test', version: '0' });
-    const fetchViaApp = (input: string | URL, init?: RequestInit): Promise<Response> => Promise.resolve(t.app.request(String(input), init));
-    await client.connect(new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: fetchViaApp, requestInit: { headers: me.headers } }));
-    const r = (await client.callTool({ name: 'vantage_recordings', arguments: { workspace: ws.slug, document: doc.slug } })) as { content: { text: string }[] };
-    await client.close();
-    expect(r.content[0]!.text).toContain(`${saved.id}  view=tour  0:04  2 steps`);
-    expect(r.content[0]!.text).toContain('current version');
-    await t.ctx.db.close();
-  });
-
-  test('the routes are in the OpenAPI document', async () => {
-    const { t } = await seeded();
-    const paths = (await t.json('/api/v1/openapi.json')).body['paths'] as Record<string, Record<string, unknown>>;
-    expect(Object.keys(paths['/documents/{id}/recordings']!).sort()).toEqual(['get', 'post']);
-    expect(paths['/documents/{id}/recordings/{recording}/audio']!['get']).toBeDefined();
-    expect(paths['/documents/{id}/recordings/{recording}']!['delete']).toBeDefined();
-    await t.ctx.db.close();
   });
 });

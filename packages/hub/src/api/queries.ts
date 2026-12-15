@@ -20,6 +20,7 @@ import { queryRoadmap } from '../tracking/roadmap-view.ts';
 import { scheduleOf } from '../tracking/schedule.ts';
 import { kindPlace, mapPlaces } from '../tracking/scope-map.ts';
 import { kindNamed } from '../tracking/kinds.ts';
+import { findItem } from '../tracking/access.ts';
 
 const CommandBody = z.object({ command: z.string().min(1).max(QUERY_MAX) }).strict();
 const SavedBody = z.object({ name: z.string().min(1).max(200).optional(), query: z.string().max(QUERY_MAX), space: z.string().trim().min(1).max(64).optional() }).strict();
@@ -44,11 +45,16 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await queryRoadmap(ctx, principal(c), query, { toward: c.req.query('toward'), title: c.req.query('title') }));
   });
 
-  reg.add({ method: 'get', path: '/schedule', summary: "A roadmap's schedule (VAN-3166): each program's builders and the cards each runs next in the program's lineup, in agent time from now, with likely and late ends; what each shipped today and its release; the lines no builder carries; its limit and why; and every gate that waits on the reader, with its act. space and mode (mine or everything) read a space's map; kind reads one kind's program", tag: 'items', query: ['space', 'mode', 'kind'], auth: 'user' });
+  reg.add({ method: 'get', path: '/schedule', summary: "A roadmap's schedule (VAN-3166): each program's builders and the cards each runs next in the program's lineup, in agent time from now, with likely and late ends; what each shipped today and its release; the lines no builder carries; its limit and why; and every gate that waits on the reader, with its act. space and mode (mine or everything) read a space's Orchestrate; kind reads one kind's program; item reads the program of an item's kind with that item as an initiative of its own, for its run sheet (VAN-3181)", tag: 'items', query: ['space', 'mode', 'kind', 'item'], auth: 'user' });
   app.get('/schedule', async (c) => {
     const p = principal(c);
     const kind = c.req.query('kind');
     const space = c.req.query('space');
+    const item = c.req.query('item');
+    if (item) {
+      const f = await findItem(ctx, p, item);
+      return c.json(await scheduleOf(ctx, p, [await kindPlace(ctx, p, f.kind)], { person: false, top: f.item.key }));
+    }
     if (kind) {
       const k = await kindNamed(ctx.dbRead, p.orgId, kind);
       if (!k) throw notFound(`kind ${kind}`);

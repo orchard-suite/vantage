@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { bare, SAMPLE_YAML, type TestApp } from '../testing.ts';
 
 type Ws = { slug: string };
 
@@ -11,7 +11,7 @@ async function diagram(t: TestApp, headers: Record<string, string>, ws: string, 
 
 describe('a document takes a new slug through its move', () => {
   test('renames in place, moves and renames at once, and the old addresses send people on; a taken or malformed slug is refused', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('admin', { admin: true });
     const home = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as Ws[])[0]!.slug;
     const team = (await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Platform' }) })).body as Ws;
@@ -40,6 +40,5 @@ describe('a document takes a new slug through its move', () => {
     const taken = await move({ slug: other.slug });
     expect(taken.status).toBe(409);
     expect(taken.body['error']).toContain(`already has a diagram at ${other.slug}`);
-    await t.ctx.db.close();
   });
 });

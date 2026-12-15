@@ -1,6 +1,6 @@
 /** Alignment (VAN-3151, VAN-3148, VAN-3149): an ask from outside the team is weighed before anyone accepts it, a decline alone quotes its line, and its asker answers back. */
 import { describe, expect, test } from 'bun:test';
-import { seeded } from '../jobs/fixture.ts';
+import { jobsWorld } from '../jobs/fixture.ts';
 import { installJob, switchInstall } from '../jobs/install-write.ts';
 import { jobPass } from '../jobs/fire.ts';
 import { itemOutline, itemPart, kindOutline } from '../text/items.ts';
@@ -13,18 +13,21 @@ const LINE = 'Every price in the shop is read through the Shop API, never straig
 const RECORD = { title: 'Prices go through the Shop API', status: 'accepted', category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', context: 'Two pages once showed two prices for one product.', decision: `${LINE} A page that needs a price asks the API for it.`, consequences: 'One hop more for each read.', alternatives: [] };
 const BRIEF = '**Asked by** a filer. **Problem:** search is slow because price reads are slow. **Ours:** yes.';
 
+const floor = jobsWorld(async (t, { ada }) => {
+  for (const yaml of [REQUESTS, WORK]) expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const post = (path: string, body: unknown) => t.json(`/api/v1${path}`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
+  expect((await post('/workspaces/shop-floor/registries', { prefix: 'SHOP', name: 'Shop decisions' })).status).toBe(201);
+  const rec = await post('/registries/SHOP/decisions', RECORD);
+  expect(rec.status).toBe(201);
+  return (rec.body['decision'] as { ref?: string } | undefined)?.ref ?? (JSON.stringify(rec.body).match(/SHOP-\d+/)?.[0] as string);
+});
+
 async function shop() {
-  const s = await seeded();
+  const { made: record, ...s } = await floor();
   s.net.templates.push(TRIAGE);
-  for (const yaml of [REQUESTS, WORK]) expect((await s.t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const as = (headers: Record<string, string>) => (method: string, path: string, body?: unknown) => s.t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
-  const ada = as(s.ada.headers);
   const bobDoes = as(s.bob.headers);
   const cyDoes = as(s.cy.headers);
-  expect((await ada('POST', '/workspaces/shop-floor/registries', { prefix: 'SHOP', name: 'Shop decisions' })).status).toBe(201);
-  const rec = await ada('POST', '/registries/SHOP/decisions', RECORD);
-  expect(rec.status).toBe(201);
-  const record = (rec.body['decision'] as { ref?: string; citation?: string } | undefined)?.ref ?? (JSON.stringify(rec.body).match(/SHOP-\d+/)?.[0] as string);
   const state = async (key: string) => ((await bobDoes('GET', `/items/${key}`)).body['card'] as { state: string }).state;
   const said = (r: { body: Record<string, unknown> }) => JSON.stringify(r.body);
   return { ...s, as, bobDoes, cyDoes, record, state, said, org: s.ada.principal.orgId };

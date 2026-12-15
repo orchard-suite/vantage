@@ -6,10 +6,10 @@ import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { listsFor } from './projects.ts';
 import { beat } from './liveness.ts';
-import { link, put } from './write.ts';
+import { link, move, put } from './write.ts';
 import { claim } from './work.ts';
 import { planProgram, type PlanItem, type PlanRun } from './schedule-plan.ts';
-import type { ScheduleData } from '@vantage/layout';
+import { runOf, type ScheduleData } from '@vantage/layout';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
@@ -136,6 +136,8 @@ describe('the schedule a reader opens', () => {
     const cart = await plan('The cart');
     const a1 = await plan('Cart holds items', cart);
     const a2 = await plan('Cart totals', cart);
+    const a0 = await plan('Cart page loads', cart);
+    await move(t.ctx, p, a0, { to: 'reported', note: 'It loads.' }, 'm0');
     const search = await plan('Search');
     const b1 = await plan('Search by name', search);
     const { key: order } = await put(t.ctx, session, { kind: `${own.slug}/orders`, title: 'Ship the cart' }, 'o1');
@@ -149,6 +151,9 @@ describe('the schedule a reader opens', () => {
     expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['order', order, [a1, a2]], ['free', undefined, []]]);
     expect(shop.tray.map((l) => [l.key, l.first?.key])).toEqual([[search, b1]]);
     expect(shop.order).toEqual([a1, a2, b1]);
+    // Each initiative names what it shipped, with the day, and the order that carries it (VAN-3180).
+    expect(shop.streams.map((x) => [x.key, x.open, x.shipped, x.recent.map((r) => r.key), x.order?.key])).toEqual([[cart, 2, 1, [a0], order], [search, 1, 0, [], undefined]]);
+    expect(Date.parse(shop.streams[0]!.recent[0]!.at)).toBeGreaterThan(0);
     expect(shop.cards[a1]!.live?.stuck).toBe(false);
     // Nothing measured yet: every size is drawn at 45 minutes.
     expect(shop.cards[a2]!.time).toEqual({ likely: 45, late: 90, from: 'none' });
@@ -156,6 +161,14 @@ describe('the schedule a reader opens', () => {
     // The same answer for the kind alone.
     const kind = await t.json(`/api/v1/schedule?kind=PLAN`, { headers: ada.headers });
     expect((kind.body as unknown as ScheduleData).programs[0]!.lanes[0]!.cards).toEqual([a1, a2]);
+    // An initiative's run sheet reads the same plan, in the same run order (VAN-3181).
+    const sheet = (await t.json(`/api/v1/schedule?item=${cart}`, { headers: ada.headers })).body as unknown as ScheduleData;
+    expect(runOf(sheet.programs[0]!, cart).map((c) => c.key)).toEqual(runOf(shop, cart).map((c) => c.key));
+    // An initiative under another reads as one of its own on its page.
+    const pay = await plan('Pay at the cart', a2);
+    const inner = (await t.json(`/api/v1/schedule?item=${a2}`, { headers: ada.headers })).body as unknown as ScheduleData;
+    expect(inner.programs[0]!.streams.find((x) => x.key === a2)).toMatchObject({ open: 1, shipped: 0 });
+    expect(runOf(inner.programs[0]!, a2).map((c) => c.key)).toEqual([pay]);
   });
 
   test('a space that serves two programs gives each only its own items and builders', async () => {

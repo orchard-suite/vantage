@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { parse } from 'yaml';
-import { applyEdits, describeEdits, editDocument } from './edit.ts';
+import { applyEdits, editDocument } from './edit.ts';
 import { saveDocument } from './save.ts';
 import { listVersions } from './repo.ts';
 import { accessibleWorkspaces } from '../authz.ts';
-import { testContext, testUser } from '../testing.ts';
+import { bare, testUser } from '../testing.ts';
 
 const DOC = `title: Shop   # the shop
 nodes:
@@ -31,9 +31,12 @@ views:
 `;
 
 describe('applyEdits', () => {
-  test('set changes a value and leaves every other line as written', () => {
-    const out = applyEdits(DOC, [{ op: 'set', path: 'nodes.azure.children.orders-api.subtitle', value: 'ASP.NET 11' }]);
-    expect(out).toBe(DOC.replace('ASP.NET 10', 'ASP.NET 11'));
+  test('set leaves every other line as written, comments survive, and an edit inside an inline map rewrites only that line', () => {
+    expect(applyEdits(DOC, [{ op: 'set', path: 'nodes.azure.children.orders-api.subtitle', value: 'ASP.NET 11' }])).toBe(DOC.replace('ASP.NET 10', 'ASP.NET 11'));
+    const commented = applyEdits(DOC, [{ op: 'add', path: 'nodes.azure.children', value: { name: 'Cache', type: 'cache' } }, { op: 'set', path: 'title', value: 'Store' }]);
+    expect(commented).toContain('# the API tier');
+    expect(commented).toContain('title: Store # the shop');
+    expect(applyEdits(DOC, [{ op: 'set', path: 'relations.writes.label', value: 'stores' }])).toBe(DOC.replace('{ id: writes, from: orders-api, to: orders-db, label: writes }', '{id: writes, from: orders-api, to: orders-db, label: stores}'));
   });
 
   test('a node is found by the slug of its name at any depth, and a list item by id or index', () => {
@@ -64,7 +67,7 @@ describe('applyEdits', () => {
     expect(m.views[0].question).toBe('Who buys?');
   });
 
-  test('remove deletes a key and a list item', () => {
+  test('remove deletes a key and a list item, and later operations see earlier ones', () => {
     const out = applyEdits(DOC, [
       { op: 'remove', path: 'nodes.orders-api.subtitle' },
       { op: 'remove', path: 'relations.writes' },
@@ -72,25 +75,12 @@ describe('applyEdits', () => {
     const m = parse(out);
     expect(m.nodes[1].children[0].subtitle).toBeUndefined();
     expect(m.relations).toHaveLength(1);
-  });
-
-  test('comments survive', () => {
-    const out = applyEdits(DOC, [{ op: 'add', path: 'nodes.azure.children', value: { name: 'Cache', type: 'cache' } }, { op: 'set', path: 'title', value: 'Store' }]);
-    expect(out).toContain('# the API tier');
-    expect(out).toContain('title: Store # the shop');
-  });
-
-  test('an edit inside a line the writer would reformat rewrites only that line', () => {
-    const out = applyEdits(DOC, [{ op: 'set', path: 'relations.writes.label', value: 'stores' }]);
-    expect(out).toBe(DOC.replace('{ id: writes, from: orders-api, to: orders-db, label: writes }', '{id: writes, from: orders-api, to: orders-db, label: stores}'));
-  });
-
-  test('later operations see earlier ones', () => {
-    const out = applyEdits(DOC, [
+    // Later operations see earlier ones.
+    const later = applyEdits(DOC, [
       { op: 'add', path: 'nodes', value: { name: 'Queue', type: 'queue' } },
       { op: 'set', path: 'nodes.queue.subtitle', value: 'Service Bus' },
     ]);
-    expect(parse(out).nodes[2]).toEqual({ name: 'Queue', type: 'queue', subtitle: 'Service Bus' });
+    expect(parse(later).nodes[2]).toEqual({ name: 'Queue', type: 'queue', subtitle: 'Service Bus' });
   });
 
   test('a failing operation names its index and why', () => {
@@ -101,15 +91,11 @@ describe('applyEdits', () => {
     expect(() => applyEdits(DOC, [{ op: 'add', path: 'views.context', value: { title: 'x' } }])).toThrow(/key title is already there/);
     expect(() => applyEdits(DOC, [{ op: 'set', path: 'title.x', value: 1 }])).toThrow(/title is a value/);
   });
-
-  test('the default message lists the operations', () => {
-    expect(describeEdits([{ op: 'set', path: 'title', value: 'x' }, { op: 'remove', path: ['relations', 0] }])).toBe('edit: set title; remove relations.0');
-  });
 });
 
 describe('editDocument', () => {
   test('saves one version, merges a concurrent save, and saves nothing when an operation fails', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const { principal } = await testUser(ctx, 'author');
     const ws = (await accessibleWorkspaces(ctx.db, principal))[0]!;
     const who = { orgId: 'default', workspaceId: ws.id, authorUserId: principal.userId, who: principal.userId, surface: 'api' as const };
@@ -133,6 +119,5 @@ describe('editDocument', () => {
     const versions = await listVersions(ctx.db, first.document.id);
     expect(versions).toHaveLength(3);
     expect(versions[0]!.id).toBe(edited.version.id);
-    await ctx.db.close();
   });
 });

@@ -30,6 +30,5 @@ describe("a feed entry's address", () => {
     const read = await Promise.all(pulled.entries.map(async (e) => `${e.kind} ${e.address} ${(await t.json(`/api/v1/text/read?address=${encodeURIComponent(e.address)}`, { headers: bob.headers })).status}`));
     expect(pulled.entries.map((e) => e.kind).sort()).toEqual(['day', 'document', 'document', 'item', 'record']);
     expect(read.filter((r) => !r.endsWith(' 200'))).toEqual([]);
-    await t.ctx.db.close();
   });
 });

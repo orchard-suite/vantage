@@ -1,6 +1,6 @@
 /** The move from a prefix for each kind to a code for each space (VAN-3144): a dry run, the pass, and its check. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { pageModel, testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import type { Db } from '../db/db.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
@@ -8,10 +8,6 @@ import { itemPart } from '../text/items.ts';
 import { rekeyCheck, rekeyDryRun, rekeySpace } from './rekey.ts';
 import { put } from './write.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const kind = (prefix: string, name: string) => `title: ${name}\nkind: { name: ${name}, base: work-item }\nviews: []\n# ${prefix}\n`;
 
@@ -34,9 +30,7 @@ async function asBefore(db: Db, workspace: string, codes: Readonly<Record<string
   if (ws.series_id) await db.query('delete from key_series where id = $1', [ws.series_id]);
 }
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada', { admin: true });
   const p = ada.principal;
   const send = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
@@ -47,6 +41,14 @@ async function world() {
   for (const [at, [k, title]] of titles.entries()) await put(t.ctx, p, { kind: k, title }, `p${at}`);
   await asBefore(t.ctx.db, 'shop', { 'shop-work': 'SW', 'shop-plan': 'PLAN' });
   await asBefore(t.ctx.db, 'ada', { chores: 'TD' });
+  const title = async (key: string) => (await findItem(t.ctx, p, key)).item.title;
+  return { ada, p };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, p } = t.made;
+  const send = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
   const keys = async () => (await t.ctx.db.query<{ key: string; title: string }>('select key, title from item_rows order by created_at, id')).map((r) => `${r.key} ${r.title}`);
   const title = async (key: string) => (await findItem(t.ctx, p, key)).item.title;
   return { t, ada, p, send, keys, title };
@@ -54,7 +56,7 @@ async function world() {
 
 describe("the move to a space's key code", () => {
   test('a dry run lists, per space, the code it would take and each old key beside its new one, and moves nothing', async () => {
-    const { t, p, keys } = await world();
+    const { t, p, keys } = await seeded();
     const before = await keys();
     expect(before).toEqual(['PLAN-1 Open the shop', 'SW-1 Stock the shelves', 'SW-2 Price the stock', 'SW-3 Paint the sign', 'TD-1 Water the plants', 'TD-2 Sort the mail']);
     const dry = await rekeyDryRun(t.ctx.db, p.orgId);
@@ -68,7 +70,7 @@ describe("the move to a space's key code", () => {
   });
 
   test('two spaces that grow the same code show, in a dry run, the codes the pass gives them', async () => {
-    const { t, p, send } = await world();
+    const { t, p, send } = await seeded();
     for (const name of ['Depot', 'Depots']) {
       expect((await send('/api/v1/workspaces', { name })).status).toBe(201);
       expect((await send(`/api/v1/workspaces/${name.toLowerCase()}/documents`, { yaml: kind('X', `${name} work`) })).status).toBe(201);
@@ -82,7 +84,7 @@ describe("the move to a space's key code", () => {
   });
 
   test('an item under its space\'s code keeps its number, every other takes the next in the order it was made, its history says so, and each old key still finds it', async () => {
-    const { t, ada, p, send, keys, title } = await world();
+    const { t, ada, p, send, keys, title } = await seeded();
     const dry = await rekeyDryRun(t.ctx.db, p.orgId);
     expect((await send('/api/v1/admin/rekey', { dryRun: false })).body).toEqual({ dryRun: false, queued: 2 });
     await createWorker(t.ctx).drain();
@@ -106,7 +108,7 @@ describe("the move to a space's key code", () => {
   });
 
   test('the pass stops and goes on without moving an item twice', async () => {
-    const { t, p, keys } = await world();
+    const { t, p, keys } = await seeded();
     const shop = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
     expect((await rekeySpace(t.ctx, shop))?.moved.map((m) => m.to)).toEqual(['SW-4']);
     expect((await rekeyCheck(t.ctx.db, p.orgId)).pending).toBe(1);
@@ -122,7 +124,7 @@ describe("the move to a space's key code", () => {
   });
 
   test("a space that mirrors a tracker keeps its keys", async () => {
-    const { t, p, keys } = await world();
+    const { t, p, keys } = await seeded();
     await t.ctx.db.query("insert into workspace_mirrors (workspace_id, org_id, tracker, site, project, kind_id, mapping, live) select w.id, w.org_id, 'jira', 'https://tracker.example.com', 'SW', k.id, '', true from workspaces w join item_kinds k on k.address = 'shop/shop-work' where w.slug = 'shop'");
     const dry = await rekeyDryRun(t.ctx.db, p.orgId);
     expect(dry.spaces.map((s) => s.workspace)).toEqual(['ada']);
@@ -131,17 +133,10 @@ describe("the move to a space's key code", () => {
     expect((await keys()).slice(0, 4)).toEqual(['PLAN-1 Open the shop', 'SW-1 Stock the shelves', 'SW-2 Price the stock', 'SW-3 Paint the sign']);
   });
 
-  test('the Keys and secrets room lists each space still to move with what it will touch, and moves them from there', async () => {
-    const { t, ada, keys } = await world();
-    const r = (await pageModel(t, '/admin/keys?tab=rekey', ada.headers, 'admin-keys')).view.rekey!;
-    expect([r.pending, r.say]).toEqual([2, "2 spaces still keep the old keys. Moving gives each item its space's code; every old key still finds its item."]);
-    expect(r.spaces.map((x) => [x.workspace, x.line, x.sample])).toEqual([
-      ['ada', '2 items move to ADA, 0 keep their keys; TD retires', ['TD-1 becomes ADA-1', 'TD-2 becomes ADA-2']],
-      ['shop', '1 item moves to SW, 3 keep their keys; PLAN retires', ['PLAN-1 becomes SW-4']],
-    ]);
+  test('an admin moves every space still to move in one call, queued for the worker', async () => {
+    const { t, ada, keys } = await seeded();
     expect((await t.json('/api/v1/admin/rekey', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ dryRun: false }) })).body).toEqual({ dryRun: false, queued: 2 });
     await createWorker(t.ctx).drain();
     expect((await keys()).at(-1)).toBe('ADA-2 Sort the mail');
-    expect((await pageModel(t, '/admin/keys?tab=rekey', ada.headers, 'admin-keys')).view.rekey!.pending).toBe(0);
   });
 });

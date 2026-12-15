@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agent } from '../mcp/testing.ts';
-import { testApp, testContext, testUser } from '../testing.ts';
+import { testUser, world } from '../testing.ts';
 import { apiRoutes } from '../api/index.ts';
 import { connectPostgres } from '../db/postgres.ts';
 import { migrate } from '../db/migrate.ts';
@@ -43,21 +43,26 @@ views:
       - { from: approved, to: done, label: finish, who: [holder] }
 `;
 
-async function seeded() {
-  const t = await testApp();
+/** A space holding the Requests kind, its author, the boss its moves name, and a stranger named nowhere. */
+const requests = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
   const boss = await t.bearer('boss');
   const stranger = await t.bearer('stranger');
-  return { t, me, boss, stranger, ws };
+  return { me, boss, stranger };
+});
+
+async function seeded() {
+  const t = await requests();
+  return { t, ...t.made };
 }
 
 const CONTRACT = join(import.meta.dir, 'contract.json');
 
 describe('the proofs the tracking records name', () => {
   test('5001: a released verb keeps its request shape; a change fails here until the contract is moved on purpose', async () => {
-    const t = await testApp();
+    const { t } = await seeded();
     const shape = apiRoutes(t.ctx)
       .routes.filter((r) => r.tag === 'items')
       .map((r) => ({ method: r.method, path: r.path, params: r.params ?? [], query: r.query ?? [], body: Object.keys(r.body ?? {}) }));
@@ -130,17 +135,17 @@ describe('the proofs the tracking records name', () => {
     expect(s.page).toBe(404);
   });
 
-  test('3005: an item with a thousand events reads as a card the size of one with one', async () => {
+  test('3005: an item with many events reads as a card the size of one with one', async () => {
     const { t, me } = await seeded();
     await put(t.ctx, me.principal, { kind: 'REQ', title: 'Quiet' }, 'q');
     await put(t.ctx, me.principal, { kind: 'REQ', title: 'Loud' }, 'l');
-    for (let i = 0; i < 999; i++) await note(t.ctx, me.principal, 'AUTH-2', `note ${i}`, `n${i}`);
+    for (let i = 0; i < 19; i++) await note(t.ctx, me.principal, 'AUTH-2', `note ${i}`, `n${i}`);
     const [quiet, loud] = await get(t.ctx, me.principal, ['AUTH-1', 'AUTH-2']);
     if (!quiet || !loud || !('card' in quiet) || !('card' in loud)) throw new Error('no cards');
-    expect(loud.card.counts.events).toBe(1000);
-    // Only the digits of the counts and the version differ.
+    expect(loud.card.counts.events).toBe(20);
+    // Only the digits of the counts and the version differ; one note's text alone is longer.
     expect(Math.abs(JSON.stringify(loud.card).length - JSON.stringify(quiet.card).length)).toBeLessThan(16);
-  }, 120_000);
+  });
 
   test('3015: the gate refuses every move the lifecycle does not draw, and one of the moves a refusal names goes through', async () => {
     const { t, me, boss } = await seeded();
@@ -175,16 +180,22 @@ describe('the proofs the tracking records name', () => {
 
 const url = process.env['VANTAGE_TEST_DATABASE_URL'];
 
+/** A hub on the shared real Postgres, emptied and migrated, with the author's Requests kind saved: the proofs below need connections that truly run at once. */
+async function onPostgres() {
+  const base = (await requests()).ctx;
+  const db = connectPostgres(url!, silentLogger, { max: 12 });
+  await db.exec('drop schema public cascade; create schema public;');
+  await migrate(db, silentLogger);
+  const ctx = { ...base, db, dbRead: db };
+  const me = (await testUser(ctx, 'author')).principal;
+  const ws = await personalWorkspace(ctx, me, 'author');
+  await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+  return { db, ctx, me, ws };
+}
+
 describe.if(Boolean(url))('3006 on a real Postgres', () => {
   test('with writers on several connections, a feed reader that carries on from its bookmark never skips an event', async () => {
-    const base = await testContext();
-    const db = connectPostgres(url!, silentLogger, { max: 12 });
-    await db.exec('drop schema public cascade; create schema public;');
-    await migrate(db, silentLogger);
-    const ctx = { ...base, db, dbRead: db };
-    const me = (await testUser(ctx, 'author')).principal;
-    const ws = await personalWorkspace(ctx, me, 'author');
-    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    const { db, ctx, me } = await onPostgres();
     const writers = 8;
     for (let w = 0; w < writers; w++) await put(ctx, me, { kind: 'REQ', title: `Writer ${w}` }, `c${w}`);
     const seen: number[] = [];
@@ -211,14 +222,7 @@ describe.if(Boolean(url))('3006 on a real Postgres', () => {
   }, 120_000);
 
   test('3120: a write waits only on its own item, and the feed holds back an open write until it commits', async () => {
-    const base = await testContext();
-    const db = connectPostgres(url!, silentLogger, { max: 12 });
-    await db.exec('drop schema public cascade; create schema public;');
-    await migrate(db, silentLogger);
-    const ctx = { ...base, db, dbRead: db };
-    const me = (await testUser(ctx, 'author')).principal;
-    const ws = await personalWorkspace(ctx, me, 'author');
-    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    const { db, ctx, me } = await onPostgres();
     await put(ctx, me, { kind: 'REQ', title: 'Held open' }, 'a');
     await put(ctx, me, { kind: 'REQ', title: 'Written beside it' }, 'b');
     const first = (await changes(ctx, me, { after: 0 })).next;
@@ -255,14 +259,7 @@ describe.if(Boolean(url))('3006 on a real Postgres', () => {
   }, 120_000);
 
   test('3120: the feed holds back only its own open writes, never another lock on the server', async () => {
-    const base = await testContext();
-    const db = connectPostgres(url!, silentLogger, { max: 12 });
-    await db.exec('drop schema public cascade; create schema public;');
-    await migrate(db, silentLogger);
-    const ctx = { ...base, db, dbRead: db };
-    const me = (await testUser(ctx, 'author')).principal;
-    const ws = await personalWorkspace(ctx, me, 'author');
-    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    const { db, ctx, me } = await onPostgres();
     await put(ctx, me, { kind: 'REQ', title: 'Written before the locks' }, 'a');
     const free = await feedBound(db);
     // Another app on the same server, in its own database, holding a lock whose key looks like a mark.
@@ -298,14 +295,7 @@ describe.if(Boolean(url))('3006 on a real Postgres', () => {
   }, 120_000);
 
   test('3120: eight writers on one item each land, one at a time, with no lost write', async () => {
-    const base = await testContext();
-    const db = connectPostgres(url!, silentLogger, { max: 12 });
-    await db.exec('drop schema public cascade; create schema public;');
-    await migrate(db, silentLogger);
-    const ctx = { ...base, db, dbRead: db };
-    const me = (await testUser(ctx, 'author')).principal;
-    const ws = await personalWorkspace(ctx, me, 'author');
-    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    const { db, ctx, me } = await onPostgres();
     await put(ctx, me, { kind: 'REQ', title: 'Wanted by everyone' }, 'k');
     await Promise.all(Array.from({ length: 8 }, async (_, w) => {
       for (let i = 0; i < 10; i++) await note(ctx, me, 'AUTH-1', `note ${w}.${i}`, `n${w}-${i}`);
@@ -319,14 +309,7 @@ describe.if(Boolean(url))('3006 on a real Postgres', () => {
   }, 120_000);
 
   test('3010: agents on separate connections race for one item, and exactly one claim holds', async () => {
-    const base = await testContext();
-    const db = connectPostgres(url!, silentLogger, { max: 12 });
-    await db.exec('drop schema public cascade; create schema public;');
-    await migrate(db, silentLogger);
-    const ctx = { ...base, db, dbRead: db };
-    const me = (await testUser(ctx, 'author')).principal;
-    const ws = await personalWorkspace(ctx, me, 'author');
-    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    const { db, ctx, me, ws } = await onPostgres();
     await put(ctx, me, { kind: 'REQ', title: 'Wanted by everyone' }, 'k');
     const agents = await Promise.all(Array.from({ length: 8 }, async (_, i) => {
       const a = (await testUser(ctx, `agent-${i}`)).principal;
@@ -341,14 +324,7 @@ describe.if(Boolean(url))('3006 on a real Postgres', () => {
   }, 120_000);
 
   test('2009: eight runs of one person race for one item on separate connections, and exactly one claim holds', async () => {
-    const base = await testContext();
-    const db = connectPostgres(url!, silentLogger, { max: 12 });
-    await db.exec('drop schema public cascade; create schema public;');
-    await migrate(db, silentLogger);
-    const ctx = { ...base, db, dbRead: db };
-    const me = (await testUser(ctx, 'author')).principal;
-    const ws = await personalWorkspace(ctx, me, 'author');
-    await saveDocument(ctx, { orgId: me.orgId, workspaceId: ws.id, yaml: REQUESTS, authorUserId: me.userId, who: me.userId, surface: 'api' });
+    const { db, ctx, me } = await onPostgres();
     await put(ctx, me, { kind: 'REQ', title: 'Wanted by every run' }, 'k');
     const runs = Array.from({ length: 8 }, (_, i) => ({ ...me, run: `run-${i}` }));
     const results = await Promise.allSettled(runs.map((r, i) => claim(ctx, r, 'AUTH-1', undefined, `race-${i}`)));

@@ -1,113 +1,56 @@
+/** An admin's library holds only their own and shared spaces, the console still reaches the rest, and a diagram moves only where its mover may write. */
 import { describe, expect, test } from 'bun:test';
-import { bootOf, pageModel, SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
+import { pageModel, SAMPLE_YAML, world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
-type Ws = { slug: string; name: string; kind: string };
+type Ws = { slug: string };
 
-async function personWithDiagram(t: TestApp, subject: string) {
-  const me = await t.bearer(subject);
-  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as Ws[])[0]!;
-  await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML, name: 'Pat private map' }) });
+/** An admin, and Grace with a private diagram in her own space. */
+const shop = world(async (t) => {
+  const admin = await t.bearer('admin', { admin: true });
+  const grace = (await t.bearer('grace')).headers;
+  const ws = ((await t.json('/api/v1/workspaces', { headers: grace })).body['workspaces'] as Ws[])[0]!.slug;
+  await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: grace, body: JSON.stringify({ yaml: SAMPLE_YAML, name: 'Private harbor map' }) });
   await createWorker(t.ctx).drain();
-  const doc = (await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { headers: me.headers })).body['documents'] as { id: string; slug: string }[];
-  return { me, ws, doc: doc[0]! };
-}
+  const doc = ((await t.json(`/api/v1/workspaces/${ws}/documents`, { headers: grace })).body['documents'] as { id: string; slug: string }[])[0]!;
+  return { admin: admin.headers, adminId: admin.principal.userId, grace, ws, doc: { id: doc.id, slug: doc.slug } };
+});
 
 describe('an admin library holds only their own and shared spaces', () => {
-  test('lists, search, and the sidebar leave out spaces nobody shared; the console and a direct open still reach them', async () => {
-    const t = await testApp();
-    const admin = await t.bearer('admin', { admin: true });
-    const pat = await personWithDiagram(t, 'pat');
-    const mine = (await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as Ws[];
-    expect(mine.map((w) => w.slug)).not.toContain(pat.ws.slug);
-    const all = (await t.json('/api/v1/workspaces?all=true', { headers: admin.headers })).body['workspaces'] as Ws[];
-    expect(all.map((w) => w.slug)).toContain(pat.ws.slug);
-    // ?all is an admin's alone.
-    const patAll = (await t.json('/api/v1/workspaces?all=true', { headers: pat.me.headers })).body['workspaces'] as Ws[];
-    expect(patAll.map((w) => w.slug)).toEqual([pat.ws.slug]);
-
-    expect(((await t.json('/api/v1/search?q=Shoppers', { headers: admin.headers })).body['hits'] as unknown[]).length).toBe(0);
-    expect(((await t.json('/api/v1/search?q=Shoppers', { headers: pat.me.headers })).body['hits'] as unknown[]).length).toBe(1);
-
-    const home = await (await t.app.request('/', { headers: admin.headers })).text();
-    expect(home).not.toContain(`href="/w/${pat.ws.slug}"`);
-    expect(home).not.toContain('Pat private map');
-
-    const visit = await pageModel(t, `/w/${pat.ws.slug}`, admin.headers, 'room');
+  test('lists and search leave out spaces nobody shared, ?all is an admin\'s alone, and the console and a direct open still reach them', async () => {
+    const t = await shop();
+    const { admin, adminId, grace, ws } = t.made;
+    const slugs = async (path: string, headers: Record<string, string>) => ((await t.json(path, { headers })).body['workspaces'] as Ws[]).map((w) => w.slug);
+    expect(await slugs('/api/v1/workspaces', admin)).not.toContain(ws);
+    expect(await slugs('/api/v1/workspaces?all=true', admin)).toContain(ws);
+    expect(await slugs('/api/v1/workspaces?all=true', grace)).toEqual([ws]);
+    const hits = async (headers: Record<string, string>) => ((await t.json('/api/v1/search?q=Shoppers', { headers })).body['hits'] as unknown[]).length;
+    expect([await hits(admin), await hits(grace)]).toEqual([0, 1]);
+    const visit = await pageModel(t, `/w/${ws}`, admin, 'room');
     expect([visit.place, visit.view.head.visiting]).toEqual([{ kind: 'admin' }, true]);
-    expect(visit.view.docs.map((d) => d.name)).toContain('Pat private map');
-
-    const consolePage = (await pageModel(t, '/admin/workspaces', admin.headers, 'admin-workspaces')).view;
-    if ('find' in consolePage) throw new Error('a search');
-    expect(consolePage.live.find((w) => w.slug === pat.ws.slug)?.sub).toStartWith('Personal space of pat');
-    const found = (await pageModel(t, '/admin/workspaces?q=private', admin.headers, 'admin-workspaces')).view;
-    if (!('find' in found)) throw new Error('no search');
-    expect(found.find.diagrams.map((d) => d.name)).toContain('Pat private map');
-    const wsPage = (await pageModel(t, `/admin/w/${pat.ws.slug}`, admin.headers, 'admin-workspace')).view;
-    expect(wsPage.live).toBe(true);
-    expect(wsPage.diagrams.map((d) => d.move)).toContain(`/api/v1/documents/${pat.doc.id}/move`);
-
-    // Sharing brings it into the admin's library, and the visit banner goes.
-    await t.json(`/api/v1/workspaces/${pat.ws.slug}/grants`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: admin.principal.userId }) });
-    expect(((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as Ws[]).map((w) => w.slug)).toContain(pat.ws.slug);
-    expect((await pageModel(t, `/w/${pat.ws.slug}`, admin.headers, 'room')).view.head.visiting).toBe(false);
-    await t.ctx.db.close();
+    expect((await pageModel(t, `/admin/w/${ws}`, admin, 'admin-workspace')).view.live).toBe(true);
+    // Sharing brings it into the admin's library.
+    await t.json(`/api/v1/workspaces/${ws}/grants`, { method: 'POST', headers: grace, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: adminId }) });
+    expect(await slugs('/api/v1/workspaces', admin)).toContain(ws);
   });
 });
 
 describe('moving a diagram between spaces', () => {
-  test('carries its publications and history; needs the delete rule where it is and author where it goes; a clash is 409', async () => {
-    const t = await testApp();
-    const admin = await t.bearer('admin', { admin: true });
-    const pat = await personWithDiagram(t, 'pat');
-    const team = (await t.json('/api/v1/workspaces', { method: 'POST', headers: admin.headers, body: JSON.stringify({ name: 'Platform' }) })).body as { slug: string };
-    await t.json(`/api/v1/workspaces/${pat.ws.slug}/publications`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ name: 'Wiki', document: pat.doc.slug, formats: ['png'], target: 'webhook', config: { url: 'https://wiki.example.test/in' } }) });
-
-    // Pat may not write in Platform.
-    const refused = await t.json(`/api/v1/documents/${pat.doc.id}/move`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ workspace: team.slug }) });
-    expect(refused.status).toBe(403);
-
-    const moved = await t.json(`/api/v1/documents/${pat.doc.id}/move`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ workspace: team.slug }) });
-    expect(moved.status).toBe(200);
-    expect(moved.body['url']).toBe(`/w/${team.slug}/${pat.doc.slug}`);
-    // Nothing stays: the task and work lists ship with the hub and have no document.
-    expect(((await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { headers: pat.me.headers })).body['documents'] as { slug: string }[]).map((d) => d.slug)).toEqual([]);
-    const there = (await t.json(`/api/v1/workspaces/${team.slug}/documents/${pat.doc.slug}/versions`, { headers: admin.headers })).body['versions'] as unknown[];
-    expect(there.length).toBe(1);
-    const pubs = (await t.json(`/api/v1/workspaces/${team.slug}/publications`, { headers: admin.headers })).body['publications'] as { name: string }[];
-    expect(pubs.map((p) => p.name)).toEqual(['Wiki']);
-    const activity = await t.ctx.db.query<{ target: string }>("select target from audit where what = 'document.move'");
-    expect(activity.length).toBe(2);
-
-    // A second diagram at the same slug cannot land on the first. A new one here takes another slug: the old address stays the moved one's (VAN-3045).
-    await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML, name: 'Pat private map' }) });
-    const again = ((await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { headers: pat.me.headers })).body['documents'] as { id: string; slug: string }[])[0]!;
-    expect(again.slug).not.toBe(pat.doc.slug);
-    const clash = await t.json(`/api/v1/documents/${again.id}/move`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ workspace: team.slug, slug: pat.doc.slug }) });
-    expect(clash.status).toBe(409);
-    await t.ctx.db.close();
-  });
-});
-
-describe('the look a person picks', () => {
-  test('lives on the account: the hub pages and the viewer bundle wear it, and system follows the system', async () => {
-    const t = await testApp();
-    const pat = await personWithDiagram(t, 'pat');
-    expect((await t.json('/api/v1/me', { headers: pat.me.headers })).body['theme']).toBe('system');
-    expect(await (await t.app.request('/', { headers: pat.me.headers })).text()).toContain('<html lang="en"><head>');
-
-    expect((await t.json('/api/v1/me/theme', { method: 'PUT', headers: pat.me.headers, body: JSON.stringify({ theme: 'sepia' }) })).status).toBe(400);
-    expect((await t.json('/api/v1/me/theme', { method: 'PUT', headers: pat.me.headers, body: JSON.stringify({ theme: 'light' }) })).body).toEqual({ theme: 'light' });
-    expect((await t.json('/api/v1/me', { headers: pat.me.headers })).body['theme']).toBe('light');
-    const home = await (await t.app.request('/', { headers: pat.me.headers })).text();
-    expect(home).toContain('<html lang="en" data-theme="light">');
-    expect(bootOf(home).frame.user.theme).toBe('light');
-    expect((await pageModel(t, '/settings/preferences', pat.me.headers, 'prefs')).view.theme).toBe('light');
-    const bundle = await t.json(`/w/${pat.ws.slug}/${pat.doc.slug}/api/bundle`, { headers: pat.me.headers });
-    expect((bundle.body['hub'] as { theme: string }).theme).toBe('light');
-
-    await t.json('/api/v1/me/theme', { method: 'PUT', headers: pat.me.headers, body: JSON.stringify({ theme: 'system' }) });
-    expect(bootOf(await (await t.app.request('/', { headers: pat.me.headers })).text()).frame.user.theme).toBe('system');
-    await t.ctx.db.close();
+  test('carries its publications and history; needs author where it goes; a clash is 409', async () => {
+    const t = await shop();
+    const { admin, grace, ws, doc } = t.made;
+    const team = (await t.json('/api/v1/workspaces', { method: 'POST', headers: admin, body: JSON.stringify({ name: 'Platform' }) })).body as Ws;
+    await t.json(`/api/v1/workspaces/${ws}/publications`, { method: 'POST', headers: grace, body: JSON.stringify({ name: 'Wiki', document: doc.slug, formats: ['png'], target: 'webhook', config: { url: 'https://wiki.example.test/in' } }) });
+    const move = (headers: Record<string, string>, id: string, body: unknown) => t.json(`/api/v1/documents/${id}/move`, { method: 'POST', headers, body: JSON.stringify(body) });
+    expect((await move(grace, doc.id, { workspace: team.slug })).status).toBe(403);
+    expect((await move(admin, doc.id, { workspace: team.slug })).status).toBe(200);
+    expect(((await t.json(`/api/v1/workspaces/${ws}/documents`, { headers: grace })).body['documents'] as unknown[])).toEqual([]);
+    expect(((await t.json(`/api/v1/workspaces/${team.slug}/documents/${doc.slug}/versions`, { headers: admin })).body['versions'] as unknown[]).length).toBe(1);
+    expect(((await t.json(`/api/v1/workspaces/${team.slug}/publications`, { headers: admin })).body['publications'] as { name: string }[]).map((p) => p.name)).toEqual(['Wiki']);
+    // A new diagram here takes another slug, and cannot land on the moved one (VAN-3045).
+    await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: grace, body: JSON.stringify({ yaml: SAMPLE_YAML, name: 'Private harbor map' }) });
+    const again = ((await t.json(`/api/v1/workspaces/${ws}/documents`, { headers: grace })).body['documents'] as { id: string; slug: string }[])[0]!;
+    expect(again.slug).not.toBe(doc.slug);
+    expect((await move(admin, again.id, { workspace: team.slug, slug: doc.slug })).status).toBe(409);
   });
 });

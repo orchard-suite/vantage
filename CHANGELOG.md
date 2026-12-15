@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.62.0](https://github.com/orchard-suite/vantage/compare/v6.61.1...v6.62.0) (2026-12-15)
+
+### Features
+
+* **vantage:** orchestrate whole initiatives ([b96a340](https://github.com/orchard-suite/vantage/commit/b96a340de56d7ea6fe5e9d698828febaea7eb1ac))
+
 ## [6.61.1](https://github.com/orchard-suite/vantage/compare/v6.61.0...v6.61.1) (2026-12-15)
 
 ### Bug Fixes

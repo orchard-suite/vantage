@@ -1,6 +1,6 @@
 /** A kind draws its delivery path, and proof walks it (VAN-3059); a commit names its item in any style and says when it is done. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world, type TestApp, type World } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { hold, move, put } from './write.ts';
@@ -22,13 +22,21 @@ const sha = (c: string): string => c.repeat(40);
 type Carry = { branches?: { name: string; at: string }[]; deployed?: { environment: string; at: string; revision: string }[]; release?: { tag: string; at: string } };
 const commit = (c: string, at: string, work: string[], closes: string[] = [], carry: Carry = {}) => ({ sha: sha(c), at, title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, ...(closes.length ? { closes } : {}), ...carry });
 
-async function seeded(kinds: string[]) {
-  const t = await testApp();
+const shop = (kinds: string[]) => async (t: TestApp) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of kinds) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) });
-  const sourceId = created.body['id'] as string;
+  return { me, ws: ws.slug, sourceId: created.body['id'] as string };
+};
+/** One world for each set of kinds a test asks for, seeded once. */
+const shops = new Map<string, World<Awaited<ReturnType<ReturnType<typeof shop>>>>>();
+
+async function seeded(kinds: string[]) {
+  const id = kinds.join('\n');
+  if (!shops.has(id)) shops.set(id, world(shop(kinds)));
+  const t = await shops.get(id)!();
+  const { me, ws, sourceId } = t.made;
   const batch = async (body: Record<string, unknown>): Promise<string[]> => {
     const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], ...body }) });
     expect(res.status).toBe(202);
@@ -37,7 +45,7 @@ async function seeded(kinds: string[]) {
     return runs[0]?.warnings ?? [];
   };
   const push = (repository: string, commits: { sha: string }[]): Promise<string[]> => batch({ changes: [{ repository, branch: 'main', head: commits.at(-1)!.sha, commits }] });
-  return { t, me, ws: ws.slug, push, batch };
+  return { t, me, ws, push, batch };
 }
 
 describe('a commit names its item in any style', () => {

@@ -1,6 +1,6 @@
 /** Sprout's use reaches the catalog by whole day, per person, workspace, model, skill, and tool (ORC-0071 point 12). */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { dayOf, dayStart } from '../day.ts';
 import { sproutUseOf } from './sprout-use.ts';
 import { priceTable } from '../revise/prices.ts';
@@ -12,7 +12,7 @@ afterEach(async () => {
 
 describe("Sprout's use in the catalog", () => {
   test('counts whole days only, by person, space, model, skill, and tool, from what each turn kept', async () => {
-    const t = await testApp();
+    const t = await bare();
     opened.push(t);
     const ada = await t.bearer('ada');
     const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;

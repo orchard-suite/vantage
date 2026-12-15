@@ -1,8 +1,8 @@
 /**
  * A schedule from the fixture world, for tests and the export's goldens:
  * the shop's program with one order at work, a free slot its limit holds,
- * and a line in its tray, one of its items a bug; payments folded with no
- * builder.
+ * and a line in its tray, one of its items a bug; two initiatives, one an
+ * order carries; payments folded with no builder.
  */
 import type { ScheduleCard, ScheduleData, ScheduleTime } from './schedule.ts';
 
@@ -68,6 +68,10 @@ export const SCHEDULE_FIXTURE: ScheduleData = {
         },
         { id: 'free:1', kind: 'free', title: 'Free slot', cards: [], done: [], likely: 0, late: 0, held: 'The limit runs 2 builders at once: one chain until the audit lifts.' },
       ],
+      streams: [
+        { key: 'SW-40', title: 'Checkout before the sale', url: '/w/shop/work/SW-40', horizon: 'now', open: 3, shipped: 2, recent: [{ key: 'SW-11', title: 'Cart page loads', url: '/w/shop/work/SW-11', at: '2026-03-02T11:00:00.000Z' }, { key: 'SW-10', title: 'Cart holds one item', url: '/w/shop/work/SW-10', at: '2026-02-27T16:00:00.000Z' }], order: { key: 'SW-40', title: 'Checkout before the sale', url: '/w/shop/work/SW-40' } },
+        { key: 'SW-50', title: 'Search finds products', url: '/w/shop/work/SW-50', horizon: 'next', open: 2, shipped: 0, recent: [] },
+      ],
       tray: [{ key: 'SW-50', title: 'Search finds products', url: '/w/shop/work/SW-50', horizon: 'next', open: 2, likely: 90, atRest: 0, first: { key: 'SW-51', title: 'Index the catalog', rank: 4, url: '/w/shop/work/SW-51' }, frees: 1 }],
       shipped: [],
       cards: {
@@ -78,6 +82,6 @@ export const SCHEDULE_FIXTURE: ScheduleData = {
         'SW-52': card('SW-52', 'Search box on every page', 5, 45, S, { stream: 'SW-50', horizon: 'next', waitsOn: ['SW-51'], kind: 'shop/bugs' }),
       },
     },
-    { id: 'payments', name: 'Payments', open: 3, steer: true, folded: true, more: 0, order: [], lanes: [], tray: [], shipped: [{ key: 'PAY-7', title: 'Refunds settle nightly' }], cards: {} },
+    { id: 'payments', name: 'Payments', open: 3, steer: true, folded: true, more: 0, order: [], lanes: [], tray: [], streams: [], shipped: [{ key: 'PAY-7', title: 'Refunds settle nightly' }], cards: {} },
   ],
 };

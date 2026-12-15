@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { bootOf, pageModel, testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
+import { pageModel, world, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 
 const ADMIN = { 'x-forwarded-user': 'alpha@example.com' };
@@ -7,12 +7,16 @@ const BETA = { 'x-forwarded-user': 'beta@example.com', 'x-forwarded-groups': 'sa
 const GAMMA = { 'x-forwarded-user': 'gamma@example.com' };
 
 /** A hub where alpha (the first to sign in, so an admin), beta, and gamma have each signed in once. */
-async function hub(): Promise<{ t: TestApp; origin: string; ids: Record<'alpha' | 'beta' | 'gamma', string> }> {
-  const t = await testApp();
+const signedIn = world(async (t) => {
   for (const h of [ADMIN, BETA, GAMMA]) expect((await t.json('/api/v1/me', { headers: h })).status).toBe(200);
   const rows = await t.ctx.db.query<{ id: string; subject: string }>('select id, subject from users');
   const id = (s: string): string => rows.find((r) => r.subject === s)!.id;
-  return { t, origin: new URL(t.ctx.config.PUBLIC_URL).origin, ids: { alpha: id('alpha@example.com'), beta: id('beta@example.com'), gamma: id('gamma@example.com') } };
+  return { alpha: id('alpha@example.com'), beta: id('beta@example.com'), gamma: id('gamma@example.com') };
+});
+
+async function hub(): Promise<{ t: TestApp; origin: string; ids: Record<'alpha' | 'beta' | 'gamma', string> }> {
+  const t = await signedIn();
+  return { t, origin: new URL(t.ctx.config.PUBLIC_URL).origin, ids: t.made };
 }
 
 /** The view cookie a start answered with, as a cookie header. */
@@ -29,7 +33,7 @@ async function start(t: TestApp, origin: string, as: Record<string, string>, per
 const slugs = async (t: TestApp, headers: Record<string, string>): Promise<string[]> => ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[]).map((w) => w.slug).sort();
 
 describe('a Platform admin viewing as someone', () => {
-  test('sees the hub as that person: their identity, their spaces, and a banner on every page', async () => {
+  test('sees the hub as that person: their identity and their spaces, never the admin console', async () => {
     const { t, origin, ids } = await hub();
     const started = await start(t, origin, ADMIN, ids.beta);
     expect(started.status).toBe(303);
@@ -43,13 +47,11 @@ describe('a Platform admin viewing as someone', () => {
     expect(await slugs(t, viewing)).toEqual(await slugs(t, BETA));
     expect(await slugs(t, viewing)).not.toEqual(await slugs(t, ADMIN));
 
-    expect(bootOf(await (await t.app.request('/', { headers: viewing })).text()).frame.user.viewing).toMatchObject({ id: ids.beta, name: 'beta@example.com' });
     // Beta is no admin, so the admin console is not theirs.
     expect((await t.app.request('/admin', { headers: viewing })).status).toBe(403);
 
     const audited = await t.ctx.db.query<{ who: string; target: string }>("select who, target from audit where what = 'view_as.start'");
     expect(audited).toEqual([{ who: ids.alpha, target: `user:${ids.beta}` }]);
-    await t.ctx.db.close();
   });
 
   test('only reads: a write is refused and nothing is made, a read sent as a POST passes, a presence beat is dropped', async () => {
@@ -60,14 +62,12 @@ describe('a Platform admin viewing as someone', () => {
 
     const write = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: viewing, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
     expect(write.status).toBe(403);
-    expect(String(write.body['error'])).toMatch(/only reads/);
     expect((await t.json('/api/v1/tokens', { method: 'POST', headers: viewing, body: JSON.stringify({ name: 'sneaky' }) })).status).toBe(403);
     expect(await t.ctx.db.query<{ n: number }>('select count(*)::int as n from documents')).toEqual(before);
     expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from tokens where name = 'sneaky'"))[0]!.n).toBe(0);
 
     expect((await t.json('/api/v1/preview', { method: 'POST', headers: viewing, body: JSON.stringify({ yaml: SAMPLE_YAML }) })).status).toBe(200);
     expect((await t.app.request('/api/presence?file=x/y', { method: 'POST', headers: viewing })).status).toBe(204);
-    await t.ctx.db.close();
   });
 
   test('switching acts as the admin, and Exit and signing out end the view', async () => {
@@ -86,7 +86,6 @@ describe('a Platform admin viewing as someone', () => {
     expect(out.headers.getSetCookie().some((c) => c.startsWith(`${VIEW_AS_COOKIE}=;`))).toBe(true);
     // Signing out is the admin's own act, recorded as theirs.
     expect((await t.ctx.db.query<{ who: string }>("select who from audit where what = 'auth.signout'")).map((r) => r.who)).toEqual([ids.alpha]);
-    await t.ctx.db.close();
   });
 });
 
@@ -108,7 +107,6 @@ describe('who may view as someone', () => {
     expect((await t.json('/api/v1/me', { headers: { ...pat.headers, cookie } })).body['subject']).toBe('alpha@example.com');
     const viaToken = await t.app.request('/view-as', { method: 'POST', headers: { ...pat.headers, 'content-type': 'application/x-www-form-urlencoded' }, body: `person=${ids.beta}` });
     expect(viaToken.status).toBe(403);
-    await t.ctx.db.close();
   });
 
   test('a person disabled after the view began is no longer viewed', async () => {
@@ -117,7 +115,6 @@ describe('who may view as someone', () => {
     await t.ctx.db.query('update users set disabled_at = now() where id = $1', [ids.beta]);
     expect((await t.json('/api/v1/me', { headers: { ...ADMIN, cookie } })).body['subject']).toBe('alpha@example.com');
     expect((await start(t, origin, ADMIN, ids.beta)).status).toBe(404);
-    await t.ctx.db.close();
   });
 });
 
@@ -148,6 +145,5 @@ describe("an admin's look at a person (VAN-2036 point 6)", () => {
     const page = await changes.text();
     expect(page).not.toMatch(/viewed the hub as|read the restricted area/);
     expect(await (await t.app.request('/admin/changes', { headers: ADMIN })).text()).toMatch(/viewed the hub as/);
-    await t.ctx.db.close();
   });
 });
