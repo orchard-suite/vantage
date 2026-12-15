@@ -15,7 +15,7 @@ import { parseTicket } from '../tracking/tickets.ts';
 import { OPEN_WAIT, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
 import { simulate, type Forecast, type MilestoneForecast, type Plan, type PlanItem, type PlanLine, type PlanMilestone } from './simulate.ts';
-import { laidOut, streamKinds } from '../tracking/next.ts';
+import { laidOut } from '../tracking/next.ts';
 import { sizeWeight } from './flow.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
@@ -94,7 +94,8 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
     [orgId],
   );
   const all = found.map((r) => ({ ...r, definition: kinds.get(r.kind_id)! }));
-  const lineOf = await lineupOf(db, orgId);
+  // The kinds that start work in lines are the work kinds with a start limit, already read above.
+  const lineOf = await lineupOf(db, orgId, [...kinds].filter(([, d]) => (d.startLimit ?? 0) > 0).map(([id]) => id));
   const rows = inLineup(
     all.filter((r) => !waitsOnProof(r.definition, r.state) && !waitsOnPerson(r.definition, r.state)),
     lineOf,
@@ -128,8 +129,8 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
 }
 
 /** Each item in a line of the lineup (VAN-3165), with its line and its place in it, as the path reads them (VAN-3182). */
-async function lineupOf(db: Db, orgId: string): Promise<Map<string, { line: PlanLine; at: number }>> {
-  const { streams, defs } = await laidOut(db, orgId, await streamKinds(db, orgId));
+async function lineupOf(db: Db, orgId: string, kindIds: readonly string[]): Promise<Map<string, { line: PlanLine; at: number }>> {
+  const { streams, defs } = await laidOut(db, orgId, kindIds);
   const out = new Map<string, { line: PlanLine; at: number }>();
   for (const s of streams) {
     const line: PlanLine = { id: s.top?.id ?? `loose:${s.kindId}`, ...(s.top ? { key: s.top.key } : {}), width: Math.max(1, defs.get(s.kindId)?.startLimit ?? 1), running: s.leaves.some((n) => n.class === 'in-progress' || n.holders.length > 0) };
