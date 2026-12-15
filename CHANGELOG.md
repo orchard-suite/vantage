@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.6](https://github.com/orchard-suite/vantage/compare/v6.109.5...v6.109.6) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** an unsent job run says why it waits ([d94c355](https://github.com/orchard-suite/vantage/commit/d94c355d934af0fa2296364e6de372bbabaefba1))
+
 ## [6.109.5](https://github.com/orchard-suite/vantage/compare/v6.109.4...v6.109.5) (2026-12-15)
 
 ### Bug Fixes
