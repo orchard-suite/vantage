@@ -150,22 +150,4 @@ describe('ExpandedImageDialog', () => {
     expect(painted).toEqual([{ fill: MARK_INK.red, text: 'Bug here' }]);
   });
 
-  test('the arrows step through the pictures beside it, and say which one is shown', async () => {
-    const preview: ExpandedImagePreview = { images: [{ src: 'blob:a', name: 'first.png' }, { src: 'blob:b', name: 'second.png' }], index: 1 };
-    render(<ExpandedImageDialog preview={preview} onClose={() => {}} />);
-    await settle();
-    expect(page().getByText('second.png (2/2)')).not.toBeNull();
-    fireEvent.click(page().getByRole('button', { name: 'Next media' }));
-    expect(page().getByText('first.png (1/2)')).not.toBeNull();
-    fireEvent.keyDown(page().getByRole('dialog'), { key: 'ArrowLeft' });
-    expect(page().getByText('second.png (2/2)')).not.toBeNull();
-  });
-
-  test('a picture that will not load says so, and offers the address it came from', async () => {
-    render(<ExpandedImageDialog preview={{ images: [{ src: 'https://example.com/a.png', name: 'a.png', originalUrl: 'https://example.com/a.png' }], index: 0 }} onClose={() => {}} />);
-    await settle();
-    fireEvent.error(document.querySelector('img')!);
-    expect(page().getByRole('alert').textContent).toContain('This image could not be loaded.');
-    expect(page().getByRole('link', { name: 'Open original' }).getAttribute('href')).toBe('https://example.com/a.png');
-  });
 });

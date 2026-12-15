@@ -1,6 +1,6 @@
 /** A read names a part the way an agent asks for it: a card and a body, a line range either way, and a miss that lists the parts there are. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { partOfThing } from './parts.ts';
 import type { TextThing } from './things.ts';
@@ -30,7 +30,7 @@ describe('the parts of a thing', () => {
   });
 
   test('an address with no text of its own reads as its outline', async () => {
-    const t = await testApp();
+    const t = await bare();
     const a = await agent(t, (await t.bearer('ada')).headers);
     await a.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
     const read = await a.call('vantage_read', { addresses: ['platform'] });

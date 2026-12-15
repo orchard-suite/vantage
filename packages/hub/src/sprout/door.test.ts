@@ -3,13 +3,13 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { sproutDoor } from '../mcp/index.ts';
 import { personPrincipal } from '../models/desk.ts';
-import { SAMPLE_YAML, testApp } from '../testing.ts';
+import { SAMPLE_YAML, bare } from '../testing.ts';
 import { SPROUT_AGENT } from './principal.ts';
 import { createConversation, deleteConversations } from './store.ts';
 
 describe("Sprout's door into the hub", () => {
   test("offers the hub's own tools as the person, and a version Sprout saves names the conversation that asked for it", async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
     const owner = { orgId: me.principal.orgId, userId: me.principal.userId };

@@ -9,7 +9,7 @@ import { approvalBar } from '../tracking/gate.ts';
 import { holds } from '../tracking/recheck.ts';
 import { find } from '../tracking/read.ts';
 import { link, move, put } from '../tracking/write.ts';
-import { seeded } from './fixture.ts';
+import { jobsWorld } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { hubCounts } from './meter.ts';
 import { stalePass } from './stale.ts';
@@ -18,10 +18,8 @@ const TEAM = 'title: Team work\nkind: { prefix: TW, name: Team work, base: agent
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-/** A job hub whose shop floor keeps a registry and TW-2 and TW-3 approved under TW-1, both resting on one record, with a recheck install on stale work. */
-async function world(opts: { on?: boolean } = {}) {
-  const s = await seeded();
-  const { t, ada } = s;
+/** A job hub whose shop floor keeps a registry and TW-2 and TW-3 approved under TW-1, both resting on one record. */
+const floor = jobsWorld(async (t, { ada }) => {
   const p = ada.principal;
   const call = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
   expect((await call('/api/v1/workspaces/shop-floor/registries', { prefix: 'SHOP', name: 'Shop decisions' })).status).toBe(201);
@@ -34,6 +32,15 @@ async function world(opts: { on?: boolean } = {}) {
     await move(t.ctx, p, `TW-${n}`, { to: 'shaping' }, `s${n}`);
     await move(t.ctx, p, `TW-${n}`, { to: 'ready' }, `r${n}`);
   }
+  return { one };
+});
+
+/** That floor with a recheck install on stale work, on unless asked off. */
+async function world(opts: { on?: boolean } = {}) {
+  const s = await floor();
+  const { t, ada } = s;
+  const p = ada.principal;
+  const { one } = s.made;
   const install = await installJob(t.ctx, p, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'stale' } });
   if (opts.on !== false) await switchInstall(t.ctx, p, install.id, true);
   const ruled = (patch: Record<string, unknown>) => updateDecision(t.ctx, p, one.ref, patch, 'author', { ruled: true });
@@ -43,12 +50,6 @@ async function world(opts: { on?: boolean } = {}) {
 }
 
 describe('the stale trigger', () => {
-  test('starts only a space job', async () => {
-    const s = await world();
-    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'stale' } }))).message).toContain('only a space job');
-    expect(s.install.trigger).toEqual({ on: 'stale' });
-  });
-
   test('a change queues one pass, and the pass fires once for the change, never once for each item, and never again for the same version', async () => {
     const s = await world();
     await s.ruled({ decision: 'Orders go through a queue now.', message: 'orders queue first' });
@@ -68,8 +69,9 @@ describe('the stale trigger', () => {
     expect((await s.fires()).length).toBe(2);
   });
 
-  test('an install that is off, or none, fires nothing and queues nothing', async () => {
+  test('an install that is off, or none, fires nothing; and only a space job takes the trigger', async () => {
     const s = await world({ on: false });
+    expect((await refusal(installJob(s.t.ctx, s.p, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], trigger: { on: 'stale' } }))).message).toContain('only a space job');
     await s.ruled({ decision: 'Orders go through a queue now.' });
     expect(await stalePass(s.t.ctx, s.p.orgId)).toEqual([]);
     expect(await s.fires()).toEqual([]);

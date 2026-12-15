@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { createRegistry, runPool, type Connector, type FetchLike, type Logger } from '@vantage/connectors';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { scheduleDue } from '../worker/schedule.ts';
 import { nextRunAt } from './runs.ts';
@@ -21,7 +21,7 @@ const host: Connector<Record<string, never>> = { id: 'host', configSchema: z.obj
 const quiet: Logger = { debug() {}, info() {}, warn() {}, error() {} };
 
 async function setup(env: Record<string, string> = {}) {
-  const t = await testApp({ connectors: [groups as Connector, host as Connector], env });
+  const t = await bare({ connectors: [groups as Connector, host as Connector], env });
   const author = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const make = (body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: author.headers, body: JSON.stringify(body) });

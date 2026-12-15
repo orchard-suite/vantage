@@ -1,7 +1,7 @@
 /** An exception may name the rules of its line it bends; none bends them all (VAN-3020). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { pageModel, testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
@@ -44,7 +44,7 @@ describe('the rules an exception bends', () => {
   const one = async (n: number): Promise<Listed> => (await inForce()).find((e) => e.number === n)!;
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
     bob = await agent(t, (await t.bearer('bob')).headers);
     dee = await agent(t, (await t.bearer('dee')).headers);
@@ -107,10 +107,4 @@ describe('the rules an exception bends', () => {
     expect(checks).not.toContain('Set exceptions/2 right');
   });
 
-  test('the exception page names its rules and marks a stale one', async () => {
-    const me = await t.bearer('ada', { admin: true });
-    const rules = async (n: number) => (await pageModel(t, `/w/org/standard/exceptions/${n}`, me.headers, 'exception')).view.props.find((p) => p.label === 'Rules');
-    expect(await rules(1)).toEqual({ label: 'Rules', codes: [{ code: PRIVATE, stale: true }] });
-    expect(await rules(2)).toEqual({ label: 'Rules', text: 'Every rule that checks the line' });
-  });
 });

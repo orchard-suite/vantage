@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { agent } from '../mcp/testing.ts';
-import { pageModel, testApp, SAMPLE_YAML } from '../testing.ts';
+import { world, SAMPLE_YAML } from '../testing.ts';
 import { DecisionPatchSchema, type Decision } from './types.ts';
 
 const RECORD = {
@@ -18,8 +18,7 @@ const RECORD = {
   alternatives: [{ option: 'Shared database', rejected: 'Two writers drift.' }],
 };
 
-async function seeded() {
-  const t = await testApp();
+const registry = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const doc = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
@@ -27,24 +26,23 @@ async function seeded() {
   const slug = (doc.body['document'] as { id: string; slug: string }).slug;
   const reg = await t.json(`/api/v1/workspaces/${ws.slug}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Shop decisions' }) });
   expect(reg.status).toBe(201);
+  return { me, ws, documentId, slug };
+});
+
+async function seeded() {
+  const t = await registry();
+  const { me } = t.made;
   const create = async (extra: Record<string, unknown> = {}) => t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, ...extra }) });
-  return { t, me, ws, documentId, slug, create };
+  return { t, ...t.made, create };
 }
 
 const dec = (body: Record<string, unknown>): Decision => body['decision'] as Decision;
 
 describe('decision records', () => {
-  test('a registry prefix is unique in the organization, and ADR is never one', async () => {
-    const { t, me, ws } = await seeded();
+  test('a registry prefix is unique and never ADR; records take the next number in their category, never twice, and search finds them', async () => {
+    const { t, me, ws, create } = await seeded();
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Again' }) })).status).toBe(409);
     expect((await t.json(`/api/v1/workspaces/${ws.slug}/registries`, { method: 'POST', headers: me.headers, body: JSON.stringify({ prefix: 'ADR', name: 'No' }) })).status).toBe(400);
-    const list = (await t.json('/api/v1/registries', { headers: me.headers })).body['registries'] as { prefix: string; categories: unknown[] }[];
-    expect(list.map((r) => r.prefix)).toEqual(['SHOP']);
-    expect(list[0]!.categories).toHaveLength(7);
-  });
-
-  test('records take the next number in their category, and a number is never handed out twice', async () => {
-    const { t, me, create } = await seeded();
     const a = dec((await create()).body);
     expect(a.ref).toBe('SHOP-2001');
     expect(a.machineRef).toMatch(/^adr:[0-9A-Z]{26}$/);
@@ -54,6 +52,8 @@ describe('decision records', () => {
     expect((await create({ category: 8 })).status).toBe(400);
     // The owner holds the authority (VAN-3073), so a record may name nobody else.
     expect((await create({ deciders: [] })).status).toBe(201);
+    const hits = (q: string) => t.json(`/api/v1/search?q=${encodeURIComponent(q)}`, { headers: me.headers }).then((r) => (r.body['decisions'] as { ref: string }[]).map((d) => d.ref));
+    expect(await hits('SHOP-2001')).toEqual(['SHOP-2001']);
   });
 
   test('a refinement edits in place and moves Last updated; a minor fix does not; history keeps each', async () => {
@@ -67,13 +67,9 @@ describe('decision records', () => {
     expect((await patch({ status: 'superseded' })).status).toBe(400);
     const history = (await t.json('/api/v1/decisions/SHOP-2001/history', { headers: me.headers })).body['revisions'] as { message: string }[];
     expect(history.map((h) => h.message)).toEqual(['fixed wording', 'fixed wording', 'refined', 'created']);
-  });
-
-  test('the OpenAPI document lists the refine fields flat, as the hub reads them', async () => {
-    const { t } = await seeded();
+    // The OpenAPI document lists the refine fields flat, as the hub reads them.
     const paths = (await t.json('/api/v1/openapi.json')).body['paths'] as Record<string, Record<string, { requestBody: { content: { 'application/json': { schema: { properties: Record<string, unknown> } } } } }>>;
-    const props = Object.keys(paths['/decisions/{ref}']!['patch']!.requestBody.content['application/json'].schema.properties).sort();
-    expect(props).toEqual(Object.keys(DecisionPatchSchema.shape).sort());
+    expect(Object.keys(paths['/decisions/{ref}']!['patch']!.requestBody.content['application/json'].schema.properties).sort()).toEqual(Object.keys(DecisionPatchSchema.shape).sort());
   });
 
   test('a pivot supersedes: the new record links back and governs the same boxes, the old one keeps its body', async () => {
@@ -91,7 +87,7 @@ describe('decision records', () => {
     expect((await t.json('/api/v1/decisions/SHOP-2001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify(RECORD) })).status).toBe(400);
   });
 
-  test('a record governs boxes; the document lists it per box, and resolves what its YAML cites', async () => {
+  test('a record governs boxes; the document lists it per box and resolves what its YAML cites; a save refuses a citation of no record', async () => {
     const { t, me, ws, slug, documentId, create } = await seeded();
     expect((await create({ governs: [{ document: slug, box: 'no-such-box' }] })).status).toBe(400);
     const d = dec((await create({ governs: [{ document: `${ws.slug}/${slug}`, box: 'shop-api' }, { document: slug, view: 'context' }] })).body);
@@ -101,11 +97,7 @@ describe('decision records', () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ ref: 'SHOP-2001', boxes: ['shop-api'], views: ['context'], url: `/w/${ws.slug}/decisions/SHOP-2001` });
     expect(r.body['cited']).toEqual({ 'SHOP-2001': d.id });
-  });
-
-  test('a save refuses a citation that names no record', async () => {
-    const { t, me, ws, create } = await seeded();
-    await create();
+    // A save refuses a citation that names no record.
     const save = (cite: string) => t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: `cites ${cite}`, yaml: `nodes:\n  - { name: Orders API, decisions: [${cite}] }\n` }) });
     expect((await save('SHOP-2001')).status).toBe(201);
     const bad = await save('SHOP-2999');
@@ -123,28 +115,6 @@ describe('decision records', () => {
     expect(((await t.json('/api/v1/registries', { headers: other.headers })).body['registries'] as unknown[]).length).toBe(0);
   });
 
-  test('search finds a record by its words and its citation, beside documents', async () => {
-    const { t, me, create } = await seeded();
-    await create();
-    const hits = (q: string) => t.json(`/api/v1/search?q=${encodeURIComponent(q)}`, { headers: me.headers }).then((r) => (r.body['decisions'] as { ref: string }[]).map((d) => d.ref));
-    expect(await hits('drift')).toEqual(['SHOP-2001']);
-    expect(await hits('SHOP-2001')).toEqual(['SHOP-2001']);
-  });
-
-  test('the registry tab and a record page render, and a body citation links its record', async () => {
-    const { t, me, ws, create } = await seeded();
-    await create();
-    await create({ title: 'Read replicas stay private', context: 'Follows [[decision:ADR-2001]] and SHOP-2001.' });
-    const tab = (await pageModel(t, `/w/${ws.slug}/records?status=accepted`, me.headers, 'records')).view.list!;
-    const rows = tab.groups.flatMap((g) => g.rows);
-    expect(rows.map((r) => r.ref)).toContain('SHOP-2001');
-    expect(rows.map((r) => r.title)).toContain('Read replicas stay private');
-    const page = (await pageModel(t, `/w/${ws.slug}/decisions/SHOP-2002`, me.headers, 'record')).view;
-    expect(page.title).toBe('Read replicas stay private');
-    expect(page.context.html).toContain(`href="http://hub.test/w/${ws.slug}/decisions/SHOP-2001"`);
-    const moved = await t.app.request(`/w/elsewhere/decisions/SHOP-2002`, { headers: me.headers });
-    expect(moved.status).toBe(302);
-  });
 });
 
 describe('decision tools', () => {

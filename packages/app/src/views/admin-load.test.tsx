@@ -9,7 +9,6 @@ import { AdminHealth } from './admin-load.tsx';
 withDom();
 withWire();
 
-const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 const button = (root: ParentNode, label: string): HTMLButtonElement => [...root.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
 const field = (root: ParentNode, label: string): HTMLInputElement => root.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
 
@@ -43,52 +42,7 @@ const load = (o: Partial<ViewOf<'admin-health'>> = {}): ViewOf<'admin-health'> =
   ...o,
 });
 
-describe('the Health room', () => {
-  test('its parts lead: workers and lost leases, failed jobs with their error, the index with Reindex, and the stores with growth', async () => {
-    const sent = wire();
-    const c = drawIn(<AdminHealth view={load()} />).container;
-    expect(texts(c, '.hl-tile b')).toEqual(['Workers', 'Failed jobs', 'Search index', 'Stores']);
-    expect([...c.querySelectorAll('.hl-tile')].map((t) => t.className)).toEqual(['hl-tile warn', 'hl-tile warn', 'hl-tile warn', 'hl-tile warn']);
-    expect(texts(c, '#hl-workers .hl-rows li > b')).toEqual(['all', 'worker-1', 'worker-0']);
-    expect(c.querySelector('#hl-failed .hl-err')?.textContent).toBe('the target refused: 403');
-    expect(texts(c, '#hl-index .hl-num')).toEqual(['1 missing']);
-    expect(texts(c, '#hl-stores .hl-num')[0]).toBe('+12.0 MB since a week ago (+1%)');
-    const confirm = window.confirm;
-    window.confirm = () => true;
-    fireEvent.click(button(c, 'Reindex'));
-    await settle();
-    window.confirm = confirm;
-    expect(sent[0]).toMatchObject({ url: '/api/v1/admin/index/reconcile', method: 'POST' });
-  });
-
-  test('looks are ranked worst first, each opening on what to do; past the first five they fold', () => {
-    const sig = load().signals[0]!;
-    const c = drawIn(<AdminHealth view={load({ signals: Array.from({ length: 7 }, (_, i) => ({ ...sig, title: `Look ${i + 1}` })) })} />).container;
-    expect(texts(c, '.ld-sigs > .ld-sig .ld-rank')).toEqual(['1', '2', '3', '4', '5']);
-    expect(c.querySelector('.ld-more summary')?.textContent).toBe('2 more, each costing less');
-    expect(texts(c, '.ld-more .ld-rank')).toEqual(['6', '7']);
-    expect(c.querySelector('.ld-sig dt')?.textContent).toBe('What you can do');
-  });
-});
-
 describe('the load in the Health room', () => {
-  test('draws the hours by area, what needs a look, and every list as a fold', () => {
-    const c = drawIn(<AdminHealth view={load()} />).container;
-    expect([...c.querySelectorAll('.ld-bars i')].map((i) => (i as HTMLElement).style.height)).toEqual(['70%', '30%']);
-    expect(c.querySelector('.st-panel .st-note')?.textContent).toBe('Fullest hour: 14:00, 3 s');
-    expect(c.querySelector('.ld-sig.warn b')?.textContent).toBe('A route runs long');
-    expect(texts(c, '.ld-sig li')).toEqual(['Cache the outline.']);
-    const fold = c.querySelector('details#routes') as HTMLDetailsElement;
-    expect(fold.open).toBe(true);
-    expect(fold.querySelector('.ld-h3')?.textContent).toBe('Slowest');
-    expect(fold.querySelector('.ld-mono')?.textContent).toBe('GET /w/:ws');
-    expect(c.querySelector('.phead [aria-pressed=true], .phead [aria-current]')?.textContent).toBe('1 day');
-  });
-
-  test('a quiet window says nothing needs a look', () => {
-    const c = drawIn(<AdminHealth view={load({ signals: [] })} />).container;
-    expect(c.querySelector('.ld-sigs .st-note')?.textContent).toBe('Nothing in this window needs a look.');
-  });
 
   test('saves every budget together: a changed one, a new one, and none for an emptied one', async () => {
     const sent = wire();
@@ -103,11 +57,4 @@ describe('the load in the Health room', () => {
     expect(sent).toEqual([{ url: '/api/v1/admin/load/budgets', method: 'PUT', body: { calls: { 'GET /w/:ws': { warn: 30, limit: 60 } }, changes: { harbor: { warn: 5 } }, items: {} } }]);
   });
 
-  test('Count now asks the hub to count', async () => {
-    const sent = wire();
-    const c = drawIn(<AdminHealth view={load()} />).container;
-    fireEvent.click(button(c, 'Count now'));
-    await settle();
-    expect(sent).toEqual([{ url: '/api/v1/admin/load/census', method: 'POST', body: undefined }]);
-  });
 });

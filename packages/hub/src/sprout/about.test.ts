@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { createLive } from '../live.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, SPROUT_PAGE, type ConversationSummary } from './contract.ts';
-import { pageModel, testApp } from '../testing.ts';
+import { pageModel, bare } from '../testing.ts';
 import type { SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { aboutText, STEP_OPENED, untoldAbout } from './about.ts';
@@ -17,7 +17,7 @@ const AGENTIC = 'title: Team work\nkind: { prefix: TW, name: Team work, base: ag
 const engine: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
 
 async function hub() {
-  const t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
   const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {

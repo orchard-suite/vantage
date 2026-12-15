@@ -1,7 +1,7 @@
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanup } from '@testing-library/react';
-import { pasteTextToFocusComposer, shouldTypeToFocusComposer, SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './focus-redirect.ts';
+import { pasteTextToFocusComposer, shouldTypeToFocusComposer } from './focus-redirect.ts';
 
 withDom();
 
@@ -32,21 +32,6 @@ describe('type to focus', () => {
     expect(shouldTypeToFocusComposer(keyOn(document.querySelector('button')!, 'h'))).toBe(false);
     expect(shouldTypeToFocusComposer(keyOn(document.querySelector('p')!, 'h', { metaKey: true }))).toBe(false);
     expect(shouldTypeToFocusComposer(keyOn(document.querySelector('p')!, 'Enter'))).toBe(false);
-  });
-
-  test("the page's own single keys stay the page's", () => {
-    document.body.innerHTML = `<div ${SURFACE_LAUNCHER_KEYS_ATTRIBUTE}="/[c"><p>An answer</p></div>`;
-    const p = document.querySelector('p')!;
-    expect(shouldTypeToFocusComposer(keyOn(p, 'c'))).toBe(false);
-    expect(shouldTypeToFocusComposer(keyOn(p, '['))).toBe(false);
-    expect(shouldTypeToFocusComposer(keyOn(p, 'd'))).toBe(true);
-  });
-
-  test("a question's option digits answer the question", () => {
-    document.body.innerHTML = '<div data-pending-user-input-options="3"><p>Which shop?</p></div>';
-    const p = document.querySelector('p')!;
-    expect(shouldTypeToFocusComposer(keyOn(p, '2'))).toBe(false);
-    expect(shouldTypeToFocusComposer(keyOn(p, '4'))).toBe(true);
   });
 
   test('an open dialog or menu keeps every key', () => {

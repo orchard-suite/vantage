@@ -15,6 +15,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import { Icon } from '../kit/icon.tsx';
+import { initials } from '../lib/people.ts';
 import { columnsOf, dodge, rowsByPixels } from './day-axis.ts';
 import { isTalk } from './day-plot.ts';
 import { APP, JOIN_EARLY_MIN, MADE, SHOW, calWord, minutesWord, talkName } from './day-bits.tsx';
@@ -31,6 +32,8 @@ export interface LaneIn {
   readonly width: number;
   readonly mark: MarkOf;
   readonly clock: (at: string) => string;
+  /** Colleagues' photos by photo id; a missing one draws initials. */
+  readonly photos: ReadonlyMap<string, string | null>;
 }
 
 /** The calendar's strip, and each meeting's row, in pixels. */
@@ -133,9 +136,15 @@ export function mailLane({ ins, outs, l }: { readonly ins: readonly Activity[]; 
         continue;
       }
       const a = m.a;
-      const cls = up ? `${a.outside ? ' m-ext' : ''}${a.other ? ' m-small' : ''}${a.manager ? ' m-mgr' : ''}${a.important ? ' m-imp' : ''}${a.moved === 'deleted' || a.moved === 'archived' ? ' m-gone' : ''}` : '';
-      const said = up ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}` : `To ${a.who.join(', ') || 'nobody named'}: ${a.title}`;
-      dots.push(<button key={a.id} type="button" className={`rb-dot dk-${a.kind}${cls}`} style={{ left: px(m.x), top: y }} {...l.mark(a.id, [a], said)} />);
+      const face = up && !!a.photo && !a.other;
+      const cls = up ? `${a.outside ? ' m-ext' : ''}${a.other ? ' m-small' : ''}${face ? ' m-face' : ''}${a.alert ? ' m-bell' : ''}${a.manager ? ' m-mgr' : ''}${a.important ? ' m-imp' : ''}${a.moved === 'deleted' || a.moved === 'archived' ? ' m-gone' : ''}` : '';
+      const said = up ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.alert ? ', an alert' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}` : `To ${a.who.join(', ') || 'nobody named'}: ${a.title}`;
+      const photo = face ? l.photos.get(a.photo!) : undefined;
+      dots.push(
+        <button key={a.id} type="button" className={`rb-dot dk-${a.kind}${cls}`} style={{ left: px(m.x), top: y }} {...l.mark(a.id, [a], said)}>
+          {face ? photo ? <img src={photo} alt="" /> : <span aria-hidden="true">{initials(a.who[0] ?? '?')}</span> : a.alert && up && !a.other ? <Icon name="bell" size={9} /> : null}
+        </button>,
+      );
     }
   };
   lay(came, true, IN_STACK);

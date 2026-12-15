@@ -1,7 +1,9 @@
-/** Find across the hub answers inside the disk budget: records first, the caller's own personal workspace last and everyone else's left out, every hit linked, a miss counted (VAN-5008). */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+/** Find across the hub: what it looks in, whose it never looks in, and the call it names for the rest (VAN-5008). */
+import { expect, test } from 'bun:test';
+import { SAMPLE_YAML, world } from '../testing.ts';
+import { agent } from '../mcp/testing.ts';
+import { put } from '../tracking/write.ts';
+import { FIND_PAGE } from './items.ts';
 
 const RECORD = `---
 title: Apps sign in through one identity provider
@@ -32,78 +34,65 @@ const WITH_PAGE = `${SAMPLE_YAML.replace('description: Takes orders', 'descripti
     file: pages/guide.md
 `;
 
-const PAGE = '# Guide\n\nApps sign in before they call the Shop API.\n';
-const SCRATCH = `# Scratch\n\n${Array.from({ length: 20 }, (_, i) => `Apps sign in idea ${i}.`).join('\n')}\n`;
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
 
-describe('find across the hub', () => {
-  let t: TestApp;
-  let a: Agent;
-  let mine: string;
-  beforeAll(async () => {
-    t = await testApp();
-    a = await agent(t, (await t.bearer('ada')).headers);
-    await a.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
-    await a.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'platform', prefix: 'PLAT', name: 'Platform decisions' } });
-    await a.call('vantage_write', { writes: [{ address: 'PLAT', text: RECORD }] });
-    await a.call('vantage_write', { writes: [{ address: 'platform/shop', text: WITH_PAGE }, { address: 'platform/shop/pages/guide.md', text: PAGE }] });
-    const saved = await a.call('vantage_write', { writes: [{ address: '~/scratch', text: WITH_PAGE }, { address: '~/scratch/pages/guide.md', text: SCRATCH }] });
-    mine = /saved (\S+)\/scratch version/.exec(saved)![1]!;
-  });
-  afterAll(async () => {
-    await t.ctx.db.close();
-  });
+/** A shared space with a record, a page, and one more item than a page of find holds; ada and grace each keep a page of their own. */
+const shop = world(async (t) => {
+  const ada = await t.bearer('ada');
+  const grace = await t.bearer('grace');
+  const a = await agent(t, ada.headers);
+  await a.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
+  await a.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'platform', prefix: 'PLAT', name: 'Platform decisions' } });
+  await a.call('vantage_write', { writes: [{ address: 'PLAT', text: RECORD }, { address: 'platform/shop', text: WITH_PAGE }, { address: 'platform/shop/pages/guide.md', text: '# Guide\n\nApps sign in before they call the Shop API.\n' }, { address: 'platform/shop-work', text: WORK }] });
+  const saved = await a.call('vantage_write', { writes: [{ address: '~/scratch', text: WITH_PAGE }, { address: '~/scratch/pages/guide.md', text: '# Scratch\n\nApps sign in idea.\n' }] });
+  const g = await agent(t, grace.headers);
+  const theirs = await g.call('vantage_write', { writes: [{ address: '~/notes', text: WITH_PAGE }, { address: '~/notes/pages/guide.md', text: '# Notes\n\nApps sign in from grace.\n' }] });
+  const own = (text: string, name: string): string => new RegExp(`saved (\\S+)/${name} version`).exec(text)![1]!;
+  // Even granted grace's personal space, ada's search across the hub never looks there.
+  await t.json(`/api/v1/workspaces/${own(theirs, 'notes')}/grants`, { method: 'POST', body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: ada.principal.userId }), headers: grace.headers });
+  for (let i = 0; i <= FIND_PAGE; i++) await put(t.ctx, ada.principal, { kind: 'SW', title: i === FIND_PAGE ? 'Cache the Prices' : `Stock the till ${i}` }, `p${i}`);
+  return { ada: ada.headers, grace: grace.headers, mine: own(saved, 'scratch'), theirs: own(theirs, 'notes') };
+});
 
-  test('records come before documents, and each thing is linked once above its lines', async () => {
-    const found = await a.call('vantage_find', { query: 'apps sign in' });
-    const lines = found.split('\n');
-    const record = lines.findIndex((l) => l.startsWith('PLAT-2001:'));
-    const page = lines.findIndex((l) => l.startsWith('platform/shop/pages/guide.md:'));
-    expect(record).toBeGreaterThan(0);
-    expect(page).toBeGreaterThan(record);
-    expect(lines).toContain('[PLAT-2001 (Apps sign in through one identity provider)](http://hub.test/w/platform/decisions/PLAT-2001)');
-    expect(lines).toContain('platform/shop  http://hub.test/w/platform/shop');
-    expect(lines).toContain('platform/shop/pages/guide.md:3: Apps sign in before they call the Shop API.');
-    expect(lines.filter((l) => l.includes('http://hub.test/w/platform/decisions/PLAT-2001'))).toHaveLength(1);
-  });
+test("a find across the hub reads a record, a page, and an item, the caller's own space last, and never another person's space", async () => {
+  const t = await shop();
+  const { mine, theirs } = t.made;
+  const a = await agent(t, t.made.ada);
+  const found = (await a.call('vantage_find', { query: 'apps sign in' })).split('\n');
+  const at = (start: string): number => found.findIndex((l) => l.startsWith(start));
+  expect(found).toContain('[PLAT-2001 (Apps sign in through one identity provider)](http://hub.test/w/platform/decisions/PLAT-2001)');
+  expect(found).toContain('platform/shop/pages/guide.md:3: Apps sign in before they call the Shop API.');
+  expect(at('PLAT-2001:')).toBeGreaterThan(0);
+  expect(at('platform/shop/pages/guide.md:')).toBeGreaterThan(at('PLAT-2001:'));
+  expect(at(`${mine}/scratch/pages/guide.md:`)).toBeGreaterThan(at('platform/shop/pages/guide.md:'));
+  expect(found.join('\n')).not.toContain(theirs);
+  expect(await (await agent(t, t.made.grace)).call('vantage_find', { query: 'apps sign in' })).not.toContain(`${mine}/`);
+  expect(await a.call('vantage_find', { query: 'cache prices' })).toContain('[SW-61 (Cache the Prices)]');
+  // A miss answers counts and the call that reads more, never loose lines.
+  const missed = await a.call('vantage_find', { query: 'how do apps sign in' });
+  expect(missed).not.toMatch(/:\d+: /);
+  expect(missed.split('\n').at(-1)).toBe('more: vantage_outline PLAT-2001 and read a part, or vantage_find fewer words in: PLAT-2001');
+});
 
-  test("the caller's own personal space is looked in after the shared ones, and another person's never is", async () => {
-    const found = (await a.call('vantage_find', { query: 'apps sign in' })).split('\n');
-    const own = found.findIndex((l) => l.startsWith(`${mine}/scratch/pages/guide.md:`));
-    expect(own).toBeGreaterThan(found.findIndex((l) => l.startsWith('platform/shop/pages/guide.md:')));
-    const bob = await t.bearer('bob');
-    const b = await agent(t, bob.headers);
-    const theirs = /saved (\S+)\/notes version/.exec(await b.call('vantage_write', { writes: [{ address: '~/notes', text: WITH_PAGE }, { address: '~/notes/pages/guide.md', text: '# Notes\n\nApps sign in from bob.\n' }] }))![1]!;
-    // Even granted bob's personal workspace, a search across the hub never looks there.
-    await t.json(`/api/v1/workspaces/${theirs}/grants`, { method: 'POST', body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: (await t.bearer('ada')).principal.userId }), headers: bob.headers });
-    expect(await a.call('vantage_find', { query: 'apps sign in' })).not.toContain(theirs);
-    expect(await b.call('vantage_find', { query: 'apps sign in' })).not.toContain(`${mine}/`);
-    const named = await a.call('vantage_find', { query: 'apps sign in', in: '~' });
-    expect(named).toContain(`${mine}/scratch/pages/guide.md:3: Apps sign in idea 0.`);
-    expect(named).toContain(`http://hub.test/w/${mine}/scratch`);
-  });
-
-  test('a miss answers counts per thing and the call that reads more, never loose lines', async () => {
-    const missed = await a.call('vantage_find', { query: 'how do apps sign in' });
-    const lines = missed.split('\n');
-    expect(lines[0]).toMatch(/^no line holds every word in \d+ things \(best matches, yours last\); some words are in:$/);
-    expect(lines[1]).toBe('[PLAT-2001 (Apps sign in through one identity provider)](http://hub.test/w/platform/decisions/PLAT-2001): 2 lines with apps, sign');
-    expect(lines).toContain('platform/shop: 1 line with apps, sign  http://hub.test/w/platform/shop');
-    expect(lines).toContain('platform/shop/pages/guide.md: 1 line with apps, sign  http://hub.test/w/platform/shop');
-    expect(lines.at(-1)).toBe('more: vantage_outline PLAT-2001 and read a part, or vantage_find fewer words in: PLAT-2001');
-    expect(missed).not.toMatch(/:\d+: /);
-    // The caller's own scratch counts too, after every shared thing.
-    expect(lines.findIndex((l) => l.includes('/scratch'))).toBeGreaterThan(lines.findIndex((l) => l.startsWith('platform/shop/pages/guide.md:')));
-  });
-
-  test('count answers each thing with its link', async () => {
-    const counted = await a.call('vantage_find', { query: 'apps sign in', count: true });
-    expect(counted.split('\n')[1]).toBe('[PLAT-2001 (Apps sign in through one identity provider)](http://hub.test/w/platform/decisions/PLAT-2001): 2');
-  });
-
-  test('a pattern across the hub looks where its words are, and one with no word names where to look', async () => {
-    const found = await a.call('vantage_find', { query: 'sign in.*(shop|token)', regex: true });
-    expect(found).toContain('platform/shop/pages/guide.md:3: Apps sign in before they call the Shop API.');
-    expect(found).toContain('Apps sign in with a short lived token.');
-    expect((await a.attempt('vantage_find', { query: '\\d+', regex: true })).text).toContain('a pattern with no word of three letters needs a place to look');
-  });
+test('a pattern reads one page of a kind and names the page that opens the next; a pattern with no place or no such kind is refused', async () => {
+  const t = await shop();
+  const a = await agent(t, t.made.ada);
+  const kind = 'platform/work/shop-work';
+  // The kind reads newest first: the last item made is on the first page, the first one made on the next.
+  const first = await a.call('vantage_find', { query: 'prices|till 0$', regex: true, in: kind });
+  const next = /more: vantage_find in: (\S+)/.exec(first)?.[1];
+  expect(next).toBe(`${kind}#page-2`);
+  expect(first).toContain('Cache the Prices');
+  const second = await a.call('vantage_find', { query: 'prices|till 0$', regex: true, in: next! });
+  expect(second).toContain(`items ${FIND_PAGE + 1}-${FIND_PAGE + 1} of ${FIND_PAGE + 1}`);
+  expect(second).toContain('Stock the till 0');
+  // An agent writes (?i) as other engines take it; matchCase is the hub's own switch.
+  expect(await a.call('vantage_find', { query: '(?i)PRICES', regex: true, in: kind })).toContain('Cache the Prices');
+  expect(await a.call('vantage_find', { query: 'prices', regex: true, matchCase: true, in: kind })).not.toContain('Cache the Prices');
+  expect(await a.call('vantage_find', { query: 'cache|stock', regex: true, in: 'platform' })).toContain(`more: vantage_find in: one of ${kind}`);
+  expect((await a.attempt('vantage_find', { query: 'cache', in: 'platform/work/requests' })).text).toContain('no kind platform/requests');
+  expect((await a.attempt('vantage_find', { query: '\\d+', regex: true })).text).toContain('a pattern with no word of three letters needs a place to look');
 });

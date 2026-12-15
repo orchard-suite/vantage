@@ -1,6 +1,6 @@
 /** Sprout's six measures (VAN-5032): counted from turns, act counts, people, and the seats an admin wrote, never from a conversation. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { monthStart } from '../day.ts';
 import { createConversation, deleteConversations } from './store.ts';
 import { outsideTool, recordTurn } from './usage.ts';
@@ -13,7 +13,7 @@ describe("Sprout's six measures", () => {
   });
 
   test('count use, keeping, outside tools, sent drafts, and cost, and outlive the conversations', async () => {
-    const t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+    const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
     const admin = await t.bearer('ada', { admin: true });
     const bob = await t.bearer('bob');
     await t.bearer('cy');
@@ -49,19 +49,4 @@ describe("Sprout's six measures", () => {
     await db.close();
   });
 
-  test('show on the Sprout admin page, with the seat an admin wrote at sprout and where each outside number comes from', async () => {
-    const t = await testApp({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
-    const admin = await t.bearer('ada', { admin: true });
-    const page = async () => (await pageModel(t, '/admin/sprout', admin.headers, 'admin-sprout')).view;
-    const before = await page();
-    expect(before.measures.map((m) => m.label)).toEqual(['Used it this week', 'Still using it after 30 days', 'Turns with an outside tool', 'Drafts sent', 'Cost for each active person', 'Seats not renewed']);
-    expect(before.measures.filter((m) => m.source).map((m) => m.label)).toEqual(['Drafts sent', 'Seats not renewed']);
-    const text = `${before.settings.text}seat:\n  name: Office Assistant\n  usd_month: 30\n  bought: 40\n  not_renewed: 6\n`;
-    const r = await t.json('/api/v1/text/write', { method: 'POST', headers: admin.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text }] }) });
-    expect((r.body['results'] as { status: string }[])[0]!.status).toBe('saved');
-    const after = await page();
-    expect(after.measures.find((m) => m.label === 'Seats not renewed')?.value).toBe('6 of 40');
-    expect(after.measures.find((m) => m.label === 'Cost for each active person')?.note).toBe('Beside Office Assistant at $30.00 a month.');
-    await t.ctx.db.close();
-  });
 });

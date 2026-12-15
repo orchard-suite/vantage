@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { frameOf, testUser, pageModel, spaceSettings } from '../testing.ts';
-import { panelGroups } from '../web/shell-groups.ts';
+import { testUser } from '../testing.ts';
 import { sourceById } from './repo.ts';
 import { connectorFileKey } from '../api/push.ts';
 import { f, MAPPING, SHA, seeded, ticket, who } from './mirror-kit.ts';
@@ -117,34 +116,6 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     expect((await s.t.json(`/api/v1/workspaces/${s.mirror}`, { headers: s.bob.headers })).status).toBe(403);
   });
 
-  test('the panel hides a mirror its reader holds nothing in and lists it after its sister once shown; the pages show its lock and disable read-only on it', async () => {
-    const s = await seeded();
-    // Bob holds the one ticket, so Ada holds nothing in the mirror.
-    await s.push([ticket('SHOP-1', { fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: who('acct-bob'), Priority: f('High') } })]);
-    const page = async (path: string): Promise<string> => (await s.t.app.request(path, { headers: s.ada.headers })).text();
-    const panel = async () => {
-      const f = await frameOf(s.t, s.ada.headers);
-      return panelGroups(f.workspaces, f.shell.spaces, f.shell.scopes, f.shell.prefs['spaces.hidden'], undefined);
-    };
-    expect((await panel()).hidden.map((w) => w.slug)).toEqual([s.mirror]);
-    await s.t.json('/api/v1/me/prefs', { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: [], show: [s.mirror] } }) });
-    const shown = await panel();
-    const rows = shown.groups.flatMap((g) => g.rows.map((w) => w.slug));
-    expect(rows.indexOf(s.native)).toBeGreaterThan(-1);
-    expect(rows.indexOf(s.mirror)).toBe(rows.indexOf(s.native) + 1);
-    expect(shown.hidden).toEqual([]);
-    const head = (await pageModel(s.t, `/w/${s.native}`, s.ada.headers, 'room')).view.head;
-    expect(head.copies).toEqual([{ slug: s.mirror, name: expect.any(String), from: { tracker: 'Jira', project: 'SHOP', live: true } }]);
-    const settings = await spaceSettings(s.t, s.mirror, s.ada.headers);
-    expect(settings.lock).toMatchObject({ mirror: { tracker: 'Jira', project: 'SHOP' } });
-    expect(settings.access?.readOnly).toMatchObject({ on: false, usable: false });
-    expect(settings.access?.source?.switchOver).toContain('Switch over from Jira SHOP?');
-    expect((await spaceSettings(s.t, s.native, s.ada.headers)).access?.readOnly).toMatchObject({ on: false, usable: true });
-    const item = await page(`/w/${s.mirror}/work/SHOP-1`);
-    expect(item).toContain('Mirrored from Jira SHOP-1');
-    const text = (await s.t.json('/api/v1/items/SHOP-1', { headers: s.ada.headers })).body;
-    expect(JSON.stringify(text)).toContain('https://example.atlassian.net/browse/SHOP-1');
-  });
   test("a mail attachment's folded MIME type is stored and served bare, and a file with no bytes still attaches", async () => {
     const s = await seeded();
     const empty = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';

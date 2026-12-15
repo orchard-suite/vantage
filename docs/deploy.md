@@ -1201,17 +1201,48 @@ nightly checks.
   and the build fails when the median of its rounds' p95 passes 1.25 times
   the release's. A shared runner's speed swings from run to run, so a fixed
   limit in seconds would judge the machine, not the change. A speed target
-  is measured on a copy of real data, not on CI.
-- `scripts/bench/tracking.ts` is that copy for tracked work (VAN-0001). It
-  reads the kinds, items, notes, and links of the workspaces it is named
-  from a hub, as the person whose token it is, with every name made up and
-  nothing written to a file; writes them `--scale` times (ten by default)
-  into a hub of its own on the Postgres it is given; and times the
-  tracking tasks through the agent door: the queue, a claim, a read, a
-  move, a finish, a program read, a forecast and a kind's flow, and the
-  push to a stand-in catalog after a change. A task fails when it errs or
-  answers past its budget (VAN-0002). The hub's database is dropped when
-  the bench ends.
+  is measured on data the shape and size of real use, not on CI.
+- `scripts/scenario/` is the hub's scenario script (DEV-3004). `counts.ts`
+  reads a hub's newest census as an admin and writes its shape: people,
+  each workspace's items, events, and documents, records, comments, links,
+  how large an event's text is, and how many events are notes. It is
+  counts only; no name or record crosses. `scenario.ts` builds a shape,
+  times a scale, into a hub through its own API: people, workspaces with a
+  work kind and a roadmap kind, items moved along their lifecycle and
+  linked to roadmap items, history of notes and watches, documents with
+  pages, comments, and decision records. Every name and word is made up.
+  It writes into a running hub that signs people in from the proxy's
+  headers (`--hub`), or starts one on a database of its own (`--server`,
+  `--database`). `scripts/bench/perf.ts build` pads a bench hub with it.
+- A load test runs against a twin, never against a hub people use: item
+  events and old months are kept forever (VAN-3006, VAN-3122), so a test
+  cannot write into a live hub. A twin is a dev environment of the hub
+  (DEV-3003): the same chart and images, on the same kind of servers,
+  with a database server of its own restored from production's backups
+  when it is made, under one approval, and a file store of its own. Its
+  hub signs people in from the proxy's headers (`AUTH_MODE=proxy`) and is
+  reached only through a port forward from the machine that runs the
+  bench, so the bench can be its made-up people. Then:
+
+  ```sh
+  bun scripts/bench/perf.ts pad --hub http://localhost:8080 \
+    --database-url postgres://...twin... [--times 10]
+  bun scripts/bench/perf.ts run --hub http://localhost:8080 \
+    [--levels 1,10,200] [--seconds 60] [--redraws 1] [--json run.json] \
+    [--database-url ... --statements]
+  ```
+
+  `pad` makes the bench's lead, `person-1@example.com`, the twin's admin
+  in the twin's database, reads the twin's census (counts only), and
+  builds `--times` minus one more of the same shape through the twin's
+  API with the scenario script, all made up. `run` drives page loads,
+  reads, writes, patches, and agents' tools at each level of people, with
+  `--redraws` bulk redraws a minute beside them (a new space icon
+  re-renders every document in the space), and prints p50, p95, and p99
+  for each surface, then the hub's own timings of the same routes from
+  its ledger: on a twin nobody else uses, the two measure the same loads,
+  from outside and from inside. Remove the twin with dev when the run is
+  recorded; its database goes with it. `perf.ts drop` refuses a twin.
 - `scripts/bench/access.ts` times the check that hides restricted,
   unbundled, and sensitive documents (VAN-2012, VAN-3049) at the three
   sizes of ORC-1009 (`--size small|medium|large`). It seeds an

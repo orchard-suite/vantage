@@ -1,6 +1,6 @@
 /** What the palette finds as a person types: each kind, by the first letters of a key or a word anywhere, and nothing the reader may not open. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
+import { bare, SAMPLE_YAML, type TestApp } from '../testing.ts';
 import type { PaletteAnswer } from './search.ts';
 import { normalAddress } from '../auth/address.ts';
 
@@ -16,7 +16,7 @@ describe('the palette search', () => {
   };
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     ada = await t.bearer('ada');
     sam = await t.bearer('sam');
     await t.ctx.db.query("update users set display_name = 'Sam Sample' where subject = 'sam'");

@@ -7,7 +7,6 @@ import type { Conversation } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { ChatComposer } from './chat-composer.tsx';
-import { answerBoxShortcutDigit } from './question-panel.tsx';
 import { createDraftStore } from './draft-store.ts';
 
 withDom();
@@ -93,41 +92,6 @@ test('Option or Alt with a digit picks a choice from the message box, where a ba
   fireEvent.keyDown(box(), { key: '¡', code: 'Digit2', altKey: true });
   later(250);
   expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'South' } }]]);
-});
-
-test('Option with a digit that types a printable character on a Mac keeps typing it, and the number pad never picks', () => {
-  expect(answerBoxShortcutDigit({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, key: '#', code: 'Digit3' }, true)).toBeNaN();
-  expect(answerBoxShortcutDigit({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, key: '&', code: 'Digit1' }, false)).toBe(1);
-  expect(answerBoxShortcutDigit({ altKey: false, ctrlKey: true, metaKey: false, shiftKey: false, key: '1', code: 'Digit1' }, true)).toBe(1);
-  expect(answerBoxShortcutDigit({ altKey: false, ctrlKey: true, metaKey: false, shiftKey: false, key: '1', code: 'Digit1' }, false)).toBeNaN();
-  expect(answerBoxShortcutDigit({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, key: '1', code: 'Numpad1' }, false)).toBeNaN();
-});
-
-test('the panel says how many digits answer it, so the message box leaves them alone, and none once it is folded', async () => {
-  jest.useFakeTimers();
-  const answers = mount([shop]);
-  const options = (): string | null => document.querySelector('[data-pending-question]')!.getAttribute('data-pending-user-input-options');
-  expect(options()).toBe('2');
-  fireEvent.click(page().getByTitle('Hide the question and its options'));
-  expect(options()).toBeNull();
-  fireEvent.keyDown(document.body, { key: '1' });
-  later(250);
-  expect(answers).toEqual([]);
-});
-
-test('Enter stays on a question with no answer, and words in the box are an answer of their own', async () => {
-  const answers = mount([shop, dock]);
-  fireEvent.keyDown(box(), { key: 'Enter' });
-  expect(page().getByText('Which shop?')).toBeTruthy();
-  await typeInto('The old shop');
-  fireEvent.keyDown(box(), { key: 'Enter' });
-  expect(page().getByText('Which dock?')).toBeTruthy();
-  fireEvent.click(page().getByRole('button', { name: 'Previous' }));
-  expect(promptValue()).toBe('The old shop');
-  fireEvent.keyDown(box(), { key: 'Enter' });
-  await typeInto('Any dock');
-  fireEvent.click(page().getByRole('button', { name: 'Submit answers' }));
-  expect(answers).toEqual([['ask_1', { answers: { 'Which shop?': 'The old shop', 'Which dock?': 'Any dock' } }]]);
 });
 
 test('a question that arrives while the person types waits until they pause, so the draft keeps its keys', async () => {

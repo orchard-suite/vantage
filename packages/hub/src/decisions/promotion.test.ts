@@ -1,7 +1,7 @@
 /** A record has authors and an owner, its scope's authority, and climbs the scope tree with the new owner's approval (VAN-3073). */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { pageModel, testApp, type TestApp } from '../testing.ts';
+import { world, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine } from '../tracking/mine.ts';
@@ -49,6 +49,19 @@ function record(title: string, header: Record<string, unknown> = {}): string {
 
 const refIn = (answer: string): string => /([A-Z]+-\d{4})/.exec(answer)![1]!;
 
+/** Four spaces, each with a registry, under the scope tree; ada is the admin and bob stewards Platform. Carol, Dee, and Eve have not signed in. */
+const tree = world(async (t) => {
+  const ada = await t.bearer('ada', { admin: true });
+  const admin = await agent(t, ada.headers);
+  const bob = await t.bearer('bob');
+  for (const [name, prefix] of [['Plat', 'PLAT'], ['App', 'APP'], ['Shop', 'SHOP'], ['Guild', 'GLD']] as const) {
+    await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
+    await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
+  }
+  await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+  return { ada, bob };
+});
+
 describe('a record has an author and an owner, and is promoted up the scope tree', () => {
   let t: TestApp;
   let ada: { headers: Record<string, string>; principal: Principal };
@@ -58,19 +71,11 @@ describe('a record has an author and an owner, and is promoted up the scope tree
   const write = async (prefix: string, text: string): Promise<string> => refIn(await admin.call('vantage_write', { writes: [{ address: prefix, text }] }));
   const move = (args: Record<string, unknown>): Promise<string> => admin.call('vantage_tool', { tool: 'vantage_decision_move', arguments: args });
 
-  beforeAll(async () => {
-    t = await testApp();
-    ada = await t.bearer('ada', { admin: true });
+  beforeEach(async () => {
+    const seeded = await tree();
+    t = seeded;
+    ({ ada, bob } = seeded.made);
     admin = await agent(t, ada.headers);
-    bob = await t.bearer('bob');
-    for (const [name, prefix] of [['Plat', 'PLAT'], ['App', 'APP'], ['Shop', 'SHOP'], ['Guild', 'GLD']] as const) {
-      await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
-      await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
-    }
-    await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
-  }, 30_000);
-  afterAll(async () => {
-    await t.ctx.db.close();
   });
 
   test("a new record names its writer as author and its scope's steward as owner, and waits on the owner alone", async () => {
@@ -136,6 +141,9 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     expect(await waitingOn(carol.principal)).toContain(ref);
     expect((await mine(t.ctx, carol.principal)).waiting.records.rows.find((r) => r.ref === ref)?.promotion).toBe('APP');
     await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/waits on its owner, carol@example.com/);
+    // The new owner rules from a space she cannot open, and never through an agent.
+    const agentFor: Principal = { ...carol.principal, agent: { id: 'a1', label: 'claude-code on laptop' }, surface: 'mcp' };
+    await expect(ruleDecision(t.ctx, agentFor, ref, { accept: true })).rejects.toThrow(/stays with people/);
 
     d = await ruleDecision(t.ctx, carol.principal, ref, { decline: 'Platform keeps this one' });
     expect(d.ref).toBe(ref);
@@ -158,16 +166,6 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     expect(history[0]!.message).toContain('accepted by its owner: Applied owns logging');
   });
 
-  test('the new owner reads the record and rules on it from a space they cannot open, and an agent never rules', async () => {
-    const carol = await t.bearer('carol');
-    const ref = await write('PLAT', record('Backups are tested monthly', { status: 'accepted', owner: 'ada@example.com' }));
-    await move({ ref, registry: 'APP' });
-    const page = (await pageModel(t, `/w/plat/decisions/${ref}`, carol.headers, 'record')).view;
-    expect(page.ruling?.what).toBe('This record asks to move to APP. Accept to make it apply to your whole area.');
-    const agentFor: Principal = { ...carol.principal, agent: { id: 'a1', label: 'claude-code on laptop' }, surface: 'mcp' };
-    await expect(ruleDecision(t.ctx, agentFor, ref, { accept: true })).rejects.toThrow(/stays with people/);
-  });
-
   test('a record that marks inherited lines moves to another scope only once its map is clear', async () => {
     const line = await write('APP', record('Secrets live in the vault', { status: 'accepted', owner: 'ada@example.com', position: { line: 'Every secret lives in the vault.', binding: 'must', binds: ['systems'] } }));
     const edition = Number(/^edition: (\d+)$/m.exec(await admin.call('vantage_read', { addresses: ['standard/platform'] }))?.[1]);
@@ -181,7 +179,6 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/as an admin you may rule for them with forOwner: true/);
     // forOwner is an admin's: anyone else is refused, here before they can even open it, told only that it exists (VAN-3045).
     await expect(ruleDecision(t.ctx, bob.principal, ref, { accept: true, forOwner: true })).rejects.toThrow(/exists in App/);
-    expect((await pageModel(t, `/w/app/decisions/${ref}`, ada.headers, 'record')).view.ruling?.forOwner).toBe(true);
     const d = await ruleDecision(t.ctx, ada.principal, ref, { accept: true, forOwner: true });
     expect(d.status).toBe('accepted');
     const history = (await t.json(`/api/v1/decisions/${ref}/history`, { headers: ada.headers })).body['revisions'] as { message: string }[];

@@ -76,6 +76,9 @@ export interface Activity {
   readonly manager?: boolean;
   readonly important?: boolean;
   readonly other?: boolean;
+  /** A mail in from inside: from a mailbox that is no person (an alert), or from a colleague, by their directory id, which reads their photo. */
+  readonly alert?: boolean;
+  readonly photo?: string;
   /** A mail in: what the person last did with it, and the id of the sent mail of the day that answers it. */
   readonly answered?: 'replied' | 'forwarded';
   readonly answer?: string;
@@ -98,11 +101,13 @@ export interface DayWindow {
   readonly end: Date;
 }
 
-/** One call to a product, as the person, at a path under it: its status and its parsed body. */
-export type ProductCall = (path: string, query?: Readonly<Record<string, string>>) => Promise<ProductAnswer>;
+/** One call to a product, as the person, at a path under it: its status and its parsed body; with `file`, its body as a file. */
+export type ProductCall = (path: string, query?: Readonly<Record<string, string>>, file?: 'file') => Promise<ProductAnswer>;
 export interface ProductAnswer {
   readonly status: number;
   readonly body: unknown;
+  /** The answer's body as a file, when the call asked for one: its type and its bytes in base64. */
+  readonly file?: { readonly type: string; readonly data: string };
   /** The gate's own word on the call, for a refusal or a cut answer. */
   readonly said: GateSaid;
 }

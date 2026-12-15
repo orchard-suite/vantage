@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,32 +29,34 @@ const began = line({ type: 'user', timestamp: '2000-01-01T00:00:00.000Z', messag
 const call = (input: Record<string, unknown>): string => line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input }] } });
 const printed = (text: string): string => line({ type: 'user', message: { content: [{ type: 'tool_result', content: text }] } });
 
-describe('the commits a session landed', () => {
   const subject = 'feat(shop): prices answer from a cache';
 
-  test('a commit the session only read about in a log is not its own', () => {
+test('a session lands a commit it made, however git printed it, and never one it only read about in a log', () => {
+  // a commit the session only read about in a log is not its own
+  {
     const root = landedRepo(subject);
     const sha = git(root, 'rev-parse', '--short', 'HEAD');
     const transcript = [began, call({ command: 'git log --oneline -5' }), printed(`${sha} ${subject}`)].join('\n');
     expect(landedCommits(root, transcript)).toEqual([]);
-  });
-
-  test('a commit the session made quietly counts by the subject in its own command', () => {
+  }
+  // a commit the session made quietly counts by the subject in its own command
+  {
     const root = landedRepo(subject);
     const transcript = [began, call({ command: `git commit -q -m "${subject}"` }), printed('')].join('\n');
     expect(landedCommits(root, transcript).map((c) => c.sha)).toEqual([git(root, 'rev-parse', 'HEAD')]);
-  });
-
-  test('a commit whose message the session wrote to a file counts', () => {
+  }
+  // a commit whose message the session wrote to a file counts
+  {
     const root = landedRepo(subject);
     const transcript = [began, line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: '/tmp/msg', content: `${subject}\n\nWork: SW-12` } }] } }), call({ command: 'git commit -q -F /tmp/msg' })].join('\n');
     expect(landedCommits(root, transcript)).toHaveLength(1);
-  });
-
-  test('a commit git printed making still counts', () => {
+  }
+  // a commit git printed making still counts
+  {
     const root = landedRepo(subject);
     const sha = git(root, 'rev-parse', '--short', 'HEAD');
     const transcript = [began, call({ command: 'git commit -m "x"' }), printed(`[main ${sha}] ${subject}\n 1 file changed`)].join('\n');
     expect(landedCommits(root, transcript)).toHaveLength(1);
-  });
+  }
 });
+

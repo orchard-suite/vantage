@@ -1,0 +1,193 @@
+/**
+ * The `#path` part of an item (VAN-3182): every step to its done, read
+ * from the one order's lines (next.ts) and its waits, across every program
+ * on the hub, each step timed by its size as the Schedule times it
+ * (schedule.ts). It reads the facts and leaves the plan to path-plan.ts.
+ * An item the reader may not see is named only as one they may not see,
+ * and still counts.
+ */
+import { minutesText, timeText } from '@vantage/layout';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { personLabels } from '../auth/people.ts';
+import { itemLink, titledLink } from '../text/links.ts';
+import { reachOf, visibleWhere, type Found } from './access.ts';
+import { ASKED, DATE_WAIT } from './facts.ts';
+import { kindById } from './kinds.ts';
+import { laidOut, streamKinds } from './next.ts';
+import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
+import { timeOf } from './schedule.ts';
+import { sizesOf, type SizeRow } from './sizes.ts';
+import { OPEN_WAIT, WAIT_NAME } from './sql-rules.ts';
+
+/** The most items one path reads; a path past it says so. */
+export const PATH_ITEMS = 2_000;
+/** The most steps one lane names; it counts the rest. */
+export const LANE_STEPS = 15;
+/** The most lanes one answer names; it counts the rest. */
+export const PATH_LANES = 12;
+
+const HIDDEN = 'an item you may not see';
+
+interface Row {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  readonly class: string;
+  readonly parent_id: string | null;
+  readonly kind_id: string;
+  readonly workspace: string;
+  readonly size: string | null;
+  readonly day: string | null;
+  readonly holders: string[];
+  readonly asked: boolean;
+  readonly waits: { target: string; name: string; item: boolean }[];
+}
+
+/** These items and every open item under them, with what each waits on and is not closed. */
+async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<Row[]> {
+  return ctx.dbRead.query<Row>(
+    `with recursive t(id) as (select unnest($2::text[]) union select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
+     select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, w.slug as workspace, i.labels ->> 'size' as size,
+            case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, ${ASKED} as asked,
+            (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target)) order by l.target), '[]'::json)
+               from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ${OPEN_WAIT}) as waits
+       from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.id in (select id from t)`,
+    [orgId, [...ids]],
+  );
+}
+
+const waitOf = (w: Row['waits'][number]): PathWait => (w.item ? { kind: 'item', id: w.target } : w.target.startsWith('record:') ? { kind: 'record', name: w.name } : { kind: 'outside', name: w.name });
+
+/** The path to an item's done, as the reader may see it. */
+export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<{ path: Path; items: ReadonlyMap<string, PathItem>; capped: boolean }> {
+  const orgId = f.item.orgId;
+  const { streams, defs } = await laidOut(ctx.dbRead, orgId, await streamKinds(ctx.dbRead, orgId));
+  const lineOf = new Map<string, (typeof streams)[number]>();
+  for (const s of streams) for (const n of s.leaves) lineOf.set(n.id, s);
+
+  // Read outward from the item: each round reads what the last one reached, its line's other items and its waits.
+  const rows = new Map<string, Row>();
+  const asked = new Set<string>();
+  let want = [f.item.id];
+  let capped = false;
+  while (want.length) {
+    if (rows.size >= PATH_ITEMS) {
+      capped = true;
+      break;
+    }
+    for (const id of want) asked.add(id);
+    for (const r of await rowsOf(ctx, orgId, want)) rows.set(r.id, r);
+    const next = new Set<string>();
+    for (const r of rows.values()) {
+      for (const w of r.waits) if (w.item) next.add(w.target);
+      const line = lineOf.get(r.id);
+      if (line) for (const n of line.leaves) next.add(n.id);
+    }
+    want = [...next].filter((id) => !rows.has(id) && !asked.has(id));
+  }
+
+  const reach = await reachOf(ctx, p);
+  const vis = visibleWhere(reach, 3);
+  const seen = new Set((await ctx.dbRead.query<{ id: string }>(`select i.id from items i where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql}`, [orgId, [...rows.keys()], ...vis.params])).map((r) => r.id));
+  const people = await personLabels(ctx.dbRead, [...rows.values()].flatMap((r) => r.holders));
+  const sized = new Map<string, readonly SizeRow[]>();
+  for (const kindId of new Set([...rows.values()].map((r) => r.kind_id))) {
+    const k = await kindById(ctx.dbRead, kindId);
+    sized.set(kindId, k ? await sizesOf(ctx, p, k) : []);
+  }
+
+  const open = (r: Row): boolean => r.class === 'not-started' || r.class === 'in-progress';
+  const kids = new Map<string, string[]>();
+  for (const r of rows.values()) if (r.parent_id && open(r)) (kids.get(r.parent_id) ?? kids.set(r.parent_id, []).get(r.parent_id)!).push(r.id);
+  const leavesOf = (id: string): string[] => (kids.get(id) ?? []).flatMap((c) => (kids.get(c)?.length ? leavesOf(c) : [c]));
+  const items = new Map<string, PathItem>();
+  for (const r of rows.values()) {
+    const holder = r.holders.map((h) => people.get(h) ?? h).join(', ');
+    items.set(r.id, {
+      id: r.id,
+      key: r.key,
+      title: r.title,
+      workspace: r.workspace,
+      state: r.state,
+      open: open(r),
+      started: r.class === 'in-progress',
+      ...(r.size ? { size: r.size } : {}),
+      time: timeOf(sized.get(r.kind_id) ?? [], r.size ?? undefined),
+      ...(holder ? { holder } : {}),
+      asked: r.asked,
+      ...(r.day ? { day: r.day } : {}),
+      waits: r.waits.map(waitOf),
+      leaves: leavesOf(r.id),
+      visible: seen.has(r.id),
+    });
+  }
+  const lines: PathLine[] = streams
+    .filter((s) => s.leaves.some((n) => rows.has(n.id)))
+    .map((s) => ({
+      id: s.top?.id ?? `loose:${s.kindId}`,
+      ...(s.top ? { top: { key: s.top.key, title: s.top.title, workspace: s.top.workspace } } : {}),
+      running: s.leaves.some((n) => n.class === 'in-progress' || n.holders.length > 0),
+      limit: defs.get(s.kindId)?.startLimit ?? 0,
+      leaves: s.leaves.map((n) => n.id),
+    }));
+  return { path: pathOf({ target: f.item.id, items, lines }), items, capped };
+}
+
+/** The `#path` part of an item. */
+export async function pathPart(ctx: AppContext, p: Principal, f: Found): Promise<string> {
+  const { path, items, capped } = await pathFor(ctx, p, f);
+  const key = f.item.key;
+  if (path.done) return `${key} path: it is ${f.item.state}; nothing stands before it`;
+  const name = (id: string): string => {
+    const it = items.get(id);
+    if (!it || !it.visible) return HIDDEN;
+    return titledLink(it.key, it.title, itemLink(ctx, it.workspace, it.key));
+  };
+  const lineName = (l: PathLine): string => (l.top ? titledLink(l.top.key, l.top.title, itemLink(ctx, l.top.workspace, l.top.key)) : 'work under no initiative');
+  const steps = path.lanes.reduce((n, l) => n + l.steps.length, 0);
+  const out: string[] = [];
+  out.push(
+    `${key} path to done: ${steps} step${steps === 1 ? '' : 's'} in ${path.lanes.length} lane${path.lanes.length === 1 ? '' : 's'}${path.person.length ? `, after ${path.person.length} person step${path.person.length === 1 ? '' : 's'}` : ''}. Done ${minutesText(path.likely)} likely, ${minutesText(path.late)} late, in agent time once the lanes move; all the work ${minutesText(path.work)}.`,
+  );
+  if (path.unsized.length) out.push(`no size, drawn at a default time: ${path.unsized.map(name).join(', ')}`);
+  if (path.person.length) out.push('person steps first; no lane they hold moves until each is done:', ...path.person.map((s) => `  ${personLine(s, name, lineName)}`));
+  out.push('lanes, side by side; each takes its steps in the lineup, as many at once as its limit (guide#the-one-order):');
+  for (const [i, l] of path.lanes.slice(0, PATH_LANES).entries()) {
+    out.push(`  lane ${i + 1}: ${l.line ? `${lineName(l.line)}, ${l.line.running ? 'running' : 'runs nothing yet'}, ${l.line.limit ? `${l.line.limit} at a time` : 'no limit'}` : `${name(l.steps[0]!.id)}, in no initiative's line`}`);
+    for (const [j, s] of l.steps.slice(0, LANE_STEPS).entries()) {
+      const it = items.get(s.id)!;
+      const tag = s.why === 'target' ? '  <- this item' : s.why === 'started' ? '  started' : s.why === 'wait' ? `  ${key} waits on it` : '';
+      out.push(`    ${j + 1}. ${name(s.id)}  ${it.state}  ${it.size ?? 'no size'}  ${timeText(it.time)}  ends ${minutesText(s.likely)} to ${minutesText(s.late)}${tag}`);
+    }
+    if (l.steps.length > LANE_STEPS) out.push(`    and ${l.steps.length - LANE_STEPS} more in this lane`);
+    for (const x of l.skipped.slice(0, 5)) out.push(`    passed over now: ${name(x.id)}: ${x.why}`);
+  }
+  if (path.lanes.length > PATH_LANES) out.push(`  and ${path.lanes.length - PATH_LANES} more lanes`);
+  if (path.outside.length) out.push('outside the hub, with no known end:', ...path.outside.map((o) => `  ${o.name}, which ${name(o.for)} waits on`));
+  if (path.chain.length > 1) out.push(`longest chain: ${path.chain.map((id) => items.get(id)?.visible ? items.get(id)!.key : HIDDEN).join(' -> ')}`);
+  if (path.fast.length)
+    out.push(
+      'fast path, none taken; each is the owner\'s act, through the chief of staff:',
+      ...path.fast.map((a) => (a.kind === 'handout' ? `  hand out ${lineName(a.line)}` : `  place ${name(a.id)} first in ${lineName(a.line)}: ${a.ahead} fewer step${a.ahead === 1 ? '' : 's'} before it`)),
+    );
+  if (capped) out.push(`the path reached ${PATH_ITEMS} items and stops there; read a wait's own path with vantage_read <key>#path`);
+  out.push('times are agent time from each size (vantage_outline <kind>#sizes); a forecast in days: vantage_read ' + key + '#forecast');
+  return out.join('\n');
+}
+
+function personLine(s: PersonStep, name: (id: string) => string, lineName: (l: PathLine) => string): string {
+  switch (s.kind) {
+    case 'handout':
+      return `hand out ${lineName(s.line)}: its line runs nothing yet, and only its owner starts it (VAN-3165)`;
+    case 'question':
+      return `answer the open question on ${name(s.id)}`;
+    case 'record':
+      return `rule ${s.name}: ${name(s.for)} waits on it`;
+    case 'held':
+      return `${name(s.id)} is held by ${s.by}`;
+    case 'day':
+      return `${name(s.id)} waits for its start day, ${s.day}`;
+  }
+}

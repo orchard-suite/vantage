@@ -6,11 +6,15 @@
  * stops, so no run reuses another run's renders. The worker
  * sends its metrics to a small OTLP receiver here, so the bench can read
  * the hub's own histograms once the worker has stopped and flushed them.
+ * A bench that names its database keeps it, its files, and its keys when
+ * the hub stops, and a later hub on the same name takes it up as it
+ * stands. The deployed shape runs more than one web process (`webs`),
+ * each on its own port, and the bench spreads its people across them.
  * A hub can run from another checkout of the repository (`root`), such as
  * the last release, so a bench can compare two builds on one machine.
  */
-import { randomBytes } from 'node:crypto';
-import { mkdtempSync, openSync, readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, openSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Subprocess } from 'bun';
@@ -30,6 +34,8 @@ export interface Histogram {
 
 export interface BenchHub {
   readonly url: string;
+  /** Every web process's address; one in front by default, more when the bench asks for the deployed shape. */
+  readonly urls: readonly string[];
   /** The hub's own database, for a bench that reads its size or dumps it. */
   readonly databaseUrl: string;
   /** The settings its processes run with, for a bench that starts one more of them beside it. */
@@ -44,13 +50,25 @@ export interface BenchHub {
 interface OtlpPoint { count?: number | string; sum?: number; max?: number; bucketCounts?: (number | string)[]; explicitBounds?: number[] }
 interface OtlpBody { resourceMetrics?: { scopeMetrics?: { metrics?: { name: string; histogram?: { dataPoints?: OtlpPoint[] } }[] }[] }[] }
 
-/** `restore` names a dump the hub's database is restored from before it starts, in place of an empty one. */
-export async function startHub(serverUrl: string, env: Record<string, string> = {}, root = HERE, opts: { readonly restore?: string } = {}): Promise<BenchHub> {
+export interface HubOptions {
+  /** A dump the hub's database is restored from before it starts, in place of an empty one. */
+  readonly restore?: string;
+  /** Web processes behind no balancer, each on its own port; the deployed shape runs two. */
+  readonly webs?: number;
+  /** A database name: made when it is missing, used as it stands when it is there, and kept when the hub stops. */
+  readonly database?: string;
+}
+
+export async function startHub(serverUrl: string, env: Record<string, string> = {}, root = HERE, opts: HubOptions = {}): Promise<BenchHub> {
   const main = join(root, 'packages', 'hub', 'src', 'main.ts');
-  const dir = mkdtempSync(join(tmpdir(), 'vantage-bench-'));
-  const name = `vantage_bench_${Date.now().toString(36)}`;
+  const name = opts.database ?? `vantage_bench_${Date.now().toString(36)}`;
+  // A kept database keeps its files and its keys beside it, so a later hub on it reads what an earlier one wrote.
+  const dir = opts.database === undefined ? mkdtempSync(join(tmpdir(), 'vantage-bench-')) : join(tmpdir(), `vantage-bench-${name}`);
+  mkdirSync(dir, { recursive: true });
+  const secret = (what: string): string => (opts.database === undefined ? randomBytes(32).toString('hex') : createHash('sha256').update(`${name}:${what}`).digest('hex'));
   const admin = connectPostgres(serverUrl, silentLogger, { max: 1 });
-  await admin.exec(`create database ${name}`);
+  const exists = opts.database !== undefined && (await admin.query<{ n: number }>('select count(*)::int as n from pg_database where datname = $1', [name]))[0]!.n > 0;
+  if (!exists) await admin.exec(`create database ${name}`);
   const databaseUrl = Object.assign(new URL(serverUrl), { pathname: `/${name}` }).toString();
   const histograms = new Map<string, Histogram>();
   const otlp = Bun.serve({
@@ -60,14 +78,16 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
       return new Response('{}', { headers: { 'content-type': 'application/json' } });
     },
   });
-  const port = await freePort();
+  const ports: number[] = [];
+  for (let i = 0; i < Math.max(1, opts.webs ?? 1); i++) ports.push(await freePort());
+  const port = ports[0]!;
   const base: Record<string, string> = {
     DATABASE_URL: databaseUrl,
     PORT: String(port),
     PUBLIC_URL: `http://127.0.0.1:${port}`,
     AUTH_MODE: 'none',
-    SESSION_SECRET: randomBytes(32).toString('hex'),
-    SECRETS_KEY: randomBytes(32).toString('hex'),
+    SESSION_SECRET: secret('session'),
+    SECRETS_KEY: secret('secrets'),
     BLOB_PATH: join(dir, 'blobs'),
     // Old versions stay, so every save the bench makes can be ordered and found.
     RETENTION_VERSIONS: '1000',
@@ -75,36 +95,49 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
     DRAIN_SECONDS: '0',
     ...env,
   };
-  const spawn = (cmd: string, extra: Record<string, string> = {}, args: readonly string[] = []): Subprocess => {
-    const out = openSync(join(dir, `${cmd}.log`), 'a');
+  const spawn = (cmd: string, extra: Record<string, string> = {}, args: readonly string[] = [], log = cmd): Subprocess => {
+    const out = openSync(join(dir, `${log}.log`), 'a');
     return Bun.spawn([process.execPath, main, cmd, ...args], { cwd: root, env: { ...process.env, ...base, ...extra }, stdout: out, stderr: out });
   };
-  const migrate = opts.restore ? spawn('restore', {}, [opts.restore]) : spawn('migrate');
+  const migrate = opts.restore && !exists ? spawn('restore', {}, [opts.restore]) : spawn('migrate');
   if ((await migrate.exited) !== 0) throw new Error(`${opts.restore ? 'restore' : 'migrate'} failed:\n${tail(join(dir, `${opts.restore ? 'restore' : 'migrate'}.log`))}`);
-  const web = spawn('web');
+  const webs = ports.map((p, i) => spawn('web', { PORT: String(p) }, [], i ? `web-${i + 1}` : 'web'));
   const worker = spawn('worker', { OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${otlp.port}`, OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json' });
   const url = base['PUBLIC_URL']!;
-  await ready(url, web, dir);
+  const urls = ports.map((p) => `http://127.0.0.1:${p}`);
+  for (const [i, u] of urls.entries()) await ready(u, webs[i]!, dir);
   return {
     url,
+    urls,
     databaseUrl,
     env: base,
     logs: dir,
     async stop() {
       worker.kill('SIGTERM');
       await worker.exited;
-      web.kill('SIGTERM');
-      await web.exited;
+      for (const web of webs) web.kill('SIGTERM');
+      for (const web of webs) await web.exited;
       await otlp.stop(true);
-      await admin.exec(`drop database ${name} with (force)`);
+      if (opts.database === undefined) await admin.exec(`drop database ${name} with (force)`);
       await admin.close();
       return histograms;
     },
     kill() {
       worker.kill('SIGKILL');
-      web.kill('SIGKILL');
+      for (const web of webs) web.kill('SIGKILL');
     },
   };
+}
+
+/**
+ * A hub that runs somewhere else, such as a twin (DEV-3003): the bench
+ * sends to its address and starts and stops nothing. The twin must sign
+ * people in by the proxy's headers (AUTH_MODE=proxy), reached only from
+ * the machine that runs the bench, so the bench can be its made-up people.
+ */
+export function remoteHub(url: string, databaseUrl = ''): BenchHub {
+  const at = url.replace(/\/$/, '');
+  return { url: at, urls: [at], databaseUrl, env: {}, logs: '', stop: async () => new Map(), kill: () => undefined };
 }
 
 function collect(into: Map<string, Histogram>, body: OtlpBody): void {

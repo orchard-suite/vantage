@@ -59,7 +59,7 @@ describe("a turn's cost", () => {
     expect(m.cost).toBeCloseTo(1.6, 6);
   });
 
-  test('grows while an answer initiatives, before Claude Code reports the answer whole', () => {
+  test('grows while an answer streams, before Claude Code reports the answer whole', () => {
     const m = meter({ usd: 1 });
     m.read(answerStart('m1', 50_000));
     expect(m.cost).toBeCloseTo(0.5, 6);
@@ -73,7 +73,7 @@ describe("a turn's cost", () => {
     expect(m.cost).toBeCloseTo(1.1, 6);
   });
 
-  test("a subagent's initiative is counted beside the turn's own", () => {
+  test("a subagent's stream is counted beside the turn's own", () => {
     const m = meter();
     m.read(answerStart('m1', 10_000));
     m.read(answerStart('s1', 20_000, 'c1'));

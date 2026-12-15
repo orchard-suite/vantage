@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { layoutView } from './layout.ts';
 import { driftLayout } from './drift.ts';
@@ -18,8 +18,9 @@ views:
     relations: [{ from: web, to: api, label: calls }]
 `;
 
-describe('drift view', () => {
-  test('frames missing and mismatched nodes, lists undeclared ones, and writes sentences', () => {
+test('a drift view frames missing and mismatched nodes, lists undeclared ones, and says when there is no drift', () => {
+  // frames missing and mismatched nodes, lists undeclared ones, and writes sentences
+  {
     const m = loadModelFromText(doc).model!;
     const base = layoutView(m, m.views[0]!);
     const d = driftLayout(base, [
@@ -36,12 +37,13 @@ describe('drift view', () => {
     expect(hl.some((h) => h.kind === 'highlight' && h.color === 'amber')).toBe(true);
     expect(d.layout.extras!.filter((e) => e.kind === 'note').length).toBe(2);
     expect(d.layout.height).toBeGreaterThan(base.height);
-  });
-
-  test('no drift says so', () => {
+  }
+  // no drift says so
+  {
     const m = loadModelFromText(doc).model!;
     const d = driftLayout(layoutView(m, m.views[0]!), []);
     expect(d.sentences).toEqual([]);
     expect(d.layout.extras!.some((e) => e.kind === 'text' && e.text.lines[0]!.startsWith('The document agrees'))).toBe(true);
-  });
+  }
 });
+
