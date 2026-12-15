@@ -57,7 +57,7 @@ function bareView(s: Stage): StageCore {
         cards: fixCards(v),
         reason: p?.reason ? prose(bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)) : null,
         against: v.c.against ? prose(bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)) : null,
-        waits: v.rules ? null : v.rulers.length ? `Waiting for the people who own both records: ${v.rulers.join(', ')}.` : 'Nobody can decide this yet.',
+        waits: v.rules || v.c.state !== 'open' ? null : v.rulers.length ? `Waiting for the people who own both records: ${v.rulers.join(', ')}.` : 'Nobody can decide this yet.',
         acts: s.acts,
       };
     }
