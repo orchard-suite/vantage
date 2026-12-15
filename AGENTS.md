@@ -144,6 +144,12 @@ better: every session pays for every test, on every landing.
   calls it, a copy of wording, an edge nobody would hit. Look and feel is
   proven by a picture on the item, never by a test of markup. The layout
   goldens stay: the layout engine is the product.
+- A witness test (`*.witness.test.ts`) guards a costly look, such as
+  seeding every eval hub, that GitHub's run of every file catches minutes
+  after a push. A landing runs it only when the change edits it or a file
+  it imports itself, other than the harness (`scripts/test-reach.ts`).
+  Everything else a landing reaches still runs. The 10 second limit below
+  is for what landings run, so it holds no witness test.
 - Add to what is there. A new case goes into the test that already covers
   that part, as another line, before a new test, and a new test goes into
   a file that is there before a new file.

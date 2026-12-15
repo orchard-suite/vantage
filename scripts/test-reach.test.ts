@@ -29,6 +29,13 @@ describe('the tests a change reaches', () => {
     expect(reach(['packages/shop/src/ledger/ledger.ts'], TREE).picked.get('packages/shop/src/ledger/ledger.test.ts')).toBe('imports packages/shop/src/ledger/ledger.ts');
   });
 
+  test('a witness test is run only when it or a file it imports itself changed, never through its folder, the harness, or a doc', () => {
+    const witness: Tree = { ...TREE, tests: [...TREE.tests, 'scripts/seeds.witness.test.ts'], imports: new Map([...TREE.imports, ['scripts/seeds.witness.test.ts', ['scripts/seeds.ts', 'packages/shop/src/testing.ts']]]) };
+    const of = (...changed: string[]): boolean => reach(changed, witness).picked.has('scripts/seeds.witness.test.ts');
+    expect([of('scripts/seeds.witness.test.ts'), of('scripts/seeds.ts')]).toEqual([true, true]);
+    expect([of('scripts/words.ts'), of('packages/shop/src/testing.ts'), of('packages/shop/src/db/test-pool.ts'), of('docs/guide.md')]).toEqual([false, false, false, false]);
+  });
+
   test('a changed test is run, and one that is gone is not', () => {
     expect(picked('packages/shop/src/db/migrate.test.ts', 'packages/shop/src/db/gone.test.ts')).toEqual(['packages/shop/src/db/migrate.test.ts']);
   });
