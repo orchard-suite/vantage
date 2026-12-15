@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.87.0](https://github.com/orchard-suite/vantage/compare/v6.86.0...v6.87.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a task follows the work it frees ([6499d22](https://github.com/orchard-suite/vantage/commit/6499d22bf59368c24038c6681802792e65b6b8f0))
+
 ## [6.86.0](https://github.com/orchard-suite/vantage/compare/v6.85.2...v6.86.0) (2026-12-15)
 
 ### Features
