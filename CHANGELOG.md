@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.101.1](https://github.com/orchard-suite/vantage/compare/v6.101.0...v6.101.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** guide names only the caller's tools ([3215598](https://github.com/orchard-suite/vantage/commit/321559813a723585602359ff09b8a0266266bd47))
+
 ## [6.101.0](https://github.com/orchard-suite/vantage/compare/v6.100.2...v6.101.0) (2026-12-15)
 
 ### Features
