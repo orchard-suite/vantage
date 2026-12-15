@@ -1,7 +1,7 @@
 /**
  * A space's setup that nobody used (VAN-3179 point 8): stages no item
- * entered, board views nobody opened, and saved queries shared in the
- * space that nobody ran, over the window the space reads. One finding per
+ * entered, board views and shared dashboards nobody opened, and saved
+ * queries shared in the space that nobody ran, over the window the space reads. One finding per
  * space, for the program's agent to propose the clean-up to the space's
  * leads; the proposal ends it. Once everything is used or gone again, the
  * hub ends the card itself.
@@ -11,7 +11,7 @@ import { unusedLine } from '../../setup/unused.ts';
 
 export const unusedSetup: Detector = {
   id: 'unused-setup',
-  about: "a space's stages, board views, or shared saved queries went unused",
+  about: "a space's stages, board views, shared saved queries, or shared dashboards went unused",
   endsWhenGone: 'reason',
   detect(f) {
     return f.unused.map((u) => ({

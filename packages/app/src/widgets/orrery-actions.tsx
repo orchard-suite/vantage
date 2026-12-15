@@ -96,6 +96,11 @@ export function RunDialog({ id, title, close }: { readonly id: string; readonly 
                 <Icon name="out" size={12} />
               </a>
             ) : null}
+            <span className="oa-acts">
+              <button type="button" className="btn sm" onClick={close}>
+                Done
+              </button>
+            </span>
           </div>
         ) : f && !f.fields ? (
           <div className="oa-out">

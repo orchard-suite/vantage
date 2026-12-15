@@ -150,13 +150,13 @@ export function DashboardView({ view }: { readonly view: ViewOf<'dashboard'> }) 
         <span className="db-acts">
           {b.canEdit && editing ? (
             <>
+              <button type="button" className="btn ghost db-del" onClick={remove}>
+                <Icon name="trash" size={13} />
+                Delete
+              </button>
               <button type="button" className="btn" onClick={() => setAdding(true)}>
                 <Icon name="plus" size={13} />
                 Add a widget
-              </button>
-              <button type="button" className="btn ghost" onClick={remove}>
-                <Icon name="trash" size={13} />
-                Delete
               </button>
             </>
           ) : null}

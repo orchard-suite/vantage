@@ -14,8 +14,9 @@ export const DASHBOARD_CSS = `
 .hb-new{position:relative;flex:none}
 .hb-new>summary{list-style:none}
 .hb-new>summary::-webkit-details-marker{display:none}
-.hb-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:12px;width:min(300px,calc(100vw - 32px));padding:12px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
-.hb-menu form{display:flex;align-items:flex-end;gap:8px}
+.hb-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:12px;width:min(340px,calc(100vw - 32px));padding:12px;border-radius:var(--r-l);background:var(--raise);box-shadow:var(--shadow3)}
+.hb-menu form{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.hb-menu form>.btn{align-self:flex-end}
 .hb-menu label,.pin-new label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;font-size:var(--fs-s);color:var(--muted)}
 .hb-hid{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
 .hb-hid p{margin:0;font-size:var(--fs-xs);color:var(--muted)}
@@ -140,6 +141,8 @@ export const DASHBOARD_CSS = `
 .oa-check dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 .oa-check .oa-acts{align-self:stretch}
 .oa-ran{display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:var(--fs-s);color:var(--ink)}
+.oa-ran>.oa-acts{align-self:stretch;margin-top:6px}
+.db-del{margin-right:8px}
 .oa-ran a{display:inline-flex;align-items:center;gap:4px;min-height:24px;color:var(--accent-ink)}
 .pin>.menu{width:300px}
 @container main (max-width:1099px){
