@@ -57,6 +57,7 @@ import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { hubAsksOf } from './questions.ts';
 import { stoppedQuestion } from './hub-questions.ts';
+import { stopsOf } from './stop-words.ts';
 import { WAITS } from './facts.ts';
 import { put } from './write.ts';
 import { folds, noteWake } from './wake-outcome.ts';
@@ -478,7 +479,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     if (s.labels['move'] !== c.move) labels['move'] = c.move;
     if (Number(s.labels['tries'] ?? 0) !== c.tries) labels['tries'] = c.tries;
     if (Object.keys(labels).length) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'changed', labels }, actor: HUB, key: undefined, answer: `${s.key}: its move is ${c.move}'s`, named: name });
-    if (c.askTwice) s = await hubAsksOf(tx, orgId, s, s.owner ? [s.owner] : [], stoppedQuestion(named(s), named(c.askTwice), c.tries), name);
+    if (c.askTwice) s = await hubAsksOf(tx, orgId, s, s.owner ? [s.owner] : [], stoppedQuestion(named(s), named(c.askTwice), c.tries, await stopsOf(tx, c.askTwice.id, c.tries), seat !== MACHINE || machine !== undefined), name);
     // A pass logs what it did: a line for each act, and none when it only found the order as it was.
     const acted = speaks || c.start.length + c.restart.length + c.nudge.length > 0 || Object.keys(labels).length > 0;
     if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), parts, ...(speaks ? {} : { quiet: true as const }), ...(c.start.length + c.restart.length ? { started: [...c.start, ...c.restart].map((g) => g.id) } : {}) }, actor: HUB, key: undefined, answer: speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });

@@ -11,6 +11,7 @@ import { find, people, type Row } from '../tracking/read.ts';
 import { rootOf, type KindDef } from '../tracking/kinds.ts';
 import { isOrder, orderMoveOf } from '../tracking/order.ts';
 import { standsOf } from '../tracking/order-stands.ts';
+import { OPEN_ORDER } from '../tracking/order-measures.ts';
 import { isProposal } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
@@ -66,6 +67,21 @@ async function steppedOrders(ctx: AppContext, p: Pick<Principal, 'orgId' | 'user
     if (mine.length && mine.every((s) => keys.has(s.key))) out.add(o.row.key);
   }
   return out;
+}
+
+/**
+ * The stopped items among these that an open order carries as a goal. The
+ * order starts such a goal again itself, or asks its person on the order
+ * (VAN-3191), so the goal is no second card.
+ */
+async function carriedGoals(ctx: AppContext, p: Pick<Principal, 'orgId'>, rows: readonly Row[]): Promise<Set<string>> {
+  if (!rows.length) return new Set();
+  const found = await ctx.dbRead.query<{ key: string }>(
+    `select g.key from items g where g.org_id = $1 and g.key = any($2::text[])
+        and exists (select 1 from item_links l join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id where l.rel = 'waits-on' and l.target = g.id and ${OPEN_ORDER})`,
+    [p.orgId, rows.map((r) => r.key)],
+  );
+  return new Set(found.map((r) => r.key));
 }
 
 /** The open, recent mentions of the reader that they have not replied to in the comment's thread. */
@@ -135,8 +151,8 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...m.start.rows, ...orphan.rows, ...unproven.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
-  const [weights, questions, stepped] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, m.waiting.rows)]);
-  return { parts: { proposals, insights, tasks, stepped, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates }, mine: m };
+  const [weights, questions, stepped, carried] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, m.waiting.rows), carriedGoals(ctx, p, m.stopped.rows)]);
+  return { parts: { proposals, insights, tasks, stepped, carried, mentions, orphan: orphan.rows, unproven: unproven.rows, freed, weights, questions, gates }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */

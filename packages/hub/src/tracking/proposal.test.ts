@@ -12,6 +12,7 @@ import { grantStanding } from './standing-write.ts';
 import { itemPart } from '../text/items.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { createWorker } from '../worker/loop.ts';
+import { retireSizeApprovals } from './size-approvals.ts';
 
 /** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
 const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
@@ -127,6 +128,23 @@ describe('proposals', () => {
     expect((await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { end: '2026-12-20' } }, 'x2')).line).toContain('ADA-5 withdrawn, every change it makes is already so');
     const p = (await findItem(t.ctx, ada.principal, 'ADA-5')).item;
     expect(p.state).toBe('withdrawn');
+  });
+
+  test('a size needs no approval: an agent sets one alone, and an open proposal of sizes alone is applied and closed (VAN-3186)', async () => {
+    const { t, ada, bot } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Warm the cache' }, 'w1');
+    await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Cool the cache' }, 'w2');
+    await put(t.ctx, bot, { item: 'ADA-5', labels: { size: 'small' } }, 's1');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('small');
+    // A proposal from before the rule: one size on an item with none, one on the item sized since.
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Size the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: large }\n  - { id: c2, do: label, item: ADA-5, label: size, to: large }') }, 'p1');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: small }\n  - { id: c2, do: horizon, item: ADA-3, to: now }') }, 'p2');
+    expect(await retireSizeApprovals(t.ctx.db)).toBe(1);
+    expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.labels['size']).toBe('large');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('small');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-7')).item.class).toBe('done');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-8')).item.class).toBe('not-started');
+    expect(await retireSizeApprovals(t.ctx.db)).toBe(0);
   });
 
   test('a person declines with a note; an agent may not', async () => {

@@ -92,22 +92,25 @@ it would reopen, each reopening a challenge on its record
 - **Triage a new item** on the event that files it. Place it under the
   parent it serves (`split`: a `part-of` link), link what it waits on
   and the record that decided it (`link`), set its place in its horizon
-  (`order`). Then write one proposal (`PROP`) with what your policy does
-  not let you set: its size, and its horizon when it has none and your
-  policy does not list `horizon`; never try a change first to see. Never
+  (`order`), and set its size yourself: a size is yours under any policy,
+  and no person approves one (VAN-3186). Write a proposal (`PROP`) only
+  for its horizon, when it has none and your policy does not list
+  `horizon`; never try a change first to see. Never
   leave a new item unsized. A parent is an initiative, or an item under
   one: find it before you weigh the initiatives. Read the item's body for
   the items it names or builds on, and their parents; an item that
-  extends another goes under it. Only when no item and no initiative fits
-  is it a question for the owner, never a guess.
+  extends another goes under it. When no item and no initiative fits,
+  leave it flat and note why on it: where an item is filed is never a
+  question for the owner (VAN-3186).
 - **Act on a roadmap health insight**, one of the nine below
   (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
   within your policy; what it does not list, you propose:
   - `owed-work`: file the record's work under its initiative, linked
     `decision` to it (`file`). Work already done is a note to the owner.
-  - `shipped-open`: read its proof; ask its holder or owner to report it
-    done, or what is still open. Reporting another's work done is theirs.
+  - `shipped-open`: its Done when has open lines. Read its proof, tick
+    each line the proof meets, and note what would show the rest. It
+    closes on its proof once every line is met.
   - `no-outcome`: link it `part-of` the parent it serves, found as
     triage finds one (`split`).
   - `big-unsplit`: split it into parts that each fit one sitting
@@ -117,7 +120,7 @@ it would reopen, each reopening a challenge on its record
   - `wait-broken`: take off the wait that is not real, or link what
     replaced the dropped one (`link`). Which wait in a loop is wrong is
     the owner's question when the items do not say.
-  - `now-unready`: propose its size; one untouched for a week, hand it
+  - `now-unready`: set its size; one untouched for a week, hand it
     to an agent when it is ready (`delegate`), or move it out of now
     (`horizon`).
   - `now-unordered`: place the items in now in the order they serve the
@@ -144,8 +147,9 @@ it would reopen, each reopening a challenge on its record
   against the code, and file it at `conflicts` with your pick, how sure you are, and the case against.
   Never file a pair ruled not a conflict. When an owner declines a pick,
   patch a better one. A stale citation is an insight with its fix: work
-  it like any insight. Settling is the owner's ruling: tell them what
-  waits, each conflict as its link.
+  it like any insight. A clash you are sure of settles when you file it
+  (VAN-3190); the rest is the owner's ruling. Tell them what the hub
+  settled and what waits, each conflict as its link.
 - **Raise and review risks** (`#risks`, act `risk`). Raise one where a
   wait, a slip, or an insight threatens a milestone, linked `threatens`
   it, with likelihood, impact, a trigger date, and the mitigation in its

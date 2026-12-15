@@ -18,7 +18,7 @@ export function hubLines(key: string, title: string): Readonly<Record<HubLine, H
   return {
     orphan: orphanQuestion(key),
     'person-line': personLineQuestion(key, 'Has Legal approved the words on the saved cart page?'),
-    'stopped-goal': stoppedQuestion('SW-40 (Ship the shop for the spring sale)', `${key} (${title})`, 2),
+    'stopped-goal': stoppedQuestion('SW-40 (Ship the shop for the spring sale)', `${key} (${title})`, 2, ['Dec 14, 2:05 PM: It failed: the price feed refused its key.', 'Dec 14, 2:31 PM: It stopped checking in, so the hub let go of the work for it.']),
     'run-ended-badly': waitQuestion(RUN_ASK, '**Turn on the price cache on Shop production failed.**', 'The change to the cache settings was refused: the cache size is over the limit for Shop.', ' [See the job](https://catalog.example/runs/1).'),
     'record-not-accepted': waitQuestion(RECORD_ASK, '**SHOP-2001 (Prices come from one cache) was declined.**', 'Two caches are kept until the old tills are replaced.', ' [The decision](https://hub.example/w/shop/decisions/SHOP-2001).'),
   };

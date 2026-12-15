@@ -3054,7 +3054,9 @@ The best case for another way.
   `vantage_decision_supersede`); accepting it supersedes every side.
   `none` says they do not clash.
 - `confidence` is `sure`, `leaning`, or `split`. `## Against` is never
-  empty: give the best case for another way.
+  empty: give the best case for another way. Your confidence decides
+  who settles it (below), so never say `sure` to save a person a look:
+  say `split` when the code and the records point different ways.
 - A pair already open, or ruled not a conflict, is refused.
 
 **Read and settle.** `vantage_outline conflicts` lists them, open first;
@@ -3063,9 +3065,22 @@ open conflict shows under Waits on you for each person who rules every
 one of its records, and its page on the hub compares the passages side
 by side with the pick. Anyone who may author improves the pick with a
 `vantage_patch` of its `pick:`, `## Pick`, `## Evidence`, or `## Against`.
-A person who rules every one of its records settles it. Where the
+**A clash you are sure of settles itself** (VAN-3190). A conflict
+between two or more records whose pick is `amend` or `none`, with
+confidence `sure` or `leaning`, is settled by the hub when you file it or
+patch its pick: the passage is swapped, or the pair is closed, with no
+person's yes. The write's answer says so. It reaches the people who rule
+its records as news, never as an ask, and any of them undoes it in one
+act on its page (`POST /api/v1/conflicts/<n>/rule` with `{"undo":
+true}`): the old words go back, and the conflict opens again as
+declined, for a better pick. Only a person undoes. Tell your person what
+changed, in a line, with its link. A `split` pick, a `blend`, a
+challenge to one record, and a pick its rulers declined wait on a person.
+
+A person who rules every one of its records settles the rest. Where the
 ruling policy says `agents: true`, so does their agent in a session they
-started, when they tell it to; a background run never settles. On its
+started, when they tell it to; a background run never settles one that
+waits. On its
 page, with `POST
 /api/v1/conflicts/<n>/rule`, or with a patch of its header adding
 `ruling:` and `note:`:
@@ -3083,7 +3098,7 @@ write and ruling, so whoever may not rule the record may not settle it.
 An agent that settles for its person, where the settlement changes what
 a record decides, sends `note:` with what its person said, in their
 words; the hub keeps it in the record's `said:` (guide#a-records-two-parts).
-Tell your person what waits on them, with its link.
+Tell your person what the hub settled and what waits on them, each with its link.
 
 ### Challenging a record
 
@@ -4772,8 +4787,10 @@ note you may change has Edit or retract under it.
   for it, then its space's owner, then the one person its space has.
   When no rule picks one, the hub picks one of the space's people itself,
   the last to change the item first, and asks nobody: whoever it picked
-  gives the item to its real owner if it is not theirs (VAN-3186). An orphan asks its
-  owner whether it is done. A question makes its people the mover. An
+  gives the item to its real owner if it is not theirs (VAN-3186). Shipped work whose
+  Done when lines are all met closes on its proof, so an orphan is
+  shipped work with no Done when: it asks its owner whether it is
+  done (VAN-3191). A question makes its people the mover. An
   item a tracker mirrors is never mended or asked: its owner is set in
   the tracker. The hub withdraws its owner question once the item has an
   owner or a tracker mirrors it. An order's move
@@ -6701,7 +6718,7 @@ it.
   reported to shipped. A run that goes quiet is
   nudged with a note it hears on its next beat; if it does not come
   back, or a run stops, the item starts once more, and a second stop
-  asks the person; an item's question makes
+  asks the person, with how each run ended (VAN-3191); an item's question makes
   the order the person's move. When the last item closes, the order is
   done.
 - Each step the hub takes is a line in the order's history (a `told`
@@ -7945,8 +7962,8 @@ program (guide#delegations-and-proposals): what the policy lists it does
 alone, and every other change it proposes for the owner to accept in one
 act. With no delegation over the program, it changes nothing: it ends
 with a summary that says the owner must grant one. A sensible policy is
-`[file, split, link, order, ask]`; no policy sets a size, so a size is always
-proposed.
+`[file, split, link, order, ask]`. A size is the job's to set under any
+policy, and no person approves one (VAN-3186).
 
 **What it does:**
 
@@ -7964,11 +7981,13 @@ proposed.
    program's initiatives: every open item of the roadmap type with no
    parent is one, `?kind: <roadmap kind> parent: none state: open`.
    - Place it under the initiative it serves: a `part-of` link (`split`).
-     An item with no initiative that fits is a question for the owner on
-     the item (`ask`), never a guess.
+     Where none fits well, pick the nearest and note your pick on the
+     item: where an item is filed is never a question (VAN-3186).
    - Link what it waits on (`waits-on`) and the record that decided it
      (`decision`; `vantage_find` in the program's registry).
    - Set its place among its horizon's items (`place`, act `order`).
+   - Set its size, with the reason in a note: a `vantage_patch` of its
+     `size` label.
    - Leave its horizon alone. A new item lands in `later` unless it
      names a cost seen in use, and only its owner moves one into `now`
      (VAN-3164).
@@ -7977,23 +7996,23 @@ proposed.
    `came-from` it, or link it `became` the record that settles it. Only
    its owner dismisses one.
 5. **Propose the rest.** Gather every change your policy does not list
-   (a size, a horizon, a change to a title or body) into one proposal
+   (a horizon, a change to a title or body) into one proposal
    for the owner, in the type whose base is `proposal`: one per run, its
    reason naming the items and the evidence for each value. Never try a
    change first to see; a refusal that says you may propose it means
    propose it, never retry it another way. Its body must hold the
-   changes in a `proposal` block, or the hub refuses it; a size is a
-   label, a horizon its own change (guide#delegations-and-proposals
+   changes in a `proposal` block, or the hub refuses it; a label is a
+   `label` change, a horizon its own change (guide#delegations-and-proposals
    lists every `do`):
 
    ````markdown
-   Two new roadmap items need a size and one waits in the wrong horizon.
+   One new roadmap item needs a clearer title and one waits in the wrong horizon.
 
    ```proposal
-   reason: PAY-10 is a new screen and two endpoints; PAY-12 waits on PAY-9, which is in later.
+   reason: PAY-10 names its area twice; PAY-12 waits on PAY-9, which is in later.
    evidence: [PAY-10, PAY-12#links, PAY-9]
    changes:
-     - { id: c1, do: label, item: PAY-10, label: size, to: M }
+     - { id: c1, do: label, item: PAY-10, label: area, to: checkout }
      - { id: c2, do: horizon, item: PAY-9, to: next }
    ```
    ````
@@ -8003,8 +8022,7 @@ proposed.
 **Its rules.**
 
 - **It never approves, accepts, publishes, or moves an item into now.**
-- **Why for every value.** A size or a place with no reason is not
-  proposed.
+- **Why for every value.** A size or a place is set with its reason.
 - **One proposal per run.** An open proposal of its own that already
   names a change is left as it stands.
 - **A held item is its holder's.** A write refused because another run
@@ -8912,8 +8930,8 @@ views: []
   - Roadmap health (VAN-3067), on every type with a horizon:
     `owed-work`, an accepted record that says what it means for the
     code and no item links, decided since its registry's first record an
-    item links; `shipped-open`, work a release carries whole that nobody
-    reported done for two days; `no-outcome`, an item under no initiative
+    item links; `shipped-open`, work a release carries whole, with lines of
+    its Done when still open, that nobody moved for two days; `no-outcome`, an item under no initiative
     where other items of its type sit under one; `big-unsplit`, an XL
     with no parts; `wait-order`, an item in now that waits on one in a
     later horizon, or placed before one it waits on; `wait-broken`, waits

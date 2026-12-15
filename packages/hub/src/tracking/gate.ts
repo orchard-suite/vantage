@@ -484,7 +484,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       if (own) return [own];
       const out = new Set<Act>();
       if (d.title !== undefined || d.bodyId !== undefined || d.revision !== undefined) out.add('edit');
-      for (const k of Object.keys(d.labels ?? {})) out.add(k === 'horizon' ? 'horizon' : def.labels.find((l) => l.name === k)?.type === 'date' ? 'dates' : 'edit');
+      // A size is bookkeeping, set like any work on the item: no policy lists it and no person approves it (VAN-3186).
+      for (const k of Object.keys(d.labels ?? {})) out.add(k === 'horizon' ? 'horizon' : k === 'size' ? 'work' : def.labels.find((l) => l.name === k)?.type === 'date' ? 'dates' : 'edit');
       return [...out];
     }
     case 'moved': {
@@ -556,7 +557,7 @@ export function checkPolicy(acts: readonly Act[], s: Pick<Standing, 'number' | '
   for (const act of acts) {
     if (act === 'work') continue;
     if (act === 'people') return { ok: false, act, why: `that move is for people only: under ${under} an agent never approves, accepts a proposal, grants an exception, or accepts a decision; ask a person to make it` };
-    if (act === 'edit') return { ok: false, act, why: `no policy lets an agent change an item's title, body, owner, scope, or labels other than its dates and horizon alone; under ${under} you may propose it in a proposal (guide#delegations-and-proposals)` };
+    if (act === 'edit') return { ok: false, act, why: `no policy lets an agent change an item's title, body, owner, scope, or labels other than its size, its dates, and its horizon alone; under ${under} you may propose it in a proposal (guide#delegations-and-proposals)` };
     if (s.never?.includes(act)) return { ok: false, act, why: `${under} says you never ${ACT_WORDS[act]}, not even in a proposal; leave it, and tell your person` };
     if (!s.policy.includes(act)) return { ok: false, act, why: `the policy of ${under} does not let you ${ACT_WORDS[act]} alone (it lists ${s.policy.join(', ') || 'nothing'}); you may propose it in a proposal (guide#delegations-and-proposals)` };
     if (act === 'close' && before) {

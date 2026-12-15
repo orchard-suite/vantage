@@ -247,7 +247,10 @@ function eventNotices(input: NoticeInput): Notice[] {
       break;
     case 'asked':
       // A question tells the people it asks, and those who watch the item (VAN-3137).
-      out.push({ kind: 'question', to: [...data.to.flatMap((o) => ownerPeople(o, teams)), ...after.watchers], title: `${by} asks you on ${k}: ${title}`, text: clip(data.text) });
+      const asked = data.to.flatMap((o) => ownerPeople(o, teams));
+      out.push({ kind: 'question', to: asked, title: `${by} asks you on ${k}: ${title}`, text: clip(data.text) });
+      // A watcher is told a question is open, never that it is theirs to answer.
+      out.push({ kind: 'question', to: after.watchers.filter((u) => !asked.includes(u)), title: `${by} asked a question on ${k}: ${title}`, text: clip(data.text) });
       break;
     case 'answered': {
       // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.

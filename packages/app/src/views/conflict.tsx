@@ -19,7 +19,8 @@ import { FixCards, FixHeadline } from './conflict-fix.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 
 type Conflict = ViewOf<'conflict'>;
-type Acts = Exclude<ConflictDock, { readonly waits: string }>;
+type Acts = Exclude<ConflictDock, { readonly waits: string } | { readonly undo: string }>;
+type UndoAct = Extract<ConflictDock, { readonly undo: string }>;
 
 /** How sure a suggested fix is, as three steps and its words. */
 export function SureMeter({ sure }: { readonly sure: keyof typeof SURE_STEPS }) {
@@ -79,7 +80,23 @@ function Ruling({ d }: { readonly d: Acts }) {
   );
 }
 
+function Undo({ d }: { readonly d: UndoAct }) {
+  const w = useWrite();
+  return (
+    <div className="cf-dock" role="group" aria-label="Undo">
+      <div className="cf-acts">
+        <button type="button" className="btn" disabled={w.busy} onClick={() => void w.run('POST', d.api, { undo: true })}>
+          {d.undo}
+        </button>
+        <span className="cf-other">{d.says}</span>
+      </div>
+      <WriteError text={w.error} />
+    </div>
+  );
+}
+
 function Dock({ d }: { readonly d: ConflictDock }) {
+  if ('undo' in d) return <Undo d={d} />;
   if ('waits' in d)
     return (
       <div className="cf-dock">

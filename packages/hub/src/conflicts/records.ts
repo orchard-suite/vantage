@@ -27,7 +27,7 @@ import { checkChallenge, refuseRepeat, squash } from './challenge.ts';
 export const WAYS = ['amend', 'blend', 'none'] as const;
 export const CONFIDENCE = ['sure', 'leaning', 'split'] as const;
 /** What a ruler of a records conflict says: accept its pick, rule it not a conflict, or decline the pick and keep it open. */
-export const RECORD_RULINGS = ['accept', 'none', 'decline'] as const;
+export const RECORD_RULINGS = ['accept', 'none', 'decline', 'undo'] as const;
 export type RecordRuling = (typeof RECORD_RULINGS)[number];
 
 /** The sections below a records conflict's header, in order. */

@@ -27,7 +27,7 @@ import { clockOf } from '../day.ts';
 import { statesByIds } from './store.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
-import { conflictAsk, conflictsWaitingOn, type WaitingConflict } from '../conflicts/waiting.ts';
+import { conflictAsk, conflictsSettledAlone, conflictsWaitingOn, type WaitingConflict } from '../conflicts/waiting.ts';
 import { isInsight } from '../insights/insight.ts';
 import { loadOf, loadsOf, loadText, type Load } from '../people/load.ts';
 
@@ -46,7 +46,7 @@ export interface Mine {
   /** Orders of theirs whose move is their machine's: a worker there must be opened or woken, and only it can (VAN-5049 point 13). */
   readonly machine: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
-  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number }; readonly insights: readonly InsightGroup[] };
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number; /** Conflicts an agent settled alone: news, never an ask. */ readonly news?: readonly WaitingConflict[] }; readonly insights: readonly InsightGroup[] };
   /** Items the person moves next only by starting them, or handing them to agents: nobody holds them and none is delegated (ORC-4026). */
   readonly start: MineList;
   /** What the person owns or asked for that someone else moves next, the longest wait first, each with who holds it (ORC-4026 point 6). */
@@ -74,6 +74,8 @@ export interface InsightGroup {
   readonly detector: string;
   readonly total: number;
   readonly first: Row;
+  /** Every item of the group, by key, the first one first. */
+  readonly keys: readonly string[];
 }
 
 /** The most rows each list answers; its total says how many more there are. */
@@ -202,7 +204,7 @@ async function insightGroups(ctx: AppContext, p: Principal, keys: readonly strin
   }
   const firsts = await find(ctx, p, { keys: [...by.values()].map((g) => g.keys[0]!), limit: by.size });
   const row = new Map(firsts.rows.map((r) => [r.key, r]));
-  return [...by.values()].flatMap((g) => (row.has(g.keys[0]!) ? [{ workspace: g.workspace, detector: g.detector, total: g.keys.length, first: row.get(g.keys[0]!)! }] : []));
+  return [...by.values()].flatMap((g) => (row.has(g.keys[0]!) ? [{ workspace: g.workspace, detector: g.detector, total: g.keys.length, first: row.get(g.keys[0]!)!, keys: g.keys }] : []));
 }
 
 /** The person's own work, each list a page of rows and its total. With elsewhere false, only what the hub holds, without the approvals of other systems. */
@@ -231,7 +233,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const heldPage = w.held.slice(0, WAITS_PAGE);
   const waits = { ...(await inOrder(heldPage.map((h) => h.key), WAITS_PAGE)), total: w.held.length, holders: await holdersOf(ctx, p.userId, heldPage) };
   const records = await recordsWaitingOn(ctx, p, limit);
-  const conflicts = await conflictsWaitingOn(ctx, p, limit);
+  const conflicts = { ...(await conflictsWaitingOn(ctx, p, limit)), news: await conflictsSettledAlone(ctx, p) };
   const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights) };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.

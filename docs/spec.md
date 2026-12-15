@@ -3233,7 +3233,13 @@ by hand, and published in editions (VAN-3018). The code is
   on everyone who rules every one of its records, under Waits on you, and
   its page at `/conflicts/<n>` leads with the pick: an amendment struck
   and inserted in the changed record's own words, above the passage of
-  the record that stands, and the Desk shows the same cards. A
+  the record that stands, and the Desk shows the same cards. A conflict
+  between records whose pick is `amend` or `none`, with confidence `sure`
+  or `leaning`, waits on nobody (VAN-3190): the hub applies the pick when
+  it is filed or its pick changes, as a person who rules every record,
+  and that person reads it as news on the Inbox's Updates and undoes it
+  in one act (`{"undo": true}`), which puts the old words back and opens
+  it again as declined. For the rest, a
   person who rules every record settles, or their agent in a session they
   started where the ruling policy says `agents: true` (VAN-2020), at that page, `POST /api/v1/conflicts/<n>/rule`, or a
   header patch: `accept` applies the pick through the records' own write
@@ -3929,7 +3935,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   again, and queues one `order-pass` for the order ten minutes on. If
   nothing holds the goal by then, or its run stopped (ended failed,
   aborted, or over budget, or its claim lapsed), it starts once more, and
-  the second stop since a goal last closed asks the person; a goal's question makes the order
+  the second stop since a goal last closed asks the person, in a question that says how each run ended and, where the person named no machine as a host, that the hub had nowhere to start it (VAN-3191); a goal's question makes the order
   the person's move; once every goal closed, the order is done. A pass
   speaks on four events only (a goal shipped, a run stopped for good, a
   question waits, the order is done), and when a worker on the person's

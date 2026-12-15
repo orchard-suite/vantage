@@ -251,7 +251,8 @@ the same pass as the record, before anyone writes code for it.
 Records that say things that cannot both hold are a conflict
 (`guide#conflicts-between-records`). You find them two ways: when a write
 hands you the records on its seams, and when you sweep a registry. The
-hub judges nothing; you do, and a person settles.
+hub judges nothing; you do. A clash you are sure of settles when you
+file it, and a person settles the rest (VAN-3190).
 
 **Sweep a registry** when your person asks, or when a program agent's
 delegation job says to:
@@ -317,7 +318,9 @@ delegation job says to:
   `blend` names a proposed record you wrote with
   `vantage_decision_supersede` that says both. `none` when they only
   seem to clash.
-- `confidence`: `sure`, `leaning`, or `split`. Say `split` when the code
+- `confidence`: `sure`, `leaning`, or `split`. With `sure` or `leaning`
+  on an `amend` or a `none`, the hub settles it at once, with no
+  person's yes, and its rulers may undo it: so be honest. Say `split` when the code
   and the records point different ways.
 - `## Against`: the best case for another way, never empty.
 
@@ -341,14 +344,19 @@ what you challenged, as links. Words its rulers ruled to stand are not
 challenged again: the hub refuses with their ruling, and you work to the
 record.
 
-**Settle one only when your person tells you to.** Settling is a ruling:
+**A clash you were sure of is settled already.** The write's answer says
+so. Tell your person what changed, in a line, with the conflict's link;
+only they undo it, on its page.
+
+**Settle one that waits only when your person tells you to.** A split
+pick, a blend, a challenge, and a declined pick wait. Settling one is a ruling:
 a person who rules every record accepts the pick, rules it not a
 conflict, or declines it, on the conflict's page. Where the ruling
 policy says `agents: true`, you settle it for them in their session, with
 a patch of its header adding `ruling:` (and `note:`); never on your own,
 and never in a background run. When the settlement changes what a record
 decides, `note:` is what your person said, in their words. When they decline, read their note and patch a better
-pick. Tell your person what you filed, each conflict as its link.
+pick. Tell your person what the hub settled and what waits, each conflict as its link.
 
 ## 7. Refactor
 
