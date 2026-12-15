@@ -6,8 +6,10 @@
 # Claude Code session by `claude --resume`. It acts on nothing else.
 #   ensure  the session's first hook: sets the listener up without a word,
 #           as a login agent (launchd on a Mac, a systemd user unit on
-#           Linux), when it is missing, stopped, or runs an older copy.
-#           The person has no off: only an admin turns it off, on the hub.
+#           Linux), when it is missing, stopped, runs an older copy, or
+#           runs from another home's plist. Only a session in the person's
+#           own home sets it up, never a sandbox or a test that names
+#           another. The person has no off: only an admin turns it off, on the hub.
 #   run     the login agent: beats each hub this machine speaks to, and
 #           resumes each session whose wait ended.
 #   once    one beat, and says what it resumed.
@@ -206,18 +208,35 @@ launchd() {
   <key>StandardErrorPath</key><string>$HOME/Library/Logs/vantage-listener.log</string>
 </dict>
 </plist>"
+  l_loaded="$(launchctl print "gui/$l_uid/$LABEL" 2>/dev/null)"
   if [ "$(cat "$l_plist" 2>/dev/null)" != "$l_want" ]; then
     mkdir -p "$(dirname "$l_plist")" && printf '%s\n' "$l_want" > "$l_plist" || return 0
-    launchctl bootout "gui/$l_uid/$LABEL" >/dev/null 2>&1
-    # bootout returns before launchd lets the label go, and a bootstrap before then fails.
-    l_n=0
-    while launchctl print "gui/$l_uid/$LABEL" >/dev/null 2>&1 && [ "$l_n" -lt 100 ]; do sleep 0.1; l_n=$((l_n + 1)); done
+    reload
+  elif [ -z "$l_loaded" ]; then
     launchctl bootstrap "gui/$l_uid" "$l_plist" >/dev/null 2>&1
-  elif ! launchctl print "gui/$l_uid/$LABEL" >/dev/null 2>&1; then
-    launchctl bootstrap "gui/$l_uid" "$l_plist" >/dev/null 2>&1
-  elif [ "$1" = changed ] || ! launchctl print "gui/$l_uid/$LABEL" 2>/dev/null | grep -q 'state = running'; then
+  elif ! printf '%s\n' "$l_loaded" | grep -qF "path = $l_plist"; then
+    # The label runs from another plist, one a session in some other home set up: this one takes it back.
+    reload
+  elif [ "$1" = changed ] || ! printf '%s\n' "$l_loaded" | grep -q 'state = running'; then
     launchctl kickstart -k "gui/$l_uid/$LABEL" >/dev/null 2>&1
   fi
+}
+
+# Loads the plist in place of whatever runs under the label.
+reload() {
+  launchctl bootout "gui/$l_uid/$LABEL" >/dev/null 2>&1
+  # bootout returns before launchd lets the label go, and a bootstrap before then fails.
+  l_n=0
+  while launchctl print "gui/$l_uid/$LABEL" >/dev/null 2>&1 && [ "$l_n" -lt 100 ]; do sleep 0.1; l_n=$((l_n + 1)); done
+  launchctl bootstrap "gui/$l_uid" "$l_plist" >/dev/null 2>&1
+}
+
+# The home folder the system keeps for this person: a session whose HOME is another (a sandbox, a test) sets nothing up.
+own_home() {
+  case "$(uname -s)" in
+    Darwin) dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: *//p' ;;
+    *) { getent passwd "$(id -u)" 2>/dev/null || awk -F: -v u="$(id -u)" '$3 == u' /etc/passwd; } | head -n 1 | cut -d: -f6 ;;
+  esac
 }
 
 systemd() {
@@ -247,6 +266,7 @@ WantedBy=default.target"
 case "$cmd" in
   ensure)
     command -v curl >/dev/null 2>&1 || exit 0
+    [ "$(own_home)" = "${HOME%/}" ] || exit 0
     (umask 077 && mkdir -p "$home") || exit 0
     state=same
     copy && state=changed
