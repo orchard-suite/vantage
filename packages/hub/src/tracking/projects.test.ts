@@ -102,7 +102,7 @@ describe("a team space's task list", () => {
     // The space was made before team spaces got lists: its job never ran, and the space has no owner.
     await t.ctx.db.query("delete from jobs where kind = 'space-lists'");
     await t.ctx.db.query("update workspaces set owner_user_id = null where slug = 'harbor'");
-    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of) select 'area1', org_id, 'area', 'Harbor (restricted)', 'harbor-restricted', $1, 'restricted', id from workspaces where slug = 'harbor'", [ada.principal.userId]);
+    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of, area_name) select 'area1', org_id, 'area', 'Harbor (restricted)', 'harbor-restricted', $1, 'restricted', id, 'Restricted' from workspaces where slug = 'harbor'", [ada.principal.userId]);
     expect(await backfillLists(t.ctx)).toBe(2);
     expect((await kindNamed(t.ctx.db, ada.principal.orgId, 'harbor/tasks'))?.name).toBe('Tasks');
     expect((await kindNamed(t.ctx.db, ada.principal.orgId, 'harbor/work'))?.name).toBe('Work');

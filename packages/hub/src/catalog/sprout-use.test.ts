@@ -30,7 +30,7 @@ describe("Sprout's use in the catalog", () => {
     await turn('t2', yesterday, { outcome: 'stopped', limit: 'cost', waited: 4000, model: 'claude-sonnet-5-5' });
     await turn('t3', now, { workspace: wsId });
     // A turn in a restricted area counts for its person, never under the area's name.
-    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
+    await t.ctx.db.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, area_of, area_name) select 'area-1', org_id, 'area', 'Ada (restricted)', 'ada-restricted', owner_user_id, id, 'Restricted' from workspaces where org_id = $1 and kind = 'personal' limit 1", [ada.principal.orgId]);
     await turn('t4', yesterday, { workspace: 'area-1' });
     await t.ctx.db.query("insert into sprout_skill_uses (id, org_id, namespace, name, conversation_id, user_id, created_at) values ('u1', $1, 'estate', 'chief-of-staff', 'c1', $2, $3)", [ada.principal.orgId, ada.principal.userId, yesterday]);
     const day = dayOf(yesterday);

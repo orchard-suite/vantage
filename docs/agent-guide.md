@@ -9265,6 +9265,34 @@ team's own scope (VAN-3075).
   the audit log keeps: `vantage_workspaces` action `unmark`, `slug` the
   area, and `why`. Nothing waits on them in the app: ask them, and run
   it when they agree; never try another way around it.
+- **A space's areas** keep what a team or program space protects:
+  Legal, Security, or a name the estate's list holds
+  (`vantage_workspaces` action `area`, `slug` the space, `area` the
+  name, with `members`, `replace`, `steward`, or `remove`; with no
+  `area`, it lists the areas you may see). Only the space's owner or an
+  org admin adds one and clears people for it; being in the space clears
+  nobody. A thing goes in by its usual move: `vantage_move` a document or
+  a registry to the area's slug (`<space>-legal`), or an item with the
+  work verb `area` (`{"item": "SW-12", "area": "Legal"}`), keeping its
+  key. Only the area's steward moves a thing out, in their own session,
+  with `why` (the move's `message`, or the verb's `why`); `"area":
+  false` brings an item back to its space. A run that reads an area is
+  marked as above, and the steward clears it. Outside the area, a part
+  in it shows on its parent by its state alone.
+  Nothing narrows a single thing to named readers: a document, a page,
+  or a section few may read goes into an area (a page or a section as a
+  document of its own, linked from where it stood). `vantage_access`
+  `restrict` and `open` only say so. To keep a thing out of every bundle,
+  mark it sensitive.
+- **A twin restricted space folds into its space**, never kept beside
+  it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
+  space, `area` the area it becomes (Legal), and `split` for what goes
+  into another area (`[{"thing": "contracts", "area": "Security"}]`, a
+  document by its slug or a registry by its prefix). Run it with
+  `dryRun: true` and show your person what it says: a Platform admin
+  applies it. Every key and link stays, the twin's readers are cleared,
+  and its old address opens the area. What was never secret, the
+  steward moves out after.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,

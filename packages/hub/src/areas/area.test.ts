@@ -62,7 +62,7 @@ describe('restricted areas', () => {
     for (const place of [{ level: 'general' }, { scope: 'acme' }, { program: 'acme' }]) {
       const put = await t.json(`/api/v1/workspaces/${slug}/scope`, { method: 'PUT', headers: bob.headers, body: JSON.stringify(place) });
       expect(put.status).toBe(400);
-      expect(String(put.body['error'])).toContain('restricted area');
+      expect(String(put.body['error'])).toContain('is an area, part of its space');
     }
     const archive = await t.json(`/api/v1/workspaces/${slug}/archive`, { method: 'POST', headers: bob.headers });
     expect(archive.status).toBe(400);
@@ -129,7 +129,7 @@ describe('restricted areas', () => {
     expect((await movePassage(t.ctx, agent, home, '2026-12-02', 'The raise is 4 percent.')).area.slug).toBe(slug);
     // Another run of the same agent carries no mark.
     await requireWorkspace(t.ctx.db, { ...agent, run: 'run-2' }, home, 'author');
-    const area = (await t.ctx.db.query<{ id: string; slug: string; area_of: string | null; owner_user_id: string | null }>('select id, slug, area_of, owner_user_id from workspaces where slug = $1', [slug]))[0]!;
+    const area = (await t.ctx.db.query<{ id: string; slug: string; area_of: string | null; owner_user_id: string | null; steward_user_id: string | null }>('select id, slug, area_of, owner_user_id, steward_user_id from workspaces where slug = $1', [slug]))[0]!;
     expect((await refusal(unmark(t.ctx.db, t.ctx.log, { ...agent, background: { kind: 'routine', ref: 'nightly' } }, area, 'done'))).status).toBe(403);
     expect((await refusal(unmark(t.ctx.db, t.ctx.log, agent, area, ' '))).status).toBe(400);
     expect(await unmark(t.ctx.db, t.ctx.log, agent, area, 'the summary holds nothing from the area')).toContain('may write outside');

@@ -285,10 +285,12 @@ describe("an item's sections", () => {
     ]);
   });
 
-  test('parts show done of total, mark the one that sets the date, and detach through the link verb', async () => {
+  test('parts show done of total, mark the one that sets the date, show a part in an area by its state alone, and detach through the link verb', async () => {
     const sent = wire();
-    const parts: ItemModel['parts'] = { total: 3, done: 1, rows: [{ key: 'SW-5', url: '/w/shop/work/SW-5', title: 'Warm it', cls: 'not-started', state: 'Open', owner: 'No owner', when: '85% by 2026-12-20', setsDate: true }], more: { n: 2, read: 'vantage_read SW-4#parts' }, hidden: 0, add: 'Add a part: SW-12' };
+    const parts: ItemModel['parts'] = { total: 3, done: 1, rows: [{ key: 'SW-5', url: '/w/shop/work/SW-5', title: 'Warm it', cls: 'not-started', state: 'Open', owner: 'No owner', when: '85% by 2026-12-20', setsDate: true }], sealed: [{ cls: 'in-progress', state: 'Building' }], more: { n: 2, read: 'vantage_read SW-4#parts' }, hidden: 0, add: 'Add a part: SW-12' };
     const { container } = drawWith(item({ parts }));
+    const sealed = [...container.querySelectorAll('.item-parts li')].find((li) => !li.querySelector('a'))!;
+    expect(sealed.textContent).toBe('A part in an area you are not cleared forBuilding');
     expect(container.querySelector('progress')?.getAttribute('aria-label')).toBe('1 of 3 parts done');
     expect(container.querySelector('.item-parts .sets')?.textContent).toBe('85% by 2026-12-20 · sets the date');
     expect(container.querySelector('#parts p.none')?.textContent).toBe('2 more; vantage_read SW-4#parts lists them all.');

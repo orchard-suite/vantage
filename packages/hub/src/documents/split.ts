@@ -17,7 +17,7 @@ import { editDocument } from './edit.ts';
 import { documentsOf } from './model.ts';
 import { documentBySlug, headVersion, type DocumentRow } from './repo.ts';
 import type { MoveActor } from './move.ts';
-import { mayGo } from '../areas/area.ts';
+import { auditExit, mayGo } from '../areas/area.ts';
 import { thingAt } from '../identity/things.ts';
 
 export interface SplitResult {
@@ -54,7 +54,8 @@ export async function splitViews(
   const ids = [...new Set(views)];
   if (!ids.length) throw badRequest('name the views that move (views)');
   if (from.id === to.id) throw badRequest('a split moves views into another document; into names this one');
-  if (source.workspace.id !== into.workspace.id) mayGo(actor, from.slug, source.workspace, into.workspace);
+  const across = source.workspace.id !== into.workspace.id;
+  const exit = across ? mayGo(actor, from.slug, source.workspace, into.workspace) : undefined;
   const theirs = await headVersion(ctx.db, to);
   const held = theirs ? viewIdsOf(theirs) : new Set<string>();
   const missing = ids.filter((v) => !held.has(v));
@@ -88,6 +89,7 @@ export async function splitViews(
     }
     const details = { documentId: from.id, slug: from.slug, into: to.id, intoSlug: to.slug, views: ids, taken };
     await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.split', surface: actor.surface, target: `workspace:${from.workspace_id}`, details });
+    await auditExit(tx, ctx.log, actor, exit, into.workspace.slug);
   });
   ctx.log.info('document.split', { documentId: from.id, into: to.id, views: ids, taken, by: actor.userId });
   return { taken, views: ids };

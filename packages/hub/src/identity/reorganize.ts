@@ -33,7 +33,7 @@ import { maybe } from '../db/db.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../http.ts';
 import { documentById, documentBySlug, type DocumentRow } from '../documents/repo.ts';
 import { moveDocument } from '../documents/move.ts';
-import { inSession } from '../areas/area.ts';
+import { auditExit, crossing, inSession, type AreaExit } from '../areas/area.ts';
 import { workspaceScope } from '../decisions/owner.ts';
 import { requireDecision, requireRegistry, recordUrl } from '../decisions/read.ts';
 import { refOf, type PlacedRow } from '../decisions/repo.ts';
@@ -95,7 +95,7 @@ export interface ReorganizeReport {
   readonly inverse: { readonly steps: readonly Step[] };
 }
 
-type RecordStep = { readonly kind: 'record'; readonly row: PlacedRow; readonly m: Move; readonly workspace: string };
+type RecordStep = { readonly kind: 'record'; readonly row: PlacedRow; readonly m: Move; readonly workspace: string; readonly exit: AreaExit | undefined };
 /** Where a document's folder goes: by model id in the target workspace's model, with the names before and after. */
 type Filing = { readonly model: FolderModel; readonly at: string | null; readonly before: readonly string[]; readonly after: readonly string[] };
 type DocumentStep = { readonly kind: 'document'; readonly doc: DocumentRow; readonly from: AccessibleWorkspace; readonly to: AccessibleWorkspace; readonly slug: string; readonly filing: Filing | null };
@@ -149,7 +149,7 @@ interface Source {
   readonly id: string;
 }
 
-async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>, models: Models): Promise<Planned> {
+async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<string, Set<number>>, slugs: Set<string>, models: Models, why: string | undefined): Promise<Planned> {
   if (phaseOf(s) !== 1) return planFolder(ctx, p, s, models);
   if (s.from !== undefined || s.drop !== undefined) throw badRequest(`${s.thing}: from and drop name a folder step, whose thing is a space`);
   const found = await resolve(ctx.db, p.orgId, s.thing);
@@ -166,7 +166,9 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     if (to.id === row.registry_id && number === row.number) throw badRequest(`${refOf(row)} is already there`);
     held.add(number);
     reserved.set(to.id, held);
-    return { kind: 'record', row, workspace: toWorkspace, m: { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number } };
+    // A record that crosses into or out of an area passes the same check a move of it alone does (VAN-2033).
+    const exit = await crossing(ctx.db, { userId: p.userId, inSession: inSession(p), why }, refOf(row), row.workspace_id, to.workspace_id);
+    return { kind: 'record', row, workspace: toWorkspace, exit, m: { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number } };
   }
   if (found.thing.kind === 'document') {
     if (s.registry !== undefined || s.number !== undefined || s.category !== undefined) throw badRequest(`${s.thing} is a document: move it with space, slug, or both`);
@@ -176,6 +178,8 @@ async function planStep(ctx: AppContext, p: Principal, s: Step, reserved: Map<st
     const from = await requireWorkspaceById(ctx.db, p, doc.workspace_id, 'author');
     requireDelete(p, from, doc.created_by);
     const to = s.workspace ? await requireWorkspace(ctx.db, p, s.workspace, 'author') : from;
+    // Judged before anything moves, so a refused document stops the whole plan; the move itself keeps the audit.
+    await crossing(ctx.db, { userId: p.userId, inSession: inSession(p), why }, `${from.slug}/${doc.slug}`, from.id, to.id);
     const slug = s.slug ?? doc.slug;
     if (slugOf(slug) !== slug || slug === JOURNAL) throw badRequest(`${slug} is not a slug a document can take`);
     // A document that changes workspace lands at its top, unless the step names a folder there.
@@ -284,7 +288,7 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   // Folders made and moved first, then documents and records, then folders dropped; each phase keeps the plan's order.
   const ordered = v.steps.map((s, i) => ({ s, i })).sort((a, b) => phaseOf(a.s) - phaseOf(b.s) || a.i - b.i);
   for (const { s } of ordered) {
-    const step = await planStep(ctx, p, s, reserved, slugs, models);
+    const step = await planStep(ctx, p, s, reserved, slugs, models, v.message);
     const id = step.kind === 'record' ? step.row.id : step.kind === 'folder' ? step.id : step.doc.id;
     if (seen.has(id)) throw badRequest(`${s.from ?? s.thing} is in the plan twice; one step moves it once`);
     seen.add(id);
@@ -320,7 +324,7 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   // Folders first, in one transaction per workspace, so a document filed into a new one finds it.
   const ids = new Map<string, string>();
   for (const m of models.values()) for (const [k, id] of await ctx.db.transaction((tx) => m.write(tx, { orgId: p.orgId, who, surface: p.surface }, ctx.log))) ids.set(k, id);
-  for (const d of documents) if (d.to.id !== d.from.id || d.slug !== d.doc.slug) await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: inSession(p), quiet: true }, d.doc, { workspace: d.to, slug: d.slug });
+  for (const d of documents) if (d.to.id !== d.from.id || d.slug !== d.doc.slug) await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: inSession(p), quiet: true, why: v.message }, d.doc, { workspace: d.to, slug: d.slug });
   for (const d of documents) if (d.filing) await ctx.db.query('update documents set folder_id = $2 where id = $1', [d.doc.id, d.filing.at === null ? null : (ids.get(d.filing.at) ?? d.filing.at)]);
   const moves = movesOf(ids);
   const inverse = { steps: inverseSteps(planned, models, ids) };
@@ -328,6 +332,9 @@ export async function reorganize(ctx: AppContext, p: Principal, input: PlanInput
   const rewritten: MovePlace[] = [];
   const recordSources = [...sources.values()].filter((s) => s.kind === 'record');
   rewritten.push(...(await moveRecords(ctx, p, records.map((r) => ({ row: r.row, m: r.m })), recordSources.map((s) => s.id), message)).map((id) => recordSources.find((s) => s.id === id)!.place));
+  for (const r of records) {
+    await auditExit(ctx.db, ctx.log, { orgId: p.orgId, who, surface: p.surface }, r.exit, r.workspace);
+  }
   for (const s of sources.values()) {
     if (s.kind !== 'document') continue;
     try {

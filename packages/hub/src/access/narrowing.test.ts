@@ -1,8 +1,21 @@
-/** Access narrows inside a workspace, and a guard holds what a save adds that looks sensitive (VAN-2012). */
+/** What a narrowing left where it stands keeps from everyone else (VAN-2012); nothing sets one now (VAN-2033); and a guard holds what a save adds that looks sensitive. */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
 import { testApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { AppContext } from '../context.ts';
+import { namedReaders, refreshAfter, resolveTarget } from './narrowing.ts';
+
+/** A narrowing as the hub kept one before VAN-2033: the read path still honours what the retirement leaves where it stands. */
+async function narrow(ctx: AppContext, p: Principal, address: string, readers: readonly string[]): Promise<void> {
+  const t = await resolveTarget(ctx, p, { address });
+  const named = await namedReaders(ctx.db, p.orgId, readers);
+  await ctx.db.transaction(async (tx) => {
+    await tx.query('insert into restrictions (org_id, workspace_id, target_kind, target_id, readers, set_by) values ($1, $2, $3, $4, $5, $6)', [p.orgId, t.workspace.id, t.kind, t.id, JSON.stringify(named), p.userId]);
+    await refreshAfter(tx, p.orgId, t);
+  });
+}
 
 const YAML = `title: Guide Book
 nodes:
@@ -44,10 +57,10 @@ async function shop() {
   return { t, ada, bo, a, b, doc: `shop/${slug}` };
 }
 
-describe('a restriction keeps a thing to its readers', () => {
+describe('a narrowing left where it stands keeps a thing to its readers', () => {
   test('a restricted document leaves no trace for anyone else: list, read, find, outline, and export', async () => {
-    const { t, bo, a, b, doc } = await shop();
-    await a.call('vantage_access', { act: 'restrict', address: doc, readers: ['ada@example.com'] });
+    const { t, ada, bo, a, b, doc } = await shop();
+    await narrow(t.ctx, ada.principal, doc, ['ada@example.com']);
 
     expect(await a.call('vantage_read', { addresses: [doc] })).toContain('Guide Book');
     expect((await b.attempt('vantage_read', { addresses: [doc] })).text).toMatch(/no document/);
@@ -64,13 +77,13 @@ describe('a restriction keeps a thing to its readers', () => {
     const none = await t.app.request('/api/v1/workspaces/shop/export?document=nothing-here', { headers: bo.headers });
     expect((await one.arrayBuffer()).byteLength).toBe((await none.arrayBuffer()).byteLength);
 
-    await a.call('vantage_access', { act: 'open', address: doc });
+    await t.ctx.db.query('delete from restrictions');
     expect(await b.call('vantage_read', { addresses: [doc] })).toContain('Guide Book');
   });
 
   test('a restricted page is gone with the view that shows it, and its document text holds', async () => {
-    const { a, b, doc } = await shop();
-    await a.call('vantage_access', { act: 'restrict', address: `${doc}/pages/plans.md`, readers: ['ada@example.com'] });
+    const { t, ada, a, b, doc } = await shop();
+    await narrow(t.ctx, ada.principal, `${doc}/pages/plans.md`, ['ada@example.com']);
 
     const yaml = await b.call('vantage_read', { addresses: [doc] });
     expect(yaml).toContain('id: guide');
@@ -86,8 +99,8 @@ describe('a restriction keeps a thing to its readers', () => {
   });
 
   test('a restricted section is cut from its page, heading and all, and the page holds against a narrowed writer', async () => {
-    const { a, b, doc } = await shop();
-    await a.call('vantage_access', { act: 'restrict', address: `${doc}/pages/guide.md#prices`, readers: ['ada@example.com'] });
+    const { t, ada, a, b, doc } = await shop();
+    await narrow(t.ctx, ada.principal, `${doc}/pages/guide.md#prices`, ['ada@example.com']);
 
     const page = await b.call('vantage_read', { addresses: [`${doc}/pages/guide.md`] });
     expect(page).toContain('Returns');
@@ -100,24 +113,24 @@ describe('a restriction keeps a thing to its readers', () => {
     expect(refused.text).toMatch(/sections restricted/);
   });
 
-  test('a thing kept from a writer cannot be narrowed or marked by them, and a setter always reads what they restrict', async () => {
-    const { a, b, doc } = await shop();
-    await a.call('vantage_access', { act: 'restrict', address: doc, readers: ['ada@example.com'] });
-    expect((await b.attempt('vantage_access', { act: 'restrict', address: doc, readers: ['bo@example.com'] })).text).toMatch(/not found/);
+  test('nothing narrows a thing now: restrict and open name areas, and a thing kept from a writer cannot be marked by them', async () => {
+    const { t, ada, a, b, doc } = await shop();
+    for (const act of ['restrict', 'open']) {
+      const refused = await a.attempt('vantage_access', { act, address: doc, readers: ['ada@example.com'] });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain('vantage_workspaces action area');
+    }
+    expect(await t.ctx.db.query('select 1 as x from restrictions')).toEqual([]);
+    await narrow(t.ctx, ada.principal, doc, ['ada@example.com']);
     expect((await b.attempt('vantage_access', { act: 'mark', address: doc })).text).toMatch(/not found/);
-
-    await a.call('vantage_access', { act: 'open', address: doc });
-    await b.call('vantage_access', { act: 'restrict', address: `${doc}/pages/plans.md`, readers: ['ada@example.com'] });
-    expect(await b.call('vantage_read', { addresses: [`${doc}/pages/plans.md`] })).toContain('second store');
-    const shown = await a.call('vantage_access', { act: 'show', address: 'shop' });
-    expect(shown).toContain(`restricted: ${doc.split('/')[1]}/pages/plans.md (2 readers)`);
+    expect(await a.call('vantage_access', { act: 'show', address: 'shop' })).toContain(`restricted: ${doc.split('/')[1]} (1 readers)`);
   });
 });
 
 describe('the viewer and search read what the reader may', () => {
   test('a reader with a section kept from them gets a bundle drawn without it; the shared search text never holds it', async () => {
-    const { t, ada, bo, a, doc } = await shop();
-    await a.call('vantage_access', { act: 'restrict', address: `${doc}/pages/guide.md#prices`, readers: ['ada@example.com'] });
+    const { t, ada, bo, doc } = await shop();
+    await narrow(t.ctx, ada.principal, `${doc}/pages/guide.md#prices`, ['ada@example.com']);
     await createWorker(t.ctx).drain();
     const bundle = async (headers: Record<string, string>): Promise<string> => {
       const res = await t.app.request(`/w/${doc}/api/bundle`, { headers });

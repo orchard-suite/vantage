@@ -27,7 +27,7 @@ import { discardedLine } from './discarded.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
 import { boundAgent, covering, type Standing } from './standing.ts';
 import { spaceSteps } from './steps.ts';
-import { inService } from '../in-service.ts';
+import { inService, openToNamed } from '../in-service.ts';
 import { holds, levelOf } from '../scopes/level.ts';
 import { PIECES } from './showcase-rules.ts';
 
@@ -128,7 +128,7 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
 export function visibleWhere(r: Reach, next: number): { sql: string; params: unknown[] } {
   if (r.appKinds) return { sql: `i.kind_id = any($${next}::text[])`, params: [[...r.appKinds]] };
   // Being named reaches an item only while its workspace is in service (VAN-3077).
-  const named = `(exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))) and ${inService('i.workspace_id')})`;
+  const named = `(exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))) and ${openToNamed('i.workspace_id')})`;
   const params: unknown[] = [[...r.roles.keys()], r.userId, [...r.teamIds]];
   if (!r.within) return { sql: `(i.workspace_id = any($${next}::text[]) or ${named}${r.manages ? ` or ${managedSql(`$${next + 1}`)}` : ''})`, params };
   const scoped = `i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named})`;
@@ -249,7 +249,7 @@ async function isManaged(ctx: AppContext, item: ItemState, r: Reach): Promise<bo
 
 async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {
   if (r.within && !r.within.includes(item.workspaceId)) return false;
-  return !!(await maybe(ctx.db, `select 1 as x from item_named where item_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[]))) and ${inService('$4')} limit 1`, [item.id, r.userId, [...r.teamIds], item.workspaceId]));
+  return !!(await maybe(ctx.db, `select 1 as x from item_named where item_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[]))) and ${openToNamed('$4')} limit 1`, [item.id, r.userId, [...r.teamIds], item.workspaceId]));
 }
 
 /** The id behind a hub key or an owner's key, whoever may see it. */

@@ -282,9 +282,9 @@ describe("a person's live session", () => {
 
     // The hub's own tools that send out wait too: sharing is kept as a card, reading who holds a thing is not.
     const hub = await connect(door.servers['vantage']!);
-    const share = await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'restrict', address: 'shop-floor', readers: ['cy@example.com'] } } });
+    const share = await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'mark', address: 'shop-floor' } } });
     expect([share.isError, said(share)]).toEqual([undefined, HELD]);
-    expect(cards[1]).toEqual({ act: expect.stringMatching(/^act_/), tool: 'vantage_access', body: { title: 'Keep shop-floor to the readers named', to: ['cy@example.com'], lines: ['Everyone else in its space stops seeing it. The readers named, and you, see it.'] } });
+    expect(cards[1]).toEqual({ act: expect.stringMatching(/^act_/), tool: 'vantage_access', body: { title: 'Mark shop-floor as sensitive', to: [], lines: ['It is kept out of every bundle.'] } });
     expect(said(await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
     expect(cards.length).toBe(2);
     // A door with nothing named holds nothing back.

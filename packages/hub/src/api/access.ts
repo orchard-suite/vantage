@@ -22,10 +22,10 @@ const AccessBody = z.object({
 export function accessRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/access', summary: "What is restricted and marked sensitive in a space, its patterns, and its held versions, as text; an author's", tag: 'access', params: ['workspace'], auth: 'author', responses: { '200': 'text' } });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/access', summary: "What is marked sensitive in a space, its patterns, and its held versions, as text; an author's", tag: 'access', params: ['workspace'], auth: 'author', responses: { '200': 'text' } });
   app.get('/workspaces/:workspace/access', async (c) => c.text(await accessVerb(ctx, principal(c), { act: 'show', address: c.req.param('workspace') })));
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/access', summary: 'Restrict a folder, document, page, or section to named readers, open it again, mark it sensitive or clear the mark, set the patterns, or pass a held version', tag: 'access', params: ['workspace'], body: { act: 'restrict, open, mark, unmark, patterns, or pass', address: 'workspace/document, a page, or a page#heading; default the space', folder: "a folder's path, Plans / 2027", readers: 'emails, or team:<slug>', patterns: 'the whole list', version: 'with pass' }, auth: 'author', responses: { '200': '{ message }', '404': 'a thing that is not there, or is kept from the caller' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/access', summary: 'Mark a thing sensitive or clear the mark, set the patterns, or pass a held version; restrict and open answer with the areas that took their place (VAN-2033)', tag: 'access', params: ['workspace'], body: { act: 'restrict, open, mark, unmark, patterns, or pass', address: 'workspace/document, a page, or a page#heading; default the space', folder: "a folder's path, Plans / 2027", patterns: 'the whole list', version: 'with pass' }, auth: 'author', responses: { '200': '{ message }', '404': 'a thing that is not there, or is kept from the caller' } });
   app.post('/workspaces/:workspace/access', async (c) => {
     const input = await body(c, AccessBody);
     const ws = c.req.param('workspace');

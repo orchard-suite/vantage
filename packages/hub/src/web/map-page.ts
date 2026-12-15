@@ -79,7 +79,8 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
     const mode = modeOf(c.req.query('mode'));
     // A person's own space has their own map, on the rail.
     if (isMine(ws, p.userId)) return c.redirect(mapHref(undefined, mode));
-    if (ws.kind === 'personal' || ws.kind === 'area') throw new HttpError(404, "a person's map is their own");
+    if (ws.kind === 'personal') throw new HttpError(404, "a person's map is their own");
+    if (ws.kind === 'area') throw new HttpError(404, 'an area has no map of its own; open its space');
     const name = spaceName(ws, p.userId);
     const crumbs = [{ label: name, href: `/w/${encodeURIComponent(ws.slug)}` }, { label: 'Roadmap' }];
     return sendPage(ctx, c, { title: `${name} roadmap`, place: { kind: 'workspace', slug: ws.slug }, node: 'map', crumbs, view: { kind: 'map', ...mapModel(ws, false, mode, `${name} roadmap`) } });
