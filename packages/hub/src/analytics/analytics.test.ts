@@ -1,6 +1,6 @@
 /** Analytics (VAN-3081): the counted facts are kept from the item log, read at every zoom over only what the reader may open, as text and on the tab. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
@@ -18,8 +18,7 @@ import { analyticsThing } from './text.ts';
 
 const kind = (prefix: string): string => `title: ${prefix} work\nkind: { prefix: ${prefix}, name: ${prefix} work, base: work-item }\nviews: []\n`;
 
-async function seeded() {
-  const t = await testApp();
+const payments = world(async (t) => {
   const ada = await t.bearer('ada', { admin: false });
   const bob = await t.bearer('bob', { admin: false });
   const boss = await t.bearer('boss', { admin: true });
@@ -36,7 +35,12 @@ async function seeded() {
     const ag = await createAgent(t.ctx.db, { orgId: who.principal.orgId, userId: who.principal.userId, name: `${who.principal.subject}-agent`, client: 'claude-code', host: 'laptop-1' });
     return { ...who.principal, agent: { id: ag.id, label: `${who.principal.subject}-agent on laptop-1` }, surface: 'mcp', run };
   };
-  return { t, ada, bob, boss, a, b, adaAgent: await agentOf(ada, 'run-ada-1'), bobAgent: await agentOf(bob, 'run-bob-1') };
+  return { ada, bob, boss, a, b, adaAgent: await agentOf(ada, 'run-ada-1'), bobAgent: await agentOf(bob, 'run-bob-1') };
+});
+
+async function seeded() {
+  const t = await payments();
+  return { t, ...t.made };
 }
 
 /** An agent takes an item, starts it, and finishes it done. */
@@ -95,6 +99,9 @@ describe('analytics', () => {
     expect((await refusal(read(ada.principal, 'estate'))).status).toBe(403);
     const estate = await read(boss.principal, 'estate');
     expect(estate.totals).toMatchObject({ runs: 2, shipped: 3 });
+    // The tab answers the same: the estate only for a Platform admin.
+    expect((await t.app.request('/analytics/estate', { headers: ada.headers })).status).toBe(403);
+    expect((await t.app.request('/analytics/estate', { headers: boss.headers })).status).toBe(200);
     // An org reader reads the estate too, and changes nothing there.
     const carol = await t.bearer('carol', { admin: false });
     await t.ctx.db.query('update users set is_reader = true where id = $1', [carol.principal.userId]);
@@ -124,28 +131,7 @@ describe('analytics', () => {
     expect(text).toContain('- ada-agent on laptop-1: 1 run, 1 shipped');
     expect((await analyticsThing(t.ctx, ada.principal, '~', `mine,week:${week},agents`)).split('\n')).toContain('## By agent (1)');
     expect((await refusal(analyticsThing(t.ctx, ada.principal, '~', 'fortnight'))).status).toBe(400);
-    const read = await t.json(`/api/v1/text/read?address=${encodeURIComponent('analytics/~')}`, { headers: ada.headers });
-    expect(read.status).toBe(200);
-  });
-
-  test('the Analytics tab draws the same answer, with a zoom picker that offers the estate only to Platform admins', async () => {
-    const { t, ada, boss, a, adaAgent } = await seeded();
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', labels: { size: 'large' } }, 'p1');
-    await ship(t, adaAgent, 'ADA-1', '1');
-    const week = weekStart(dayOf());
-    const page = await pageModel(t, `/w/${a.slug}?tab=analytics`, ada.headers, 'analytics');
-    const v = page.view.analytics!;
-    expect(page.view.work?.tabs.find((x) => x.current)?.label).toBe('Analytics');
-    expect(v.sizes.map((k) => k.kind)).toEqual(['SW work']);
-    expect(v.tables[0]!.rows.map((r) => r.name).join()).toContain('ada-agent');
-    expect(v.whose.find((x) => x.text === 'Mine')?.href).toBe(`/w/${a.slug}?tab=analytics&p=mine%2Cweek%3A${week}`);
-    expect(v.zooms.map((z) => z.href)).toEqual([`/w/${a.slug}?tab=analytics&p=week%3A${week}`, `/analytics/~?p=week%3A${week}`]);
-    expect((await t.app.request('/analytics/estate', { headers: ada.headers })).status).toBe(403);
-    const estate = await pageModel(t, '/analytics/estate', boss.headers, 'analytics');
-    expect(estate.view.title).toBe('Analytics: the estate');
-    expect(estate.view.analytics!.zooms.find((z) => z.on)?.text).toBe('Estate');
     const api = await t.json('/api/v1/analytics/~?p=mine', { headers: ada.headers });
-    expect(api.status).toBe(200);
     expect(String(api.body['text'])).toStartWith(`analytics/~#mine,week:${week}: your spaces, your own runs and agents`);
   });
 

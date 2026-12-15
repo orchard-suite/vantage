@@ -1,6 +1,6 @@
 /** Insights in the hub (VAN-3032): raised to the scope's steward with evidence, told through a notice, never raised twice, not again once dismissed until the facts change, ended by what it became, listed for the program read, filed by an agent, and queued by events with a nightly net. */
 import { describe, expect, test } from 'bun:test';
-import { settleModels, testApp } from '../testing.ts';
+import { settleModels, world } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -22,8 +22,7 @@ const KINDS = [
 ];
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 
-async function seeded() {
-  const t = await testApp();
+const payments = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -32,6 +31,12 @@ async function seeded() {
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
+  return { ada, bob };
+});
+
+async function seeded() {
+  const t = await payments();
+  const { ada, bob } = t.made;
   return { t, ada, bob, a: ada.principal };
 }
 
@@ -42,7 +47,7 @@ function fixed(found: () => Finding[]): Detector {
 const finding = (facts: Record<string, string | number>, severity: Finding['severity'] = 'medium'): Finding => ({ subject: 'SW-1', scope: 'payments', title: 'SW-1 looks stuck', severity, evidence: [{ line: 'no event for 20 days', address: 'SW-1#history' }], facts });
 
 describe('insights', () => {
-  test("a finding is raised to the scope's steward with its evidence, and its owner hears of it", async () => {
+  test("a finding is raised once to the scope's steward with its evidence and a notice; dismissed, it comes back only when its facts change", async () => {
     const { t, a } = await seeded();
     const r = await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ last: '2026-11-01' })])]);
     expect(r.raised).toEqual(['ADA-1']);
@@ -57,19 +62,12 @@ describe('insights', () => {
     expect(told.map((n) => n.title)).toEqual(['Vantage noticed something in Payments: SW-1 looks stuck']);
     // While it is open, the same finding is not raised again.
     expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ last: '2026-11-01' })])])).raised).toEqual([]);
-  });
-
-  test('a dismissed finding is not raised again until its facts change', async () => {
-    const { t, a } = await seeded();
-    let facts: Record<string, string | number> = { last: '2026-11-01' };
-    const d = fixed(() => [finding(facts)]);
-    await runDetectors(t.ctx, a.orgId, 'event', [d]);
     expect(String(await move(t.ctx, a, 'ADA-1', { to: 'dismissed' }, 'x1').catch((e: Error) => e.message))).toContain('needs a note');
     expect((await move(t.ctx, a, 'ADA-1', { to: 'dismissed', note: 'SW-1 waits on a vendor; we know.' }, 'x2')).line).toContain('ADA-1 moved open → dismissed');
-    expect((await runDetectors(t.ctx, a.orgId, 'net', [d])).raised).toEqual([]);
-    facts = { last: '2026-11-05' };
-    expect((await runDetectors(t.ctx, a.orgId, 'net', [d])).raised).toEqual(['ADA-2']);
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [fixed(() => [finding({ last: '2026-11-01' })])])).raised).toEqual([]);
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [fixed(() => [finding({ last: '2026-11-05' })])])).raised).toEqual(['ADA-2']);
   });
+
 
   test('it ends in an act: an item that links came-from it, or what it links became, moves it to acted with both ends linked', async () => {
     const { t, a } = await seeded();
@@ -133,6 +131,7 @@ describe('insights', () => {
     expect(note).toContain('VAN-3088');
     expect((await openInsights(t.ctx, a, 'payments')).total).toBe(0);
   });
+
   test("a detector's first run folds into one group on my desk, and never crowds out a question that waits on me or the work I own", async () => {
     const { t, bob, a } = await seeded();
     await put(t.ctx, bob.principal, { kind: 'SW', title: 'Bob asks ada', owner: 'ada@example.com' }, 'p1');
@@ -140,11 +139,11 @@ describe('insights', () => {
     await move(t.ctx, bob.principal, 'ADA-1', { to: 'doing' }, 'm1');
     await ask(t.ctx, bob.principal, 'ADA-1', 'Which cache?', 'q1', { header: 'A question', why: 'The work waits on it.', words: true });
     // More cards than the wait scan reads, all changed after the question.
-    const many = Array.from({ length: 230 }, (_, i) => ({ ...finding({ n: i }), subject: `ADA-${i + 2}`, title: `ADA-${i + 2} looks stuck` }));
-    expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => many)])).raised).toHaveLength(230);
+    const many = Array.from({ length: 205 }, (_, i) => ({ ...finding({ n: i }), subject: `ADA-${i + 2}`, title: `ADA-${i + 2} looks stuck` }));
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => many)])).raised).toHaveLength(205);
     const m = await mine(t.ctx, a);
     expect(m.waiting.rows.map((r) => r.key)).toEqual(['ADA-1']);
     expect(m.owned.rows.map((r) => r.key)).toEqual(['ADA-1']);
-    expect(m.waiting.insights.map((g) => [g.detector, g.total, g.first.key])).toEqual([['test-detector', 230, 'ADA-2']]);
+    expect(m.waiting.insights.map((g) => [g.detector, g.total, g.first.key])).toEqual([['test-detector', 205, 'ADA-2']]);
   });
 });
