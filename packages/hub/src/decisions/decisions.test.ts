@@ -124,7 +124,7 @@ describe('decision tools', () => {
     const door = (tool: string, args: Record<string, unknown>): Promise<string> => a.call(TOOL_DOOR, { tool, arguments: args });
     expect(await a.call(TOOL_DOOR, { group: 'records' })).toContain('vantage_decision_supersede');
 
-    const text = `---\ntitle: ${RECORD.title}\nstatus: accepted\ncategory: 2\ndecided: ${RECORD.decidedOn}\nupdated: ${RECORD.updatedOn}\ndeciders: [avery@example.com]\n---\n\n## Context\n\n${RECORD.context}\n\n## Decision\n\n${RECORD.decision}\n\n## Consequences\n\n${RECORD.consequences}\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n`;
+    const text = `---\ntitle: ${RECORD.title}\nstatus: accepted\ncategory: 2\ndecided: ${RECORD.decidedOn}\nupdated: ${RECORD.updatedOn}\ndeciders: [avery@example.com]\nsaid: ["only the Shop API writes orders"]\n---\n\n## Context\n\n${RECORD.context}\n\n## Decision\n\n${RECORD.decision}\n\n## Consequences\n\n${RECORD.consequences}\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n`;
     expect(await a.call('vantage_write', { writes: [{ address: 'SHOP', text }] })).toContain('created SHOP-2001');
     const read = await a.call('vantage_read', { addresses: ['SHOP-2001'] });
     expect(read).toContain('deciders:\n  - avery@example.com');

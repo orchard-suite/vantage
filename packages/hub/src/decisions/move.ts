@@ -167,7 +167,7 @@ export async function citingSources(ctx: AppContext, p: Principal, row: PlacedRo
 
 function rewriteFields(row: PlacedRow, m: Move, w: Writer): ReturnType<typeof fieldsOf> {
   const r = (t: string): string => rewriteRecordText(t, m, w);
-  return { ...fieldsOf(row), title: r(row.title), context: r(row.context), decision: r(row.decision), consequences: r(row.consequences), alternatives: row.alternatives.map((a) => ({ option: r(a.option), rejected: r(a.rejected) })) };
+  return { ...fieldsOf(row), title: r(row.title), context: r(row.context), decision: r(row.decision), design: r(row.design), consequences: r(row.consequences), alternatives: row.alternatives.map((a) => ({ option: r(a.option), rejected: r(a.rejected) })) };
 }
 
 const changed = (a: ReturnType<typeof fieldsOf>, b: ReturnType<typeof fieldsOf>): boolean => JSON.stringify(a) !== JSON.stringify(b);

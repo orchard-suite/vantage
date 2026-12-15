@@ -442,7 +442,7 @@ function Spend({
       <Sec
         id="limits"
         title="Models and cap"
-        lead="The models an install may pick in place of its template's, and a cap on what every job spends together in a month. A fire past the cap holds back until the month turns."
+        lead="The models an install may pick in place of its template's, the one you name as strongest, and a cap on what every job spends together in a month. A fire past the cap holds back until the month turns."
       >
         <JobForm
           button="Save"
@@ -451,6 +451,7 @@ function Spend({
             "/api/v1/jobs/settings",
             {
               models: list(text(f, "models")),
+              strongest: text(f, "strongest") || null,
               cap: text(f, "cap") === "" ? null : Number(text(f, "cap")),
             },
           ]}
@@ -462,6 +463,15 @@ function Spend({
               name="models"
               defaultValue={s.models}
               placeholder="None: each job runs its template's own"
+            />
+          </label>
+          <label>
+            <span>Your strongest model</span>
+            <input
+              className="field"
+              name="strongest"
+              defaultValue={s.strongest}
+              placeholder="None: no job may ask for the strongest"
             />
           </label>
           <label>

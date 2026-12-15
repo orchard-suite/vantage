@@ -28,7 +28,7 @@ import { sha256 } from '../crypto.ts';
 import { exceptionOf, inForce } from './exceptions.ts';
 import { standardSetting } from './setting.ts';
 import { actsFor, personOf } from './steward.ts';
-import { fileRecordConflict, recordConflictLine, recordConflictText, RECORDS_TEMPLATE } from '../conflicts/records.ts';
+import { CHALLENGE_TEMPLATE, fileRecordConflict, recordConflictLine, recordConflictText, RECORDS_TEMPLATE } from '../conflicts/records.ts';
 import { writeRecordConflict } from '../conflicts/settle.ts';
 import { overrides } from '../roles.ts';
 
@@ -217,6 +217,10 @@ export async function conflictsOutline(ctx: AppContext, p: Principal): Promise<s
     `Records that cannot all hold (guide#conflicts-between-records): vantage_write to ${CONFLICTS} with this text, filled in:`,
     ...RECORDS_TEMPLATE.trimEnd().split('\n'),
     `A person who rules every record settles it with a vantage_patch of ${CONFLICTS}/<n>: ruling: accept (the pick), none (with note: why they do not clash), or decline (with note:). An agent files and picks; it rules only when its person tells it to, in their session, where the ruling policy says agents: true.`,
+    '',
+    `A record with a better way than it says (guide#challenging-a-record): vantage_write to ${CONFLICTS} with one record, a passage of its Decision, and the better way as the pick:`,
+    ...CHALLENGE_TEMPLATE.trimEnd().split('\n'),
+    `Work to the record as it stands until its rulers rule, and tell your person it waits. They change the record (ruling: accept) or rule that it stands (ruling: none, with note: why); words ruled to stand are not challenged again.`,
     '',
     `Two standard lines in one scope (guide#standards): vantage_write to ${CONFLICTS} with this text, filled in:`,
     ...CONFLICT_TEMPLATE.trimEnd().split('\n'),

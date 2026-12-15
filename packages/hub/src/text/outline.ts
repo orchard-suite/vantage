@@ -255,6 +255,8 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
     ...(d.promotion ? [`promotion to ${d.promotion.to} waits on ${d.promotion.owner}, asked by ${d.promotion.by ?? 'someone'} at ${d.promotion.at}`] : []),
     ...(d.revision ? [`revision waits on ${d.waitsOn?.rulers.join(', ') || 'its rulers'}: proposed by ${d.revision.by ?? 'someone'}${d.revision.via ? ` through ${d.revision.via}` : ''} at ${d.revision.at}, changes ${d.revision.fields.join(', ')}${d.revision.stale ? ' (stale: the record changed since)' : ''}: ${d.revision.why}`, ...d.revision.diff.map((l) => `  ${l}`)] : []),
     ...(d.reach ? [`reach if accepted: ${d.reach}`] : []),
+    ...(d.unproven ? [`design unproven: ${d.unproven}`] : []),
+    ...(d.challenges.length ? [`challenges waiting on its rulers: ${d.challenges.map((c) => `conflicts/${c.number}`).join(', ')}; work to the record as it stands until they rule`] : []),
     ...(d.supersededBy ? [`superseded by ${d.supersededBy.ref} ${d.supersededBy.title}`] : []),
     ...(d.supersedes ? [`supersedes ${d.supersedes.ref} ${d.supersedes.title}`] : []),
     ...(d.aliases.length ? [`formerly ${d.aliases.join(', ')}`] : []),

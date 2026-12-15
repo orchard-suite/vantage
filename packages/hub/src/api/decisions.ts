@@ -24,7 +24,7 @@ import { parseStaleAct, settleStale } from '../insights/settle.ts';
 /** A suggested ruling, as the REST door takes it (VAN-3158). */
 const SuggestBody = z.object({ ruling: z.enum(['accept', 'decline']), note: z.string() });
 
-const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}], retires [{name, use}], changes: none';
+const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, design, said [what its person said], consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}], retires [{name, use}], changes: none, builds {REF: decision}';
 /** The fields a refine changes, sent flat beside minor and message; every one optional. */
 const PATCH_FIELDS: Record<string, string> = {
   title: 'optional',
@@ -35,7 +35,9 @@ const PATCH_FIELDS: Record<string, string> = {
   authors: 'optional: who drafted it, by email or name',
   owner: 'optional: the one person whose approval accepts it, by email; null takes it off',
   context: 'optional: Markdown',
-  decision: 'optional: Markdown',
+  decision: 'optional: Markdown; only what its person decided, which alone binds (VAN-0015)',
+  design: 'optional: Markdown; what the writing agent worked out, advice that binds nobody; a change to an accepted record says why in message',
+  said: "optional: the words of its person the Decision rests on; an agent's accepted Decision needs them, and states no figure they do not",
   consequences: 'optional: Markdown',
   alternatives: 'optional: [{option, rejected}]',
   related: 'optional: record citations',
@@ -47,6 +49,7 @@ const PATCH_FIELDS: Record<string, string> = {
   supersedes: 'optional: the superseded record this one replaced; only while that record names no successor',
   retires: 'optional: [{name, use}], the names this record retires and what replaces each (VAN-3072)',
   changes: "optional: 'none' when the record changes none of the records on its seams of the spine it does not name; read for this write only (VAN-3072)",
+  builds: "optional: {REF: 'decision'} for each record it leans on whose Design nobody has run, when it builds on that Decision alone; read for this write only (VAN-0015)",
   touches: "optional: {ITEM-KEY: holds | reshape}, a mark for each approved item the change would make stale that the writer writes: holds when it still holds as approved, reshape to send it back to be shaped; a change that leaves one unmarked is refused with the items (VAN-3111); read for this write only",
 };
 const ImportBody = z.object({ files: z.array(z.object({ path: z.string().min(1).max(500), text: z.string().max(500_000) })).min(1).max(500), dryRun: z.boolean().optional() });

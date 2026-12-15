@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 
 const KIND = (name: string) => `title: ${name}\nkind: { name: ${name}, base: work-item }\nviews: []\n`;
-const RECORD = `---\ntitle: Prices come first\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nSHOP-2 asked for it.\n\n## Decision\n\nPrice before stocking.\n\n## Consequences\n\n### Benefits\n\nOne price.\n\n### Costs\n\nOne wait.\n\n## Alternatives considered\n\n### Stock first\n\nPrices drift.\n`;
+const RECORD = `---\ntitle: Prices come first\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\nsaid: [decide it as written]\n---\n\n## Context\n\nSHOP-2 asked for it.\n\n## Decision\n\nPrice before stocking.\n\n## Consequences\n\n### Benefits\n\nOne price.\n\n### Costs\n\nOne wait.\n\n## Alternatives considered\n\n### Stock first\n\nPrices drift.\n`;
 const DAY = '2026-11-03';
 
 describe('text that named an ended key', () => {

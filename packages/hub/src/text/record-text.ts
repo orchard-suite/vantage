@@ -1,6 +1,7 @@
 /**
  * A decision record's text form: a short header of its fields, then its
- * sections as Markdown. It is what an agent reads, patches, and writes,
+ * sections as Markdown. `## Decision` is what its person decided and
+ * alone binds; `## Design` is what the writing agent worked out (VAN-0015). It is what an agent reads, patches, and writes,
  * and what a working copy keeps as a file. Reading a record and writing
  * the same text back changes nothing: a write is compared with the text as
  * it stands, and only the fields that differ are sent on.
@@ -11,7 +12,7 @@ import { badRequest } from '../http.ts';
 import { marksOf as touchesOf, type Marks } from '../tracking/footing.ts';
 import { InheritSchema, PositionSchema, RetireSchema, type Retire, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
 
-const SECTIONS = ['Context', 'Decision', 'Consequences', 'Alternatives considered'] as const;
+const SECTIONS = ['Context', 'Decision', 'Design', 'Consequences', 'Alternatives considered'] as const;
 
 /** What a record's text says, as the fields a write may set. */
 export interface RecordFields {
@@ -28,6 +29,9 @@ export interface RecordFields {
   readonly governs: readonly GovernsInput[];
   readonly context: string;
   readonly decision: string;
+  readonly design: string;
+  /** The words of its person the Decision rests on. */
+  readonly said: readonly string[];
   readonly consequences: string;
   readonly alternatives: readonly Alternative[];
   readonly supersedes: string | undefined;
@@ -39,6 +43,8 @@ export interface RecordFields {
   readonly changes: 'none' | undefined;
   /** Write only: the writer's mark on each approved item the write would make stale (VAN-3111). */
   readonly touches: Marks | undefined;
+  /** Write only: each record it leans on whose Design nobody has run, built on for its Decision alone (VAN-0015). */
+  readonly builds: Readonly<Record<string, 'decision'>> | undefined;
   /** Kept by the records that name this one; a write never changes them. */
   readonly amendedBy: readonly string[];
   readonly refinedBy: readonly string[];
@@ -101,6 +107,12 @@ export function recordText(d: Decision, url?: string): string {
     // Kept by the hub from the write or ruling that made it accepted; a write ignores it.
     ...(d.accepted ? { accepted: { by: d.accepted.by ?? 'a person no longer on the hub', ...(d.accepted.via ? { via: d.accepted.via } : {}), at: d.accepted.at } } : {}),
     ...(d.position ? { position: positionHeader(d.position) } : {}),
+    // What its person said, which its Decision rests on (VAN-0015).
+    ...(d.said.length ? { said: [...d.said] } : {}),
+    // Worked out by the hub from the work that follows the record; a write ignores it.
+    ...(d.unproven ? { unproven: d.unproven } : {}),
+    // The better ways agents found, waiting on its rulers (VAN-0015); kept by the hub, and a write ignores it.
+    ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ at: `conflicts/${c.number}`, passage: c.passage, ...(c.by ? { replaced_by: c.by.ref } : { better: c.better ?? '' }) })) } : {}),
     ...(d.related.length ? { related: d.related.map((r) => r.ref) } : {}),
     ...(d.amends.length ? { amends: d.amends.map((r) => r.ref) } : {}),
     ...(d.inherits.length ? { inherits: d.inherits.map((i) => ({ line: i.line.ref, stance: i.stance, edition: i.edition })) } : {}),
@@ -120,6 +132,7 @@ export function recordText(d: Decision, url?: string): string {
     '## Decision',
     '',
     d.decision.trim(),
+    ...(d.design.trim() ? ['', '## Design', '', d.design.trim()] : []),
     '',
     '## Consequences',
     '',
@@ -138,6 +151,7 @@ decided: 2026-01-31
 authors: [Who drafted it; you when left out]
 owner: The one person whose approval accepts it; the scope's steward when left out
 deciders: [The people who took part]
+said: ["What its person said, in their own words, or the choice they picked as it was put to them"]
 related: []
 governs: []
 ---
@@ -145,6 +159,12 @@ governs: []
 ## Context
 
 ## Decision
+
+Only what its person decided. It alone binds.
+
+## Design
+
+What you worked out: the mechanism, the names, the numbers. Advice any agent betters, with a reason.
 
 ## Consequences
 
@@ -198,6 +218,13 @@ function retiresOf(value: unknown): Retire[] {
   });
 }
 
+function buildsOf(value: unknown): Record<string, 'decision'> | undefined {
+  if (value === undefined || value === null) return undefined;
+  const entries = typeof value === 'object' && !Array.isArray(value) ? Object.entries(value as Record<string, unknown>) : undefined;
+  if (!entries || entries.some(([, v]) => v !== 'decision')) throw badRequest('builds names each record this one leans on whose Design nobody has run, and says it builds on that Decision alone: builds: { SHOP-2001: decision } (guide#a-records-two-parts)');
+  return entries.length ? Object.fromEntries(entries.map(([k]) => [k, 'decision' as const])) : undefined;
+}
+
 function changesOf(value: unknown): 'none' | undefined {
   if (value === undefined || value === null) return undefined;
   if (value !== 'none') throw badRequest('changes takes one word: changes: none says the record changes none of the records on its seams it does not name; name those it changes in amends, supersedes, or related');
@@ -232,7 +259,7 @@ export function parseRecordText(text: string): RecordFields {
       current = name;
       sections[name] = [];
     } else if (current) sections[current]!.push(line);
-    else if (line.trim()) throw badRequest(`text before the first section: "${line.trim().slice(0, 60)}". A record's sections are ## Context, ## Decision, ## Consequences, ## Alternatives considered`);
+    else if (line.trim()) throw badRequest(`text before the first section: "${line.trim().slice(0, 60)}". A record's sections are ## Context, ## Decision, ## Design, ## Consequences, ## Alternatives considered`);
   }
   const section = (name: (typeof SECTIONS)[number]): string => (sections[name] ?? []).join('\n').trim();
   const alternatives: Alternative[] = [];
@@ -258,6 +285,8 @@ export function parseRecordText(text: string): RecordFields {
     governs: governsOf(header['governs']),
     context: section('Context'),
     decision: section('Decision'),
+    design: section('Design'),
+    said: strings(header['said'], 'said'),
     consequences: section('Consequences'),
     alternatives: alternatives.map((x) => ({ option: x.option, rejected: x.rejected.trim() })),
     supersedes: link(header['supersedes'], 'supersedes'),
@@ -267,6 +296,7 @@ export function parseRecordText(text: string): RecordFields {
     retires: retiresOf(header['retires']),
     changes: changesOf(header['changes']),
     touches: touchesOf(header['touches']),
+    builds: buildsOf(header['builds']),
     amendedBy: strings(header['amended_by'], 'amended_by'),
     refinedBy: strings(header['refined_by'], 'refined_by'),
     departedBy: strings(header['departed_by'], 'departed_by'),
@@ -300,12 +330,15 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.inherits, current.inherits)) patch['inherits'] = next.inherits;
   if (!same(next.retires, current.retires)) patch['retires'] = next.retires;
   for (const [k, key, kept] of BACK) if (!same(next[k], current[k])) throw badRequest(`${key} is kept by the records that name this one, in their ${kept}; change it there`);
-  for (const k of ['context', 'decision', 'consequences'] as const) if (next[k] !== current[k]) patch[k] = next[k];
+  for (const k of ['context', 'decision', 'design', 'consequences'] as const) if (next[k] !== current[k]) patch[k] = next[k];
+  if (!same(next.said, current.said)) patch['said'] = next.said;
   if (!same(next.alternatives, current.alternatives)) patch['alternatives'] = next.alternatives;
   // changes: none answers the seam check of this write only; it is never kept, so it alone changes nothing.
   if (next.changes && Object.keys(patch).length) patch['changes'] = next.changes;
   // touches answers the footing check of this write only, the same way (VAN-3111).
   if (next.touches && Object.keys(patch).length) patch['touches'] = next.touches;
+  // builds answers the unproven check of this write only, the same way (VAN-0015).
+  if (next.builds && Object.keys(patch).length) patch['builds'] = next.builds;
   return patch as DecisionPatch;
 }
 
@@ -328,6 +361,8 @@ export function createInput(f: RecordFields): DecisionCreate {
     ...(f.owner ? { owner: f.owner } : {}),
     context: f.context,
     decision: f.decision,
+    design: f.design,
+    said: [...f.said],
     consequences: f.consequences,
     alternatives: [...f.alternatives],
     related: [...f.related],
@@ -337,5 +372,6 @@ export function createInput(f: RecordFields): DecisionCreate {
     inherits: [...f.inherits],
     retires: [...f.retires],
     ...(f.changes ? { changes: f.changes } : {}),
+    ...(f.builds ? { builds: f.builds } : {}),
   };
 }

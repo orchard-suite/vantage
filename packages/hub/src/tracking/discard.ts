@@ -74,7 +74,7 @@ async function citationsOf(ctx: AppContext, p: Principal, key: string): Promise<
   // Postgres narrows by the key's letters; the one matcher keeps only a whole key.
   const records = await ctx.db.query<{ ref: string; seen: boolean; text: string }>(
     `select g.prefix || '-' || lpad(d.number::text, 4, '0') as ref, g.workspace_id = any($3::text[]) as seen, t.text from decisions d join decision_registries g on g.id = d.registry_id,
-       lateral (select concat_ws(' ', d.title, d.context, d.decision, d.consequences, d.alternatives::text, d.related::text) as text) t
+       lateral (select concat_ws(' ', d.title, d.context, d.decision, d.design, d.consequences, d.alternatives::text, d.related::text) as text) t
       where d.org_id = $1 and strpos(t.text, $2) > 0 order by 1`,
     [p.orgId, key, open],
   );

@@ -64,6 +64,9 @@ const andList = (all: readonly FixPart[]): FixPart[] => all.flatMap((x, i) => (i
 export function fixHeadline(v: FixView): readonly FixPart[] {
   const pick = v.c.pick;
   const both = andList(v.records.map(chip));
+  // A challenge to one record: the better way an agent found.
+  if (v.records.length === 1 && pick?.way === 'amend') return ['Change ', chip(v.records[0]!), ' to a better way'];
+  if (v.records.length === 1 && pick?.way === 'blend') return ['Replace ', chip(v.records[0]!), ' with ', v.by ? chip(v.by) : 'a new record'];
   if (pick?.way === 'amend') {
     const amend = byId(v, pick.amend);
     const keep = byId(v, pick.keep);
