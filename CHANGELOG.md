@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.11](https://github.com/orchard-suite/vantage/compare/v6.109.10...v6.109.11) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** new is the header's one create act ([6aab7be](https://github.com/orchard-suite/vantage/commit/6aab7bec8bf0416a8a8a6ad70b9c24ff54b3385a))
+
 ## [6.109.10](https://github.com/orchard-suite/vantage/compare/v6.109.9...v6.109.10) (2026-12-15)
 
 ### Bug Fixes
