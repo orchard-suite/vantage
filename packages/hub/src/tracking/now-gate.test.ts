@@ -1,6 +1,6 @@
 /** The gate into now (VAN-3164 point 5, ORC-0072): a new item lands in later, a move into now is its owner's yes, an agent proposes it, now holds a cap of outcomes, and a move out asks nobody. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
@@ -10,10 +10,6 @@ import { mine } from './mine.ts';
 import { seenInUse } from './now-gate.ts';
 import { acceptProposal } from './proposal-accept.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
@@ -29,9 +25,7 @@ const refusal = (run: Promise<unknown>): Promise<HttpError> =>
     (e: unknown) => e as HttpError,
   );
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -39,6 +33,12 @@ async function world() {
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'claude-code', host: 'laptop-1' });
   const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-aaaa1111' };
   const kind = `${ws.slug}/shop-roadmap`;
+  return { ada, kind, p, session };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, kind, p, session } = t.made;
   let n = 0;
   const file = (who: Principal, title: string, labels: Record<string, string> = {}, body = COST) => put(t.ctx, who, { kind, title, owner: 'me', labels, body }, `f${n++}`);
   const horizon = async (key: string) => (await findItem(t.ctx, p, key)).item.labels['horizon'];
@@ -53,7 +53,7 @@ describe('the gate into now', () => {
   });
 
   test('a new roadmap item lands in later unless it carries a Seen in use section', async () => {
-    const w = await world();
+    const w = await seeded();
     const bare = await w.file(w.p, 'Cache the prices', { horizon: 'next' }, '## Why\n\nIt would be faster.\n');
     expect(bare.line).toContain('it lands in later');
     expect(await w.horizon(bare.key)).toBe('later');
@@ -65,7 +65,7 @@ describe('the gate into now', () => {
   });
 
   test('an agent moves an item into now only by proposing it, and the move waits on the owner until one press says yes', async () => {
-    const w = await world();
+    const w = await seeded();
     const item = (await w.file(w.p, 'Cache the prices', { horizon: 'next' })).key;
     const asked = await put(w.t.ctx, w.session, { item, labels: { horizon: 'now' } }, 'ask');
     expect(asked.line).toContain(`${item} waits for its owner's yes to go into now`);
@@ -83,7 +83,7 @@ describe('the gate into now', () => {
   });
 
   test('an agent never makes the move itself, nor files a new item into now', async () => {
-    const w = await world();
+    const w = await seeded();
     const filed = await put(w.t.ctx, w.session, { kind: w.kind, title: 'Cache the prices', owner: 'me', labels: { horizon: 'now' }, body: COST }, 'agent-file');
     expect(await w.horizon(filed.key)).toBe('next');
     expect(filed.line).toContain("waits for its owner's yes");
@@ -94,7 +94,7 @@ describe('the gate into now', () => {
   });
 
   test('the owner moves an item into now with one write, and only with a cost seen in use', async () => {
-    const w = await world();
+    const w = await seeded();
     const item = (await w.file(w.p, 'Cache the prices', { horizon: 'next' })).key;
     await put(w.t.ctx, w.p, { item, labels: { horizon: 'now' } }, 'own');
     expect(await w.horizon(item)).toBe('now');
@@ -104,7 +104,7 @@ describe('the gate into now', () => {
   });
 
   test("now holds at most the kind's number of initiatives, and a move past it waits and says why; a part never counts", async () => {
-    const w = await world();
+    const w = await seeded();
     const one = (await w.file(w.p, 'Cache the prices', { horizon: 'now' })).key;
     const two = (await w.file(w.p, 'Show the prices', { horizon: 'now' })).key;
     const three = (await w.file(w.p, 'Sell gift cards', { horizon: 'next' })).key;

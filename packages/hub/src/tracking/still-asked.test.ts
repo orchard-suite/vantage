@@ -1,6 +1,6 @@
 /** An agent that changes an item while its side's question on it is open hears so, with the withdraw (VAN-3137). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { note, put } from './write.ts';
@@ -11,8 +11,7 @@ import { findItem } from './access.ts';
 const WORK = 'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item }\nviews: []\n';
 const choose = { header: 'Which parent?', why: 'Its place on the roadmap waits on it.', choices: [{ label: 'Checkout', line: 'Put it under checkout.', pick: true, because: 'It serves checkout.' }, { label: 'Search', line: 'Put it under search.' }] };
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
@@ -20,6 +19,12 @@ async function seeded() {
   await put(t.ctx, me.principal, { kind: 'PLAN', title: 'Cache the prices', owner: 'me' }, 'p2');
   const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
   const agent: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
+  return { agent, me };
+});
+
+async function seeded() {
+  const t = await base();
+  const { agent, me } = t.made;
   return { t, me, agent };
 }
 

@@ -1,6 +1,6 @@
 /** Work a person reads is short and plain, and the hub holds its length (VAN-0010). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { move, put } from './write.ts';
 import { claim, finish } from './work.ts';
@@ -18,11 +18,16 @@ views: []
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  return { me };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me } = t.made;
   return { t, me };
 }
 

@@ -1,6 +1,6 @@
 /** A hand-out's items run as an order its builder reads (VAN-3172 point 2): the order holds the list, the hand-out its words, and a reorder steers the builder. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
@@ -19,15 +19,9 @@ kind: { prefix: SR, name: Shop roadmap, base: roadmap-item, parts: [SR] }
 views: []
 `;
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 /** An outcome with a part, two outcomes beside it, in a space that keeps orders, and two sessions of one agent. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
   const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
@@ -42,6 +36,13 @@ async function world() {
   const stock = await key('Stock the shelves');
   const price = await key('Price the stock');
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+  return { agent, lease, outcome, own, p, price, stock };
+});
+
+async function seeded() {
+  const t = await base();
+  const { agent, lease, outcome, own, p, price, stock } = t.made;
+  const key = async (title: string, parent?: string) => (await put(t.ctx, p, { kind: 'SR', title, owner: 'me', ...(parent ? { parent } : {}) }, title)).key;
   const session = (run: string): Principal => ({ ...p, agent: { id: agent.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
   const goals = async (order: string) => {
     const links = (await findItem(t.ctx, p, order)).item.links.filter((l) => l.rel === 'waits-on').map((l) => l.target);
@@ -53,7 +54,7 @@ async function world() {
 
 describe("an order's items run as an order", () => {
   test('handing items to a session writes an order whose goals are those items, in the order given, and the order keeps its words and who gave it', async () => {
-    const w = await world();
+    const w = await seeded();
     const said = await claim(w.t.ctx, w.session('run-aaaa1111'), w.lease, undefined, 'c1', { name: 'Open the shop', words: 'go: price and stock the shop', items: [w.price, w.stock] });
     const h = await w.handout('run-aaaa1111');
     expect(h.words).toBe('go: price and stock the shop');
@@ -69,7 +70,7 @@ describe("an order's items run as an order", () => {
   });
 
   test('a second session handed an item an order of the same person holds works that order, and no item is the goal of two', async () => {
-    const w = await world();
+    const w = await seeded();
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.lease, undefined, 'c1', { words: 'go', items: [w.price, w.stock] });
     const first = (await w.handout('run-aaaa1111')).order!;
     // A stream starts one item at a time, so the second session's hand-out is read as it would ride its claim.
@@ -79,7 +80,7 @@ describe("an order's items run as an order", () => {
   });
 
   test('reordering the goals on the Schedule changes what the builder takes next', async () => {
-    const w = await world();
+    const w = await seeded();
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.lease, undefined, 'c1', { words: 'go', items: [w.stock, w.price] });
     // The builder takes its goals in the program's one order, not the order they were handed.
     const before = (await leftOf(w.t.ctx, w.p, 'run-aaaa1111')).next.map((x) => x.key);
@@ -90,7 +91,7 @@ describe("an order's items run as an order", () => {
   });
 
   test("a delegation job's run gets its order as it fires", async () => {
-    const w = await world();
+    const w = await seeded();
     const s = await grantStanding(w.t.ctx, w.p, { agent: w.agent.id, scope: 'shop', policy: ['file', 'link', 'status'], ends: `${new Date().getUTCFullYear() + 1}-06-30` });
     await makeRoutine(w.t.ctx, w.p, { delegation: s.number, name: 'Take what is handed', on: 'delegated' });
     await put(w.t.ctx, w.p, { item: w.stock, delegate: w.agent.id }, 'd1');
