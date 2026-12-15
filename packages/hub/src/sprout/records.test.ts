@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { AppContext } from '../context.ts';
 import { setOrgSetting } from '../org-settings.ts';
-import { testContext, testUser } from '../testing.ts';
+import { bare, testUser } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { RETENTION_KEY, sweepConversations } from './retention.ts';
 import { append, createConversation, deleteConversations, listConversations } from './store.ts';
@@ -18,7 +18,7 @@ const rows = async (ctx: AppContext, id: string) => (await ctx.db.query('select 
 
 describe('Sprout conversations as records (VAN-5029)', () => {
   test('an organization is private until it says otherwise, and the page says so', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const r = await recordsSettings(ctx.db, ana.orgId);
     expect(r.mode).toBe('private');
@@ -30,7 +30,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
   });
 
   test('in records mode a delete hides a conversation from its person, and the sweep removes it once the floor has passed', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     await records(ctx, ana, { floor_days: 400 });
     const c = await createConversation(ctx.db, own(ana), 'claude-test');
@@ -47,7 +47,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
   });
 
   test('a hold keeps what it covers past the floor until it is taken out', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const ben = await person(ctx, 'ben');
     await records(ctx, ana, { holds: [{ user_id: ana.userId, why: 'The supplier matter' }] });
@@ -67,7 +67,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
   });
 
   test('a named reader searches and reads, each look logged with why; an admin who is no reader is refused', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const rita = await person(ctx, 'rita');
     const ada = await person(ctx, 'ada', true);
@@ -92,7 +92,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
   });
 
   test('a conversation begun while private stays closed after records are turned on', async () => {
-    const ctx = await testContext();
+    const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const rita = await person(ctx, 'rita');
     const before = await createConversation(ctx.db, own(ana), 'claude-test');

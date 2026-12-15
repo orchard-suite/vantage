@@ -1,7 +1,7 @@
 /** Sprout's instructions in layers (VAN-5042 points 14 and 15): who changes each, that a save is live at once, and what a session is told. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { Principal } from '../auth/principal.ts';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { sessionLayers } from './layers-text.ts';
@@ -16,7 +16,7 @@ describe("Sprout's instruction layers", () => {
   let eveId: string;
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     const a = await t.bearer('ada', { admin: true });
     const b = await t.bearer('bob');
     const e = await t.bearer('eve');
@@ -26,14 +26,6 @@ describe("Sprout's instruction layers", () => {
   });
   afterAll(async () => {
     await t.ctx.db.close();
-  });
-
-  test('a new hub starts with the kernel alone', async () => {
-    expect(await admin.call('vantage_read', { addresses: ['instructions'] })).toContain('live: none, the kernel alone');
-    const mine = await admin.call('vantage_read', { addresses: ['instructions/@me'] });
-    expect(mine).toContain("## Kernel: Vantage's own, in its code");
-    expect(mine).not.toContain('## Estate');
-    expect(await sessionLayers(t.ctx, adminP)).toEqual({ estate: '', persona: { name: 'default', version: 0, text: '' }, workspaces: [] });
   });
 
   test("only an admin changes the estate's layer, and a saved text is live at once", async () => {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fakeFetch, SAMPLE_YAML, testApp } from '../testing.ts';
+import { fakeFetch, SAMPLE_YAML, bare } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 describe('publications', () => {
@@ -10,7 +10,7 @@ describe('publications', () => {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-pub-'));
     const hooks = fakeFetch([{ match: 'dispatch.example.test', json: { queued: 0 } }, { match: 'webhook.example.test', status: 500, json: { error: 'down' } }]);
     try {
-      const t = await testApp({ fetch: hooks.fetch, env: { DISPATCH_URL: 'https://dispatch.example.test', DISPATCH_TOKEN: 'vantage-token' } });
+      const t = await bare({ fetch: hooks.fetch, env: { DISPATCH_URL: 'https://dispatch.example.test', DISPATCH_TOKEN: 'vantage-token' } });
       const worker = createWorker(t.ctx);
       const admin = await t.bearer('admin', { admin: true });
       const me = await t.bearer('author');
