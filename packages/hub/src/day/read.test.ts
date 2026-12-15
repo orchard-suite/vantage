@@ -17,6 +17,8 @@ const TOOLS = [
   { id: 'ledger.balance', tier: 'machine' },
 ];
 const SUBJECT = 'Ember launch notes';
+const PHOTO = '11111111-1111-1111-1111-111111111111';
+const NO_PHOTO = '22222222-2222-2222-2222-222222222222';
 
 /** A gate where each read reaches its own paths, as a runbook's mail template does, and refuses the rest before any call. */
 async function world(grant = true, tools: readonly object[] = TOOLS) {
@@ -41,8 +43,9 @@ async function world(grant = true, tools: readonly object[] = TOOLS) {
     const call = new RegExp(`^${GATE}/tools/([^/]+)/call$`).exec(c.url);
     if (!call) return undefined;
     const tool = decodeURIComponent(call[1]!);
-    const { path } = (JSON.parse(c.body ?? '{}') as { inputs: { path: string } }).inputs;
+    const { path, save } = (JSON.parse(c.body ?? '{}') as { inputs: { path: string; save?: boolean } }).inputs;
     called.push({ tool, path });
+    if (path === `/v1.0/users/${PHOTO}/photos/48x48/$value` && tool === 'mail.read' && save) return Response.json({ state: 'succeeded', text: '200 OK\n4 bytes of image/jpeg', file: { type: 'image/jpeg', data: 'AAEC' } });
     const reach = graph[path];
     if (!reach || reach[0] !== tool) return Response.json({ state: 'refused', text: `${path} is not a path ${tool} reaches` });
     return Response.json({ state: 'succeeded', text: `200 OK\n${JSON.stringify(reach[1])}` });
@@ -113,6 +116,19 @@ describe("a person's day", () => {
     expect(await r.text()).toBe('Beacon: roadmap walk\n\n00:00:01  Sam Sample\nLet us start with Beacon.\n\n00:00:05  Ada\nThe launch is Friday.\n');
     expect(ended).toHaveLength(1);
     expect((await t.app.request('/api/v1/day/transcript/download', { headers: ada.headers })).status).toBe(400);
+  });
+
+  test("a colleague's photo comes through the person's reads in one session, and a malformed id never reaches the gate", async () => {
+    const { t, ada, ended, called } = await world();
+    const r = await t.app.request(`/api/v1/day/photos?ids=${PHOTO},${NO_PHOTO}`, { headers: ada.headers });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('private, max-age=86400');
+    expect(await r.json()).toEqual({ photos: { [PHOTO]: 'data:image/jpeg;base64,AAEC', [NO_PHOTO]: null } });
+    expect(ended).toHaveLength(1);
+    const calls = called.length;
+    expect((await t.app.request('/api/v1/day/photos?ids=../me', { headers: ada.headers })).status).toBe(400);
+    expect((await t.app.request('/api/v1/day/photos', { headers: ada.headers })).status).toBe(400);
+    expect(called).toHaveLength(calls);
   });
 
   test("an admin viewing as the person reads the same day and transcript, apart from the person's own reads, audited once a view in the admin's name with no word of it", async () => {

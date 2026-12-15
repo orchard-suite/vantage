@@ -81,6 +81,9 @@ export const RIBBON_CSS = `
 .rb-dot::after{content:'';position:absolute;inset:-6px}
 .rb-dot.m-ext{background:var(--panel);box-shadow:inset 0 0 0 2px var(--k)}
 .rb-dot.m-small{width:8px;height:8px;margin:2px 0 0 -4px;background:color-mix(in srgb,var(--k) 45%,var(--panel))}
+.rb-dot.m-face{width:16px;height:16px;margin:-2px 0 0 -8px;display:grid;place-items:center;background:color-mix(in srgb,var(--k) 30%,var(--panel));box-shadow:0 0 0 1.5px var(--panel);color:var(--ink);font:var(--w-strong) 7px/1 var(--font);letter-spacing:.02em}
+.rb-dot.m-face img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.rb-dot.m-bell{width:16px;height:16px;margin:-2px 0 0 -8px;display:grid;place-items:center;background:color-mix(in srgb,var(--path-slate) 30%,var(--panel));box-shadow:0 0 0 1.5px var(--panel);color:var(--ink)}
 .rb-dot.m-mgr{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--path-amber)}
 .rb-dot.m-ext.mgr{box-shadow:inset 0 0 0 2px var(--k),0 0 0 2px var(--panel),0 0 0 4px var(--path-amber)}
 .rb-dot.m-imp::before{content:'';position:absolute;top:-3px;right:-3px;width:6px;height:6px;border-radius:50%;background:var(--path-red);box-shadow:0 0 0 1.5px var(--panel)}
@@ -111,7 +114,7 @@ export const RIBBON_CSS = `
 .rb-key[open]{padding:10px 12px;border-radius:var(--r-ml);background:var(--raise);box-shadow:var(--shadow3)}
 .rb-key[open] summary{display:none}
 .rb-key span{display:inline-flex;align-items:center;gap:8px}
-.rb-key .rb-dot{position:relative;margin:0;cursor:default}
+.rb-key .rb-dot{position:relative;margin:0;cursor:default;flex:none}
 .rb-key .rb-dot::after{content:none}
 .rb-key .rb-dot.m-gone::after{content:''}
 .rb-tip{position:absolute;z-index:31;max-width:min(360px,90%);padding:5px 9px;transform:translate(-50%,-100%);border-radius:var(--r-s);background:var(--ink);color:var(--bg);font:var(--fs-s)/1.35 var(--font);pointer-events:none;text-wrap:balance}
@@ -133,6 +136,10 @@ export const RIBBON_CSS = `
 .dd-chip.c-mgr{background:color-mix(in srgb,var(--path-amber) 18%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--path-amber) 50%,transparent);color:var(--ink)}
 .dd-chip.c-imp{background:var(--bad-bg);box-shadow:none;color:var(--bad-ink)}
 .dd-chip.c-ext{background:none}
+.dd-chip.c-bell{background:color-mix(in srgb,var(--path-slate) 18%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--path-slate) 50%,transparent);color:var(--ink)}
+.rb-from{display:flex;align-items:center;gap:8px}
+.rb-face{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--path-blue) 26%,var(--panel));color:var(--ink);font:normal var(--w-strong) var(--fs-xs)/1 var(--font)}
+.rb-face img{width:100%;height:100%;object-fit:cover}
 .dd-chip.c-gone{background:none;box-shadow:none;color:var(--faint);text-decoration:line-through}
 .dd-chip.c-ok{background:var(--ok-bg);box-shadow:none;color:var(--ok-ink)}
 .dd-chip.c-warn{background:var(--warn-bg);box-shadow:none;color:var(--warn-ink)}

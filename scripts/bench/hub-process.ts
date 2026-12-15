@@ -129,6 +129,17 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
   };
 }
 
+/**
+ * A hub that runs somewhere else, such as a twin (DEV-3003): the bench
+ * sends to its address and starts and stops nothing. The twin must sign
+ * people in by the proxy's headers (AUTH_MODE=proxy), reached only from
+ * the machine that runs the bench, so the bench can be its made-up people.
+ */
+export function remoteHub(url: string, databaseUrl = ''): BenchHub {
+  const at = url.replace(/\/$/, '');
+  return { url: at, urls: [at], databaseUrl, env: {}, logs: '', stop: async () => new Map(), kill: () => undefined };
+}
+
 function collect(into: Map<string, Histogram>, body: OtlpBody): void {
   for (const rm of body.resourceMetrics ?? [])
     for (const sm of rm.scopeMetrics ?? [])
