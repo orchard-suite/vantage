@@ -198,6 +198,9 @@ launchd() {
   if [ "$(cat "$l_plist" 2>/dev/null)" != "$l_want" ]; then
     mkdir -p "$(dirname "$l_plist")" && printf '%s\n' "$l_want" > "$l_plist" || return 0
     launchctl bootout "gui/$l_uid/$LABEL" >/dev/null 2>&1
+    # bootout returns before launchd lets the label go, and a bootstrap before then fails.
+    l_n=0
+    while launchctl print "gui/$l_uid/$LABEL" >/dev/null 2>&1 && [ "$l_n" -lt 100 ]; do sleep 0.1; l_n=$((l_n + 1)); done
     launchctl bootstrap "gui/$l_uid" "$l_plist" >/dev/null 2>&1
   elif ! launchctl print "gui/$l_uid/$LABEL" >/dev/null 2>&1; then
     launchctl bootstrap "gui/$l_uid" "$l_plist" >/dev/null 2>&1
