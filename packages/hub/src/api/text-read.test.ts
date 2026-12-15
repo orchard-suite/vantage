@@ -1,10 +1,10 @@
 /** GET /text/read answers the part an address names after #, as vantage_read does, so a run that reads by REST never takes a whole thing for one part. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 
 describe('GET /text/read', () => {
   test("reads a guide topic, a document's part, and an item's part; an unknown part is refused", async () => {
-    const t = await testApp();
+    const t = await bare();
     const ada = await t.bearer('ada', { admin: true });
     const read = (address: string) => t.json(`/api/v1/text/read?address=${encodeURIComponent(address)}`, { headers: ada.headers });
 
