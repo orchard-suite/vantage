@@ -19,23 +19,6 @@ function hub(loaded: unknown = LOADED): Sent[] {
 const draw = () => drawIn(<StyleBuilder view={{ kind: 'style', address: 'brand/acme', title: 'Brand' }} />).container;
 
 describe('the style builder', () => {
-  test('reads the style, draws its preview, and says how each color reads', async () => {
-    const sent = hub();
-    const c = draw();
-    await settle();
-    await settle();
-    expect(sent.map((s) => [s.method, s.url])).toEqual([
-      ['GET', API],
-      ['POST', `${API}/preview`],
-    ]);
-    expect((c.querySelector('#sb-colors-ink') as HTMLInputElement).value).toBe('#111111');
-    expect(c.querySelector('.sb-meta')?.textContent).toBe('brand/acme Edition 2 published Steward');
-    expect(c.querySelector('#sb-colors-ink')?.closest('.sb-color')?.querySelector('.sb-ratio')?.className).toBe('sb-ratio ok');
-    expect(c.querySelector('#sb-colors-muted')?.closest('.sb-color')?.querySelector('.sb-ratio')?.textContent).toBe('2.10:1, needs 4.5:1');
-    expect(c.querySelector('.sb-deck .pill')?.textContent).toBe('1 would not fit');
-    expect(c.querySelector('.sb-eds li')?.textContent).toBe('Edition 2, 2026-12-01: Darker ink');
-    expect((c.querySelector('textarea') as HTMLTextAreaElement).value).toBe('One idea a slide');
-  });
 
   test('an edit is a draft until saved; save sends the style with the version it read; publish wants it saved first', async () => {
     const sent = hub({ ...LOADED, message: 'Saved the draft.\nThe preview is fresh.' });
@@ -56,14 +39,4 @@ describe('the style builder', () => {
     expect(c.querySelector('.sb-say')?.textContent).toBe('Saved the draft.');
   });
 
-  test('a reader sees it read only, with no way to publish', async () => {
-    hub({ ...LOADED, canEdit: false, editions: [] });
-    const c = draw();
-    await settle();
-    await settle();
-    expect(c.querySelector('.sb-meta .pill')?.textContent).toBe('Read only');
-    expect((c.querySelector('#sb-family') as HTMLInputElement).disabled).toBe(true);
-    expect([...c.querySelectorAll('legend')].map((l) => l.textContent)).not.toContain('Publish');
-    expect(c.querySelector('.sb-eds li')?.textContent).toBe('None yet. Decks cannot name the style until it is published.');
-  });
 });

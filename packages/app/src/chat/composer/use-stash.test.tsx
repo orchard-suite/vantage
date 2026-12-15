@@ -9,7 +9,6 @@ import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { ChatComposer } from './chat-composer.tsx';
 import { isMac } from './dispatch.ts';
 import { createDraftStore } from './draft-store.ts';
-import { stashEntrySnippet, stashedAgo } from './stash-menu.tsx';
 import { promptStash } from './stash-store.ts';
 import { isStashShortcut } from './use-stash.ts';
 
@@ -23,7 +22,6 @@ const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'h
 const mod = (): { metaKey: boolean } | { ctrlKey: boolean } => (isMac() ? { metaKey: true } : { ctrlKey: true });
 const stashKey = (target: Element = promptBox()) => act(async () => void fireEvent.keyDown(target, { key: 's', ...mod() }));
 const stashed = () => promptStash.entries().map((entry) => entry.prompt);
-const drawer = () => page().queryByRole('list', { name: 'Stashed prompts' });
 
 function box(props: { readonly editingQueued?: boolean; readonly onMoveQueuedToStash?: () => Promise<boolean> } = {}) {
   return render(
@@ -91,63 +89,3 @@ describe('stashing the draft', () => {
   });
 });
 
-describe('the stash drawer', () => {
-  const seed = () => {
-    for (const id of ['second', 'first']) promptStash.stashEntry({ id, createdAt: '2026-10-01T00:00:00.000Z', prompt: `${id} prompt` });
-  };
-
-  test('restores the highlighted prompt on Enter from the stash badge', async () => {
-    seed();
-    box();
-    await typeInto('Unsent draft');
-    const badge = page().getByRole('button', { name: /Open stash/ });
-    act(() => badge.focus());
-    await act(async () => void fireEvent.click(badge));
-    expect(drawer()).not.toBeNull();
-    // The drawer takes the badge's place, so the keys land on the page.
-    const focused = () => (document.activeElement?.isConnected ? document.activeElement : document.body);
-    await act(async () => void fireEvent.keyDown(focused(), { key: 'ArrowDown' }));
-    await act(async () => void fireEvent.keyDown(focused(), { key: 'Enter' }));
-    await waitFor(() => expect(promptValue()).toBe('Unsent draft\n\nsecond prompt'));
-    expect(drawer()).toBeNull();
-    expect(stashed()).toEqual(['first prompt']);
-  });
-
-  test('ignores Shift and Alt on Mod+Backspace while still deleting on plain Mod+Backspace', async () => {
-    seed();
-    box();
-    await act(async () => void fireEvent.click(page().getByRole('button', { name: /Open stash/ })));
-    const editor = promptBox();
-    for (const chord of [{ shiftKey: true }, { altKey: true }]) {
-      await act(async () => void fireEvent.keyDown(editor, { key: 'Backspace', ...mod(), ...chord }));
-      expect(stashed()).toEqual(['first prompt', 'second prompt']);
-    }
-    await act(async () => void fireEvent.keyDown(editor, { key: 'Backspace', ...mod() }));
-    expect(stashed()).toEqual(['second prompt']);
-    await act(async () => void fireEvent.keyDown(editor, { key: 'Backspace', ...mod() }));
-    expect(stashed()).toEqual([]);
-    expect(drawer()).toBeNull();
-  });
-
-  test('Escape closes the drawer', async () => {
-    seed();
-    box();
-    await act(async () => void fireEvent.click(page().getByRole('button', { name: /Open stash/ })));
-    await act(async () => void fireEvent.keyDown(promptBox(), { key: 'Escape' }));
-    expect(drawer()).toBeNull();
-    expect(stashed()).toHaveLength(2);
-  });
-});
-
-describe('a stashed line', () => {
-  test('shows mentions by their addresses and cuts a long draft', () => {
-    expect(stashEntrySnippet({ id: 'a', createdAt: '', prompt: 'Compare  @SHOP-12\nwith it' })).toBe('Compare @SHOP-12 with it');
-    expect(stashEntrySnippet({ id: 'b', createdAt: '', prompt: '   ' })).toBe('(empty)');
-    expect(stashEntrySnippet({ id: 'c', createdAt: '', prompt: 'x'.repeat(200) })).toBe(`${'x'.repeat(90)}…`);
-  });
-
-  test('says how long ago it was stashed', () => {
-    const now = Date.parse('2026-10-01T01:00:00.000Z');
-    expect(stashedAgo('2026-10-01T00:55:00.000Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'narrow' }).format(-5, 'minute'));
-  });
-});

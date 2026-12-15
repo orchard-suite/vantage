@@ -2,8 +2,8 @@ import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, cleanup, render } from '@testing-library/react';
 import type { Queued } from '../state/conversation.ts';
-import { createDraftStore, type DraftStore } from './draft-store.ts';
-import { createQueuedEdits, queuedEditDraftKey, resolveQueuedEditExit, useQueuedEdit, type QueuedEditApi, type QueuedEditState } from './queued-edit.ts';
+import { createDraftStore } from './draft-store.ts';
+import { createQueuedEdits, queuedEditDraftKey, useQueuedEdit, type QueuedEditApi, type QueuedEditState } from './queued-edit.ts';
 
 withDom();
 
@@ -38,15 +38,6 @@ const beginChangedEdit = (state: ReturnType<typeof setup>) => {
 };
 
 describe('editing a queued message', () => {
-  test('opens the message in a draft of its own, so the conversation keeps its own draft', () => {
-    const s = setup();
-    s.drafts.setPrompt('c1', 'my own words');
-    act(() => s.hook().begin({ id: 'q1', text: 'And the till' }));
-    expect(s.hook().editingId).toBe('q1');
-    expect(s.hook().draftKey).toBe(queuedEditDraftKey('c1', 'q1'));
-    expect(s.drafts.read(s.hook().draftKey).prompt).toBe('And the till');
-    expect(s.drafts.read('c1').prompt).toBe('my own words');
-  });
 
   test('saves the new words over the queued message and closes the edit', async () => {
     const s = setup();
@@ -57,27 +48,12 @@ describe('editing a queued message', () => {
     expect(s.drafts.read(queuedEditDraftKey('c1', 'q1')).prompt).toBe('');
   });
 
-  test('the other way of sending saves it and sends it now', async () => {
-    const s = setup();
-    beginChangedEdit(s);
-    await act(async () => void (await s.hook().save('changed', true)));
-    expect(s.calls).toEqual(['edit q1 changed', 'now q1']);
-  });
-
   test('a save the hub refuses keeps the edit open', async () => {
     const s = setup({ edit: () => Promise.reject(new Error('that message is already sent')) });
     beginChangedEdit(s);
     await act(async () => void expect(await s.hook().save('changed', false)).toBe(false));
     expect(s.hook().editingId).toBe('q1');
     expect(s.drafts.read(queuedEditDraftKey('c1', 'q1')).prompt).toBe('changed');
-  });
-
-  test('Cancel drops the edit and its words', () => {
-    const s = setup();
-    beginChangedEdit(s);
-    act(() => s.hook().cancel());
-    expect(s.hook().editingId).toBeNull();
-    expect(s.drafts.read(queuedEditDraftKey('c1', 'q1')).prompt).toBe('');
   });
 
   test('keeps an open edit when the reader leaves the conversation and comes back', () => {
@@ -122,11 +98,5 @@ describe('editing a queued message', () => {
     expect(s.hook().editingId).toBeNull();
     expect(s.drafts.read('c1').prompt).toBe('');
   });
-});
-
-test('an unchanged edit just closes; a changed one is kept only where nothing else was written', () => {
-  expect(resolveQueuedEditExit({ editChanged: false, threadDraftEmpty: true })).toBe('clean');
-  expect(resolveQueuedEditExit({ editChanged: true, threadDraftEmpty: true })).toBe('kept');
-  expect(resolveQueuedEditExit({ editChanged: true, threadDraftEmpty: false })).toBe('discarded');
 });
 

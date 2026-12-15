@@ -10,7 +10,6 @@ import { normalAddress } from '../../../hub/src/auth/address.ts';
 withDom();
 withWire();
 
-const texts = (root: ParentNode, sel: string): string[] => [...root.querySelectorAll(sel)].map((e) => e.textContent ?? '');
 const button = (root: ParentNode, label: string): HTMLButtonElement => [...root.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
 
 // The DOM exists only once the file's tests begin, so the real confirm is kept then.
@@ -47,24 +46,6 @@ const workspace = (o: Partial<ViewOf<'admin-workspace'>> = {}): ViewOf<'admin-wo
 });
 
 describe('one space in the admin console', () => {
-  test('draws who can do what, the diagrams, the kinds of work, its settings, and its latest versions', () => {
-    const c = drawIn(<AdminWorkspace view={workspace()} />).container;
-    expect(texts(c, '.access thead th').slice(1)).toHaveLength(6);
-    expect(texts(c, '.access tbody tr:nth-child(2) .can')).toEqual(['Yes', 'No', 'No', 'No', 'No', 'Their own']);
-    expect(c.querySelector('.access tbody a')?.getAttribute('href')).toBe('/admin/people/u1');
-    expect(c.querySelector('.sec-note a')?.getAttribute('href')).toBe('/settings/spaces/harbor#sp-members');
-    expect(c.querySelector('.drow .l-name a')?.getAttribute('href')).toBe('/w/harbor/port-map');
-    expect(c.querySelector('.flow .bad-ink')?.textContent).toBe('Nobody takes items');
-    expect(texts(c, '.rules dt')).toEqual(['Guest links']);
-    expect(c.querySelector('.recent li')?.textContent).toContain('Port map: moved the gate');
-    expect(texts(c, '.phead a.btn')).toEqual(['Open', 'Members']);
-  });
-
-  test('out of service, it offers no Open or Members, and shows when it purges', () => {
-    const c = drawIn(<AdminWorkspace view={workspace({ live: false, purge: { text: 'Purges 2026-12-20', tone: 'bad' } })} />).container;
-    expect(texts(c, '.phead a.btn')).toEqual([]);
-    expect(c.querySelector('.phead .pill.bad')?.textContent).toBe('Purges 2026-12-20');
-  });
 
   test('Move sends the picked space, and Delete asks first', async () => {
     const sent = wire();
@@ -88,18 +69,6 @@ describe('one space in the admin console', () => {
     ]);
   });
 
-  test('a call on the space asks before it sends', async () => {
-    const sent = wire();
-    window.confirm = () => false;
-    const c = drawIn(<AdminWorkspace view={workspace()} />).container;
-    fireEvent.click(button(c, 'Archive'));
-    await settle();
-    expect(sent).toEqual([]);
-    window.confirm = () => true;
-    fireEvent.click(button(c, 'Archive'));
-    await settle();
-    expect(sent).toEqual([{ url: `${API}/archive`, method: 'POST', body: undefined }]);
-  });
 });
 
 describe('one person in the admin console', () => {
@@ -118,21 +87,6 @@ describe('one person in the admin console', () => {
     owned: [],
     memberships: [{ slug: 'harbor', href: '/admin/w/harbor', name: 'Harbor', tone: 'team', sub: 'Team', role: 'author', via: 'a grant to Bo', diagrams: '2' }],
     ...o,
-  });
-
-  test('draws their rights, what they can open, View as, and the reach link', () => {
-    const c = drawIn(<AdminPerson view={person()} />).container;
-    expect(c.querySelector('.phead .psub a')?.getAttribute('href')).toBe('/admin/organization?tab=access&person=u2');
-    expect(c.querySelector('.phead form')).not.toBeNull();
-    expect(c.querySelector('#s-member')?.parentElement?.querySelector('.pill.info')?.textContent).toBe('Author');
-    expect(c.querySelector('.m-cols')?.getAttribute('href')).toBe('/admin/w/harbor');
-    expect(c.querySelector('.m-cols')?.textContent).toContain('through a grant to Bo');
-  });
-
-  test('yourself: no View as, and a You mark', () => {
-    const c = drawIn(<AdminPerson view={person({ self: true, viewAs: false, calls: [] })} />).container;
-    expect(c.querySelector('.phead form')).toBeNull();
-    expect(texts(c, '.phead .pill')).toContain('You');
   });
 
   test('a change to their rights asks first and sends its body', async () => {

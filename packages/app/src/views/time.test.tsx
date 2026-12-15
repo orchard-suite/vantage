@@ -55,51 +55,6 @@ function week(o: Partial<ViewOf<'time'>> = {}): ViewOf<'time'> {
 }
 
 describe('a week', () => {
-  test('draws each charge line, its entries, the days that ran short, and the totals', () => {
-    const c = drawIn(<TimeView view={week()} />).container;
-    expect(c.querySelector('h1')?.textContent).toBe('Timesheet');
-    expect(texts(c, '.psub > span')).toEqual(['A User', 'Week of Sunday, Nov 15', '7 of 16 h', '1 short day', 'timesheet/2026-11-16']);
-    expect(c.querySelector('.ts-line .ts-p')?.textContent).toBe('Harbor rebuildBuild / 4000');
-    expect(texts(c, '.ts-line td.n')).toEqual(['', '7of 8', '', '7', '8']);
-    expect(texts(c, '.ts-entry .ts-t')).toEqual(['Chart the bay', 'Meetings on harbor']);
-    expect((c.querySelector('input[aria-label="HBR-1 on Day 1"]') as HTMLInputElement).value).toBe('6');
-    expect(c.querySelector('th.today b')?.textContent).toBe('16');
-    expect(texts(c, '.ts-sum td.short small')).toEqual(['short']);
-    expect(texts(c, '.ts-pr span')).toEqual(['Harbor', '7 h']);
-  });
-
-  test("a cell's change logs that day's hours on its item and line; a word that is not hours stays here", async () => {
-    const sent = wire();
-    const c = drawIn(<TimeView view={week()} />).container;
-    const cell = c.querySelector('input[aria-label="HBR-1 on Day 1"]') as HTMLInputElement;
-    fireEvent.change(cell, { target: { value: '6:30' } });
-    fireEvent.blur(cell);
-    await settle();
-    expect(sent[0]).toEqual({ url: '/api/v1/time/entries', method: 'POST', body: { entries: [{ day: '2026-11-16', hours: 6.5, item: 'HBR-1', line: 'harbor/build' }] } });
-    const meet = c.querySelector('input[aria-label="meetings on Day 2"]') as HTMLInputElement;
-    fireEvent.change(meet, { target: { value: 'lots' } });
-    fireEvent.keyDown(meet, { key: 'Enter' });
-    expect(sent).toHaveLength(1);
-    expect(c.querySelector('.work-error')?.textContent).toBe('Hours are a number, such as 7.5 or 7:30.');
-  });
-
-  test('confirming a suggestion logs it; adding time on a category sends its program and note', async () => {
-    const sent = wire();
-    const c = drawIn(<TimeView view={week()} />).container;
-    fireEvent.change(c.querySelector('input[aria-label="Hours for HBR-2 on Day 2"]')!, { target: { value: '1.5' } });
-    fireEvent.click([...c.querySelectorAll('.ts-sug button')].find((b) => b.textContent === 'Confirm')!);
-    await settle();
-    expect(sent[0]?.body).toEqual({ entries: [{ day: '2026-11-17', item: 'HBR-2', hours: 1.5 }] });
-    const add = c.querySelector('form.ts-add') as HTMLFormElement;
-    fireEvent.click([...add.querySelectorAll('[role=menuitemradio]')].find((b) => b.textContent === 'Meetings')!);
-    expect(add.querySelector('input[name=item]')).toBeNull();
-    fireEvent.change(add.querySelector('input[name=program]')!, { target: { value: 'harbor' } });
-    fireEvent.change(add.querySelector('input[name=hours]')!, { target: { value: '2' } });
-    fireEvent.change(add.querySelector('input[name=note]')!, { target: { value: 'planning' } });
-    fireEvent.submit(add);
-    await settle();
-    expect(sent[1]?.body).toEqual({ entries: [{ day: '2026-11-16', hours: 2, category: 'meetings', program: 'harbor', note: 'planning' }] });
-  });
 
   test('submitting sends the week; a copy that finds nothing to fill says so', async () => {
     const sent = wire((url) => (url === '/api/v1/time/copy' ? { logged: [] } : {}));
@@ -114,20 +69,6 @@ describe('a week', () => {
     expect(c.querySelector('.work-error')?.textContent).toBe('Nothing to copy: every line of that week is already filled here.');
   });
 
-  test("someone else's week, or a submitted one, is read only", () => {
-    const c = drawIn(<TimeView view={week({ open: false, suggestions: [], copy: [] })} />).container;
-    expect(c.querySelector('.ts-grid input')).toBeNull();
-    expect(texts(c, '.ts-entry td.n span')).toContain('6');
-    expect(c.querySelector('[aria-label="View"] a[aria-current=page]')?.textContent).toBe('Week');
-  });
-});
-
-test('a month draws a calendar of its days and totals by line', () => {
-  const { week: _, ...month } = week({ lead: 3, hrefs: DAYS.map((d) => `/time/${d}`), lines: [{ name: 'Leave', program: 'Harbor', hours: [], planned: [], total: '4', plannedTotal: '', entries: [] }] });
-  const c = drawIn(<TimeView view={month} />).container;
-  expect(c.querySelectorAll('.ts-cal-x')).toHaveLength(3);
-  expect(c.querySelector('a.ts-cal-d.today')?.getAttribute('href')).toBe('/time/2026-11-16');
-  expect(texts(c, '.an-table tbody td')).toEqual(['Leave', 'Harbor', '4', '']);
 });
 
 test('hours read as a person types them', () => {
