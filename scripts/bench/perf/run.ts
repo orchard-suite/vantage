@@ -15,6 +15,7 @@
  * two measure the same loads, from outside and from inside.
  */
 import type { BenchHub } from '../hub-process.ts';
+import { databasePassword } from '../../../packages/hub/src/db/auth.ts';
 import { connectPostgres } from '../../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../../packages/hub/src/log.ts';
 import type { Manifest } from './manifest.ts';
@@ -29,6 +30,8 @@ export interface RunOptions {
   readonly only?: readonly string[] | undefined;
   /** Keep the busiest statements of each surface at level 1, from pg_stat_statements. */
   readonly statements: boolean;
+  /** How the bench signs in to the database it reads statements from: a twin's takes an Azure token. */
+  readonly databaseAuth?: 'azure' | 'password';
   /** Bulk redraws a minute beside the people, at each level past 1. */
   readonly redrawsPerMinute: number;
   readonly log: (line: string) => void;
@@ -250,7 +253,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   const splits: Split[] = [];
   const statements: Statement[] = [];
   // Statements are read from the hub's own database, which a twin's bench reaches only when it is given its address.
-  const pg = o.statements ? connectPostgres(server, silentLogger, { max: 1 }) : undefined;
+  const pg = o.statements ? connectPostgres(server, silentLogger, { max: 1, password: await databasePassword({ DATABASE_AUTH: o.databaseAuth ?? 'password' }) }) : undefined;
   try {
     for (const level of o.levels) {
       const before = await ledger(hub, m.lead);
