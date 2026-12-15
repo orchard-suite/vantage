@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.55.0](https://github.com/orchard-suite/vantage/compare/v6.54.0...v6.55.0) (2026-12-15)
+
+### Features
+
+* **vantage:** add the host contract and suite ([48865f8](https://github.com/orchard-suite/vantage/commit/48865f8e676e32f78707d79bb4b7a3efc2b49324))
+* **vantage:** carry the host contract to a hub ([9eac617](https://github.com/orchard-suite/vantage/commit/9eac61702667f24c12c93fdb7f475582d8cb1182))
+* **vantage:** run a chat on its person's machine ([e768f16](https://github.com/orchard-suite/vantage/commit/e768f167637e8aab9fbd404e4f2a78d04ad8ba8f))
+
+### Bug Fixes
+
+* **vantage:** let the cost test's slow file finish ([156af36](https://github.com/orchard-suite/vantage/commit/156af3600a5ea567e341ffe4d8702519cf0b104f))
+
 ## [6.54.0](https://github.com/orchard-suite/vantage/compare/v6.53.0...v6.54.0) (2026-12-15)
 
 ### Features
