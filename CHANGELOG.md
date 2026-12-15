@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.59.0](https://github.com/orchard-suite/vantage/compare/v6.58.0...v6.59.0) (2026-12-15)
+
+### Features
+
+* **vantage:** send an item to a person's machine ([c55c356](https://github.com/orchard-suite/vantage/commit/c55c356bfa5183b479c15fc39ca2f9239451c30a))
+
 ## [6.58.0](https://github.com/orchard-suite/vantage/compare/v6.57.0...v6.58.0) (2026-12-15)
 
 ### Features
