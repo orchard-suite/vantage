@@ -8644,9 +8644,14 @@ and the broker carries it as `vantage.item.woke`.
   that machine. Only an admin turns it off, on the hub. A wake that came while the machine slept resumes when
   it wakes. A session you start from your own shell is a terminal
   session of its own: its wake resumes it, never your thread.
-  Where its person named the machine as a host (`vantage host on`), the
-  same listener holds the machine's line to the hub, and a chat its
-  person starts on that machine in Sprout runs there.
+  Where its person named the machine as a host, the same listener holds
+  the machine's line to the hub, in either edition, with no checkout and
+  no command, and a chat its person starts on that machine in Sprout runs
+  there. A person names a machine, or stops it hosting, on the hub, under
+  Your machines on Tokens and connections, which lists each machine their
+  listener runs on; `vantage host on` and `off` do the same from a
+  checkout. The machine runs the host contract's runner, `graft-runner`,
+  where its installer puts it.
 
 #### Whether a wake landed
 
@@ -9192,8 +9197,8 @@ Only this step differs by where you run.
   item to the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`.
   Its runtime starts a run, starts a stopped one again when the order's
   check asks, and closes its own runs.
-- **The person's own machine, named as a host** (`vantage host on`): the
-  hub starts each item there itself, as a conversation in the agent app
+- **The person's own machine, named as a host** (under Your machines, on
+  Tokens and connections): the hub starts each item there itself, as a conversation in the agent app
   the machine has, and starts a stopped one again (ORC-0077 point 14).
   Open nothing: write the order, and its news says where each item
   started.

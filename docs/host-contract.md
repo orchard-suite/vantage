@@ -173,9 +173,13 @@ the hub and the frames ride two web requests, as the signed-in person:
 
 The carrier (`packages/host/src/carrier.ts`) is the machine's end: it
 starts the host, sends its hello up before it lets a command through, and
-opens a dropped line again. `vantage host run` runs it, and so does the
-listener the plugin sets up, on a machine with a checkout, while its
-person names the machine as a host with `vantage host on`. The hub refuses a line for a machine its
+opens a dropped line again. `vantage host run` runs it. The listener the
+plugin sets up (`scripts/listen.sh`) carries the same line with shell and
+curl alone, in either edition, while its person names the machine as a
+host: under Your machines on the hub's Tokens and connections, or with
+`vantage host on`. It runs `graft-runner --person <address>`, or the
+command its person set in `VANTAGE_HOST_COMMAND`, with `{person}` for
+their address. The hub refuses a line for a machine its
 person has not named, where its admins turned hosts off, and a hello that
 names another person.
 

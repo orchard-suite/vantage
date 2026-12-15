@@ -82,11 +82,35 @@ export async function hostsOf(db: Db, owner: Owner): Promise<SproutHost[]> {
   return rows.map((r) => ({ machine: r.machine, ...(r.agent ? { agent: r.agent } : {}), here: r.here }));
 }
 
+/** One of a person's machines: one their listener beats from, one they named as a host, or both. */
+export interface Machine {
+  readonly machine: string;
+  /** When its listener last beat; none for a machine named as a host whose listener never did. */
+  readonly heard?: Date;
+  readonly host: boolean;
+  /** A host whose line the hub reaches now. */
+  readonly here: boolean;
+}
+
+/** The machines a person may name as hosts, and those they named; none where the estate does not let them. */
+export async function machinesOf(db: Db, owner: Owner): Promise<Machine[] | undefined> {
+  if (!(await ownMachines(db, owner.orgId))) return undefined;
+  const rows = await db.query<{ machine: string; heard: Date | null; host: boolean; here: boolean }>(
+    `select coalesce(l.machine, h.machine) as machine, l.seen_at as heard, h.machine is not null as host,
+            coalesce(h.seen_at >= now() - make_interval(secs => $3::double precision / 1000), false) as here
+       from (select machine, seen_at from listeners where org_id = $1 and user_id = $2) l
+       full join (select machine, seen_at from sprout_hosts where org_id = $1 and user_id = $2) h on h.machine = l.machine
+      order by 1`,
+    [owner.orgId, owner.userId, HOST_AWAY_MS],
+  );
+  return rows.map((r) => ({ machine: r.machine, ...(r.heard ? { heard: r.heard } : {}), host: r.host, here: r.here }));
+}
+
 /** Holds a machine to being one its person named, where the estate still lets them. */
 export async function heldHost(db: Db, key: HostKey): Promise<void> {
   if (!(await ownMachines(db, key.orgId))) throw new HttpError(403, OFF);
   if (!(await maybe(db, 'select 1 as named from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine]))) {
-    throw new HttpError(404, `${key.machine} is not a machine you named as a host; run vantage host on there first`);
+    throw new HttpError(404, `${key.machine} is not a machine you named as a host; name it under Your machines on Tokens and connections first`);
   }
 }
 

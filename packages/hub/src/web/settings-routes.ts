@@ -22,6 +22,7 @@ import { channels } from '../notify/notify.ts';
 import { listTokens } from '../auth/tokens.ts';
 import { listGrants } from '../auth/oauth.ts';
 import { listAgents } from '../auth/agents.ts';
+import { machinesOf } from '../sprout/hosts.ts';
 import { delegationRows } from './account-delegations.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { kindSetup } from './work-routes.ts';
@@ -103,8 +104,8 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
 
   app.get('/settings/tokens', async (c) => {
     const p = signedIn(c);
-    const [tokens, connections, actors, delegations] = await Promise.all([listTokens(ctx.db, p.orgId, p.userId), listGrants(ctx.db, p.userId), listAgents(ctx.db, p.userId), delegationRows(ctx.db, p.orgId, p.userId)]);
-    const view = tokensModel({ subject: p.subject, tokens, connections, actors, delegations });
+    const [tokens, connections, actors, delegations, machines] = await Promise.all([listTokens(ctx.db, p.orgId, p.userId), listGrants(ctx.db, p.userId), listAgents(ctx.db, p.userId), delegationRows(ctx.db, p.orgId, p.userId), machinesOf(ctx.db, { orgId: p.orgId, userId: p.userId })]);
+    const view = tokensModel({ subject: p.subject, tokens, connections, actors, delegations, machines });
     return sendSettings(ctx, c, p, {
       title: 'Tokens and connections',
       on: { account: 'tokens' },
@@ -112,6 +113,7 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
         { label: 'Agents', id: 'agents' },
         { label: 'Delegations', id: 'delegations' },
         { label: 'Tokens', id: 'tokens' },
+        ...(machines ? [{ label: 'Your machines', id: 'machines' }] : []),
         { label: 'Connect an agent', id: 'connect' },
       ],
       actions: [{ label: 'Connect an agent', icon: 'plus', href: '#connect', primary: true }],

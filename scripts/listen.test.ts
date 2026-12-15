@@ -37,7 +37,7 @@ function machine(version = '6.60.0') {
     const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
     return { code: await p.exited, out, err };
   };
-  return { home, config, calls, plugin, ensure: (as?: string) => run(join(plugin, 'scripts', 'listen.sh'), 'ensure', as), once: () => run(join(plugin, 'scripts', 'listen.sh'), 'once') };
+  return { home, config, calls, plugin, bin, fake, ensure: (as?: string) => run(join(plugin, 'scripts', 'listen.sh'), 'ensure', as), once: () => run(join(plugin, 'scripts', 'listen.sh'), 'once') };
 }
 
 /** A hub that answers a beat spoken with KEY by `answer`, and keeps each beat's body and each wake's reported outcome. */
@@ -123,5 +123,44 @@ describe('the listener', () => {
     writeFileSync(join(listener, 'listen.sh'), '# newer\n');
     await m.ensure();
     expect(readFileSync(join(listener, 'listen.sh'), 'utf8')).toBe('# newer\n');
+  });
+
+  test('holds a named machine\'s line as a host with no checkout: the hello goes up first, a command reaches the host, and a line with quotes and slashes goes up whole', async () => {
+    const m = machine();
+    const said: string[][] = [];
+    let downAfterHello = false;
+    const server = Bun.serve({
+      port: 0,
+      idleTimeout: 0,
+      async fetch(req) {
+        const path = new URL(req.url).pathname;
+        if (req.headers.get('authorization') !== 'Bearer tok') return new Response('no', { status: 401 });
+        if (path === '/api/v1/hosts') return Response.json({ person: 'ada@example.com', hosts: [{ machine: 'laptop-1', here: false }] });
+        if (path !== '/api/v1/hosts/laptop-1/frames') return new Response('no', { status: 404 });
+        if (req.method === 'POST') {
+          said.push(((await req.json()) as { lines: string[] }).lines);
+          return Response.json({ ok: true });
+        }
+        downAfterHello = said.flat().length > 0;
+        return new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode(': open\n\ndata: {"start":"c1"}\n\n')) }), { headers: { 'content-type': 'text/event-stream' } });
+      },
+    });
+    // A host that says hello, then answers each command on its own line.
+    m.fake('host', `printf '%s\\n' '{"hello":"for '"$1"', a \\"quote\\" and a \\\\ slash"}'\nwhile IFS= read -r l; do printf '{"got":%s}\\n' "$l"; done`);
+    const listener = join(m.config, 'vantage', 'listener');
+    mkdirSync(listener, { recursive: true });
+    writeFileSync(join(m.config, 'vantage', 'hub.json'), JSON.stringify({ url: `http://localhost:${server.port}`, token: 'tok' }));
+    writeFileSync(join(listener, 'host-command'), `${join(m.bin, 'host')} {person}`);
+    const p = Bun.spawn(['sh', join(m.plugin, 'scripts', 'listen.sh'), 'line', `http://localhost:${server.port}`], { env: { HOME: m.home, PATH: `${m.bin}:/usr/bin:/bin` }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' });
+    try {
+      for (let i = 0; i < 100 && !said.flat().includes('{"got":{"start":"c1"}}'); i++) await Bun.sleep(100);
+      expect(said.flat()).toEqual(['{"hello":"for ada@example.com, a \\"quote\\" and a \\\\ slash"}', '{"got":{"start":"c1"}}']);
+      expect(JSON.parse(said.flat()[0]!)).toEqual({ hello: 'for ada@example.com, a "quote" and a \\ slash' });
+      expect(downAfterHello).toBe(true);
+    } finally {
+      p.kill();
+      await p.exited;
+      server.stop(true);
+    }
   });
 });

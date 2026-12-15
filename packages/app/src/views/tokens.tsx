@@ -2,7 +2,9 @@
  * Tokens and connections: what may act as the reader on this hub. Their
  * agents (disconnect one), the standing delegations they granted or their
  * agents hold (VAN-2010), their tokens (make one and see it once, revoke
- * one), the apps they let in, how to connect an agent, and their sign-in ID.
+ * one), the apps they let in, their machines (name one as a host of their
+ * conversations, ORC-0077, with no command to run), how to connect an
+ * agent, and their sign-in ID.
  */
 import { useState, type FormEvent } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -207,6 +209,40 @@ function TokenList({ m }: { readonly m: Tokens }) {
   );
 }
 
+/** Names a machine as a host: its listener then holds its line to the hub. */
+function MakeHost({ machine }: { readonly machine: string }) {
+  const w = useWrite();
+  return (
+    <button type="button" className="btn sm" disabled={w.busy} title={w.error ?? undefined} onClick={() => void w.run('PUT', `/api/v1/hosts/${encodeURIComponent(machine)}`, undefined)}>
+      Make it a host
+    </button>
+  );
+}
+
+function Machines({ machines }: { readonly machines: NonNullable<Tokens['machines']> }) {
+  return (
+    <Sec id="machines" title="Your machines" count={machines.length} lead="Make a machine a host, and a conversation you start on it in Sprout runs there, in the agent app it has, with your own sign-ins. The listener the Vantage plugin set up there holds its line while the machine is awake.">
+      {machines.length ? (
+        <div className="st-tbl" style={THREE}>
+          {machines.map((h) => (
+            <div key={h.machine} className="st-tr" data-machine={h.machine}>
+              <div className="st-td">
+                <Who name={h.machine} line={h.line} />
+              </div>
+              <div className="st-td" data-l="Host">
+                {h.host ? <span className="pill">Host</span> : null}
+              </div>
+              <div className="st-td end">{h.host ? <Revoke label="Stop hosting" url={`/api/v1/hosts/${encodeURIComponent(h.machine)}`} /> : <MakeHost machine={h.machine} />}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Note>No machine of yours has the Vantage plugin yet. Start a session with it on one, and it shows here.</Note>
+      )}
+    </Sec>
+  );
+}
+
 export function TokensView({ view: m }: { readonly view: Tokens }) {
   const frame = useFrame();
   return (
@@ -215,6 +251,7 @@ export function TokensView({ view: m }: { readonly view: Tokens }) {
       <Agents m={m} />
       <Delegations m={m} />
       <TokenList m={m} />
+      {m.machines ? <Machines machines={m.machines} /> : null}
       {m.apps.length ? (
         <Sec id="apps" title="Connected apps" count={m.apps.length} lead="Apps you let in by signing in from them. Each acts as you until you disconnect it.">
           <div className="st-tbl" style={THREE}>
