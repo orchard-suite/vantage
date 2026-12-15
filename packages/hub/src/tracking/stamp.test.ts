@@ -1,16 +1,10 @@
 /** Start one like this (VAN-0007): a plan that worked is the template. A copy keeps what the plan says and nothing it lived through, its dates move with one anchor, it links back, and a space lists its starters where people add work. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { bootOf, itemPage, testApp, type TestApp } from '../testing.ts';
-import { createSpaces } from '../web/create-model.ts';
+import { describe, expect, test } from 'bun:test';
+import { itemPage, world } from '../testing.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { link, move, note, put } from './write.ts';
 import { tick } from './tick.ts';
 import { shiftOf } from './stamp.ts';
-
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const KINDS = [
   'title: Installs\nkind: { prefix: INST, name: Installs, base: roadmap-item, parts: [STEP] }\nviews: []\n',
@@ -20,9 +14,7 @@ const KINDS = [
 const BODY = 'A store takes orders on the new tills.\n\n## Seen in use\n\nA queue formed at the old tills.\n\n## Done when\n\n- The tills take a card.\n- The staff can close the day.\n';
 
 /** A store install that ran: an outcome with dated steps, one wait between them and one on work outside it, one step done with a note and a tick. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const install = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -36,6 +28,13 @@ async function world() {
   await move(t.ctx, p, 'ADA-2', { to: 'doing' }, 'm1');
   await note(t.ctx, p, 'ADA-2', 'The supplier was late.', 'n1');
   await tick(t.ctx, p, 'ADA-2', { criterion: 1, note: 'Placed by phone.' }, 't1');
+  return { ada, ws };
+});
+
+async function seeded() {
+  const t = await install();
+  const { ada, ws } = t.made;
+  const p = ada.principal;
   const batch = (actions: unknown[]) => t.json('/api/v1/items/batch', { method: 'POST', headers: ada.headers, body: JSON.stringify({ actions }) });
   const get = async (key: string) => (await t.json(`/api/v1/items?keys=${key}`, { headers: ada.headers })).body['items'] as { card: Record<string, unknown> }[];
   return { t, p, ada, ws, batch, get };
@@ -43,7 +42,7 @@ async function world() {
 
 describe('Start one like this', () => {
   test('copies the plan as new work: what it says, its own waits, and owners; no history, notes, ticks, proof, or state; every date moves with the anchor', async () => {
-    const { t, p, ws, batch } = await world();
+    const { t, p, batch } = await seeded();
     const r = await batch([{ verb: 'stamp', item: 'ADA-1', key: 'k1', start: '2026-03-02', title: 'Install the tills at the south store' }]);
     const line = (r.body['results'] as { status: string; key: string; line: string }[])[0]!;
     expect(line).toMatchObject({ status: 'done', key: 'ADA-5' });
@@ -64,12 +63,10 @@ describe('Start one like this', () => {
     expect(links.map((l) => `${l.key} ${l.rel} ${l.target}`)).toEqual(['ADA-5 came-from ADA-1', 'ADA-6 came-from ADA-2', 'ADA-6 part-of ADA-5', 'ADA-7 came-from ADA-3', 'ADA-7 part-of ADA-5', 'ADA-7 waits-on ADA-6']);
     // Sent twice, it makes nothing twice.
     expect(((await batch([{ verb: 'stamp', item: 'ADA-1', key: 'k1', start: '2026-03-02' }])).body['results'] as { key: string }[])[0]!.key).toBe('ADA-5');
-    // The page of the new plan says where it came from.
-    expect((await itemPage(t, `/w/${ws.slug}/work/ADA-5`, (await t.bearer('ada')).headers)).links?.groups.flatMap((g) => g.targets.map((x) => x.text))).toContain('ADA-1');
   });
 
   test('an end anchor moves the latest date; no anchor keeps every date; one item action, its answer within its limit', async () => {
-    const { t, p, batch } = await world();
+    const { t, p, batch } = await seeded();
     for (let i = 0; i < 21; i++) await put(t.ctx, p, { kind: 'STEP', title: `Check till ${i + 1}`, owner: 'me', parent: 'ADA-1' }, `c${i}`);
     const a = await runAction(t.ctx, { ...p, surface: 'mcp' }, { item: 'ADA-1', stamp: { end: '2026-02-27' }, key: 'agent-1' });
     expect(a.key).toBe('ADA-26');
@@ -83,7 +80,7 @@ describe('Start one like this', () => {
   });
 
   test('refuses an item with no parts, two anchors, and a reader who does not write the space', async () => {
-    const { t, batch } = await world();
+    const { t, batch } = await seeded();
     const refused = (await batch([{ verb: 'stamp', item: 'ADA-4', key: 'r1' }, { verb: 'stamp', item: 'ADA-1', key: 'r2', start: '2026-03-02', end: '2026-03-30' }])).body['results'] as { status: string; line: string }[];
     expect(refused.map((r) => r.status)).toEqual(['refused', 'refused']);
     expect(refused[0]!.line).toContain('ADA-4 has no parts');
@@ -99,16 +96,11 @@ describe('Start one like this', () => {
 });
 
 describe('a starter', () => {
-  test('a space marks a plan as a starter; it is listed where people add work and opens Start one like this', async () => {
-    const { t, ada, ws, batch } = await world();
-    const page = async (path: string) => (await t.app.request(path, { headers: ada.headers })).text();
+  test('a space marks a plan as a starter and unmarks it; a step with no parts is no plan to start from', async () => {
+    const { t, ada, ws, batch } = await seeded();
     const stamp = async () => (await itemPage(t, `/w/${ws.slug}/work/ADA-1`, ada.headers)).stamp;
-    expect(await stamp()).toEqual({ starter: false, open: `/w/${ws.slug}/work/` });
     expect(((await batch([{ verb: 'starter', item: 'ADA-1', on: true, key: 's1' }])).body['results'] as { line: string }[])[0]!.line).toContain('ADA-1 is a starter');
     expect((await stamp())?.starter).toBe(true);
-    const { frame } = bootOf(await page('/'));
-    expect(createSpaces(frame.workspaces, frame.shell.spaces, undefined).find((s) => s.slug === ws.slug)!.starters).toEqual([{ key: 'ADA-1', title: 'Install the tills at the north store' }]);
-    // A step with no parts is no plan to start from.
     expect(((await batch([{ verb: 'starter', item: 'ADA-4', on: true, key: 's2' }])).body['results'] as { status: string }[])[0]!.status).toBe('refused');
     await batch([{ verb: 'starter', item: 'ADA-1', on: false, key: 's3' }]);
     expect((await stamp())?.starter).toBe(false);

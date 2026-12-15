@@ -1,6 +1,6 @@
 /** Routines, budgets, and undo (VAN-3054): who makes a routine, what fires it and what the broker hears, budgets in the queue, and a run taken back in one act. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -31,8 +31,7 @@ const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { 
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 const OPTS = { surface: 'mcp' as const };
 
-async function seeded() {
-  const t = await testApp({ env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+const shop = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -43,11 +42,17 @@ async function seeded() {
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'checkout');
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'runner', client: 'runner', host: 'box-1' });
   const s = await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file', 'link', 'status'], ends: nextYear });
+  return { ada, bob, ws, agentId: row.id, delegation: s.number };
+}, { env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+
+async function seeded() {
+  const t = await shop();
+  const { ada, agentId } = t.made;
   /** The agent working a run a routine fired, under the run id the event named. */
-  const runner = (run: string): Principal => ({ ...ada.principal, agent: { id: row.id, label: 'runner on box-1' }, surface: 'mcp', run, background: { kind: 'routine', ref: '1' } });
+  const runner = (run: string): Principal => ({ ...ada.principal, agent: { id: agentId, label: 'runner on box-1' }, surface: 'mcp', run, background: { kind: 'routine', ref: '1' } });
   const fires = () => t.ctx.db.query<{ run: string; items: string[]; held: string | null }>('select run, items, held from routine_fires order by at, id');
   const broker = () => t.ctx.db.query<{ type: string; subject: string; data: Record<string, unknown>; extensions: Record<string, unknown> }>("select type, subject, data, extensions from event_outbox where type like 'vantage.routine.%' order by created_at, id");
-  return { t, ada, bob, ws, agentId: row.id, delegation: s.number, runner, fires, broker };
+  return { t, ...t.made, runner, fires, broker };
 }
 
 describe('routines', () => {
