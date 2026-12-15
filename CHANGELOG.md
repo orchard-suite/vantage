@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.119.1](https://github.com/orchard-suite/vantage/compare/v6.119.0...v6.119.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give aside-state its guide topic ([1004326](https://github.com/orchard-suite/vantage/commit/1004326e64745d67bc51c2f17c245edd305f58dd))
+
 ## [6.119.0](https://github.com/orchard-suite/vantage/compare/v6.118.0...v6.119.0) (2026-12-15)
 
 ### Features
