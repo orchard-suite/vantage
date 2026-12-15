@@ -11,9 +11,11 @@
 import { randomId } from '../crypto.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { maybe, type Db } from '../db/db.ts';
-import type { CardWriter } from './state.ts';
+import type { EventData } from './state.ts';
 
 export type Miss = 'explain' | 'question-back' | 'refused-ask' | 'cold-read';
+/** Who wrote a card (VAN-0014 point 9). */
+export type CardWriter = Extract<EventData, { type: 'explain-asked' }>['writer'];
 export type Writer = CardWriter;
 export type WriterKind = CardWriter['kind'];
 
