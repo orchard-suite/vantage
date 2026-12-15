@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.79.0](https://github.com/orchard-suite/vantage/compare/v6.78.0...v6.79.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a pipeline approval meets a gate ([680f5b5](https://github.com/orchard-suite/vantage/commit/680f5b5d42b7fab0fe7830b79d15d5971a8550a3))
+
 ## [6.78.0](https://github.com/orchard-suite/vantage/compare/v6.77.0...v6.78.0) (2026-12-15)
 
 ### Features
