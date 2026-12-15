@@ -86,6 +86,8 @@ resume() {
       wait "$r_pid"
       r_rc=$?
       kill "$r_watch" 2>/dev/null
+      # Reaped here, so the shell writes no line to the log that it was stopped.
+      wait "$r_watch" 2>/dev/null
       [ "$r_rc" -eq 0 ] || { [ -s "$home/why" ] || echo "t3 thread send exited $r_rc" > "$home/why"; return 1; }
       ;;
     claude)
