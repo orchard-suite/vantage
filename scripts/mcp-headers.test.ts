@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,9 +24,9 @@ function headers(env: Record<string, string>): Record<string, string> {
   return JSON.parse(run.stdout.toString()) as Record<string, string>;
 }
 
-/** The sign-in the helper sends, apart from the session's key, which it sends wherever it finds its process (session.test.ts). */
+/** The sign-in the helper sends, apart from the session's key, which it sends wherever it finds its process (session.test.ts), and the machine's listener key. */
 function signIn(env: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(headers(env)).filter(([name]) => name !== 'x-vantage-run-key'));
+  return Object.fromEntries(Object.entries(headers(env)).filter(([name]) => name !== 'x-vantage-run-key' && name !== 'x-vantage-listener-key'));
 }
 
 const SERVER = 'https://hub.example.com/mcp';
@@ -47,5 +47,17 @@ describe('the remote plugin headers', () => {
   test('the login file is sent to its own hub only', () => {
     expect(signIn({ XDG_CONFIG_HOME: home('https://hub.example.com/'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({ Authorization: 'Bearer vt_saved' });
     expect(signIn({ XDG_CONFIG_HOME: home('https://other.example.org'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({});
+  });
+
+  test('every connection to a hub sends that hub its one listener key, readable by the person alone', () => {
+    const config = home();
+    const env = { XDG_CONFIG_HOME: config, CLAUDE_CODE_MCP_SERVER_URL: SERVER };
+    const key = headers(env)['x-vantage-listener-key'];
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(headers(env)['x-vantage-listener-key']).toBe(key);
+    const kept = join(config, 'vantage', 'listener', 'hubs', 'hub.example.com');
+    expect(readFileSync(join(kept, 'url'), 'utf8')).toBe('https://hub.example.com');
+    expect(statSync(join(kept, 'key')).mode & 0o077).toBe(0);
+    expect(headers({ ...env, CLAUDE_CODE_MCP_SERVER_URL: 'https://other.example.org/mcp' })['x-vantage-listener-key']).not.toBe(key);
   });
 });

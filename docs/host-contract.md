@@ -154,8 +154,8 @@ the hub and the frames ride two web requests, as the signed-in person:
 The carrier (`packages/host/src/carrier.ts`) is the machine's end: it
 starts the host, sends its hello up before it lets a command through, and
 opens a dropped line again. `vantage host run` runs it, and so does the
-listener (`vantage listen --install`) while its person names the machine
-as a host with `vantage host on`. The hub refuses a line for a machine its
+listener the plugin sets up, on a machine with a checkout, while its
+person names the machine as a host with `vantage host on`. The hub refuses a line for a machine its
 person has not named, where its admins turned hosts off, and a hello that
 names another person.
 

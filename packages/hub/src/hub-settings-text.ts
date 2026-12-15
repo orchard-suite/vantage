@@ -28,6 +28,7 @@ const NAMES: Readonly<Record<HubKey, string>> = {
   PUBLICATION_APPROVAL: 'approvals.publications',
   RETENTION_VERSIONS: 'keeping.versions',
   PURGE_GRACE_DAYS: 'keeping.purge_grace_days',
+  LISTENERS: 'listeners.on',
 };
 
 const isHub = (k: string): k is HubKey => (HUB_KEYS as readonly string[]).includes(k);

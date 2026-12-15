@@ -1,6 +1,10 @@
 #!/bin/sh
 # Prints the headers Claude Code adds for a hub's /mcp.
 #
+# The machine's listener key (ORC-1027): made once for each hub in the
+# person's config folder, and sent on every connection so the hub ties it
+# to the person who signed in. The listener beats with it.
+#
 # The session's run and its key (VAN-3167): Claude Code tells a hook its
 # session and tells this helper nothing, so the session's first hook keeps
 # the run in a folder for its Claude process and this helper reads it
@@ -41,8 +45,13 @@ if pid="$(vantage_pid)" && dir="$(vantage_claim "$pid")" && vantage_key "$dir"; 
   # Where the session's hooks send their report: the hub this connection reaches.
   [ -z "$key" ] || [ -z "$server" ] || (umask 077 && printf '%s' "${server%/mcp}" > "$dir/hub")
 fi
+# The machine's listener key for this hub (ORC-1027): the hub ties it to the person this connection signs in as.
+hub="${server%/}"
+listener="$(vantage_listener_key "${hub%/mcp}" 2>/dev/null)" || listener=""
+case "$listener" in *[!A-Za-z0-9_-]*) listener="" ;; esac
 out=""
 [ -z "$token" ] || out="\"Authorization\":\"Bearer $token\""
 [ -z "$key" ] || [ -z "$run" ] || out="${out:+$out,}\"x-vantage-run\":\"$run\""
 [ -z "$key" ] || out="${out:+$out,}\"x-vantage-run-key\":\"$key\""
+[ -z "$listener" ] || out="${out:+$out,}\"x-vantage-listener-key\":\"$listener\""
 printf '{%s}\n' "$out"

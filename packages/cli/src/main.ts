@@ -12,7 +12,7 @@ import { STARTER } from './starter.ts';
 import { observedTransform } from './observed.ts';
 import { BUNDLE_HELP, bundleCommand } from './bundle.ts';
 import { landedCommand } from './landed.ts';
-import { install, listen, uninstall } from './listen.ts';
+import { listen } from './listen.ts';
 import { HOST_HELP, hostCommand } from './host.ts';
 
 interface Args {
@@ -65,10 +65,11 @@ const HELP = `vantage <command> [options]
                   has no order, or this machine is not signed in. When none are, the session's turn is its person's.
   turn agent|person --session <id>  Whose turn the session is on, for the Agents page: the plugin's hooks send agent
                   as a turn starts and person as it ends. Silent when this machine is not signed in.
-  listen          The opt-in listener (ORCR-233): resumes this machine's own agent sessions when a wait they made ends.
-                  --install sets it up as a login agent that runs while the machine is awake; --uninstall takes it away;
-                  --once beats once and says what it resumed. A T3 Code thread resumes by t3 thread send, a terminal
-                  Claude Code session by claude --resume.
+  listen          The listener (ORC-1027): resumes this machine's own agent sessions when a wait they made ends, and
+                  where a checkout is here, holds the machine's line as a host (vantage host run). The plugin sets it
+                  up by itself on every session; --install does the same now, and --once beats once and says what it
+                  resumed. A T3 Code thread resumes by t3 thread send, a terminal Claude Code session by claude
+                  --resume. Only an admin turns it off, on the hub.
 ${HOST_HELP}
 ${BUNDLE_HELP}
   init <file>     Write a starter document
@@ -271,12 +272,8 @@ async function main(argv: string[]): Promise<number> {
       if (out) console.log(out);
       return 0;
     }
-    case 'listen': {
-      if (flags['install']) console.log(install());
-      else if (flags['uninstall']) console.log(await uninstall());
-      else return listen(process.env, flags['once'] === true);
-      return 0;
-    }
+    case 'listen':
+      return listen(flags['install'] ? 'ensure' : flags['once'] ? 'once' : 'run');
     case 'connector': {
       const env = process.env;
       const need = (flag: string, name: string): string => {

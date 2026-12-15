@@ -74,6 +74,11 @@ function PolicyForm({ m }: { readonly m: Model }) {
         <NumberRow f={{ label: 'Versions each document keeps', unit: 'versions', min: 1, max: 1000, step: 1 }} value={s.keeping.versions} deployment={d.keeping.versions} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, versions: n } }))} />
         <NumberRow f={{ label: 'Days a deleted space waits for its purge', unit: 'days', min: 0, max: 365, step: 1 }} value={s.keeping.purge_grace_days} deployment={d.keeping.purge_grace_days} set={(n) => edit((x) => ({ ...x, keeping: { ...x.keeping, purge_grace_days: n } }))} />
       </Sec>
+      <Sec id="listeners" title="Listeners" lead="The Vantage plugin sets up a listener on each person's machine. When an answer on the hub ends a session's wait, the listener goes on with that session. Only an admin turns it off: here for everyone, or for one person in People.">
+        <Row label="Listeners go on with sessions" small={<Was now={s.listeners.on} deployment={d.listeners.on} />}>
+          <Switch on={s.listeners.on} label="Listeners go on with sessions" onFlip={(on) => edit((x) => ({ ...x, listeners: { on } }))} />
+        </Row>
+      </Sec>
       {touches ? (
         <section className="hs-touch" aria-labelledby="hs-touch-h">
           <h3 id="hs-touch-h">Before it saves, this change touches</h3>

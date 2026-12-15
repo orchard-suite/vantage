@@ -8,7 +8,7 @@
  * another session's claim is refused until the hold ends, and the hold
  * ends only when the waiting session is gone and nothing resumed it in a
  * set time. A run that still beats may still resume, and so may one on a
- * machine whose listener sleeps (ORCR-233); either holds the item no
+ * machine whose listener sleeps (ORC-1027); either holds the item no
  * longer than WAKE_HOLD_DAYS.
  */
 import type { AppContext } from '../context.ts';
@@ -107,7 +107,7 @@ export interface ListenerWake {
 const ORDER = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'order'";
 
 /**
- * A listener's beat (ORCR-233): keeps that the listener on this machine is
+ * A listener's beat (ORC-1027): keeps that the listener on this machine is
  * awake, and when it beats after a silence, since when; answers the wakes
  * that hold an item for a session this person started on this machine
  * and that no session has claimed since, and the news of each order a
@@ -134,7 +134,7 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
   });
 }
 
-/** A listener goes: its person opted out on this machine. */
+/** A listener goes quiet: an admin turned it off, so its machine's sessions no longer hold an item while it sleeps. */
 export async function listenerEnd(db: Db, c: { readonly orgId: string; readonly userId: string; readonly machine: string }): Promise<boolean> {
   return (await db.query('delete from listeners where org_id = $1 and user_id = $2 and machine = $3 returning 1', [c.orgId, c.userId, c.machine])).length > 0;
 }
