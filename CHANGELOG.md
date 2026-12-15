@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.102.0](https://github.com/orchard-suite/vantage/compare/v6.101.3...v6.102.0) (2026-12-15)
+
+### Features
+
+* **vantage:** send a real-size file by upload address ([41e7fb7](https://github.com/orchard-suite/vantage/commit/41e7fb7bb4333b4b1677139aff514d1b57e6f21b))
+
 ## [6.101.3](https://github.com/orchard-suite/vantage/compare/v6.101.2...v6.101.3) (2026-12-15)
 
 ### Bug Fixes
