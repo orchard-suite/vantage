@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.87.2](https://github.com/orchard-suite/vantage/compare/v6.87.1...v6.87.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** keep the bench's keys off a twin's own ([695a445](https://github.com/orchard-suite/vantage/commit/695a445dabcfabda06c08768fae7d5946330d4b0))
+
 ## [6.87.1](https://github.com/orchard-suite/vantage/compare/v6.87.0...v6.87.1) (2026-12-15)
 
 ### Bug Fixes
