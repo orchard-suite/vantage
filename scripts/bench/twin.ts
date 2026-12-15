@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Drives a perf twin's bench through its stages (VAN-0016, DEV-3005), from
+ * Drives a perf twin's bench through its stages (VAN-0018, DEV-3005), from
  * a machine that reaches the twin's controller. Each round deploys the
  * bench job, which does one step inside the twin (scripts/bench/perf/step.ts),
  * and reads what it did from its log. After a fill the twin is saved at
@@ -8,12 +8,12 @@
  * stage (`dev env reset <stage>`) and measures it without filling again.
  * Each measured stage's run is written to `--out`.
  *
- *   bun scripts/bench/twin.ts --env <twin> [--until 10x] [--out out/bench] [--attach]
+ *   bun scripts/bench/twin.ts --env <twin> [--until 1x] [--out out/bench] [--attach]
  *
  * `--attach` follows a step already running in place of deploying a new
  * one, as after a driver that stopped while its job went on.
  *
- * It stops after measuring `--until`, when every stage is measured, or on
+ * It stops after measuring `--until` (1x unless named), when every stage is measured, or on
  * the first step that fails.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -28,7 +28,8 @@ const opt = (name: string, fallback?: string): string => {
   return v;
 };
 const ENV = opt('env');
-const UNTIL = args.includes('--until') ? opt('until') : undefined;
+// A larger size is measured only once 1x meets every target (VAN-0018), so 1x is where a run stops unless told.
+const UNTIL = opt('until', '1x');
 const OUT = opt('out', 'out/bench');
 const log = (line: string): void => console.error(`${new Date().toLocaleTimeString('en-US', { hour12: false })} ${line}`);
 

@@ -6,7 +6,7 @@
 #                            database, restored under one approval when it is
 #                            made (DEV-3003), and one step of its bench beside it
 #   bun scripts/bench/twin.ts --env <twin>   the bench's steps through every
-#                            stage (VAN-0016), the twin saved at each (DEV-3005)
+#                            stage (VAN-0018), the twin saved at each (DEV-3005)
 #   dev env reset <stage>    the twin back at a saved stage, to measure again
 #   dev env park | wake      the twin stopped between sprints, and started
 #   dev env rm --kind perf   removes the twin, its copy with it

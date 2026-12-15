@@ -1248,14 +1248,14 @@ nightly checks.
   `dev.yaml` makes one: `dev deploy perf` restores the copy, deploys the
   hub's web and worker on it from plain manifests (`deploy/dev/hub`, since
   dev deploys no Helm), and runs one step of the bench beside them as a
-  job (`deploy/dev/bench`). The bench measures in stages (VAN-0016): 1x,
-  the 10M goal (about ten million events), 10x, and 100x, each at 1, 10,
-  and 200 people. A step makes the crew the bench acts as (twenty made-up
+  job (`deploy/dev/bench`). The bench measures in stages (VAN-0018): 1x,
+  the 10M goal (about ten million events), and 10x, each at 1, 10, and
+  200 people. Nothing above 1x is measured until 1x meets every target. A step makes the crew the bench acts as (twenty made-up
   people with the share of the hub they own), fills the twin to its next
   stage, or measures the stage it holds. Where it stands lives in the
   twin's own database, in the `bench` schema, beside production's shape,
   counted once before the bench wrote anything, so a fill never counts
-  its own padding. `bun scripts/bench/twin.ts --env <twin> [--until 10x]`
+  its own padding. `bun scripts/bench/twin.ts --env <twin> [--until 1x]`
   drives the steps from a machine that reaches the controller: it deploys
   each step, reads its result from the bench's log, saves the twin at
   each stage it fills to (`dev env save <stage>`, DEV-3005), and writes
@@ -1270,7 +1270,7 @@ nightly checks.
 
   ```sh
   bun scripts/bench/perf.ts step --hub http://localhost:8080 \
-    --database-url postgres://...twin... [--stages 1x,10m,10x,100x] \
+    --database-url postgres://...twin... [--stages 1x,10m,10x] \
     [--levels 1,10,200] [--seconds 60] [--redraws 1] [--json step.json]
   ```
 
