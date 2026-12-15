@@ -10,6 +10,8 @@ import type { OrreryRows, PinnedItem, TodayProgram, Unread } from '../../../hub/
 import { isUnread } from '../../../hub/src/web/today-model.ts';
 import { WIDGETS, type WidgetKind, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
+import { Time } from '../kit/time.tsx';
+import { whenText } from '../../../hub/src/day.ts';
 import { named } from '../lib/people.ts';
 import { Head } from './frame.tsx';
 import { GRADE, Split } from './instruments.tsx';
@@ -106,7 +108,7 @@ export function OrreryWidget({ data, size }: { readonly data: OrreryRows | Unrea
               {data.rows.map((r) => (
                 <tr key={r.key}>
                   {r.values.map((v, i) => (
-                    <td key={i}>{v}</td>
+                    <td key={i}>{data.columns[i]?.time && v ? <Time at={v}>{whenText(v)}</Time> : v}</td>
                   ))}
                 </tr>
               ))}
