@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type GaugeMetricData } from '@opentelemetry/sdk-metrics';
 import { fixtureIndexTarget } from '@vantage/publish';
-import { endJobs, world } from '../testing.ts';
+import { bare, endJobs, world } from '../testing.ts';
 import { observeIndex } from '../metrics.ts';
 import { scheduleDue } from '../worker/schedule.ts';
 import { runIndex } from './feed.ts';
@@ -22,9 +22,9 @@ const shopWorld = world(async (t) => {
   expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': 'r1' }, body: JSON.stringify({ kind: 'SHOP', title: 'Take card payments' }) })).status).toBeLessThan(300);
   expect((await t.json(`/api/v1/workspaces/${shop}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: dee.principal.userId }) })).status).toBe(201);
   return { ada, shop, shopId };
-});
+}, { env: { INDEX_TARGET: 'fixture' }, indexTargets: [fixtureIndexTarget()] });
 
-async function seeded(env: Record<string, string> = { INDEX_TARGET: 'fixture' }) {
+async function seeded(env: Record<string, string> = {}) {
   const index = fixtureIndexTarget();
   const t = await shopWorld({ env, indexTargets: [index] });
   const { ada, shop, shopId } = t.made;
@@ -83,7 +83,7 @@ describe('the nightly pass over the index (VAN-3084)', () => {
 
   test('runs in each minute its cron names, once per organization however many workers ask, and only while the hub keeps an index', async () => {
     const at = new Date('2026-12-02T02:30:00Z');
-    const on = await seeded({ INDEX_TARGET: 'fixture', INDEX_RECONCILE_CRON: '30 2,14 * * *' });
+    const on = await seeded({ INDEX_RECONCILE_CRON: '30 2,14 * * *' });
     await scheduleDue(on.t.ctx, at);
     await scheduleDue(on.t.ctx, new Date(at.getTime() + 10_000));
     expect((await on.t.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(1);
@@ -91,10 +91,10 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     await endJobs(on.t.ctx.db, "kind = 'index-reconcile'");
     await scheduleDue(on.t.ctx, new Date('2026-12-02T14:30:00Z'));
     expect((await on.t.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(2);
-    const off = await seeded({ INDEX_RECONCILE_CRON: '30 2 * * *' });
-    await scheduleDue(off.t.ctx, at);
-    expect((await off.t.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(0);
-    expect((await off.check()).status).toBe('off');
+    const off = await bare({ env: { INDEX_RECONCILE_CRON: '30 2 * * *' } });
+    await scheduleDue(off.ctx, at);
+    expect((await off.ctx.db.query("select 1 from all_jobs where kind = 'index-reconcile'")).length).toBe(0);
+    expect((await reconcileIndex(off.ctx, (await off.bearer('ada')).principal.orgId)).status).toBe('off');
   });
 
   test('the metrics say how far behind the index is, what waits after a failure, and the counts on each side', async () => {

@@ -157,10 +157,10 @@ describe('the guard holds what a save adds that looks sensitive', () => {
     expect(await a.call('vantage_access', { act: 'show', address: 'shop' })).not.toContain('held (');
 
     // A save that adds nothing that matches is not held, and marks are listed.
-    await a.call('vantage_patch', { edits: [{ address: `${doc}/pages/guide.md`, old: 'Thirty days.', new: 'Sixty days.' }] });
+    await a.call('vantage_patch', { edits: [{ address: `${doc}/pages/guide.md`, old: 'Thirty days. Call 10.0.0.12 for Project Falcon.', new: 'Sixty days.' }] });
     await a.call('vantage_access', { act: 'mark', address: `${doc}/pages/guide.md#prices` });
-    const shown = await a.call('vantage_access', { act: 'show', address: 'shop' });
-    expect(shown).not.toContain('held (');
-    expect(shown).toContain(`sensitive: ${doc.split('/')[1]}/pages/guide.md#prices`);
+    const marked = await a.call('vantage_access', { act: 'show', address: 'shop' });
+    expect(marked).not.toContain('held (');
+    expect(marked).toContain(`sensitive: ${doc.split('/')[1]}/pages/guide.md#prices`);
   });
 });

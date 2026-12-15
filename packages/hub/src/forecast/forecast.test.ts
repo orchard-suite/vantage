@@ -129,8 +129,8 @@ describe('forecasts in the hub', () => {
     await t.ctx.db.query(`update forecasts set body = jsonb_set(body, '{trials}', '7'::jsonb) where org_id = $1`, [a.orgId]);
     const read = await forecastOf(t.ctx.db, a.orgId, now, '2.0.0');
     expect(read.trials).not.toBe(7);
-    const stored = await t.ctx.db.query<{ version: string; trials: number }>(`select version, (body ->> 'trials')::int as trials from forecasts where org_id = $1`, [a.orgId]);
-    expect(stored[0]).toEqual({ version: '2.0.0', trials: read.trials });
+    const again = await t.ctx.db.query<{ version: string; trials: number }>(`select version, (body ->> 'trials')::int as trials from forecasts where org_id = $1`, [a.orgId]);
+    expect(again[0]).toEqual({ version: '2.0.0', trials: read.trials });
   });
 
   test('a proposal shows the forecast before and after its changes', async () => {
