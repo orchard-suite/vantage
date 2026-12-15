@@ -6,10 +6,10 @@ import { isMac } from '../composer/dispatch.ts';
 import { KEYBINDINGS_STORAGE_KEY } from '../keys/bindings.ts';
 import { saveOwnRules } from '../keys/keys.ts';
 import { registerAdvanceToNext } from '../list/advance.ts';
-import { settle } from '../testing/page.ts';
+import { settle, nextFrame } from '../testing/page.ts';
 import { promptBox, promptValue, typeInto } from '../testing/prompt-box.ts';
 import { events } from '../testing/stream.ts';
-import { FRAME, mount } from './chat-view.testing.tsx';
+import { mount } from './chat-view.testing.tsx';
 
 withDom();
 afterEach(async () => {
@@ -37,14 +37,14 @@ function press(key: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'shiftK
 async function working() {
   const m = mount({ id: 'c1' });
   m.f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'queued', id: 'm1', text: 'And the dock' }]));
-  await settle(FRAME);
+  await nextFrame();
   return m;
 }
 
 async function answered() {
   const m = mount({ id: 'c1' });
   m.f.last().sends(...events([{ kind: 'sent', id: 'm0', text: 'Draw the shop' }, { kind: 'state', state: 'done' }]));
-  await settle(FRAME);
+  await nextFrame();
   return m;
 }
 

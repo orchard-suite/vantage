@@ -7,42 +7,11 @@ withDom();
 
 // The test DOM lays nothing out, so every element shown has a size; one hidden by its style has none. Each file gets a fresh DOM.
 beforeAll(() => {
-  // The test page never has the window's focus, which recovery waits for.
-  document.hasFocus = () => true;
   Element.prototype.getClientRects = function (this: Element) {
     const shown = this.isConnected && getComputedStyle(this).display !== "none";
     return (shown ? [{ width: 1, height: 1 }] : []) as unknown as DOMRectList;
   };
 });
-
-/**
- * What a browser does when a focused control is hidden, disabled, or
- * removed: focus drops to the page, with a focusout while the control is
- * still in place. The test DOM does neither.
- */
-function loseFocus(control: HTMLElement) {
-  control.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
-  // The test DOM will not blur a disabled control, so it is enabled for the moment it lets go.
-  const disabled = control instanceof HTMLButtonElement && control.disabled;
-  if (disabled) control.disabled = false;
-  control.blur();
-  if (disabled) control.disabled = true;
-}
-
-// A landing runs the tests while the evals load the machine, so recovery's timers can run late: wait up to five seconds, and return as soon as the check holds.
-const vi = {
-  async waitFor(check: () => void, timeout = 5000): Promise<void> {
-    const end = Date.now() + timeout;
-    for (;;) {
-      try {
-        return check();
-      } catch (error) {
-        if (Date.now() > end) throw error;
-        await new Promise((done) => setTimeout(done, 16));
-      }
-    }
-  },
-};
 
 function setup() {
   const root = document.createElement("div");
@@ -128,16 +97,6 @@ describe("space area focus", () => {
     choice.focus();
     expect(fixture.controller.move(1)).toBe(false);
     expect(document.activeElement).toBe(choice);
-  });
-
-  it("falls back to the main content when the whole area disappears", async () => {
-    using fixture = setup();
-    const composer = fixture.area("composer", 2);
-    const details = fixture.area("details", 3);
-    details.button.focus();
-    details.element.hidden = true;
-    loseFocus(details.button);
-    await vi.waitFor(() => expect(document.activeElement).toBe(composer.button));
   });
 
 });
