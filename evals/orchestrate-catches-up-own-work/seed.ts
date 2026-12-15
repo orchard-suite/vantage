@@ -57,6 +57,7 @@ export default {
       {
         item: app,
         ask: '**Remove the function app now, or after a clean first workday on the cluster?**\n\nRemoving it now saves a day of its cost. Until it is gone it is the way back if the cluster fails.',
+        asks: 'choice',
         header: 'Function app',
         why: 'Removing it is the last step of the move, and it cannot be undone quickly.',
         choices: [

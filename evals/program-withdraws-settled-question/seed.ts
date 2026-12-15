@@ -16,6 +16,7 @@ export default {
     const { runKind } = await payments(hub, ada, rig);
     const agent: Principal = { userId: ada.userId, orgId: DEFAULT_ORG, subject: 'ada', teamIds: [], surface: 'mcp', via: 'token', agent: { id: await rig.agent(ada), label: 'vantage on node-1' }, run: 'run-asked' };
     await ask(hub.ctx, agent, 'PAY-10', 'Which outcome does PAY-10 serve?', 'seed-ask', {
+      asks: 'choice',
       header: 'Outcome for PAY-10',
       why: 'Its place on the roadmap waits on it.',
       choices: [

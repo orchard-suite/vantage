@@ -73,6 +73,7 @@ export default {
     await act(remove, {
       item: f.remove,
       ask: '**Should a removed card stay on old receipts?**\n\nA receipt names the card an order was paid with. Removing the card can keep that line or blank it.',
+      asks: 'choice',
       header: 'Old receipts',
       why: 'The remove step is built either way; this decides what it clears.',
       choices: [
