@@ -110,7 +110,7 @@ select.field{appearance:none;padding-right:30px;cursor:pointer;background-image:
 
 .ring{position:relative;display:inline-block;width:14px;height:14px;flex:none;border-radius:var(--r-pill);border:1.5px dashed var(--muted)}
 .ring.in-progress{border:1.5px solid var(--path-blue);background:conic-gradient(var(--path-blue) 0 50%,transparent 50%);background-clip:content-box;padding:2px}
-.ring.resting{border-style:dashed;border-color:color-mix(in srgb,var(--path-blue) 60%,var(--faint));background:conic-gradient(color-mix(in srgb,var(--path-blue) 40%,transparent) 0 50%,transparent 50%);background-clip:content-box}
+.ring.paused{border-style:dashed;border-color:color-mix(in srgb,var(--path-blue) 60%,var(--faint));background:conic-gradient(color-mix(in srgb,var(--path-blue) 40%,transparent) 0 50%,transparent 50%);background-clip:content-box}
 .ring.done{border:1.5px solid var(--path-emerald);background:var(--path-emerald)}
 .ring.done::after{content:"";position:absolute;left:3.5px;top:1.5px;width:3.5px;height:6px;border:solid var(--panel);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
 .ring.unproven{border:1.5px dashed var(--path-amber);background:none}

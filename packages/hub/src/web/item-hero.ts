@@ -1,6 +1,6 @@
 /**
  * The head of an item's page in its look (tracking/look.ts): a shipped
- * item's certificate, work under way as building or at rest, and an item
+ * item's certificate, work under way as building or paused, and an item
  * on someone's word or dropped, each in words a person reads at a glance,
  * with the facts that back it. Every fact is one the card keeps; a planned
  * item has no hero, and its page keeps the track.
@@ -54,7 +54,7 @@ export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { reado
   }
   if (look === 'dropped') return { look, eyebrow: state, head: 'Not doing this.', line: `${state} ${on(day)}.`, facts: [] };
   const since = `${state} since ${day}.`;
-  if (look === 'resting') return { look, eyebrow: 'Started, at rest', head: c.resume ? `Paused. ${c.resume.agent} can pick it up again.` : 'Nobody is on it now.', line: since, facts };
+  if (look === 'paused') return { look, eyebrow: 'Started, paused', head: c.resume ? `Paused. ${c.resume.agent} can pick it up again.` : 'Nobody is on it now.', line: since, facts };
   // An agent working for the reader says no "for": the page names the reader as you.
   const by = c.working ? (me ? c.working.by.replace(` for ${me}`, '') : c.working.by) : undefined;
   const people = c.holders.map((h) => (h === me ? 'you' : h));

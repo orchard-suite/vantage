@@ -290,8 +290,8 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .ih-certified .ih-facts li{border-color:var(--ok-line);background:color-mix(in srgb,var(--ok-bg) 55%,var(--panel))}
 .ic-move.ih-building{border-color:color-mix(in srgb,var(--path-blue) 45%,var(--line2));background:radial-gradient(120% 140% at 0 0,color-mix(in srgb,var(--path-blue) 10%,transparent),transparent 55%),var(--raise);box-shadow:inset 3px 0 0 var(--path-blue)}
 .ih-building .ih-eye{color:var(--path-blue)}
-.ic-move.ih-resting{border-style:dashed;border-color:color-mix(in srgb,var(--path-blue) 40%,var(--line2))}
-.ih-resting .ih-eye{color:color-mix(in srgb,var(--path-blue) 65%,var(--muted))}
+.ic-move.ih-paused{border-style:dashed;border-color:color-mix(in srgb,var(--path-blue) 40%,var(--line2))}
+.ih-paused .ih-eye{color:color-mix(in srgb,var(--path-blue) 65%,var(--muted))}
 .ic-move.ih-unproven{border-color:var(--warn-line);background:var(--warn-bg)}
 .ih-unproven .ih-eye{color:var(--path-amber)}
 .ih-unproven .ih-facts li{border-color:var(--warn-line);background:color-mix(in srgb,var(--warn-bg) 55%,var(--panel))}
