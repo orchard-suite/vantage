@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.1](https://github.com/orchard-suite/vantage/compare/v6.109.0...v6.109.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** fire jobs only on the shared host ([614708a](https://github.com/orchard-suite/vantage/commit/614708a3f53ce860e7cac2cbcbf1a05c060f80a1))
+
 ## [6.109.0](https://github.com/orchard-suite/vantage/compare/v6.108.2...v6.109.0) (2026-12-15)
 
 ### Features
