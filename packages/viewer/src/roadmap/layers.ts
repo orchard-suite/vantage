@@ -1,7 +1,7 @@
 /**
  * The timeline's layers (VAN-3126): what it draws over the bars, each one
  * a reader turns on or off. The choice is the reader's own, kept in this
- * browser, so the Map opens as they left it. A layer off hides its marks
+ * browser, so Orchestrate opens as they left it. A layer off hides its marks
  * by a class on the timeline; nothing is drawn again.
  */
 import { h } from '../dom.ts';

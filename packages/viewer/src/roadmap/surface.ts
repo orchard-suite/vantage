@@ -2,13 +2,14 @@
  * A roadmap as a page of its own (VAN-3036, VAN-3125, VAN-3166): all of
  * its room goes to the items, in a body that scrolls natively and never
  * shrinks to fit, under a bar pinned on top with the look switch, the
- * filters, and how fresh it is. It opens on the Schedule of the builders,
- * with Ranked and Timeline beside it; on the timeline a lane opens its
- * outcome as a path, and Back returns. The same surface stands on a
+ * filters, and how fresh it is. It opens on Builders, the schedule of the
+ * builders, with Initiatives and Timeline beside it (VAN-3180); on the
+ * timeline a lane opens its outcome as a path, and Back returns. The same surface stands on a
  * document, in place of the diagram canvas, and on the Work tab; a lineup
  * mounts it as lanes to put items in order. It reads from a source, draws
- * again when told something moved, opens an item in a sheet, and on the
- * Schedule a drag steers the work.
+ * again when told something moved, opens an item in a sheet, and on
+ * Builders a drag steers the work. Initiatives and Timeline's sheet open
+ * the order sheet, which orders an initiative whole (VAN-5063).
  */
 import type { RoadmapLook } from '@vantage/model';
 import { isOpen, type RoadmapData, type RoadmapItem, type ScheduleData } from '@vantage/layout/core';
@@ -18,6 +19,9 @@ import { fillCardSheet } from './card-sheet.ts';
 import { installDrag, type Drop } from './drag.ts';
 import { LookBar, type BarLook } from './look-bar.ts';
 import { nudgeText } from './moves.ts';
+import { renderInitiatives } from './initiatives.ts';
+import { IN_CSS } from './initiatives-styles.ts';
+import { fillOrderSheet } from './order-sheet.ts';
 import { renderRanked } from './ranked.ts';
 import { renderDock, renderSchedule, scheduleLegend } from './schedule.ts';
 import { SC_CSS } from './schedule-styles.ts';
@@ -56,10 +60,13 @@ export interface SurfaceOptions {
 
 function css(): void {
   if (document.getElementById('rm-css')) return;
-  const style = h('style', undefined, RM_CSS + SC_CSS);
+  const style = h('style', undefined, RM_CSS + SC_CSS + IN_CSS);
   style.id = 'rm-css';
   document.head.appendChild(style);
 }
+
+/** How to read Initiatives, one press away. */
+const INITIATIVES_HELP = 'Each line is an initiative, numbered in its program\'s order. The meter shows what shipped; each dot is an open part, in the order its parts run. Press a dot to start that part from the top, with every part before it. Order it runs the whole initiative as one order, a part at a time. A name opens what runs next, what shipped, and what crosses other work.';
 
 /** The width a phone reads under, where the Schedule stacks its lanes. */
 const PHONE = '(max-width: 760px)';
@@ -112,6 +119,8 @@ export class RoadmapSurface {
     stage.append(this.body, this.dock);
     this.sheet = h('aside', 'rm-sheet');
     this.sheet.hidden = true;
+    // A panel over the page that keeps the page in reach: a dialog that is not modal.
+    this.sheet.setAttribute('role', 'dialog');
     this.sheet.setAttribute('aria-label', 'Item');
     this.look = opts.look;
     const nudge = async (run: string, key: string): Promise<string | undefined> => (source.steer ? source.steer.nudge(run, nudgeText(key)) : 'This page cannot steer a builder.');
@@ -160,12 +169,12 @@ export class RoadmapSurface {
 
   /** Whether it draws the builders' schedule, or a look of it. */
   private scheduled(): boolean {
-    return (this.look === 'schedule' || this.look === 'ranked') && this.source.schedule !== undefined;
+    return (this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives') && this.source.schedule !== undefined;
   }
 
   /** The look the switch marks: a path is the timeline opened on one outcome. */
   private barLook(): BarLook {
-    return this.look === 'schedule' || this.look === 'ranked' ? this.look : 'timeline';
+    return this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives' ? this.look : 'timeline';
   }
 
   /** Switches the look, from the bar. */
@@ -215,7 +224,7 @@ export class RoadmapSurface {
     this.dock.hidden = true;
     const data = this.data;
     if (!data) return;
-    const timeline = (this.look === 'timeline' || this.look === 'schedule' || this.look === 'ranked') && this.outcome === undefined;
+    const timeline = (this.look === 'timeline' || this.look === 'schedule' || this.look === 'ranked' || this.look === 'initiatives') && this.outcome === undefined;
     if (timeline) this.scale ??= scaleFor(data);
     const as = `${this.outcome}\n${this.opened}\n${this.scale}`;
     const keep = as === this.drawnAs || !timeline ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
@@ -238,7 +247,7 @@ export class RoadmapSurface {
     if (this.openKey) this.item(this.openKey);
   }
 
-  /** The Schedule or Ranked, under the reader's move, keeping where the reader scrolled. */
+  /** Builders, Initiatives, or Ranked, under the reader's move, keeping where the reader scrolled. */
   private drawSchedule(): void {
     const d = this.sched;
     if (!d) return;
@@ -251,8 +260,14 @@ export class RoadmapSurface {
     const open = recall(SHIPPED_KEY) === 'open';
     const shipped = { shippedOpen: open, toggleShipped: () => (remember(SHIPPED_KEY, open ? 'closed' : 'open'), this.drawSchedule()) };
     const host = { data: d, ...shipped, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(kind ? { kind } : {}), ...this.pickOf(), ...order, ...hand, phone: this.phone, now: Date.parse(d.now), open: (k: string) => this.card(k) };
-    this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
-    this.body.replaceChildren(this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
+    if (this.look === 'initiatives') {
+      this.bar?.explain(INITIATIVES_HELP);
+      const lines = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(this.lineOpen ? { opened: this.lineOpen } : {}), toggle: (k: string) => ((this.lineOpen = this.lineOpen === k ? undefined : k), this.drawSchedule()) };
+      this.body.replaceChildren(renderInitiatives(this.source.steer ? { ...lines, order: (p: string, k: string, upTo?: string) => this.order(p, k, upTo) } : lines));
+    } else {
+      this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
+      this.body.replaceChildren(this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
+    }
     const docked = this.look === 'schedule' && !this.phone ? renderDock(host) : undefined;
     const dockTop = keep ? this.dock.scrollTop : 0;
     this.dock.replaceChildren(...(docked ? [docked] : []));
@@ -260,6 +275,40 @@ export class RoadmapSurface {
     this.dock.scrollTop = dockTop;
     if (keep) Object.assign(this.body, { scrollLeft: keep.left, scrollTop: keep.top });
     if (this.openKey) this.card(this.openKey);
+  }
+
+  /** The initiative opened to its lists, on Initiatives. */
+  private lineOpen: string | undefined;
+
+  /** Opens the order sheet for an initiative, whole or from its top up to a part (VAN-5063). */
+  private order(program: string, stream: string, upTo?: string): void {
+    const d = this.sched;
+    const p = d?.programs.find((x) => x.id === program);
+    const steer = this.source.steer;
+    if (!d || !p || !steer) return;
+    this.openKey = undefined;
+    const send = async (ask: { readonly orders: string; readonly title: string; readonly goals: readonly string[] }): Promise<string | undefined> => {
+      const why = await steer.handOut(ask.orders, ask.title, ask.goals);
+      if (!why) void this.load();
+      return why;
+    };
+    if (fillOrderSheet(this.sheet, d, p, stream, upTo, { send, close: () => this.closeSheet() })) return;
+    this.closeSheet();
+    this.say(`${stream} has no open part on this schedule.`);
+  }
+
+  /** Opens the order sheet for an initiative from Timeline's sheet, reading the schedule when the look has none. */
+  private async orderFrom(key: string): Promise<void> {
+    const read = this.source.schedule;
+    if (!read) return;
+    try {
+      this.sched ??= await read();
+    } catch (err) {
+      return this.say(err instanceof Error ? err.message : 'The schedule could not be read.');
+    }
+    const p = this.sched.programs.find((x) => x.streams.some((s) => s.key === key));
+    if (!p) return this.say(`${key} is part of a larger initiative, or has no open part a builder can take. Order it from Initiatives.`);
+    this.order(p.id, key);
   }
 
   /** Opens a schedule card's sheet at once, then again with what the roadmap knows of the item. */
@@ -275,6 +324,8 @@ export class RoadmapSurface {
     this.openKey = key;
     const fill = (data: RoadmapData | undefined, reading: boolean): void => {
       if (this.openKey !== key) return;
+      this.sheet.classList.remove('in-order');
+      this.sheet.setAttribute('aria-label', 'Item');
       fillCardSheet(this.sheet, c, lane, now, () => this.closeSheet(), data, reading);
       this.sheet.scrollTop = top;
     };
@@ -292,6 +343,8 @@ export class RoadmapSurface {
 
   /** Makes a drop on the schedule, then reads again; says why when the hub refuses. */
   private async drop(d: Exclude<Drop, { kind: 'refused' }>): Promise<void> {
+    // A part in the middle opens the start from the top, and writes nothing yet.
+    if (d.kind === 'start') return this.startFromTop(d.key, d.stream);
     const steer = this.source.steer;
     const why =
       d.kind === 'place'
@@ -300,9 +353,15 @@ export class RoadmapSurface {
           ? 'This page cannot steer the work.'
           : d.kind === 'goal'
             ? ((await steer.moveGoal(d.key, d.from, d.to)) ?? (d.place ? await this.source.place(d.key, undefined, d.place) : undefined))
-            : await steer.handOut(d.orders, d.title, d.goal, d.from);
+            : await steer.handOut(d.orders, d.title, d.goals, d.from);
     await this.load();
     if (why) this.say(why);
+  }
+
+  /** Opens the start from the top for a part in the middle (VAN-5063 point 2). */
+  private startFromTop(key: string, stream: string): void {
+    const p = this.sched?.programs.find((x) => x.cards[key]);
+    if (p) this.order(p.id, stream, key);
   }
 
   /** Opens an outcome's path over the timeline, or goes back to the timeline. */
@@ -370,7 +429,16 @@ export class RoadmapSurface {
     if (!i || !this.data) return this.closeSheet();
     const top = this.openKey === key && !this.sheet.hidden ? this.sheet.scrollTop : 0;
     this.openKey = key;
+    this.sheet.classList.remove('in-order');
+    this.sheet.setAttribute('aria-label', 'Item');
     fillSheet(this.sheet, i, this.data, () => this.closeSheet(), this.movesOf(i));
+    // An initiative orders whole from its sheet too (VAN-3180 point 7).
+    if (this.source.steer && this.source.schedule && isOpen(i) && !i.parent && i.parts.total > i.parts.done) {
+      const go = h('button', 'sc-act primary rm-order', 'Order it');
+      go.type = 'button';
+      go.addEventListener('click', () => void this.orderFrom(i.key));
+      this.sheet.querySelector('.rm-open')?.before(go) ?? this.sheet.appendChild(go);
+    }
     this.sheet.scrollTop = top;
   }
 
@@ -391,6 +459,8 @@ export class RoadmapSurface {
 
   private closeSheet(): void {
     this.openKey = undefined;
+    this.sheet.classList.remove('in-order');
+    this.sheet.setAttribute('aria-label', 'Item');
     this.sheet.hidden = true;
   }
 

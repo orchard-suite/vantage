@@ -1,8 +1,8 @@
 /**
  * The narrow rail (VAN-5044 point 6, VAN-5054): Today, Inbox, My work,
- * Goals, Programs, Agents, Library, and Sprout (the dock, VAN-5042), with
+ * Goals, Orchestrate, Agents, Library, and Sprout (the dock, VAN-5042), with
  * Settings and the reader's face at its foot; and on a phone, the bottom
- * bar in its place: Today, Inbox, My work, Goals, Programs, Sprout, and
+ * bar in its place: Today, Inbox, My work, Goals, Orchestrate, Sprout, and
  * More, which holds Agents, Library, Settings, the Spaces sheet, and New.
  * Each place's address is one constant.
  */
@@ -21,7 +21,7 @@ import { SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
 import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 
 /** Where each rail place opens. */
-export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', goals: '/goals', programs: '/map', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
+export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', goals: '/goals', orchestrate: '/orchestrate', agents: '/floor', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
 
 export type RailPlace = keyof typeof RAIL;
 
@@ -46,7 +46,7 @@ export function railOf(place: FramePlace, searching: boolean, path = ''): RailPl
     case 'goals':
       return 'goals';
     case 'map':
-      return 'programs';
+      return 'orchestrate';
     case 'runs':
       return 'agents';
     case 'library':
@@ -204,7 +204,7 @@ export function Rail({ frame, on, sprout }: { readonly frame: FrameModel; readon
       {shown('inbox') ? <RailLink place="inbox" icon="inbox" label="Inbox" on={on} badge={badges.inbox} says="wait on you" /> : null}
       <RailLink place="mine" icon="clock" label="My work" on={on} />
       <RailLink place="goals" icon="target" label="Goals" on={on} />
-      <RailLink place="programs" icon="road" label="Programs" on={on} />
+      <RailLink place="orchestrate" icon="road" label="Orchestrate" on={on} />
       {shown('agents') ? <RailLink place="agents" icon="floor" label="Agents" on={on} badge={badges.agents} says="of your agents at work" /> : null}
       {shown('library') ? <RailLink place="library" icon="book" label="Library" on={on} /> : null}
       {sprout}
@@ -275,7 +275,7 @@ function More({ on, agents, hub, creates, onPanel, onCreate }: { readonly on: Ra
   );
 }
 
-/** The phone's bottom bar, the same on every page: Today, Inbox, My work, Goals, Programs, Sprout, and More. */
+/** The phone's bottom bar, the same on every page: Today, Inbox, My work, Goals, Orchestrate, Sprout, and More. */
 export function TabBar({ on, badges, sprout, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly badges: RailBadges; readonly sprout: ReactNode; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const tab = (place: RailPlace, icon: IconName, label: string, badge = 0) => (
     <a href={RAIL[place]} {...(on === place ? { 'aria-current': 'page' as const } : {})}>
@@ -290,7 +290,7 @@ export function TabBar({ on, badges, sprout, hub, creates, onPanel, onCreate }: 
       {tab('inbox', 'inbox', 'Inbox', badges.inbox)}
       {tab('mine', 'clock', 'My work')}
       {tab('goals', 'target', 'Goals')}
-      {tab('programs', 'road', 'Programs')}
+      {tab('orchestrate', 'road', 'Orchestrate')}
       {sprout}
       <More on={on} agents={badges.agents} hub={hub} creates={creates} onPanel={onPanel} onCreate={onCreate} />
     </nav>

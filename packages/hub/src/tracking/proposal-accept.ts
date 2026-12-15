@@ -29,7 +29,7 @@ import { stateById, type Named } from './store.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { againstOf, changedIds, parseProposal, resolveProposal, staleKeys, type Resolved } from './proposal.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
-import { applySetup } from './setup-change.ts';
+import { applySetup, isSetup } from './setup-change.ts';
 import { against, commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
 
 /** The state a proposal is accepted to: the move out of where it stands to a done state. */
@@ -99,6 +99,7 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
     case 'merge':
     case 'kind':
     case 'board':
+    case 'query':
       return [];
   }
 }
@@ -163,7 +164,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   if (setups.length) {
     const pre = checkMove(def, f.item, to, f.caller, members.get(def.name)!, { note: input.note, ground });
     if (!pre.ok) throw new HttpError(409, `${f.item.key} was not accepted: ${pre.why}`, { open: pre.open, say: pre.say });
-    for (const r of setups) if (r.change.do === 'kind' || r.change.do === 'board') landed.push(await applySetup(ctx, p, r.change, r.setup!.space, f.item.key));
+    for (const r of setups) if (isSetup(r.change)) landed.push(await applySetup(ctx, p, r.change, r.setup!.space, f.item.key));
   }
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;

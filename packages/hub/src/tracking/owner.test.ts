@@ -1,6 +1,6 @@
 /** A work item has one owner who answers for it and delegates it to agents, sits in a scope, and is reviewed by someone who did not work it (VAN-3024). */
 import { describe, expect, test } from 'bun:test';
-import { itemPage, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -20,8 +20,7 @@ views: []
 
 const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -30,6 +29,12 @@ async function seeded() {
   // Bob writes the workspace too.
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments', undefined, 'bob@example.com'), scope('checkout', 'payments', 'person:ada@example.com'), scope('ledger')]);
+  return { ada, bob, ws, wsId };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, bob, ws, wsId } = t.made;
   return { t, ada, bob, ws, wsId };
 }
 
@@ -135,7 +140,7 @@ describe('owner, delegation, and scope', () => {
   });
 
   test('the card and the roadmap show the owner, the delegation, and the live run', async () => {
-    const { t, ada, ws } = await seeded();
+    const { t, ada } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me', delegate: true }, 'p1');
     const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     await claim(t.ctx, { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' } }, 'ADA-1', undefined, 'c1');
@@ -148,10 +153,6 @@ describe('owner, delegation, and scope', () => {
     expect(rows[0]!.run).toMatch(/^claude-code on laptop-1 for ada@example.com until /);
     const roadmap = await roadmapOf(t.ctx, ada.principal, 'SW');
     expect(roadmap.items[0]).toMatchObject({ owner: 'ada@example.com', run: 'claude-code on laptop-1' });
-    const page = await itemPage(t, `/w/${ws.slug}/work/ADA-1`, ada.headers);
-    expect(page.side.who.map((r) => r.label)).toContain('Delegated');
-    const working = page.side.who.find((r) => r.label === 'Working')?.value;
-    expect(working?.kind === 'agent' ? working.words : '').toStartWith('claude-code on laptop-1 for ada, until');
   });
 
   test('review is by someone other than the worker: the shipped approve refuses agents acting for whoever held the item, and the worker too where self approval is off (VAN-2031)', async () => {

@@ -13,7 +13,9 @@ import { TICKET_NOT_CLOSED, TICKET_UNREADABLE } from '../tracking/sql-rules.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { scopeName } from '../standards/model.ts';
-import type { DoubleKind, EstimateFit, Facts, LostSteward, RunTrouble, SizeFit, StaleRef } from './detector.ts';
+import type { DoubleKind, EstimateFit, Facts, LostSteward, RunTrouble, SizeFit, StaleRef, UnusedSpace } from './detector.ts';
+import type { SetupSpace } from '../setup/readers.ts';
+import { UNUSED_DAYS, unusedSetup } from '../setup/unused.ts';
 import { jobOf, type KindDef } from '../tracking/kinds.ts';
 import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
 import { qualifiedRef } from '@vantage/model';
@@ -173,7 +175,18 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId) };
+  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), unused: await unusedSpaces(db, orgId, now), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId) };
+}
+
+/** The spaces in service whose own kinds of work have setup nobody used in the window they read (VAN-3179 point 8). */
+async function unusedSpaces(db: Db, orgId: string, now: Date): Promise<UnusedSpace[]> {
+  const spaces = await db.query<SetupSpace & { name: string; scope: string | null }>(`select w.id, w.slug, w.name, w.scope, w.settings from workspaces w where w.org_id = $1 and ${inService('w.id')} and exists (select 1 from item_kinds k where k.workspace_id = w.id and k.document_id is not null) order by w.slug`, [orgId]);
+  const out: UnusedSpace[] = [];
+  for (const w of spaces) {
+    const u = await unusedSetup(db, orgId, w, UNUSED_DAYS, now);
+    if (u.lines.length) out.push({ workspace: w.slug, name: w.name, scope: w.scope, days: u.days, lines: u.lines });
+  }
+  return out;
 }
 
 /** The spaces in service that hold two or more kinds of one job a space keeps one kind for (VAN-3103). */

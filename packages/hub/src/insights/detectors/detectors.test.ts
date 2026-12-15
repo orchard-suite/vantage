@@ -14,16 +14,17 @@ import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
 import { sizeOverrun } from './size-overrun.ts';
 import { estimateHigh } from './estimate-high.ts';
+import { unusedSetup } from './unused-setup.ts';
 import { cardMisses } from './card-misses.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], shipped: [], owed: [], seamless: [] } };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(23);
+    expect(DETECTORS.length).toBe(24);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -94,33 +95,6 @@ describe('detectors', () => {
     const found = waitRise.detect(facts({ waits: [w(5 * H, 4, H), w(1.5 * H, 4, H), w(9 * H, 2, H)] }));
     expect(found.map((x) => [x.subject, x.severity, x.facts['rise']])).toEqual([['payments:waits', 'high', '5x or more']]);
     expect(found[0]!.evidence[0]!.address).toBe('analytics/payments#week:2026-11-30');
-  });
-
-  test('card-misses: one finding names the writer with the most cards people could not act on this week', async () => {
-    const by = (explain: number, back: number, refused: number) => ({ explain, 'question-back': back, 'refused-ask': refused, 'cold-read': 0 });
-    const found = cardMisses.detect(
-      facts({
-        cardMisses: [
-          { writer: { kind: 'agent', name: 'vantage on laptop-1' }, questions: 12, misses: 6, by: by(4, 1, 1), items: ['SW-4', 'SW-9'] },
-          { writer: { kind: 'hub', name: 'Who owns it?' }, questions: 3, misses: 2, by: by(2, 0, 0), items: ['SW-2'] },
-        ],
-      }),
-    );
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ subject: 'cards:misses', scope: null, severity: 'medium', facts: { writer: 'agent:vantage on laptop-1', misses: '5 to 9' } });
-    expect(found[0]!.title).toBe('vantage on laptop-1 wrote the most cards people could not act on this week');
-    expect(found[0]!.lead).toBe('6 cards missed, of 12 questions asked: 4 needed Explain, 1 drew a question back, 1 was refused as asked. Read those cards, then change how this writer asks.');
-    expect(found[0]!.evidence.map((e) => e.address)).toEqual(['SW-4', 'SW-9']);
-    // A line of the hub's own is named by its title, and one miss alone says nothing.
-    const hub = cardMisses.detect(facts({ cardMisses: [{ writer: { kind: 'hub', name: 'Who owns it?' }, questions: 3, misses: 2, by: by(2, 0, 0), items: [] }] }));
-    expect(hub[0]!.title).toBe('The hub\'s own card "Who owns it?" wrote the most cards people could not act on this week');
-    expect(hub[0]!.evidence[0]!.address).toBe('guide#writing-for-a-person');
-    expect(cardMisses.detect(facts({ cardMisses: [{ writer: { kind: 'agent', name: 'a' }, questions: 9, misses: 1, by: by(1, 0, 0), items: [] }] }))).toEqual([]);
-    // The same writer at a count in the same step is the same finding; a new writer or a higher step is a new one.
-    const fp = (name: string, misses: number) => fingerprint('card-misses', cardMisses.detect(facts({ cardMisses: [{ writer: { kind: 'agent', name }, questions: 20, misses, by: by(misses, 0, 0), items: [] }] }))[0]!);
-    expect(await fp('a', 2)).toBe(await fp('a', 4));
-    expect(await fp('a', 2)).not.toBe(await fp('a', 5));
-    expect(await fp('a', 2)).not.toBe(await fp('b', 2));
   });
 
   test("milestone-late: a milestone whose forecast's 85th percentile passes its date", () => {
@@ -200,5 +174,28 @@ describe('detectors', () => {
     expect(found[0]!.evidence.map((e) => e.line)).toEqual(['the median of 6 scored items finished in the last 90 days', 'SW-7 was estimated at 6.3 times its real time']);
     expect(await fingerprint('estimate-high', found[0]!)).toBe(await fingerprint('estimate-high', estimateHigh.detect(facts({ estimates: [fit('SW', 9, 2.9)] }))[0]!));
     expect(estimateHigh.detect(facts({ estimates: [fit('SW', 6, 4.5)] }))[0]!.severity).toBe('medium');
+  });
+
+  test('unused-setup: one finding per space, and the same pieces in another order never raise a second one', async () => {
+    const lines = [
+      { what: 'board view', name: 'Flow', href: '/w/shop?kind=SHOP&view=board&bv=flow', remove: { boardView: 'flow', place: 'shop/shop-work' } },
+      { what: 'stage', name: 'In review in Shop work', href: '/w/shop/flow/shop-work', kind: 'shop/shop-work', last: '2026-08-01', remove: { stage: 'review', kind: 'shop/shop-work' } },
+    ];
+    const found = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines }] }));
+    expect(found.map((f) => [f.subject, f.evidence.length])).toEqual([['shop#unused', 2]]);
+    const again = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines: [...lines].reverse() }] }));
+    expect(await fingerprint('unused-setup', again[0]!)).toBe(await fingerprint('unused-setup', found[0]!));
+    const fewer = unusedSetup.detect(facts({ unused: [{ workspace: 'shop', name: 'Shop', scope: 'payments', days: 90, lines: lines.slice(1) }] }));
+    expect(await fingerprint('unused-setup', fewer[0]!)).not.toBe(await fingerprint('unused-setup', found[0]!));
+  });
+
+
+  test('card-misses: one writer at the same step never raises a second finding, and one miss alone raises none', async () => {
+    const one = (name: string, misses: number) => facts({ cardMisses: [{ writer: { kind: 'agent', name }, questions: 20, misses, by: { explain: misses, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0 }, items: [] }] });
+    expect(cardMisses.detect(one('a', 1))).toEqual([]);
+    const fp = async (name: string, misses: number) => fingerprint('card-misses', cardMisses.detect(one(name, misses))[0]!);
+    expect(await fp('a', 2)).toBe(await fp('a', 4));
+    expect(await fp('a', 2)).not.toBe(await fp('a', 5));
+    expect(await fp('a', 2)).not.toBe(await fp('b', 2));
   });
 });

@@ -32,7 +32,7 @@ export const SC_CSS = `
 .sc-act:disabled{opacity:.6;cursor:default}
 
 .sc-wrap{width:max-content;min-width:100%}
-.sc-grid{--sc-ship:64px;display:grid;grid-template-columns:260px var(--sc-ship) var(--sc-w);width:max-content}
+.sc-grid{--sc-name:260px;--sc-ship:64px;display:grid;padding-right:140px;grid-template-columns:var(--sc-name) var(--sc-ship) var(--sc-w);width:max-content}
 .sc-grid.ship-open{--sc-ship:200px}
 .sc-c{box-sizing:border-box;border-bottom:1px solid var(--line);min-width:0}
 .sc-ah,.sc-ph,.sc-head{grid-column:1}.sc-shiphead,.sc-pd,.sc-done{grid-column:2}.sc-axis,.sc-pt,.sc-track{grid-column:3}
@@ -87,9 +87,9 @@ export const SC_CSS = `
 .sc-bar .sc-likely{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;background:var(--ink)}
 .sc-line.over{color:var(--health-risk);font-weight:590}
 .sc-late{position:absolute;top:12px;bottom:12px;border-left:2px solid var(--ok-ink);border-right:1px dashed var(--line2);background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 8px)}
-.sc-end{position:absolute;top:0;left:6px;color:var(--ok-ink);font-size:var(--fs-xs);white-space:nowrap}
+.sc-end{position:absolute;top:0;left:6px;padding:0 4px;border-radius:var(--r-s);background:var(--panel);color:var(--ok-ink);font-size:var(--fs-xs);white-space:nowrap}
 .sc-end.late{top:auto;bottom:0;left:calc(100% + 6px);color:var(--ink2)}
-.sc-free{margin-left:12px;width:min(640px,calc(100% - 24px));box-sizing:border-box;padding:8px 12px;border:1px dashed var(--line2);border-radius:var(--r-m);color:var(--ink2);font-size:var(--fs-s);line-height:1.4}
+.sc-free{margin-left:12px;width:min(640px,calc(100% - 24px),calc(100cqw - var(--sc-name) - var(--sc-ship) - 24px));box-sizing:border-box;padding:8px 12px;border:1px dashed var(--line2);border-radius:var(--r-m);color:var(--ink2);font-size:var(--fs-s);line-height:1.4}
 .sc-free.held{border-color:var(--warn-line);color:var(--warn-ink)}
 .sc-free.drop-to{border-color:var(--accent);background:var(--accent-soft)}
 .sc-free.open:hover{border-color:var(--accent)}
@@ -150,6 +150,7 @@ export const SC_CSS = `
   .rm-bar-end{margin-left:0;flex:1 0 100%;flex-wrap:wrap}
   .sc-dot{min-height:36px}
   .sc-act{min-height:44px;padding:0 14px}
+  a.sc-name{display:inline-flex;align-items:center;min-height:44px}
   .rk{padding:8px 12px 24px}
   .rk-row{grid-template-columns:var(--rk-rails) 48px minmax(0,1fr) 88px;height:auto;min-height:44px;padding:6px 0}
   .rk-row>:nth-child(4),.rk-row>:nth-child(6),.rk-row>:nth-child(7){display:none}

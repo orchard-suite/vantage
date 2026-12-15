@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { actsByDay } from './hub-health.ts';
 
 describe('the Control room counts who acted by what each credential proves (VAN-3102)', () => {
   test('people, agents, and tokens by day, the other kinds apart, and the day the log starts', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('ada');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }) });

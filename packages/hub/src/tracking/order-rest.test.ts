@@ -1,6 +1,6 @@
 /** An order over roadmap goals that rest (VAN-3164) and streams that fill (VAN-3165): it goes on, or says why not. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
@@ -13,10 +13,6 @@ import { orderPass } from './order-check.ts';
 import type { EventData } from './state.ts';
 import type { OrderNews } from './order.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [PLAN] }
@@ -24,9 +20,7 @@ views: []
 `;
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
 
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
   const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
@@ -35,6 +29,12 @@ async function world() {
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
   await beat(t.ctx, session, undefined, SEAT);
+  return { own, p, session };
+});
+
+async function seeded() {
+  const t = await base();
+  const { own, p, session } = t.made;
   let n = 0;
   /** A roadmap item, under an outcome when one is named. */
   const plan = async (title: string, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', place: 'last', ...(parent ? { parent } : {}) }, `p${++n}`)).key;
@@ -64,7 +64,7 @@ async function world() {
 
 describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-3165)', () => {
   test('a goal paused nobody holds is not under way: beside a shipped goal, the planned goal starts', async () => {
-    const w = await world();
+    const w = await seeded();
     const done = await w.plan('Cache the price list');
     await w.happen(done, { type: 'moved', from: 'planned', to: 'shipped', class: 'done' });
     const planned = await w.plan('Read prices through the cache', await w.plan('Prices answer from a cache'));
@@ -79,7 +79,7 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
   });
 
   test('a goal paused starts in its turn: when the goal before it ships, the order names it next, once', async () => {
-    const w = await world();
+    const w = await seeded();
     const first = await w.plan('Cache the price list', await w.plan('Prices answer from a cache'));
     const resting = await w.plan('Retire the old API', await w.plan('The old API retires'));
     await w.rest(resting);
@@ -99,7 +99,7 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
   });
 
   test("when the next goal's initiative is full, the wake names what fills it, under what waits on the person, and it is their move", async () => {
-    const w = await world();
+    const w = await seeded();
     const outcome = await w.plan('Prices answer from a cache');
     const filling = await w.plan('Cache the price list', outcome);
     await w.rest(filling);
@@ -116,7 +116,7 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
   });
 
   test('a goal that ships is said once: reported, then shipped, gives one line', async () => {
-    const w = await world();
+    const w = await seeded();
     const goal = await w.plan('Cache the price list');
     const key = await w.order([goal, await w.plan('Read prices through the cache')]);
     await w.pass();

@@ -1,14 +1,13 @@
 /** What the discard tests share: Ada's goals in her own workspace, where an import put two of them twice and the copies are dropped. */
 import { expect } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { move, put } from './write.ts';
 
 export const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-export async function world() {
-  const t = await testApp();
+const goals = world(async (t) => {
   const ada = await t.bearer('ada');
   const a = ada.principal;
   const mine = (await workspaceAt(t.ctx, a, '~', 'author')).slug;
@@ -18,5 +17,10 @@ export async function world() {
   await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 40 } }, 'p3');
   await put(t.ctx, a, { kind: 'PER', title: 'Speak once', owner: 'me', labels: { year: 2027, weight: 60 } }, 'p4');
   for (const key of ['ADA-3', 'ADA-4']) await move(t.ctx, a, key, { to: 'dropped', note: 'A copy the import made.' }, `drop-${key}`);
-  return { t, ada, a, mine };
+  return { ada, a, mine };
+});
+
+export async function seeded() {
+  const t = await goals();
+  return { t, ...t.made };
 }

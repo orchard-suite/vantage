@@ -1,6 +1,6 @@
 /** A step only a person can do is their task, never a question (VAN-3139): filed under the work in one act, finished with Done, and the work goes on. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { PageModel } from '../web/app-page.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -25,8 +25,7 @@ const KINDS = [
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -35,6 +34,12 @@ async function seeded() {
   const { plaintext } = await createToken(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, kind: 'personal', name: 'vantage on laptop-1', agentId: agent.id });
   const runHeaders = { authorization: `Bearer ${plaintext}`, 'x-vantage-run': 'run-aaaa1111' };
   const session = { ...ada.principal, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp' as const, run: 'run-aaaa1111' };
+  return { ada, browser, runHeaders, session };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, browser, runHeaders, session } = t.made;
   const item = async (key: string) => (await findItem(t.ctx, ada.principal, key)).item;
   const desk = async (path: string): Promise<DeskModel> => {
     const m = (await (await t.app.request(path, { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;

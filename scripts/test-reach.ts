@@ -16,6 +16,11 @@
  * test imports every hub file, and a one-line change would reach them all.
  * The harness is the one place the walk goes further: a change to a file
  * the harness is built on reaches every test that imports the harness.
+ *
+ * A witness test (`*.witness.test.ts`) guards a break that is costly to
+ * look for and that GitHub's run of every file catches minutes after a
+ * push. A landing runs one only when the change edits it or a file it
+ * imports itself other than the harness.
  */
 import { basename, dirname, join, normalize } from 'node:path';
 
@@ -35,6 +40,8 @@ const READ_BY: readonly (readonly [RegExp, readonly string[]])[] = [
 /** Code the scanner reads. A declaration file holds no code, and the scanner refuses one. */
 const CODE = /(?<!\.d)\.(tsx?|mts|mjs|cjs|js)$/;
 const TEST = /\.test\.tsx?$/;
+/** A witness test: GitHub's run of every file holds it, and a landing only when its own code changed. */
+export const WITNESS = /\.witness\.test\.tsx?$/;
 
 /** Every file's imports, as paths from the repository's root. */
 export type Imports = ReadonlyMap<string, readonly string[]>;
@@ -64,16 +71,19 @@ export function reach(changed: readonly string[], tree: Tree): Reach {
   const everything = changed.find((f) => WHOLE.test(f) || tree.preloads.includes(f));
   if (everything !== undefined) return { picked: new Map(tests.map((t) => [t, `${everything} builds every test process`])), whole: everything };
   const picked = new Map<string, string>();
-  const pick = (test: string, why: string): void => {
+  /** `own` is a change to the test or to a file it imports itself, other than the harness: the only changes that reach a witness test. */
+  const pick = (test: string, why: string, own = false): void => {
+    if (WITNESS.test(test) && !own) return;
     if (!picked.has(test)) picked.set(test, why);
   };
   const importers = reversed(tree.imports);
   for (const file of changed) {
     if (TEST.test(file)) {
-      if (tests.includes(file)) pick(file, 'changed');
+      if (tests.includes(file)) pick(file, 'changed', true);
       continue;
     }
-    for (const t of users(file, importers)) if (TEST.test(t)) pick(t, `imports ${file}`);
+    const direct = importers.get(file) ?? [];
+    for (const t of users(file, importers)) if (TEST.test(t)) pick(t, `imports ${file}`, direct.includes(t) && !HARNESS.test(file));
     for (const t of tests) if (dirname(t) === dirname(file)) pick(t, `beside ${file}`);
     if (CODE.test(file)) continue;
     const name = basename(file);
