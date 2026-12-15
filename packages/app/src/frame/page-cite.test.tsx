@@ -25,7 +25,7 @@ function drawBody(): HTMLElement {
   return main;
 }
 
-const frames = () => act(() => new Promise<void>((r) => setTimeout(() => requestAnimationFrame(() => r()), 5)));
+const frames = () => act(() => new Promise<void>((r) => setTimeout(() => requestAnimationFrame(() => r()), 0)));
 
 /** Selects the words in the element, as a reader's drag would. */
 function select(el: Element, words: string): void {

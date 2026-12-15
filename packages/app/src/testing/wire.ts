@@ -20,6 +20,9 @@ export class Reply {
   ) {}
 }
 
+/** Where a page listens for the hub's live events. */
+export const LIVE_EVENTS = '/api/events';
+
 export function withWire(): void {
   const real = globalThis.fetch;
   afterEach(() => {
@@ -31,7 +34,8 @@ export function withWire(): void {
 export function wire(answer: (url: string) => unknown = () => ({})): Sent[] {
   const sent: Sent[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-    sent.push({ url, method: String(init.method ?? 'GET'), body: typeof init.body === 'string' ? JSON.parse(init.body) : (init.body ?? undefined) });
+    // The live events stream a page opens on its own is no call a test asks about.
+    if (!url.startsWith(LIVE_EVENTS)) sent.push({ url, method: String(init.method ?? 'GET'), body: typeof init.body === 'string' ? JSON.parse(init.body) : (init.body ?? undefined) });
     const a = answer(url);
     const r = a instanceof Reply ? a : new Reply(200, a);
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } });
