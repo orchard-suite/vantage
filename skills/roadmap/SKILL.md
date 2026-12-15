@@ -109,7 +109,12 @@ Each step is a proposal the person can change, never a silent choice.
    with each exact check nested under its line.
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
    duplicates. Cut scope the initiative does not need. Name an item larger
-   than its initiative. Flag one that boils the ocean.
+   than its initiative. Flag one that boils the ocean. An item is
+   something the person would name on a roadmap (VAN-3186): fold a
+   leftover Done when line, a check to run later, a thing someone
+   noticed, or a small fix back into the item it belongs to, as a line
+   or a note. A roadmap of many small items is a list of chores the
+   person must sort.
 4. **Size the leaves.** `size` is `XS` to `XL` on the agent path: `XS` one
    known edit; `S` a contained change in one surface; `M` several moving
    parts, or one unknown first; `L` a feature across a service and its
@@ -192,8 +197,11 @@ Show the whole change as one table before writing anything:
 
 A cell with nothing to say holds `none`, never a dash.
 
-Then the items that still need an answer from the person, and why. Write
-only after the person says yes, and only what they agreed to:
+Then the items that still need an answer from the person, and why: only
+a ruling against a record, a choice between two answers that are each the
+best, or a fact only they hold (VAN-3186). Where an item goes, which
+initiative it serves, and who owns it are your picks, shown in the table.
+Write only after the person says yes, and only what they agreed to:
 
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, `guide#writing-for-a-person`),

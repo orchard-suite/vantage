@@ -862,7 +862,15 @@ export interface IndexTarget {
   and so does a job's agent. An admin reads one only on purpose: the
   `x-vantage-restricted: read` header, or `?restricted=read` on a page,
   from the admin themself and never through an agent. Each such read
-  leaves a `restricted.read` audit row, and the owner is not told. An
+  leaves a `restricted.read` audit row, and the owner is not told. A
+  Platform admin also opens an area from the Control room (VAN-2039): the
+  Spaces room lists every restricted area for them alone, with its space
+  or person, steward, who it clears, and what it holds, and a space's page
+  lists its own; Open (`/admin/a/:area/open`) holds that area open to their
+  browser session, read only, until they sign out, and logs one
+  `restricted.read` row a session. No page shows a `restricted.read` row,
+  and below a Platform admin no page, list, or count shows an area or an
+  act on one. An
   admin turns on a person's restricted area (`PATCH
   /api/v1/admin/users/:user` with `area`, or the person's admin page): a
   restricted workspace the person owns, a part of their personal space
@@ -1761,7 +1769,9 @@ export interface IndexTarget {
     person (a view, a read in it, a restricted read) names that person in
     `details.about`, and no audit read shows it to them: a space's
     activity, the audit list, Changes, and the hub map leave it out, a
-    System Reader included.
+    System Reader included. A restricted read shows on no page at all,
+    and an act on a restricted area or a thing in one shows only to a
+    Platform admin (VAN-2039).
   - Records and standards (`/admin/records`, VAN-5048 point 7, VAN-2017),
     by tab. Rulers and proposals: governance findings by severity, who
     rules each workspace's records now with its policy, the tree of
@@ -3597,8 +3607,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (orphan, unowned), counted by space on the catalog's workspace row,
   and the check that carries orders gives it an owner by rule (its
   scope's steward, then the person who asked for it, then its space's
-  owner) or, when no rule names one, asks the space's people with each
-  of them as a choice, in the same pass (VAN-0014), except on an item a
+  owner) or, when no rule names one, picks one of the space's people
+  itself and asks nobody, in the same pass (VAN-3186), except on an item a
   tracker mirrors, whose owner is set in the tracker; it withdraws its
   own owner question once the item has an owner or a tracker mirrors
   it. Every question the
@@ -4247,8 +4257,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   before the tool runs, so a call never lands on the connection's own
   name once a hook has run (VANW-1460). A
   client with no such hook takes the MCP session the hub's door names
-  its connection with, which it sends back on every call; with
-  neither, the agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
+  its connection with, which it sends back on every call. An agent the
+  hub runs itself is named a session for each conversation or order it
+  works, so each Sprout conversation is its own run; with neither, the
+  agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
   (VAN-2009). The audit log does the same for every write: each row
   names the caller's agent, its run, and a background run's kind, read
@@ -4537,7 +4549,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the started items of each stream, a top level outcome and its parts,
   or work under no outcome (VAN-3165); a hold or claim past it is
   refused with the stream and who holds what, and every board lists
-  what is in flight first, by stream. `now` has a gate (VAN-3164 point
+  what is in flight first, by stream, then how fast the type fills and
+  empties: items filed in each of the last four weeks, and how long the
+  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). `now` has a gate (VAN-3164 point
   5, ORC-0072, `tracking/now-gate.ts`), judged as each event of a write
   is appended so no door skips it: a new roadmap item with no `Seen in
   use` section lands in `later`; a move into `now` is made only by a
@@ -4628,7 +4642,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   words on purpose, when the answer is a fact only the person holds. A
   question with neither, with no pick, or with a pick that gives no
   reason is refused with the shape, and so is one that lists choices in
-  its words and sends none. The side that asked rewords an open question
+  its words and sends none. An agent's question is one of three things,
+  which it names (VAN-3186): a ruling where the work clashes with a
+  record or an item it names, a choice between two answers that are each
+  the best, or a step only the person can do, or a fact only they hold.
+  Any other is refused with what to do in its place: leave to go on is
+  never asked, and where an item is filed is the agent's pick, noted on
+  the item. A woken conversation tells its person what shipped and what
+  waits on them, never what runs next. The side that asked rewords an open question
   in place, and it keeps whom it asks, who asked, and the run that waits
   on it. A question still open when its item closes closes with it. The
   item page leads with an open question, above the item, and

@@ -68,14 +68,14 @@ describe('System reader, System admin, and Platform admin (VAN-2034)', () => {
     const { t, patch, admin, platform } = await hub();
     const ada = await t.bearer('ada');
     const owner = async () => (await t.ctx.db.query<{ owner_user_id: string }>("select owner_user_id from workspaces where kind = 'personal' and owner_user_id in ($1, $2)", [ada.principal.userId, platform.principal.userId])).map((w) => w.owner_user_id);
-    const before = (await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId)).people.stranded;
+    const before = (await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId, true)).people.stranded;
     expect((await patch(admin, ada, { disabled: true })).status).toBe(200);
     expect(await owner()).toContain(ada.principal.userId);
-    expect((await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId)).people.stranded).toBe(before + 1);
+    expect((await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId, true)).people.stranded).toBe(before + 1);
     const page = await pageModel(t, `/admin/people/${ada.principal.userId}`, platform.headers, 'admin-person');
     expect(page.view.calls.map((c) => c.label)).toContain('Take their personal space');
     expect((await patch(platform, ada, { disabled: true })).status).toBe(200);
     expect(await owner()).not.toContain(ada.principal.userId);
-    expect((await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId)).people.stranded).toBe(before);
+    expect((await hubFacts(t.ctx, platform.principal.orgId, platform.principal.userId, true)).people.stranded).toBe(before);
   });
 });

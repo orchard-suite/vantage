@@ -1,7 +1,11 @@
-/** Each connection to the hub's MCP door is its own run (VAN-2009), so a mark an area leaves on one session never fences another (VAN-2023). */
+/** Each connection to the hub's MCP door, and each Sprout conversation, is its own run (VAN-2009), so a mark an area leaves on one session never fences another (VAN-2023). */
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { sproutDoor } from './index.ts';
+import { sproutPrincipal } from '../sprout/principal.ts';
+import { createConversation } from '../sprout/store.ts';
 import { SAMPLE_YAML, world } from '../testing.ts';
 
 type Answer = { content: { text: string }[]; isError?: boolean };
@@ -68,5 +72,44 @@ describe('a session over HTTP', () => {
     expect(named.headers.get('mcp-session-id')).toBe('run-7');
     const plain = await t.app.request('/mcp', { method: 'POST', headers, body: JSON.stringify(init) });
     expect(plain.headers.get('mcp-session-id')).toMatch(/^mcp:[\w-]+$/);
+  });
+});
+
+describe('Sprout in the hub', () => {
+  test("one conversation's read never fences or bases a write in another, its person's or anyone's", async () => {
+    const t = await restricted();
+    const bob = await t.bearer('bob');
+    const ada = await t.bearer('ada');
+    const { area, doc, home } = t.made;
+    const adaHome = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [ada.principal.userId]))[0]!.slug;
+
+    const open = async (userId: string, orgId: string) => {
+      const c = await createConversation(t.ctx.db, { orgId, userId }, '');
+      const door = sproutDoor(t.ctx, (await sproutPrincipal(t.ctx.db, userId, c.id))!, [], async () => 'never asked');
+      const [client, server] = InMemoryTransport.createLinkedPair();
+      await door.server.connect(server);
+      const mcp = new Client({ name: 'test', version: '0' });
+      await mcp.connect(client);
+      return { call: (name: string, args: Record<string, unknown>) => mcp.callTool({ name, arguments: args }) as Promise<Answer>, close: async () => (await mcp.close(), await door.close()) };
+    };
+    const one = await open(bob.principal.userId, bob.principal.orgId);
+    const two = await open(bob.principal.userId, bob.principal.orgId);
+    const hers = await open(ada.principal.userId, ada.principal.orgId);
+    const write = (c: typeof one, ws: string, name: string, text = SAMPLE_YAML.replace('title: Sample', `title: ${name}`)) => c.call('vantage_write', { writes: [{ address: `${ws}/${name}`, text }] });
+
+    expect((await one.call('vantage_read', { addresses: [`${area}/${doc}`] })).isError).toBeFalsy();
+    expect((await write(one, home, 'from-one')).content[0]!.text).toContain('restricted area');
+    expect((await write(two, home, 'from-two')).isError).toBeFalsy();
+    expect((await write(hers, adaHome, 'from-hers')).isError).toBeFalsy();
+
+    // A whole rewrite merges from the version its own conversation read: one that read nothing is refused, though another read it.
+    expect((await two.call('vantage_read', { addresses: [`${home}/from-two`] })).isError).toBeFalsy();
+    const blind = await write(one, home, 'from-two', SAMPLE_YAML.replace('title: Sample', 'title: Stale'));
+    expect(blind.isError).toBe(true);
+    expect(blind.content[0]!.text).toContain('read it whole first');
+
+    await one.close();
+    await two.close();
+    await hers.close();
   });
 });

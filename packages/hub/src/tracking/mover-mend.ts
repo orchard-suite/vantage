@@ -32,7 +32,7 @@ import type { Fault } from './mover.ts';
 import { moversOf } from './movers.ts';
 import { defaultsFor, RULE_WORDS } from './owner.ts';
 import { hubAsksOf } from './questions.ts';
-import { CANDIDATES_MAX, orphanQuestion, ownerQuestion, type Candidate } from './hub-questions.ts';
+import { CANDIDATES_MAX, orphanQuestion, type Candidate } from './hub-questions.ts';
 import type { ItemState, Owner, Question } from './state.ts';
 import { append, HUB, stateById, statesByIds } from './store.ts';
 
@@ -99,10 +99,10 @@ async function candidates(db: Db, item: ItemState): Promise<{ readonly people: C
     [item.orgId, item.workspaceId, item.id],
   );
   const people = rows.map((r): Candidate => ({ owner: { kind: 'user', id: r.id }, name: r.name }));
-  return { people, because: rows[0]?.acted ? 'They were the last person to change it.' : 'They have been in this space the longest.' };
+  return { people, because: rows[0]?.acted ? 'the last person to change it' : 'the person longest in its space' };
 }
 
-/** Gives an item with no owner the one a rule names, or asks its space's people who should own it. */
+/** Gives an item with no owner the one a rule names, else the hub's own pick from its space's people. */
 async function mendUnowned(tx: Db, orgId: string, s: ItemState, named: (x: ItemState) => ReturnType<typeof namedBy>): Promise<Mend> {
   const ruled = await defaultsFor(tx, orgId, s.workspaceId, s.scope, s.askerId);
   const own = (owner: Owner, why: string) => append(tx, { orgId, itemId: s.id, before: s, data: { type: 'assigned', owner }, actor: HUB, key: undefined, answer: `${s.key}: ${why} owns it, since nobody did`, named });
@@ -112,12 +112,9 @@ async function mendUnowned(tx: Db, orgId: string, s: ItemState, named: (x: ItemS
   }
   const { people, because } = await candidates(tx, s);
   if (!people.length) return 'untold';
-  if (people.length === 1) {
-    await own(people[0]!.owner, "the one person in its space");
-    return 'owned';
-  }
-  await hubAsksOf(tx, orgId, s, people.map((c) => c.owner), ownerQuestion(s.key, people, because), named);
-  return 'raised';
+  // The hub picks and says why (VAN-3186 point 2): whoever it picks moves the item on if it is not theirs. It never asks who owns one.
+  await own(people[0]!.owner, people.length === 1 ? 'the one person in its space' : because);
+  return 'owned';
 }
 
 /** Mends or raises one fault on an item the caller holds locked. */
@@ -162,8 +159,8 @@ const OLD_OWNER_HEADER = 'Who owns it?';
 /**
  * Takes back every open "Who owns it?" question of the old kind, the one
  * with an empty box (VAN-0014 point 4), and gives its item the owner the
- * rule names; an item no rule covers is asked again with its space's
- * people as choices. The hub runs it with its migrations; a second run
+ * rule names; an item no rule covers takes the hub's pick from its
+ * space's people. The hub runs it with its migrations; a second run
  * finds none.
  */
 export async function retireOwnerQuestions(db: Db): Promise<number> {

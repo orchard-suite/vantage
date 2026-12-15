@@ -5,6 +5,7 @@
  * kind's prefix; patch and write change its title, labels, parent, owner, scope, and body
  * through the same put every other door calls.
  */
+import { pulseOf, pulseWords } from '../tracking/pulse.ts';
 import { codeRow } from '../tracking/codes.ts';
 import { stepsOf, stepsText } from '../forecast/steps.ts';
 import { checkedBy as stepsLine, levelOf, stepsIn } from '../tracking/steps.ts';
@@ -248,6 +249,10 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     lines.push('', ...(await inFlightLines(ctx.dbRead, ctx, p.orgId, [kind.id])));
     // What is next comes from the one order every reader asks (VAN-3164, VAN-3165).
     lines.push(`next, by running initiative (the lineup; ${at}#next-up reads it alone):`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now'));
+  }
+  if (part === undefined) {
+    const pulse = await pulseOf(ctx.dbRead, p.orgId, [kind.id]);
+    if (pulse) lines.push(`filed and closed: ${pulseWords(pulse)}`);
   }
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));

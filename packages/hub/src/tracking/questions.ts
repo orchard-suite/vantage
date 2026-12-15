@@ -15,7 +15,7 @@ import { randomId } from '../crypto.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
-import type { HubQuestion } from './question-shape.ts';
+import { ASKS, type Asks, type HubQuestion } from './question-shape.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
@@ -64,6 +64,8 @@ export interface AskShape {
   readonly choices?: readonly ChoiceInput[] | undefined;
   readonly multi?: boolean | undefined;
   readonly words?: boolean | undefined;
+  /** Which of the three things an agent may ask this is (VAN-3186): required of an agent. */
+  readonly asks?: Asks | undefined;
   /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
   readonly reword?: string | true | undefined;
   /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. */
@@ -182,6 +184,18 @@ export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
   return { header, why, choices, ...(s?.multi ? { multi: true as const } : {}) };
 }
 
+/** What an agent does in place of a question that is none of the three (VAN-3186): the refusal says the fix. */
+export const ASKS_RULE = 'An agent asks a person one of three things, named with asks (VAN-3186): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a step only the person can do with their own hands or sign-in, or a fact only they hold. Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which initiative it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
+
+/** An agent's question is one of the three (VAN-3186 point 3): it names which, a ruling names what it clashes with, and a choice sends its choices. */
+export function onlyThree(q: string, shape: AskShape | undefined): Asks {
+  const asks = shape?.asks;
+  if (!asks || !ASKS.includes(asks)) throw badRequest(ASKS_RULE);
+  if (asks === 'ruling' && !keysIn(q, shape?.why ?? '').length) throw badRequest(`a ruling names the record or the item the work clashes with, by its key, in the question's words. ${ASKS_RULE}`);
+  if (asks === 'choice' && !shape?.choices?.length) throw badRequest(`a choice sends the answers it is between, as choices. ${ASKS_RULE}`);
+  return asks;
+}
+
 /** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
 const NAMED_LINK = /\[[^\]\n]+\]\(\s*<?https?:\/\/[^)\s]+>?(?:\s+"[^"]*")?\s*\)/g;
 
@@ -259,7 +273,10 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   try {
     plainQuestion(q);
     refuseRunQuestion(q);
-    checked = await titled(ctx, p, q, shapeOf(q, shape));
+    // A person asks what they like; an agent asks one of three things, and the shape it keeps says which.
+    const shaped = shapeOf(q, shape);
+    const asks = isAgent(p) ? onlyThree(q, shape) : undefined;
+    checked = await titled(ctx, p, q, { ...shaped, ...(asks ? { asks } : {}) });
   } catch (err) {
     // An ask the hub refuses as written is a miss against its writer (VAN-0014 point 9), and the refusal goes back as it was.
     if (err instanceof HttpError && err.status === 400) await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'refused-ask', writer: await writerOf(ctx.db, p.orgId, { agent: p.agent?.id ?? null, by: p.userId, run: p.run ?? null }), itemId: f.item.id });

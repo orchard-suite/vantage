@@ -5,11 +5,8 @@ import type { HubQuestion } from './question-shape.ts';
 import { HEADER_MAX, LINE_MAX } from './questions.ts';
 import { QUESTION_MAX } from './state.ts';
 
-const ADA = { owner: { kind: 'user' as const, id: 'u-ada' }, name: 'Ada Lovelace' };
-const BOB = { owner: { kind: 'user' as const, id: 'u-bob' }, name: 'Bob Stone' };
-
 /** Each question the hub writes, built as the hub builds it. */
-const LINES: Readonly<Record<string, HubQuestion>> = hubLines('SW-12', 'Cache the prices', [ADA, BOB]);
+const LINES: Readonly<Record<string, HubQuestion>> = hubLines('SW-12', 'Cache the prices');
 
 /** Words a reader back from a month away would not know. */
 const INSIDE = /\b(?:steward of its scope|Done when|mover|lane|claim|delegat\w*|orphan)\b/i;
@@ -40,11 +37,4 @@ describe("the hub's own questions", () => {
       expect(all).not.toMatch(INSIDE);
     });
   }
-
-  test('the owner question offers each person as a choice that names them owner, the pick first with its reason', () => {
-    const { shape } = LINES['owner']!;
-    expect(shape.choices!.map((c) => [c.label, c.owner?.id, c.pick ?? false])).toEqual([['Ada Lovelace', 'u-ada', true], ['Bob Stone', 'u-bob', false]]);
-    expect(shape.choices![0]!.because).toBe('They were the last person to change it.');
-    expect(shape.words).toBeUndefined();
-  });
 });

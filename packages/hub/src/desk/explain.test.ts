@@ -53,7 +53,7 @@ async function world() {
 describe('Explain on a card', () => {
   test('with no agent working the item, Sprout writes it on the card, and the question stays open', async () => {
     const { t, ada, agent, item, card, press, events, calls, said, shown, write } = await world();
-    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', choices: CHOICES });
+    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', asks: 'choice', choices: CHOICES });
     const before = await card();
     // The card names its three ways out: the answer, Explain, and the item a conversation takes.
     expect(before.ways).toEqual({ explain: '/api/v1/cards/ADA-1/explain', back: '/api/v1/cards/ADA-1/back', item: 'ADA-1' });
@@ -103,7 +103,7 @@ describe('Explain on a card', () => {
   test('the agent working the item writes it: the hub tells its run, and its words show on the card', async () => {
     const { t, agent, item, card, press, events } = await world();
     await claim(t.ctx, agent, 'ADA-1', undefined, 'c1');
-    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', choices: CHOICES });
+    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', asks: 'choice', choices: CHOICES });
     const id = (await card()).id!;
 
     const r = await press(id, 'e1');
@@ -128,7 +128,7 @@ describe('Explain on a card', () => {
 
   test('only a person presses Explain, and only on a card the item shows', async () => {
     const { t, ada, agent, card, press } = await world();
-    await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', { header: 'Region', why: 'The deploy waits on it.', words: true });
+    await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', { header: 'Region', why: 'The deploy waits on it.', words: true, asks: 'yours' });
     expect((await press('no-such-card', 'e0')).status).toBe(409);
     const { explain } = await import('./explain.ts');
     expect(explain(t.ctx, agent, 'ADA-1', (await card()).id!)).rejects.toThrow("a person's press");

@@ -17,6 +17,7 @@ const REST = [
   'Edit code only in your own session\'s worktree and land from it, never in a shared checkout.',
   'Work that changes something is tracked: claim its item first, or file it after (guide#work-filed-after).',
   'What must finish before an item: KEY#path.',
+  'Your person\'s go means build it, never only file it. Ask them only a ruling, a choice between two top answers, or a step only they can do. Tell them only of your own work, never what is next.',
 ];
 
 const LAPTOP = 'You have a disk here. For more than a line or two, vantage_checkout into a folder, edit with your own tools, and vantage_sync. Give a path where a tool takes content.';

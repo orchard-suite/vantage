@@ -119,7 +119,7 @@ describe('who may view as someone', () => {
 });
 
 describe("an admin's look at a person (VAN-2036 point 6)", () => {
-  test('never shows to that person, even a System Reader, and shows to everyone else who reads Changes', async () => {
+  test('never shows to that person, even a System Reader, and a view as them shows to everyone else who reads Changes', async () => {
     const { t, origin, ids } = await hub();
     await t.ctx.db.query("update users set system_role = 'reader' where id = $1", [ids.gamma]);
     // A sign-in the front door has not seen, so gamma reads as the System Reader they now are.
@@ -133,7 +133,9 @@ describe("an admin's look at a person (VAN-2036 point 6)", () => {
     const acts = async (headers: Record<string, string>): Promise<string[]> => ((await t.json('/api/v1/audit', { headers })).body['audit'] as { what: string }[]).map((a) => a.what);
     expect(await acts(reader)).not.toContain('view_as.start');
     expect(await acts(reader)).not.toContain('restricted.read');
-    expect(await acts(ADMIN)).toEqual(expect.arrayContaining(['view_as.start', 'restricted.read']));
+    // A read of an area shows to no one, a Platform admin included (VAN-2039); a view as someone shows to the rest.
+    expect(await acts(ADMIN)).toContain('view_as.start');
+    expect(await acts(ADMIN)).not.toContain('restricted.read');
 
     const space = (await t.json(`/api/v1/audit?workspace=${area}`, { headers: reader })).body['audit'] as { what: string }[];
     expect(space.map((a) => a.what)).not.toContain('restricted.read');

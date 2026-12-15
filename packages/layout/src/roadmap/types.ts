@@ -130,6 +130,19 @@ export interface RoadmapData {
   readonly inFlight?: readonly FlightStream[];
   /** What is next, from the one order every reader asks (VAN-3164, VAN-3165): each running stream's next item, and what it passed over and why. */
   readonly next?: readonly NextStream[];
+  /** How fast it fills and empties, in the hub's own words (VAN-3186). */
+  readonly pulse?: RoadmapPulse & { readonly words: string };
+}
+
+/** How fast a roadmap fills and empties (VAN-3186): items filed in each of the last four weeks, oldest first, and how long the items closed lately lived. */
+export interface RoadmapPulse {
+  readonly weeks: readonly [number, number, number, number];
+  /** Items closed in the days it looks back over. */
+  readonly closed: number;
+  /** Of those, how many closed within a day of being filed. */
+  readonly sameDay: number;
+  /** Half of them lived under this many days. */
+  readonly lifeDays?: number;
 }
 
 /** One stream's next item in the one order, or none, with each item it skipped and why. */

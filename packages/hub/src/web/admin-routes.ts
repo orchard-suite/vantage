@@ -11,7 +11,9 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
-import { can, opensHub, requireRoom, type Room } from '../roles.ts';
+import { can, opensHub, overrides, requirePlatform, requireRoom, type Room } from '../roles.ts';
+import { adminArea, restrictedAreas } from './admin-areas.ts';
+import { openArea, openedCookie, opensAreas } from '../areas/open.ts';
 import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { forbidden, notFound, unauthorized } from '../http.ts';
@@ -104,7 +106,26 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = reads(c, 'workspaces');
     const q = c.req.query('q')?.trim() ?? '';
     const [footprint, found] = await Promise.all([adminFootprint(ctx.dbRead, p.orgId), q ? findDiagrams(ctx.dbRead, p.orgId, q) : Promise.resolve(undefined)]);
-    return sendAdmin(ctx, c, p, 'workspaces', 'Workspaces', { kind: 'admin-workspaces', ...adminWorkspacesModel(footprint, q ? { query: q, found: found ?? [] } : undefined) });
+    // Restricted areas show to a Platform admin alone (VAN-2039).
+    const areas = !q && overrides(p) ? await restrictedAreas(ctx.dbRead, p.orgId) : undefined;
+    return sendAdmin(ctx, c, p, 'workspaces', 'Workspaces', { kind: 'admin-workspaces', ...adminWorkspacesModel(footprint, q ? { query: q, found: found ?? [] } : undefined), ...(areas ? { areas } : {}) });
+  });
+
+  // One restricted area, and opening it to the admin's session (VAN-2039): a Platform admin's alone.
+  app.get('/a/:area', async (c) => {
+    const p = requirePlatform(reads(c, 'workspaces'));
+    const model = await adminArea(ctx.dbRead, p.orgId, c.req.param('area'));
+    if (!model) throw notFound('restricted area');
+    return sendAdmin(ctx, c, p, 'workspaces', model.name, { kind: 'admin-area', ...model }, [{ label: model.name }]);
+  });
+
+  app.get('/a/:area/open', async (c) => {
+    const p = requirePlatform(reads(c, 'workspaces'));
+    if (!opensAreas(p)) throw forbidden('only a Platform admin signed in as themselves in the browser opens an area');
+    const opened = await openArea(ctx, p, c.req.param('area'), p.opened ?? []);
+    const headers = new Headers({ location: `/w/${encodeURIComponent(opened.slug)}` });
+    headers.append('set-cookie', openedCookie(opened.ids, ctx.config.PUBLIC_URL.startsWith('https://')));
+    return new Response(null, { status: 302, headers });
   });
 
   // People and agents (VAN-5048 point 4): who is in, their roles, every agent, and the teams; the People page's address opens it.
@@ -248,7 +269,8 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
       targets: footprint.workspaces.filter((w) => !w.disabledAt).map((w) => ({ slug: w.slug, name: w.name })),
       kinds: await kindsIn(ctx.dbRead, p.orgId, [id]),
     });
-    return sendAdmin(ctx, c, p, 'workspaces', model.name, { kind: 'admin-workspace', ...model }, [{ label: model.name }]);
+    const areas = overrides(p) ? await restrictedAreas(ctx.dbRead, p.orgId, id) : undefined;
+    return sendAdmin(ctx, c, p, 'workspaces', model.name, { kind: 'admin-workspace', ...model, ...(areas ? { areas } : {}) }, [{ label: model.name }]);
   });
 
   app.get('/people/:user', async (c) => {
@@ -315,7 +337,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
 
   app.get('/changes', async (c) => {
     const p = reads(c, 'changes');
-    return sendAdmin(ctx, c, p, 'changes', 'Changes', { kind: 'admin-changes', ...(await changesModel(ctx, p.orgId, p.userId, changesFilter((n) => c.req.query(n)))) });
+    return sendAdmin(ctx, c, p, 'changes', 'Changes', { kind: 'admin-changes', ...(await changesModel(ctx, p.orgId, p.userId, overrides(p), changesFilter((n) => c.req.query(n)))) });
   });
 
   return app;

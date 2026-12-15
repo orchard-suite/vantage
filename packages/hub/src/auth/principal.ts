@@ -64,12 +64,14 @@ export interface Principal {
   readonly conversation?: string;
   /** The run the call belongs to, as the caller sent it in the run header (RUN_HEADER in @vantage/mcp): one working session of one agent. */
   readonly run?: string;
-  /** The MCP session the hub's door named this connection with (mcp/index.ts), which the client sends back on every call: the run when the caller names none (VAN-2009). Never a job's run, since the hub, not a job, named it. */
+  /** The session the hub's door named this connection with: /mcp's `Mcp-Session-Id`, which the client sends back on every call, or `hubSession` for an agent the hub runs itself. The run when the caller names none (VAN-2009). Never a job's run, since the hub, not a job, named it. */
   readonly session?: string;
   /** A background run, as the caller sent it in the run kind header (RUN_KIND_HEADER in @vantage/mcp): a standing delegation's or a routine's (VAN-2018). Absent for a session a person started. */
   readonly background?: { readonly kind: 'delegation' | 'routine'; readonly ref: string };
   /** A Platform admin's call that asks for restricted workspaces on purpose (VAN-2023): estate reach includes them, read only, and each read is audited. */
   readonly restrictedRead?: true;
+  /** The restricted areas a Platform admin opened from the Control room, held on their browser session (VAN-2039): each opens to them read only. */
+  readonly opened?: readonly string[];
   /** The call is an import's (VAN-3027): the import verb, or a call the importer marks with the import header. What it writes is the import's. */
   readonly importing?: true;
   /** A person's pick of light or dark, read with the rest of their row; absent follows their system. */
@@ -99,6 +101,14 @@ export function describe(p: Principal): string {
 export const CONNECTION_RUN = 'mcp:';
 /** What the run of an agent's call that named no run and came over no connection starts with. */
 export const AGENT_RUN = 'agent:';
+
+/**
+ * The session the hub names for an agent of its own that it runs itself,
+ * one for each conversation or order it works (`of`). The hub's door names
+ * each such run as /mcp names a connection, so one conversation's mark,
+ * lease, read, or claim is never another's, and never another person's.
+ */
+export const hubSession = (agentId: string, of: string): string => `${AGENT_RUN}${agentId}:${of}`;
 
 /** Whether the hub named the run `r` itself, as SQL: for a connection or an agent, because the call named none. No session ever reports under such a run. */
 export const hubNamedSql = (r: string): string => `(${r}.id like '${CONNECTION_RUN}%' or ${r}.id like '${AGENT_RUN}%')`;

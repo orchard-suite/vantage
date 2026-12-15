@@ -16,7 +16,7 @@ import { stateById } from './store.ts';
 import { put } from './write.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
-const SHAPE = { header: 'Region', why: 'The deploy waits on it.', words: true } as const;
+const SHAPE = { header: 'Region', why: 'The deploy waits on it.', words: true, asks: 'yours' } as const;
 
 const opened: TestApp[] = [];
 afterEach(async () => {

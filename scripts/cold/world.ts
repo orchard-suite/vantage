@@ -71,14 +71,10 @@ export async function hubLineCard(w: ColdWorld, line: HubLine): Promise<string> 
   const f = await findItem(w.t.ctx, p, w.shop.cart);
   const def = f.kind.definition;
   const members = await membersOf(w.t.ctx.db, p.orgId, def);
-  const people = [
-    { owner: { kind: 'user' as const, id: w.ada.userId }, name: 'Ada Lovelace' },
-    { owner: { kind: 'user' as const, id: w.shop.bob.userId }, name: 'Bob Stone' },
-  ] as const;
-  const q = hubLines(f.item.key, f.item.title, people)[line];
+  const q = hubLines(f.item.key, f.item.title)[line];
   await itemTransaction(w.t.ctx.db, async (tx) => {
     const s = await stateById(tx, f.item.id, true);
-    if (s) await hubAsksOf(tx, p.orgId, s, [people[0].owner], q, (x) => namedBy(def, x, members));
+    if (s) await hubAsksOf(tx, p.orgId, s, [{ kind: 'user', id: w.ada.userId }], q, (x) => namedBy(def, x, members));
   });
   const now = await findItem(w.t.ctx, p, w.shop.cart);
   const asked = now.item.questions.at(-1);

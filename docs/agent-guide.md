@@ -4643,8 +4643,9 @@ note you may change has Edit or retract under it.
   write touched and mends a fault in the same pass. An unowned item takes
   the owner a rule names: its scope's steward, then the person who asked
   for it, then its space's owner, then the one person its space has.
-  Only when no rule picks one does the hub ask the space's people, each
-  as a choice, and the one picked owns it (VAN-0014). An orphan asks its
+  When no rule picks one, the hub picks one of the space's people itself,
+  the last to change the item first, and asks nobody: whoever it picked
+  gives the item to its real owner if it is not theirs (VAN-3186). An orphan asks its
   owner whether it is done. A question makes its people the mover. An
   item a tracker mirrors is never mended or asked: its owner is set in
   the tracker. The hub withdraws its owner question once the item has an
@@ -4741,6 +4742,19 @@ note you may change has Edit or retract under it.
   the owner, else whoever asked for it. The item stays where it is, reads
   `SW#waiting`, and leaves the queue until the person answers; the
   answer clears the question and nothing else.
+  An agent asks one of three things and names which with `asks`
+  (VAN-3186): `"ruling"`, where the work clashes with a decision record
+  or an item, named by its key in the question; `"choice"`, between two
+  answers that are each the best, sent as choices; `"yours"`, a step
+  only the person can do with their own hands or sign-in, or a fact
+  only they hold. The hub refuses any other question from an agent, and
+  the refusal says what to do in its place. Leave to start, to go on,
+  or to take the next part is never asked: go on. Where an item is
+  filed, which initiative it serves, who owns it, and whether agents
+  take it are never asked: pick, note your pick on the item, and go on;
+  the person moves it if it is wrong. With one clear pick, build it and
+  note why. In a conversation the person is in, the question is put
+  whole in the reply too, and they answer it there.
   The person's Inbox shows the question under your agent's name, ranked by
   what the answer frees; once your run lets go of the item it reads
   Stopped, with your newest note beside it, so say in a note what failed
@@ -4836,13 +4850,13 @@ note you may change has Edit or retract under it.
   hub's own words; one where the hub has no view marks no pick.
 
   ```json
-  {"item": "SW-12", "ask": "**How long should the price cache live?**", "header": "Cache life",
+  {"item": "SW-12", "asks": "choice", "ask": "**How long should the price cache live?**", "header": "Cache life",
    "why": "The deploy waits on it.",
    "choices": [{"label": "A day", "line": "Prices stay fresh; twice the calls to the supplier.", "pick": true,
                 "because": "Prices change daily during a sale."},
                {"label": "A week", "line": "The fewest calls; a price can be six days old."}]}
   ```
-- `{"item": "SW-12", "ask": "...", "header": "...", "why": "...", "choices": [...], "reword": true}`
+- `{"item": "SW-12", "asks": "...", "ask": "...", "header": "...", "why": "...", "choices": [...], "reword": true}`
   rewords an open question in place (VAN-3147): your side asked it, or
   the hub did on an item your person owns. It is checked like an ask. It
   keeps whom it asks, who asked, and the run that waits on it, so the
@@ -4922,7 +4936,8 @@ note you may change has Edit or retract under it.
 A run is one working session of one agent: on a laptop your session,
 however it reaches the hub and however often its connection drops, over
 plain HTTP the `X-Vantage-Run` header, else the MCP session the hub's
-door names each connection with as it starts. A session is a run from
+door names each connection with as it starts. Sprout in the hub is one
+run for each conversation. A session is a run from
 its first moment, before it touches an item. Every item event an agent
 makes names its run; a person's own act names none. So a session's work
 reads as that session, never as the person, and two sessions read as two
@@ -5008,7 +5023,10 @@ Work that changed something is tracked work, even when it began in a
 conversation with no item: an operations job, a quick fix, a change made
 while answering a question. Before your closing reply, file it
 (VAN-3169). A conversation that only read, answered, or planned files
-nothing.
+nothing. One item holds the whole job the person asked for: a small fix
+made along the way, a thing you noticed, or a leftover line gets no item
+of its own. Fix it, name the item you hold in its commit, and leave one
+note on that item (VAN-3186).
 
 1. Write the item for what was done, in the work type of the space
    that serves its program (`vantage_read scopes/<program>` names it),
@@ -6002,7 +6020,7 @@ runtime hears what people do without polling:
   Resume the run, or start the next round.
 - `vantage.item.run-acted` with `act`: retry, refine, or withdraw.
 
-Ask with choices: `{"item": "SW-1", "ask": "Which logo?", "header":
+Ask with choices: `{"item": "SW-1", "asks": "choice", "ask": "Which logo?", "header":
 "Logo", "choices": [{"label": "Blue", "line": "Matches the site."},
 {"label": "Green", "line": "Matches the shop sign."}]}` in
 `vantage_item`. A person answers with one, several on a `multi`
@@ -6547,8 +6565,11 @@ it.
   waits on to ship. In that turn, read the order and its items, act
   on what is yours (on a machine, open the worker for the item that
   is next, unless the news says it starts on a machine of the person's:
-  then the hub started it), and tell the person in a few lines, in that order, what
-  shipped, what is next, and what waits on them.
+  then the hub started it), and tell the person in a few lines what
+  shipped and what waits on them. `Next:` is for you alone, to act on:
+  say nothing to them about what runs next or what else is open, since
+  they steer that on the hub (VAN-3186). When nothing shipped and
+  nothing waits on them, tell them nothing.
 - An order a person writes in a browser for their machine wakes the
   conversation they named there for the program (ORC-1025): when they say
   a conversation stands for a program, it names itself with
@@ -7669,7 +7690,7 @@ It acts as its template's own agent, in its install's space alone.
    (guide#keys-a-spaces-code). A true repeat links `duplicates` and
    moves to `duplicate`, with a note that says why.
 5. When its words do not say what it asks for, ask the asker
-   (`{"item": "REQ-12", "ask": "..."}`) and stop. It stays in
+   (`{"item": "REQ-12", "asks": "yours", "ask": "..."}`) and stop. It stays in
    `triaging`, and their answer sends it to you again.
 6. Align it: weigh its problem against what the program wrote down, as
    guide#alignment says for the door, and write the result with
@@ -7842,7 +7863,7 @@ the run has:
 | Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
 | Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
 | Place it | `vantage_item` with `place` | `PUT /items` `{"item": "PAY-10", "place": {"after": "PAY-9"}}` |
-| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"ask": "...", "header": "...", "why": "...", "choices": [{"label": "...", "line": "...", "pick": true, "because": "..."}, {"label": "...", "line": "..."}]}` |
+| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"asks": "...", "ask": "...", "header": "...", "why": "...", "choices": [{"label": "...", "line": "...", "pick": true, "because": "..."}, {"label": "...", "line": "..."}]}` |
 | File a proposal | `vantage_write` to the proposal type, with `owner:`, its body holding the `proposal` block | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "<words>\n\n```proposal\n...\n```"}` |
 
 An HTTP write sends an `Idempotency-Key` header.
@@ -8123,7 +8144,12 @@ document.
   who holds it or that nobody does: finish one, or have its owner set it
   aside. A claim on an initiative with open parts, or a commit, is never
   refused. The type's outline and its roadmap list what is in flight
-  first, by initiative, each item with who holds it or that nobody does. A box is proof
+  first, by initiative, each item with who holds it or that nobody does.
+  Both then say how fast the type fills and empties (`filed and closed:`,
+  VAN-3186): the items filed in each of the last four weeks, and how long
+  the ones closed lately lived. A type that fills by the dozen each week,
+  with items that close the day they are filed, is being filed too small:
+  fold the small work into the item it belongs to. A box is proof
   only when it is bound to something a connector reads. Proof moves an
   item forward, never back (VAN-3130): a commit that names a shipped item
   links as follow-up proof, its release links too, and the item stays
@@ -9932,7 +9958,10 @@ team's own scope (VAN-3075).
   with `why` (the move's `message`, or the verb's `why`); `"area":
   false` brings an item back to its space. A run that reads an area is
   marked as above, and the steward clears it. Outside the area, a part
-  in it shows on its parent by its state alone.
+  in it shows on its parent by its state alone. Only a Platform admin
+  sees areas they are not cleared for: the Control room's Spaces room
+  lists them, and Open there lets the admin read one in the browser.
+  A System reader or System admin sees no sign of one.
   Nothing narrows a single thing to named readers: a document, a page,
   or a section few may read goes into an area (a page or a section as a
   document of its own, linked from where it stood). `vantage_access`

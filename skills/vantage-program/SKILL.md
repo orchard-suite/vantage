@@ -158,15 +158,21 @@ it would reopen, each reopening a challenge on its record
   what they leave out stays out, even when you know it from elsewhere. Then tell the owner it waits for
   them to publish.
 - **Feed the queue** (act `delegate`). Hand ready items to agents: open,
-  in `now`, nothing open they wait on, an owner, and a clear initiative. An
-  item with no clear initiative gets a question, not a delegate. At a
+  in `now`, nothing open they wait on, and an owner. An item with no
+  initiative goes under the one that fits best, with a note of your
+  pick, or stays flat when none fits: never a question (VAN-3186). At a
   steering department, a quiet program or one far under its share needs
   ready, delegated work more than a busy one does. The lineup and the
   limits are the steward's: propose a change to them on an item (an
   `ask` naming the move in `steering`), never write `steering` under
   your delegation.
-- **Ask only what the data cannot answer**, on the item it is about
-  (`ask`), one question per decision. Write it for an owner who opens it
+- **Ask only one of three things** (VAN-3186), on the item it is about
+  (`ask`, with `asks`), one question per decision: a ruling against a
+  record or an item (`ruling`), a choice between two answers that are
+  each the best (`choice`), or a step only the owner can do (`yours`).
+  The hub refuses any other. Where an item is filed, which initiative
+  it serves, who owns it, and whether agents take it are yours: pick,
+  note your pick on the item, and go on. Write it for an owner who opens it
   cold: name each item by its title, say in `why` what their answer
   changes for them, never which insight it ends, and offer only answers
   that settle it. A pick that leaves the owner a warning to clear is no

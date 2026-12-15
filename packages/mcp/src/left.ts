@@ -39,7 +39,7 @@ export function leftReason(left: LeftAnswer): string | undefined {
     ...(rest ? [`- and ${rest} more`] : []),
     ...(left.after.length ? ['Then these, which wait on the pieces above:', ...lines(left.after)] : []),
     ...(left.more ? [`The order reaches ${left.more} more items past what was read.`] : []),
-    'Keep going: claim the next piece, build it, land it, finish it, and go on to the next, until nothing left is yours. Do not stop to report one piece. Stop only where a person must act (an answer, an approval, a sign-in): ask on the item (vantage_item ask) for words, file their task under the item (vantage_item task) for an act only they can do, or link it waits-on the run they decide; then name it in your reply. An approval or a review the lifecycle draws is never a task: the item already waits on that person, so name it in your reply as waiting on them, with its link.',
+    'Keep going: claim the next piece, build it, land it, finish it, and go on to the next, until nothing left is yours. Do not stop to report one piece. Stop only where a person must act: a ruling against a record, a choice between two top answers, or a step only they can do (an approval, a sign-in). Never ask leave to go on, or where a thing is filed: pick, note it, and go on. Ask in your reply and on the item (vantage_item ask, with asks) for words, file their task under the item (vantage_item task) for an act only they can do, or link it waits-on the run they decide; then name it in your reply. An approval or a review the lifecycle draws is never a task: the item already waits on that person, so name it in your reply as waiting on them, with its link.',
     REPLY_SHOWN,
   ].join('\n');
 }

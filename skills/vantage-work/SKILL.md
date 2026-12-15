@@ -132,7 +132,8 @@ tracked before its first change, not after it lands.
    true, "began": "turn"` for work done in this turn, `"session"` for
    work that began with the session, else the instant), tick each line
    with its evidence, and finish it
-   (`guide#work-filed-after`). A session shows on Agents only once it
+   (`guide#work-filed-after`): one item for the whole job, never one for
+   each fix in it. A session shows on Agents only once it
    claims an item (VAN-3169); a conversation that only read or answered
    files nothing.
 4. **Name it in every commit.** Where `vantage.yaml` names a `work` type,
@@ -154,6 +155,12 @@ every piece, one after another, each claimed, built, landed, and
 finished, until nothing left is yours (VAN-3131). Never end a turn to report one
 piece, and never to ask whether to go on.
 
+Go means go (VAN-3186). Your person's word in the conversation is the
+order: "go", "yes", "fix it", or agreeing to what you proposed. Record
+the decision, file its one item, claim it, and build it in the same
+conversation. Filing is a step on the way, never the place you stop.
+Never answer agreement with work that is only filed.
+
 1. **Record the order with your first claim**: `handout` with your
    person's words and every item they handed (`items`), or the query
    that names them. Name a parent, not only its first part: the hub
@@ -166,9 +173,22 @@ piece, and never to ask whether to go on.
    you back for lands under that reply. Read what is left yourself
    first: `vantage_read runs/this#left`, before you write your closing
    reply. Work what it says is yours, then reply once.
-3. **Stop only where a person must act**: an answer, an approval, a
-   sign-in, an apply. For words (a fact, a choice), ask on the item
-   (`ask`), on any type and in any state. For an act only they can do
+3. **Stop only for one of three things** (VAN-3186), and name which
+   with `asks`: a ruling, where the work clashes with a decision record
+   or an item (`"asks": "ruling"`, and the question names it by its
+   key); a choice between two answers that are each the best (`"asks":
+   "choice"`, sent as choices); or a step only your person can do with
+   their own hands or sign-in (`"asks": "yours"`). The hub refuses any
+   other question from an agent. Never ask leave to start, to go on, or
+   to take the next part: go on. Never ask where an item is filed, which
+   initiative it serves, who owns it, or whether agents take it: pick,
+   write your pick as a note on the item, and go on; your person moves
+   it on the board if it is wrong. With one clear pick, build it and
+   note why. Ask where your person is: in a conversation they are in,
+   put the question whole in your reply, with its choices and your
+   pick, and take their answer there; the `ask` on the item only keeps
+   it once the conversation is gone. Never send them to the hub to find
+   or answer it. For an act only they can do
    (run a script elevated, sign a form), file it as their task under the
    item: `{"item": "SW-12", "task": {"title": "Run the setup script
    elevated"}}`; the item waits on it, and your beat says when they mark
@@ -191,7 +211,17 @@ piece, and never to ask whether to go on.
    with its link; the hook lets go of it (VAN-3152). Do everything
    else you can first, including the pieces that do not wait on it.
 4. **Report every piece** at the end: what shipped, and what waits on
-   whom.
+   your person. Report only what you were handed (VAN-3186): never work
+   outside it, never what it frees, never what is next on a roadmap,
+   never filed work that waits for someone. Your person steers those on
+   the hub.
+5. **An item is something your person would name on a roadmap.** One
+   item holds the whole job they asked for. Never file one for a
+   leftover Done when line, a thing you noticed, or a small fix made
+   along the way: fix it, name the item you hold in its commit, and
+   leave one note on that item saying what you fixed. The one line that
+   leaves its item is a line only a later day can meet, by `promote`
+   above.
 
 ## On the agentic base
 
@@ -312,8 +342,10 @@ you; these are the ones that differ:
   4821, "reason": "..."}}`. Its author, the item's owner, or a space
   owner may; the history keeps the old words. Never add a correction note
   (guide#notes-on-an-item).
-- Stuck on a decision only a person can make? Ask on the item:
-  `{"item": "SW-12", "ask": "**Which region holds the cache?**\n\nEast is closer to the shop. West is cheaper."}`.
+- Stuck on one of the three things a person settles (a ruling, a choice
+  between two top answers, a step only they can do)? Ask it, in the
+  conversation when they are in it, and on the item so it is kept:
+  `{"item": "SW-12", "asks": "choice", "ask": "**Which region holds the cache?**\n\nEast is closer to the shop. West is cheaper."}`.
   Write it for a person on a phone, in Markdown: the ask in bold with
   its link by name, what it does, its risk and undo, and what follows,
   in short paragraphs (`guide#writing-for-a-person`). The person opens

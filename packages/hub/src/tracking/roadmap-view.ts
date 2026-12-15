@@ -33,6 +33,7 @@ import { maySteer } from '../steering/text.ts';
 import { inFlight } from './streams.ts';
 import { programNext } from './next.ts';
 import { restOf } from './worked.ts';
+import { pulseOf, pulseWords } from './pulse.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
 export const ROADMAP_MAX = 400;
@@ -209,6 +210,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const flying = counting.length ? await inFlight(ctx.dbRead, p.orgId, counting.map((k) => k.id)) : undefined;
   const link = (x: { workspace: string; key: string }): string => itemUrl(x.workspace, x.key);
   const inFlightData = flying?.map((g) => ({ ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}), items: g.items.map((x) => ({ key: x.key, title: x.title, stateText: stateTextOf(defs.get(x.kindId) ?? counting[0]!.definition, x.state), url: link(x), ...(x.holder ? { holder: x.holder } : {}) })) }));
+  const pulse = await pulseOf(ctx.dbRead, p.orgId, kinds.map((k) => k.id));
   const up = counting.length ? await programNext(ctx.dbRead, p.orgId, counting.map((k) => k.id)) : undefined;
   const nextData = up?.map((g) => ({
     ...(g.top ? { stream: { key: g.top.key, title: g.top.title, url: link(g.top) } } : {}),
@@ -227,6 +229,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
     ...(milestones.length > 1 ? { milestones } : {}),
     ...(inFlightData ? { inFlight: inFlightData } : {}),
     ...(nextData ? { next: nextData } : {}),
+    ...(pulse ? { pulse: { ...pulse, words: pulseWords(pulse) } } : {}),
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
 }

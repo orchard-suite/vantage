@@ -66,14 +66,19 @@ export function orderOwner(def: Pick<KindDef, 'base' | 'root'>, p: Pick<Principa
   return isOrder(def) && !p.module ? { kind: 'user', id: p.userId } : undefined;
 }
 
-/** What a pass found on an order, in the three parts a woken turn tells its person (VAN-5049 point 15): what shipped, what is next, and what waits on them. */
+/**
+ * What a pass found on an order, in three parts. A woken turn tells its
+ * person two of them: what shipped, and what waits on them. What runs next
+ * is for the agent alone, to act on: the order of work is the person's, and
+ * they read it on the hub (VAN-3186 point 4).
+ */
 export interface OrderNews {
   readonly shipped: readonly string[];
   readonly next: readonly string[];
   readonly waits: readonly string[];
 }
 
-/** The words a woken conversation hears: each of the three parts on its own line, an empty one said as empty, so the turn always tells all three. */
+/** The words a woken conversation hears: each part on its own line, an empty one said as empty, then what to tell its person and what to leave out. */
 export function wakeWords(s: { readonly key: string; readonly title: string }, news: OrderNews): string {
   const part = (label: string, lines: readonly string[], none: string) => `${label}: ${lines.length ? lines.join(' ') : none}`;
   return [
@@ -81,6 +86,6 @@ export function wakeWords(s: { readonly key: string; readonly title: string }, n
     part('Shipped', news.shipped, 'nothing new.'),
     part('Next', news.next, 'nothing starts now.'),
     part('Waits on you', news.waits, 'nothing.'),
-    `Read ${s.key} and its goals on the hub, and act on what is yours. Then tell your person in a few lines, in this order, what shipped, what is next, and what waits on them.`,
+    `Read ${s.key} and its goals on the hub, and act on what is yours. Then tell your person in a few lines what shipped and what waits on them. The Next line is for you alone, to act on: say nothing to them about what runs next or what else is open, because they steer that on the hub. When nothing shipped and nothing waits on them, tell them nothing.`,
   ].join('\n');
 }
