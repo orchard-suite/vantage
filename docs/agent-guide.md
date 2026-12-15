@@ -6432,11 +6432,14 @@ read.
 
 Each fire past the install's budget in its window, or the organization's
 monthly cap,
-holds back and says why. Every other fire is posted straight to the
-runtime as one `vantage.job.fired` CloudEvent: subject `installs/<id>`,
-actor `system:hub`, authority `install:<id>`, and data `{install,
-template, space, mode, person, run, trigger}`. The run id is the
-runtime's key, so a fire sent twice is one run. Before each run the
+holds back and says why. Every other fire is kept as one
+`vantage.job.fired` CloudEvent (subject `installs/<id>`, actor
+`system:hub`, authority `install:<id>`, and data `{install, template,
+space, mode, person, run, trigger}`) and runs as a conversation on the
+runtime's shared host, on its template, its brief the first message. It
+waits while the runtime is away, and is refused with why when the
+runtime hosts no agent for its template. The run id is the runtime's
+key, so a fire started twice is one run. Before each run the
 runtime reads the install back with `GET
 /api/v1/installs/<id>?person=<address>`: `{id, template, space, mode,
 model, budget, on, by, person, acts, guidance}`, where a stopped

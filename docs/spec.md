@@ -4767,11 +4767,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   check before it fires, so a clock alone never fires a run (ORC-4007).
   A fire past the install's budget, an amount over a rolling window
   (VAN-3119), or the organization's monthly cap holds back;
-  any other is posted straight to the runtime's events address with a
-  bearer token as a `vantage.job.fired` CloudEvent, tried again until it
-  is taken or refused, and keyed by its run id. While the runtime holds
-  the shared host's line, a fire of a template its catalog entry marks
-  `hosted` runs there instead, as a conversation on
+  any other runs on the runtime's shared host line, keyed by its run id,
+  waiting while the line is down and refused for good when its catalog
+  entry does not mark the template `hosted`. It runs as a conversation on
   its template whose first message is its brief (ORC-0077 point 1): its
   person's, or its installer's for a space job, out of their list, its
   turns paid by the install's budget, never their allowance. The runtime reads the
