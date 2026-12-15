@@ -14,7 +14,7 @@ import { upkeepBatches } from '../desk/upkeep.ts';
 import { recentRuns, type DeskRun } from '../desk/acts.ts';
 import { shippedLately, type Shipped } from '../desk/panel.ts';
 import { floorRuns } from '../floor/read.ts';
-import { runStand, STAND_WORD } from '../jobs/run-state.ts';
+import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
 import { runHref } from '../floor/words.ts';
 import { stageView } from '../web/desk-stage.ts';
 import { listScopes } from '../scopes/repo.ts';
@@ -130,7 +130,7 @@ export async function goalsOf(ctx: AppContext, p: Principal, day: string): Promi
 /** A job's run as a line: how it stands, what it made, or why it waits; every one opens its run's page. */
 export function jobRun(j: DeskRun): TodayRun {
   const s = runStand(j.state);
-  const state: TodayRun['state'] = s === 'waiting' || s === 'held' ? 'waiting' : s === 'working' ? 'working' : s === 'failed' || s === 'refused' ? 'failed' : 'finished';
+  const state: TodayRun['state'] = s === 'waiting' ? 'waiting' : s === 'working' ? 'working' : s === 'failed' || unrun(s) ? 'failed' : 'finished';
   const word = STAND_WORD[s].word.toLowerCase();
   const text = state === 'waiting' ? (j.why ? `waits: ${j.why}` : 'waits its turn') : state === 'failed' ? (j.why ? `${word}: ${j.why}` : word) : j.made.length ? `made ${j.made.length === 1 ? '1 thing' : `${j.made.length} things`}` : word;
   return { id: j.run, kind: 'job', who: j.template, state, at: j.at.toISOString(), text, href: runHref(j.run) };

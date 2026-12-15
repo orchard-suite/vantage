@@ -1,12 +1,13 @@
 /**
  * How a job's run stands, from the one word its runtime or the hub gave
  * it: the catalog's state for a run the runtime took, or the hub's own
- * `sent`, `held`, or `refused` for a fire the runtime has not answered or
- * never got. Every page and pass that reads a run's state reads it here,
- * so no ended run reads as still going on.
+ * `sent` for a fire the runtime has not answered, or `held` or `refused`
+ * for one it never got. A held or refused fire is never sent later, so it
+ * has ended without running. Every page and pass that reads a run's state
+ * reads it here, so no ended run reads as still going on.
  */
 
-/** Where a run stands: waiting its turn, at work, or ended one of four ways. */
+/** Where a run stands: waiting its turn, at work, or ended one of five ways. */
 export type RunStand = 'waiting' | 'working' | 'done' | 'failed' | 'withdrawn' | 'held' | 'refused';
 
 // The runtime's own words beside the catalog's general ones. A run that ended
@@ -29,7 +30,10 @@ export function runStand(state: string): RunStand {
 }
 
 /** Whether a run in this stand has ended. */
-export const ended = (s: RunStand): boolean => s === 'done' || s === 'failed' || s === 'withdrawn' || s === 'refused';
+export const ended = (s: RunStand): boolean => s !== 'waiting' && s !== 'working';
+
+/** Whether a run in this stand ended without ever running. */
+export const unrun = (s: RunStand): boolean => s === 'held' || s === 'refused';
 
 /** A stand as a person reads it, with the tone its pill takes. */
 export const STAND_WORD: Readonly<Record<RunStand, { readonly word: string; readonly tone: 'ok' | 'bad' | 'warn' | 'info' | '' }>> = {

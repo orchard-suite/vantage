@@ -9,7 +9,7 @@ import type { Activity } from '../activity.ts';
 import { floorRuns } from '../../floor/read.ts';
 import { runHref } from '../../floor/words.ts';
 import { recentRuns } from '../../desk/acts.ts';
-import { runStand } from '../../jobs/run-state.ts';
+import { runStand, unrun } from '../../jobs/run-state.ts';
 
 /** The most runs one day draws. */
 const RUNS = 60;
@@ -21,11 +21,11 @@ export const runsSource: DaySource = {
   async read(ctx, p, w) {
     const [runs, jobs] = await Promise.all([floorRuns(ctx, p, { person: p.userId, since: w.start, limit: RUNS }), recentRuns(ctx, p, Math.ceil((Date.now() - w.start.getTime()) / 86_400_000) + 1, RUNS)]);
     const end = Math.min(w.end.getTime(), Date.now());
-    // A job's run says only when it fired: it spans to now while it works, and is a mark at its time once done.
+    // A job's run says only when it fired: it spans to now while it works, and is a mark at its time once done or held back unrun.
     const fired: Activity[] = jobs.flatMap((j) => {
       const at = j.at.getTime();
       const s = runStand(j.state);
-      const run: Activity['run'] = s === 'waiting' || s === 'held' ? 'waiting' : s === 'working' ? 'working' : s === 'failed' || s === 'refused' ? 'stopped' : 'finished';
+      const run: Activity['run'] = s === 'waiting' ? 'waiting' : s === 'working' ? 'working' : s === 'failed' || unrun(s) ? 'stopped' : 'finished';
       const live = run === 'working' || run === 'waiting';
       if (at >= w.end.getTime() || (at < w.start.getTime() && !live)) return [];
       return [{ id: `job:${j.run}`, kind: 'run' as const, at: new Date(Math.max(at, w.start.getTime())).toISOString(), end: new Date(live ? Math.max(at, end) : at).toISOString(), title: j.template, who: [], href: runHref(j.run), run }];

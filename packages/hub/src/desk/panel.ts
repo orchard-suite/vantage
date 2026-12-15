@@ -18,7 +18,7 @@ import { parseCarrierTarget } from '../tracking/commit-target.ts';
 import { criteriaOf, evidenceText, pictureSrc } from '../tracking/criteria.ts';
 import { stateById } from '../tracking/store.ts';
 import { runHref } from '../floor/words.ts';
-import { ended, runStand } from '../jobs/run-state.ts';
+import { ended, runStand, unrun } from '../jobs/run-state.ts';
 
 /** How far back the panel reads. */
 export const PANEL_DAYS = 14;
@@ -211,7 +211,7 @@ async function itemEntries(ctx: AppContext, p: Principal, delivered: ReadonlySet
 /** A job's run as one entry, new when it ran after the reader last looked; a run that made something opens its delivery, any other its own page. */
 function runEntry(r: DeskRun, d: Delivery | undefined): Entry {
   const stand = runStand(r.state);
-  const did = d ? `made ${d.words}` : ended(stand) ? 'ran' : stand === 'working' ? 'is working' : 'waits';
+  const did = d ? `made ${d.words}` : unrun(stand) ? 'did not run' : ended(stand) ? 'ran' : stand === 'working' ? 'is working' : 'waits';
   return {
     id: `r${r.run}`,
     at: r.at,

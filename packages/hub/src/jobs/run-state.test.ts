@@ -6,7 +6,7 @@ import type { DeskRun } from '../desk/acts.ts';
 
 describe('a run state', () => {
   test('every ended word reads ended, never at work', () => {
-    for (const w of ['stalled', 'cancelled', 'withdrawn', 'declined', 'landed', 'released', 'answered', 'filed', 'quarantined', 'refused']) expect(ended(runStand(w))).toBe(true);
+    for (const w of ['stalled', 'cancelled', 'withdrawn', 'declined', 'landed', 'released', 'answered', 'filed', 'quarantined', 'refused', 'held']) expect(ended(runStand(w))).toBe(true);
   });
 
   test('a run the runtime holds reads waiting, and an unknown word reads at work', () => {
@@ -16,6 +16,8 @@ describe('a run state', () => {
     // A job run the runtime holds reads waiting on Today too.
     const held: DeskRun = { run: 'job-ins_1-a', template: 'nightly-digest', at: new Date('2026-12-10T08:00:00Z'), state: 'queued', made: [], moved: 0, report: null, open: null, moves: [], undone: 0, space: null, why: 'nightly-digest spent its budget for this window', runtime: null };
     expect(jobRun(held).state).toBe('waiting');
+    // A fire the hub held back is never sent: it reads ended, never waiting forever.
+    expect(jobRun({ ...held, state: 'held', why: 'the meter could not be read' }).state).toBe('failed');
   });
 
   test('a withdrawn run ends neither done nor failed', () => {
