@@ -1,6 +1,6 @@
 /**
  * The preview hub's Sprout conversations: Ada's conversation for today, her
- * chief of staff, with two finished turns (thinking, a call to a hub tool and its answer, and words),
+ * chief of staff, with two finished turns (thinking, calls to hub tools and their answers, and words),
  * so Sprout's conversation view has something to draw where no model is set
  * up. The turns go through the real run; a scripted session stands in for
  * Claude Code. Beside it, yesterday's in her history and a one-off.
@@ -39,6 +39,14 @@ const FIRST = [
 
 const SECOND = 'Take **BCN-35** first. It is the smallest, Cy is done with it, and approving it moves it to Done with no run to start. The plan change on BCN-10 can wait until you have read its parts.';
 
+/** What reading two of them answers: each head links its item, as a read does. */
+const READ = [
+  '=== BCN-35#card  version 7  lines 1-4 of 30  link [BCN-35 (A key chip opens its hover card on focus)](http://localhost/w/beacon/work/BCN-35) ===',
+  'state: in review',
+  '=== BCN-23#card  version 4  lines 1-4 of 26  link [BCN-23 (The Room groups a space by who holds what)](http://localhost/w/beacon/work/BCN-23) ===',
+  'state: in review',
+].join('\n');
+
 /** The script: the first ask reads the hub and answers with a table, the second answers in words. */
 const STEPS: Step[] = [
   async ({ say }) => {
@@ -47,6 +55,8 @@ const STEPS: Step[] = [
     say(thinkingDelta(0, 'The person asks what waits on them in one space. Their own work, narrowed to Beacon, answers it.'));
     say(toolCall('seed-1', 'mcp__vantage__vantage_outline', { address: '@me' }));
     say(toolResult('seed-1', WAITING));
+    say(toolCall('seed-2', 'mcp__vantage__vantage_read', { addresses: ['BCN-35#card', 'BCN-23#card'] }));
+    say(toolResult('seed-2', READ));
     say(messageStart());
     say(blockStart(0, 'text'));
     say(textDelta(0, FIRST));

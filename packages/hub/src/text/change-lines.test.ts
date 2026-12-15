@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { changeText, type ChangeResult } from './change.ts';
 import { madeThings } from './change-lines.ts';
+import { findHead, headLink, readThings } from './read-lines.ts';
+import { titledLink } from './links.ts';
 
 const result = (r: Partial<ChangeResult> & Pick<ChangeResult, 'address' | 'status' | 'message'>): ChangeResult => r as ChangeResult;
 
@@ -24,5 +26,28 @@ describe('madeThings', () => {
 
   test('a conflict and any other answer make nothing', () => {
     expect(madeThings('conflict: 2 region(s) changed on both sides\nRead the guide first.')).toEqual([]);
+  });
+});
+
+describe('readThings', () => {
+  test("reads each thing a read's head or a find's thing line links, once each, as their writers write them", () => {
+    const record = 'https://hub.example.com/w/harbor/decisions/HAR-2001';
+    const doc = 'https://hub.example.com/w/harbor/berths';
+    const text = [
+      `=== HAR-2001#decision  version r1  lines 1-9 of 40${headLink(titledLink('HAR-2001', 'Berths open at [dawn]', record), record, 'body')} ===`,
+      'Berths open at dawn.',
+      `=== harbor/berths  version 01JX${headLink(undefined, doc, 'nodes: []')} ===`,
+      `=== harbor/notes  version 01JY${headLink(undefined, 'https://hub.example.com/w/harbor/notes', 'see https://hub.example.com/w/harbor/notes')} ===`,
+      '3 lines in 2 of 2 things',
+      findHead('HAR-2001', titledLink('HAR-2001', 'Berths open at dawn', record), record),
+      'HAR-2001:12: open at dawn',
+      findHead('harbor/tides', undefined, 'https://hub.example.com/w/harbor/tides'),
+      'harbor/tides:3: [the tide table](https://hub.example.com/w/harbor/table)',
+    ].join('\n');
+    expect(readThings(text)).toEqual([
+      { address: 'HAR-2001', title: 'Berths open at (dawn)', link: record },
+      { address: 'harbor/berths', link: doc },
+      { address: 'harbor/tides', link: 'https://hub.example.com/w/harbor/tides' },
+    ]);
   });
 });

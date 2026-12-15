@@ -4,6 +4,7 @@
  * on. A thing whose version the caller already holds answers one line.
  * Every thing with a page on the hub names its URL once (VAN-0005).
  */
+import { headLink } from './read-lines.ts';
 import { glossaryWord } from '../glossary/text.ts';
 import { goalsPlaceText } from './goals-place-text.ts';
 import type { AppContext } from '../context.ts';
@@ -123,7 +124,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const from = piece.range?.from ?? 1;
       const span = piece.range ? `  lines ${from}-${from + taken - 1} of ${piece.total}` : '';
       // An item or a record as a ready link to copy whole; anything else's page, once: in the header unless the text already names it (VAN-0005).
-      const url = thing.name ? `  link ${thing.name}` : thing.link && !body.includes(thing.link) ? `  url ${thing.link}` : '';
+      const url = headLink(thing.name, thing.link, body);
       const leased = await leaseNote(ctx, p, a, piece.range ? { version: thing.version, from, to: from + taken - 1, total: piece.total } : undefined);
       out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url}${leased} ===\n${body}`);
       room -= body.length;
