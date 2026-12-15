@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.83.1](https://github.com/orchard-suite/vantage/compare/v6.83.0...v6.83.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** offer only templates that run agents ([2d9bd44](https://github.com/orchard-suite/vantage/commit/2d9bd447f2d4e19be3e787688d4a42ea1f0c6e7f))
+
 ## [6.83.0](https://github.com/orchard-suite/vantage/compare/v6.82.1...v6.83.0) (2026-12-15)
 
 ### Features
