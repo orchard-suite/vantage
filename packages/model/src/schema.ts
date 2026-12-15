@@ -354,7 +354,7 @@ export const OWN_KIND = '.';
 /** A kind's address as one path segment of a URL, `shop:work`: a slash would split it. The hub reads it back as the address. */
 export const kindPath = (address: string): string => address.replace('/', ':');
 
-export const ROADMAP_LOOKS = ['schedule', 'ranked', 'timeline', 'path', 'flow', 'lanes'] as const;
+export const ROADMAP_LOOKS = ['schedule', 'initiatives', 'ranked', 'timeline', 'path', 'flow', 'lanes'] as const;
 export type RoadmapLook = (typeof ROADMAP_LOOKS)[number];
 
 /** A roadmap: a kind's items, drawn from the hub each time it is read, never held in the file (VAN-3036). */
@@ -362,7 +362,7 @@ export const RoadmapViewSchema = viewBase
   .extend({
     kind: z.literal('roadmap'),
     of: z.string().regex(KIND_REF, 'a kind, as space/kind').optional().describe("The kind whose items it draws, by its address (space/kind); by default the kind this document defines. With a query and no kind, it draws what the query names across kinds"),
-    look: z.enum(ROADMAP_LOOKS).optional().describe("What it opens on (VAN-3166): schedule, each program's builders as lanes of the cards they run next in agent time (the default); ranked, each program's open work as one list in its order; timeline, each outcome a lane of its parts on one calendar; path, the timeline opened on the outcome toward names; or flow, each outcome a lane with every item after the work it waits on. lanes is read as schedule"),
+    look: z.enum(ROADMAP_LOOKS).optional().describe("What it opens on (VAN-3166, VAN-3180): schedule, shown as Builders, each program's builders as lanes of the cards they run next in agent time (the default); initiatives, each initiative one line of its parts in the order they run, drawn live on a page and as the timeline in an export; ranked, each program's open work as one list in its order; timeline, each outcome a lane of its parts on one calendar; path, the timeline opened on the outcome toward names; or flow, each outcome a lane with every item after the work it waits on. lanes is read as schedule"),
     toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('An item, by key: the outcome a path follows, or a milestone the timeline marks'),
     query: z.string().max(2000).optional().describe('The item query that narrows what it draws (VAN-3042): label: area=api state: open, or a saved query as saved: <slug>. Each reader sees the items of it they may see'),
   })

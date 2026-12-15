@@ -26,7 +26,8 @@
     "query": [
       "space",
       "mode",
-      "kind"
+      "kind",
+      "item"
     ],
     "body": []
   },
