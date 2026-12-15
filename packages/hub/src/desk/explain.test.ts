@@ -1,0 +1,137 @@
+/** Explain is one press, in place (VAN-0014 points 6 and 7): it writes on the card, moves nothing, and leaves the question open; the agent working the item writes it, else Sprout. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from '../tracking/access.ts';
+import { ask } from '../tracking/questions.ts';
+import { claim } from '../tracking/work.ts';
+import { put } from '../tracking/write.ts';
+import type { ReadAsk } from '../sprout/desk-read.ts';
+import { COLD_READER, explainPass } from './explain.ts';
+import { questionOf } from './stage.ts';
+
+const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
+const SPROUT_ENV = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' };
+const SAID = 'You are asked how long a price stays in the cache. An agent worked on it once since you filed it. A day keeps prices fresh. A week makes the fewest calls.';
+const CHOICES = [
+  { label: 'A day', line: 'Prices stay fresh; twice the calls.', pick: true, because: 'Prices change daily during a sale.' },
+  { label: 'A week', line: 'The fewest calls; a price can be six days old.' },
+];
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+async function world() {
+  // Sprout's one call, as the copy that runs Sprout would make it.
+  const calls: Parameters<ReadAsk>[0][] = [];
+  const said = { text: SAID };
+  const sprout: ReadAsk = async (req) => {
+    calls.push(req);
+    if (!said.text) throw new Error('the model is away');
+    return { text: said.text, model: req.model, usage: { input: 900, output: 60, cacheRead: 0, cacheWrite: 0 } };
+  };
+  const t = await testApp({ env: SPROUT_ENV });
+  opened.push(t);
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+  const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+  const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
+  const item = async () => (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
+  const card = async () => (await questionOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-1'))).card;
+  const press = (id: string, key: string) => t.json('/api/v1/cards/ADA-1/explain', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': key }, body: JSON.stringify({ card: id }) });
+  const events = (type: string) => t.ctx.db.query<{ data: Record<string, unknown>; agent_id: string | null }>('select data, agent_id from item_events where type = $1 order by position', [type]);
+  const shown = async (id: string) => (await t.json(`/api/v1/cards/ADA-1/explain?card=${encodeURIComponent(id)}`, { headers: ada.headers })).body;
+  const write = () => explainPass(t.ctx, { ask: sprout, model: 'claude-test' });
+  return { t, ada, agent, item, card, press, events, calls, said, shown, write };
+}
+
+describe('Explain on a card', () => {
+  test('with no agent working the item, Sprout writes it on the card, and the question stays open', async () => {
+    const { t, ada, agent, item, card, press, events, calls, said, shown, write } = await world();
+    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', choices: CHOICES });
+    const before = await card();
+    // The card names its three ways out: the answer, Explain, and the item a conversation takes.
+    expect(before.ways).toEqual({ explain: '/api/v1/cards/ADA-1/explain', back: '/api/v1/cards/ADA-1/back', item: 'ADA-1' });
+    expect(before.explained).toBeUndefined();
+    expect(await shown(before.id!)).toEqual({});
+    const was = await item();
+
+    // The press answers at once that Sprout is writing; a copy that runs Sprout writes it.
+    const r = await press(before.id!, 'e1');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ writing: 'sprout' });
+    expect((await card()).explained).toEqual({ writing: 'sprout' });
+    expect(calls).toEqual([]);
+    expect(await write()).toBe(1);
+    expect(await shown(before.id!)).toEqual({ text: SAID, by: 'sprout' });
+    expect((await card()).explained).toEqual({ text: SAID, by: 'sprout' });
+    // A press is written once.
+    expect(await write()).toBe(0);
+    // It moved nothing and answered nothing: the same state, the same open question.
+    const now = await item();
+    expect(now.state).toBe(was.state);
+    expect(now.questions.map((q) => q.id)).toEqual(was.questions.map((q) => q.id));
+    expect(await events('answered')).toEqual([]);
+
+    // One plain call: the cold reader's instructions, and every line the reader sees on the card.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.model).toBe('claude-test');
+    expect(calls[0]!.system).toStartWith(COLD_READER);
+    const facts = calls[0]!.prompt;
+    expect(facts).toContain('Item: ADA-1 (Cache the prices), in Open.');
+    expect(facts).toContain('What led here: You last acted on ADA-1 today: you filed it.');
+    expect(facts).toContain('- A day (marked Recommended): Prices stay fresh; twice the calls. If picked: ');
+    expect(facts).toContain('With no answer: ');
+    // The call is metered to the person as an ask.
+    expect(await t.ctx.db.query('select ask from ai_asks where user_id = $1', [ada.principal.userId])).toEqual([{ ask: 'explain' }]);
+    // The press is kept against whoever wrote the card, and counts as a miss of theirs.
+    expect(await t.ctx.db.query('select miss, writer_kind, writer_name, card from card_misses')).toEqual([{ miss: 'explain', writer_kind: 'agent', writer_name: 'claude-code on laptop-1', card: before.id }]);
+    expect((await events('explain-asked')).map((e) => e.data)).toEqual([{ type: 'explain-asked', asked: before.id, writer: { kind: 'agent', name: 'claude-code on laptop-1' }, to: 'sprout' }]);
+
+    // A call that fails ends the press, and the card offers Explain again.
+    said.text = '';
+    expect((await press(before.id!, 'e2')).body).toEqual({ writing: 'sprout' });
+    expect(await write()).toBe(0);
+    expect(await shown(before.id!)).toEqual({ failed: true });
+  });
+
+  test('the agent working the item writes it: the hub tells its run, and its words show on the card', async () => {
+    const { t, agent, item, card, press, events } = await world();
+    await claim(t.ctx, agent, 'ADA-1', undefined, 'c1');
+    await ask(t.ctx, agent, 'ADA-1', '**How long should a price live?**', 'a1', { header: 'Cache life', why: 'The deploy waits on it.', choices: CHOICES });
+    const id = (await card()).id!;
+
+    const r = await press(id, 'e1');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ writing: 'agent' });
+    expect((await card()).explained).toEqual({ writing: 'agent' });
+    expect(await t.ctx.db.query('select id from card_explains')).toEqual([]);
+    // Its run hears it as a note addressed to it, with the call that explains.
+    const told = (await events('noted')).map((e) => e.data).find((d) => d['to'] === 'run-1');
+    expect(String(told?.['text'])).toContain('pressed Explain on the card "Cache life" of ADA-1');
+    expect(String(told?.['text'])).toContain('"explain": true');
+    expect((await events('explain-asked'))[0]!.data).toMatchObject({ asked: id, to: 'run-1', writer: { kind: 'agent' } });
+
+    // The agent explains with the ask verb; the question it asked stays open and still waits.
+    const line = (await ask(t.ctx, agent, 'ADA-1', 'I need to know how long a price may be kept before it is read again.', 'x1', { explain: true })).line;
+    expect(line).toContain('the question stays open');
+    expect((await card()).explained).toEqual({ text: 'I need to know how long a price may be kept before it is read again.', by: 'agent' });
+    expect((await item()).questions.map((q) => q.id)).toEqual([id]);
+    // An explanation is short enough for a phone.
+    expect(ask(t.ctx, agent, 'ADA-1', 'x'.repeat(1_201), 'x2', { explain: true })).rejects.toThrow('at most 1200 characters');
+  });
+
+  test('only a person presses Explain, and only on a card the item shows', async () => {
+    const { t, ada, agent, card, press } = await world();
+    await ask(t.ctx, agent, 'ADA-1', 'Which region holds the cache?', 'a1', { header: 'Region', why: 'The deploy waits on it.', words: true });
+    expect((await press('no-such-card', 'e0')).status).toBe(409);
+    const { explain } = await import('./explain.ts');
+    expect(explain(t.ctx, agent, 'ADA-1', (await card()).id!)).rejects.toThrow("a person's press");
+    void ada;
+  });
+});

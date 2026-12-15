@@ -22,10 +22,11 @@ check:
 # inputs are the skills, the wiring of the hooks, the evals and the eval hub
 # that seeds each run a real hub, the plugin's manifest and server config,
 # and, for Sprout's own cases (VAN-5042 point 21), the cases, their runner,
-# and the pin of Sprout's surface. The scripts the hooks run are plain code,
-# proven by their tests on every landing, and no input. Neither is the
-# manifest's version, the committed seed of each case's scores, the hub's
-# own code, or the guide. By hand the change is read against where this
+# and the pin of Sprout's surface. The cold reader's cases (VAN-0014) read
+# the hub's own words, so the hub's code and the app's are their input, and
+# theirs alone. The scripts the hooks run are plain code, proven by their
+# tests on every landing, and no input. Neither is the manifest's version,
+# the committed seed of each case's scores, or the guide. By hand the change is read against where this
 # tree left main (the merge base); the daily run reads it against the last
 # commit that passed on this machine, so a day's landings cost one run.
 #

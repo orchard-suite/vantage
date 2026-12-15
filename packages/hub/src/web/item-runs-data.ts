@@ -9,7 +9,9 @@ import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { roundsOf, type Round } from '../tracking/item-runs.ts';
-import { questionOf, type QuestionCard } from '../tracking/questions.ts';
+import type { AskCard, QuestionCard } from '../tracking/questions.ts';
+import { approvalCards } from '../desk/approval-card.ts';
+import { questionOf } from '../desk/stage.ts';
 import { offerFor, type Offer } from '../catalog/templates.ts';
 import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -27,6 +29,10 @@ export interface RunsPanel {
   readonly author: boolean;
   /** The question the item waits on, when the newest move asked one. */
   readonly question?: QuestionCard | undefined;
+  /** The approvals that wait on the reader, each a card (VAN-0014 point 11); they lead the page, before any question. */
+  readonly approvals?: readonly AskCard[] | undefined;
+  /** The states those cards move the item to: the page offers these moves on the cards alone. */
+  readonly decides?: readonly string[] | undefined;
 }
 
 /** What an item's delegation lets its agent do: alone, never, and the rest it asks first. */
@@ -60,7 +66,8 @@ async function delegationOf(ctx: AppContext, f: Found): Promise<DelegationBox | 
 
 /** Everything the item page shows of its agents, read for the reader. */
 export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author: boolean): Promise<ItemAgents> {
-  const question = questionOf(f.item);
+  const question = f.item.questions.length ? (await questionOf(ctx, p, f)).card : undefined;
+  const approvals = await approvalCards(ctx, p, f);
   const [rounds, floor, offer, delegation] = await Promise.all([
     roundsOf(ctx, f),
     floorRuns(ctx, p, { item: f.item.id, limit: 5 }),
@@ -69,7 +76,7 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
   ]);
   const working = floor.find((r) => r.state === 'working' && r.item?.key === f.item.key) ?? floor.find((r) => r.state === 'stopped' && r.item?.key === f.item.key);
   return {
-    runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}) },
+    runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}), ...(approvals.cards.length ? { approvals: approvals.cards, decides: approvals.decides } : {}) },
     ...(working ? { floor: working } : {}),
     ...(offer ? { offer } : {}),
     ...(delegation ? { delegation } : {}),

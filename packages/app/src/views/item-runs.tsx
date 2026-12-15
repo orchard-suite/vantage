@@ -70,7 +70,14 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
   const q = p.question;
   const live = p.live;
   const needs = !q && !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null && p.author;
-  if (!q && !needs) return null;
+  // An approval leads (VAN-0014 point 11): the decision the item most needs sits first, before any question.
+  const approvals = (p.approvals ?? []).map((a) => (
+    <section className="ym" key={a.id} aria-label="Waits on your approval">
+      <p className="ym-top">Waits on your approval</p>
+      <ItemQuestion card={a} />
+    </section>
+  ));
+  if (!q && !needs) return approvals.length ? <>{approvals}</> : null;
   // What the newest try brought, when it ended: the reader judges it here, not below.
   const got = p.rounds[0]?.result;
   const result = got ? (
@@ -96,6 +103,8 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
   // A question leads the page (VAN-3147): the card alone, with what the last try brought; Still to do stays in Done when below.
   if (q)
     return (
+      <>
+      {approvals}
       <section className="ym" aria-labelledby="ym-h">
         <p className="ym-top" id="ym-h">
           Waits on your answer
@@ -104,9 +113,12 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
         {result}
         {done ? <div className="ym-acts">{done}</div> : null}
       </section>
+      </>
     );
   const run = live!;
   return (
+    <>
+    {approvals}
     <section className="ym" aria-labelledby="ym-h">
       <p className="ym-top">Your move</p>
       <h2 id="ym-h">{`Try ${run.round} ${RUN_ENDED[run.outcome!]}.`}</h2>
@@ -123,6 +135,7 @@ export function YourMove({ item: m }: { readonly item: ItemModel }) {
         </details>
       </div>
     </section>
+    </>
   );
 }
 

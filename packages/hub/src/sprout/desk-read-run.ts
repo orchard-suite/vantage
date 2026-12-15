@@ -33,7 +33,7 @@ export const readModel = (model: string | undefined): string => (model && /^clau
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 /** One call through Claude Code, with no tools and one turn, on the hub's credential. */
-export function sdkAsk(ctx: AppContext): ReadAsk {
+export function sdkAsk(ctx: Pick<AppContext, 'config'>): ReadAsk {
   return async (req) => {
     const key = await currentKey(ctx.config);
     if (!key) throw new Error('the hub has no model credential');

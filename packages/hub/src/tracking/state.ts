@@ -266,6 +266,9 @@ export type EventData =
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
   | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string }
+  /** A person pressed Explain on a card (VAN-0014 point 7), and then its explanation came: neither moves anything. The press counts against the card's writer (an agent, a job, a person, or a hub line by its title); `to` is who writes it: the run working the item, or `sprout`. */
+  | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string }
+  | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent' }
   /** An open question withdrawn by the side that asked it, with why: the fact that settled it, or that it was asked in error. It answers nothing and clears the question. */
   | { readonly type: 'withdrawn'; readonly asked: string; readonly note: string }
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
@@ -527,6 +530,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
     case 'note-edited':
+    case 'explain-asked':
+    case 'explained':
     case 'waited':
     case 'told':
     case 'suggested':

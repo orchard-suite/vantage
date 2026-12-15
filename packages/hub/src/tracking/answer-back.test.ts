@@ -70,7 +70,7 @@ describe('an answer goes back to whoever asked', () => {
     await w.t.ctx.db.query("update item_rows set body_id = 'legacy' where key = 'ADA-1'");
     expect(await retirePersonLines(w.t.ctx.db)).toBe(1);
     const said = await outcomeOf(w.t.ctx, await findItem(w.t.ctx, w.ada.principal, 'ADA-1'), { type: 'answered' }, 'answer');
-    expect(said).toMatchObject({ reach: 'queue', before: "Your answer goes to the owner's agents. ADA-1 waits first in their queue, and their next session reads your answer." });
+    expect(said).toMatchObject({ reach: 'queue', before: 'Your answer goes to the agents that work for the owner of ADA-1. They read it the next time one starts, and take up ADA-1 first.' });
     expect(await w.offered(w.run('run-1'))).toEqual([]);
     await answerQuestion(w.t.ctx, w.ada.principal, 'ADA-1', { text: 'A week.' }, 'ans1');
     expect(await w.offered(w.run('run-1'))).toEqual(['ADA-1']);

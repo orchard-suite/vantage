@@ -62,6 +62,7 @@ import { policyRoutes } from './policies.ts';
 import { steeringRoutes } from './steering.ts';
 import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
+import { cardRoutes } from './cards.ts';
 import { journalRoutes } from './journal.ts';
 import { journalTurnRoutes } from './journal-turns.ts';
 import { prefRoutes } from './prefs.ts';
@@ -143,6 +144,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', steeringRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));
   app.route('/', approvalRoutes(ctx, reg));
+  app.route('/', cardRoutes(ctx, reg));
   app.route('/', journalRoutes(ctx, reg));
   app.route('/', journalTurnRoutes(ctx, reg));
   const doc = reg.document(ctx.config.PUBLIC_URL, API_VERSION);

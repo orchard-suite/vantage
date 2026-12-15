@@ -128,7 +128,7 @@ describe('a scope whose steward names nobody', () => {
     const t = await shop();
     await replaceScopes(t.ctx.db, DEFAULT_ORG, 'hub', [scope('estate'), scope('ops', 'team:nobody', 'estate'), scope('fine', 'person:ada@example.com', 'estate')]);
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, t.made.wsId, 'ops');
-    await put(t.ctx, t.made.ada, { kind: 'SW', title: 'Patch the hosts' }, 'p1');
+    await put(t.ctx, t.made.ada, { kind: 'SW', title: 'Patch the hosts', owner: null }, 'p1');
     const found = stewardUnresolved.detect(await gatherFacts(t.ctx.db, DEFAULT_ORG));
     expect(found.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/ops', scope: 'estate', severity: 'high' }]);
   });
@@ -141,7 +141,7 @@ describe('a scope whose steward names nobody', () => {
     expect(await found()).toEqual([]);
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, t.made.wsId, 'site');
     expect((await found()).map((f) => f.subject)).toEqual(['scopes/site']);
-    await put(t.ctx, t.made.ada, { kind: 'SW', title: 'Pick a lead', scope: 'devs' }, 'p1');
+    await put(t.ctx, t.made.ada, { kind: 'SW', title: 'Pick a lead', scope: 'devs', owner: null }, 'p1');
     expect((await found()).map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/devs', scope: 'org', severity: 'high' }]);
   });
 

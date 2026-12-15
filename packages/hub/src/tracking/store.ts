@@ -28,6 +28,7 @@ import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { openWrite, VersionConflict } from './feed.ts';
 import { itemOutboxEvent } from '../events/item-events.ts';
+import { keepAsked } from './card-misses.ts';
 
 /**
  * Who made a change, as far as the credential proves it. A person is a
@@ -284,6 +285,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   )[0]!;
   await keepWhole(tx, { id, position: row.position, orgId: input.orgId, key: input.key ?? null, itemId: input.itemId, actorId: input.actor.userId, answer: input.answer });
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at, row.position);
+  // A question is counted against whoever wrote its card (VAN-0014 point 9).
+  if (data.type === 'asked') await keepAsked(tx, input.orgId, input.itemId, { agentId: input.actor.agentId, run: input.actor.run ?? null, person: input.actor.userId !== null, header: data.header });
   wroteAt(Number(row.position));
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);

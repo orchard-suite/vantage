@@ -11,5 +11,7 @@ examples
 skills
 *.md
 !docs/agent-guide.md
+# The hub reads the cold reader's instructions for Explain.
+!packages/hub/src/desk/cold-reader.md
 # The hub reads the chief of staff brief from the plugin's skill.
 !skills/orchestrate/SKILL.md

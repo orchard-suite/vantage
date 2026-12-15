@@ -3687,7 +3687,14 @@ the least friction to the most (VAN-3134, VAN-3135):
   whoever asked for the check, graded attested.
 - An item that waits on a person's gate names them as its next turn,
   shows under Waits on you, and they are told once when the hub's own
-  move brought it there. An approval or a review is never a task: when
+  move brought it there. The person reads the approval as a card on the
+  item, first on its page (VAN-0014): what is approved, the choices
+  (approve, or send back with what to change), the pick of whoever sent
+  it, and the hub's three lines. Picking a choice is the approval. An
+  approval in another system that the item waits on is a card there
+  too, with that system's own actions as its choices. So write the
+  item's first paragraph for that reader: it is what the card says is
+  approved. An approval or a review is never a task: when
   your move is refused because it is a person's, name the item in your
   reply as waiting on them, with its link; the Stop hook lets go of it.
 - When the hub started passing the check on proof, it judged every item
@@ -4024,8 +4031,9 @@ the item that replaced it.
   questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
   the scope tree, `scope: payments`; with none it serves its space's.
-  A new item with no owner takes its scope's steward; in a person's own
-  space with no steward, that person; `owner: none` keeps it ownerless. An item a tracker import brings
+  A new item with no owner takes its scope's steward; with no steward,
+  the person who asked for it; with nobody asking, its space's owner
+  (VAN-0014). `owner: none` keeps it ownerless. An item a tracker import brings
   into a person's own space names that person as its asker when the
   ticket names none, never the run that imported it. A scope the tree
   does not have is refused. `owner: steward` gives an item its scope's
@@ -4609,11 +4617,14 @@ note you may change has Edit or retract under it.
   mover: it is a fault with a name, `orphan` (its work shipped and
   nothing says what is left) or `unowned` (it waits on an owner it has
   none of). The check that carries orders reads the mover of each item a
-  write touched and mends a fault in the same pass: an unowned item takes
-  its scope's steward as owner, and else the hub asks its owner (or its
-  space's owner) a question, which makes them its mover. An item a
-  tracker mirrors is never mended or asked: its owner is set in the
-  tracker. The hub withdraws its owner question once the item has an
+  write touched and mends a fault in the same pass. An unowned item takes
+  the owner a rule names: its scope's steward, then the person who asked
+  for it, then its space's owner, then the one person its space has.
+  Only when no rule picks one does the hub ask the space's people, each
+  as a choice, and the one picked owns it (VAN-0014). An orphan asks its
+  owner whether it is done. A question makes its people the mover. An
+  item a tracker mirrors is never mended or asked: its owner is set in
+  the tracker. The hub withdraws its owner question once the item has an
   owner or a tracker mirrors it. An order's move
   is the same fold. The catalog row of each open item carries `mover`,
   `mover_id`, and `mover_since_at`, and each team space counts its
@@ -4741,6 +4752,52 @@ note you may change has Edit or retract under it.
   `[KEY (Title)](url)`, and each key in its why and its choices reads
   `KEY (Title)`, so the person reads what a key is without opening it.
 
+  The reader is a person back from a month away (VAN-0014): the work
+  moved under them, and they know nothing of it. They decide from the
+  card alone. The hub writes three lines on every card from its own
+  facts, so you never write them:
+  - **What led here**: the reader's own last act on the item, and what
+    moved since (the states it went through, how often an agent worked
+    on it, the notes added).
+  - **What each answer starts**: where the answer goes and who goes on,
+    such as the session that asked waking, or the item waiting first in
+    your queue.
+  - **With no answer**: who keeps waiting, where the item stays, and
+    what waits behind it.
+
+  You write the rest: the question, the choices, your pick, and why.
+  Choices are the norm. Send them whenever the answers can be listed:
+  people, items, dates, and yes or no are choices. `"words": true` is
+  only for a fact nobody but the person holds. A `why` never says the
+  question again: it says what the answer unblocks.
+
+  ```text
+  Bad card:
+    Who owns it?
+    Why now: Nobody moves it until it has an owner.
+    Who answers for SW-12? It waits on its owner, and it has none.
+    [ an empty box ]
+  ```
+
+  The reader cannot tell how the item got here, who could own it, or
+  what a name typed in the box would do.
+
+  ```text
+  Good card:
+    Cache life
+    What led here: You last acted on SW-12 on Wed, Dec 2: you approved
+      it. Since then it went from Ready to Building and an agent worked
+      on it twice.
+    Why now: The deploy waits on it.
+    How long should a price live in the cache?
+    1. A day (Recommended): prices stay fresh; twice the calls.
+    2. A week: the fewest calls; a price can be six days old.
+    Why A day: prices change daily during a sale.
+    Your answer wakes the session that asked, and it goes on with SW-12.
+    With no answer, the agent keeps waiting, and SW-12 stays in
+      Building. SW-14 (Show the cached prices) waits on it.
+  ```
+
   A question with neither choices nor words, with no pick, or with a pick
   that gives no reason is refused with the shape. So is one that lists
   choices in its words (two or more lines that start `-`, `1.`, or
@@ -4748,9 +4805,12 @@ note you may change has Edit or retract under it.
   instead. The item page leads with the question, above the item: its
   title, why now, the choices, and your pick marked Recommended with its
   reason. The Inbox and Sprout draw it with the same card: digits pick a
-  choice, and one choice sends at once. The hub's own questions (a run in
-  the catalog that did not end well, on an item no agent works) carry a
-  title, why, and choice lines, and mark no pick.
+  choice, and one choice sends at once. The hub's own questions (who
+  should own an item no rule gives an owner, whether shipped work is
+  done, a run in the catalog that did not end well on an item no agent
+  works, a goal of an order that stopped twice) say what led to them,
+  what each choice starts, and what stays stuck with no answer, in the
+  hub's own words; one where the hub has no view marks no pick.
 
   ```json
   {"item": "SW-12", "ask": "**How long should the price cache live?**", "header": "Cache life",
@@ -4767,6 +4827,18 @@ note you may change has Edit or retract under it.
   `true` takes the newest open question your side asked. Reword a
   question that reads badly; never withdraw and ask again. A question
   still open when its item closes closes with it.
+- `{"item": "SW-12", "ask": "<the explanation>", "explain": true}`
+  explains the newest open question your side asked (VAN-0014). A card
+  has three ways out: Answer, Explain, and Something else, which opens a
+  conversation and leaves the question open. When your person presses
+  Explain on a card you wrote while you work its item, the hub tells you
+  on your next beat. Send the explanation, 1200 characters at most:
+  what this is, what happened since they last acted on the item, and
+  what each answer does, for a person back from a month away. It shows
+  on the card, the question stays open, and you keep waiting for the
+  answer. With no run working the item, Sprout writes it from the card.
+  Each press counts against whoever wrote the card: a card that needs
+  explaining was written badly.
 - `{"item": "SW-12", "task": {"title": "Run the setup script elevated on the build host"}}`
   files a step only a person can do (VAN-3139). A question asks for
   words; a task asks for an act. It makes, in one write, an item of the
@@ -8538,6 +8610,13 @@ views: []
   - `wait-rise`: asks and approvals on a scope waited, at the median,
     twice as long in the week under way as over the four weeks before,
     with at least three waits this week;
+  - `card-misses`: names the writer with the most missed cards in the
+    last seven days, two or more (VAN-0014). A miss is a card its reader
+    could not act on as written: they pressed Explain, they left it for
+    a conversation, the hub refused the ask, or the cold reader that
+    reads each agent's open cards once a day failed it. The writer is an agent,
+    a job, or one of the hub's own cards by its title. Its act is to
+    read those cards and change how that writer asks;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `quiet-item`: an item under way has had no event for 14 days;

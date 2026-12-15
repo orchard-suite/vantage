@@ -13,6 +13,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { decideApproval } from '../catalog/approvals.ts';
+import { decide } from '../desk/approval-card.ts';
 import { actOn } from '../catalog/ask.ts';
 import { readWaits } from '../catalog/waits.ts';
 import { HttpError } from '../http.ts';
@@ -47,5 +48,8 @@ export function approvalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     await readWaits(ctx, p.orgId, p.userId, 'act');
     return c.json(acted);
   });
+  const CardBody = z.object({ question: z.string().min(1).max(600), option: z.string().min(1).max(200), text: z.string().max(4_000).optional() }).strict();
+  reg.add({ method: 'post', path: '/approvals/card/:item', summary: 'Answer an approval card on an item (VAN-0014 point 11): the choice picked is the approval itself. It makes the move the choice names, or runs the owning system\'s own action for the reader; text goes with the choice as its note', tag: 'approvals', params: ['item'], body: { question: 'the card, by its id', option: 'the choice, by its label', text: 'words that go with the choice' } });
+  app.post('/approvals/card/:item', async (c) => c.json(await decide(ctx, principal(c), c.req.param('item'), await body(c, CardBody), c.req.header('idempotency-key'))));
   return app;
 }
