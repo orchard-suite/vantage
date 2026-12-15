@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.77.0](https://github.com/orchard-suite/vantage/compare/v6.76.0...v6.77.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a record's whole case in the inbox ([aa9e38c](https://github.com/orchard-suite/vantage/commit/aa9e38c33524c39631848b9116502ca3e5bc106b))
+
+### Bug Fixes
+
+* **vantage:** an order's wake tells what moved ([972b5c7](https://github.com/orchard-suite/vantage/commit/972b5c7b0efed7a03cce1971583314503179f978))
+
 ## [6.76.0](https://github.com/orchard-suite/vantage/compare/v6.75.2...v6.76.0) (2026-12-15)
 
 ### Features
