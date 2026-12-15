@@ -4,7 +4,7 @@ import { TEST_ENV, bare } from '../testing.ts';
 import { ConfigError, loadConfig } from '../config.ts';
 import { claim, enqueue, enqueueDraw, POOL } from './jobs.ts';
 import { createWorker } from './loop.ts';
-import { laneOf, lanesHandler, lanesOf, laneWaits, takesOf } from './lanes.ts';
+import { laneOf, lanesOf, takesOf } from './lanes.ts';
 
 const ORG = 'default';
 const LANES = JSON.stringify([

@@ -1,6 +1,6 @@
 /** What Sprout is told: who it works for, the rules it keeps, the layers below the kernel, and the day with each message. */
 import { describe, expect, test } from 'bun:test';
-import { dayLine, NO_LAYERS, sproutInstructions, sproutLayers, withPlace, zoneOf, type Person } from './instructions.ts';
+import { NO_LAYERS, sproutInstructions, sproutLayers, withPlace, zoneOf, type Person } from './instructions.ts';
 
 const ADA: Person = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
 /** Sunday, December 6, 2026, 13:52 UTC. */

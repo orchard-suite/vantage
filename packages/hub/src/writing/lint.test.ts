@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { lintItem, lintLine } from './lint.ts';
+import { lintItem } from './lint.ts';
 import { DEFAULT_EXAMPLES, DEFAULT_WRITING, WritingSchema } from './settings.ts';
 
 const body = (s: string): string => s.replace(/^---[\s\S]*?---\n/, '');

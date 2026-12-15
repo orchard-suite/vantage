@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { loadConfig } from '../config.ts';
-import { priceTable, pricesOf, usd } from './prices.ts';
+import { priceTable, pricesOf } from './prices.ts';
 
 const million = { input: 1_000_000, output: 1_000_000, cacheRead: 1_000_000, cacheWrite: 1_000_000 };
 

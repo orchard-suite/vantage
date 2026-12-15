@@ -1,7 +1,7 @@
 /** A scope hands a topic to an owning team, and that team's lines on the topic reach from the scope that handed it (VAN-3075). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { pageModel, bare, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { lineHomes } from '../scopes/topics.ts';
 import type { Scope } from '../scopes/repo.ts';

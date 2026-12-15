@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { fakeFetch, pageModel, bare, type TestApp } from '../testing.ts';
+import { fakeFetch, bare, type TestApp } from '../testing.ts';
 import { randomId } from '../crypto.ts';
 import { monthStart, setTimeZone } from '../day.ts';
 import { allowance, left, refusal, type Allowance } from './limits.ts';

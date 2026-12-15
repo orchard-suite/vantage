@@ -8,7 +8,7 @@ import { silentLogger } from '../log.ts';
 import { loadConfig } from '../config.ts';
 import { TEST_ENV } from '../testing.ts';
 import { providerFromConfig, wireFor } from './provider.ts';
-import { REVISE_TOOL, revisePrompt, tryAnswer } from './run.ts';
+import { REVISE_TOOL, tryAnswer } from './run.ts';
 import type { CommentRow } from '../comments.ts';
 
 const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_USD: '5' };

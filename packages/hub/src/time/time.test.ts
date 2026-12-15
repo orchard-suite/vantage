@@ -1,6 +1,6 @@
 /** A person logs time on items and off them, and reads it as a timesheet by charge line, week, and month (VAN-3095). */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { pageModel, bare, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';

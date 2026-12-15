@@ -1,6 +1,6 @@
 // upstream: t3code timeline.quote@2d4fe89052d351bc99153ba25b3adf5bd1ad082e
 import { describe, expect, it } from 'bun:test';
-import { collectQuotes, createQuoteSelector, expandQuotesForModel, findQuoteText, formatQuoteHref, parseQuoteHref, quoteLabel, quotesToPlainText, renderQuotesAsText, serializeQuote, withQuoteComment, type AnswerQuote, type Quote } from './quotes.ts';
+import { collectQuotes, createQuoteSelector, expandQuotesForModel, findQuoteText, formatQuoteHref, parseQuoteHref, quotesToPlainText, renderQuotesAsText, serializeQuote, withQuoteComment, type AnswerQuote } from './quotes.ts';
 
 const quote: AnswerQuote = {
   version: 1,

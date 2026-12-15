@@ -1,6 +1,6 @@
 /** Every key a reader sees links to its thing (VAN-0005): one resolver, the answers that name things, and the pages that show them. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { itemPage, pageModel, bare, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { linkKeys, linksFor, unlinkKeys } from './links.ts';
 import type { Principal } from '../auth/principal.ts';

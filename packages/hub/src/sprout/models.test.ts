@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk';
 import { bare } from '../testing.ts';
-import { keptModels, sproutModelOf } from './models.ts';
+import { keptModels } from './models.ts';
 
 test('one answer is kept for an hour and asked once however many read at the same time; a failure keeps the last list, says why, and is asked again next time', async () => {
   const t = await bare();

@@ -1,6 +1,6 @@
 /** Sprout's six measures (VAN-5032): counted from turns, act counts, people, and the seats an admin wrote, never from a conversation. */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, bare } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { monthStart } from '../day.ts';
 import { createConversation, deleteConversations } from './store.ts';
 import { outsideTool, recordTurn } from './usage.ts';

@@ -4,7 +4,6 @@ import { bare } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { forkPath, SPROUT_API, SPROUT_SEARCH_API, type ConversationMatch, type ConversationSummary, type EventBody } from './contract.ts';
 import type { SproutEngine } from './engine.ts';
-import { searchWords, snippetOf } from './search.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, listConversations, SPROUT_PERSON_PREFIX } from './store.ts';
 
 const ANA = { 'x-forwarded-user': 'ana@example.com' };

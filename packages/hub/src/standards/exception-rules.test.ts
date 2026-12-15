@@ -1,7 +1,7 @@
 /** An exception may name the rules of its line it bends; none bends them all (VAN-3020). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
-import { pageModel, bare, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';

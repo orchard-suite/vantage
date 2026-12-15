@@ -1,6 +1,6 @@
 /** A quote of a passage on a page of the hub (VANW-357): its link, and what Sprout and a transcript read. */
 import { describe, expect, it } from 'bun:test';
-import { collectQuotes, expandQuotesForModel, formatQuoteHref, isPageQuote, parseQuoteHref, renderQuotesAsText, serializeQuote, type AnswerQuote, type PageQuote } from './quotes.ts';
+import { collectQuotes, expandQuotesForModel, formatQuoteHref, isPageQuote, parseQuoteHref, serializeQuote, type AnswerQuote, type PageQuote } from './quotes.ts';
 
 const PASSAGE: PageQuote = { version: 1, page: '/w/harbor/work/HAR-12?tab=notes', title: 'Fix the dock lights', address: 'HAR-12', text: 'berth four', start: 14, end: 24, prefix: 'The lights on ', suffix: ' turn on at dusk.', comment: 'Is this still true in winter?' };
 const ANSWER: AnswerQuote = { version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'the cache warms', start: 0, end: 15, prefix: '', suffix: '' };
