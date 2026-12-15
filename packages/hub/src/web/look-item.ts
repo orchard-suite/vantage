@@ -27,8 +27,8 @@ export const ITEM_CSS = `
 .ic-src{display:inline-flex;align-items:center;gap:6px}
 .ic-label{margin:0;font:var(--w-strong) var(--fs-m)/1.3 var(--font);color:var(--ink)}
 .ic-label span{margin-left:4px;color:var(--muted);font-weight:400}
-.ic-move{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);overflow:hidden}
-.ic-now{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px 16px}
+.ic-move{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise)}
+.ic-now{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 20px 16px;border-radius:calc(var(--r-l) - 1px)}
 .ic-now.yours{box-shadow:inset 3px 0 0 var(--accent)}
 .ic-whose{margin:0;font:var(--w-strong) var(--fs-s)/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .ic-now.yours .ic-whose{color:var(--accent-ink)}
@@ -48,6 +48,7 @@ export const ITEM_CSS = `
 .ic-move.up .ic-says{font:var(--w-medium) var(--fs-l)/1.5 var(--font);color:var(--ink2)}
 .ic-move.up .ic-says b{color:var(--ink);font-weight:inherit}
 .ic-now .it-moves>.item-more{margin-left:0}
+.ic-now .it-moves>.item-more>.menu{left:0;right:auto}
 .it-moves>#stamp{margin:0}
 .it-moves>#stamp>summary{margin:0;min-height:0;color:var(--ink);font:510 var(--fs-m)/1 var(--font)}
 .ic-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px}
