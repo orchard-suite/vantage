@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.2](https://github.com/orchard-suite/vantage/compare/v6.109.1...v6.109.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** customize sits on the date line ([e5998a8](https://github.com/orchard-suite/vantage/commit/e5998a89fd5b2576340c1c85a5a6f7e0c937af32))
+
 ## [6.109.1](https://github.com/orchard-suite/vantage/compare/v6.109.0...v6.109.1) (2026-12-15)
 
 ### Bug Fixes
