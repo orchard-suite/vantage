@@ -58,6 +58,9 @@ interface Hosted {
   readonly user_id: string;
   readonly host: string;
   readonly title: string;
+  readonly template: string | null;
+  /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
+  waited: number | null;
   state: 'closed' | 'opening' | 'open';
   session: string | null;
   n: number;
@@ -80,7 +83,7 @@ const QUEUED = "select q.id, q.text, q.fresh, q.scheduled from sprout_queue q wh
 async function lock(tx: Db, id: string): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, h.state, h.session, h.n, h.turn, h.held, h.fresh
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.fresh
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id],
@@ -128,6 +131,18 @@ async function open(tx: Db, at: Hosted, text: string): Promise<void> {
   const name = await hostName(tx, at, text);
   await put(tx, at, at.session !== null ? { do: 'resume', conversation: at.id, person, name, session: at.session } : { do: 'start', conversation: at.id, person, name });
   await keep(tx, at, { state: 'opening', n: 0 });
+  // The start is timed from the person's ask that waits for it, kept through a resume that becomes a start.
+  await tx.query("update sprout_hosted set asked_at = coalesce(asked_at, (select min(q.created_at) from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken')), now()) where conversation_id = $1", [at.id]);
+}
+
+/** The labels a start time is kept under: the kind of host, and the agent template that runs the conversation. */
+const startOf = (key: Line, template: string | null): { host: 'machine' | 'shared'; template: string } => ({ host: key.userId === undefined ? 'shared' : 'machine', template: template ?? 'none' });
+
+/** The start is timed no more: it reached the agent's first word, or never will. */
+async function untime(tx: Db, at: Hosted): Promise<void> {
+  if (at.waited === null) return;
+  at.waited = null;
+  await tx.query('update sprout_hosted set asked_at = null where conversation_id = $1', [at.id]);
 }
 
 /** Sends the host what comes next, when nothing of the conversation runs there: the oldest message that waits, into a turn. */
@@ -233,6 +248,10 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
         // The conversation's template is the agent that opened it: a later change of the machine's agent leaves it.
         if (key.userId === undefined) await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_shared_hosts s where c.id = $1 and c.template is null and s.org_id = c.org_id', [at.id]);
         else await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_hosts s where c.id = $1 and c.template is null and s.org_id = c.org_id and s.user_id = c.user_id and s.machine = c.host', [at.id]);
+        if (at.waited !== null) {
+          const template = (await maybe<{ template: string | null }>(tx, 'select template from sprout_conversation_rows where id = $1', [at.id]))?.template ?? null;
+          ctx.metrics.sproutHostReady.record(Math.max(0, at.waited), startOf(key, template));
+        }
         // Open there already, with events the hub never took: it asks for them.
         if ((r.at ?? 0) > 0) await put(tx, at, { do: 'stream', conversation: at.id, after: 0 });
         return step(tx, at);
@@ -244,6 +263,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
         return open(tx, at, text);
       }
       await keep(tx, at, { state: 'closed' });
+      await untime(tx, at);
       return fail(tx, at, r.says);
     }
     if (c.do === 'send' && !r.ok) {
@@ -286,6 +306,10 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       }
       place = f.n;
       const e = f.event;
+      if (e.kind === 'text' && at.waited !== null) {
+        ctx.metrics.sproutHostFirstWord.record(Math.max(0, at.waited), startOf(key, at.template));
+        await untime(tx, at);
+      }
       switch (e.kind) {
         case 'turn.started':
           at.turn = e.turn;
@@ -311,6 +335,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
         case 'turn.ended':
           at.turn = null;
           done.push(e.turn);
+          await untime(tx, at);
           // A turn on the shared host spends the hub's model allowance, as a turn in the hub does; one on a person's machine spends their own sign-in.
           if (key.userId === undefined) {
             const message = (await maybe<{ id: string }>(tx, 'select id from sprout_queue where conversation_id = $1 and turn = $2', [at.id, e.turn]))?.id;

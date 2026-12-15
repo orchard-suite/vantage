@@ -1108,6 +1108,13 @@ and each person's number, `sprout.run.open` with the sessions held, and
 `sprout.session.evicted` when a session at rest gave up its slot to a
 waiting turn.
 
+A conversation on a host (a person's machine, or the shared host) times
+its start from the person's ask: `vantage.sprout.host.ready` until the
+host says it is open, and `vantage.sprout.host.first_word` until the
+agent's first word. Both carry `host` (machine, shared) and `template`,
+and are kept once each time a conversation opens or comes back on its
+host. The estate sets its bar for each in its own alert rules.
+
 A session's process ends `SPROUT_IDLE_SECONDS` after its turn, and the
 next message resumes it from the database. `vantage.sprout.turns` carries
 `resumed` (true for the first turn of a resumed session), and the

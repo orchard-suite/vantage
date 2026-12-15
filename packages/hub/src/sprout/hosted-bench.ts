@@ -6,6 +6,7 @@
  * line the runtime's own agent holds, as Graft does.
  */
 import { expect } from 'bun:test';
+import type { Meter } from '@opentelemetry/api';
 import { parseCommand, ReferenceHost, type Command, type Fetch, type ReferenceOptions, type Wire } from '@vantage/host';
 import { createLive } from '../live.ts';
 import { world, type TestApp } from '../testing.ts';
@@ -126,9 +127,9 @@ const sharing = world(
 );
 
 /** `bare` is the hub before its admin allowed hosts; without it, hosts are allowed and Ana named `MACHINE`; `shared` turns the shared host on too. */
-export async function hostBench(o: { readonly bare?: boolean; readonly shared?: boolean } = {}) {
+export async function hostBench(o: { readonly bare?: boolean; readonly shared?: boolean; readonly meter?: Meter } = {}) {
   // No model credential: a conversation on a machine needs none of the hub's.
-  const t = await (o.bare ? bare : o.shared ? sharing : named)();
+  const t = await (o.bare ? bare : o.shared ? sharing : named)(o.meter ? { meter: o.meter } : {});
   const inner = recorder();
   const engine = withHosts(t.ctx, inner, { sweep: false });
   const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
