@@ -49,6 +49,16 @@ import type { KindChange } from '../tracking/setup-change.ts';
 import type { WorkspaceRow } from '../authz.ts';
 
 
+/** Whose work a save is: carried from the version it builds on, or named (VAN-3185). */
+export type Credit = 'carry' | { readonly userId: string | null };
+
+/** The user a save is credited to: the author, the head's credit for housekeeping, or the one named. */
+export function creditOf(input: Pick<SaveInput, 'credit' | 'authorUserId'>, head: Pick<VersionRow, 'credit_user_id'> | undefined): string | null {
+  if (input.credit === undefined) return input.authorUserId;
+  if (input.credit === 'carry') return head ? head.credit_user_id : input.authorUserId;
+  return input.credit.userId;
+}
+
 export interface SaveInput {
   readonly orgId: string;
   readonly workspaceId: string;
@@ -73,6 +83,13 @@ export interface SaveInput {
   /** Documents written in the same pass that the workspace does not hold yet, by slug, as they will stand: a page may name one. */
   readonly together?: Readonly<Record<string, AwayData>> | undefined;
   readonly authorUserId: string | null;
+  /**
+   * Whose work the version is (VAN-3185). Left out, the author. `carry` is
+   * housekeeping on someone's work (links that follow a move, a split): it
+   * keeps the credit of the version it builds on. A user names it outright,
+   * as a split's new document does with the credit of the one it came from.
+   */
+  readonly credit?: Credit | undefined;
   /** Who saves, when a person or an agent does: a kind's base in another workspace must be one they can read (VAN-3025). */
   readonly writer?: Principal | undefined;
   readonly who: string;
@@ -197,7 +214,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       const name = input.name ?? facts.title ?? 'Untitled';
       const slug = await uniqueSlug(tx, input.orgId, input.workspaceId, slugOf(input.slug ?? name) || 'untitled');
       const id = input.newId ?? randomId();
-      await tx.query('insert into documents (id, org_id, workspace_id, name, slug, created_by) values ($1, $2, $3, $4, $5, $6)', [id, input.orgId, input.workspaceId, name, slug, input.authorUserId]);
+      await tx.query('insert into documents (id, org_id, workspace_id, name, slug, created_by) values ($1, $2, $3, $4, $5, $6)', [id, input.orgId, input.workspaceId, name, slug, creditOf(input, undefined)]);
       doc = (await maybe<DocumentRow>(tx, 'select * from documents where id = $1', [id]))!;
       log.info('save.document.created', { documentId: id, slug });
     }
@@ -214,7 +231,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const id = randomId();
     // A document a job's run makes or writes shows in its delivery on its person's Desk, once per run (VAN-5022, VAN-5040).
     if (input.writer) await recordAct(ctx, tx, input.writer, { kind: 'made', title: doc.name, thing: `document:${doc.id}`, workspaceId: doc.workspace_id });
-    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)', [
+    await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id, conversation_id, credit_user_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)', [
       id,
       input.orgId,
       doc.id,
@@ -228,6 +245,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       input.message ?? '',
       head?.id ?? null,
       input.writer?.conversation ?? null,
+      creditOf(input, head),
     ]);
     phases.lap('version');
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;

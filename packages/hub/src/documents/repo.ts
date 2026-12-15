@@ -38,6 +38,8 @@ export interface VersionRow {
   readonly pins: Record<string, unknown>;
   readonly attachments: readonly Attachment[];
   readonly author_user_id: string | null;
+  /** Whose work the version is (VAN-3185): the author, or for housekeeping the credit it carried. Every byline reads it. */
+  readonly credit_user_id: string | null;
   readonly surface: string;
   readonly message: string;
   readonly parent_id: string | null;
@@ -71,7 +73,7 @@ export interface ArtifactRow {
 }
 
 const DOC = 'select id, org_id, workspace_id, name, slug, folder_id, head_version_id, bind_sources, created_by, form, parts, created_at, updated_at from documents';
-const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, surface, message, parent_id, scores, created_at from versions';
+const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, credit_user_id, surface, message, parent_id, scores, created_at from versions';
 
 /** A workspace's documents; with a reader, only those not restricted away from them (VAN-2012). */
 export async function listDocuments(db: Db, workspaceId: string, reader?: Reader): Promise<DocumentRow[]> {

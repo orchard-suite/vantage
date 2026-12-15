@@ -28,13 +28,14 @@ import { publicationJson } from './publications.ts';
 import { orgConnectors, setConnectorApproval, sourceById } from '../sources/repo.ts';
 import { sourceJson } from './sources.ts';
 import { listRestores } from '../restore/restore.ts';
-import { addressesOf } from '../auth/people.ts';
+import { addressesOf, personByAddress } from '../auth/people.ts';
 import { normalAddress } from '../auth/address.ts';
 import { learnAddresses } from '../auth/identity.ts';
 import { queueCensus } from '../worker/schedule.ts';
 import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
 import { oneForm } from '../documents/one-form.ts';
+import { creditWork } from '../documents/credit.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
 import { inSession, setArea } from '../areas/area.ts';
 import { rekeyCheck, rekeyDryRun, rekeyPending } from '../tracking/rekey.ts';
@@ -309,6 +310,19 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const p = principal(c);
     const input = await body(c, z.object({ dryRun: z.boolean().default(true), workspace: z.string().min(1).optional() }));
     return c.json(await oneForm(ctx, { orgId: p.orgId, userId: p.userId, who: who(p), surface: p.surface, inSession: inSession(p), principal: p }, input));
+  });
+
+  reg.add({ method: 'post', path: '/admin/credit', summary: "Credit cleaned-up work to its author (VAN-3185): every save one person ran on a space's documents, and each document they made, is credited to the person whose work it is. Who ran each save stays in its history and the audit log. A dry run, the default, only lists what would change", tag: 'admin', body: { workspace: 'the space, by slug', documents: 'optional: only these documents, by slug', from: 'optional: whose saves move, by address; the caller when left out', to: "whose work it is, by address", dryRun: 'default true; false credits them' }, auth: 'admin', responses: { '200': 'each document that changes, with how many saves and whether it was made by the one credited away' } });
+  app.post('/admin/credit', async (c) => {
+    const p = principal(c);
+    requirePlatform(p);
+    const input = await body(c, z.object({ workspace: z.string().min(1), documents: z.array(z.string().min(1)).max(500).optional(), from: z.string().min(1).optional(), to: z.string().min(1), dryRun: z.boolean().default(true) }));
+    const from = input.from ? await personByAddress(ctx.db, p.orgId, input.from) : p.userId;
+    const to = await personByAddress(ctx.db, p.orgId, input.to);
+    if (!from) throw notFound(`nobody here is ${input.from}`);
+    if (!to) throw notFound(`nobody here is ${input.to}`);
+    if (from === to) throw badRequest('from and to are the same person');
+    return c.json({ dryRun: input.dryRun, credited: await creditWork(ctx, p, who(p), p.surface, { workspace: input.workspace, documents: input.documents, from, to, dryRun: input.dryRun }) });
   });
 
   reg.add({ method: 'post', path: '/admin/rekey', summary: "Move every item to its space's key code (VAN-3144): a kind that kept numbers of its own gives its items to its space's series, each old key still finds its item, and a space that mirrors a tracker is left alone; a dry run (the default) lists, per space, the code it takes and each old key beside its new one, and moves nothing; a real run queues one job per space", tag: 'admin', body: { dryRun: 'true (default) to list what would move' }, auth: 'admin' });

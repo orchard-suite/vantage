@@ -89,7 +89,7 @@ async function readDocuments(db: Db, workspaces: readonly AccessibleWorkspace[],
             dr.counts as drift
        from documents d
        left join versions v on v.id = d.head_version_id
-       left join users u on u.id = v.author_user_id
+       left join users u on u.id = v.credit_user_id
        left join users o on o.id = d.created_by
        left join drift_reports dr on dr.document_id = d.id and dr.version_id = d.head_version_id
        ${accessView('$1', '$3', '$4')}

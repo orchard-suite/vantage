@@ -71,6 +71,7 @@ export async function splitViews(
       operations: taken.map((v) => ({ op: 'remove' as const, path: ['views', v] })),
       message: `split: ${taken.join(', ')} moved to ${into.workspace.slug}/${to.slug}`,
       authorUserId: actor.userId,
+      credit: 'carry',
       writer: actor.principal,
       who: actor.who,
       surface: actor.surface,

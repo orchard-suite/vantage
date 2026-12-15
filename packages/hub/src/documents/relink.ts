@@ -62,6 +62,7 @@ async function rewrite(ctx: AppContext, actor: MoveActor, doc: DocumentRow, swap
     message: `links follow a document that moved: ${swaps.map((w) => `${w.from} is ${w.to}`).join(', ')}`,
     expectedVersionId: head.id,
     authorUserId: actor.userId,
+    credit: 'carry',
     who: actor.who,
     surface: actor.surface,
   });

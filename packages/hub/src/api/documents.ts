@@ -259,7 +259,7 @@ function listed(rows: readonly ArtifactRow[]): Record<string, unknown>[] {
 }
 
 export function summary(v: VersionSummary): Record<string, unknown> {
-  return { id: v.id, hash: v.hash, author: v.author_user_id, surface: v.surface, message: v.message, parent: v.parent_id, scores: v.scores, createdAt: v.created_at };
+  return { id: v.id, hash: v.hash, author: v.credit_user_id, ...(v.credit_user_id !== v.author_user_id ? { housekeeping: true } : {}), surface: v.surface, message: v.message, parent: v.parent_id, scores: v.scores, createdAt: v.created_at };
 }
 
 function artifactJson(a: { view_id: string; kind: string; bytes: number; content_type: string }): Record<string, unknown> {

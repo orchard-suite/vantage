@@ -294,7 +294,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       if (a.kind !== 'document') return text('history is kept for a document (workspace/document), a journal day (~/journal/2026-12-01), and a record (SHOP-2001)', true);
       const { d } = await doc(a.workspace, a.document, 'viewer');
       const versions = await listVersions(ctx.db, d.id, limit + 1, w, skip);
-      return page(versions, (v) => `${v.id}  ${clockOf(v.created_at)}  ${v.surface}  ${v.author_user_id ?? '-'}  ${v.message || '(no message)'}${v.parent_id ? '' : '  [root]'}`, 'no versions');
+      return page(versions, (v) => `${v.id}  ${clockOf(v.created_at)}  ${v.surface}  ${v.credit_user_id ?? '-'}${v.credit_user_id !== v.author_user_id ? ' (housekeeping)' : ''}  ${v.message || '(no message)'}${v.parent_id ? '' : '  [root]'}`, 'no versions');
     }),
   );
 
