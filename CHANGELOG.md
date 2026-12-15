@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.81.2](https://github.com/orchard-suite/vantage/compare/v6.81.1...v6.81.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** an inbox move reads only its card ([a113a73](https://github.com/orchard-suite/vantage/commit/a113a7393e1c2b046ea1a9e5fe154c20b1471a8c))
+
 ## [6.81.1](https://github.com/orchard-suite/vantage/compare/v6.81.0...v6.81.1) (2026-12-15)
 
 ### Bug Fixes
