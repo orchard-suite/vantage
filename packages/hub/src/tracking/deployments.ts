@@ -25,8 +25,8 @@ export async function keepDeployments(db: Db, source: SourceRow, deployments: re
   const fresh = new Set<string>();
   for (const d of deployments) {
     const rows = await db.query<{ inserted: boolean }>(
-      'insert into deployments (org_id, source_id, id, repository, environment, tier, sha, at, url, status) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (org_id, source_id, id) do update set repository = excluded.repository, environment = excluded.environment, tier = excluded.tier, sha = excluded.sha, at = excluded.at, url = excluded.url, status = excluded.status returning (xmax = 0) as inserted',
-      [source.org_id, source.id, d.id, d.repository, d.environment.toLowerCase(), d.tier ?? null, d.sha, d.at, d.url ?? null, d.status],
+      'insert into deployments (org_id, source_id, id, repository, environment, tier, sha, at, url, status, approvals) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict (org_id, source_id, id) do update set repository = excluded.repository, environment = excluded.environment, tier = excluded.tier, sha = excluded.sha, at = excluded.at, url = excluded.url, status = excluded.status, approvals = excluded.approvals returning (xmax = 0) as inserted',
+      [source.org_id, source.id, d.id, d.repository, d.environment.toLowerCase(), d.tier ?? null, d.sha, d.at, d.url ?? null, d.status, d.approvals?.length ? JSON.stringify(d.approvals) : null],
     );
     if (rows[0]?.inserted && d.status === 'succeeded') fresh.add(d.repository);
   }

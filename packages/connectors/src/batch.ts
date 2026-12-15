@@ -119,6 +119,11 @@ export const DeploymentSchema = z
     at: z.string().datetime({ offset: true }).describe('When it finished'),
     status: z.enum(['succeeded', 'failed']).default('succeeded').describe('How it ended; only a succeeded deployment is evidence that carries a commit'),
     url: z.string().url().optional(),
+    approvals: z
+      .array(z.object({ by: z.string().min(3).max(320).describe('Who approved it, by address'), at: z.string().datetime({ offset: true }).describe('When') }).strict())
+      .max(20)
+      .optional()
+      .describe('The approvals given in the pipeline run that made it (VAN-3171 point 5): a gate whose role the approver holds is met by it'),
   })
   .strict();
 

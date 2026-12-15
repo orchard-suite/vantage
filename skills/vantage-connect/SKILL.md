@@ -126,7 +126,9 @@ format.
   which deployments carry each commit (VAN-3059). A path names a tier,
   so map each environment name the catalog uses that is not a tier
   already, once: `deployments: {tiers: {prod-east: production}}`
-  (VAN-3171). A name that reaches no tier is a warning on the run.
+  (VAN-3171). A name that reaches no tier is a warning on the run. An
+  infrastructure apply the catalog records as a deployment is read too,
+  with who approved its run, which meets a gate whose role they hold.
 
 The boxes show a count and the panel lists the items. When a box should
 show items and does not, check that its entity carries the fact the items

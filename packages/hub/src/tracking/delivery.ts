@@ -3,7 +3,9 @@
  * stage: an item stands at the furthest stage whose evidence carries every
  * commit that names it, reached by the kind's proof moves from where it
  * stands. A state with no proof move out to a stage is a gate, where a
- * person approves or sends the item back; the walk stops there. A sent
+ * person approves or sends the item back; the walk stops there, unless
+ * an approval a holder of the gate's role gave in a pipeline run that
+ * carries every commit meets it (VAN-3171 point 5). A sent
  * back or reopened item moves again once evidence carries every commit and
  * one of them landed after it came back. Only the readers in `evidence.ts`
  * know a kind of evidence.
@@ -11,7 +13,7 @@
 import type { LifecycleState, StepLevel } from '@vantage/model';
 import { openAtCheck } from './steps.ts';
 import { attests } from './gate.ts';
-import { classOf, stateOf, type KindDef } from './kinds.ts';
+import { classOf, stateOf, takesBack, type KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
 import type { CommitProof } from './commit-target.ts';
 import { stageReached, type CarrierProof, type EvidenceContext } from './evidence.ts';
@@ -44,10 +46,11 @@ export function finishMove(def: KindDef, from: string, check: StepLevel<'check'>
   });
 }
 
-/** One step of the walk: the stage reached, and when its evidence carried the last commit. */
+/** One step of the walk: the stage reached, and when its evidence carried the last commit; through a gate, who approved it in the pipeline. */
 export interface Step {
   readonly to: string;
   readonly at: string;
+  readonly approvedBy?: readonly string[];
 }
 
 const isStage = (s: LifecycleState | undefined): s is LifecycleState & { evidence: NonNullable<LifecycleState['evidence']> } => !!s?.evidence?.length;
@@ -65,12 +68,41 @@ export function walk(def: KindDef, from: string, commits: readonly CommitProof[]
       .flatMap((s) => {
         const when = stageReached(s.evidence, commits, proof, ctx);
         return when ? [{ to: s.id, at: when }] : [];
-      })[0];
+      })[0] ?? gatePassed(def, at, commits, proof, ctx, seen);
     if (!next) return steps;
     steps.push(next);
     seen.add(next.to);
     at = next.to;
   }
+}
+
+/**
+ * The gate a pipeline approval passes from a state (VAN-3171 point 5): an
+ * approval move forward whose role a person holds who approved a run that
+ * carried each commit. Placed when the last commit's first such approval
+ * was given.
+ */
+function gatePassed(def: KindDef, from: string, commits: readonly CommitProof[], proof: CarrierProof, ctx: EvidenceContext, seen: ReadonlySet<string>): Step | undefined {
+  const gate = ctx.gate;
+  if (!gate || !commits.length) return undefined;
+  for (const m of def.moves.filter((x) => x.from === from && x.approval && !takesBack(def, x) && !seen.has(x.to))) {
+    let newest = '';
+    const by = new Set<string>();
+    for (const c of commits) {
+      const met = proof.deployments
+        .filter((d) => d.repository === c.repository && d.sha === c.sha)
+        .flatMap((d) => gate.approvedBy(d).filter((a) => gate.mayApprove(m, a.user)))
+        .sort((a, b) => a.at.localeCompare(b.at))[0];
+      if (!met) {
+        newest = '';
+        break;
+      }
+      by.add(met.by);
+      if (met.at > newest) newest = met.at;
+    }
+    if (newest) return { to: m.to, at: newest, approvedBy: [...by].sort() };
+  }
+  return undefined;
 }
 
 /**

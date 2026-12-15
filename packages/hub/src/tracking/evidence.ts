@@ -7,6 +7,7 @@
  */
 import { evidenceOf, type EvidenceEntry, type EvidenceKind } from '@vantage/model';
 import type { CarriedProof, CommitProof, ReleaseProof } from './commit-target.ts';
+import type { GateReader } from './pipeline-approvals.ts';
 
 /** The proof a delivery path reads, beside an item's commits. */
 export interface CarrierProof {
@@ -18,6 +19,8 @@ export interface CarrierProof {
 /** What the readers know beyond the item: which repositories the catalog shows a deployment for. */
 export interface EvidenceContext {
   readonly deployed: ReadonlySet<string>;
+  /** Who approved the pipeline runs that made the deployments, for a gate their role meets (VAN-3171 point 5). */
+  readonly gate?: GateReader | undefined;
 }
 
 export interface EvidenceReader {

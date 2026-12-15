@@ -1667,6 +1667,8 @@ export interface IndexTarget {
     catalog binding maps the environment names it reads to tiers once
     (`deployments.tiers` on an `orrery` connector); a name that is a tier
     needs no entry, and a name that reaches no tier is listed on the run.
+    An apply the catalog records as a deployment reads as one, and who
+    approved its run in the catalog meets a gate whose role they hold.
     What only the deployment sets is listed under them, read only.
     Pinned for everyone holds the organization's pins (VAN-5012).
     Notices names who the organization's notices reach while it rolls
