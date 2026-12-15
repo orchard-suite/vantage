@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.55.1](https://github.com/orchard-suite/vantage/compare/v6.55.0...v6.55.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** ask no owner for mirrored tickets ([7e7f2f6](https://github.com/orchard-suite/vantage/commit/7e7f2f69be0167d28a3c93c32d3781e207aa31b8))
+
 ## [6.55.0](https://github.com/orchard-suite/vantage/compare/v6.54.0...v6.55.0) (2026-12-15)
 
 ### Features
