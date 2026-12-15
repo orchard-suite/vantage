@@ -12,7 +12,7 @@ import { changeConversation, deleteConversation, listConversations, type Convers
 import { toastManager } from '../ui/toast.tsx';
 import { applyChange } from './drag.ts';
 import { UndoStore, undoneSummary, type UndoAction } from './undo.ts';
-import { openStream } from '../../lib/door.ts';
+import { openStream, type EventStream } from '../../lib/door.ts';
 
 export const LIST_KEY = ['sprout', 'conversations'] as const;
 /** The hub tells the list of every change here. */
@@ -25,20 +25,40 @@ const words = (error: unknown): string => (error instanceof Error && error.messa
 /** The tab's one undo notice. */
 export const undoStore = new UndoStore((error) => toastManager.add({ type: 'error', title: 'Could not undo', description: words(error) }));
 
+/**
+ * The tab's one list stream, shared by every list on screen. A browser gives
+ * one host six connections over HTTP/1.1 and each stream holds one, so a
+ * stream for every list would leave the page none to ask with.
+ */
+const heard = new Set<() => void>();
+let shared: EventStream | null = null;
+
+function hearChanges(on: () => void): () => void {
+  heard.add(on);
+  if (!shared) {
+    shared = openStream(LIST_EVENTS);
+    shared?.addEventListener('conversations', () => heard.forEach((h) => h()));
+  }
+  return () => {
+    heard.delete(on);
+    if (heard.size) return;
+    shared?.close();
+    shared = null;
+  };
+}
+
 /** Reads the list again whenever the hub says a conversation changed. */
 function useLiveList(client: QueryClient, enabled: boolean): void {
   useEffect(() => {
-    const source = enabled ? openStream(LIST_EVENTS) : null;
-    if (!source) return;
+    if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
+    const stop = hearChanges(() => {
       clearTimeout(timer);
       timer = setTimeout(() => void client.invalidateQueries({ queryKey: LIST_KEY }), REFRESH_DELAY_MS);
-    };
-    source.addEventListener('conversations', refresh);
+    });
     return () => {
       clearTimeout(timer);
-      source.close();
+      stop();
     };
   }, [client, enabled]);
 }
