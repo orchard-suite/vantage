@@ -43,6 +43,27 @@ export interface Theme {
   readonly rule: string;
   readonly headFill: string;
   readonly fontFamily: string;
+  /** The colors of a style's slide parts; absent, the house colors {@link partsOf} gives. */
+  readonly parts?: PartColors;
+}
+
+/** What a slide's parts are painted in (VANW-2088): the band and its title, the rule under a title, a card, and a callout with its words and bar. */
+export interface PartColors {
+  readonly band: { readonly fill: string; readonly ink: string };
+  readonly rule: string;
+  readonly card: { readonly fill: string; readonly line?: string };
+  readonly callout: { readonly fill: string; readonly ink: string; readonly bar: string };
+}
+
+/** A theme's part colors: a style's, or the house's, drawn from the theme's own accent, sunken fill, and ink. */
+export function partsOf(theme: Theme): PartColors {
+  return theme.parts ?? { band: { fill: theme.accent, ink: theme.canvas }, rule: theme.accent, card: { fill: theme.headFill }, callout: { fill: theme.headFill, ink: theme.ink, bar: theme.accent } };
+}
+
+/** A color a style names, in a theme: a fixed color as it is, a palette name as the theme holds it (fill is a table's head fill). */
+export function themeColor(theme: Theme, c: string): string {
+  if (c.startsWith('#')) return c;
+  return c === 'canvas' ? theme.canvas : c === 'ink' ? theme.ink : c === 'muted' ? theme.muted : c === 'accent' ? theme.accent : c === 'rule' ? theme.rule : theme.headFill;
 }
 
 const light: Theme = {

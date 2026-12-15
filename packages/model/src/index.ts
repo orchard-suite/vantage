@@ -17,7 +17,7 @@ export { staleTies, staleMarkdown, pathMatches, type Commit, type CommitFile, ty
 export { migrateDocument, CURRENT_VERSION, MIGRATIONS, type Migration } from './migrate.ts';
 export { PROFILES, profileTypes, typeForSource, type Profile } from './profiles.ts';
 export * from './decision-ref.ts';
-export { checkStyle, contrast, STYLE_CONTRAST, STYLE_PARTS, DeckStyleSchema, type StyleColors, type DeckStyle, type StylePart } from './schema-style.ts';
+export { checkStyle, componentPairs, contrast, paletteColor, PALETTE, STYLE_CONTRAST, STYLE_PARTS, DeckStyleSchema, type PaletteName, type StyleColors, type StyleComponents, type DeckStyle, type StylePart } from './schema-style.ts';
 export * from './keys.ts';
 export * from './glossary.ts';
 export * from './away.ts';

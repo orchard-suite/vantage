@@ -104,6 +104,21 @@ export function pngSize(bytes: Uint8Array): Size | undefined {
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
+/** A JPEG's pixel size, from its first frame header. */
+export function jpegSize(bytes: Uint8Array): Size | undefined {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
+  let i = 2;
+  while (i + 9 < bytes.length) {
+    if (bytes[i] !== 0xff) return undefined;
+    const marker = bytes[i + 1]!;
+    const length = (bytes[i + 2]! << 8) | bytes[i + 3]!;
+    // A start of frame (C0 to CF, less the table and coding markers C4, C8, and CC) holds the height, then the width.
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { width: (bytes[i + 7]! << 8) | bytes[i + 8]!, height: (bytes[i + 5]! << 8) | bytes[i + 6]! };
+    i += 2 + length;
+  }
+  return undefined;
+}
+
 /** The size the root element declares (width and height, else the viewBox), read without parsing the picture. */
 export function declaredSize(svg: string): Size | undefined {
   const root = /<svg\b[^>]*>/.exec(svg)?.[0];

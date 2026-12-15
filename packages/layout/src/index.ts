@@ -6,7 +6,7 @@ export { layoutRelationView, reparented } from './relation.ts';
 export { layoutSequenceView } from './sequence.ts';
 export { layoutFlowView } from './flowchart.ts';
 export { layoutTimelineView } from './timeline.ts';
-export { chartNumber, layoutSlide, SLIDE_LAYOUTS, type SlideBullet, type SlideChart, type SlideChrome, type SlideColumn, type SlideContent, type SlideContext, type SlideFigure, type SlideFrame, type SlideItem, type SlideLayoutName, type SlideProblem, type SlideSource, type SlideStat, type SlideTable, type SlideTextRole, type SlideTone } from './slide.ts';
+export { chartNumber, layoutSlide, SLIDE_LAYOUTS, type SlideBullet, type SlideChart, type SlideChrome, type SlideColumn, type SlideContent, type SlideContext, type SlideFigure, type SlideFrame, type SlideItem, type SlideLayoutName, type SlideProblem, type SlideSource, type SlideStat, type SlideTable, type SlideTextRole, type SlideTone, type SlidePanelRole, type SlideParts } from './slide.ts';
 export { figureOf, layoutView, anchorsOf, type Anchors } from './layout.ts';
 export { measureQuality } from './metrics.ts';
 export { computeVisible, type VisibleSet, type VisibleNode } from './visible.ts';

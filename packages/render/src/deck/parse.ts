@@ -7,7 +7,7 @@
  *
  * In a slide: paragraphs, bullet lists (two levels), `###` sections as
  * columns, one embedded view (`![](view:context)`) or picture, a block
- * quote and its source, a pipe table, and `stats`, `chart`, and `table`
+ * quote and its source (or, beside other content, a callout), a pipe table, and `stats`, `chart`, and `table`
  * blocks in the grammar of an Orrery report layout (`blocks.ts`). Box names (`[[orders-api]]`)
  * read as the box's name. A slide never carries a look of its own.
  */
@@ -94,7 +94,8 @@ function readSlide(heading: string, line: number, index: number, body: string[],
     notes = [head, ...rest.slice(cut + 1)].join('\n').trim() || undefined;
     rest = rest.slice(0, cut);
   }
-  const { sources, ...content } = readBody(md.parse(rest.join('\n'), {}), nameOf, refs, problems, line + 1 + (lm ? first + 1 : 0), sets);
+  const { sources, ...read } = readBody(md.parse(rest.join('\n'), {}), nameOf, refs, problems, line + 1 + (lm ? first + 1 : 0), sets);
+  const content = asCallout(read, named);
   const layout = named ?? infer(content, index);
   const source = sources.length ? { said: sources.map((x) => x.said).join('. '), stale: sources.some((x) => x.stale) } : undefined;
   return { id, title, line, layout, named: named !== undefined, ...content, ...(notes !== undefined ? { notes } : {}), ...(source ? { source } : {}) };
@@ -109,6 +110,7 @@ interface Body {
   chart?: SlideChart;
   table?: SlideTable;
   quote?: string;
+  callout?: string;
   sources: FilledBlocks['sources'];
 }
 
@@ -181,6 +183,15 @@ function readBody(tokens: readonly Token[], nameOf: (id: string) => string | und
     out.bullets.push(...only.bullets);
   }
   return out;
+}
+
+/** A `>` line on a slide that shows something else, or on one whose author named another layout, is its callout; alone, or with only its source under it, it is the slide's quote. */
+function asCallout<T extends Omit<Body, 'sources'>>(c: T, named: SlideLayoutName | undefined): T {
+  if (c.quote === undefined || named === 'quote') return c;
+  const other = c.bullets.length > 0 || c.columns.length > 0 || c.figure !== undefined || c.stats.length > 0 || c.chart !== undefined || c.table !== undefined;
+  if (!other && named === undefined) return c;
+  const { quote, ...rest } = c;
+  return { ...rest, callout: quote } as T;
 }
 
 /** A paragraph that is one picture: `![alt](view:id)` embeds a view, any other address is a picture. */

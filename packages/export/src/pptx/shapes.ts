@@ -66,9 +66,17 @@ export function rect(ids: Ids, x: number, y: number, w: number, h: number, fill:
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Shape ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(x, y, w, h)}<a:prstGeom prst="${geom}"><a:avLst>${av}</a:avLst></a:prstGeom>${fillXml}${lineXml}</p:spPr>${text ?? ''}</p:sp>`;
 }
 
-export function picture(ids: Ids, relId: string, x: number, y: number, w: number, h: number, alt: string): string {
+/** A picture in a box; `ratio`, its own width over its height, cuts it to fill the box as a cover does, where it would otherwise stretch. */
+export function picture(ids: Ids, relId: string, x: number, y: number, w: number, h: number, alt: string, ratio?: number): string {
   const id = ids.next();
-  return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${xmlEsc(alt)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+  return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${xmlEsc(alt)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${relId}"/>${ratio ? cut(ratio, w / h) : ''}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+}
+
+/** The source cut that fills a box of one shape with a picture of another, in thousandths of a percent from each side. */
+function cut(picture: number, box: number): string {
+  if (Math.abs(picture - box) < 1e-3) return '';
+  const side = Math.round(((1 - (picture > box ? box / picture : picture / box)) / 2) * 100000);
+  return picture > box ? `<a:srcRect l="${side}" r="${side}"/>` : `<a:srcRect t="${side}" b="${side}"/>`;
 }
 
 /** A line along points, in slide pixels: a relation's arrow, or a chart's trend. */

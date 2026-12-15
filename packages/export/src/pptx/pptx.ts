@@ -9,7 +9,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { figureOf, layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type SlideFigure, type SlideItem } from '@vantage/layout';
 import { isLiveView, splitAway, splitKeys, type Model, type ResolvedDeckView } from '@vantage/model';
-import { assetHref, drawDeck, renderPng, renderSvg, type DeckResources, type DrawnSlide, type Resources, type Theme, type ThemeName } from '@vantage/render';
+import { assetHref, coverTheme, drawDeck, panelPaint, renderPng, renderSvg, slideTone, type DeckResources, type DrawnSlide, type Resources, type Theme, type ThemeName } from '@vantage/render';
 import * as P from './parts.ts';
 import { drawsAsShapes, Ids, path, picture, rect, table, textBox, txBody, viewShapes, type Para, type Run } from './shapes.ts';
 
@@ -87,7 +87,8 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
       rels.push({ id, type: P.REL_TYPE.hyperlink, target: url, external: true });
       return id;
     };
-    const ctx: SlideWrite = { theme, face, ids: new Ids(), cover: slide.layout === 'cover', media, relFor, linkFor, layoutOf, view, model, opts };
+    const cover = slide.layout === 'cover';
+    const ctx: SlideWrite = { theme: cover ? coverTheme(theme, deck.style) : theme, face, ids: new Ids(), cover, media, relFor, linkFor, layoutOf, view, model, opts, coverArt: deck.style?.cover, logoHref: deck.style?.logo?.href, covered: slide.frame.items.some((it) => (it.kind === 'panel' && it.role === 'band') || it.kind === 'art') };
     const content = deck.parsed.slides[i];
     put(`ppt/slides/slide${i + 1}.xml`, slideXml(slide, ctx, content?.table ? [content.table.header, ...content.table.rows] : undefined));
     put(`ppt/slides/_rels/slide${i + 1}.xml.rels`, P.rels(rels));
@@ -144,10 +145,11 @@ interface SlideWrite {
   readonly view: ResolvedDeckView;
   readonly model: Model;
   readonly opts: PptxOptions;
-}
-
-function tone(theme: Theme, t: 'ink' | 'muted' | 'accent'): string {
-  return t === 'accent' ? theme.accent : t === 'muted' ? theme.muted : theme.ink;
+  /** The style's cover picture, as an address and its shape. */
+  readonly coverArt: { readonly href: string; readonly ratio: number } | undefined;
+  readonly logoHref: string | undefined;
+  /** Whether a band or the cover's picture lies over the master's logo, so the slide carries the logo itself. */
+  readonly covered: boolean;
 }
 
 function slideXml(slide: DrawnSlide, c: SlideWrite, rows: readonly (readonly string[])[] | undefined): string {
@@ -193,7 +195,7 @@ function itemXml(it: SlideItem, c: SlideWrite): string {
       // A box a little wider than the measured words, so a face PowerPoint draws a touch wider wraps where the hub did.
       const w = Math.max(it.text.width * 1.08 + it.size * 0.5, it.size);
       const x = it.anchor === 'end' ? it.x - w : it.anchor === 'middle' ? it.x - w / 2 : it.x;
-      const para: Para = { runs: linkedRuns({ text: it.text.lines.join(' '), size: it.size, color: tone(c.theme, it.tone), bold: it.weight !== 'regular' }, c), align: it.anchor === 'end' ? 'r' : it.anchor === 'middle' ? 'ctr' : 'l', line: it.text.lineHeight / it.size };
+      const para: Para = { runs: linkedRuns({ text: it.text.lines.join(' '), size: it.size, color: slideTone(c.theme, it.tone), bold: it.weight !== 'regular' }, c), align: it.anchor === 'end' ? 'r' : it.anchor === 'middle' ? 'ctr' : 'l', line: it.text.lineHeight / it.size };
       if (it.role === 'title') return P.titlePlaceholder(c.ids.next(), c.cover, { x, y: it.y, w, h: it.text.height }, txBody([para], c.face).replace(/^<p:txBody><a:bodyPr[^>]*>(?:<a:noAutofit\/>)?<\/a:bodyPr><a:lstStyle\/>/, '').replace(/<\/p:txBody>$/, ''));
       if (it.role === 'footer') return textBox(c.ids, x, it.y, w, it.text.height, [para], c.face, 'Footer', it.anchor === 'end' ? { type: 'sldNum', idx: 12 } : { type: 'ftr', idx: it.anchor === 'middle' ? 13 : 11 });
       if (it.role === 'bullet' || it.role === 'sub-bullet') {
@@ -207,16 +209,29 @@ function itemXml(it: SlideItem, c: SlideWrite): string {
     case 'dot':
       return '';
     case 'rule':
-      return rect(c.ids, it.x, it.y, it.w, it.h, tone(c.theme, it.tone));
+      return rect(c.ids, it.x, it.y, it.w, it.h, slideTone(c.theme, it.tone));
     case 'cell':
       return rect(c.ids, it.x, it.y, it.w, it.h, it.head ? c.theme.headFill : undefined, { color: c.theme.rule, width: 1 });
-    case 'logo':
-      // The logo is the master's, drawn once for every slide.
-      return '';
+    case 'logo': {
+      // The logo is the master's, drawn once for every slide, unless a band or the cover's picture lies over it.
+      const href = c.logoHref;
+      const rel = c.covered && href ? c.relFor(c.media.add('logo', () => fromHref(href, it.w, it.h))) : undefined;
+      return rel ? picture(c.ids, rel, it.x, it.y, it.w, it.h, 'Logo') : '';
+    }
+    case 'panel': {
+      const paint = panelPaint(c.theme, it.role);
+      const geom = it.radius ? 'roundRect' : 'rect';
+      return rect(c.ids, it.x, it.y, it.w, it.h, paint.fill, paint.line ? { color: paint.line, width: 2 } : undefined, geom, it.radius ? (it.radius / Math.min(it.w, it.h)) * 100000 : undefined);
+    }
+    case 'art': {
+      const art = c.coverArt;
+      const rel = art ? c.relFor(c.media.add('cover', () => fromHref(art.href, it.h * art.ratio, it.h))) : undefined;
+      return rel && art ? picture(c.ids, rel, it.x, it.y, it.w, it.h, 'Cover', art.ratio) : '';
+    }
     case 'bar':
-      return rect(c.ids, it.x, it.y, it.w, it.h, tone(c.theme, it.tone));
+      return rect(c.ids, it.x, it.y, it.w, it.h, slideTone(c.theme, it.tone));
     case 'line':
-      return path(c.ids, it.points, tone(c.theme, it.tone), S.chartStroke);
+      return path(c.ids, it.points, slideTone(c.theme, it.tone), S.chartStroke);
     case 'figure':
       return figureXml(it.figure, { x: it.x, y: it.y, w: it.w, h: it.h }, c);
   }

@@ -59,6 +59,8 @@ items:
   - A failed payment retries three times, then asks the shopper.
 - The shopper gets a receipt by mail.
 
+> Payment never makes the shopper wait.
+
 ## What runs where {#tiers}
 
 ### The edge

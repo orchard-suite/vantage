@@ -59,4 +59,7 @@ test('an unknown style, a missing face, and colors that do not read are refused'
   expect(resolveStyle('brand/x', source({ 'brand/x': BASE.replace('f.ttf', 'missing.ttf') })).problems.map((p) => p.code)).toEqual(['style-file']);
   const pale = loadModelFromText(BASE.replace('"#111111"', '"#eeeeee"'));
   expect(pale.diagnostics.filter((d) => d.severity === 'error').map((d) => d.code)).toEqual(['style-contrast']);
+  // a part's words that do not read on its fill, a card painted the canvas, and a cover picture that is not a picture are refused
+  const parts = loadModelFromText(`${BASE}  components:\n    band: { fill: accent, ink: "#ee5522" }\n    card: { fill: canvas }\n    cover: { picture: { file: assets/cover.pdf } }\n`);
+  expect(parts.diagnostics.filter((d) => d.severity === 'error').map((d) => d.path)).toEqual(['style.components.band.ink', 'style.components.card.fill', 'style.components.cover.picture.file']);
 });

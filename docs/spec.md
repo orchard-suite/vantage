@@ -293,7 +293,10 @@ Required additions:
   move, and each slide's notes in the view card.
 - **Styles (VAN-3034).** A deck holds no look. A style is a document with
   a `style:` block (colors for light and dark, a TrueType face the hub
-  measures and draws with, a logo, a frame, and rules for authors), and the
+  measures and draws with, a logo, a frame, the parts it draws around the
+  words (a band behind each title, a rule under it, cards around columns
+  and numbers, a callout box, and a cover with its own colors and picture),
+  and rules for authors), and the
   authors of its workspace are its stewards. They publish it in editions
   with `vantage_styles`; a publish rechecks every deck that follows the
   style and names each slide that no longer fits. A deck names a style by

@@ -800,6 +800,12 @@ holds; a first line `layout: <name>` names it instead.
 | `quote` | a `>` quote, and the line under it as its source | what fits |
 | `drawn` | one finished slide you made: an HTML file, or a picture; named only | one, nothing else |
 
+A `>` line on a slide that holds something else (a list, columns, a
+view or picture, numbers, a chart, a table), or on one whose layout you
+named, is its **callout**: a box under the body, with a bar beside its
+words, 3 lines at most. Use it for the one thing to take away. Alone, or
+with only its source under it, a `>` line is the slide's `quote`.
+
 Design a slide the way you would for PowerPoint, with full art and type,
 as **HTML**: one file a slide, 1920 by 1080 CSS pixels, with its
 stylesheets, faces, and pictures beside it. Name it as a `drawn` slide:
@@ -955,8 +961,8 @@ import; slides written for PowerPoint often hold more than a layout fits.
 
 ### Styles
 
-A style is the look decks are drawn in: colors, a face, a logo, and the
-frame every slide carries. It is a document of its own with a `style:`
+A style is the look decks are drawn in: colors, a face, a logo, the
+frame every slide carries, and the parts drawn around the words. It is a document of its own with a `style:`
 block, and the authors of the space that holds it are its stewards.
 An organization's designers keep its styles; nobody writes a look into a
 deck.
@@ -984,6 +990,16 @@ style:
     footer: "Acme: {deck}"     # "" hides it
     number: true
     line: Internal. Do not share outside Acme.
+  components:                  # each color: canvas, ink, muted, accent, rule, fill, or "#rrggbb"
+    band: { fill: ink, ink: canvas }       # behind each content slide's title, edge to edge
+    rule: { color: accent, width: 120, weight: 6 }   # under that title; width 1680 runs the slide
+    card: { fill: fill, line: rule, radius: 16 }     # around each column and each number
+    callout: { fill: fill, ink: ink, bar: accent, radius: 12 }
+    cover:                     # the first slide, in colors of its own
+      canvas: "#14213d"
+      ink: "#ffffff"
+      muted: "#c9d1e0"
+      picture: { file: assets/cover.svg, place: right }   # or full, behind the words
   rules:
     - Every deck ends with a slide that names who to ask.
 ```
@@ -994,6 +1010,16 @@ style:
   not drawn in every export.
 - Ink and muted must read at 4.5:1 on the canvas and the accent at 3:1;
   a save refuses colors that do not (`style-contrast`).
+- `components` are the parts a brand's own slides carry. Each one is
+  drawn only when the style names it, the same in the viewer, a PDF,
+  and a PowerPoint export; a callout is drawn in the house look when
+  the style names none. A color by name follows the theme, so it reads
+  in light and dark; a `#rrggbb` stays fixed in both. The band's title
+  and the cover's words must read at 3:1 on what they sit on, and a
+  callout's words at 4.5:1. A card or a callout painted the canvas's
+  own color is refused, and `fill` is the canvas in a palette that
+  sets none, so give `dark` a `fill` too (`style-contrast`). The cover's picture is an svg, png, or jpg
+  beside the style, cut to fill its half or the whole slide.
 - `rules` are what every deck in the style must do. Read them before you
   write a deck in it.
 

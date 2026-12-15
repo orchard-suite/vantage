@@ -6,201 +6,31 @@
  * everything goes, and the author decides only what is said.
  */
 import { RULES } from './style.ts';
-import { INTER, wrapText, type FontMetrics, type FontWeight, type WrappedText } from './text/measure.ts';
+import { INTER, type WrappedText } from './text/measure.ts';
+import type { Region, SlideBullet, SlideContent, SlideContext, SlideFrame, SlideParts, SlideSource, SlideTone } from './slide-types.ts';
+import { linesIn, Placer, UNBOUNDED } from './slide-placer.ts';
+import { chart } from './slide-chart.ts';
+
+export * from './slide-types.ts';
+export { chartNumber } from './slide-chart.ts';
 
 const S = RULES.slide;
-const UNBOUNDED = Number.MAX_SAFE_INTEGER;
-
-export const SLIDE_LAYOUTS = ['cover', 'section', 'statement', 'bullets', 'columns', 'view', 'picture', 'stats', 'chart', 'table', 'quote', 'drawn'] as const;
-export type SlideLayoutName = (typeof SLIDE_LAYOUTS)[number];
-
-export interface SlideBullet {
-  readonly text: string;
-  /** 0 for a top bullet, 1 for one under it. */
-  readonly level: 0 | 1;
-  /** Its number in a numbered list; absent for a bullet. */
-  readonly number?: number;
-}
-
-export interface SlideColumn {
-  readonly heading: string;
-  readonly paragraphs: readonly string[];
-  readonly bullets: readonly SlideBullet[];
-}
-
-export interface SlideFigure {
-  /** A view of the document, or a picture file or web address. */
-  readonly kind: 'view' | 'picture';
-  readonly ref: string;
-  readonly alt: string;
-}
-
-export interface SlideStat {
-  readonly value: string;
-  readonly label: string;
-}
-
-export interface SlideTable {
-  readonly header: readonly string[];
-  readonly rows: readonly (readonly string[])[];
-}
-
-/** A chart a slide draws (VAN-3035): bars, one slot a label, or a trend, a line a series along the labels. */
-export interface SlideChart {
-  readonly type: 'bars' | 'trend';
-  readonly title?: string;
-  readonly labels: readonly string[];
-  readonly series: readonly { readonly name: string; readonly values: readonly (number | null)[] }[];
-  /** How each number is said: a unit after it, and its places. */
-  readonly unit?: string;
-  readonly decimals?: number;
-}
-
-/** Where a bound block's rows came from and when, said under the body so a reader knows how old the numbers are (VAN-3035). */
-export interface SlideSource {
-  readonly said: string;
-  /** The source did not answer, and these are the last rows it gave. */
-  readonly stale: boolean;
-}
-
-/** What one slide says, as the parser read it from its `##` section. */
-export interface SlideContent {
-  readonly id: string;
-  readonly title: string;
-  /** The line of the slide's heading in the deck's Markdown, counting from 1. */
-  readonly line: number;
-  readonly layout: SlideLayoutName;
-  /** Whether the author named the layout; otherwise it was inferred from what the slide holds. */
-  readonly named: boolean;
-  readonly paragraphs: readonly string[];
-  readonly bullets: readonly SlideBullet[];
-  readonly columns: readonly SlideColumn[];
-  readonly figure?: SlideFigure;
-  readonly stats: readonly SlideStat[];
-  readonly chart?: SlideChart;
-  readonly table?: SlideTable;
-  readonly quote?: string;
-  readonly notes?: string;
-  readonly source?: SlideSource;
-}
-
-/** What a piece of text is to an editor such as PowerPoint: the slide's title, a bullet at its level, the number before a numbered one (which an editor draws itself), or the frame; other text has no role. */
-export type SlideTextRole = 'title' | 'bullet' | 'sub-bullet' | 'marker' | 'footer';
-
-/** Which tone a piece of text is drawn in: the slide's ink, its muted ink, or its accent. */
-export type SlideTone = 'ink' | 'muted' | 'accent';
-
-export type SlideItem =
-  | { readonly kind: 'text'; readonly x: number; readonly y: number; readonly text: WrappedText; readonly size: number; readonly weight: FontWeight; readonly tone: SlideTone; readonly anchor: 'start' | 'middle' | 'end'; readonly role?: SlideTextRole; readonly number?: number }
-  | { readonly kind: 'figure'; readonly figure: SlideFigure; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-  | { readonly kind: 'rule'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly tone: SlideTone }
-  | { readonly kind: 'dot'; readonly x: number; readonly y: number; readonly r: number; readonly tone: SlideTone }
-  | { readonly kind: 'cell'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly head: boolean }
-  | { readonly kind: 'logo'; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-  /** A chart's bar, or a legend's swatch, in its series' tone. */
-  | { readonly kind: 'bar'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly tone: SlideTone }
-  /** A trend's line through its points. */
-  | { readonly kind: 'line'; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly tone: SlideTone };
-
-/** The frame a style puts on every slide (VAN-3034); the house frame is the deck's title and the slide's number. */
-export interface SlideChrome {
-  /** The words at the bottom left; empty hides them. */
-  readonly footer: string;
-  readonly number: boolean;
-  /** A line every slide carries, such as a confidentiality notice. */
-  readonly line?: string;
-  readonly logo?: { readonly w: number; readonly h: number; readonly place: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'; readonly cover: boolean };
-}
-
-/** A slide that does not fit its layout: too much text for its room, more of something than the layout holds, or the wrong content for a named layout. */
-export interface SlideProblem {
-  readonly code: 'slide-overflow' | 'slide-crowded' | 'slide-layout';
-  readonly message: string;
-  /** About how many words to cut for the text to fit, when the problem is overflow. */
-  readonly cut?: number;
-}
-
-export interface SlideFrame {
-  readonly id: string;
-  readonly width: number;
-  readonly height: number;
-  readonly items: readonly SlideItem[];
-  readonly problems: readonly SlideProblem[];
-}
-
-/** What a slide is placed with: its number in the deck, the deck's title for the footer, and the drawn size of each figure it embeds. */
-export interface SlideContext {
-  readonly number: number;
-  readonly deckTitle: string;
-  /** The drawn width and height of a view or picture, to keep its shape; undefined fills the room. */
-  readonly figureSize: (figure: SlideFigure) => { readonly w: number; readonly h: number } | undefined;
-  /** The face text is measured in; the house face when absent. */
-  readonly fonts?: FontMetrics;
-  /** The style's frame; the house frame when absent. */
-  readonly chrome?: SlideChrome;
-}
-
-interface Region {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
-
-class Placer {
-  readonly items: SlideItem[] = [];
-  readonly problems: SlideProblem[] = [];
-
-  constructor(private readonly fonts: FontMetrics) {}
-
-  /** Text wrapped in the slide's face. */
-  fit(text: string, size: number, weight: FontWeight, width: number, lines: number, line: number): WrappedText {
-    return wrapText(text, size, weight, width, lines, line, this.fonts);
-  }
-
-  text(x: number, y: number, text: WrappedText, size: number, weight: FontWeight, tone: SlideTone, anchor: 'start' | 'middle' | 'end' = 'start', role?: SlideTextRole, number?: number): number {
-    this.items.push({ kind: 'text', x, y, text, size, weight, tone, anchor, ...(role ? { role } : {}), ...(number !== undefined ? { number } : {}) });
-    return text.height;
-  }
-
-  /** Text wrapped to a width; past `lines`, the slide is told what to cut. */
-  wrap(what: string, text: string, size: number, weight: FontWeight, width: number, line: number, lines: number): WrappedText {
-    const full = this.fit(text, size, weight, width, UNBOUNDED, line);
-    if (full.lines.length > lines) this.over(what, text, lines / full.lines.length);
-    return full.lines.length > lines ? this.fit(text, size, weight, width, lines, line) : full;
-  }
-
-  /** Text that takes more room than it has. `kept` is the share that fits. */
-  over(what: string, text: string, kept: number): void {
-    const words = text.split(/\s+/).filter(Boolean).length;
-    const cut = Math.max(1, Math.ceil(words * (1 - kept)));
-    this.problems.push({ code: 'slide-overflow', message: `the ${what} does not fit; cut about ${cut} of its ${words} words`, cut });
-  }
-
-  crowded(what: string, has: number, max: number): void {
-    this.problems.push({ code: 'slide-crowded', message: `the slide has ${has} ${what}, and its layout holds ${max}; split it into two slides` });
-  }
-}
-
-/** Lines that fit a height, at a line height. */
-function linesIn(height: number, size: number, line: number): number {
-  return Math.max(1, Math.floor(height / (size * line)));
-}
 
 /** Places one slide. Problems say what to cut; the frame still draws, clipped to its room. */
 export function layoutSlide(content: SlideContent, ctx: SlideContext): SlideFrame {
   const p = new Placer(ctx.fonts ?? INTER);
   const area: Region = { x: S.padX, y: S.padTop, w: S.width - S.padX * 2, h: S.height - S.padTop - S.padBottom };
+  const parts = ctx.chrome?.parts ?? {};
   checkNamed(content, p);
   // A drawn slide is the picture its author made, edge to edge, with nothing of the deck's added: no title, no frame.
   if (content.layout === 'drawn') {
     if (content.figure) figure({ ...content, paragraphs: [] }, { x: 0, y: 0, w: S.width, h: S.height }, p, ctx);
-    if (content.paragraphs.length || content.bullets.length || content.columns.length || content.stats.length || content.table || content.chart || content.quote !== undefined) p.problems.push({ code: 'slide-layout', message: 'a drawn slide shows its picture alone; move its words into the picture, or to Notes:' });
+    if (content.paragraphs.length || content.bullets.length || content.columns.length || content.stats.length || content.table || content.chart || content.quote !== undefined || content.callout !== undefined) p.problems.push({ code: 'slide-layout', message: 'a drawn slide shows its picture alone; move its words into the picture, or to Notes:' });
     return { id: content.id, width: S.width, height: S.height, items: p.items, problems: p.problems };
   }
   switch (content.layout) {
     case 'cover':
-      cover(content, area, p);
+      cover(content, area, p, parts);
       break;
     case 'section':
       section(content, area, p);
@@ -212,15 +42,17 @@ export function layoutSlide(content: SlideContent, ctx: SlideContext): SlideFram
       quote(content, area, p);
       break;
     default: {
-      const body = titled(content, area, p);
-      if (content.layout === 'columns') columns(content, body, p);
+      const head = titled(content, area, p, parts);
+      const body = content.callout !== undefined ? callout(content.callout, head, p, parts) : head;
+      if (content.layout === 'columns') columns(content, body, p, parts);
       else if (content.layout === 'view' || content.layout === 'picture') figure(content, body, p, ctx);
-      else if (content.layout === 'stats') stats(content, body, p);
+      else if (content.layout === 'stats') stats(content, body, p, parts);
       else if (content.layout === 'chart') chart(content, body, p);
       else if (content.layout === 'table') table(content, body, p);
       else flow(content.paragraphs, content.bullets, body, p, S.body, S.bullet, S.sub);
     }
   }
+  if (content.callout !== undefined && ['cover', 'section', 'statement', 'quote'].includes(content.layout)) p.problems.push({ code: 'slide-layout', message: `a ${content.layout} slide draws no callout; give the > line a slide with a title and a body, or make it the slide's quote` });
   if (content.source) sourceLine(content.source, area, p);
   footer(content, ctx, p);
   return { id: content.id, width: S.width, height: S.height, items: p.items, problems: p.problems };
@@ -241,14 +73,40 @@ function checkNamed(c: SlideContent, p: Placer): void {
   if (missing) p.problems.push({ code: 'slide-layout', message: `the slide names layout ${c.layout} and holds nothing it shows` });
 }
 
-/** The title at the top of a content slide; answers the room under it. */
-function titled(c: SlideContent, area: Region, p: Placer): Region {
+/** The title at the top of a content slide, on the style's band and over its rule; answers the room under them. */
+function titled(c: SlideContent, area: Region, p: Placer, parts: SlideParts): Region {
   const t = p.wrap('title', c.title, S.title, 'semibold', area.w, S.titleLine, S.titleLines);
-  const h = p.text(area.x, area.y, t, S.title, 'semibold', 'ink', 'start', 'title') + S.titleGap;
-  return { x: area.x, y: area.y + h, w: area.w, h: area.h - h };
+  let bottom = area.y + t.height;
+  const rule = parts.rule ? { y: bottom + S.ruleGap, w: Math.min(parts.rule.w, area.w), h: parts.rule.h } : undefined;
+  if (rule) bottom = rule.y + rule.h;
+  // The band runs edge to edge from the slide's top to a little under the title and its rule.
+  if (parts.band) {
+    p.items.push({ kind: 'panel', role: 'band', x: 0, y: 0, w: S.width, h: bottom + S.bandPad, radius: 0 });
+    bottom += S.bandPad;
+  }
+  p.text(area.x, area.y, t, S.title, 'semibold', parts.band ? 'band' : 'ink', 'start', 'title');
+  if (rule) p.items.push({ kind: 'panel', role: 'rule', x: area.x, y: rule.y, w: rule.w, h: rule.h, radius: 0 });
+  const top = bottom + S.titleGap;
+  return { x: area.x, y: top, w: area.w, h: area.y + area.h - top };
 }
 
-function cover(c: SlideContent, area: Region, p: Placer): void {
+/** A callout at the foot of the body: its words on its fill, beside a bar; answers the room left above it. */
+function callout(said: string, r: Region, p: Placer, parts: SlideParts): Region {
+  const inner = r.w - S.calloutPadX * 2 - S.calloutBar - S.calloutBarGap;
+  const t = p.wrap('callout', said, S.callout, 'medium', inner, S.calloutLine, S.calloutLines);
+  const h = t.height + S.calloutPadY * 2;
+  const y = r.y + r.h - h;
+  p.items.push({ kind: 'panel', role: 'callout', x: r.x, y, w: r.w, h, radius: parts.callout?.radius ?? S.calloutRadius });
+  p.items.push({ kind: 'panel', role: 'bar', x: r.x + S.calloutPadX, y: y + S.calloutPadY, w: S.calloutBar, h: t.height, radius: S.calloutBar / 2 });
+  p.text(r.x + S.calloutPadX + S.calloutBar + S.calloutBarGap, y + S.calloutPadY, t, S.callout, 'medium', 'callout');
+  return { x: r.x, y: r.y, w: r.w, h: Math.max(0, r.h - h - S.calloutGap) };
+}
+
+function cover(c: SlideContent, full: Region, p: Placer, parts: SlideParts): void {
+  // The style's picture fills the right half, or the whole cover behind the words.
+  const pic = parts.cover?.picture;
+  if (pic) p.items.push(pic.place === 'full' ? { kind: 'art', x: 0, y: 0, w: S.width, h: S.height } : { kind: 'art', x: S.width / 2, y: 0, w: S.width / 2, h: S.height });
+  const area = pic?.place === 'right' ? { ...full, w: S.width / 2 - S.padX * 2 } : full;
   const t = p.wrap('title', c.title, S.cover, 'semibold', area.w, S.coverLine, S.coverLines);
   const subs = c.paragraphs.map((s) => p.fit(s, S.coverSub, 'regular', area.w, UNBOUNDED, S.bodyLine));
   const subH = subs.reduce((a, s) => a + s.height + S.paraGap, 0);
@@ -324,22 +182,36 @@ function flow(paragraphs: readonly string[], bullets: readonly SlideBullet[], r:
   return y - r.y;
 }
 
-function columns(c: SlideContent, r: Region, p: Placer): void {
+/** Columns side by side, each under an accent rule, or each in a card of the same height where the style draws cards. */
+function columns(c: SlideContent, r: Region, p: Placer, parts: SlideParts): void {
   const cols = c.columns.slice(0, S.maxColumns);
   if (c.columns.length > S.maxColumns) p.crowded('columns', c.columns.length, S.maxColumns);
   let top = r.y;
   if (c.paragraphs.length) top += flow(c.paragraphs, [], r, p, S.body, S.bullet, S.sub) + S.paraGap;
   const w = (r.w - S.columnGap * (cols.length - 1)) / Math.max(1, cols.length);
+  const pad = parts.card ? S.cardPad : 0;
+  const start = p.items.length;
+  let deepest = top;
   cols.forEach((col, i) => {
-    const x = r.x + i * (w + S.columnGap);
-    p.items.push({ kind: 'rule', x, y: top, w, h: S.columnRule, tone: 'accent' });
-    let y = top + S.columnRule + S.columnRuleGap;
+    const x = r.x + i * (w + S.columnGap) + pad;
+    const cw = w - pad * 2;
+    let y = top + pad;
+    if (!parts.card) {
+      p.items.push({ kind: 'rule', x, y: top, w, h: S.columnRule, tone: 'accent' });
+      y += S.columnRule + S.columnRuleGap;
+    }
     if (col.heading) {
-      const head = p.wrap(`heading of column ${i + 1}`, col.heading, S.columnHead, 'semibold', w, S.columnHeadLine, S.titleLines);
+      const head = p.wrap(`heading of column ${i + 1}`, col.heading, S.columnHead, 'semibold', cw, S.columnHeadLine, S.titleLines);
       y += p.text(x, y, head, S.columnHead, 'semibold', 'ink') + S.columnHeadGap;
     }
-    flow(col.paragraphs, col.bullets, { x, y, w, h: r.y + r.h - y }, p, S.column, S.column, S.column, S.columnLine);
+    y += flow(col.paragraphs, col.bullets, { x, y, w: cw, h: r.y + r.h - y - pad }, p, S.column, S.column, S.column, S.columnLine);
+    deepest = Math.max(deepest, y);
   });
+  // Every card is as tall as the fullest column, and goes under the words.
+  if (parts.card) {
+    const h = Math.min(r.y + r.h, deepest - S.bulletGap + pad) - top;
+    p.items.splice(start, 0, ...cols.map((_c, i) => ({ kind: 'panel' as const, role: 'card' as const, x: r.x + i * (w + S.columnGap), y: top, w, h, radius: parts.card!.radius })));
+  }
 }
 
 function figure(c: SlideContent, r: Region, p: Placer, ctx: SlideContext): void {
@@ -357,114 +229,31 @@ function figure(c: SlideContent, r: Region, p: Placer, ctx: SlideContext): void 
   p.items.push({ kind: 'figure', figure: c.figure, x: room.x + (room.w - w) / 2, y: room.y + (room.h - h) / 2, w, h });
 }
 
-function stats(c: SlideContent, r: Region, p: Placer): void {
+/** Numbers side by side at one size, each under an accent rule, or each in a card where the style draws cards. */
+function stats(c: SlideContent, r: Region, p: Placer, parts: SlideParts): void {
   const list = c.stats.slice(0, S.maxStats);
   if (c.stats.length > S.maxStats) p.crowded('numbers', c.stats.length, S.maxStats);
   if (!list.length) return;
+  const pad = parts.card ? S.cardPad : 0;
   const w = (r.w - S.statGap * (list.length - 1)) / list.length;
+  const inner = w - pad * 2;
   // The numbers share one size: the largest at which the widest fits its column, down to a floor.
   const widest = Math.max(...list.map((s) => p.fit(s.value, S.stat, 'semibold', UNBOUNDED, 1, S.statLine).width));
-  const size = Math.max(S.statMin, Math.min(S.stat, Math.floor((S.stat * w) / Math.max(1, widest))));
+  const size = Math.max(S.statMin, Math.min(S.stat, Math.floor((S.stat * inner) / Math.max(1, widest))));
   const placed = list.map((s, i) => {
     const value = p.fit(s.value, size, 'semibold', UNBOUNDED, 1, S.statLine);
-    if (value.width > w) p.over(`number ${i + 1}`, s.value, w / value.width);
-    return { value, label: p.wrap(`label of number ${i + 1}`, s.label, S.statLabel, 'regular', w, S.statLabelLine, S.titleLines + 1) };
+    if (value.width > inner) p.over(`number ${i + 1}`, s.value, inner / value.width);
+    return { value, label: p.wrap(`label of number ${i + 1}`, s.label, S.statLabel, 'regular', inner, S.statLabelLine, S.titleLines + 1) };
   });
   const h = Math.max(...placed.map((s) => s.value.height + S.statLabelGap + s.label.height));
   const y = r.y + Math.max(0, (r.h - h) / 2);
   placed.forEach((s, i) => {
     const x = r.x + i * (w + S.statGap);
-    p.items.push({ kind: 'rule', x, y: y - S.columnRuleGap, w, h: S.columnRule, tone: 'accent' });
-    p.text(x, y, s.value, size, 'semibold', 'ink');
-    p.text(x, y + s.value.height + S.statLabelGap, s.label, S.statLabel, 'regular', 'muted');
+    if (parts.card) p.items.push({ kind: 'panel', role: 'card', x, y: y - pad, w, h: h + pad * 2, radius: parts.card.radius });
+    else p.items.push({ kind: 'rule', x, y: y - S.columnRuleGap, w, h: S.columnRule, tone: 'accent' });
+    p.text(x + pad, y, s.value, size, 'semibold', 'ink');
+    p.text(x + pad, y + s.value.height + S.statLabelGap, s.label, S.statLabel, 'regular', 'muted');
   });
-}
-
-/** The tone of each series: the accent first, then the ink, then the muted ink. */
-const SERIES: readonly SlideTone[] = ['accent', 'ink', 'muted'];
-
-/** A number as a chart says it: its places, then its unit. */
-export function chartNumber(v: number, decimals?: number, unit?: string): string {
-  const places = decimals ?? (Number.isInteger(v) ? 0 : Math.abs(v) < 10 ? 1 : 0);
-  return `${v.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places })}${unit ?? ''}`;
-}
-
-function chart(c: SlideContent, r: Region, p: Placer): void {
-  const ch = c.chart;
-  if (!ch) return;
-  let top = r.y;
-  const said = [...(ch.title ? [ch.title] : []), ...c.paragraphs].join(' ');
-  if (said) {
-    const caption = p.wrap('caption', said, S.caption, 'regular', r.w, S.captionLine, S.titleLines);
-    top += p.text(r.x, top, caption, S.caption, 'regular', 'muted') + S.captionGap;
-  }
-  const series = ch.series.slice(0, S.maxSeries);
-  if (ch.series.length > S.maxSeries) p.crowded('series', ch.series.length, S.maxSeries);
-  const max = ch.type === 'bars' ? S.maxBars : S.maxPoints;
-  const labels = ch.labels.slice(0, max);
-  if (ch.labels.length > max) p.crowded(ch.type === 'bars' ? 'bars' : 'points', ch.labels.length, max);
-  if (!labels.length || !series.length) return;
-  const legendH = series.length > 1 ? S.chartLabel * S.chartLabelLine + S.chartGap : 0;
-  const labelH = S.chartLabel * S.chartLabelLine * S.chartLabelLines + S.chartGap;
-  const valueH = S.chartValue * S.chartLabelLine + S.chartGap;
-  const plot: Region = { x: r.x, y: top + valueH, w: r.w, h: r.y + r.h - top - valueH - labelH - legendH };
-  if (plot.h < S.chartMinPlot) {
-    p.over('chart', said, 0);
-    return;
-  }
-  const values = series.flatMap((s) => s.values.slice(0, labels.length)).filter((v): v is number => v !== null && Number.isFinite(v));
-  const hi = Math.max(0, ...values);
-  // A trend whose numbers stand far from zero starts a little under its least, so its shape shows.
-  const least = Math.min(...values);
-  const lo = ch.type === 'trend' && least > 0 && least > hi / 2 ? least - (hi - least) * 0.25 : Math.min(0, least);
-  const span = hi - lo || 1;
-  const yOf = (v: number): number => plot.y + plot.h - ((v - lo) / span) * plot.h;
-  const slot = plot.w / labels.length;
-  const say = (v: number): string => chartNumber(v, ch.decimals, ch.unit);
-  if (ch.type === 'bars') {
-    const w = (slot * S.chartBar) / series.length;
-    labels.forEach((_l, i) => {
-      series.forEach((s, k) => {
-        const v = s.values[i];
-        if (v === null || v === undefined || !Number.isFinite(v)) return;
-        const x = plot.x + i * slot + (slot - w * series.length) / 2 + k * w;
-        const y0 = yOf(Math.max(0, lo)), y1 = yOf(v);
-        p.items.push({ kind: 'bar', x, y: Math.min(y0, y1), w, h: Math.max(1, Math.abs(y0 - y1)), tone: SERIES[k]! });
-        if (series.length === 1) p.text(x + w / 2, Math.min(y0, y1) - valueH + S.chartGap / 2, p.fit(say(v), S.chartValue, 'semibold', slot, 1, S.chartLabelLine), S.chartValue, 'semibold', 'ink', 'middle');
-      });
-    });
-  } else {
-    const step = labels.length > 1 ? plot.w / (labels.length - 1) : 0;
-    series.forEach((s, k) => {
-      const points = s.values.slice(0, labels.length).flatMap((v, i) => (v === null || !Number.isFinite(v) ? [] : [{ x: plot.x + i * step, y: yOf(v) }]));
-      if (!points.length) return;
-      p.items.push({ kind: 'line', points, tone: SERIES[k]! });
-      const last = s.values.slice(0, labels.length).filter((v): v is number => v !== null && Number.isFinite(v)).pop()!;
-      const end = points[points.length - 1]!;
-      p.text(end.x, end.y - valueH, p.fit(say(last), S.chartValue, 'semibold', slot * 2, 1, S.chartLabelLine), S.chartValue, 'semibold', SERIES[k]!, labels.length > 1 ? 'end' : 'start');
-    });
-  }
-  p.items.push({ kind: 'rule', x: plot.x, y: yOf(Math.max(0, lo)), w: plot.w, h: S.chartBase, tone: 'muted' });
-  // A trend with many points names only some, evenly, always the first and the last.
-  const every = ch.type === 'trend' ? Math.max(1, Math.ceil(labels.length / 8)) : 1;
-  const labelY = plot.y + plot.h + S.chartGap;
-  labels.forEach((l, i) => {
-    if (i % every && i !== labels.length - 1) return;
-    const x = ch.type === 'bars' ? plot.x + i * slot + slot / 2 : plot.x + i * (labels.length > 1 ? plot.w / (labels.length - 1) : 0);
-    const anchor = ch.type === 'bars' ? 'middle' : i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle';
-    const width = ch.type === 'bars' ? slot - S.chartGap / 2 : slot * every;
-    p.text(x, labelY, p.fit(l, S.chartLabel, 'regular', width, S.chartLabelLines, S.chartLabelLine), S.chartLabel, 'regular', 'muted', anchor);
-  });
-  if (legendH) {
-    let x = plot.x;
-    const y = r.y + r.h - S.chartLabel * S.chartLabelLine;
-    series.forEach((s, k) => {
-      p.items.push({ kind: 'bar', x, y: y + (S.chartLabel * S.chartLabelLine - S.chartSwatch) / 2, w: S.chartSwatch, h: S.chartSwatch, tone: SERIES[k]! });
-      const name = p.fit(s.name, S.chartLabel, 'regular', r.w / series.length - S.chartSwatch - S.chartGap * 2, 1, S.chartLabelLine);
-      p.text(x + S.chartSwatch + S.chartGap / 2, y, name, S.chartLabel, 'regular', 'muted');
-      x += S.chartSwatch + S.chartGap + name.width + S.chartGap * 2;
-    });
-  }
 }
 
 /** Where a bound block's rows came from, on one line under the body. */

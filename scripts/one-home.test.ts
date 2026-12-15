@@ -136,7 +136,7 @@ const NOT_A_SIZE: readonly { readonly file?: string; readonly re: RegExp; readon
   { re: /\/ #/, why: 'a fraction' },
   { file: 'arrange/flow.ts', re: /ROLE_RANK|rank >= #/, why: 'the rank of a role' },
   { file: 'explore.ts', re: /limit = #|internal >= #/, why: 'how many candidates, and how many inside' },
-  { file: 'slide.ts', re: /Math\.abs\(v\) < # \?/, why: 'a number under ten keeps one place' },
+  { file: 'slide-chart.ts', re: /Math\.abs\(v\) < # \?/, why: 'a number under ten keeps one place' },
   { file: 'labels.ts', re: /far = k >= 2 \? #/, why: 'the penalty for a far spot' },
   { file: 'relation.ts', re: /n \+= #/, why: 'how many conflicts a touch counts as' },
   { file: 'route.ts', re: /\b\w+(?:Cost|Factor|Weight): #/, why: "the router's costs and factors" },
