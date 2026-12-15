@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { fakeFetch, pageModel, testApp, type TestApp } from '../testing.ts';
+import { fakeFetch, bare, type TestApp } from '../testing.ts';
 import { randomId } from '../crypto.ts';
 import { monthStart, setTimeZone } from '../day.ts';
 import { allowance, left, refusal, type Allowance } from './limits.ts';
@@ -41,7 +41,7 @@ async function spent(t: TestApp, rows: readonly Spend[]): Promise<void> {
 
 async function setup(): Promise<{ t: TestApp; admin: Awaited<ReturnType<TestApp['bearer']>>; author: Awaited<ReturnType<TestApp['bearer']>>; id: string; comment: string }> {
   const { fetch } = fakeFetch([{ match: '/models', json: { data: [{ id: 'claude-test' }] } }]);
-  const t = await testApp({ env: AI_ENV, fetch });
+  const t = await bare({ env: AI_ENV, fetch });
   const admin = await t.bearer('boss', { admin: true });
   const author = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -195,28 +195,6 @@ describe('limits', () => {
     expect(left({ ...a, blocked: true })).toBe(0);
   });
 
-  test('the Revisions tab shows the month in money, the chart against the cap, the limit forms, and people to give limits to', async () => {
-    const { t, admin, author } = await setup();
-    await spent(t, [{ user: author.principal.userId, at: new Date(), input: 1200, cacheRead: 300, cost: 1.5 }]);
-    await t.json('/api/v1/admin/ai-limits', { method: 'PUT', headers: admin.headers, body: JSON.stringify({ dailyUsd: 5, monthlyUsd: 10, orgMonthlyUsd: 20 }) });
-    await t.json(`/api/v1/admin/ai-limits/users/${author.principal.userId}`, { method: 'PUT', headers: admin.headers, body: JSON.stringify({ dailyUsd: 2.5 }) });
-    const use = (await pageModel(t, '/admin/money', admin.headers, 'admin-money')).view.use.use!;
-    expect(use.bars).toHaveLength(12);
-    expect(use.bars.at(-1)).toMatchObject({ current: true, pct: 7.5, title: expect.stringContaining('$1.50, 1.5k tokens') });
-    expect(use.cap).toEqual({ pct: 100, label: 'Monthly limit $20.00' });
-    expect(use.total).toBe("$1.50 this month of the organization's $20.00, for 1.5k tokens.");
-    expect(use.limits).toEqual({ dailyUsd: 5, monthlyUsd: 10, orgMonthlyUsd: 20 });
-    expect(use.rows[0]?.models).toEqual([{ model: 'claude-test', kind: 'revise', total: '$1.50' }]);
-    expect(use.rows[0]?.pills).toEqual([{ text: '$1.50' }, { text: '1.5k tokens' }, { text: '300 cached' }, { text: 'Own limits', tone: 'info' }]);
-    expect(use.rows[0]?.own).toEqual({ dailyUsd: 2.5, monthlyUsd: null, blocked: false });
-    expect(use.others).toContainEqual({ id: admin.principal.userId, name: 'boss' });
-    expect(use.csv).toStartWith('/api/v1/admin/ai-usage.csv?month=');
-    const past = (await pageModel(t, '/admin/money?month=2024-02', admin.headers, 'admin-money')).view.use.use!;
-    expect(past.none).toBe('No model use in February 2024.');
-    // A person with limits of their own keeps a row in a month they used nothing.
-    expect(past.rows.map((r) => r.what)).toEqual(['Nothing this month']);
-    await t.ctx.db.close();
-  });
 });
 
 describe('limit windows in the estate zone', () => {

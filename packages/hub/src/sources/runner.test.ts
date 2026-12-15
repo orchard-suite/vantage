@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { createRegistry, decodeKept, runConnectorOnce, type Connector, type FetchLike } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { keptKey, PUSH_MAX_BYTES } from '../api/push.ts';
 import { readHistory } from './history.ts';
@@ -21,7 +21,7 @@ const quiet = { debug() {}, info() {}, warn() {}, error() {} };
 
 describe('connector runner', () => {
   test('signs in as its client with a workload identity token, reads its settings, runs its kind, and pushes', async () => {
-    const t = await testApp();
+    const t = await bare();
     const author = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
     const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Azure', slug: 'azure', connector: 'push', clientId: 'app-1' }) });
@@ -60,7 +60,7 @@ describe('connector runner', () => {
   });
 
   test('reads what the connector kept before a run, stores what it kept after, and stores nothing when nothing changed', async () => {
-    const t = await testApp();
+    const t = await bare();
     const author = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
     const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Counter', slug: 'counter', connector: 'push', clientId: 'app-2' }) });
@@ -108,7 +108,7 @@ describe('connector runner', () => {
   });
 
   test('a run of many repositories lands in pushes under the limit, and the hub keeps each history', async () => {
-    const t = await testApp();
+    const t = await bare();
     const author = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
     const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Code', slug: 'code', connector: 'push', clientId: 'app-4' }) });
@@ -155,7 +155,7 @@ describe('connector runner', () => {
   });
 
   test('a run longer than its token asks for a new one before it lapses, and a call the hub refuses as signed out goes once more', async () => {
-    const t = await testApp();
+    const t = await bare();
     const author = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
     const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Long', slug: 'long', connector: 'push', clientId: 'app-5' }) });
@@ -183,7 +183,7 @@ describe('connector runner', () => {
   });
 
   test('a run that fails stores what it held, over what it began with, and nothing it only set', async () => {
-    const t = await testApp();
+    const t = await bare();
     const author = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
     const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Halfway', slug: 'halfway', connector: 'push', clientId: 'app-6' }) });

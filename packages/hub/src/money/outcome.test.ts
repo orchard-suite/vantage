@@ -1,6 +1,6 @@
 /** An outcome's money reads beside its work (VAN-0007): a budget, spend from logged hours at the rate and from run costs, the forecast, a parent's rollup, and the program read's list, only to readers of numbers about people (VAN-3094). */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
 import { replaceScopes } from '../scopes/repo.ts';
@@ -25,7 +25,7 @@ const KINDS = [
 ];
 
 async function world() {
-  const t = await testApp();
+  const t = await bare();
   opened.push(t);
   const ada = await t.bearer('ada', { admin: true });
   const bob = await t.bearer('bob');

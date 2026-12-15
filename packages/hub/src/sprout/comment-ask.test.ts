@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { bare, SAMPLE_YAML } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { postComment } from '../mentions.ts';
 import { CALLS_SPROUT } from './comment-ask.ts';
@@ -8,7 +8,7 @@ import type { EventBody } from './contract.ts';
 const ON = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' };
 
 async function seeded(env: Record<string, string> = ON) {
-  const t = await testApp({ env });
+  const t = await bare({ env });
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
   const doc = (await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) })).body['document'] as { id: string; slug: string; name: string };

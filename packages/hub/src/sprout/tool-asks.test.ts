@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare, type TestApp } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import type { Answer, Ask } from './contract.ts';
 import { answerTool, SECRET_TOOL_ID, type ToolAsks } from './tool-asks.ts';
 
-function asker(t: Awaited<ReturnType<typeof testApp>>, answer: Answer | undefined) {
+function asker(t: TestApp, answer: Answer | undefined) {
   const asked: Ask[] = [];
   let planned = 0;
   const asks: ToolAsks = { db: t.ctx.db, orgId: 'default', ask: async (body) => (asked.push(body), answer), planTaken: async () => void planned++ };
@@ -12,7 +12,7 @@ function asker(t: Awaited<ReturnType<typeof testApp>>, answer: Answer | undefine
 }
 
 test('a secret ask waits on the person, says when it replaces one, and goes on only once the value is saved', async () => {
-  const t = await testApp();
+  const t = await bare();
   const input = { name: 'orrery/read', label: 'The Orrery read token', reason: 'The Orrery connector reads the catalog with it.' };
   const saved = asker(t, { saved: true });
   expect(await answerTool(SECRET_TOOL_ID, input, saved.asks)).toEqual({ behavior: 'allow', updatedInput: input });
@@ -30,7 +30,7 @@ test('a secret ask waits on the person, says when it replaces one, and goes on o
 });
 
 test('a question and a plan wait on the person as before, and any other tool runs as asked', async () => {
-  const t = await testApp();
+  const t = await bare();
   const plan = asker(t, { allow: true });
   expect(await answerTool('ExitPlanMode', { plan: '1. Draw it' }, plan.asks)).toEqual({ behavior: 'allow', updatedInput: { plan: '1. Draw it' } });
   expect(plan.planned()).toBe(1);

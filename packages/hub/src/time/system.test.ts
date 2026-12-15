@@ -1,7 +1,7 @@
 /** Hours from a time system (VAN-3097): whole periods replaced, people and programs matched when read, capacity from the calendar, utilization behind the analytics grant, and labor cost by program for the catalog. */
 import { describe, expect, test } from 'bun:test';
 import { TimeSchema, type TimeInput } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { sourceById } from '../sources/repo.ts';
 import { ingestBatch } from '../sources/ingest.ts';
@@ -42,7 +42,7 @@ const OCTOBER: TimeInput = {
 };
 
 async function seeded() {
-  const t = await testApp();
+  const t = await bare();
   const root = await t.bearer('root', { admin: true });
   const ada = await t.bearer('ada', { admin: false });
   const carol = await t.bearer('carol', { admin: false });
