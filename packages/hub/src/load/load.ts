@@ -11,7 +11,7 @@ import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { createLoadMetrics, type LoadMetrics } from '../metrics.ts';
 import { Budgets } from './budgets.ts';
-import { Ledger } from './ledger.ts';
+import { Ledger, type SlowStatement } from './ledger.ts';
 import { newWork, PARTS, sourceOf, type Area, type Work } from './work.ts';
 
 /** Routes that wait on purpose (a long poll) or only say the pod is up: counted as calls, never as the hub's time. */
@@ -138,7 +138,7 @@ export class Load {
     if (area === 'idle') return;
     this.ledger.note('area', area, { calls: 1, ms: r.ms });
     this.parts(work, r.ms);
-    this.ledger.slow({ at: new Date(), kind: tool ? 'tool' : 'route', name: tool ? work.name.slice(5) : route, caller: work.caller, ms: r.ms, status: r.status, parts: this.split(work, r.ms) });
+    this.ledger.slow({ at: new Date(), kind: tool ? 'tool' : 'route', name: tool ? work.name.slice(5) : route, caller: work.caller, ms: r.ms, status: r.status, parts: this.split(work, r.ms), statements: busiest(work) });
   }
 
   /**
@@ -171,7 +171,7 @@ export class Load {
     this.metrics.jobWait.record(j.waitMs / 1000, { task: j.kind });
     this.ledger.note('area', 'jobs', { calls: 1, ms: j.ms });
     this.parts(work, j.ms);
-    this.ledger.slow({ at: new Date(), kind: 'job', name: j.kind, caller: work.source, ms: j.ms, ...(j.failed ? { status: 500 } : {}), parts: this.split(work, j.ms) });
+    this.ledger.slow({ at: new Date(), kind: 'job', name: j.kind, caller: work.source, ms: j.ms, ...(j.failed ? { status: 500 } : {}), parts: this.split(work, j.ms), statements: busiest(work) });
   }
 
   /** A call to the file store, by its operation. */
@@ -221,4 +221,16 @@ export class Load {
     this.ledger.note('part', `${work.name}\town`, { calls: 1, ms: own });
     this.metrics.part.record(own / 1000, { area: work.area, part: 'own' });
   }
+}
+
+/** How many of a slow piece of work's statements it keeps, and how much of each one's text. */
+const BUSIEST = 5;
+const SQL_MAX = 400;
+
+/** A piece of work's statements that took longest, all their calls together: what a slow call is first read for. */
+export function busiest(work: Work): SlowStatement[] {
+  return [...(work.statements ?? [])]
+    .sort((a, b) => b[1].ms - a[1].ms)
+    .slice(0, BUSIEST)
+    .map(([sql, s]) => ({ sql: sql.replace(/\s+/g, ' ').trim().slice(0, SQL_MAX), calls: s.calls, ms: Math.round(s.ms) }));
 }

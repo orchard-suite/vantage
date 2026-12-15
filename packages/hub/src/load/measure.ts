@@ -23,8 +23,8 @@ const outsideOf = (ledger: Ledger, p: Part) => (ms: number) => ledger.note('part
 export function measuredDb(db: Db, load: Load): Db {
   const outside = outsideOf(load.ledger, 'db');
   const wrap = (d: Db): Db => ({
-    query: <T extends object>(text: string, params?: readonly unknown[]) => (seen(text), timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length)),
-    exec: (text) => (seen(text), timed('db', () => d.exec(text), outside)),
+    query: <T extends object>(text: string, params?: readonly unknown[]) => (seen(text), timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text)),
+    exec: (text) => (seen(text), timed('db', () => d.exec(text), outside, undefined, text)),
     // What a transaction wrote is in or gone once it ends; the request's loader reads again either way.
     transaction: (fn) => d.transaction((tx) => fn(wrap(tx))).finally(forgetAll),
     listen: (channel, handler) => d.listen(channel, handler),
