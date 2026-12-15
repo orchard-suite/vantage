@@ -70,6 +70,8 @@ export interface Principal {
   readonly background?: { readonly kind: 'delegation' | 'routine'; readonly ref: string };
   /** A Platform admin's call that asks for restricted workspaces on purpose (VAN-2023): estate reach includes them, read only, and each read is audited. */
   readonly restrictedRead?: true;
+  /** The restricted areas a Platform admin opened from the Control room, held on their browser session (VAN-2039): each opens to them read only. */
+  readonly opened?: readonly string[];
   /** The call is an import's (VAN-3027): the import verb, or a call the importer marks with the import header. What it writes is the import's. */
   readonly importing?: true;
   /** A person's pick of light or dark, read with the rest of their row; absent follows their system. */

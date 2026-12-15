@@ -204,10 +204,12 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean; list
     if (protects(r) && opts.listing && marks(p)) continue;
     // A Platform admin who views the hub as its person never sees an area that protects (VAN-2023).
     if (protects(r) && p.viewAs) continue;
-    // A restricted workspace opens only to its own people (VAN-2023, VAN-2025): estate reach and a job's own agent leave it out, unless a Platform admin asks for it on purpose, and then only to read.
+    // A restricted workspace opens only to its own people (VAN-2023, VAN-2025): estate reach and a job's own agent leave it out, unless a Platform admin asks for it on purpose or opened it (VAN-2039), and then only to read.
     if (r.level === RESTRICTED && Number(rank) === 0) {
-      if (!p.restrictedRead) continue;
-      await auditRestricted(db, p, r);
+      // An area the admin opened from the Control room was logged when it opened (VAN-2039).
+      const opened = p.opened?.includes(r.id) === true;
+      if (!p.restrictedRead && !opened) continue;
+      if (!opened) await auditRestricted(db, p, r);
       out.push({ ...r, granted: 'viewer', role: 'viewer' });
       continue;
     }

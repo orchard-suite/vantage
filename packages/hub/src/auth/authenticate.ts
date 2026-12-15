@@ -18,6 +18,7 @@ import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal, SystemRole } from './principal.ts';
+import { openedIn, opensAreas } from '../areas/open.ts';
 import { IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
 import { appOf } from '../tracking/apps.ts';
@@ -50,10 +51,13 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
 
 /**
  * A Platform admin's explicit ask for restricted workspaces (VAN-2023): the
- * header on a call, or `restricted=read` on an admin's page. Anyone else
+ * areas they opened from the Control room (VAN-2039), or, for every one, the
+ * header on a call or `restricted=read` on an admin's page. Anyone else
  * who asks gets nothing more, and the log says so.
  */
 function withRestricted(a: Authenticated, req: Request, log: Logger): Authenticated {
+  const opened = a.principal && opensAreas(a.principal) ? openedIn(req.headers.get('cookie') ?? undefined) : [];
+  if (opened.length) a = { ...a, principal: { ...a.principal!, opened } };
   const asked = req.headers.get(RESTRICTED_HEADER)?.trim() === 'read' || new URL(req.url).searchParams.get('restricted') === 'read';
   if (!asked || !a.principal) return a;
   if (!overrides(a.principal) || a.principal.agent) {

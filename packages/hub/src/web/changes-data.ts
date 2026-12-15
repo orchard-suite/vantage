@@ -7,7 +7,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { dayOf, instantOf, wallOf } from '../day.ts';
-import { unseenBy } from '../audit.ts';
+import { areaRowsSeen, unseenBy } from '../audit.ts';
 import { MACHINE_ACTS } from './change-words.ts';
 import type { ChangesFilter, Undo } from './changes-shape.ts';
 
@@ -39,6 +39,8 @@ export interface MachineHour {
 export interface ChangesAsk extends ChangesFilter {
   /** Who reads: an admin's look at them stays out (VAN-2036 point 6). */
   readonly reader: string;
+  /** Whether the reader sees restricted areas: a Platform admin alone (VAN-2039). */
+  readonly seesAreas: boolean;
   readonly since: Date;
   readonly until?: Date;
   /** Only these acts, as the Control room asks for an admin's. */
@@ -77,7 +79,7 @@ function where(ask: ChangesAsk): {
   const params: unknown[] = [ask.since];
   const add = (v: unknown): string => `$${params.push(v) + 1}`;
   const parts = ['a.org_id = $1', 'a.at >= $2'];
-  parts.push(unseenBy('a', add(ask.reader)));
+  parts.push(unseenBy('a', add(ask.reader)), areaRowsSeen('a', ask.seesAreas));
   if (ask.until) parts.push(`a.at < ${add(ask.until)}`);
   if (ask.whats) parts.push(`a.what = any(${add([...ask.whats])}::text[])`);
   if (ask.kinds) parts.push(`split_part(a.what, '.', 1) = any(${add([...ask.kinds])}::text[])`);
@@ -162,14 +164,14 @@ export async function changeOptions(
   readonly workspaces: readonly { id: string; label: string }[];
 }> {
   const [who, kinds, spaces] = await Promise.all([
-    db.query<{ id: string; label: string }>(`select distinct u.id, coalesce(lower(u.email), u.display_name, u.subject) as label from audit a join users u on u.id = split_part(a.who, ' ', 1) where a.org_id = $1 and a.at >= $2 and a.at < $3 and ${unseenBy('a', '$4')} and not ${MACHINE} order by 2`, [
+    db.query<{ id: string; label: string }>(`select distinct u.id, coalesce(lower(u.email), u.display_name, u.subject) as label from audit a join users u on u.id = split_part(a.who, ' ', 1) where a.org_id = $1 and a.at >= $2 and a.at < $3 and ${unseenBy('a', '$4')} and ${areaRowsSeen('a', ask.seesAreas)} and not ${MACHINE} order by 2`, [
       orgId,
       ask.since,
       ask.until ?? FAR,
       ask.reader,
     ]),
-    db.query<{ kind: string }>(`select distinct split_part(a.what, '.', 1) as kind from audit a where a.org_id = $1 and a.at >= $2 and a.at < $3 and ${unseenBy('a', '$4')} order by 1`, [orgId, ask.since, ask.until ?? FAR, ask.reader]),
-    db.query<{ id: string; label: string }>('select id, name as label from workspaces where org_id = $1 order by lower(name)', [orgId]),
+    db.query<{ kind: string }>(`select distinct split_part(a.what, '.', 1) as kind from audit a where a.org_id = $1 and a.at >= $2 and a.at < $3 and ${unseenBy('a', '$4')} and ${areaRowsSeen('a', ask.seesAreas)} order by 1`, [orgId, ask.since, ask.until ?? FAR, ask.reader]),
+    db.query<{ id: string; label: string }>(`select id, name as label from workspaces where org_id = $1${ask.seesAreas ? '' : " and not (kind = 'area' and level = 'restricted')"} order by lower(name)`, [orgId]),
   ]);
   return { people: who, kinds: kinds.map((k) => k.kind), workspaces: spaces };
 }

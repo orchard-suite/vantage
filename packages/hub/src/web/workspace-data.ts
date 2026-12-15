@@ -7,7 +7,7 @@ import { FOLDER_SEP, folderPaths, folderTree, foldersOf } from '../documents/fol
 import { hiddenFolders } from '../documents/folder-moves.ts';
 import type { Reader } from '../access/narrowing.ts';
 import type { Db } from '../db/db.ts';
-import { unseenBy } from '../audit.ts';
+import { areaRowsSeen, unseenBy } from '../audit.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import { agentLabel } from '../auth/agents.ts';
@@ -131,6 +131,7 @@ export async function workspaceActivity(db: Db, ws: AccessibleWorkspace, reader:
       where a.org_id = $1
         and (a.target = $2 or d.workspace_id = $3 or p.workspace_id = $3 or dr.workspace_id = $3)
         and ${unseenBy('a', '$5')}
+        and ${areaRowsSeen('a', true)}
       order by a.at desc
       limit $4`,
     [ws.org_id, `workspace:${ws.id}`, ws.id, limit, reader],

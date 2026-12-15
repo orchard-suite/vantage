@@ -78,6 +78,25 @@ export const OVERSIGHT_ACTS = ['view_as.start', 'day.read_as', 'transcript.read_
 /** SQL that leaves out of an audit read the oversight rows about its reader; `reader` is the placeholder that holds the reader's id. */
 export const unseenBy = (alias: string, reader: string): string => `not (${alias}.what = any('{${OVERSIGHT_ACTS.join(',')}}'::text[]) and ${alias}.details ->> 'about' = ${reader})`;
 
+/** Every audit target that sits in a restricted area: the area itself, and what it holds. */
+const IN_AREAS = `select 'workspace:' || w.id from workspaces w where w.kind = 'area' and w.level = 'restricted'
+  union all select 'document:' || d.id from documents d join workspaces w on w.id = d.workspace_id where w.kind = 'area' and w.level = 'restricted'
+  union all select 'connector:' || s.id from sources s join workspaces w on w.id = s.workspace_id where w.kind = 'area' and w.level = 'restricted'`;
+
+/**
+ * SQL that keeps restricted areas out of an audit read (VAN-2039). A
+ * Platform admin's read of an area shows to no one: the hub keeps it for an
+ * export, never for a page. A reader who may not see areas (`seesAreas`
+ * false: anyone below a Platform admin, outside the area's own activity)
+ * also sees no act on an area or on a thing in one, and no person's area
+ * turned on or off, so no row tells them an area exists.
+ */
+export function areaRowsSeen(alias: string, seesAreas: boolean): string {
+  const reads = `${alias}.what <> 'restricted.read'`;
+  if (seesAreas) return reads;
+  return `${reads} and not (${alias}.what = 'user.update' and ${alias}.details -> 'area' is not null) and ${alias}.target not in (${IN_AREAS})`;
+}
+
 export interface AuditRow {
   readonly id: string;
   readonly who: string;
@@ -91,10 +110,10 @@ export interface AuditRow {
   readonly at: Date;
 }
 
-/** The audit rows its reader may see, newest first: never an admin's look at the reader (VAN-2036 point 6). */
-export async function listAudit(db: Db, orgId: string, reader: string, opts: { target?: string; limit?: number; before?: Date } = {}): Promise<AuditRow[]> {
+/** The audit rows its reader may see, newest first: never an admin's look at the reader (VAN-2036 point 6), and areas only as `seesAreas` lets them (VAN-2039). */
+export async function listAudit(db: Db, orgId: string, reader: string, seesAreas: boolean, opts: { target?: string; limit?: number; before?: Date } = {}): Promise<AuditRow[]> {
   const params: unknown[] = [orgId, reader];
-  let where = `org_id = $1 and ${unseenBy('audit', '$2')}`;
+  let where = `org_id = $1 and ${unseenBy('audit', '$2')} and ${areaRowsSeen('audit', seesAreas)}`;
   if (opts.target) {
     params.push(`${opts.target}%`);
     where += ` and target like $${params.length}`;

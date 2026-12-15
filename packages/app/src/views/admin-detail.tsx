@@ -11,6 +11,7 @@ import { CAPS } from '../../../hub/src/web/admin-caps.ts';
 import { orgHref } from '../../../hub/src/web/organization-paths.ts';
 import { PageHeader, PersonFace } from '../kit/marks.tsx';
 import { CallForm } from '../kit/settings.tsx';
+import { AreasSection } from './admin-areas.tsx';
 import { AdminAct, AdmSec, DiskBar, DiskWhole, Flows, Named, Pill, Pills, Treemap, ViewAs, WsList } from '../kit/admin.tsx';
 
 type Ws = ViewOf<'admin-workspace'>;
@@ -171,6 +172,7 @@ export function AdminWorkspace({ view: m }: { readonly view: Ws }) {
       <AdmSec id="s-access" title="Who can do what">
         <AccessGrid m={m} />
       </AdmSec>
+      <AreasSection rows={m.areas} of={m.name} />
       <AdmSec id="s-diagrams" title="Diagrams" count={m.diagrams.length} note="Biggest first. Disk counts every version kept and every picture drawn from them. Reaches is everyone who can open the space, plus live guest links.">
         <Diagrams m={m} />
       </AdmSec>
