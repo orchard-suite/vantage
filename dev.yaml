@@ -4,8 +4,11 @@
 #   dev deploy cluster       the hub in your own environment, on an empty database
 #   dev deploy perf          a perf twin: the hub on a copy of production's
 #                            database, restored under one approval when it is
-#                            made (DEV-3003), and its load test run once beside it
-#   dev logs bench --since 4h --json   the load test's tables and its run.json
+#                            made (DEV-3003), and one step of its bench beside it
+#   bun scripts/bench/twin.ts --env <twin>   the bench's steps through every
+#                            stage (VAN-0016), the twin saved at each (DEV-3005)
+#   dev env reset <stage>    the twin back at a saved stage, to measure again
+#   dev env park | wake      the twin stopped between sprints, and started
 #   dev env rm --kind perf   removes the twin, its copy with it
 #
 # No environment has a host: the hub signs people in from the proxy's headers,

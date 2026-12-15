@@ -1241,33 +1241,41 @@ nightly checks.
   bench, so the bench can be its made-up people. The repository's
   `dev.yaml` makes one: `dev deploy perf` restores the copy, deploys the
   hub's web and worker on it from plain manifests (`deploy/dev/hub`, since
-  dev deploys no Helm), and runs the load test once beside them as a job
-  (`deploy/dev/bench`), which pads the twin ten times and runs 1, 10, and
-  200 people. `dev logs bench --since 4h --json` reads its tables and its
-  run, and `dev env rm --kind perf` removes the twin. The twin's hub sets
-  nothing that reaches outside (notifications, broker, catalog, index,
-  model), and its keys are its own, so credentials stored in the copy stay
-  sealed. The same steps by hand, from anywhere that reaches the twin:
+  dev deploys no Helm), and runs one step of the bench beside them as a
+  job (`deploy/dev/bench`). The bench measures in stages (VAN-0016): 1x,
+  the 10M goal (about ten million events), 10x, and 100x, each at 1, 10,
+  and 200 people. A step makes the crew the bench acts as (twenty made-up
+  people with the share of the hub they own), fills the twin to its next
+  stage, or measures the stage it holds. Where it stands lives in the
+  twin's own database, in the `bench` schema, beside production's shape,
+  counted once before the bench wrote anything, so a fill never counts
+  its own padding. `bun scripts/bench/twin.ts --env <twin> [--until 10x]`
+  drives the steps from a machine that reaches the controller: it deploys
+  each step, reads its result from the bench's log, saves the twin at
+  each stage it fills to (`dev env save <stage>`, DEV-3005), and writes
+  each measured stage's run to `out/bench`. A later test starts from a
+  saved stage with `dev env reset <stage>` and one more step. Between
+  sprints `dev env park` stops the twin and its copy server, and `dev env
+  wake` starts them. A fill that stops part way leaves the twin between
+  two sizes, and the next step refuses until it is reset. The twin's hub
+  sets nothing that reaches outside (notifications, broker, catalog,
+  index, model), and its keys are its own, so credentials stored in the
+  copy stay sealed. A step by hand, from anywhere that reaches the twin:
 
   ```sh
-  bun scripts/bench/perf.ts pad --hub http://localhost:8080 \
-    --database-url postgres://...twin... [--times 10]
-  bun scripts/bench/perf.ts run --hub http://localhost:8080 \
-    [--levels 1,10,200] [--seconds 60] [--redraws 1] [--json run.json] \
-    [--database-url ... --statements]
+  bun scripts/bench/perf.ts step --hub http://localhost:8080 \
+    --database-url postgres://...twin... [--stages 1x,10m,10x,100x] \
+    [--levels 1,10,200] [--seconds 60] [--redraws 1] [--json step.json]
   ```
 
-  `pad` makes the bench's lead, `person-1@example.com`, the twin's admin
-  in the twin's database, reads the twin's census (counts only), and
-  builds `--times` minus one more of the same shape through the twin's
-  API with the scenario script, all made up. `run` drives page loads,
-  reads, writes, patches, and agents' tools at each level of people, with
-  `--redraws` bulk redraws a minute beside them (a new space icon
-  re-renders every document in the space), and prints p50, p95, and p99
-  for each surface, then the hub's own timings of the same routes from
-  its ledger: on a twin nobody else uses, the two measure the same loads,
-  from outside and from inside. Remove the twin with dev when the run is
-  recorded; its database goes with it. `perf.ts drop` refuses a twin.
+  A measure drives page loads, reads, writes, patches, and agents' tools
+  at each level of people, with `--redraws` bulk redraws a minute beside
+  them (a new space icon re-renders every document in the space), and
+  keeps p50, p95, and p99 for each surface, then the hub's own timings of
+  the same routes from its ledger: on a twin nobody else uses, the two
+  measure the same loads, from outside and from inside. A level with
+  more people than the crew has each of them work in several sessions at
+  once. `perf.ts drop` refuses a twin; dev removes it, with its database.
 - `scripts/bench/access.ts` times the check that hides restricted,
   unbundled, and sensitive documents (VAN-2012, VAN-3049) at the three
   sizes of ORC-1009 (`--size small|medium|large`). It seeds an

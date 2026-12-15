@@ -1,4 +1,5 @@
-# The load test of a perf twin, run once inside the environment beside the hub.
+# One step of a perf twin's bench, run once inside the environment beside
+# the hub. A fill to 100x runs for days, so the job may too.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -6,7 +7,7 @@ metadata:
   labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: bench }
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 14400
+  activeDeadlineSeconds: 604800
   template:
     metadata:
       labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: bench }
@@ -22,7 +23,7 @@ spec:
           image: vantage-bench
           command: ["/bench/bench.sh"]
           env:
-            - { name: TIMES, value: "10" }
+            - { name: STAGES, value: "1x,10m,10x,100x" }
             - { name: LEVELS, value: "1,10,200" }
             - { name: SECONDS_EACH, value: "60" }
             - { name: REDRAWS, value: "1" }

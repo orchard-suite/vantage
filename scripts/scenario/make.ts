@@ -92,6 +92,8 @@ export interface MakeOptions {
   readonly mark?: string;
   /** The hub's public address, which every write names as its origin; the first web process's by default. */
   readonly origin?: string;
+  /** How many people earlier runs on this hub made: this run's are numbered after them. Its lead stays person-1. */
+  readonly first?: number;
   readonly log?: (line: string) => void;
 }
 
@@ -113,10 +115,11 @@ export async function makeScenario(hubs: string | readonly string[], shape: Shap
     for (const r of results) if (r.status === 'refused' && refused.length < 50) refused.push(r.line.slice(0, 200));
   };
   const at = (n: number): string => urls[n % urls.length]!;
-  const personIn = (r: number, p: number): string => `person-${r * shape.people + p + 1}@${domain}`;
+  const first = o.first ?? 0;
+  const personIn = (r: number, p: number): string => `person-${first + r * Math.max(1, shape.people) + p + 1}@${domain}`;
   const door = new Map<string, Person>();
   const as = (email: string, n = 0): Person => door.get(`${email}#${n}`) ?? door.set(`${email}#${n}`, new Person(at(n), email, `${email}#${run}#${n}`, o.origin ?? urls[0]!)).get(`${email}#${n}`)!;
-  const lead = personIn(0, 0);
+  const lead = `person-1@${domain}`;
   const replicas = Array.from({ length: scale }, (_, r) => r);
   const people = replicas.flatMap((r) => Array.from({ length: Math.max(1, shape.people) }, (_, p) => personIn(r, p)));
   const ids = new Map<string, string>([[lead, (await as(lead).call<{ userId: string }>('GET', '/me')).userId]]);
