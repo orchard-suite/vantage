@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.107.0](https://github.com/orchard-suite/vantage/compare/v6.106.0...v6.107.0) (2026-12-15)
+
+### Features
+
+* **vantage:** the queue gives work in its owner's order ([5a3b3e0](https://github.com/orchard-suite/vantage/commit/5a3b3e0339cf4f897cee4e9b9c4dfbf4a5cd4058))
+* **vantage:** a board opens on to do, doing, done ([ed35cbc](https://github.com/orchard-suite/vantage/commit/ed35cbc1bb887003688cda0d8717407774090411))
+* **vantage:** the flow editor edits any lifecycle ([1b230e3](https://github.com/orchard-suite/vantage/commit/1b230e3f41b4006843a5637367f05386f09d1883))
+* **vantage:** a person edits work in place ([a13cc9f](https://github.com/orchard-suite/vantage/commit/a13cc9f7df4263d9021aba5b387113f21447ed3a))
+
+### Bug Fixes
+
+* **vantage:** an order lands whole with its goals ([c9ec2c9](https://github.com/orchard-suite/vantage/commit/c9ec2c93fe74ed4bc19fb6646fb2e58b3d316369))
+
 ## [6.106.0](https://github.com/orchard-suite/vantage/compare/v6.105.1...v6.106.0) (2026-12-15)
 
 ### Features
