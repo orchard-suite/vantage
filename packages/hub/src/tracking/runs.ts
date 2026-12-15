@@ -320,6 +320,8 @@ export interface RunWhole extends RunWho {
   readonly total: number;
   /** The position the next `#events@` read starts after, when the read left events out. */
   readonly next?: number;
+  /** The place of the first event shown among all of the run's, from 1, so a later page numbers its steps where they stand. */
+  readonly first: number;
   /** The runs the caller may see that started just before and just after it, by id and name. */
   readonly before: Beside | null;
   readonly after: Beside | null;
@@ -330,14 +332,14 @@ export async function isRun(ctx: AppContext, p: Principal, id: string): Promise<
   return !!(await maybe(ctx.dbRead, 'select 1 as x from runs where org_id = $1 and id = $2', [p.orgId, id]));
 }
 
-/** One run whole, or its events after a position when `after` is given. */
-export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: { after?: number; within?: Where; mine?: boolean } = {}): Promise<RunWhole> {
+/** One run whole, or its events after a position when `after` is given, or its last page of events when `tail`. */
+export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: { after?: number; tail?: boolean; within?: Where; mine?: boolean } = {}): Promise<RunWhole> {
   const run = await maybe<RunRow & { title: string | null; heard: Date }>(ctx.dbRead, 'select id, user_id, agent_id, started_at, last_at, events, handout, title, greatest(seen_at, last_at) as heard from runs where org_id = $1 and id = $2', [p.orgId, id]);
   if (!run) throw new HttpError(404, `no run ${id}; runs/<scope> lists the runs in a scope`);
   // A session is its person's to read before it touches an item (VAN-3167), by what they first asked of it.
   const own = run.user_id !== null && run.user_id === p.userId;
   const vis = visibleWhere(await reachOf(ctx, p), 5);
-  const limit = opts.after !== undefined ? RUN_EVENTS_PAGE : RUN_EVENTS;
+  const limit = opts.after !== undefined || opts.tail ? RUN_EVENTS_PAGE : RUN_EVENTS;
   // The run's own events: those it wrote as its own person, found by its key and read by position.
   const ofRun = `${keyed('$1', "'run:' || $2::text")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id`;
   const its = `e.actor_id is not distinct from $3 and ${TIME_SEEN('e', 4)}`;
@@ -346,10 +348,16 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   const bound = await feedBound(ctx.db);
   const events = await ctx.dbRead.query<{ position: string; at: Date; key: string; type: EventData['type']; data: EventData; renewals: Renewals | null }>(
     `select e.position, e.at, i.key, e.type, e.data, ${RENEWALS_SQL('e')} as renewals from ${ofRun}
-      where ${its} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} and e.position <= ${bound} order by e.position limit ${limit + 1}`,
+      where ${its} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} and e.position <= ${bound} order by e.position${opts.tail ? ' desc' : ''} limit ${limit + 1}`,
     [p.orgId, id, run.user_id, seen, ...vis.params],
   );
-  const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from ${ofRun} where ${its} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, seen, ...vis.params]);
+  // The last page is read newest first, then put back in order; it always reaches the end.
+  const read = opts.tail ? events.slice(0, limit).reverse() : events;
+  const counted = await maybe<{ n: string | number; before: string | number }>(
+    ctx.dbRead,
+    `select count(*) as n, count(*) filter (where e.position <= $${5 + vis.params.length}) as before from ${ofRun} where ${its} and ${UNRENEWED_SQL('e')} and ${vis.sql}`,
+    [p.orgId, id, run.user_id, seen, ...vis.params, opts.after ?? 0],
+  );
   if (!Number(counted?.n ?? 0) && !run.handout && !own) throw new HttpError(404, `no run ${id} you can see; runs/<scope> lists the runs in a scope`);
   const worked = await ctx.dbRead.query<{ id: string; key: string; title: string; state: string; class: string; size: string | null; first: Date; claimed: Date | null; ran: RunRecord | null; only_created: boolean }>(
     `select i.id, i.key, i.title, i.state, i.class, i.labels->>'size' as size, min(e.at) as first, min(${CLAIM_BEGAN('e')}) filter (where e.type = 'claimed') as claimed,
@@ -372,8 +380,9 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   const who = await whoOf(ctx, [run, ...(run.handout ? [{ user_id: run.handout.by, agent_id: null }] : [])]);
   const a = who.agent(run.agent_id);
   const beside = await besideRuns(ctx, p, run, opts.within, opts.mine === true);
-  const page = events.slice(0, limit);
+  const page = read.slice(0, limit);
   const last = page[page.length - 1];
+  const total = Number(counted?.n ?? 0);
   return {
     id: run.id,
     name: runName(run.id, run.handout, a.agent, own ? run.title : null),
@@ -400,8 +409,9 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
     }),
     filed,
     events: page.map((e) => ({ position: Number(e.position), at: iso(e.at), key: e.key, type: e.type, data: e.data, renewals: e.renewals })),
-    total: Number(counted?.n ?? 0),
-    ...(events.length > limit && last ? { next: Number(last.position) } : {}),
+    total,
+    first: opts.tail ? Math.max(1, total - page.length + 1) : Number(counted?.before ?? 0) + 1,
+    ...(!opts.tail && events.length > limit && last ? { next: Number(last.position) } : {}),
     ...beside,
   };
 }

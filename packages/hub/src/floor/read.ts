@@ -90,6 +90,16 @@ export interface FloorRun {
   readonly job: 'routine' | 'delegation' | null;
   /** It finished, and the item it let go is still open: who moves that item next, in a few words ("the hub"). */
   readonly next?: { readonly key: string; readonly who: string };
+  /** Every item it let go unfinished that nobody took since, newest first: how and when it let go, and who moves the item next. */
+  readonly left: readonly FloorLeft[];
+}
+
+/** An item a run let go before it finished, as its page names it. */
+export interface FloorLeft extends FloorItem {
+  readonly how: FloorStop['how'];
+  readonly at: string;
+  /** Whose move the item is now and what they do, as its card says it; null when the hub cannot say. */
+  readonly next: string | null;
 }
 
 export interface FloorFilter {
@@ -231,7 +241,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   ]);
   // An end leaves work behind while its item is open, nobody took it since, and its turn is not one the hub or a person carries on (VANW-1410): a run that let go there finished its part. A person's stop always stands.
   const open = rawEnds.filter((e) => !e.taken && e.class !== 'done' && e.class !== 'parked');
-  const movers = new Map((await moversOf(ctx, p.orgId, [...new Set(open.filter((e) => e.how !== 'stopped').map((e) => e.item_id))])).map((m) => [m.item.id, m]));
+  const movers = new Map((await moversOf(ctx, p.orgId, [...new Set(open.map((e) => e.item_id))])).map((m) => [m.item.id, m]));
   const leftWork = (e: (typeof open)[number]): boolean => e.how === 'stopped' || !movers.get(e.item_id)?.handed;
   const ends = open.filter(leftWork);
   const handedOn = open.filter((e) => !leftWork(e));
@@ -281,6 +291,10 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       waits: state === 'working' && live && r.turn === 'person' && r.turn_at && r.turn_at >= r.last_at ? iso(r.turn_at) : null,
       job: r.background ? (r.background.startsWith('delegation:') ? 'delegation' : 'routine') : null,
       ...(state === 'finished' && handed ? { next: { key: handed.key, who: moverText(movers.get(handed.item_id)!.mover) } } : {}),
+      left: ends.filter((e, n, all) => e.run === r.id && all.findIndex((x) => x.run === r.id && x.item_id === e.item_id) === n).map((e) => {
+        const m = movers.get(e.item_id);
+        return { key: e.key, workspace: e.workspace, title: e.title, state: e.state, class: e.class, how: e.how, at: iso(e.at), next: m ? m.turn.text : null };
+      }),
     };
   });
 }

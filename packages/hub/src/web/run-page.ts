@@ -6,12 +6,13 @@
  */
 import { toWho, type Who } from '../auth/address.ts';
 import type { RunWhole } from '../tracking/runs.ts';
-import type { FloorRun } from '../floor/read.ts';
+import type { FloorRun, FloorStop } from '../floor/read.ts';
 import type { Links } from '../text/links.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { whenText } from '../day.ts';
 import { tookText } from '../tracking/took.ts';
-import { agentName, money, runStatus, shortWhen } from '../floor/words.ts';
+import { agentName, money, runHref, runStatus, shortWhen } from '../floor/words.ts';
+import { hubNamed } from '../auth/principal.ts';
 import type { DeskRun } from '../desk/acts.ts';
 import { stateWord } from './desk-model.ts';
 import { ended, runStand } from '../jobs/run-state.ts';
@@ -58,8 +59,17 @@ export interface RunView {
   readonly total: number;
   readonly spend: string | null;
   readonly handout: { readonly by: string; readonly words: string; readonly items: readonly RunKey[]; readonly query?: string } | null;
-  readonly steps: readonly { readonly key: RunKey; readonly what: string; readonly at: string }[];
+  /** Each step with its place among all of the run's, from 1. */
+  readonly steps: readonly { readonly n: number; readonly key: RunKey; readonly what: string; readonly at: string }[];
   readonly more?: string;
+  /** The run's first steps, when this page starts later. */
+  readonly firstSteps: string | null;
+  /** The run's last steps, when this page stops before them. */
+  readonly lastSteps: string | null;
+  /** How it ended, when it let go of work before it finished: first on its page. */
+  readonly ended: RunEnded | null;
+  /** The hub gathered these calls because they named no session: not one conversation. */
+  readonly loose: boolean;
   readonly items: readonly { readonly key: RunKey; readonly title: string; readonly stands: string; readonly releases: readonly string[] }[];
   readonly filed: readonly RunKey[];
   readonly summaries: readonly { readonly key: RunKey; readonly text: string }[];
@@ -72,6 +82,45 @@ export interface RunView {
   readonly reader: string;
   /** What a job's run did, when an install fired it (VAN-3082). */
   readonly job: JobRunView | null;
+}
+
+/** How a run that let go of work ended, what it finished, and what each item it left needs next. */
+export interface RunEnded {
+  /** How it ended, in one sentence. */
+  readonly how: string;
+  /** It went on working other items after that, until then. */
+  readonly wentOn: string | null;
+  readonly left: readonly { readonly key: RunKey; readonly title: string; readonly stands: string; readonly next: string | null }[];
+  /** How many of the items it worked shipped, of how many. */
+  readonly shipped: number;
+  readonly worked: number;
+  /** The run, for Ask Sprout. */
+  readonly run: string;
+}
+
+/** The sentence that says how a run let go of an item. */
+function endedHow(how: FloorStop['how'], key: string, at: string, by: string | undefined): string {
+  const when = shortWhen(at);
+  if (how === 'stopped') return `${by ?? 'A person'} stopped it at ${when}, while it worked on ${key}.`;
+  if (how === 'exited') return `Its session closed at ${when} while it still held ${key}, before it finished.`;
+  if (how === 'lost') return `It stopped answering at ${when} while it held ${key}. It picks up again if it comes back.`;
+  return `It stopped checking in while it held ${key}, so the hub let go of ${key} for it at ${when}.`;
+}
+
+/** How a stopped run ended, from its Floor card and what it worked. */
+function endedOf(f: FloorRun, r: RunWhole, key: (k: string) => RunKey): RunEnded | null {
+  const s = f.stop;
+  if (f.state !== 'stopped' || !s) return null;
+  const lead = f.left[0];
+  const later = Date.parse(f.heard) - Date.parse(s.at) > 60_000;
+  return {
+    how: endedHow(s.how, lead?.key ?? f.item?.key ?? 'its item', s.at, s.by),
+    wentOn: later ? `It kept working on other items after that, until ${shortWhen(f.heard)}.` : null,
+    left: f.left.map((l) => ({ key: key(l.key), title: l.title, stands: l.state.charAt(0).toUpperCase() + l.state.slice(1), next: l.next })),
+    shipped: r.items.filter((i) => i.shipped).length,
+    worked: r.items.length,
+    run: r.id,
+  };
 }
 
 /** A job's run as its page shows it: where it stands and why, when, what it cost and made, and where its runtime keeps it. */
@@ -134,6 +183,10 @@ export function jobOnlyView(j: DeskRun, reader: string): RunView {
     spend: job.cost,
     handout: null,
     steps: [],
+    firstSteps: null,
+    lastSteps: null,
+    ended: null,
+    loose: false,
     items: [],
     filed: [],
     summaries: [],
@@ -158,8 +211,10 @@ export function runView(v: RunInput): RunView {
   const st = f ? runStatus(f, v.reader) : { text: 'finished', tone: 'quiet' as const };
   const p = v.place;
   const h = r.handout;
+  const loose = hubNamed(r.id);
+  const shownTo = r.first + r.events.length - 1;
   return {
-    title: h?.name ?? r.items[0]?.title ?? r.name,
+    title: h?.name ?? (loose ? `Calls ${name} made outside a session` : (r.items[0]?.title ?? r.name)),
     agent: { name, ...(v.agentId ? { href: `/agents/${encodeURIComponent(v.agentId)}` } : {}), live: !!f?.live },
     sub: `Work by ${name} for ${f?.person.name ?? r.person}`,
     on: r.items.slice(0, 2).map((i) => key(i.key)),
@@ -170,8 +225,12 @@ export function runView(v: RunInput): RunView {
     total: r.total,
     spend: f?.spend ? money(f.spend.amount, f.spend.currency) : null,
     handout: h ? { by: `by ${h.byName}, ${whenText(h.at)}${h.from ? `, from run ${h.from}` : ''}`, words: h.words, items: (h.items ?? []).map(key), ...(h.query ? { query: h.query } : {}) } : null,
-    steps: r.events.map((e) => ({ key: key(e.key), what: eventWhat(e.data, e.renewals), at: e.at })),
+    steps: r.events.map((e, i) => ({ n: r.first + i, key: key(e.key), what: eventWhat(e.data, e.renewals), at: e.at })),
     ...(v.more ? { more: v.more } : {}),
+    firstSteps: r.first > 1 ? runHref(r.id) : null,
+    lastSteps: shownTo < r.total ? `${runHref(r.id)}?steps=last` : null,
+    ended: f ? endedOf(f, r, key) : null,
+    loose,
     items: r.items.map((i) => ({ key: key(i.key), title: i.title, stands: i.shipped ? `shipped in ${tookText(Date.parse(i.shipped) - Date.parse(i.claimed))}` : `not shipped, ${i.state}`, releases: i.releases })),
     filed: r.filed.map((x) => key(x.key)),
     summaries: r.items.flatMap((i) => (i.summary ? [{ key: key(i.key), text: i.summary.split('\n')[0]!.slice(0, 300) }] : [])),

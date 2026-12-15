@@ -27,6 +27,7 @@ const run: FloorRun = {
   resumed: false,
   waits: null,
   job: null,
+  left: [],
 };
 const day = (r: FloorRun, spans: Parameters<typeof dayLine>[1], marks: Parameters<typeof dayLine>[2] = []) => dayLine([r], spans, marks, () => null, 'u1', today, Date.now()).rows[0]!;
 

@@ -11,6 +11,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { KeyChip, PageHeader, PersonLine } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { FloorCard } from './floor-card.tsx';
+import { AskButton } from './desk-stage-ends.tsx';
 
 /** A key as a chip, carrying its title for the hover card when the reader may open it. */
 const Key = ({ k }: { readonly k: RunKey }) => <KeyChip k={k.k} {...(k.href ? { href: k.href } : {})} {...(k.title ? { card: { title: k.title } } : {})} />;
@@ -88,6 +89,36 @@ function JobBox({ j }: { readonly j: NonNullable<ViewOf<'run'>['job']> }) {
   );
 }
 
+/** How a stopped run ended: what happened, what it finished, what each item it left needs next, and a way to talk it through. */
+function EndedBox({ e }: { readonly e: NonNullable<ViewOf<'run'>['ended']> }) {
+  return (
+    <section className="rn-box ended" aria-labelledby="rn-end">
+      <h2 id="rn-end">How it ended</h2>
+      <p>
+        {e.how}
+        {e.wentOn ? ` ${e.wentOn}` : null}
+      </p>
+      <p>{e.worked ? `It finished ${e.shipped} of the ${e.worked} item${e.worked === 1 ? '' : 's'} it worked.` : 'It finished no item.'}</p>
+      {e.left.length ? (
+        <>
+          <h3 className="fl-h">{`Left unfinished (${e.left.length})`}</h3>
+          <ul className="rn-left">
+            {e.left.map((l) => (
+              <li key={l.key.k}>
+                <Key k={l.key} /> {l.title} <span className="pill">{l.stands}</span>
+                {l.next ? <div className="fl-note">{`Next: ${l.next}.`}</div> : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <div className="rn-beside">
+        <AskButton about={{ run: e.run }} small />
+      </div>
+    </section>
+  );
+}
+
 export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
   const sub = (
     <>
@@ -114,6 +145,8 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
       </div>
       <div className="ag-cols">
         <div className="ag-main">
+          {m.loose ? <p className="fl-note">The hub gathers here every call this agent made without naming its session. It is not one conversation, so its steps can span days and many jobs.</p> : null}
+          {m.ended ? <EndedBox e={m.ended} /> : null}
           {m.job ? <JobBox j={m.job} /> : null}
           {h ? (
             <section className="rn-box" aria-labelledby="rn-h">
@@ -137,14 +170,14 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
             <>
               <section aria-labelledby="rn-steps">
                 <h2 className="fl-h" id="rn-steps">
-                  Steps <span>{`${m.total}, one line each`}</span>
+                  Steps <span>{m.steps.length && m.steps.length < m.total ? `${m.steps[0]!.n} to ${m.steps[m.steps.length - 1]!.n} of ${m.total}` : `${m.total}, one line each`}</span>
                 </h2>
                 {m.steps.length ? (
                   <>
                     <ol className="rn-steps">
-                      {m.steps.map((s, i) => (
-                        <li key={i}>
-                          <span className="rn-n">{i + 1}</span>
+                      {m.steps.map((s) => (
+                        <li key={s.n}>
+                          <span className="rn-n">{s.n}</span>
                           <span className="rn-what">
                             <Key k={s.key} /> {s.what}
                           </span>
@@ -154,9 +187,11 @@ export function RunView({ view: m }: { readonly view: ViewOf<'run'> }) {
                         </li>
                       ))}
                     </ol>
-                    {m.more ? (
-                      <p className="fl-note">
-                        <a href={m.more}>More steps</a>
+                    {m.more || m.firstSteps || m.lastSteps ? (
+                      <p className="fl-note rn-pages">
+                        {m.firstSteps ? <a href={m.firstSteps}>First steps</a> : null}
+                        {m.more ? <a href={m.more}>Next steps</a> : null}
+                        {m.lastSteps ? <a href={m.lastSteps}>Last steps</a> : null}
                       </p>
                     ) : null}
                   </>

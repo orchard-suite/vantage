@@ -165,13 +165,18 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .rn-box h2 span{font-weight:400;color:var(--muted)}
 .rn-box blockquote{margin:0;padding-left:12px;border-left:3px solid var(--accent);white-space:pre-wrap;color:var(--ink)}
 .rn-box p{margin:0}
-.rn-steps li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 12px;border-top:1px solid var(--line);font-size:var(--fs-s)}
+.rn-steps li{display:grid;grid-template-columns:4ch minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 12px;border-top:1px solid var(--line);font-size:var(--fs-s)}
 .rn-n{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
 .rn-what{min-width:0;overflow-wrap:anywhere}
 .rn-steps time{color:var(--muted);white-space:nowrap}
 .rn-title{overflow-wrap:anywhere}
 .rn-filed,.rn-sum{margin:0;font-size:var(--fs-s)}
 .rn-beside{display:flex;gap:8px;flex-wrap:wrap}
+.rn-box.ended{border-left:3px solid var(--warn-ink)}
+.rn-box h3{margin:4px 0 0}
+.rn-left{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:var(--fs-s)}
+.rn-left .fl-note{margin-top:2px}
+.rn-pages{display:flex;gap:16px}
 .dg-row-acts{display:inline-flex;gap:6px;grid-row:1/3;grid-column:2}
 .dg-give{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 .dg-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}

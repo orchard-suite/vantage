@@ -20,7 +20,7 @@ const row = (id: string, o: Partial<DeskRow> = {}): DeskRow => ({ id, lane: 'ans
 
 const item = (o: Partial<ItemView> = {}): ItemView => ({ key: 'SW-5', title: 'Cache the prices', state: 'Building', href: '/w/shop/work/SW-5', owner: 'user@example.com', holders: [], excerpt: 'From SHOP-2001.', done: [], history: null, ...o });
 
-const run = (o: Partial<FloorRun> = {}): FloorRun => ({ id: 'run-1', name: 'run one', agent: { id: 'a1', name: 'vantage', host: 'laptop-1', client: 'claude-code' }, person: { id: 'u-1', name: 'A User' }, state: 'working', live: true, item: { key: 'SW-2', title: 'Read through the cache', workspace: 'shop', state: 'doing', class: 'in-progress' }, claimed: true, items: 1, last: null, started: AT, heard: AT, ended: null, stop: null, spend: null, asks: null, summary: null, resumed: false, waits: null, job: null, ...o });
+const run = (o: Partial<FloorRun> = {}): FloorRun => ({ id: 'run-1', name: 'run one', agent: { id: 'a1', name: 'vantage', host: 'laptop-1', client: 'claude-code' }, person: { id: 'u-1', name: 'A User' }, state: 'working', live: true, item: { key: 'SW-2', title: 'Read through the cache', workspace: 'shop', state: 'doing', class: 'in-progress' }, claimed: true, items: 1, last: null, started: AT, heard: AT, ended: null, stop: null, spend: null, asks: null, summary: null, resumed: false, waits: null, job: null, left: [], ...o });
 
 function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'> {
   const rows = [row('item:PROP-1', { lane: 'approve', form: 'proposal' }), row('item:SW-1', { asks: 'Should the cache live a week?', weight: { ...NO_WEIGHT, frees: 2, urgency: 'high' } }), row('record:SHOP-3001', { lane: 'decide', form: 'record' })];

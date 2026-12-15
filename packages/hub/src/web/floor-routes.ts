@@ -170,9 +170,9 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
       throw new HttpError(404, `nothing is at work ${id}`);
     }
     const after = c.req.query('after');
-    const whole = await runWhole(ctx, p, id, after && /^\d+$/.test(after) ? { after: Number(after) } : {});
+    const whole = await runWhole(ctx, p, id, c.req.query('steps') === 'last' ? { tail: true } : after && /^\d+$/.test(after) ? { after: Number(after) } : {});
     const [floor, row] = await Promise.all([runOnFloor(ctx, p, id), maybe<{ agent_id: string | null; facts: RunPlace | null }>(ctx.dbRead, 'select agent_id, facts from runs where org_id = $1 and id = $2', [p.orgId, id])]);
-    const links = await linksFor(ctx, p, [...whole.items.map((i) => i.key), ...whole.filed.map((x) => x.key), ...whole.events.map((e) => e.key), ...(whole.handout?.items ?? [])]);
+    const links = await linksFor(ctx, p, [...whole.items.map((i) => i.key), ...whole.filed.map((x) => x.key), ...whole.events.map((e) => e.key), ...(whole.handout?.items ?? []), ...(floor?.left.map((l) => l.key) ?? [])]);
     const name = agentName({ name: whole.agent ?? 'an agent', host: whole.machine });
     const view = runView({ whole, floor, agentId: row?.agent_id ?? null, links, place: row?.facts ?? null, reader: p.userId, ...(job ? { job } : {}), ...(whole.next !== undefined ? { more: `/runs/${encodeURIComponent(id)}?after=${whole.next}` } : {}) });
     return sendPage(ctx, c, { title: `Run ${whole.name}`, place, view: { kind: 'run', ...view }, crumbs: [{ label: 'Agents', href: '/floor' }, row?.agent_id ? { label: name, href: `/agents/${encodeURIComponent(row.agent_id)}` } : { label: name }, { label: 'Run' }], actions: [{ label: 'Copy link', icon: 'link', copy: `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}` }] });
