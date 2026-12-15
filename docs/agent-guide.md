@@ -7597,6 +7597,35 @@ the Inbox's free to start, and an order's check (VAN-5055).
   holds back what is skipped. An order starts its items in this lineup,
   so a move on the roadmap changes what it starts next.
 
+#### The path to an item {#the-path}
+
+Asked what stands before an item, what has to happen to get it done, or
+when it will be done, read `<KEY>#path` first and answer from it, in its
+order (VAN-3182). A forecast date alone never answers it. The path reads
+the lineup above across every program on the hub:
+
+- **Person steps first.** A line that runs nothing yet waits for its
+  owner to hand it out. A question waits on its answer, a proposed record on
+  its ruling, an item at an approval on that approval, and a held item on
+  the person who holds it. No lane they stand in moves until each is done.
+- **Lanes, side by side.** Each lane is one line of the lineup: an
+  initiative and its parts, or work under no initiative. A lane takes its
+  steps in the lineup, as many at once as its start limit, its started
+  items first. An item ahead that the lineup passes over now (held,
+  blocked, or asked) does not stand before it, and is named.
+- **Waits followed to their end.** Every open item it waits on is a step,
+  in the lane that holds it, with what stands before it there. A ticket or
+  run outside the hub is named with no known end.
+- **Time.** Each step is timed by its size as the Schedule measures it
+  (`<KIND>#sizes`), in agent time once the lanes move: when the item is done,
+  likely and late, the total work, the longest chain, and each step with
+  no size.
+- **The fast path.** Past the person steps, the acts that would start a
+  step sooner: place it first in its line, past the steps ahead of it.
+  The path takes none; each is the owner's, through their chief of staff.
+
+The item page shows the same path under its forecast.
+
 Nobody makes or keeps a roadmap document (VAN-3068). A space that has
 work has its roadmap from its first item: its Work tab opens on all its
 work as a tree, every type it defines, the items at the top with their parts, the
@@ -8097,7 +8126,8 @@ anyone for an estimate.
   with its last part. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
-  says its lane and what it waits on.
+  says its lane and what it waits on. Every step before it, across
+  programs, in the order they run, is its path (guide#the-path).
 - **Size weighs the draw.** An item with a `size` (a choice label) draws
   from finished items of its size when five or more finished, and
   otherwise from all the cycle times of its basis, each scaled by its

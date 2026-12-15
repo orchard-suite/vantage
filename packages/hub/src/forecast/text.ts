@@ -61,13 +61,15 @@ export function milestoneForecastText(m: MilestoneForecast): string {
 
 /** An item's forecast part: the range, where it comes from, its lane, and what it waits on. */
 export function itemForecastPart(key: string, f: ItemForecast | undefined, names: ReadonlyMap<string, string>, why: string): string {
-  if (!f) return `${key} has no forecast: ${why}`;
+  const path = `every step before it, across programs, in the order they run: vantage_read ${key}#path`;
+  if (!f) return `${key} has no forecast: ${why}\n${path}`;
   return [
     `${key} forecast: 50% by ${f.p50}, 85% by ${f.p85}`,
     `from: ${basisText(f.basis, names)}`,
     ...(f.basis.group === 'parts' ? [] : [`lane: its owner works ${f.lane} item${f.lane === 1 ? '' : 's'} at once`]),
     `waits on: ${f.waits.length ? f.waits.join(', ') : 'nothing open'}${f.outside.length ? `; ${f.outside.join(', ')}, whose end is not known, so it is counted from today` : ''}`,
     `A forecast never sets ${key}'s own dates; set start and end from a person or stated capacity.`,
+    path,
   ].join('\n');
 }
 
