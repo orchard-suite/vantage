@@ -22,6 +22,13 @@ export async function mirroredSource(db: Db, item: Pick<ItemState, 'id' | 'ref' 
   return row?.tracker && row.ticket && row.url && /^https?:\/\//.test(row.url) ? { tracker: row.tracker, ticket: row.ticket, url: row.url, live: row.live } : undefined;
 }
 
+/** The workspaces among those named that mirror a tracker now: their items are changed only in the tracker. */
+export async function liveMirrors(db: Db, workspaceIds: readonly string[]): Promise<Set<string>> {
+  if (!workspaceIds.length) return new Set();
+  const rows = await db.query<{ id: string }>('select distinct workspace_id as id from workspace_mirrors where live and workspace_id = any($1::text[])', [[...new Set(workspaceIds)]]);
+  return new Set(rows.map((r) => r.id));
+}
+
 const TRACKER: Readonly<Record<string, string>> = { jira: 'Jira' };
 
 /** A tracker's name as people say it. */

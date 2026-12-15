@@ -297,6 +297,7 @@ cited as `VAN-NNNN`.
 | `packages/publish` | Publications and targets: fs, Azure Blob, git, webhook, SharePoint, Confluence, Teams |
 | `packages/server` | Shared operations plus the Hono HTTP API and live reload |
 | `packages/mcp` | The MCP server |
+| `packages/host` | The host contract (ORC-0077): the frames the hub and anything that runs an agent conversation speak, the suite every host passes (`vantage host check`), and the smallest host that keeps it; `docs/host-contract.md` is the contract in words |
 | `packages/cli` | The `vantage` command |
 | `examples/` | Three made-up example sets that cover every view kind and story primitive |
 | `packages/hub` | The self-hosted hub: Postgres, OIDC or proxy auth, workspaces, versions, worker, web viewer, REST, remote MCP, guest links, comments on boxes with @mentions, reactions for review sessions, YAML editing in the browser with a live picture, revisions from comments and diagrams from a description on the organization's model API, live presence and follow, voice walkthroughs, audit |

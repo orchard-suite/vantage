@@ -12,6 +12,7 @@ import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
 import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeOrders, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
 import { createSproutEngine } from './sprout/engine.ts';
+import { withHosts } from './sprout/hosted-engine.ts';
 import { sproutUpkeep } from './sprout/upkeep.ts';
 import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
@@ -210,7 +211,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     case 'engine': {
       // Sprout's sessions run here, apart from the pages people read (VAN-5033).
-      const engine = createSproutEngine(ctx);
+      const engine = withHosts(ctx, createSproutEngine(ctx), { sweep: true });
       observeSprout(ctx.db, engine.load);
       await engine.start();
       stops.push(() => engine.stop());
