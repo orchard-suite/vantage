@@ -60,6 +60,10 @@ export interface HubMetrics {
   readonly sproutQueueTime: Histogram;
   /** How long a Sprout turn ran before its answer's first word. */
   readonly sproutFirstWord: Histogram;
+  /** How long a hosted conversation's opening ask waited for a ready host, by `host` (machine, shared) and `template`. */
+  readonly sproutHostReady: Histogram;
+  /** How long a hosted conversation's opening ask waited for the agent's first word, by `host` and `template`. */
+  readonly sproutHostFirstWord: Histogram;
   /** One per live session the hub asked the runtime's gate for, by `outcome` (opened, failed). */
   readonly liveSessions: Counter;
   /** One per call Sprout made to a tool at the runtime's gate, by `state` (succeeded, failed, waiting, ended, unreachable). */
@@ -104,6 +108,8 @@ export interface HubMetrics {
 const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60];
 /** Render times, with edges at the 4 s target a person waits for a picture and the 1 to 2 s objective. */
 const RENDER_SECONDS = [0.5, 1, 1.5, 2, 3, 4, 6, 10, 30, 60, 120, 300];
+/** A host's start, from a warm sandbox in a second to a pod pulled cold in minutes. */
+const START_SECONDS = [0.25, 0.5, 1, 2, 3, 5, 8, 13, 20, 30, 45, 60, 90, 120, 300];
 
 /** For the seams a call crosses many times (a query, a file, a host), down to a millisecond. */
 const FINE_SECONDS = [0.001, 0.0025, ...SECONDS];
@@ -182,6 +188,8 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by initiative and by whose tool." }),
     sproutQueueTime: meter.createHistogram('vantage.sprout.queue.time', { unit: 's', description: 'How long a message waited before a Sprout turn took it.' }),
     sproutFirstWord: meter.createHistogram('vantage.sprout.first_word', { unit: 's', description: "How long a Sprout turn ran before its answer's first word." }),
+    sproutHostReady: meter.createHistogram('vantage.sprout.host.ready', { unit: 's', description: "How long a hosted conversation's opening ask waited for a ready host, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),
+    sproutHostFirstWord: meter.createHistogram('vantage.sprout.host.first_word', { unit: 's', description: "How long a hosted conversation's opening ask waited for the agent's first word, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),
     liveSessions: meter.createCounter('vantage.live.sessions', { description: "Live sessions the hub asked the runtime's gate for, by initiative." }),
     liveCalls: meter.createCounter('vantage.live.calls', { description: "Calls Sprout made to a tool at the runtime's gate, by state." }),
     dayReads: meter.createCounter('vantage.day.reads', { description: "Reads of a person's day, by source and initiative." }),

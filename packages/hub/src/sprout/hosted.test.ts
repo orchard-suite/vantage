@@ -1,5 +1,6 @@
 /** A conversation that runs on a host (ORC-0077): its person's own machine, or the shared host, through the hub's routes with the reference host at the line's end. */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
 import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
 import { ANA, BEN, hostBench, ITEM, MACHINE, SHARED } from './hosted-bench.ts';
@@ -17,8 +18,10 @@ afterEach(async () => {
 const hostsOf = (body: Record<string, unknown>): SproutHost[] => body['hosts'] as SproutHost[];
 
 describe('a conversation on a machine of its person', () => {
-  test('a chat started on a named machine runs there, and the hub keeps every word of it', async () => {
-    const h = await hub();
+  test('a chat started on a named machine runs there, and the hub keeps every word of it, and times its start', async () => {
+    const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+    const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 });
+    const h = await hub({ meter: new MeterProvider({ readers: [reader] }).getMeter('test') });
     expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, here: false }]);
     const line = h.connect(ANA);
     expect(await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (hosts) => hosts[0]?.here === true)).toEqual([{ machine: MACHINE, agent: 'scripted', here: true }]);
@@ -30,12 +33,17 @@ describe('a conversation on a machine of its person', () => {
     expect(h.kinds(first)).toEqual(['queued', 'sent', 'titled', 'state', 'turn.started', 'text', 'turn.ended', 'state']);
     expect(h.said(first)).toEqual(['PLUM']);
     expect(h.ended(first)[0]).toMatchObject({ outcome: 'done', model: 'scripted' });
-
     // The second message goes to the same session, which knows what was said.
     await h.say(ANA, c.id, ASKS.recall);
     const second = await h.when(c.id, (e) => h.ended(e).length === 2);
     expect(h.said(second)).toEqual(['PLUM', 'PLUM']);
     expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'send']);
+    // The start is timed once, from the ask, to a ready host and to the agent's first word, by kind of host and template (the estate's alert reads these).
+    await reader.forceFlush();
+    const started = (name: string) => (exporter.getMetrics().flatMap((r) => r.scopeMetrics.flatMap((m) => m.metrics)).find((m) => m.descriptor.name === name) as HistogramMetricData | undefined)?.dataPoints.map((p) => ({ host: p.attributes['host'], template: p.attributes['template'], count: p.value.count })) ?? [];
+    expect(started('vantage.sprout.host.ready')).toEqual([{ host: 'machine', template: 'scripted', count: 1 }]);
+    expect(started('vantage.sprout.host.first_word')).toEqual([{ host: 'machine', template: 'scripted', count: 1 }]);
+
     expect(line.down[0]).toMatchObject({ do: 'start', person: 'ana@example.com', conversation: c.id });
 
     const kept = (await h.call(ANA, `${SPROUT_API}/${c.id}`)).body as unknown as ConversationSummary;
