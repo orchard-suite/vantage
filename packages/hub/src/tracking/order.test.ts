@@ -225,6 +225,24 @@ describe('an order wakes the conversation that wrote it', () => {
     expect(await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-2', apps: ['t3'] })).toEqual([]);
   });
 
+  test('with no conversation open, each goal starts on the machine its person named as a host, and a start wakes nothing (ORC-0077 point 14)', async () => {
+    const w = await seeded({ env: SPROUT });
+    const as = { ...w.ada.headers, origin: new URL(w.t.ctx.config.PUBLIC_URL).origin };
+    const text = (await w.t.json('/api/v1/text/read?address=sprout', { headers: as })).body['text'] as string;
+    expect((await w.t.json('/api/v1/text/write', { method: 'POST', headers: as, body: JSON.stringify({ writes: [{ address: 'sprout', text: text.replace('own_machines: false', 'own_machines: true') }] }) })).status).toBe(200);
+    expect((await w.t.json(`/api/v1/hosts/${SEAT.machine}`, { method: 'PUT', headers: as })).status).toBe(200);
+    const runs = () => w.t.ctx.db.query<{ host: string; href: string }>("select c.host, a.body -> 'about' ->> 'href' as href from sprout_conversations c join sprout_events a on a.conversation_id = c.id and a.body ->> 'kind' = 'about' order by c.created_at");
+    const key = await w.order(w.session, [w.one, w.two]);
+    await w.pass();
+    expect(await w.t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'woke'", [key])).toHaveLength(0);
+    expect(await w.news(key)).toHaveLength(0);
+    await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
+    await w.pass();
+    const started = await runs();
+    expect(started.map((r) => r.host)).toEqual([SEAT.machine, SEAT.machine]);
+    expect(started.map((r) => r.href.endsWith(`/work/${w.one}`) || r.href.endsWith(`/work/${w.two}`))).toEqual([true, true]);
+  });
+
   test('a Sprout conversation takes the news as a message from the hub', async () => {
     const w = await seeded({ env: SPROUT });
     const chat = await createConversation(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-model');

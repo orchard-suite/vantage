@@ -3,8 +3,8 @@
  * program (ORC-1025 point 1). The conversation names itself, in words its
  * person said to it; the hub keeps it for that person and that program,
  * and naming another replaces it. An order written in a browser for the
- * person's machine wakes it (order-check.ts), so the hub only ever
- * resumes a session that began on that machine, never starts one.
+ * person's machine wakes it (order-check.ts) to open the worker, where the
+ * hub cannot start that worker on a machine the person named as a host.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
