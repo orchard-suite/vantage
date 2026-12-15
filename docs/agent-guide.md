@@ -6593,8 +6593,14 @@ it.
   `tries`. Do not set them. Its card's `mover` reads `move`, so the
   order, its next turn, and its catalog row say the same (ORC-4026).
 - When an item closes, the hub starts the next, in its turn, whether it
-  is not started or paused. A paused item that nobody holds is not
-  under way, until the order starts it (VAN-3164). When the next item's
+  is not started or paused. An item is under way only while someone
+  holds it or one of its parts, or the order started it and no run let
+  go since: its state says nothing of that, so a paused item, or one its
+  proof keeps in progress, that nobody holds is started by the order
+  (VAN-3164). When a run lets go of an item or its part and nobody is
+  left on it, the hub looks again ten minutes on, and starts it again if
+  nobody took it up. A question on a part waits on the person as one on
+  the item does. When the next item's
   initiative is full, nothing starts: the order says which items fill the
   initiative under `Waits on you:`, and it is the person's move (VAN-3165).
   An item that reaches done is said once, even when it moves from
