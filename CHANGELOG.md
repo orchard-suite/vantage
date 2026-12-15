@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.56.1](https://github.com/orchard-suite/vantage/compare/v6.56.0...v6.56.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** share one fair test pool per core ([ea4fd5e](https://github.com/orchard-suite/vantage/commit/ea4fd5e5625194ac87953d0ef068a0736e97b5fb))
+
 ## [6.56.0](https://github.com/orchard-suite/vantage/compare/v6.55.1...v6.56.0) (2026-12-15)
 
 ### Features
