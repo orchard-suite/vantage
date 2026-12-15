@@ -16,6 +16,10 @@ export const ITEM_CSS = `
 .ic-up-st{flex:none;padding-left:8px;border-left:1px solid var(--line2);color:var(--ink2);font-size:var(--fs-s);white-space:nowrap}
 .ic-flag{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border:1px solid var(--warn-line);border-radius:var(--r-pill);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s);font-weight:var(--w-medium);white-space:nowrap}
 .ic-title{margin:0;font:400 var(--fs-3xl)/1.15 var(--display);letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
+.ic-title-acts{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.ic-rename{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ic-rename .ic-title{flex:1 1 320px;min-width:0}
+.it-choice{min-width:9em}
 .ic-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0;color:var(--muted);font-size:var(--fs-s)}
 .ic-meta a{display:inline-flex;align-items:center;min-height:24px;color:var(--ink2);text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .ic-meta a:hover{color:var(--ink);text-decoration-color:currentColor}

@@ -89,7 +89,7 @@ describe('work comes in from another tracker once, item by item', () => {
     const a = await s.run({});
     expect(a.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, kinds: { 'ada/platform-roadmap': 1, 'ada/shop-work': 1 }, states: { 'ada/platform-roadmap planned': 1, 'ada/shop-work done': 1 }, owners: { 'ada@example.com': 1, 'bob@example.com': 1 }, notes: 2, files: 1 });
     expect(a.counts.links).toEqual({ 'part-of': 1, 'waits-on ticket': 1, relates: 1, 'came-from ticket': 2 });
-    expect(a.unmapped).toEqual({ 'state ada/shop-work': { Rollout: 1 }, 'Platform roadmap label priority': { high: 1 }, 'Platform roadmap label opened': { '2026-01-01': 1 }, 'people (pending until they sign in)': { cy: 1 } });
+    expect(a.unmapped).toEqual({ 'state ada/shop-work': { Rollout: 1 }, 'Platform roadmap label opened': { '2026-01-01': 1 }, 'people (pending until they sign in)': { cy: 1 } });
     expect(await itemCount(s)).toBe(0);
     expect(await s.run({ dryRun: false }).catch((e: Error) => e.message)).toContain('must place state ada/shop-work first');
     expect(await itemCount(s)).toBe(0);

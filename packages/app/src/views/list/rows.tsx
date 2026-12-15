@@ -8,8 +8,9 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
 import type { Group, ListRow } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
+import { Icon } from '../../kit/icon.tsx';
 import { Ring } from '../../kit/marks.tsx';
-import { useList } from './acts.tsx';
+import { rowKeyAct, useList } from './acts.tsx';
 import { CellView, MarkView, PropCells, RowKey, SubLine } from './cells.tsx';
 
 /** What a row carries for the peek: a click or Enter opens it there; a link, a button, or a box inside keeps its own act. */
@@ -27,6 +28,12 @@ export function usePeekRow(r: ListRow) {
       l.open(r.href);
     },
     onKeyDown: (e: KeyboardEvent) => {
+      const act = e.target === e.currentTarget && !e.metaKey && !e.ctrlKey && !e.altKey ? rowKeyAct(l, r, e.key) : null;
+      if (act) {
+        e.preventDefault();
+        e.stopPropagation();
+        return act();
+      }
       if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== e.currentTarget || l.peek === r.href) return;
       e.preventDefault();
       e.stopPropagation();
@@ -89,6 +96,18 @@ const More = ({ g, shown }: { readonly g: Group; readonly shown: number }) =>
     </a>
   ) : null;
 
+/** Adds an item under a section, with the values the section stands for, as the board's plus does in its column; none where the section stands for no change. */
+function AddRow({ g }: { readonly g?: Group | undefined }) {
+  const l = useList();
+  if (!l.src.add || (g && g.drop === undefined)) return null;
+  return (
+    <button type="button" className="btn sm ghost ls-add" onClick={() => l.add(g?.drop)}>
+      <Icon name="plus" size={12} />
+      {g ? `Add to ${g.text}` : 'Add an item'}
+    </button>
+  );
+}
+
 /** List: a section per group, a row per thing. A grouping of none is one plain list. */
 export function ListRows() {
   const l = useList();
@@ -107,9 +126,11 @@ export function ListRows() {
               ))}
             </div>
             <More g={p.group} shown={p.rows.length} />
+            <AddRow g={g ? p.group : undefined} />
           </section>
         );
       })}
+      {parts.length ? null : <AddRow />}
     </div>
   );
 }

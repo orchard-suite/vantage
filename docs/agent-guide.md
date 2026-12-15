@@ -3371,6 +3371,13 @@ views: []
   stage would strand, and the setup it would break. Save stays off while
   anything is stranded or broken. `POST /api/v1/kinds/<kind>/flow/preview`
   answers the same, as `impact`.
+- The flow page edits any lifecycle, not only a delivery path: a row per
+  state (its name, class, and what it means) and a row per move (from, to,
+  its label, who makes it, approval, and whether it needs a note). Send
+  `{"lifecycle": {"states": [...], "moves": [...]}}` to `/flow/preview`
+  and, with `expectedVersion`, to `/flow`. What the form does not show (a
+  state's evidence or limit, a move's step or gates) stays as the kind had
+  it. A save that strands items or breaks setup is refused, as above.
 - Any saved version of a kind can be put back. The flow page lists the
   kind's document's newest saved versions, and Put back saves the one
   picked as the newest version; the one in use stays in the history. It
@@ -4173,6 +4180,17 @@ the item that replaced it.
   and `place` moves it there in one write. A horizon changed alone puts
   the item after the placed ones there. On the board a person drags a
   card, or uses its Up and Down buttons, which call the same put.
+- A person works an item from the board and the list as you do, through
+  the same verbs. A section of the list and a column of the board add an
+  item with their values. On a focused row or card, `[` and `]` send it to
+  the group before or after it in the grouping shown (a move, or a
+  label), `1` to `5` set its priority and `0` clears it, and `c` adds an
+  item where it stands. The item's page, and the peek that draws it, set
+  each choice label (priority, size, horizon) in place, rename it, and
+  remove a closed one (`discard`). The command bar offers the moves of the
+  item in view and Rename. The shipped types `roadmap-item`, `task`, and
+  `work-item` (so `agentic-work` and `people-work`) carry `priority`:
+  highest, high, medium, low, lowest.
 - A space has one board per type, and its columns are the type's
   lifecycle for everyone (VAN-3101); no display changes them. A board
   carries shared named views that everyone picks from: each sets a query,
@@ -4185,7 +4203,13 @@ the item that replaced it.
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
   yourself, use a query, not a view. A view's column may carry its own
-  `limit` across its states. A person who writes the space adds an
+  `limit` across its states. Every board of a type ships with one view
+  first, `to-do-in-progress-done`, its states folded by class into To
+  do, In progress, Done, and Set aside, and it opens on it until a
+  person picks another. A board's done columns hold what finished this
+  week; a view's `done` query changes that (`"done": "moved: -30d"`), and
+  the list always holds the whole history. A space changes the shipped
+  view by saving one of the same id. A person who writes the space adds an
   item in place with a column's or a swimlane cell's plus: it is made with
   that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:

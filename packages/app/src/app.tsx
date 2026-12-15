@@ -29,6 +29,7 @@ import { declare } from './frame/page-sprout.ts';
 import { PageCite, usePageQuoteReveal } from './frame/page-cite.tsx';
 import { SettingsShell } from './kit/settings.tsx';
 import { ActsContext, Toast, useToast, type Acts } from './lib/acts.tsx';
+import type { ItemCall } from './frame/palette-item.ts';
 import { SURFACE_LAUNCHER_KEYS_ATTRIBUTE } from './chat/composer/focus-redirect.ts';
 import { isKeyCommand } from './chat/keys/keys.ts';
 import { openStream } from './lib/door.ts';
@@ -233,6 +234,13 @@ export function App() {
     [act, toast.say, client],
   );
 
+  // An item command from the palette lands through the same verbs as its page, then the page reads again.
+  const itemAct = (c: ItemCall): void =>
+    void send(c.method, c.url, c.body, { 'idempotency-key': crypto.randomUUID() })
+      .then(() => acts.refresh())
+      .then(() => toast.say(c.done))
+      .catch((e: unknown) => toast.say(e instanceof Error ? e.message : 'That did not land.'));
+
   const paletteAct = (a: PaletteAct): void => {
     if (a === 'panel') togglePanel();
     else if (a === 'theme') {
@@ -323,7 +331,7 @@ export function App() {
         {docks ? <PageCite page={pageAt} /> : null}
       </div>
       <TabBar on={here} shell={frame.shell} sprout={<SproutButton form="tab" at={!docks} />} hub={frame.user.hub} creates={creates} onPanel={togglePanel} onCreate={() => setCreate({})} />
-      <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} />
+      <Palette open={palette !== null} start={palette ?? ''} onClose={() => setPalette(null)} onAct={paletteAct} onItem={itemAct} />
       <Create spaces={spaces} makesSpaces={frame.user.makesWorkspaces} open={create} onClose={() => setCreate(null)} />
       {pin ? (
         <ActsContext.Provider value={acts}>

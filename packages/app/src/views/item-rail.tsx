@@ -65,6 +65,28 @@ function Days({ m }: { readonly m: ItemModel }) {
   );
 }
 
+/** What a reader calls a choice label in the rail. */
+const CHOICE_TEXT: Readonly<Record<string, string>> = { horizon: 'Planned for' };
+
+/** A choice label the reader may set (priority, size, horizon): the value it has, changed in place with one put, the same the board's drop and an agent send. */
+function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel['choices'][number] }) {
+  const w = useWrite();
+  const label = CHOICE_TEXT[c.name] ?? c.title;
+  return (
+    <Fact label={label}>
+      <select className="field it-choice" aria-label={label} value={c.value ?? ''} disabled={w.busy} onChange={(e) => void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: e.target.value || null } })}>
+        <option value="">{`No ${label.toLowerCase()}`}</option>
+        {c.options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+      <WriteError text={w.error} />
+    </Fact>
+  );
+}
+
 /** What one side row says. */
 export function PropValue({ p }: { readonly p: Prop }) {
   const v = p.value;
@@ -185,12 +207,15 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
         <OwnerFact m={m} />
         <HoldersFact m={m} />
         <Fact label="Asked by">{m.asker ? <PersonLine who={toWho(m.asker)} me={m.me} /> : <Nobody />}</Fact>
-        <Fact label="Size">{m.size ? <b>{m.size}</b> : <span className="none">Not sized</span>}</Fact>
-        {m.horizon ? (
+        {m.choices.some((c) => c.name === 'size') ? null : <Fact label="Size">{m.size ? <b>{m.size}</b> : <span className="none">Not sized</span>}</Fact>}
+        {m.horizon && !m.choices.some((c) => c.name === 'horizon') ? (
           <Fact label="Planned for">
             <b>{m.horizon}</b>
           </Fact>
         ) : null}
+        {m.choices.map((c) => (
+          <ChoiceFact key={c.name} item={m.key} c={c} />
+        ))}
         <Days m={m} />
         {m.snooze?.until || m.snooze?.follows ? (
           <Fact label="Snoozed">

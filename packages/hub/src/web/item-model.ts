@@ -153,6 +153,8 @@ export interface ItemModel {
   readonly holders: readonly string[];
   readonly horizon?: string;
   readonly size?: string;
+  /** Its kind's choice labels the reader may set from the page, each with its value now. */
+  readonly choices: readonly { readonly name: string; readonly title: string; readonly value?: string; readonly options: readonly string[] }[];
   /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
   readonly days: { readonly start?: string; readonly due?: string; readonly edit: boolean };
   /** Whether the reader may name its owner (`PUT /items` with `owner`) and who works on it (`POST /items/<key>/hold` with `person`) from the page (VANW-913). */
@@ -289,7 +291,9 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
     ...(c.asker && c.asker !== c.owner ? [row(c.trackerWords ? 'Reporter' : 'Asked by', { kind: 'people', who: [c.asker] })] : []),
     ...(c.watchers.length ? [row('Watching', { kind: 'faces', who: c.watchers })] : []),
   ];
-  const shown = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)));
+  // A label the reader sets from the page is said there, with its control.
+  const set = new Set((m.choices ?? []).map((l) => l.name));
+  const shown = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)) && !set.has(k));
   const keyed = (text: string): PropValue => ({ kind: 'keyed', html: keyedHtml(text, m.keys) });
   const plan = [
     row('State', { kind: 'state', cls: c.class, text: c.stateText, since: dayText(c.since) }),
@@ -425,6 +429,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     holders: c.holders,
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
+    choices: (m.choices ?? []).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(label(l.name) ? { value: label(l.name)! } : {}) })),
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
     assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },
     ...(m.stops ? { stops: m.stops } : {}),
