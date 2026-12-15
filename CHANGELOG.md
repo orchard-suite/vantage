@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.120.3](https://github.com/orchard-suite/vantage/compare/v6.120.2...v6.120.3) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** load only the sides a narrowed run has ([8a9a30b](https://github.com/orchard-suite/vantage/commit/8a9a30bc7f1baca9a9e026443fdb059cd3d2bb01))
+
 ## [6.120.2](https://github.com/orchard-suite/vantage/compare/v6.120.1...v6.120.2) (2026-12-15)
 
 ### Bug Fixes
