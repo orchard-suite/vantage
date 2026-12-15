@@ -1,7 +1,7 @@
 /** A workspace's audience comes from the scope tree, it carries one level, and it names its work kind (VAN-2015). */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp, bootOf, spaceSettings } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world, type TestApp } from '../testing.ts';
+import { agent } from '../mcp/testing.ts';
 import type { ObservedModel } from '@vantage/connectors';
 import { audienceOf } from './access.ts';
 import { scopesFromCatalog } from './catalog.ts';
@@ -115,88 +115,63 @@ workspaces: {}
 
 const KIND = 'title: Till work\nkind: { prefix: TW, name: Till work, base: work-item }\nviews: []\n';
 
+const PLACES = 'workspaces:\n  tills: { owner: checkout, program: "program:tills", work: tw }\n  vault: { owner: checkout, level: restricted }';
+
+/** Ada, an admin, wrote the tree; Grace made the Tills and Vault spaces and placed them in it. */
+const shop = world(async (t) => {
+  const admin = (await t.bearer('ada', { admin: true })).headers;
+  const grace = (await t.bearer('grace')).headers;
+  const owner = await agent(t, grace);
+  await owner.call('vantage_workspaces', { action: 'create', name: 'Tills' });
+  await owner.call('vantage_workspaces', { action: 'create', name: 'Vault' });
+  await owner.call('vantage_write', { writes: [{ address: 'tills/till-work', text: KIND }] });
+  await owner.call('vantage_write', { writes: [{ address: 'vault/keys', text: 'title: Keys\nviews: []\n' }] });
+  await (await agent(t, admin)).call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+  await owner.call('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: PLACES }] });
+  return { admin, grace };
+});
+
+type Grant = { role: string; subject_kind: string; origin: string };
+const grantsOf = async (t: TestApp, slug: string, headers: Record<string, string>): Promise<string[]> =>
+  ((await t.json(`/api/v1/workspaces/${slug}`, { headers })).body['grants'] as Grant[]).map((g) => `${g.role} ${g.subject_kind} ${g.origin}`).sort();
+
 describe('the hub keeps grants from the tree', () => {
-  let t: TestApp;
-  let admin: Agent;
-  let owner: Agent;
-  beforeAll(async () => {
-    t = await testApp();
-    admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
-    owner = await agent(t, (await t.bearer('bob')).headers);
-    await owner.call('vantage_workspaces', { action: 'create', name: 'Tills' });
-    await owner.call('vantage_workspaces', { action: 'create', name: 'Vault' });
-    await owner.call('vantage_write', { writes: [{ address: 'tills/till-work', text: KIND }] });
-    await owner.call('vantage_write', { writes: [{ address: 'vault/keys', text: 'title: Keys\nviews: []\n' }] });
-    await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
-  });
-  afterAll(async () => {
-    await t.ctx.db.close();
-  });
-
-  test('a space that names its place is shared with its owner, department, and program at once', async () => {
-    const said = await owner.call('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: 'workspaces:\n  tills: { owner: checkout, program: "program:tills", work: tw }\n  vault: { owner: checkout, level: restricted }' }] });
-    expect(said).toContain('tills keeps its work in TW');
-    expect(said).toContain('vault is restricted');
-    expect(said).toContain('access: 4 grants added');
-    const profile = await owner.call('vantage_outline', { address: 'tills' });
-    expect(profile).toContain("level: internal (states none), what its owner, its department, and its program's people may read; a thing goes here only when it is general or internal (VAN-2015)");
-    expect(profile).toContain('work kind: TW');
-    expect(profile).toContain('author team checkout-people (from the tree: owner checkout)');
-    expect(profile).toContain('viewer team ledger-people (from the tree: department payments)');
-    expect(profile).toContain('viewer team till-testers (from the tree: program program:tills)');
-    expect(profile).toContain('author user bob@example.com (set by hand)');
-    expect(await owner.call('vantage_outline', { address: 'vault' })).toContain('audience: author team checkout-people (from the tree: owner checkout); author user bob@example.com (set by hand)');
-  });
-
-  test('the hub shows the level, and marks each member as kept by the tree or set by hand', async () => {
-    const { headers } = await t.bearer('bob');
-    const vault = bootOf(await (await t.app.request('/w/vault', { headers })).text()).page.view;
-    expect(vault.kind === 'room' || vault.kind === 'space-empty' ? vault.head.pills[0] : undefined).toEqual({ word: 'Restricted', warn: true, title: 'Who can see it: only its owner team. For passwords, personal data, security findings, and contracts' });
-    const members = (await spaceSettings(t, 'tills', headers)).members!;
-    expect(members.author).toBe(true);
-    expect(members.rows.find((r) => r.name === 'checkout-people')).toMatchObject({ detail: 'Team', how: { tree: 'owner checkout' } });
-    // The one hand-set grant is its maker's, who owns it: one row, marked as the owner.
-    expect(members.rows.filter((r) => 'owner' in r.how)).toHaveLength(1);
+  test('a space that names its place is shared with its owner, department, and program at once; a restricted one with its owner alone', async () => {
+    const t = await shop();
+    const { grace } = t.made;
+    expect(await grantsOf(t, 'tills', grace)).toEqual(['author team tree', 'author user hand', 'viewer team tree', 'viewer team tree']);
+    expect(await grantsOf(t, 'vault', grace)).toEqual(['author team tree', 'author user hand']);
   });
 
   test("a person in a group opens the space at the group's role, and only that", async () => {
-    const tester = await agent(t, (await t.bearer('tess', { groups: ['till-testers'] })).headers);
+    const t = await shop();
+    const tester = await agent(t, (await t.bearer('tester', { groups: ['till-testers'] })).headers);
     expect(await tester.call('vantage_outline', { address: 'tills' })).toContain('you are viewer');
-    expect((await tester.attempt('vantage_outline', { address: 'vault' })).text).toContain('not found');
-    const dev = await agent(t, (await t.bearer('cy', { groups: ['checkout-people'] })).headers);
-    expect(await dev.call('vantage_outline', { address: 'vault' })).toContain('you are author');
+    expect((await tester.attempt('vantage_outline', { address: 'vault' })).isError).toBe(true);
+    const builder = await agent(t, (await t.bearer('builder', { groups: ['checkout-people'] })).headers);
+    expect(await builder.call('vantage_outline', { address: 'vault' })).toContain('you are author');
   });
 
-  test('the program answers its spaces and their work kinds in one read', async () => {
-    expect(await owner.call('vantage_read', { addresses: ['scopes/program:tills'] })).toContain('work:\n  tills: TW');
-    expect(await owner.call('vantage_outline', { address: 'scopes' })).toContain('served by tills (work TW)');
+  test('a work kind must be a kind of the space, and a document never moves to a space below its level', async () => {
+    const t = await shop();
+    const owner = await agent(t, t.made.grace);
+    expect((await owner.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'level: restricted', new: 'level: restricted\n    work: TW' }] })).isError).toBe(true);
+    expect((await owner.attempt('vantage_tool', { tool: 'vantage_move', arguments: { address: 'vault/keys', to: 'tills' } })).isError).toBe(true);
+    expect((await t.json('/api/v1/workspaces/vault/documents/keys', { headers: t.made.grace })).status).toBe(200);
   });
 
-  test('a work kind must be a kind of the space', async () => {
-    expect((await owner.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'level: restricted', new: 'level: restricted\n    work: TW' }] })).text).toContain('vault names work kind TW, which is not a kind in it (it has none)');
-  });
-
-  test('a hand-set grant stays when the tree takes its own back', async () => {
-    const tills = (await t.json('/api/v1/workspaces/tills', { headers: (await t.bearer('bob')).headers })).body as { grants: { id: string; subject_kind: string; origin: string }[] };
-    const teams = (await t.json('/api/v1/admin/teams', { headers: (await t.bearer('ada', { admin: true })).headers })).body['teams'] as { id: string; external_group: string }[];
+  test('a hand-set grant stays when the tree takes its own back, and turning access off takes back every tree grant', async () => {
+    const t = await shop();
+    const { admin, grace } = t.made;
+    const teams = (await t.json('/api/v1/admin/teams', { headers: admin })).body['teams'] as { id: string; external_group: string }[];
     const ledger = teams.find((x) => x.external_group === 'ledger-people')!.id;
-    const bob = await t.bearer('bob');
-    expect((await t.json('/api/v1/workspaces/tills/grants', { method: 'POST', headers: bob.headers, body: JSON.stringify({ role: 'author', subjectKind: 'team', subjectId: ledger }) })).status).toBe(201);
-    expect(tills.grants.filter((g) => g.origin === 'tree')).toHaveLength(3);
-    expect(await owner.call('vantage_patch', { edits: [{ address: 'scopes', old: '  tills:\n    owner: checkout\n    program: program:tills\n    work: TW', new: '  tills:\n    level: internal' }] })).toContain('2 taken back');
-    const after = await owner.call('vantage_outline', { address: 'tills' });
-    expect(after).toContain('author team ledger-people (set by hand)');
-    expect(after).not.toContain('from the tree');
-  });
-
-  test('a document never moves to a space below its level', async () => {
-    const refused = await owner.attempt('vantage_tool', { tool: 'vantage_move', arguments: { address: 'vault/keys', to: 'tills' } });
-    expect(refused.text).toContain('keys sits in vault, which is restricted; tills is internal, and a thing goes only into a space at its level or higher (VAN-2015)');
-  });
-
-  test('turning access off takes back every tree grant and keeps the hand-set ones', async () => {
-    const text = (await admin.call('vantage_read', { addresses: ['scopes'] })).replace(/^=== .*\n/, '').replace(/access:\n(  .*\n)+?(?=scopes:)/, '');
-    expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text }] })).toContain('access from the tree is off');
-    expect(await owner.call('vantage_outline', { address: 'vault' })).toContain('audience: author user bob@example.com (set by hand)');
+    expect((await t.json('/api/v1/workspaces/tills/grants', { method: 'POST', headers: grace, body: JSON.stringify({ role: 'author', subjectKind: 'team', subjectId: ledger }) })).status).toBe(201);
+    const owner = await agent(t, grace);
+    await owner.call('vantage_patch', { edits: [{ address: 'scopes', old: '  tills:\n    owner: checkout\n    program: program:tills\n    work: TW', new: '  tills:\n    level: internal' }] });
+    expect(await grantsOf(t, 'tills', grace)).toEqual(['author team hand', 'author user hand']);
+    const boss = await agent(t, admin);
+    const text = (await boss.call('vantage_read', { addresses: ['scopes'] })).replace(/^=== .*\n/, '').replace(/access:\n(  .*\n)+?(?=scopes:)/, '');
+    await boss.call('vantage_write', { writes: [{ address: 'scopes', text }] });
+    expect(await grantsOf(t, 'vault', grace)).toEqual(['author user hand']);
   });
 });

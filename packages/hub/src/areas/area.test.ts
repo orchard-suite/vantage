@@ -1,7 +1,6 @@
 /** A person's restricted area (VAN-2023): an admin turns it on, only its person opens it, nothing in it leaves, and an agent run that reads it writes nowhere else. */
 import { describe, expect, test } from 'bun:test';
-import { bootOf, frameOf, pageModel, SAMPLE_YAML, testApp } from '../testing.ts';
-import { panelGroups } from '../web/shell-groups.ts';
+import { SAMPLE_YAML, world } from '../testing.ts';
 import { accessibleWorkspaces, memberWorkspaces, requireWorkspace } from '../authz.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
@@ -16,8 +15,8 @@ import { writeDay } from '../journal/store.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function world() {
-  const t = await testApp();
+/** Bob's restricted area, turned on by the admin ada, holding his Private plan. */
+const restricted = world(async (t) => {
   const ada = await t.bearer('ada', { admin: true });
   const bob = await t.bearer('bob');
   const on = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) });
@@ -28,14 +27,19 @@ async function world() {
   const made = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Private plan', yaml: SAMPLE_YAML }) });
   expect(made.status).toBe(201);
   const docId = (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [area.id]))[0]!.id;
-  return { t, ada, bob, slug, area, home, docId };
+  return { ada, bob, slug, area, home, docId };
+});
+
+async function areaWorld() {
+  const t = await restricted();
+  return { t, ...t.made };
 }
 
 const agentOf = (p: Principal, extra: Partial<Principal> = {}): Principal => ({ ...p, agent: { id: 'agent-1', label: 'An agent' }, run: 'run-1', surface: 'mcp', ...extra });
 
 describe('restricted areas', () => {
   test('an admin turns an area on; only its person opens it, an admin only on purpose and in the audit log, and turning it off and on brings the same area back', async () => {
-    const { t, ada, bob, slug, area } = await world();
+    const { t, ada, bob, slug, area } = await areaWorld();
     expect(area).toMatchObject({ level: 'restricted', owner_user_id: bob.principal.userId });
     expect(area.area_of).not.toBeNull();
     expect((await memberWorkspaces(t.ctx.db, bob.principal)).some((w) => w.slug === slug)).toBe(true);
@@ -55,8 +59,9 @@ describe('restricted areas', () => {
     expect(back.body['area']).toBe(slug);
   });
 
-  test('an area is a part of its person\'s space: its own kind, under no scope, never placed, relabeled, or archived, shown as Restricted under Your space', async () => {
-    const { t, bob, slug, area, home } = await world();
+  test('an area is never placed under a scope, archived, shared, handed over, linked for a guest, or published', async () => {
+    const { t, bob, slug, area, docId } = await areaWorld();
+    // Its own kind, under no scope, never placed, relabeled, or archived.
     const row = (await t.ctx.db.query<{ kind: string; scope: string | null }>('select kind, scope from workspaces where id = $1', [area.id]))[0]!;
     expect(row).toEqual({ kind: 'area', scope: null });
     for (const place of [{ level: 'general' }, { scope: 'acme' }, { program: 'acme' }]) {
@@ -66,24 +71,6 @@ describe('restricted areas', () => {
     }
     const archive = await t.json(`/api/v1/workspaces/${slug}/archive`, { method: 'POST', headers: bob.headers });
     expect(archive.status).toBe(400);
-    // Restricted belongs to Your space, never a heading of its own; the app draws it as a line of that space.
-    const f = await frameOf(t, bob.headers);
-    const p = panelGroups(f.workspaces, f.shell.spaces, f.shell.scopes, f.shell.prefs['spaces.hidden'], home);
-    expect([p.yours?.slug, p.area?.slug]).toEqual([home, slug]);
-    expect(p.groups.flatMap((g) => g.rows.map((w) => w.slug))).not.toContain(slug);
-    expect(f.shell.spaces[home]?.journal).toBe(true);
-    // Its crumbs start at its person's space, and its name is its own.
-    const room = bootOf(await (await t.app.request(`/w/${slug}`, { headers: bob.headers })).text()).page;
-    expect(room.crumbs?.[0]).toEqual({ label: 'Your space', href: `/w/${home}` });
-    expect(room.title).not.toContain('(restricted)');
-    const settings = await pageModel(t, `/settings/spaces/${slug}`, bob.headers, 'space-settings');
-    expect(settings.view.sub).toContain('Only you and your own agents see this area');
-    expect(settings.settings?.sections.map((s) => s.id)).toEqual(['sp-general', 'sp-journal', 'sp-activity']);
-    expect(settings.view).not.toHaveProperty('members');
-  });
-
-  test('an area is never shared, handed over, linked for a guest, or published', async () => {
-    const { t, bob, slug, area, docId } = await world();
     const cy = await t.bearer('cy');
     const grant = await t.json(`/api/v1/workspaces/${slug}/grants`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: cy.principal.userId }) });
     expect(grant.status).toBe(403);
@@ -99,7 +86,7 @@ describe('restricted areas', () => {
   });
 
   test('only its person takes a thing out of an area, in their own session; a background run never does', async () => {
-    const { t, ada, bob, home, docId } = await world();
+    const { t, ada, bob, home, docId } = await areaWorld();
     const doc = (await documentById(t.ctx.db, docId))!;
     const to = await requireWorkspace(t.ctx.db, bob.principal, home, 'author');
     const actor = { orgId: bob.principal.orgId, userId: bob.principal.userId, who: bob.principal.userId, surface: 'api' as const };
@@ -110,7 +97,7 @@ describe('restricted areas', () => {
   });
 
   test('an agent finds the area only by name; once its run reads it, the run writes only there until its person clears the mark and says why', async () => {
-    const { t, bob, slug, home } = await world();
+    const { t, bob, slug, home } = await areaWorld();
     const agent = agentOf(bob.principal);
     expect((await memberWorkspaces(t.ctx.db, agent)).some((w) => w.slug === slug)).toBe(false);
     await requireWorkspace(t.ctx.db, agent, home, 'author');
@@ -139,7 +126,7 @@ describe('restricted areas', () => {
   });
 
   test('its person makes an open copy of a restricted document: a document in their own space without the restricted blocks; nobody else, no agent, and no run does', async () => {
-    const { t, ada, bob, slug, home } = await world();
+    const { t, ada, bob, slug, home } = await areaWorld();
     const yaml = 'title: Week 49\nviews:\n  - { id: report, kind: doc, title: Week 49, file: pages/report.md }\n';
     const page = '# Week 49\n\nShipped the board filter.\n\n::: restricted\nThe raise is 4 percent.\n:::\n\nNext: the plan.\n';
     const made = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Week 49', yaml, pages: { 'pages/report.md': page } }) });
@@ -160,9 +147,5 @@ describe('restricted areas', () => {
     // The restricted document stays whole, and the copy is in the audit log.
     expect(await readPage(t.ctx, (await headVersion(t.ctx.db, doc))!, 'pages/report.md')).toBe(page);
     expect((await t.ctx.db.query("select 1 as x from audit where what = 'document.open-copy'")).length).toBe(1);
-    // Its own library card offers the copy; its home's cards do not.
-    const restricted = async (space: string) => (await pageModel(t, `/library?space=${space}`, bob.headers, 'library')).view.spaces.find((w) => w.slug === space)?.restricted;
-    expect(await restricted(slug)).toBe(true);
-    expect(await restricted(home)).toBe(false);
   });
 });

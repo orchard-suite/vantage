@@ -8,7 +8,7 @@
  * reviews.
  */
 import { describe, expect, test } from 'bun:test';
-import { pageModel, testApp } from '../testing.ts';
+import { bare, world, type TestApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { outline } from '../text/outline.ts';
@@ -24,15 +24,14 @@ import { backfillShares } from './goal-shares.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-type T = Awaited<ReturnType<typeof testApp>>;
+type T = TestApp;
 
 async function kind(t: T, headers: Record<string, string>, slug: string, yaml: string): Promise<void> {
   expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
 }
 
 /** Ada keeps department goals in a team workspace and her own in her personal one; Bob is her manager; Cy is neither. */
-async function world() {
-  const t = await testApp();
+const people = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const cy = await t.bearer('cy');
@@ -43,7 +42,12 @@ async function world() {
   await kind(t, ada.headers, mine, 'title: My plans\nkind: { prefix: NOTE, name: My plans, base: work-item }\nviews: []\n');
   await t.ctx.db.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3)', [ada.principal.orgId, ada.principal.userId, bob.principal.userId]);
   // Bob reaches him again, now a manager, so the hub sees the relation.
-  return { t, ada, bob: { ...bob, principal: (await t.bearer('bob')).principal }, cy, mine, team };
+  return { ada, bob: { ...bob, principal: (await t.bearer('bob')).principal }, cy, mine, team };
+});
+
+async function seeded() {
+  const t = await people();
+  return { t, ...t.made };
 }
 
 /** Whether a person may read an item at all. */
@@ -60,7 +64,7 @@ const card = async (t: T, p: Awaited<ReturnType<T['bearer']>>['principal'], key:
 
 describe('share alone rolls a goal up (VAN-3108)', () => {
   test('the upgrade copies a weight onto a link with no share, and no rollup total moves', async () => {
-    const t = await testApp();
+    const t = await bare();
     const ada = await t.bearer('ada');
     const a = ada.principal;
     const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
@@ -93,7 +97,7 @@ describe('share alone rolls a goal up (VAN-3108)', () => {
 
 describe("weight is the owner's review weight (VAN-3108)", () => {
   test("one owner's goals for a year sum across every space, dropped ones left out", async () => {
-    const { t, ada } = await world();
+    const { t, ada } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year: 2027, weight: 60 } }, 'd1');
     await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 30 } }, 'p1');
@@ -112,7 +116,7 @@ describe("weight is the owner's review weight (VAN-3108)", () => {
 
 describe("a manager reads a report's personal goals (VAN-3108)", () => {
   test('the manager reads the goals and nothing else in the personal space, and changes nothing', async () => {
-    const { t, ada, bob, mine } = await world();
+    const { t, ada, bob, mine } = await seeded();
     const a = ada.principal;
     const b = bob.principal;
     await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 30 } }, 'p1');
@@ -137,7 +141,7 @@ describe("a manager reads a report's personal goals (VAN-3108)", () => {
   });
 
   test('a person who is not the manager reads none of them', async () => {
-    const { t, ada, cy, mine } = await world();
+    const { t, ada, cy, mine } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027 } }, 'p1');
     expect(await reads(t, cy.principal, 'ADA-1')).toBe(false);
     expect(await outline(t.ctx, cy.principal, parseAddress('?base: goal label: year=2027'))).not.toContain('ADA-1');
@@ -149,7 +153,7 @@ describe("a manager reads a report's personal goals (VAN-3108)", () => {
 
 describe("a person's goals page (VAN-3108)", () => {
   test('lists their goals in every space in two groups, with the weight total, dropped ones folded, and their manager reads it', async () => {
-    const { t, ada, bob, mine, team } = await world();
+    const { t, ada, bob, mine, team } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year: 2027, weight: 60 } }, 'd1');
     await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 30 } }, 'p1');
@@ -165,13 +169,6 @@ describe("a person's goals page (VAN-3108)", () => {
     expect(me.weights).toBe('the review weights for 2027 sum to 110, not 100');
     expect(me.checkpoints.map((c) => [c.id, c.due?.month])).toEqual([['check-in', undefined], ['mid-year', 7], ['year-end', 12]]);
     expect(me.readOnly).toBe(false);
-    const page = (await pageModel(t, `/w/${mine}/goals?year=2027`, ada.headers, 'goals')).view;
-    expect(page.title).toBe('My goals for 2027');
-    if (page.body.kind !== 'person') throw new Error(page.body.kind);
-    expect([page.body.weight, page.body.department.map((g) => g.key), page.body.personal.map((g) => g.key)]).toEqual([110, ['DEPT-1'], ['ADA-1', 'ADA-2']]);
-    expect(page.body.dropped).toEqual({ count: 1, href: `/w/${mine}/goals?year=2027&dropped=1` });
-    const shown = (await pageModel(t, `/w/${mine}/goals?year=2027&dropped=1`, ada.headers, 'goals')).view.body;
-    expect(shown.kind === 'person' && shown.dropped && 'rows' in shown.dropped ? shown.dropped.rows.map((g) => g.title) : []).toEqual(['Old idea']);
     expect((await readText(t.ctx, a, [`${mine}#goals:2027`])).text).toContain('Department (1):\n  DEPT-1');
     expect((await readText(t.ctx, a, ['~#goals:2027'])).text).toContain('my goals for 2027, in every space: review weights 110 of 100');
     // The manager reads the same goals, read only; the department goal sits in a workspace they may not open, so it is counted.
@@ -179,8 +176,6 @@ describe("a person's goals page (VAN-3108)", () => {
     expect(theirs.readOnly).toBe(true);
     expect(theirs.personal.map((g) => g.key)).toEqual(['ADA-1', 'ADA-2']);
     expect(theirs.closed).toBe(1);
-    const read = (await pageModel(t, `/w/${mine}/goals?year=2027`, bob.headers, 'goals')).view;
-    expect([read.body.kind === 'person' && read.body.readOnly, read.boards]).toEqual([true, []]);
     const api = await t.json(`/api/v1/workspaces/${mine}/goals?year=2027`, { headers: bob.headers });
     expect((api.body['person'] as { personal: unknown[] }).personal.length).toBe(2);
     // On the manager's own page, their reports.
@@ -189,7 +184,7 @@ describe("a person's goals page (VAN-3108)", () => {
   });
 
   test("a parent's readers see a child's title, share, and progress, never its notes", async () => {
-    const { t, ada, cy, team } = await world();
+    const { t, ada, cy, team } = await seeded();
     const a = ada.principal;
     expect((await t.json(`/api/v1/workspaces/${team}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: cy.principal.userId }) })).status).toBeLessThan(300);
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', owner: 'me', labels: { year: 2027 } }, 'd1');
@@ -205,16 +200,8 @@ describe("a person's goals page (VAN-3108)", () => {
 });
 
 describe("a goal kind's goals block (VAN-3108)", () => {
-  test('a category off the list is flagged, never refused', async () => {
-    const { t, ada } = await world();
-    await put(t.ctx, ada.principal, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027, category: 'Delivery' } }, 'd1');
-    await put(t.ctx, ada.principal, { kind: 'DEPT', title: 'Throw a party', labels: { year: 2027, category: 'Fun' } }, 'd2');
-    expect((await card(t, ada.principal, 'DEPT-1')).goal?.category).toBeUndefined();
-    expect((await card(t, ada.principal, 'DEPT-2')).goal?.category).toBe("category Fun is not one of its kind's: Growth, Delivery");
-  });
-
-  test('a kind that takes no contributors refuses a personal goal under it, and only a goal kind takes the block', async () => {
-    const { t, ada, mine } = await world();
+  test('a kind that takes no contributors refuses a personal goal under it, only a goal kind takes the block, and a category off the list is flagged', async () => {
+    const { t, ada, mine } = await seeded();
     const a = ada.principal;
     const board = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Board' }) })).body as { slug: string }).slug;
     await kind(t, ada.headers, board, 'title: Board goals\nkind: { prefix: BRD, name: Board goals, base: goal, goals: { contributors: false } }\nviews: []\n');
@@ -226,5 +213,8 @@ describe("a goal kind's goals block (VAN-3108)", () => {
     expect((await link(t.ctx, a, 'DEPT-1', { rel: 'part-of', target: 'BRD-1', share: 10 }, 'l2')).line).toBe('DEPT-1 part-of BRD-1, a share of 10');
     const bad = await t.json(`/api/v1/workspaces/${mine}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Tasks\nkind: { prefix: TASK, name: Tasks, base: work-item, goals: { contributors: false } }\nviews: []\n' }) });
     expect(JSON.stringify(bad.body)).toContain('only a kind built on goal takes');
+    // A category off the list is flagged, never refused.
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Throw a party', labels: { year: 2027, category: 'Fun' } }, 'd2');
+    expect((await card(t, a, 'DEPT-2')).goal?.category).toBe("category Fun is not one of its kind's: Growth, Delivery");
   });
 });

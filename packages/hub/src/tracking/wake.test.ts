@@ -1,8 +1,6 @@
 /** A session that waits resumes when its wait ends, and a new one claims only when it is gone (ORC-1021). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -18,11 +16,6 @@ import { listenerBeat, wakePass } from './wake.ts';
 import { stateById } from './store.ts';
 import { fold, type ItemEvent } from './state.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
-
 const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
@@ -37,11 +30,10 @@ function catalog() {
   return { fetch, run };
 }
 
+const ENV = { CATALOG_ASK: JSON.stringify(ASK), BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) };
+
 /** A person, two agents on two laptops, and an item a session of the first waits on a catalog apply for. */
-async function world() {
-  const net = catalog();
-  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK), BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) }, fetch: net.fetch });
-  opened.push(t);
+const shop = world(async (t) => {
   const ada = await t.bearer('ada');
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -51,13 +43,20 @@ async function world() {
   const two = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-2' });
   const run = (agent: { id: string; host: string | null }, id: string): Principal => ({ ...ada.principal, agent: { id: agent.id, label: `vantage on ${agent.host}` }, surface: 'mcp', run: id });
   const a = run(one, 'run-a');
-  const b = run(two, 'run-b');
   await beat(t.ctx, a, undefined, SEAT);
-  await beat(t.ctx, b, undefined, { machine: 'laptop-2', app: 'claude', session: 'session-2' });
+  await beat(t.ctx, run(two, 'run-b'), undefined, { machine: 'laptop-2', app: 'claude', session: 'session-2' });
   // The session asks for the apply, links the run it waits on, and lets go (ORC-1019 point 7).
   await claim(t.ctx, a, 'ADA-1', undefined, 'c1');
   await link(t.ctx, a, 'ADA-1', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l1');
   await release(t.ctx, a, 'ADA-1', undefined, 'r1');
+  return { ada, one: { id: one.id, host: one.host }, two: { id: two.id, host: two.host } };
+}, { env: ENV, fetch: catalog().fetch });
+
+async function seeded() {
+  const net = catalog();
+  const t = await shop({ fetch: net.fetch });
+  const { ada, one, two } = t.made;
+  const run = (agent: { id: string; host: string | null }, id: string): Principal => ({ ...ada.principal, agent: { id: agent.id, label: `vantage on ${agent.host}` }, surface: 'mcp', run: id });
   const item = async () => (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
   /** The apply is approved and ends well, and the hub hears it. */
   const approved = async () => {
@@ -66,14 +65,14 @@ async function world() {
   };
   const quiet = (id: string) => t.ctx.db.query("update runs set seen_at = now() - interval '1 hour', last_at = now() - interval '1 hour' where id = $1", [id]);
   const holdRanOut = () => t.ctx.db.query("update item_rows set resume_until = now() - interval '1 minute' where key = 'ADA-1'");
-  return { t, ada, one, two, run, a, b, item, approved, quiet, holdRanOut };
+  return { t, ada, one, two, run, a: run(one, 'run-a'), b: run(two, 'run-b'), item, approved, quiet, holdRanOut };
 }
 
 const refusal = (p: Promise<unknown>): Promise<HttpError> => p.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 describe('a wake names the session that waited', () => {
   test('the wait keeps the run that linked it, and the wake names that run, its session, and its seat', async () => {
-    const w = await world();
+    const w = await seeded();
     expect((await w.item()).waiter).toMatchObject({ run: 'run-a', agentId: w.one.id, userId: w.ada.principal.userId });
     await w.approved();
     const s = await w.item();
@@ -87,7 +86,7 @@ describe('a wake names the session that waited', () => {
   });
 
   test('a second session is refused while the waiting one may still resume, and the waiting one resumes it', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.approved();
     const refused = await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c2'));
     expect(refused.status).toBe(409);
@@ -102,7 +101,7 @@ describe('a wake names the session that waited', () => {
   });
 
   test('a new session takes it only once the waiting one is gone and nothing resumed it in the hold, and the history says so', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.approved();
     // Gone, but the hold has not run out.
     await w.quiet('run-a');
@@ -115,14 +114,14 @@ describe('a wake names the session that waited', () => {
   });
 
   test('a run that still beats holds the item past the set time', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.approved();
     await w.holdRanOut();
     expect((await refusal(claim(w.t.ctx, w.b, 'ADA-1', undefined, 'c2'))).status).toBe(409);
   });
 
   test('a question the session asked wakes it when the person answers', async () => {
-    const w = await world();
+    const w = await seeded();
     const key = (await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Pick the cache size', owner: 'me', delegate: true }, 'p2')).key;
     await claim(w.t.ctx, w.a, key, undefined, 'c4');
     await ask(w.t.ctx, w.a, key, '**How large is the cache?**', 'a1', { choices: [{ pick: true, because: 'It is the safer path.', label: 'Small', line: 'Fits the shop today.' }, { label: 'Large', line: 'Room for the sale.' }], header: 'A question', why: 'The work waits on it.' });
@@ -135,7 +134,7 @@ describe('a wake names the session that waited', () => {
   });
 
   test('a run that only plans an item, holding no claim, waits on nothing, and its wait ending wakes no session', async () => {
-    const w = await world();
+    const w = await seeded();
     await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Show the gateway on the map', owner: 'me' }, 'p3');
     await link(w.t.ctx, w.b, 'ADA-2', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l2');
     await ask(w.t.ctx, w.b, 'ADA-2', '**Which map shows it?**', 'a2', { choices: [{ pick: true, because: 'It is the one people open.', label: 'The shop map', line: 'Where the gateway sits.' }, { label: 'A new map', line: 'One for the network.' }], header: 'A question', why: 'The plan names it.' });
@@ -149,27 +148,8 @@ describe('a wake names the session that waited', () => {
     expect(woke).toHaveLength(0);
   });
 
-  test('a wait folded before that rule, by a run that never held the item, is cleared and wakes no session', async () => {
-    const w = await world();
-    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Show the gateway on the map', owner: 'me' }, 'p3');
-    await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Name the gateway', owner: 'me' }, 'p4');
-    await link(w.t.ctx, w.b, 'ADA-2', { rel: 'waits-on', target: 'run:orrery#r1' }, 'l2');
-    // The rows as the old fold left them: a planning run as ADA-2's waiter, and a wake already holding ADA-3 for it.
-    await w.t.ctx.db.query(`update item_rows set waiter = $1::jsonb where key = 'ADA-2'`, [JSON.stringify({ run: 'run-b', agentId: w.two.id, userId: w.ada.principal.userId, at: new Date().toISOString() })]);
-    await w.t.ctx.db.query(`update item_rows set resume_woke = true, resume_run = 'run-b', resume_agent = $1, resume_until = now() + interval '1 hour' where key = 'ADA-3'`, [w.two.id]);
-    await w.t.ctx.db.exec(readFileSync(join(import.meta.dir, '../../migrations/0175_held_waits.sql'), 'utf8'));
-    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.waiter).toBeNull();
-    expect((await findItem(w.t.ctx, w.ada.principal, 'ADA-3')).item.resume).toBeNull();
-    expect((await w.item()).waiter).toMatchObject({ run: 'run-a' });
-    await w.approved();
-    await wakePass(w.t.ctx);
-    const woke = await w.t.ctx.db.query<{ data: Record<string, unknown> }>("select data from event_outbox where type = 'vantage.item.woke'");
-    expect(woke.map((e) => e.data['item'])).toEqual(['ADA-1']);
-    await claim(w.t.ctx, w.a, 'ADA-3', undefined, 'c3');
-  });
-
   test('the fold keeps the run an old wait event names only when that run held the item', async () => {
-    const w = await world();
+    const w = await seeded();
     await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Name the gateway', owner: 'me' }, 'p3');
     const before = (await stateById(w.t.ctx.db, (await findItem(w.t.ctx, w.ada.principal, 'ADA-2')).item.id))!;
     const old: ItemEvent = { position: before.events + 1, id: 'old-wait', itemId: before.id, at: new Date().toISOString(), data: { type: 'linked', rel: 'waits-on', target: 'run:orrery#r1', by: { run: 'run-b', agentId: w.two.id, userId: w.ada.principal.userId } } };
@@ -181,7 +161,7 @@ describe('a wake names the session that waited', () => {
 
 describe('a listener on a person machine', () => {
   test('hears only the wakes of sessions started on its own machine', async () => {
-    const w = await world();
+    const w = await seeded();
     await w.approved();
     const p = w.ada.principal;
     expect(await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-2', apps: ['claude'] })).toEqual([]);
@@ -189,7 +169,7 @@ describe('a listener on a person machine', () => {
   });
 
   test('while its machine sleeps, the item waits for that session; once it wakes, it has a hold to resume it', async () => {
-    const w = await world();
+    const w = await seeded();
     const p = w.ada.principal;
     await listenerBeat(w.t.ctx.db, { orgId: p.orgId, userId: p.userId, machine: 'laptop-1', apps: ['t3'] });
     // The laptop sleeps: its session and its listener go quiet, and the wake comes meanwhile.

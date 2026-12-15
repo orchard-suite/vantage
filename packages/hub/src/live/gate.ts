@@ -43,7 +43,7 @@ export function gateTools(tools: readonly GateTool[]): Map<string, { readonly id
   return out;
 }
 
-const ResultSchema = z.object({ state: z.string().default('failed'), text: z.string().default(''), truncated: z.boolean().optional(), act: z.string().optional(), consent: z.boolean().optional() }).loose();
+const ResultSchema = z.object({ state: z.string().default('failed'), text: z.string().default(''), truncated: z.boolean().optional(), act: z.string().optional(), consent: z.boolean().optional(), file: z.object({ type: z.string(), data: z.string() }).optional() }).loose();
 export type GateSaid = z.output<typeof ResultSchema>;
 
 /** What one call at the gate came to: what the gate said, a secret it no longer serves, or a gate that did not answer, with why. */

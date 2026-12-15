@@ -12,6 +12,8 @@ import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
+import { initials } from '../lib/people.ts';
+import { photoOf } from './day-photos.ts';
 import { activityOf, isTalk } from './day-plot.ts';
 import { ItemRow, KIND, MADE, People, SHOW, TalkActs, TalkState, calWord, clockOf, lengthOf, minutesWord, plural, spanOf, talkName } from './day-bits.tsx';
 
@@ -35,6 +37,9 @@ const MOVED_ICON: Readonly<Record<NonNullable<Activity['moved']>, IconName>> = {
 
 const out = { target: '_blank', rel: 'noreferrer' } as const;
 const outside = (href: string): boolean => !href.startsWith('/');
+
+/** A colleague's face beside their name: their photo, or their initials. */
+const Face = ({ name, photo }: { readonly name: string; readonly photo: string | undefined }) => <i className="rb-face" aria-hidden="true">{photo ? <img src={photo} alt="" /> : initials(name)}</i>;
 
 function Chip({ cls = '', icon, children }: { readonly cls?: string; readonly icon?: IconName; readonly children: ReactNode }) {
   return (
@@ -86,9 +91,13 @@ function MailIn({ a, all, clock }: { readonly a: Activity; readonly all: Readonl
     <>
       <Head k="mail-in" icon="inbox" word="Mail in" at={clock(a.at)} />
       <h3 className="rb-pt">{a.title}</h3>
-      <p className="rb-pm">From {a.who[0] ?? 'someone'}</p>
+      <p className="rb-pm rb-from">
+        {a.photo ? <Face name={a.who[0] ?? '?'} photo={photoOf(a.photo)} /> : null}
+        From {a.who[0] ?? 'someone'}
+      </p>
       <p className="rb-pm">
         {a.manager ? <Chip cls="c-mgr" icon="user">Your manager</Chip> : null}
+        {a.alert ? <Chip cls="c-bell" icon="bell">An alert from a mailbox, not a person</Chip> : null}
         {a.important ? <Chip cls="c-imp" icon="flag">Important</Chip> : null}
         {a.outside ? <Chip cls="c-ext" icon="globe">Outside your organization</Chip> : null}
         {a.other ? <Chip>In Other</Chip> : null}

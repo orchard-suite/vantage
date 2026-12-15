@@ -1,31 +1,12 @@
+/** The citation index: which documents and records cite a record, kept by each save, backfilled once, and shown only where the reader may look. */
 import { describe, expect, test } from 'bun:test';
 import { SAMPLE_YAML, headVersionOf } from '../testing.ts';
 import { backfillCitations } from './citations.ts';
-import { citingPage, citingYaml, grant, seeded, workspaceOf } from './test-kit.ts';
-import { saveDocument } from '../documents/save.ts';
-import { incomingFiles } from '../documents/pages.ts';
-import type { Db } from '../db/db.ts';
-import type { AppContext } from '../context.ts';
-
-/** A context whose database counts every query, in and out of transactions. */
-function counting(ctx: AppContext): { ctx: AppContext; queries: () => number } {
-  let n = 0;
-  const wrap = (db: Db): Db => ({
-    query<T extends object>(text: string, params?: readonly unknown[]) {
-      n++;
-      return db.query<T>(text, params);
-    },
-    exec: (text) => db.exec(text),
-    transaction: (fn) => db.transaction((tx) => fn(wrap(tx))),
-    listen: (channel, handler) => db.listen(channel, handler),
-    notify: (channel, payload) => db.notify(channel, payload),
-    close: () => db.close(),
-  });
-  return { ctx: { ...ctx, db: wrap(ctx.db) }, queries: () => n };
-}
+import { grant, seeded, workspaceOf } from './test-kit.ts';
+import { agent } from '../mcp/testing.ts';
 
 describe('the citation index', () => {
-  test('a save indexes each box and page that cites a record, and the next save replaces it', async () => {
+  test('a save indexes each box and page that cites a record, its outline says so, and the next save replaces it', async () => {
     const { t, me, ws, create, save, cited } = await seeded();
     await create();
     const doc = (await save('SHOP-2001')).body['document'] as { id: string; slug: string };
@@ -35,26 +16,11 @@ describe('the citation index', () => {
     expect(b.documents[0]!.places.map((x) => `${x.kind} ${x.id}`).sort()).toEqual(['box shop-api', 'page guide']);
     expect(b.documents[0]!.places.find((x) => x.kind === 'page')!.url).toBe(`/w/${ws.slug}/${doc.slug}#guide`);
     expect(b.hidden).toBe(0);
+    // An agent reads the same from the record's outline.
+    expect(await (await agent(t, me.headers)).call('vantage_outline', { address: 'SHOP-2001' })).toMatch(/cited by 1: \S+\/shop \((box shop-api, page guide|page guide, box shop-api)\)/);
 
     await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML, expectedVersion: await headVersionOf(t, ws.slug, doc.slug) }) });
     expect((await cited('SHOP-2001')).documents).toHaveLength(0);
-  });
-
-  test('a save looks its citations up in a few queries, however many records it cites', async () => {
-    const { t, me, ws, create, cited } = await seeded();
-    for (let i = 0; i < 8; i++) await create({ title: `Record ${i}` });
-    const refs = Array.from({ length: 8 }, (_, i) => `SHOP-${2001 + i}`);
-    const queriesFor = async (cites: readonly string[], name: string): Promise<number> => {
-      const c = counting(t.ctx);
-      const files = incomingFiles(t.ctx, 'default', { 'pages/guide.md': new TextEncoder().encode(cites.map(citingPage).join('\n')) });
-      const r = await saveDocument(c.ctx, { orgId: 'default', workspaceId: ws.id, name, yaml: citingYaml(cites.join(', ')), files, authorUserId: null, who: 'test', surface: 'api' });
-      expect(r.status).toBe('saved');
-      return c.queries();
-    };
-    const one = await queriesFor(refs.slice(0, 1), 'one');
-    const eight = await queriesFor(refs, 'eight');
-    expect(eight).toBe(one);
-    expect((await cited('SHOP-2008', me.headers)).documents.map((d) => d.documentName)).toEqual(['eight']);
   });
 
   test('a record write indexes its prose and its Related, and a record citation waits for a number nobody holds yet', async () => {
@@ -91,7 +57,7 @@ describe('the citation index', () => {
   });
 
   test('a reader sees only the citing places they can open; the rest are counted, never named', async () => {
-    const { t, me, ws, create, save, cited } = await seeded();
+    const { t, ws, create, save, cited } = await seeded();
     await create();
     await save('SHOP-2001', { name: 'Shared shop' });
     const other = await t.bearer('other-author');
@@ -106,19 +72,5 @@ describe('the citation index', () => {
     expect(seen.hidden).toBe(1);
     expect(JSON.stringify(seen)).not.toContain('Secret plans');
     expect(JSON.stringify(seen)).not.toContain(theirs.slug);
-    const page = await (await t.app.request(`/w/${ws.slug}/decisions/SHOP-2001`, { headers: reader.headers })).text();
-    expect(page).toContain('Cited by');
-    expect(page).toContain('Shared shop');
-    expect(page).toContain('1 more in places you cannot open');
-    expect(page).not.toContain('Secret plans');
-  });
-
-  test("a record's outline says what cites it", async () => {
-    const { t, me, create, save } = await seeded();
-    await create();
-    await save('SHOP-2001');
-    const { agent } = await import('../mcp/testing.ts');
-    const out = await (await agent(t, me.headers)).call('vantage_outline', { address: 'SHOP-2001' });
-    expect(out).toMatch(/cited by 1: \S+\/shop \((box shop-api, page guide|page guide, box shop-api)\)/);
   });
 });

@@ -70,11 +70,11 @@ export function productReads(ctx: AppContext, live: LiveOpen, source: string): S
   return (host) => {
     const tools = live.tools.filter((t) => t.tier === 'person' && t.product === host && !t.changes).map((t) => t.id);
     if (!tools.length) return undefined;
-    const call: ProductCall = async (path, query) => {
+    const call: ProductCall = async (path, query, file) => {
       const family = path.split('/').slice(0, 4).join('/');
       const known = route.get(family);
       for (const id of known ? [known, ...tools.filter((t) => t !== known)] : tools) {
-        const got = await gateCall(ctx, live, id, { path, ...(query ? { query } : {}) });
+        const got = await gateCall(ctx, live, id, { path, ...(query ? { query } : {}), ...(file ? { save: true } : {}) });
         const state = 'said' in got ? (got.said.consent ? 'sign-in' : got.said.state) : 'ended' in got ? 'ended' : 'unreachable';
         ctx.metrics.dayCalls.add(1, { source, state });
         if (!('said' in got)) throw new Error(`the gate did not answer: ${'unreachable' in got ? got.unreachable : 'the session ended'}`);
@@ -88,7 +88,7 @@ export function productReads(ctx: AppContext, live: LiveOpen, source: string): S
         } catch {
           body = a.body;
         }
-        return { status: a.status, body, said: got.said };
+        return { status: a.status, body, said: got.said, ...(got.said.file ? { file: got.said.file } : {}) };
       }
       throw new Error(`no read of yours on ${host} reaches ${family}`);
     };

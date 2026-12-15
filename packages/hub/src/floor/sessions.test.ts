@@ -1,6 +1,6 @@
 /** Agents lists a session once it claims an item (VAN-3169): a conversation has no lane; the acts of a run are marks; and a hub job is apart from a session, listed where it acted. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -19,17 +19,23 @@ views: []
 `;
 const HOUR = 3_600_000;
 
-async function seeded() {
-  const t = await testApp();
+/** An author with two items and an agent on a laptop, and a stranger who reads none of it. */
+const floor = world(async (t) => {
   const me = await t.bearer('author');
   const other = await t.bearer('stranger');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   for (const [i, title] of ['Cache the prices', 'Read through the cache'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'me' }, `p${i}`);
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'claude-code', host: 'laptop-1' });
-  const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
-  return { t, me, other, run, wsId, slug: ws.slug };
+  return { me, other, agentId: agent.id, wsId, slug: ws.slug };
+});
+
+async function seeded() {
+  const t = await floor();
+  const { me, other, agentId, wsId, slug } = t.made;
+  const run = (id: string): Principal => ({ ...me.principal, agent: { id: agentId, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
+  return { t, me, other, run, wsId, slug };
 }
 
 const refusal = (p: Promise<unknown>): Promise<HttpError> => p.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
