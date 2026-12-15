@@ -5,11 +5,18 @@
  * conversations, and only where the estate lets people name one
  * (`hosts.own_machines` in Sprout's settings). The setting is the admin's
  * switch: off, no machine is named, no conversation is sent to one, and a
- * machine's line to the hub is refused.
+ * machine's line to the hub is refused. The shared host is Graft, which runs
+ * each person's conversation in a sandbox of its own, where the estate turns
+ * it on (`hosts.shared`).
  */
+import type { Principal } from '../auth/principal.ts';
+import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { HttpError } from '../http.ts';
+import { forbidden, HttpError, notFound } from '../http.ts';
+import { isRunner } from '../jobs/view.ts';
+import { allowance, left } from '../revise/limits.ts';
+import { overrides } from '../roles.ts';
 import type { SproutHost } from './contract.ts';
 import { sproutSettings } from './settings.ts';
 import type { Owner } from './store.ts';
@@ -17,6 +24,27 @@ import type { Owner } from './store.ts';
 /** One person's machine. */
 export interface HostKey extends Owner {
   readonly machine: string;
+}
+
+/** The host a conversation names when it runs on the shared host, Graft, in a sandbox of its own. No machine takes this name. */
+export const SHARED_HOST = 'sandbox';
+
+/** The shared host's line: every person's conversations on it, in one organization. */
+export interface SharedLine {
+  readonly orgId: string;
+  readonly machine: typeof SHARED_HOST;
+  readonly userId?: undefined;
+}
+
+/** A line to a host: one person's machine, or the shared host. */
+export type Line = HostKey | SharedLine;
+
+/** The shared host's line for an organization. */
+export const sharedLine = (orgId: string): SharedLine => ({ orgId, machine: SHARED_HOST });
+
+/** Whether the organization runs a new conversation that names no machine on the shared host. */
+export async function sharedHost(db: Db, orgId: string): Promise<boolean> {
+  return (await sproutSettings(db, orgId)).sharedHost;
 }
 
 /** How long a machine's line may be quiet before a conversation says it waits on the machine. */
@@ -35,6 +63,7 @@ export async function ownMachines(db: Db, orgId: string): Promise<boolean> {
 /** Names a machine as a host of its person's conversations. Naming one again changes nothing. */
 export async function nameHost(db: Db, key: HostKey): Promise<void> {
   if (!(await ownMachines(db, key.orgId))) throw new HttpError(403, OFF);
+  if (key.machine === SHARED_HOST) throw new HttpError(409, `${SHARED_HOST} is the name of the hub's shared host; give the machine another`);
   await db.query('insert into sprout_hosts (org_id, user_id, machine) values ($1, $2, $3) on conflict do nothing', [key.orgId, key.userId, key.machine]);
 }
 
@@ -69,4 +98,27 @@ export async function heldHost(db: Db, key: HostKey): Promise<void> {
 export async function personOf(db: Db, userId: string): Promise<string> {
   const row = await maybe<{ person: string }>(db, 'select coalesce(email, subject) as person from users where id = $1', [userId]);
   return row?.person ?? '';
+}
+
+/** A conversation on the shared host as Graft reads it back before it opens a sandbox for it, and before each turn. */
+export interface SharedBack {
+  readonly id: string;
+  /** Who it runs for, by sign-in address. */
+  readonly person: string;
+  /** Whether it still runs on the shared host: its person has not deleted it, nor moved it. */
+  readonly open: boolean;
+  /** What its person may still spend on the model, in US dollars; Graft holds the sandbox's agent to it at the gate. */
+  readonly budget_usd: number;
+}
+
+/** What a person with no limit may spend in one go: Graft holds every sandbox to some budget. */
+const UNLIMITED_USD = 1_000_000;
+
+/** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
+export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
+  if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
+  const r = await maybe<{ user_id: string; host: string | null }>(ctx.db, 'select user_id, host from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  if (!r) throw notFound(`conversation ${id}`);
+  const budget = left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
+  return { id, person: await personOf(ctx.db, r.user_id), open: r.host === SHARED_HOST, budget_usd: Number.isFinite(budget) ? budget : UNLIMITED_USD };
 }

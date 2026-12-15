@@ -11,6 +11,9 @@ export function partLine(x: PartRow, home: string): string {
   return `${x.key} ${x.title}; ${x.stateText}; owner ${x.owner ?? 'none'}; ${when}${x.workspace !== home ? `; in ${x.workspace}` : ''}; ${x.url}`;
 }
 
+/** A part in an area the reader is not cleared for: its state, and nothing that names it. */
+const sealedLine = (x: Related['partsSealed'][number]): string => `a part in an area you are not cleared for; ${x.stateText}`;
+
 export const linkLine = (t: LinkTarget): string => `${t.text}${t.title ? ` ${t.title}` : ''}${t.url ? ` ${t.url}` : ''}`;
 
 /** What the card says of the parts: a line each up to the page, then the read for the rest and the count hidden. */
@@ -18,6 +21,7 @@ function partLines(key: string, r: Related): string[] {
   return [
     ...r.parts.map((x) => partLine(x, r.workspace)),
     ...(r.partsTotal > r.parts.length ? [`${r.partsTotal - r.parts.length} more: vantage_read ${key}#parts`] : []),
+    ...r.partsSealed.map(sealedLine),
     ...(r.partsHidden ? [`${r.partsHidden} you may not see`] : []),
   ];
 }
@@ -36,7 +40,7 @@ export function relatedFields(key: string, r: Related): Record<string, unknown> 
 /** The `#parts` read: every part the reader may see, with done of total. */
 export function partsText(key: string, r: Related): string {
   const head = `${key} parts: ${r.partsTotal}, ${r.partsDone} done${r.partsHidden ? `; ${r.partsHidden} you may not see` : ''}`;
-  return [head, ...r.parts.map((x) => partLine(x, r.workspace))].join('\n');
+  return [head, ...r.parts.map((x) => partLine(x, r.workspace)), ...r.partsSealed.map(sealedLine)].join('\n');
 }
 
 /** The `#links` read: each relation both ways, a line per link. */

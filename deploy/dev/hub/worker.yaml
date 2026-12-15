@@ -1,0 +1,45 @@
+# The hub's workers in a dev cluster environment (dev.yaml), in the deployed shape.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vantage-worker
+  labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: worker }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: worker }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: worker }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: worker
+          image: vantage
+          command: ["/start/start.sh"]
+          args: ["worker"]
+          env:
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - { name: PUBLIC_URL, value: "http://vantage-web:4848" }
+            # Twins and test environments have no front door: a person is who the request headers say.
+            # Nothing outside the environment reaches the hub, and it reaches nothing outside: no
+            # notifications, broker, catalog, index, or model are set.
+            - { name: AUTH_MODE, value: proxy }
+            - { name: LOG_LEVEL, value: info }
+            - { name: WORKER_CONCURRENCY, value: "4" }
+            - { name: SHUTDOWN_GRACE_SECONDS, value: "20" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }, { name: start, mountPath: /start }]
+      volumes: [{ name: tmp, emptyDir: {} }, { name: start, configMap: { name: vantage-start, defaultMode: 0555 } }]

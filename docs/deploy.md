@@ -1222,7 +1222,16 @@ nightly checks.
   when it is made, under one approval, and a file store of its own. Its
   hub signs people in from the proxy's headers (`AUTH_MODE=proxy`) and is
   reached only through a port forward from the machine that runs the
-  bench, so the bench can be its made-up people. Then:
+  bench, so the bench can be its made-up people. The repository's
+  `dev.yaml` makes one: `dev deploy perf` restores the copy, deploys the
+  hub's web and worker on it from plain manifests (`deploy/dev/hub`, since
+  dev deploys no Helm), and runs the load test once beside them as a job
+  (`deploy/dev/bench`), which pads the twin ten times and runs 1, 10, and
+  200 people. `dev logs bench --since 4h --json` reads its tables and its
+  run, and `dev env rm --kind perf` removes the twin. The twin's hub sets
+  nothing that reaches outside (notifications, broker, catalog, index,
+  model), and its keys are its own, so credentials stored in the copy stay
+  sealed. The same steps by hand, from anywhere that reaches the twin:
 
   ```sh
   bun scripts/bench/perf.ts pad --hub http://localhost:8080 \

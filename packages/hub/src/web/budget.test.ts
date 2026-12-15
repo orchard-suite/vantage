@@ -10,12 +10,15 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * offers a hand-over only where one will, one statement (VAN-5043).
  * The item page reads how the item weighs against its program's lines, one
  * statement (VAN-3151), and what Start offers its owner, one statement
- * (ORC-1025).
+ * (ORC-1025). An item with something before it reads its path (VAN-3182):
+ * the lines with a start limit, then its items and their waits, a statement
+ * for each step outward; an item with nothing before it reads none.
  */
 const BUDGETS: Record<string, number> = {
   '/': 29,
   '/w/beacon': 41,
   '/w/beacon/work/BCN-1': 62,
+  '/w/beacon/work/BCN-2': 67,
   '/w/beacon/beacon-map': 27,
 };
 
@@ -26,6 +29,8 @@ test('each page sends no more statements than its budget, and none twice', async
   await send('POST', '/workspaces', { name: 'Beacon' });
   await send('POST', '/workspaces/beacon/documents', { name: 'Beacon roadmap kind', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' });
   for (let i = 0; i < 5; i++) await send('PUT', '/items', { kind: 'BCN', title: `Item ${i}`, owner: 'ada@example.com' });
+  // BCN-2 waits on BCN-3, so its page reads its path (VAN-3182).
+  await send('POST', '/items/BCN-2/links', { rel: 'waits-on', target: 'BCN-3' });
   await send('POST', '/workspaces/beacon/documents', { name: 'Beacon map', yaml: SAMPLE_YAML });
   await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
   // The first read of the Desk asks the worker for the reader's row.

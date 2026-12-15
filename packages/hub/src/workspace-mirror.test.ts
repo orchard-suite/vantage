@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { jiraMirrorConnector, type Ticket } from '@vantage/connectors';
-import { testApp } from './testing.ts';
+import { world, type TestApp } from './testing.ts';
 import { createWorker } from './worker/loop.ts';
 
 const KIND = `title: Old Shop
@@ -24,9 +24,7 @@ const CONFIG = { url: 'https://example.atlassian.net', project: 'OLD', email: 'b
 const ticket = (key: string, over: Partial<Ticket> = {}): Ticket => ({ key, url: `https://example.atlassian.net/browse/${key}`, title: `Ticket ${key}`, body: 'Closed long ago.', created: '2024-01-01T00:00:00.000Z', fields: { Status: { type: 'choice', values: ['Done'] } }, links: [], comments: [], attachments: [], ...over });
 
 /** A team workspace with a jira-mirror connector added switched off, as the API adds it, approved by a Platform admin, and a live mirror on it. */
-async function seeded(once?: 'cut' | 'archive') {
-  const t = await testApp({ connectors: [jiraMirrorConnector], env: { CONNECTOR_APPROVAL: 'true' } });
-  const worker = createWorker(t.ctx);
+const mirrored = (once?: 'cut' | 'archive') => world(async (t: TestApp) => {
   const admin = await t.bearer('admin', { admin: true });
   const owner = await t.bearer('owner', { admin: false });
   const author = await t.bearer('author', { admin: false });
@@ -40,6 +38,14 @@ async function seeded(once?: 'cut' | 'archive') {
   expect((await t.json(`/api/v1/admin/connectors/${id}/approve`, { method: 'POST', headers: admin.headers })).status).toBe(200);
   const on = await t.json(`/api/v1/workspaces/${ws.slug}/mirror`, { method: 'PUT', headers: owner.headers, body: JSON.stringify({ connector: 'jira', kind: 'OLD', mapping: MAPPING, ...(once ? { once } : {}) }) });
   expect(on.status).toBe(200);
+  return { admin, owner, author, ws, id, off };
+}, { connectors: [jiraMirrorConnector], env: { CONNECTOR_APPROVAL: 'true' } });
+const MIRRORS = { live: mirrored(), archive: mirrored('archive'), cut: mirrored('cut') };
+
+async function seeded(once?: 'cut' | 'archive') {
+  const t = await MIRRORS[once ?? 'live']();
+  const worker = createWorker(t.ctx);
+  const { admin, owner, author, ws, id, off } = t.made;
   const push = async (body: Record<string, unknown>): Promise<void> => {
     expect((await t.json(`/api/v1/connector/${id}/batches`, { method: 'POST', headers: await t.connector('jm-old'), body: JSON.stringify({ source: 'jira', partial: true, entities: [], relations: [], ...body }) })).status).toBe(202);
   };

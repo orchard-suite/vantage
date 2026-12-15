@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { metrics as otel } from '@opentelemetry/api';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData, type MetricData, type SumMetricData } from '@opentelemetry/sdk-metrics';
-import { testApp, type TestApp } from './testing.ts';
+import { bare, type TestApp } from './testing.ts';
 import { agent } from './mcp/testing.ts';
 import { put } from './tracking/write.ts';
 import { createWorker } from './worker/loop.ts';
@@ -28,7 +28,7 @@ describe('metrics', () => {
     provider = new MeterProvider({ readers: [reader] });
     // A settings change is marked on the global meter, as it is in a running hub.
     otel.setGlobalMeterProvider(provider);
-    t = await testApp({ meter: provider.getMeter('test') });
+    t = await bare({ meter: provider.getMeter('test') });
     ada = await t.bearer('ada');
   });
 

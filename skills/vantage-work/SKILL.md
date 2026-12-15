@@ -265,6 +265,11 @@ you; these are the ones that differ:
   from the version you last read whole, so read before you write
   (guide#many-writers-at-once).
 - Edit code only in your own worktree, and land from it.
+- Asked when an item lands, what it waits on, or what must happen to get
+  it done, or refused a claim because its line is busy, read
+  `<KEY>#path` and answer from it in its order: the person steps first,
+  then each lane's steps, then the finish in agent time and the fast
+  path, as choices you take none of (guide#the-path).
 - A note is what a teammate would write on the ticket for whoever picks
   it up later: a finding that changes the work, a change you made and how
   to undo it, a blocker, or a link to proof or a diagram. A few lines

@@ -88,6 +88,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `took the key ${d.key}; it was ${d.from}`;
     case 'rekinded':
       return `became another kind of work, now ${stateWords(d.state)}`;
+    case 'relocated':
+      return `moved it to another part of its space${d.why ? `: ${line(d.why)}` : ''}`;
     case 'restated':
       return `updated it after its steps changed${d.from === d.to ? '' : `, now ${stateWords(d.to)}`}`;
     case 'relabeled': {

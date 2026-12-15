@@ -12,7 +12,7 @@ import { Lines, type Wire } from './wire.ts';
 export type Flaw = 'runs-anyone' | 'skips-a-number' | 'forgets-what-was-said' | 'never-busy' | 'runs-a-turn-twice';
 
 export interface ReferenceOptions {
-  /** The person the host runs for. */
+  /** The person the host runs for; empty for a shared host, which runs every person's. */
   readonly person: string;
   readonly flaw?: Flaw;
   /** Verbs this host says it cannot do, as an agent app with no way to do them would. */
@@ -73,7 +73,7 @@ export class ReferenceHost {
       out(frame);
     };
     const refuse = (re: string, why: Refusal, says: string): void => out({ re, ok: false, why, says });
-    const mine = (c: Extract<Command, { person: string }>): boolean => this.o.flaw === 'runs-anyone' || c.person === this.o.person;
+    const mine = (c: Extract<Command, { person: string }>): boolean => this.o.flaw === 'runs-anyone' || this.o.person === '' || c.person === this.o.person;
 
     const cannot = (verb: Optional): boolean => this.o.cannot?.includes(verb) ?? false;
     const no = (re: string, verb: Optional): void => refuse(re, 'cannot', `This host has no way to ${verb}.`);

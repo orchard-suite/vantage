@@ -5,7 +5,7 @@
     "outside": "b928bb3ef294717c",
     "standing": "8d3cc146a42e074d",
     "layers": "ebd2084423477ab1",
-    "chief": "91c2c5c9ad4643e1"
+    "chief": "0efe1614d2b3f4f2"
   },
   "claudeCode": [
     "AskUserQuestion",
@@ -37,7 +37,7 @@
     "list_pages": "e256acfd54926662",
     "read_journal": "c64b5a1c4d1015ce",
     "read_page": "d8fe5dea9a30cfee",
-    "vantage_access": "ba28cfce5231484d",
+    "vantage_access": "d67bfd56219b584c",
     "vantage_bundle": "89cb571cc9f061d5",
     "vantage_comment": "f2be5178a89e5794",
     "vantage_comments": "bda49827b3c7b97c",
@@ -60,10 +60,10 @@
     "vantage_history": "1aecef5895ec1df9",
     "vantage_icons": "0afe97ae87023fdf",
     "vantage_index": "f9b475a9412ed929",
-    "vantage_item": "d1a4c01cc227db68",
+    "vantage_item": "cee4a6a8c1940631",
     "vantage_lease": "e4eae5e621f8b93a",
     "vantage_mentions": "0c9e83032f0a0aae",
-    "vantage_move": "ba3faf1aedeed25b",
+    "vantage_move": "33eeaf5abe05116e",
     "vantage_outline": "b73e4958f362cf17",
     "vantage_patch": "f887306d659053c8",
     "vantage_people": "2ae6f8d5ca040eb4",
@@ -82,7 +82,7 @@
     "vantage_validate": "71d1502c2dd5d631",
     "vantage_work_import": "5170e8f8a0a48f9e",
     "vantage_workspace_icons": "1cf09bf9b18a4766",
-    "vantage_workspaces": "50fba0cfcb962de8",
+    "vantage_workspaces": "d6a37cb006ac5721",
     "vantage_write": "a34bd0aa5cf3bae2",
     "write_journal": "74465c9f4b374627",
     "write_page": "38d933b8d5a73cfe"

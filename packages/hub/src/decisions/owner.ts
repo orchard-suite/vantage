@@ -23,7 +23,8 @@ import { stewardOf } from '../tracking/owner.ts';
 
 /** The owner scope of a workspace; null when it belongs to the whole estate. */
 export async function workspaceScope(db: Db, workspaceId: string): Promise<string | null> {
-  return (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [workspaceId]))?.scope ?? null;
+  // An area sits under no scope: it is part of its space, and answers to the space's (VAN-2033).
+  return (await maybe<{ scope: string | null }>(db, 'select coalesce(w.scope, s.scope) as scope from workspaces w left join workspaces s on s.id = w.area_of where w.id = $1', [workspaceId]))?.scope ?? null;
 }
 
 /** The person who holds a scope's authority, by an address of theirs; null when the scope's steward is no person. */
