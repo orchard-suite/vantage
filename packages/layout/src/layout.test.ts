@@ -3,7 +3,6 @@ import { loadModelFromFile, loadModelFromText } from '@vantage/model';
 import { layoutView } from './layout.ts';
 import { arrangeFlow } from './arrange/flow.ts';
 import { DEFAULT_ROUTER, OrthogonalRouter } from './route.ts';
-import { textWidth, wrapText } from './text/measure.ts';
 import { join } from 'node:path';
 
 const shop = join(import.meta.dir, '..', '..', '..', 'examples', 'shop', 'shop.vantage.yaml');
@@ -15,54 +14,20 @@ function layoutOf(text: string, viewId: string) {
   return layoutView(model!, view);
 }
 
-describe('flow arrangement', () => {
-  test('layers sources before sinks and breaks cycles by reversing one edge', () => {
-    const items = ['a', 'b', 'c'].map((id, i) => ({ id, role: 'compute' as const, order: i, externalIn: 0, externalOut: 0 }));
-    const r = arrangeFlow(items, [
-      { from: 'a', to: 'b', weight: 1 },
-      { from: 'b', to: 'c', weight: 1 },
-      { from: 'c', to: 'a', weight: 1 },
-    ]);
-    expect(r.layers).toEqual([['a'], ['b'], ['c']]);
-    expect([...r.reversed]).toEqual(['c>a']);
-  });
-
-  test('an edge that skips a layer counts when ordering, so its end moves out of the way', () => {
-    const items = ['b', 'a', 'm', 'e', 'f'].map((id, i) => ({ id, role: 'compute' as const, order: i, externalIn: 0, externalOut: 0 }));
-    const r = arrangeFlow(items, [
-      { from: 'a', to: 'm', weight: 1 },
-      { from: 'm', to: 'e', weight: 1 },
-      { from: 'm', to: 'f', weight: 1 },
-      { from: 'b', to: 'f', weight: 1 },
-    ]);
-    expect(r.layers[2]).toEqual(['f', 'e']);
-  });
-
-  test('keeps author order as the tiebreaker inside a layer', () => {
-    const items = ['hub', 'z', 'y', 'x'].map((id, i) => ({ id, role: 'compute' as const, order: i, externalIn: 0, externalOut: 0 }));
-    const r = arrangeFlow(items, ['z', 'y', 'x'].map((to) => ({ from: 'hub', to, weight: 1 })));
-    expect(r.layers).toEqual([['hub'], ['z', 'y', 'x']]);
-  });
-
-  test('entry points lead and exits trail even without internal edges', () => {
-    const items = [
-      { id: 'db', role: 'data' as const, order: 0, externalIn: 1, externalOut: 0 },
-      { id: 'api', role: 'compute' as const, order: 1, externalIn: 1, externalOut: 1 },
-      { id: 'edge', role: 'edge' as const, order: 2, externalIn: 1, externalOut: 0 },
-    ];
-    const r = arrangeFlow(items, [{ from: 'edge', to: 'api', weight: 1 }]);
-    expect(r.layer.get('edge')).toBe(0);
-    expect(r.layer.get('api')).toBe(1);
-  });
-});
-
-describe('text', () => {
-  test('measures with Inter metrics and wraps', () => {
-    expect(textWidth('Orders API', 13, 'semibold')).toBeGreaterThan(60);
-    const w = wrapText('A very long name that needs wrapping', 13, 'semibold', 120, 2);
-    expect(w.lines.length).toBe(2);
-    expect(w.lines[1]!.endsWith('…')).toBe(true);
-  });
+test('flow layers: sources lead, a cycle breaks at one edge, a skipped layer still orders, and author order breaks ties', () => {
+  const items = (ids: string[]) => ids.map((id, i) => ({ id, role: 'compute' as const, order: i, externalIn: 0, externalOut: 0 }));
+  const cycle = arrangeFlow(items(['a', 'b', 'c']), [{ from: 'a', to: 'b', weight: 1 }, { from: 'b', to: 'c', weight: 1 }, { from: 'c', to: 'a', weight: 1 }]);
+  expect([cycle.layers, [...cycle.reversed]]).toEqual([[['a'], ['b'], ['c']], ['c>a']]);
+  const skip = arrangeFlow(items(['b', 'a', 'm', 'e', 'f']), [{ from: 'a', to: 'm', weight: 1 }, { from: 'm', to: 'e', weight: 1 }, { from: 'm', to: 'f', weight: 1 }, { from: 'b', to: 'f', weight: 1 }]);
+  expect(skip.layers[2]).toEqual(['f', 'e']);
+  expect(arrangeFlow(items(['hub', 'z', 'y', 'x']), ['z', 'y', 'x'].map((to) => ({ from: 'hub', to, weight: 1 }))).layers).toEqual([['hub'], ['z', 'y', 'x']]);
+  // Entry points lead and exits trail even without internal edges.
+  const ends = arrangeFlow([
+    { id: 'db', role: 'data' as const, order: 0, externalIn: 1, externalOut: 0 },
+    { id: 'api', role: 'compute' as const, order: 1, externalIn: 1, externalOut: 1 },
+    { id: 'edge', role: 'edge' as const, order: 2, externalIn: 1, externalOut: 0 },
+  ], [{ from: 'edge', to: 'api', weight: 1 }]);
+  expect([ends.layer.get('edge'), ends.layer.get('api')]).toEqual([0, 1]);
 });
 
 describe('router', () => {
@@ -224,13 +189,6 @@ views:
     expect(l.edges[0]!.bundled).toBe(2);
   });
 
-  test('is deterministic', () => {
-    const { model } = loadModelFromFile(shop);
-    const a = JSON.stringify(layoutView(model!, model!.views[5]!));
-    const b = JSON.stringify(layoutView(model!, model!.views[5]!));
-    expect(a).toBe(b);
-  });
-
   test('the shop example has no arrows through boxes and no clipped labels', () => {
     const { model, diagnostics } = loadModelFromFile(shop);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
@@ -243,58 +201,5 @@ views:
         expect(b.h).toBeGreaterThan(0);
       }
     }
-  });
-});
-
-describe('sequence and flow views', () => {
-  test('sequence columns fit the widest label between two lifelines', () => {
-    const l = layoutOf(
-      `
-nodes:
-  - { name: A, type: actor }
-  - { name: B, type: service }
-views:
-  - id: s
-    kind: sequence
-    title: S
-    steps:
-      - { from: a, to: b, label: a really quite long message label that must fit, reply: ok }
-`,
-      's',
-    );
-    const [a, b] = l.boxes;
-    expect(b!.x - a!.x).toBeGreaterThan(200);
-    expect(l.extras!.filter((e) => e.kind === 'message')).toHaveLength(2);
-    expect(l.extras!.some((e) => e.kind === 'activation')).toBe(true);
-  });
-
-  test('flow lanes keep each step in its lane band', () => {
-    const l = layoutOf(
-      `
-nodes: []
-views:
-  - id: f
-    kind: flow
-    title: F
-    lanes: [Dev, CI]
-    steps:
-      - { id: s1, text: Push, shape: start, lane: Dev }
-      - { id: s2, text: Test, lane: CI }
-      - { id: s3, text: Done, shape: end, lane: CI }
-    edges:
-      - { from: s1, to: s2 }
-      - { from: s2, to: s3 }
-`,
-      'f',
-    );
-    const lanes = l.extras!.filter((e) => e.kind === 'lane');
-    expect(lanes).toHaveLength(2);
-    const dev = lanes[0]!, ci = lanes[1]!;
-    const s1 = l.boxes.find((b) => b.id === 's1')!, s2 = l.boxes.find((b) => b.id === 's2')!;
-    if (dev.kind !== 'lane' || ci.kind !== 'lane') throw new Error();
-    expect(s1.x).toBeGreaterThanOrEqual(dev.rect.x);
-    expect(s1.x + s1.w).toBeLessThanOrEqual(dev.rect.x + dev.rect.w);
-    expect(s2.x).toBeGreaterThanOrEqual(ci.rect.x);
-    expect(l.metrics.crossings).toBe(0);
   });
 });

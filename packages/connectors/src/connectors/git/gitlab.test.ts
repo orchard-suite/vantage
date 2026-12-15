@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { BatchSchema } from '../../batch.ts';
 import { keptStore } from '../../kept.ts';
-import { drain, fixtureFetch, testContext } from '../../testing.ts';
+import { drain, fixtureFetch, fixtureContext } from '../../testing.ts';
 import { gitConnector, GitConfigSchema, gitlabHost } from './git.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
@@ -21,7 +21,7 @@ describe('git connector on GitLab', () => {
   test('reads a nested project on gitlab.com with its token as PRIVATE-TOKEN, oldest first, with files, diffs, and Work trailers', async () => {
     const f = api();
     const config = GitConfigSchema.parse({ forge: 'gitlab', token: 'GITLAB_TOKEN', repositories: ['acme/platform/relay'] });
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch, { GITLAB_TOKEN: 'glpat-test' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch, { GITLAB_TOKEN: 'glpat-test' })));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     const changes = batch!.changes![0]!;
     expect([changes.repository, changes.branch, changes.head]).toEqual(['gitlab.com/acme/platform/relay', 'main', 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3']);
@@ -49,7 +49,7 @@ describe('git connector on GitLab', () => {
 
   test('a value in a Work trailer that is no item key names nothing, and the keys beside it still count', async () => {
     const config = GitConfigSchema.parse({ forge: 'gitlab', token: 'T', repositories: ['acme/platform/relay'] });
-    const [batch] = await drain(gitConnector.discover(testContext(config, api().fetch, { T: 'glpat' })));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, api().fetch, { T: 'glpat' })));
     expect(batch!.changes![0]!.commits.flatMap((c) => c.work ?? [])).toEqual(['SW-12', 'PLAN-3']);
   });
 
@@ -57,10 +57,10 @@ describe('git connector on GitLab', () => {
     const base = 'https://git.example.com/api/v4';
     const kept = keptStore();
     const config = GitConfigSchema.parse({ forge: 'gitlab', url: base, token: 'T', repositories: ['acme/platform/relay'], branch: 'main' });
-    const [first] = await drain(gitConnector.discover({ ...testContext(config, api(base).fetch, { T: 'glpat' }), kept }));
+    const [first] = await drain(gitConnector.discover({ ...fixtureContext(config, api(base).fetch, { T: 'glpat' }), kept }));
     expect(first!.changes![0]!.repository).toBe('git.example.com/acme/platform/relay');
     const again = api(base);
-    const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch, { T: 'glpat' }), kept: keptStore(kept.entries()) }));
+    const [second] = await drain(gitConnector.discover({ ...fixtureContext(config, again.fetch, { T: 'glpat' }), kept: keptStore(kept.entries()) }));
     expect(again.calls.map((c) => c.url)).toEqual([`${base}/${project}`, `${base}/${project}/repository/commits?ref_name=main&per_page=100&page=1`, `${base}/${project}/repository/tags?per_page=100&page=1`]);
     expect(second!.changes![0]!.commits[2]!.work).toEqual(['SW-12', 'PLAN-3']);
   });
@@ -79,7 +79,7 @@ describe('git connector on GitLab', () => {
     ]);
     const config = gitConnector.checkCommits!(GitConfigSchema.parse({ forge: 'gitlab', repositories: ['acme/platform/relay'] }), [`gitlab.com/acme/platform/relay@${c3}`, `gitlab.com/acme/platform/relay@${a1}`]);
     expect(gitConnector.readsRepository!(config, 'gitlab.com/acme/platform/relay')).toBe(true);
-    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch)));
+    const [batch] = await drain(gitConnector.discover(fixtureContext(config, f.fetch)));
     expect(batch!.changes![0]!.checked).toEqual([
       { sha: c3, full: c3, at: '2026-11-03T10:00:00.000Z', branches: [{ name: 'main', at: '2026-11-03T10:00:00.000Z' }] },
       { sha: a1, refused: 'commit a1a1a1a1 is not on main, the branch gitlab.com/acme/platform/relay lands on' },
