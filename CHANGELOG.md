@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.120.2](https://github.com/orchard-suite/vantage/compare/v6.120.1...v6.120.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** read the journal in a space that keeps one ([8aab328](https://github.com/orchard-suite/vantage/commit/8aab32860bbc29b05d10d667de00100fefbb54e3))
+
 ## [6.120.1](https://github.com/orchard-suite/vantage/compare/v6.120.0...v6.120.1) (2026-12-15)
 
 ### Bug Fixes
