@@ -187,6 +187,8 @@ export const ConfigSchema = z
     SPROUT_SLOTS: int(1, 4),
     /** Turns one person runs at once; their next waits for one to end. */
     SPROUT_PERSON_SESSIONS: int(1, 2),
+    /** Conversations one person holds open on the shared host at once (ORC-0077 point 15): their next waits, and says so, until one goes quiet. A quiet one holds no sandbox and does not count, and a job's does not either. */
+    SPROUT_HOSTED_PER_PERSON: int(1, 5),
     /** How long the model keeps what Claude Code cached for a conversation: `1h` or `5m`. The cache lives on its own clock, so a message inside it reads from cache even after the session's process ended (VAN-5042 point 9). An hour's cache costs more to write and is read for an hour. */
     SPROUT_CACHE: z.enum(['5m', '1h']).default('1h'),
     /** Seconds a Sprout session's process lives after its turn ends with nothing to do. The conversation is in the database, so the next message resumes it; a process holds about 1 GiB while it waits (VAN-5042 point 9). */

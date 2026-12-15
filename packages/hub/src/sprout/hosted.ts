@@ -64,6 +64,8 @@ interface Hosted {
   /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
   waited: number | null;
   state: 'closed' | 'opening' | 'open';
+  /** The most conversations its person holds open on the shared host at once (ORC-0077 point 15). */
+  readonly cap: number;
   session: string | null;
   n: number;
   turn: string | null;
@@ -84,14 +86,43 @@ const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const QUEUED = "select q.id, q.text, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q";
 
 /** The conversation's place on its host, held until the transaction ends. Nothing when it runs in the hub, or is gone. */
-async function lock(tx: Db, id: string): Promise<Hosted | undefined> {
+async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.fresh
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.fresh, $2::int as cap
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
-    [id],
+    [id, cap],
   );
+}
+
+/**
+ * Whether the conversation must wait to open on the shared host: its person
+ * holds as many open there as one may (ORC-0077 point 15). A quiet one holds
+ * no sandbox and counts for nothing, and a job's is held to its install's
+ * budget instead. The person's line is held until the transaction ends, so
+ * two that open at once cannot both take the last place.
+ */
+async function full(tx: Db, at: Hosted): Promise<boolean> {
+  if (at.host !== SHARED_HOST || at.job_run !== null) return false;
+  await tx.query("select pg_advisory_xact_lock(hashtext('vantage.sprout.hosted'), hashtext($1))", [at.user_id]);
+  const open = await maybe<{ n: number }>(
+    tx,
+    `select count(*)::int as n from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
+      where c.org_id = $1 and c.user_id = $2 and c.host = '${SHARED_HOST}' and c.job_run is null and h.state <> 'closed' and c.id <> $3`,
+    [at.org_id, at.user_id, at.id],
+  );
+  return Number(open?.n ?? 0) >= at.cap;
+}
+
+/** Says once, on the message that waits, that the person's other conversations on the shared host hold every place. */
+async function tellFull(tx: Db, at: Hosted): Promise<void> {
+  const m = await maybe<{ id: string }>(
+    tx,
+    "update sprout_queue set told_at = now() where id = (select id from sprout_queue where conversation_id = $1 and state in ('queued', 'taken') order by created_at limit 1) and told_at is null returning id",
+    [at.id],
+  );
+  if (m) await appendIn(tx, at.id, [{ kind: 'queue.waiting', id: m.id, why: 'hosted' }]);
 }
 
 /** Keeps a change to where the conversation stands, on the row and on the copy in hand. */
@@ -129,8 +160,9 @@ async function wordsFor(db: Db, at: Pick<Hosted, 'id'>, text: string): Promise<s
   return [about ? aboutText(about) : '', wordsOf(text)].filter((x) => x).join('\n\n');
 }
 
-/** Opens the conversation on its host: in the session the host kept, or a new one. */
+/** Opens the conversation on its host: in the session the host kept, or a new one. One its person has no place for waits, closed, until one of theirs goes quiet. */
 async function open(tx: Db, at: Hosted, text: string): Promise<void> {
+  if (await full(tx, at)) return tellFull(tx, at);
   const person = await personOf(tx, at.user_id);
   const name = await hostName(tx, at, text);
   // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
@@ -236,7 +268,7 @@ async function fail(tx: Db, at: Hosted, says: string): Promise<void> {
 /** A message of this conversation waits, or something of it ended: sends its host what comes next. Nothing for a conversation the hub runs. */
 export async function advance(ctx: AppContext, conversationId: string): Promise<void> {
   await ctx.db.transaction(async (tx) => {
-    const at = await lock(tx, conversationId);
+    const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (at) await step(tx, at);
   });
   await tellAway(ctx, conversationId);
@@ -245,7 +277,7 @@ export async function advance(ctx: AppContext, conversationId: string): Promise<
 /** Stop was pressed: the turn under way on the host is interrupted. `unless` spares the turn that works on that message. */
 export async function interruptHosted(ctx: AppContext, conversationId: string, unless?: string): Promise<void> {
   await ctx.db.transaction(async (tx) => {
-    const at = await lock(tx, conversationId);
+    const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (!at || at.state !== 'open') return;
     const taken = await maybe<{ id: string }>(tx, `select q.id from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [conversationId]);
     if (at.turn === null && !taken) return;
@@ -275,7 +307,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
   if (row === undefined) return;
   await ctx.db.transaction(async (tx) => {
     const sent = await maybe<{ conversation_id: string; command: Order }>(tx, `delete from sprout_host_commands where id = $1 and ${whose(key, 2)} returning conversation_id, command`, [row, ...whoseArgs(key)]);
-    const at = sent ? await lock(tx, sent.conversation_id) : undefined;
+    const at = sent ? await lock(tx, sent.conversation_id, ctx.config.SPROUT_HOSTED_PER_PERSON) : undefined;
     if (!sent || !at || !onLine(key, at)) return;
     const c = sent.command;
     if (c.do === 'start' || c.do === 'resume') {
@@ -332,7 +364,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
 /** Events of one conversation, in the order the host sent them. One the hub took already is passed over; a gap asks the host for what was missed. */
 async function happened(ctx: AppContext, key: Line, conversationId: string, frames: readonly EventFrame[]): Promise<void> {
   await ctx.db.transaction(async (tx) => {
-    const at = await lock(tx, conversationId);
+    const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (!at || !onLine(key, at)) return;
     let bodies: EventBody[] = [];
     const done: string[] = [];
@@ -433,7 +465,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       whoseArgs(key),
     );
     for (const { id } of rows) {
-      const at = await lock(tx, id);
+      const at = await lock(tx, id, ctx.config.SPROUT_HOSTED_PER_PERSON);
       if (!at) continue;
       const taken = await maybe<{ id: string; turn: string }>(tx, `select q.id, q.turn from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [id]);
       if (at.turn !== null) {
@@ -508,6 +540,19 @@ export async function hostSaid(ctx: AppContext, key: Line, lines: readonly strin
     await happened(ctx, key, f.conversation, run);
     i = j;
   }
+  if (key.userId === undefined) await letIn(ctx, key.orgId);
+}
+
+/** Each conversation that waited for a place on the shared host tries again, oldest first: one of its person's may have gone quiet. */
+async function letIn(ctx: AppContext, orgId: string): Promise<void> {
+  const waiting = await ctx.db.query<{ id: string }>(
+    `select c.id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
+       join lateral (select min(q.created_at) as since from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken') and q.told_at is not null) w on w.since is not null
+      where c.org_id = $1 and c.host = '${SHARED_HOST}' and h.state = 'closed' and h.turn is null
+      order by w.since limit 50`,
+    [orgId],
+  );
+  for (const { id } of waiting) await advance(ctx, id);
 }
 
 /** The commands on their way to a machine after one, oldest first, each as the frame its line carries. */

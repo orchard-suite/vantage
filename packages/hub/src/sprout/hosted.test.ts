@@ -389,6 +389,30 @@ describe('the shared host', () => {
     await h.call(BEN, `${SPROUT_API}/${chat.id}`, 'DELETE');
     expect((await files(h.runtime!, 'GET')).status).toBe(404);
   });
+  test('a person past their cap of open conversations on the shared host waits, is told why, and goes on when one of theirs goes quiet (ORC-0077 point 15)', async () => {
+    const h = await hub({ shared: true });
+    h.connect(SHARED);
+    const cap = h.t.ctx.config.SPROUT_HOSTED_PER_PERSON;
+    const chats: ConversationSummary[] = [];
+    for (let i = 0; i <= cap; i++) chats.push((await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary);
+    const open = chats.slice(0, cap);
+    const last = chats.at(-1)!;
+    for (const c of open) await h.say(BEN, c.id, ASKS.reply('FIG'));
+    for (const c of open) await h.when(c.id, (e) => h.ended(e).length === 1);
+    await h.say(BEN, last.id, ASKS.reply('KIWI'));
+    const told = await h.when(last.id, (e) => e.some((x) => x.kind === 'queue.waiting'));
+    expect(told.find((x) => x.kind === 'queue.waiting')).toMatchObject({ why: 'hosted' });
+    expect(h.ended(told)).toEqual([]);
+    // Another person's conversation is held to their own cap, not Ben's.
+    const ana = (await h.call(ANA, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
+    await h.say(ANA, ana.id, ASKS.reply('PEAR'));
+    await h.when(ana.id, (e) => h.ended(e).length === 1);
+    // One of Ben's goes quiet: its session ends, and the one that waited opens.
+    const [quiet] = await h.t.ctx.db.query<{ n: number }>('select n from sprout_hosted where conversation_id = $1', [open[0]!.id]);
+    const ended = JSON.stringify({ conversation: open[0]!.id, n: quiet!.n + 1, event: { kind: 'session.ended', why: 'idle' } });
+    expect((await h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: [ended] })).status).toBe(200);
+    expect(h.said(await h.when(last.id, (e) => h.ended(e).length === 1))).toEqual(['KIWI']);
+  });
   test("a fired job runs as a conversation on the shared host on its template, for its person, with its brief first; its install pays for its turns, and its person's list leaves it out (ORC-0077 point 1)", async () => {
     const h = await hub({ shared: true });
     const line = h.connect(SHARED);

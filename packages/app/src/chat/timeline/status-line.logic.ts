@@ -4,7 +4,7 @@
  * waits for the person, and what still runs behind the conversation. The
  * rows above say what happened; these say what is true this minute.
  */
-import type { TurnLimit } from '../../../../hub/src/sprout/contract.ts';
+import type { QueueWait, TurnLimit } from '../../../../hub/src/sprout/contract.ts';
 import { lastLimit, type Conversation } from '../state/conversation.ts';
 import type { StreamStatus } from '../state/store.ts';
 import { isSubagentCall, subagentOf, type Subagent } from './subagents.ts';
@@ -37,9 +37,10 @@ const LIMITS: Readonly<Record<TurnLimit, NowLine>> = {
   allowance: { id: 'limit:allowance', title: 'Sprout stopped at the spending limit for the model', description: 'You can go on when the limit resets.' },
 };
 
-const WAITS: Readonly<Record<'slots' | 'person', NowLine>> = {
+const WAITS: Readonly<Record<QueueWait, NowLine>> = {
   slots: { id: 'line:slots', title: 'Sprout is busy', description: 'Your message is in line and starts when a place opens.' },
   person: { id: 'line:person', title: 'Your other conversations are running', description: 'This one starts when one of them ends.' },
+  hosted: { id: 'line:hosted', title: 'You have as many conversations open as one person may', description: 'This one starts when one of them goes quiet. To run more at once, run them on your own machine.' },
 };
 
 /** The conversation runs on a machine of its person's own, and the hub cannot reach the machine now. */

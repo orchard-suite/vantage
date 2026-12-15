@@ -167,8 +167,8 @@ export type EventBody =
   | { readonly kind: 'queue.dropped'; readonly id: string }
   /** The person sent a waiting message now: it goes ahead of the rest that wait. */
   | { readonly kind: 'queue.ahead'; readonly id: string }
-  /** The message waits to be let in: every slot is taken (`slots`), or its person already runs as many turns as one person may (`person`). */
-  | { readonly kind: 'queue.waiting'; readonly id: string; readonly why: 'slots' | 'person' }
+  /** The message waits to be let in: every slot is taken (`slots`), its person already runs as many turns as one person may (`person`), or holds as many conversations open on the shared host as one may (`hosted`). */
+  | { readonly kind: 'queue.waiting'; readonly id: string; readonly why: 'slots' | 'person' | 'hosted' }
   | { readonly kind: 'turn.started'; readonly turn: string; readonly model: string }
   /** More of the answer's text, or of its thinking: `block` counts the answer's parts from 0. */
   | { readonly kind: 'text'; readonly turn: string; readonly block: number; readonly delta: string }
@@ -225,6 +225,7 @@ export type EventBody =
   | { readonly kind: 'limits'; readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string };
 
 export type EventKind = EventBody['kind'];
+/** Why a message waits to be let in (`queue.waiting`). */ export type QueueWait = Extract<EventBody, { kind: 'queue.waiting' }>['why'];
 
 export type ConversationEvent = EventBody & { readonly seq: number; readonly at: string };
 
@@ -527,7 +528,7 @@ function bodyFits(o: Fields): boolean {
     case 'queue.ahead':
       return str(o, 'id');
     case 'queue.waiting':
-      return str(o, 'id') && (o['why'] === 'slots' || o['why'] === 'person');
+      return str(o, 'id') && ['slots', 'person', 'hosted'].includes(String(o['why']));
     case 'turn.started':
       return str(o, 'turn') && str(o, 'model');
     case 'text':

@@ -6020,7 +6020,10 @@ presses Start on its page, or calls `POST /api/v1/items/<key>/start` with
 catalog lets the owner see may run any item, on the shared host; Start
 also offers each machine the owner named as a host. The shared host runs
 only a template its person holds: a Sprout chat that names none stays in
-the hub as the assistant, which writes no code (ORC-0077 point 13). With no pick, the run
+the hub as the assistant, which writes no code (ORC-0077 point 13). A
+person holds five conversations open there at once, unless the hub sets
+another number; a quiet one counts for nothing. Past that the next waits
+until one goes quiet, and says so: a person's own machine runs more. With no pick, the run
 takes the template the item's type names:
 
 ```yaml
