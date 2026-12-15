@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type GaugeMetricData } from '@opentelemetry/sdk-metrics';
 import { fixtureIndexTarget } from '@vantage/publish';
-import { endJobs, testApp } from '../testing.ts';
+import { endJobs, world } from '../testing.ts';
 import { observeIndex } from '../metrics.ts';
 import { scheduleDue } from '../worker/schedule.ts';
 import { runIndex } from './feed.ts';
@@ -12,9 +12,7 @@ import { lastReconcile, reconcileIndex } from './reconcile.ts';
 const NOTES = { name: 'Notes', yaml: 'title: Notes\nviews:\n  - { id: a, kind: doc, title: A, file: pages/a.md }\n  - { id: b, kind: doc, title: B, file: pages/b.md }\n', pages: { 'pages/a.md': '# A\n', 'pages/b.md': '# B\n' } };
 const KIND = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, parts: [SHOP] }\nviews: []\n';
 
-async function seeded(env: Record<string, string> = { INDEX_TARGET: 'fixture' }) {
-  const index = fixtureIndexTarget();
-  const t = await testApp({ env, indexTargets: [index] });
+const shopWorld = world(async (t) => {
   const ada = await t.bearer('ada');
   const dee = await t.bearer('dee');
   const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) });
@@ -23,6 +21,13 @@ async function seeded(env: Record<string, string> = { INDEX_TARGET: 'fixture' })
   for (const body of [{ yaml: KIND }, NOTES]) expect((await t.json(`/api/v1/workspaces/${shop}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) })).status).toBe(201);
   expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': 'r1' }, body: JSON.stringify({ kind: 'SHOP', title: 'Take card payments' }) })).status).toBeLessThan(300);
   expect((await t.json(`/api/v1/workspaces/${shop}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: dee.principal.userId }) })).status).toBe(201);
+  return { ada, shop, shopId };
+});
+
+async function seeded(env: Record<string, string> = { INDEX_TARGET: 'fixture' }) {
+  const index = fixtureIndexTarget();
+  const t = await shopWorld({ env, indexTargets: [index] });
+  const { ada, shop, shopId } = t.made;
   const orgId = ada.principal.orgId;
   return { t, index, ada, shop, shopId, orgId, push: (now?: Date) => runIndex(t.ctx, orgId, now), check: () => reconcileIndex(t.ctx, orgId) };
 }

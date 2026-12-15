@@ -1,7 +1,7 @@
 /** Numbers about a person open by an analytics grant (VAN-3094): to the person, their manager, Platform admins, org readers, and grant holders, in the view, the text, and the tables. */
 import { describe, expect, test } from 'bun:test';
 import type { ObservedModel } from '@vantage/connectors';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
@@ -17,8 +17,7 @@ import { tableOf } from './tables.ts';
 
 const kind = (prefix: string): string => `title: ${prefix} work\nkind: { prefix: ${prefix}, name: ${prefix} work, base: work-item }\nviews: []\n`;
 
-async function seeded() {
-  const t = await testApp();
+const payments = world(async (t) => {
   await t.bearer('root', { admin: true });
   const ada = await t.bearer('ada', { admin: false });
   const bob = await t.bearer('bob', { admin: false });
@@ -44,6 +43,12 @@ async function seeded() {
   await claim(t.ctx, agent, 'ADA-2', undefined, 'c');
   await move(t.ctx, agent, 'ADA-2', { to: 'doing' }, 'd');
   await finish(t.ctx, agent, 'ADA-2', { move: 'done', run: { summary: 'Done.', proof: ['commit abc1234'] } }, 'f');
+  return { ada, bob, carol, a, b };
+});
+
+async function seeded() {
+  const t = await payments();
+  const { ada, bob, carol, a, b } = t.made;
   const grants = (p: Principal, text: string) => write(t.ctx, p, [{ address: 'analytics-grants', text }], undefined, { surface: 'mcp' });
   const read = async (p: Principal, zoom: string) => analyticsOf(t.ctx, p, await zoomOf(t.ctx, p, zoom), lensOf(undefined));
   return { t, ada, bob, carol, a, b, grants, read };
