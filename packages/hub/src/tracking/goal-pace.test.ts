@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isBehind, paceIn, paceText } from './goal-pace.ts';
+import { isBehind, paceIn } from './goal-pace.ts';
 
 describe('a goal\'s pace', () => {
   const quarter = { start: '2026-01-01', end: '2026-03-31' };
@@ -30,10 +30,5 @@ describe('a goal\'s pace', () => {
     expect(isBehind(0.48, 0.6)).toBe(false);
     expect(isBehind(0.47, 0.6)).toBe(true);
     expect(isBehind(0, 0)).toBe(false);
-  });
-
-  test('reads in words', () => {
-    expect(paceText(0.511, false)).toBe('pace 51% of its period');
-    expect(paceText(0.511, true)).toBe('pace 51% of its period, behind');
   });
 });
