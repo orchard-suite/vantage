@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.66.0](https://github.com/orchard-suite/vantage/compare/v6.65.0...v6.66.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run chats on the shared host ([e8974ef](https://github.com/orchard-suite/vantage/commit/e8974ef61025bf985612057c0528db5ab1a5473e))
+
 ## [6.65.0](https://github.com/orchard-suite/vantage/compare/v6.64.0...v6.65.0) (2026-12-15)
 
 ### Features
