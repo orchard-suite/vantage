@@ -55,6 +55,8 @@ export function forecastOf(c: Card, keys: KeyLinks, approves: boolean, today: st
   const last = c.related.parts.find((x) => x.setsDate);
   const sets = last ? ` <a href="${escapeHtml(last.url)}" title="${escapeHtml(last.title)}">${escapeHtml(last.key)}</a>, ${escapeHtml(last.title.replace(/[.\s]+$/, ''))}, is the last to finish and sets the date.` : '';
   const basis = o.fromParts ? escapeHtml(named(o.basis)).replace(/(\d+ open parts?)/, '<a href="#parts">$1</a>') + sets : escapeHtml(named(o.basis));
-  if (review) return { head: approves ? 'Done when you approve it' : 'Done when it is approved', sub: `if sent back, ${words}`, ...range, basis: { html: `${basis}${after}` }, review: true };
-  return { head: o.p50 === o.p85 ? `Almost surely by ${surelyText}` : `Likely ${likelyText}`, ...(o.p50 === o.p85 ? {} : { sub: `almost surely by ${surelyText}` }), ...range, basis: { html: `${basis}${after}` }, review: false };
+  // A line nobody handed out runs nothing yet; the range counts as if it were handed out today (VAN-3182).
+  const handed = o.notHandedOut ? ' Nobody has handed out its line yet, so this counts as if it starts today.' : '';
+  if (review) return { head: approves ? 'Done when you approve it' : 'Done when it is approved', sub: `if sent back, ${words}`, ...range, basis: { html: `${basis}${after}${handed}` }, review: true };
+  return { head: o.p50 === o.p85 ? `Almost surely by ${surelyText}` : `Likely ${likelyText}`, ...(o.p50 === o.p85 ? {} : { sub: `almost surely by ${surelyText}` }), ...range, basis: { html: `${basis}${after}${handed}` }, review: false };
 }
