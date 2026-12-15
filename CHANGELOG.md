@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.8](https://github.com/orchard-suite/vantage/compare/v6.109.7...v6.109.8) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** an order's steps stand for it in inbox ([c3086a3](https://github.com/orchard-suite/vantage/commit/c3086a314b9441dff07ea9c345151bf35c800718))
+
 ## [6.109.7](https://github.com/orchard-suite/vantage/compare/v6.109.6...v6.109.7) (2026-12-15)
 
 ### Bug Fixes
