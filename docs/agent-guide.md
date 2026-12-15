@@ -946,7 +946,8 @@ one page per slide.
 
 To put the PowerPoint file where a person keeps their files, write the
 deck's address as the text of `files/new/<name>.pptx`: the hub makes the
-file in that person's own store, as them, and answers its link. No file
+file in that person's own store, as them, and answers its link and a
+link anyone in their organization opens, to send to colleagues. No file
 passes through you. A name already there is refused, never written
 over.
 
@@ -2076,7 +2077,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
-| `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
+| `files/<id>` | a Word or Excel file in the person's own file store, by the id the store gives it, read and changed as text. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store; `files/new/<name>.pptx` takes a deck's address as its text and saves that deck, answered with a link anyone in the person's organization opens. The answer names the new file's own address. The store keeps each version before, and the person can put one back from the chat |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
