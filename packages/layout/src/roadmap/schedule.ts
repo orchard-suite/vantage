@@ -197,6 +197,8 @@ export interface ScheduleProgram {
   /** Its open items in its one order, by key. */
   readonly order: readonly string[];
   readonly cards: Readonly<Record<string, ScheduleCard>>;
+  /** What its cards wait on that is no card here (a top item, a record, another space's item), by key, with its title, where the reader may see it. */
+  readonly names?: Readonly<Record<string, { readonly title: string; readonly url?: string }>>;
   /** Open items past what the answer holds. */
   readonly more: number;
   /** Whether the reader may steer it: place, move a goal, and hand a line out. */

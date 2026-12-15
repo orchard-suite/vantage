@@ -10,6 +10,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { useWrite } from '../lib/write.ts';
 import { navigate } from '../lib/router.ts';
 import { FlowEditor } from './flow-editor.tsx';
+import { FlowVersions } from './flow-versions.tsx';
 import { SproutSteps } from './flow-sprout.tsx';
 import { WorkHeader } from './work-head.tsx';
 
@@ -73,6 +74,7 @@ export function FlowView({ view: m }: { readonly view: Flow }) {
       </section>
       {m.sprout ? <SproutSteps m={m.sprout} /> : null}
       {m.editor ? <FlowEditor key={m.editor.version ?? ''} m={m.editor} onPicture={redraw} /> : null}
+      {m.versions ? <FlowVersions key={m.versions.head} m={m.versions} /> : null}
       {m.leads ? <p className="none">{m.leads}</p> : null}
     </div>
   );

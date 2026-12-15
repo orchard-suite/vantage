@@ -1,6 +1,6 @@
 /** The hub's own settings (VAN-5048 point 4): set in the Hub settings room or at `hub/settings`, read by every reader in place of the deployment's, and shown with who a change touches before it saves. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { pageModel, testApp, type TestApp } from './testing.ts';
+import { bare, pageModel, type TestApp } from './testing.ts';
 import { agent } from './mcp/testing.ts';
 import { readDesk } from './desk/read.ts';
 import { hubPolicy, settingsOf, type HubSettings } from './hub-settings.ts';
@@ -17,7 +17,7 @@ describe('Hub settings', () => {
   const gates = async (): Promise<string[]> => (await readDesk(t.ctx, ada.principal, (s) => s)).desk.rows.filter((r) => r.form === 'gate').map((r) => r.title);
 
   beforeAll(async () => {
-    t = await testApp();
+    t = await bare();
     ada = await t.bearer('ada', { admin: true });
     bob = await t.bearer('bob');
     const harbor = ((await t.json('/api/v1/workspaces', { headers: bob.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;

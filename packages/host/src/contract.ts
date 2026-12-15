@@ -21,11 +21,12 @@ export const HOST_CONTRACT = 1;
  * `no-session`: the host does not hold the session a resume names.
  * `busy`: a turn of the conversation runs already.
  * `cannot`: the host has no way to do this verb, and said so in its hello.
+ * `failed`: a start or a resume could not open the conversation: what runs it, such as its sandbox, did not start.
  * `bad-frame`: the frame is not a command of this contract.
  */
-export type Refusal = 'not-yours' | 'no-conversation' | 'no-session' | 'busy' | 'cannot' | 'bad-frame';
+export type Refusal = 'not-yours' | 'no-conversation' | 'no-session' | 'busy' | 'cannot' | 'failed' | 'bad-frame';
 
-export const REFUSALS: readonly Refusal[] = ['not-yours', 'no-conversation', 'no-session', 'busy', 'cannot', 'bad-frame'];
+export const REFUSALS: readonly Refusal[] = ['not-yours', 'no-conversation', 'no-session', 'busy', 'cannot', 'failed', 'bad-frame'];
 
 interface Named {
   /** The command's own id: its reply names it. */
@@ -130,6 +131,7 @@ export const OPTIONAL: readonly Optional[] = ['interrupt', 'stream'];
 export interface Hello {
   readonly hello: number;
   readonly agent: string;
+  /** The person it runs for; empty for a shared host, which runs each conversation for the person its start names. */
   readonly person: string;
   readonly cannot?: readonly Optional[];
 }
@@ -222,7 +224,7 @@ const lacksFit = (v: unknown): boolean => v === undefined || (Array.isArray(v) &
 export function parseFromHost(line: string): FromHost | undefined {
   const o = json(line);
   if (!o) return undefined;
-  if ('hello' in o) return count(o, 'hello') && filled(o, 'agent') && filled(o, 'person') && lacksFit(o['cannot']) ? (o as unknown as Hello) : undefined;
+  if ('hello' in o) return count(o, 'hello') && filled(o, 'agent') && str(o, 'person') && lacksFit(o['cannot']) ? (o as unknown as Hello) : undefined;
   if ('re' in o) return replyFits(o) ? (o as unknown as Reply) : undefined;
   if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event']) || !eventFits(o['event'])) return undefined;
   return o as unknown as EventFrame;

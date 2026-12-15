@@ -5,7 +5,9 @@
  * nearest scope above it that is not a program; a space no scope owns sits
  * under the organization. A mirror follows its sister. The reader's
  * restricted area sits under their own space, never under a heading
- * (VAN-2025). What the reader hid,
+ * (VAN-2025); a space's areas sit inside their space, by their names
+ * (VAN-2033), or as rows of their own when the reader does not see the
+ * space they belong to. What the reader hid,
  * and each mirror they hold nothing in, waits in the hidden list instead.
  */
 import type { FrameWorkspace } from './frame-model.ts';
@@ -26,6 +28,8 @@ export interface PanelGroups {
   readonly yours?: FrameWorkspace;
   /** The restricted area inside it, when an admin turned one on for the reader. */
   readonly area?: FrameWorkspace;
+  /** The areas inside each space the reader sees, by the space's slug, A to Z by name. */
+  readonly areas: Readonly<Record<string, readonly FrameWorkspace[]>>;
   /** Organizations first, then every other heading A to Z. */
   readonly groups: readonly PanelGroup[];
   /** What is out of sight until the reader shows hidden, A to Z. */
@@ -57,6 +61,7 @@ export function panelGroups(workspaces: readonly FrameWorkspace[], spaces: Reado
   const placed = new Map<string, FrameWorkspace[]>();
   const sisters = new Map<string, FrameWorkspace[]>();
   const hidden: FrameWorkspace[] = [];
+  const areas: Record<string, FrameWorkspace[]> = {};
   for (const w of workspaces) {
     const s = spaces[w.slug];
     if (!yours && s?.personal && s.own) {
@@ -65,6 +70,10 @@ export function panelGroups(workspaces: readonly FrameWorkspace[], spaces: Reado
     }
     if (s?.area) {
       if (s.own) area = w;
+      continue;
+    }
+    if (s?.within && bySlug.has(s.within.space)) {
+      areas[s.within.space] = [...(areas[s.within.space] ?? []), { ...w, name: s.within.name }];
       continue;
     }
     if (w.slug !== open && isHidden(w.slug, s, hand)) {
@@ -100,5 +109,6 @@ export function panelGroups(workspaces: readonly FrameWorkspace[], spaces: Reado
   }
   const rank = (g: PanelGroup): number => (g.scope === undefined ? 2 : g.scope.kind === 'organization' ? 0 : 1);
   groups.sort((a, b) => rank(a) - rank(b) || byName(a.scope ?? { name: '' }, b.scope ?? { name: '' }));
-  return { ...(yours ? { yours } : {}), ...(yours && area ? { area } : {}), groups, hidden: hidden.sort(byName) };
+  for (const list of Object.values(areas)) list.sort(byName);
+  return { ...(yours ? { yours } : {}), ...(yours && area ? { area } : {}), areas, groups, hidden: hidden.sort(byName) };
 }

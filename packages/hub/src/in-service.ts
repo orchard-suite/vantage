@@ -27,3 +27,12 @@ export function liveWorkspace(alias: string): string {
 export function inService(workspaceIdColumn: string): string {
   return `exists (select 1 from workspaces live_ws where live_ws.id = ${workspaceIdColumn} and live_ws.disabled_at is null)`;
 }
+
+/**
+ * The condition that a thing in the workspace a column names opens to a person named on it, or to its
+ * owner, from outside the workspace (VAN-2008, VAN-3073): the workspace is in service, and it is no area
+ * that protects what it holds. Only the people an area clears read inside it (VAN-2025, VAN-2033).
+ */
+export function openToNamed(workspaceIdColumn: string): string {
+  return `exists (select 1 from workspaces live_ws where live_ws.id = ${workspaceIdColumn} and live_ws.disabled_at is null and not (live_ws.area_of is not null and live_ws.level = 'restricted'))`;
+}

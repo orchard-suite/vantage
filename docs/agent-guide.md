@@ -2069,6 +2069,10 @@ that fails with its errors: a broken link, a box that names nothing. A
 large space answers a part and names the call that checks on from
 where it stopped (`platform#documents:121`).
 
+A space with kinds also reads `<space>#unused`: its stages,
+board views, and shared saved queries nobody used in 90 days
+(guide#unused-setup).
+
 Climb, and stop as soon as you can act:
 
 1. `vantage_outline` says what is at an address, as names and sizes. With
@@ -3068,6 +3072,64 @@ views: []
   type built on another moves with its base's map unless it names its
   own. A type whose items already hold a label it lacks clears them the
   same way, with its next save.
+- A save that takes a stage or a field away is refused while setup
+  names it (VAN-3179 point 6): a board view whose columns no longer fit
+  or whose swimlanes, cards, or query name it; a list default that groups
+  or lays lanes by it; a saved query that names the kind and it, or one
+  shared in the kind's space that names it with no kind when no other
+  kind there keeps it. The refusal names each piece, with its link and
+  why it breaks, and `details.breaks` lists them. Change the piece first,
+  or keep what it names. A base's save is refused the same way for each
+  kind built on it.
+- The flow page shows what a save would touch as the person edits, before
+  they save: the items a restate map moves and where, the items a removed
+  stage would strand, and the setup it would break. Save stays off while
+  anything is stranded or broken. `POST /api/v1/kinds/<kind>/flow/preview`
+  answers the same, as `impact`.
+- Any saved version of a kind can be put back. The flow page lists the
+  kind's document's newest saved versions, and Put back saves the one
+  picked as the newest version; the one in use stays in the history. It
+  passes the same checks a save does, so a version that would strand
+  items or break setup is refused. An agent sends `POST
+  /api/v1/documents/<id>/restore` with `{"version", "expectedVersion"}`;
+  `vantage_history` (through `vantage_tool`) lists the versions.
+
+### Unused setup
+
+A space's setup is what its people built to see and move their work:
+its kinds' stages, its board views, its list defaults, and the saved
+queries shared in it. A space shows the pieces nobody used over a
+window, 90 days unless it asks for another (VAN-3179 point 8):
+
+- a stage no item entered in the window and none stands in now, on a
+  kind older than the window that draws its own flow. A parked stage and
+  a stage a binding base keeps are never offered;
+- a board view nobody opened in the window;
+- a saved query shared in the space that nobody ran in the window.
+
+`vantage_read <space>#unused` lists them, each with when it was last
+used and where it opens; `<space>#unused:<days>` reads another window,
+up to 730 days. The outline of a space with kinds names the part.
+
+The hub raises one `unused-setup` insight for each space that has any,
+in the insight kind that serves the space's scope. It is the program's
+agent's to act on: propose the clean-up to the space's leads as one
+proposal in the space's Proposals list, owned by the space's owner and
+linked `came-from` the insight, and leave the insight to end itself. Each piece is one change
+(guide#delegations-and-proposals): a board view is `{ do: board, space, board, view,
+remove: true }`; a shared saved query is `{ do: query, space, query,
+unshare: true }`; stages are one `kind` change, the kind's document
+without them, written on its version now. A lead accepts or declines
+each change. Never take a piece away yourself: a stage, a view, or a
+query a team keeps for a season is theirs to keep, and the leads say
+so by declining. Once every piece is used or gone, the hub ends the
+card.
+
+The Records and standards room's Kinds tab shows how far each kind
+moved from what it builds on: one change for each stage it adds,
+renames, or leaves out, each move it narrows, and each field it adds.
+Each group lists the kind that moved furthest first, since a fix to the
+base reaches it least.
 
 ### Keys: a space's code
 
@@ -5422,6 +5484,7 @@ policy.
     - { id: c8, do: split, item: SW-14, into: [{ title: Cache the list prices }, { title: Cache the sale prices }] }
     - { id: c9, do: merge, item: SW-16, into: SW-15 }
     - { id: c10, do: board, space: shop, board: work, view: blocked, set: { name: Blocked, query: "is: blocked" } }
+    - { id: c11, do: query, space: shop, query: old-open, unshare: true }
   ```
   ````
 
@@ -5442,7 +5505,10 @@ policy.
   each as its events naming the proposal. `kind` (`space`, `document`,
   `base`: the version it was written on or null for a new one, and the
   whole `yaml`) and `board` (`space`, `board`, `view`, and `set` or
-  `remove: true`) change a space's setup, which only its leads do
+  `remove: true`), and `query` (`space`, `query`: a saved query's
+  slug, and `unshare: true`, so the space stops sharing it and its
+  owner keeps it as their own) change a space's setup, which only its
+  leads do
   (guide#a-space-s-leads): the hub writes these when an author who does
   not lead the space saves one, and accepting one saves it as the lead's
   own change.
@@ -8178,6 +8244,10 @@ views: []
     scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
+  - `unused-setup`: a space has stages, board views, or shared saved
+    queries nobody used in 90 days; its act is a clean-up proposal to
+    the space's leads (guide#unused-setup). It ends on its own once
+    each piece is used or gone.
   - Roadmap health (VAN-3067), on every type with a horizon:
     `owed-work`, an accepted record that says what it means for the
     code and no item links, decided since its registry's first record an
@@ -9351,6 +9421,34 @@ team's own scope (VAN-3075).
   the audit log keeps: `vantage_workspaces` action `unmark`, `slug` the
   area, and `why`. Nothing waits on them in the app: ask them, and run
   it when they agree; never try another way around it.
+- **A space's areas** keep what a team or program space protects:
+  Legal, Security, or a name the estate's list holds
+  (`vantage_workspaces` action `area`, `slug` the space, `area` the
+  name, with `members`, `replace`, `steward`, or `remove`; with no
+  `area`, it lists the areas you may see). Only the space's owner or an
+  org admin adds one and clears people for it; being in the space clears
+  nobody. A thing goes in by its usual move: `vantage_move` a document or
+  a registry to the area's slug (`<space>-legal`), or an item with the
+  work verb `area` (`{"item": "SW-12", "area": "Legal"}`), keeping its
+  key. Only the area's steward moves a thing out, in their own session,
+  with `why` (the move's `message`, or the verb's `why`); `"area":
+  false` brings an item back to its space. A run that reads an area is
+  marked as above, and the steward clears it. Outside the area, a part
+  in it shows on its parent by its state alone.
+  Nothing narrows a single thing to named readers: a document, a page,
+  or a section few may read goes into an area (a page or a section as a
+  document of its own, linked from where it stood). `vantage_access`
+  `restrict` and `open` only say so. To keep a thing out of every bundle,
+  mark it sensitive.
+- **A twin restricted space folds into its space**, never kept beside
+  it: `vantage_workspaces` action `fold`, `slug` the twin, `into` the
+  space, `area` the area it becomes (Legal), and `split` for what goes
+  into another area (`[{"thing": "contracts", "area": "Security"}]`, a
+  document by its slug or a registry by its prefix). Run it with
+  `dryRun: true` and show your person what it says: a Platform admin
+  applies it. Every key and link stays, the twin's readers are cleared,
+  and its old address opens the area. What was never secret, the
+  steward moves out after.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,

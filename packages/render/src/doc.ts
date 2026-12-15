@@ -465,23 +465,33 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
  */
 export function cutSections(markdown: string, anchors: ReadonlySet<string>, mark?: (heading: DocHeading) => string): string {
   if (!anchors.size) return markdown;
-  shared ??= build();
-  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], draw: undefined, taken: new Set(), awayRefs: [], away: undefined };
-  const tokens: Token[] = shared.parse(markdown, env);
   const lines = markdown.split('\n');
-  const starts: { line: number; heading: DocHeading }[] = [];
-  let h = 0;
-  for (const t of tokens) if (t.type === 'heading_open' && t.map) starts.push({ line: t.map[0], heading: env.headings[h++]! });
   const out: string[] = [];
   let at = 0;
-  for (let i = 0; i < starts.length; i++) {
-    const s = starts[i]!;
-    if (!anchors.has(s.heading.id) || s.line < at) continue;
-    const next = starts.slice(i + 1).find((n) => n.heading.level <= s.heading.level);
-    out.push(...lines.slice(at, s.line));
+  for (const s of sectionSpans(markdown)) {
+    if (!anchors.has(s.heading.id) || s.from < at) continue;
+    out.push(...lines.slice(at, s.from));
     if (mark) out.push(mark(s.heading), '');
-    at = next ? next.line : lines.length;
+    at = s.to;
   }
   out.push(...lines.slice(at));
   return out.join('\n');
+}
+
+/** One named section of a page, heading and all, as cutSections cuts it; undefined when no heading has that anchor. */
+export function sectionText(markdown: string, anchor: string): { readonly heading: DocHeading; readonly text: string } | undefined {
+  const s = sectionSpans(markdown).find((x) => x.heading.id === anchor);
+  return s ? { heading: s.heading, text: markdown.split('\n').slice(s.from, s.to).join('\n') } : undefined;
+}
+
+/** Each heading's section as a span of lines: from its heading to the next heading of the same or a higher level. */
+function sectionSpans(markdown: string): { readonly heading: DocHeading; readonly from: number; readonly to: number }[] {
+  shared ??= build();
+  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], draw: undefined, taken: new Set(), awayRefs: [], away: undefined };
+  const tokens: Token[] = shared.parse(markdown, env);
+  const total = markdown.split('\n').length;
+  const starts: { line: number; heading: DocHeading }[] = [];
+  let h = 0;
+  for (const t of tokens) if (t.type === 'heading_open' && t.map) starts.push({ line: t.map[0], heading: env.headings[h++]! });
+  return starts.map((s, i) => ({ heading: s.heading, from: s.line, to: starts.slice(i + 1).find((n) => n.heading.level <= s.heading.level)?.line ?? total }));
 }

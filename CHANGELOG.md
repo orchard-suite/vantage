@@ -2,6 +2,65 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.67.0](https://github.com/orchard-suite/vantage/compare/v6.66.0...v6.67.0) (2026-12-15)
+
+### Features
+
+* **vantage:** space areas, twin fold, no narrowing ([af89255](https://github.com/orchard-suite/vantage/commit/af89255f0a2156bb1d9fe9297a7fee7ef3fb8d01))
+
+## [6.66.0](https://github.com/orchard-suite/vantage/compare/v6.65.0...v6.66.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run chats on the shared host ([e8974ef](https://github.com/orchard-suite/vantage/commit/e8974ef61025bf985612057c0528db5ab1a5473e))
+
+## [6.65.0](https://github.com/orchard-suite/vantage/compare/v6.64.0...v6.65.0) (2026-12-15)
+
+### Features
+
+* **vantage:** show an item's path and teach it ([bd8c7d3](https://github.com/orchard-suite/vantage/commit/bd8c7d30a136171e1aa1a61d21a1e09627fa790a))
+
+### Bug Fixes
+
+* **vantage:** keep the path's fast path past its asks ([2cacd8c](https://github.com/orchard-suite/vantage/commit/2cacd8c908e2f509a60d6c1d0fcbd343770fa455))
+
+## [6.64.0](https://github.com/orchard-suite/vantage/compare/v6.63.2...v6.64.0) (2026-12-15)
+
+### Features
+
+* **vantage:** run the hub and its twin through dev ([73068c5](https://github.com/orchard-suite/vantage/commit/73068c5b9639c22c87f19d41f45457b3782bc194))
+
+## [6.63.2](https://github.com/orchard-suite/vantage/compare/v6.63.1...v6.63.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** give stage use its catalog answer ([408a950](https://github.com/orchard-suite/vantage/commit/408a9509d66979862d8f14960168515b7afa25b3))
+
+## [6.63.1](https://github.com/orchard-suite/vantage/compare/v6.63.0...v6.63.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** run costly witness tests only on CI ([f8ef54d](https://github.com/orchard-suite/vantage/commit/f8ef54da188a047a6e693ad867cfa5eca1b46435))
+
+## [6.63.0](https://github.com/orchard-suite/vantage/compare/v6.62.1...v6.63.0) (2026-12-15)
+
+### Features
+
+* **vantage:** a flow save names the setup it breaks ([b49bd6c](https://github.com/orchard-suite/vantage/commit/b49bd6c15507eb7e1ab2292f2b9a8236a9edcb6e))
+* **vantage:** leads clean up a space's unused setup ([47047c6](https://github.com/orchard-suite/vantage/commit/47047c6722132a09c1f059a9307d2dfb1da455b7))
+* **vantage:** setup tests start from one world ([8e1a5d5](https://github.com/orchard-suite/vantage/commit/8e1a5d5e81f72279db61e94c8f587eca0e471c7f))
+* **vantage:** keep only setup tests that guard ([9db72a0](https://github.com/orchard-suite/vantage/commit/9db72a0f7b9a360c02be5e4599c056780c0b78d6))
+
+### Bug Fixes
+
+* **vantage:** keep stage use in main's words ([c3c5ff0](https://github.com/orchard-suite/vantage/commit/c3c5ff055d5ba8b81563cf3236c1e8f75411e1ff))
+
+## [6.62.1](https://github.com/orchard-suite/vantage/compare/v6.62.0...v6.62.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** name every wait on an initiative ([8694ffe](https://github.com/orchard-suite/vantage/commit/8694ffef851aba49dfd5522f22ef22c9a97b7653))
+
 ## [6.62.0](https://github.com/orchard-suite/vantage/compare/v6.61.1...v6.62.0) (2026-12-15)
 
 ### Features

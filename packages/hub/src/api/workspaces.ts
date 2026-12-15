@@ -13,6 +13,7 @@ import { body, Name, principal, Slug, who } from './common.ts';
 import { HEALTH_WORDS, STORY_MAX, statusOf } from '../space-status.ts';
 import { accessibleWorkspaces, memberWorkspaces, DELETE_RULES, deleteRule, isWorkspaceOwner, requireWorkspace, workspaceLock, readsEstate } from '../authz.ts';
 import { mirrorFacts, mirrorRoutes } from './workspace-mirror.ts';
+import { areaRoutes } from './areas.ts';
 import { audit } from '../audit.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { archiveWorkspace } from '../workspace-lifecycle.ts';
@@ -203,5 +204,6 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   });
 
   app.route('/', mirrorRoutes(ctx, reg));
+  app.route('/', areaRoutes(ctx, reg));
   return app;
 }

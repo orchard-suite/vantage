@@ -150,7 +150,7 @@ export function spaceSettingsModel(d: SpaceSettingsData, now = Date.now()): Spac
     slug: ws.slug,
     name,
     spaceKind: ws.kind,
-    sub: area ? 'Only you and your own agents see this area. A Platform admin turns it on and off.' : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
+    sub: area ? (ws.owner_user_id ? 'Only you and your own agents see this area. A Platform admin turns it on and off.' : 'An area of its space. Its space’s owner clears people for it and names its steward.') : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.',
     ...(lock ? { lock } : {}),
     general: generalModel({ workspace: ws, name, owner, scopes: d.scopes, setup: d.setup, guestLinks: d.guestLinks, ...(d.code ? { code: d.code } : {}), ...(d.ownerPerson ? { ownerPerson: d.ownerPerson } : {}), ...(d.scope ? { scope: d.scope } : {}), ...(d.program ? { program: d.program } : {}) }),
     ...(!area && d.members ? { members: membersModel(ws, d.members, d.invites ?? [], owner, d.user.id, d.setup.some((k) => k.door)) } : {}),

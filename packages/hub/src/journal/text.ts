@@ -19,7 +19,7 @@ import { JOURNAL, countDays, dayText, dayVersion, dayVersions, isDay, journalDay
 const n = (x: number): string => x.toLocaleString('en-US');
 
 /** Whether a workspace keeps a journal: every person's own space (their personal one and their area), and a team workspace whose owner turned one on. */
-export function keepsJournal(ws: Pick<AccessibleWorkspace, 'kind' | 'settings' | 'area_of'>): boolean {
+export function keepsJournal(ws: Pick<AccessibleWorkspace, 'kind' | 'settings' | 'area_of' | 'owner_user_id'>): boolean {
   return ownSpace(ws) || ws.settings['journal'] === 'on';
 }
 
