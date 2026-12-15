@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.94.2](https://github.com/orchard-suite/vantage/compare/v6.94.1...v6.94.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** each sprout conversation is its own run ([ffbd2e3](https://github.com/orchard-suite/vantage/commit/ffbd2e37ff4279e80ef964a4281ddf41f0cd1d8f))
+
 ## [6.94.1](https://github.com/orchard-suite/vantage/compare/v6.94.0...v6.94.1) (2026-12-15)
 
 ### Bug Fixes
