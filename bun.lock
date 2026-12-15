@@ -76,6 +76,7 @@
       },
       "dependencies": {
         "@vantage/connectors": "workspace:*",
+        "@vantage/host": "workspace:*",
         "@vantage/layout": "workspace:*",
         "@vantage/mcp": "workspace:*",
         "@vantage/model": "workspace:*",
@@ -111,6 +112,10 @@
         "fast-xml-parser": "^5.3.3",
       },
     },
+    "packages/host": {
+      "name": "@vantage/host",
+      "version": "0.0.0",
+    },
     "packages/hub": {
       "name": "@vantage/hub",
       "version": "0.0.0",
@@ -131,6 +136,7 @@
         "@opentelemetry/sdk-trace-node": "^2.12.0",
         "@vantage/connectors": "workspace:*",
         "@vantage/export": "workspace:*",
+        "@vantage/host": "workspace:*",
         "@vantage/import": "workspace:*",
         "@vantage/layout": "workspace:*",
         "@vantage/mcp": "workspace:*",
@@ -720,6 +726,8 @@
     "@vantage/connectors": ["@vantage/connectors@workspace:packages/connectors"],
 
     "@vantage/export": ["@vantage/export@workspace:packages/export"],
+
+    "@vantage/host": ["@vantage/host@workspace:packages/host"],
 
     "@vantage/hub": ["@vantage/hub@workspace:packages/hub"],
 

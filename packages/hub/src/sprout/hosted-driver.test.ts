@@ -1,0 +1,112 @@
+/** The hub's side of the host contract (ORC-0077), with a host answered by hand: the turns of the contract a well-kept host rarely takes. */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { ANA, hostBench, MACHINE } from './hosted-bench.ts';
+import { until } from './testing.ts';
+
+let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
+afterEach(async () => {
+  await bench?.close();
+  bench = undefined;
+});
+
+const TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
+/** A hub with one machine named, and the host on it played by the test. */
+async function byHand() {
+  const h = (bench = await hostBench());
+  const up = (...frames: object[]) => h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: frames.map((f) => JSON.stringify(f)) });
+  /** The oldest command of a verb the host has yet to answer. */
+  const next = async (verb: string) => {
+    const rows = await until(() => h.waiting(ANA), (r) => r.some((x) => x.command.do === verb));
+    return rows.find((x) => x.command.do === verb)! as { id: string; command: { do: string; turn?: string; session?: string; after?: number; message?: string } };
+  };
+  const ok = (row: { id: string }, more: object = {}) => ({ re: `hc_${row.id}`, ok: true, ...more });
+  const no = (row: { id: string }, why: string) => ({ re: `hc_${row.id}`, ok: false, why, says: `The host says ${why}.` });
+  const verbs = async (): Promise<string[]> => (await h.waiting(ANA)).map((x) => x.command.do);
+  expect((await up({ hello: 1, agent: 'scripted', person: 'ana@example.com' })).status).toBe(200);
+  const c = await h.open(ANA);
+  const event = (n: number, e: object) => ({ conversation: c.id, n, event: e });
+  const started = (n: number, turn: string, message = '') => event(n, { kind: 'turn.started', turn, message, model: 'scripted' });
+  const text = (n: number, turn: string, delta: string) => event(n, { kind: 'text', turn, block: 0, delta });
+  const done = (n: number, turn: string) => event(n, { kind: 'turn.ended', turn, outcome: 'done', model: 'scripted', tokens: TOKENS, costUsd: 0, ms: 1 });
+  /** Opens the conversation and takes its first message into a turn; answers the turn. */
+  const begin = async (words: string, session = 'ses_1'): Promise<string> => {
+    await h.say(ANA, c.id, words);
+    await up(ok(await next('start'), { session, at: 0 }));
+    const send = await next('send');
+    await up(ok(send));
+    return send.command.turn!;
+  };
+  return { h, c, up, next, ok, no, verbs, event, started, text, done, begin };
+}
+
+describe("the hub's side of the host contract", () => {
+  test('a send the host refuses as busy waits, and goes again when the turn the agent began itself ends', async () => {
+    const b = await byHand();
+    await b.h.say(ANA, b.c.id, 'first');
+    await b.up(b.ok(await b.next('start'), { session: 'ses_1', at: 0 }));
+    const send = await b.next('send');
+    // The agent woke itself just before the message came.
+    await b.up(b.no(send, 'busy'));
+    expect(await b.verbs()).toEqual([]);
+    await b.up(b.started(1, 'own_1'), b.text(2, 'own_1', 'FIG'));
+    expect(await b.verbs()).toEqual([]);
+    await b.up(b.done(3, 'own_1'));
+    // The message still waits to go, so the conversation does not rest.
+    expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}`)).body).toMatchObject({ state: 'working' });
+    const again = await b.next('send');
+    expect(again.command).toMatchObject({ turn: send.command.turn, message: send.command.message });
+    await b.up(b.ok(again), b.started(4, send.command.turn!, send.command.message), b.text(5, send.command.turn!, 'OK'), b.done(6, send.command.turn!));
+    const e = await b.h.events(b.c.id);
+    // The message was taken once, and both turns are in the conversation.
+    expect(e.filter((x) => x.kind === 'sent').length).toBe(1);
+    expect(b.h.said(e)).toEqual(['FIG', 'OK']);
+    expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}`)).body).toMatchObject({ state: 'done' });
+  });
+
+  test('a session the host let go begins again, and the conversation says the agent knows nothing said before', async () => {
+    const b = await byHand();
+    const first = await b.begin('first');
+    await b.up(b.started(1, first), b.done(2, first), b.event(3, { kind: 'session.ended', why: 'idle' }));
+    await b.h.say(ANA, b.c.id, 'second');
+    const resume = await b.next('resume');
+    expect(resume.command).toMatchObject({ session: 'ses_1' });
+    await b.up(b.no(resume, 'no-session'));
+    await b.up(b.ok(await b.next('start'), { session: 'ses_2', at: 0 }));
+    const send = await b.next('send');
+    await b.up(b.ok(send), b.started(1, send.command.turn!), b.done(2, send.command.turn!));
+    const sent = (await b.h.events(b.c.id)).flatMap((x) => (x.kind === 'sent' ? [x] : []));
+    expect(sent.map((x) => [x.text, x.fresh === true])).toEqual([['first', false], ['second', true]]);
+    // The next resume names the new session.
+    await b.up(b.event(3, { kind: 'session.ended', why: 'idle' }));
+    await b.h.say(ANA, b.c.id, 'third');
+    expect((await b.next('resume')).command).toMatchObject({ session: 'ses_2' });
+  });
+
+  test('events the hub missed are asked for again, each is taken once, and what the host let go is passed over', async () => {
+    const b = await byHand();
+    const turn = await b.begin('first');
+    await b.up(b.started(1, turn), b.text(4, turn, 'D'));
+    const stream = await b.next('stream');
+    expect(stream.command).toMatchObject({ after: 1 });
+    // More arrive out of place while the hub waits: it asks once.
+    await b.up(b.text(5, turn, 'E'));
+    expect(await b.verbs()).toEqual(['stream']);
+    await b.up(b.ok(stream, { at: 5 }), b.started(1, turn), b.text(2, turn, 'B'), b.text(3, turn, 'C'), b.text(4, turn, 'D'), b.text(5, turn, 'E'));
+    expect(b.h.said(await b.h.events(b.c.id))).toEqual(['BCDE']);
+    // A second gap, and this time the host kept none of it: the hub takes what comes next.
+    await b.up(b.text(9, turn, 'I'));
+    await b.up({ ...b.ok(await b.next('stream'), { at: 9 }), gap: true }, b.text(9, turn, 'I'), b.done(10, turn));
+    const e = await b.h.events(b.c.id);
+    expect(b.h.said(e)).toEqual(['BCDEI']);
+    expect(b.h.ended(e).length).toBe(1);
+    expect(await b.verbs()).toEqual([]);
+  });
+
+  test('a host that speaks another contract is refused, and frames that are none are passed over', async () => {
+    const b = await byHand();
+    expect((await b.up({ hello: 2, agent: 'scripted', person: 'ana@example.com' })).status).toBe(409);
+    expect((await b.h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: ['not a frame', '{"re":"hc_999999","ok":true}'] })).status).toBe(200);
+    expect(await b.h.events(b.c.id)).toEqual([]);
+  });
+});

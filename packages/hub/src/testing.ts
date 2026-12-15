@@ -244,6 +244,9 @@ interface KeptWorld {
 
 let worlds = 0;
 
+/** A hub a test starts from. `over` is the test's own wiring (a fetch, connectors, env), laid over the world's; the rows are the world's either way. */
+export type World<T> = (over?: TestOptions) => Promise<TestApp & { readonly made: T }>;
+
 /**
  * A seeded hub that many tests start from. `build` seeds it through the
  * hub's own doors once in a process; the pool keeps the rows and files it
@@ -251,22 +254,31 @@ let worlds = 0;
  * what `build` answered as `made`. What it answers is plain data (tokens,
  * headers, ids): each test gets a copy of its own, on an app of its own.
  */
-export function world<T>(build: (t: TestApp) => Promise<T>, opts: TestOptions = {}): () => Promise<TestApp & { readonly made: T }> {
+export function world<T>(build: (t: TestApp) => Promise<T>, opts: TestOptions = {}): World<T> {
   const name = `world ${++worlds}`;
-  return async () => {
+  const on = (db: Db, over: TestOptions): Promise<TestApp> => contextOn(db, { ...opts, ...over, env: { AUTH_MODE: 'proxy', ...(opts.env ?? {}), ...(over.env ?? {}) } }).then(appOn);
+  const start: World<T> = async (over = {}) => {
     const loan = await testPool.take(name);
-    const t = await appOn(await contextOn(loan.db, { ...opts, env: { AUTH_MODE: 'proxy', ...(opts.env ?? {}) } }));
     const kept = loan.kept as KeptWorld | undefined;
-    if (kept) {
-      await Promise.all(kept.files.map(([key, data]) => t.ctx.blob.put(key, data, 'application/octet-stream')));
-      return { ...t, made: structuredClone(kept.made) as T };
+    if (!kept) {
+      const t = await on(loan.db, {});
+      const made = await build(t);
+      const keys = await t.ctx.blob.list('');
+      const files = await Promise.all(keys.map(async (key) => [key, (await t.ctx.blob.get(key))!] as const));
+      await loan.keep({ made, files } satisfies KeptWorld);
+      await loan.db.close();
+      return start(over);
     }
-    const made = await build(t);
-    const keys = await t.ctx.blob.list('');
-    const files = await Promise.all(keys.map(async (key) => [key, (await t.ctx.blob.get(key))!] as const));
-    await loan.keep({ made, files } satisfies KeptWorld);
-    return { ...t, made: structuredClone(made) };
+    const t = await on(loan.db, over);
+    await Promise.all(kept.files.map(([key, data]) => t.ctx.blob.put(key, data, 'application/octet-stream')));
+    return { ...t, made: structuredClone(kept.made) as T };
   };
+  return start;
+}
+
+/** The hub nothing was written to, for a test that makes the few rows it reads. Rows that many tests in a file need belong in a `world`. */
+export async function bare(over: TestOptions = {}): Promise<TestApp> {
+  return testApp(over);
 }
 
 /** A bundle response's body with its X-Vantage-Reader fields laid over it, the way the viewer reads it. */

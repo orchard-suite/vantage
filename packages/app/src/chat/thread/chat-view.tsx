@@ -18,6 +18,7 @@ import type { Answer, ConversationMode, ConversationSummary, Effort, PageRef, Se
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { readPersonas, useSproutPersonas, type ReadPersonas } from '../composer/persona-picker.tsx';
+import { readHosts, useSproutHosts, type ReadHosts } from '../composer/host-picker.tsx';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
@@ -70,7 +71,7 @@ import { useThreadDetails } from '../details/use-thread-details.tsx';
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
   /** Starts a conversation, with the model the new chat picked, if it picked one. */
-  start(model?: string): Promise<ConversationSummary>;
+  start(model?: string, host?: string): Promise<ConversationSummary>;
   /** Finds or makes the person's conversation for today, for the new chat that stands for it. */
   today?(model?: string): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
@@ -111,6 +112,8 @@ export interface ChatViewProps {
   readonly readModels?: ReadModels;
   /** Reads the personas a person may pick. */
   readonly readPersonas?: ReadPersonas;
+  /** Reads the machines a person named as hosts. */
+  readonly readHosts?: ReadHosts;
   /** The page's own keyboard commands: the list, the panel. */
   readonly commands?: ChatShortcutCommands;
   /** A conversation's address, for the link a copy puts on the clipboard. */
@@ -149,7 +152,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, today = false }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, today = false }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -167,6 +170,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const [newModel, setNewModel] = useState('');
   const [newEffort, setNewEffort] = useState<Effort | undefined>();
   const [newPersona, setNewPersona] = useState('');
+  // The machine of the person's own the new chat runs on (ORC-0077); none runs in the hub. Today's conversation is Sprout's.
+  const [newHost, setNewHost] = useState('');
+  const hostList = useSproutHosts(hosts);
   const personaList = useSproutPersonas(personas);
   const { models: modelList, refreshing: refreshingModels, refresh: refreshModels } = useSproutModels(models);
   const providerDismissed = useProviderStatusBannerDismissed(providerStatusBannerKey(modelList));
@@ -221,6 +227,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const model = shown === null ? newModel : (conversation?.model ?? known?.model ?? '');
   const effort = shown === null ? newEffort : conversation ? conversation.effort : known?.effort;
   const persona = shown === null ? newPersona : (conversation?.persona ?? known?.persona ?? '');
+  const host = shown === null ? (today ? '' : newHost) : (known?.host ?? '');
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
@@ -327,7 +334,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     void (async () => {
       try {
         if (on === null) {
-          const made = await (today && api.today ? api.today(newModel || undefined) : api.start(newModel || undefined));
+          const made = await (newHost ? api.start(undefined, newHost) : today && api.today ? api.today(newModel || undefined) : api.start(newModel || undefined));
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.
@@ -338,15 +345,16 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
           });
           onOpen(made);
           // A new chat set to plan first starts its conversation in plan mode, before its first message.
-          if (newMode !== 'default') {
+          // A machine's agent keeps its own mode, level, and voice.
+          if (!newHost && newMode !== 'default') {
             await api.send(made.id, { type: 'mode', mode: newMode });
             setNewMode('default');
           }
-          if (newEffort !== undefined) {
+          if (!newHost && newEffort !== undefined) {
             await api.send(made.id, { type: 'effort', effort: newEffort });
             setNewEffort(undefined);
           }
-          if (newPersona) {
+          if (!newHost && newPersona) {
             await api.send(made.id, { type: 'persona', persona: newPersona });
             setNewPersona('');
           }
@@ -394,7 +402,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const sendInBackground = (said: string): boolean => {
     const sending = files.take(key);
     drafts.clear(key);
-    startInBackground(api, { text: said, files: sending, model: newModel, mode: newMode, effort: newEffort, persona: newPersona }).then(
+    startInBackground(api, { text: said, files: sending, model: newModel, mode: newMode, effort: newEffort, persona: newPersona, host: newHost }).then(
       () => sent.current.push(...sending),
       (error: unknown) => {
         if (!drafts.read(NEW).prompt) drafts.setPrompt(NEW, said);
@@ -526,12 +534,13 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       ref={box}
                       draftKey={shown === null ? key : queued.draftKey}
                       conversation={conversation}
-                      configured={configured}
+                      configured={configured || host !== ''}
                       roomy={isNewChatState}
                       mode={mode}
                       onMode={acts.changeMode}
                       modelPicker={{ models: modelList, model, effort, onModel: acts.changeModel, onEffort: acts.changeEffort }}
                       personaPicker={{ list: personaList, persona, onPersona: acts.changePersona }}
+                      hostPicker={{ hosts: hostList, host, agent: known?.template, ...(shown === null && !today ? { onHost: setNewHost } : {}) }}
                       onSend={send}
                       onStop={stop}
                       onForceStop={acts.forceStop}
