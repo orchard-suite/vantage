@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.111.0](https://github.com/orchard-suite/vantage/compare/v6.110.0...v6.111.0) (2026-12-15)
+
+### Features
+
+* **vantage:** triage reads the spaces its asker opens ([31e0c8a](https://github.com/orchard-suite/vantage/commit/31e0c8af451405cef32420257f22e29cbf2172b0))
+
 ## [6.110.0](https://github.com/orchard-suite/vantage/compare/v6.109.11...v6.110.0) (2026-12-15)
 
 ### Features
