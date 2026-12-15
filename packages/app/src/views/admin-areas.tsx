@@ -2,10 +2,15 @@
  * Restricted areas in the Control room (VAN-2039), a Platform admin's
  * alone: the list the Spaces room and a space's page show, and one area's
  * page. Open takes the admin into the area, read only, for the rest of
- * their session.
+ * their session. A restricted twin space's page folds it into a space as
+ * an area: the admin previews the fold, then applies it.
  */
+import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { AreaLine } from '../../../hub/src/web/admin-areas.ts';
+import type { AreaLine, FoldOffer } from '../../../hub/src/web/admin-areas.ts';
+import { send } from '../lib/api.ts';
+import { navigate } from '../lib/router.ts';
+import { useActs } from '../lib/acts.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { CallForm } from '../kit/settings.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -114,5 +119,64 @@ export function AdminArea({ view: m }: { readonly view: ViewOf<'admin-area'> }) 
         </AdmSec>
       ) : null}
     </div>
+  );
+}
+
+/** Folds a restricted twin space into a space as an area: Preview says what it would do, and only the fold it previewed applies. */
+export function FoldSection({ offer, slug }: { readonly offer: FoldOffer | undefined; readonly slug: string }) {
+  const { say } = useActs();
+  const [into, setInto] = useState(offer?.pick ?? '');
+  const [area, setArea] = useState(offer?.areas.includes('Security') ? 'Security' : (offer?.areas[0] ?? ''));
+  const [seen, setSeen] = useState<{ readonly key: string; readonly lines: readonly string[] }>();
+  const [busy, setBusy] = useState(false);
+  if (!offer) return null;
+  const key = `${into}|${area}`;
+  const go = async (dryRun: boolean) => {
+    setBusy(true);
+    try {
+      const { message } = await send<{ message: string }>('POST', offer.url, { into, area, dryRun });
+      if (dryRun) setSeen({ key, lines: message.split('\n') });
+      else navigate(`/admin/a/${encodeURIComponent(slug)}`);
+    } catch (e) {
+      say(e instanceof Error && e.message ? e.message : 'The hub did not answer. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AdmSec id="s-fold" title="Fold into a space" note="This space keeps what another space protects. Folded in, it becomes that space's area at the same address: every key and link keeps working, and the same people read it.">
+      <div className="st-ctl">
+        <select className="field" aria-label="Space" value={into} onChange={(e) => setInto(e.target.value)}>
+          <option value="">Pick a space</option>
+          {offer.into.map((w) => (
+            <option key={w.slug} value={w.slug}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+        <select className="field" aria-label="Area" value={area} onChange={(e) => setArea(e.target.value)}>
+          {offer.areas.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <button className="btn" type="button" disabled={busy || !into || !area} onClick={() => void go(true)}>
+          Preview
+        </button>
+        <button className="btn primary" type="button" disabled={busy || seen?.key !== key} onClick={() => void go(false)}>
+          Fold
+        </button>
+      </div>
+      {seen?.key === key ? (
+        <div>
+          {seen.lines.map((l) => (
+            <p key={l} className="st-note st-pad">
+              {l}
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </AdmSec>
   );
 }

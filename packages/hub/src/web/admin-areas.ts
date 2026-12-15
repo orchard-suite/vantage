@@ -5,9 +5,12 @@
  * who it clears, and how much it holds; never a title of what it holds.
  * Open takes the admin into it, read only (areas/open.ts). One area's page
  * lists who it clears and changes them through the area's own route.
+ * A restricted team space that is not an area yet offers its fold on its
+ * own page (VAN-2033 point 9): the admin previews it, then applies it.
  */
 import type { Db } from '../db/db.ts';
 import { RESTRICTED } from '../authz.ts';
+import { areaNames } from '../areas/space-area.ts';
 import { diskByWorkspace } from './admin-data.ts';
 import { bytes } from './admin-view.ts';
 import { plural, when } from './library.ts';
@@ -120,4 +123,26 @@ export async function adminArea(db: Db, orgId: string, slug: string, now = Date.
     ...(r.steward_email ? { stewardEmail: r.steward_email } : {}),
     ...(r.person || !r.area_name ? {} : { set: `/api/v1/workspaces/${encodeURIComponent(r.space_slug)}/areas/${encodeURIComponent(r.area_name)}` }),
   };
+}
+
+/** The fold a restricted twin space's page offers: where it may go, the space its name says it twins, and the areas it may become. */
+export interface FoldOffer {
+  /** The fold route; it answers what it did, or with dryRun what it would do. */
+  readonly url: string;
+  readonly into: readonly { readonly slug: string; readonly name: string }[];
+  readonly pick?: string;
+  readonly areas: readonly string[];
+}
+
+/** The fold offer for a space, or undefined when it is not a restricted team space that could fold. Only a Platform admin's page asks. */
+export async function foldOffer(db: Db, orgId: string, workspaceId: string): Promise<FoldOffer | undefined> {
+  const [twin] = await db.query<{ slug: string; name: string }>("select slug, name from workspaces where id = $1 and kind = 'team' and level = $2 and area_of is null and sister_id is null and disabled_at is null", [workspaceId, RESTRICTED]);
+  if (!twin) return undefined;
+  const [into, areas] = await Promise.all([
+    db.query<{ slug: string; name: string }>("select slug, name from workspaces where org_id = $1 and kind = 'team' and id <> $2 and coalesce(level, 'internal') <> $3 and disabled_at is null order by lower(name)", [orgId, workspaceId, RESTRICTED]),
+    areaNames(db, orgId),
+  ]);
+  const bare = (x: string) => x.toLowerCase().replace(/[\s-]*restricted$/, '');
+  const pick = into.find((w) => w.slug === bare(twin.slug) || w.name.toLowerCase() === bare(twin.name))?.slug;
+  return { url: `/api/v1/workspaces/${encodeURIComponent(twin.slug)}/fold`, into, ...(pick ? { pick } : {}), areas };
 }

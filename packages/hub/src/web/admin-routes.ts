@@ -12,7 +12,7 @@ import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
 import { can, opensHub, overrides, requirePlatform, requireRoom, type Room } from '../roles.ts';
-import { adminArea, restrictedAreas } from './admin-areas.ts';
+import { adminArea, foldOffer, restrictedAreas } from './admin-areas.ts';
 import { openArea, openedCookie, opensAreas } from '../areas/open.ts';
 import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
@@ -271,8 +271,8 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
       targets: footprint.workspaces.filter((w) => !w.disabledAt).map((w) => ({ slug: w.slug, name: w.name })),
       kinds: await kindsIn(ctx.dbRead, p.orgId, [id]),
     });
-    const areas = overrides(p) ? await restrictedAreas(ctx.dbRead, p.orgId, id) : undefined;
-    return sendAdmin(ctx, c, p, 'workspaces', model.name, { kind: 'admin-workspace', ...model, ...(areas ? { areas } : {}) }, [{ label: model.name }]);
+    const [areas, fold] = overrides(p) ? await Promise.all([restrictedAreas(ctx.dbRead, p.orgId, id), foldOffer(ctx.dbRead, p.orgId, id)]) : [undefined, undefined];
+    return sendAdmin(ctx, c, p, 'workspaces', model.name, { kind: 'admin-workspace', ...model, ...(areas ? { areas } : {}), ...(fold ? { fold } : {}) }, [{ label: model.name }]);
   });
 
   app.get('/people/:user', async (c) => {
