@@ -8049,13 +8049,18 @@ anyone for an estimate.
   2026-12-04, 85% by 2026-12-18`, from a Monte Carlo over the cycle times
   of work like it: its owner's when they have five or more, else its
   type's, else all work. It starts once everything it `waits-on` has
-  finished and a slot in its owner's lane is free. A lane works as many
-  items at once as the estate states, or as its flow measures (finished
-  per day times the mean cycle time, at least one). A measured lane
-  never finishes work faster than it did: each item holds its slot for
-  at least the lane's width over its finished items per day, so a chain
-  of waits finishes later at each link even when cycle times measure
-  near zero. An item under way
+  finished and a slot in its lane is free. An item in a line of the
+  lineup (guide#the-one-order) queues in that line, in the lineup's
+  order, as many at once as its kind's start limit, exactly as its
+  `#path` lays it out. A line nobody has handed out yet counts as if it
+  were handed out today, and the forecast says so. Work in no line
+  queues in its owner's lane in its kind, which works as many items at
+  once as the estate states, or as its flow measures (finished per day
+  times the mean cycle time, at least one). A measured lane never
+  finishes work faster than it did: each item holds its slot for at
+  least the lane's width over its finished items per day, so a chain of
+  waits finishes later at each link even when cycle times measure near
+  zero. An item under way
   draws only from the cycle times longer than its age. A parent finishes
   with its last part. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`
