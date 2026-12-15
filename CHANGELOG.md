@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.108.2](https://github.com/orchard-suite/vantage/compare/v6.108.1...v6.108.2) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** bench reads what the twin holds ([5980b93](https://github.com/orchard-suite/vantage/commit/5980b9349f95c3a7c66db5353aec6dba6ab0edd1))
+
 ## [6.108.1](https://github.com/orchard-suite/vantage/compare/v6.108.0...v6.108.1) (2026-12-15)
 
 ### Bug Fixes
