@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.107.1](https://github.com/orchard-suite/vantage/compare/v6.107.0...v6.107.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** move sprout's pin for the queue tool ([9c09863](https://github.com/orchard-suite/vantage/commit/9c098630f7264f56654aa94e45eadfc4347b0885))
+
 ## [6.107.0](https://github.com/orchard-suite/vantage/compare/v6.106.0...v6.107.0) (2026-12-15)
 
 ### Features
