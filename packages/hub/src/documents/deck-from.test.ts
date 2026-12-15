@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { TOOL_DOOR } from '@vantage/mcp';
 import { parseDeck } from '@vantage/render';
 import { putSecret } from '../secrets.ts';
-import { fakeFetch, testApp } from '../testing.ts';
+import { fakeFetch, bare } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { deckFromReport, deckFromStatus } from './deck-from.ts';
 import type { StatusEdition } from '../status/edition.ts';
@@ -91,7 +91,7 @@ describe('a deck made from what was published', () => {
       { match: '/v1/reports/weekly/editions/7', json: { content: EDITION, data: {} } },
       { match: '/v1/reports/weekly', json: { versions: [{ version: 2 }], editions: [{ number: 7 }] } },
     ]);
-    const t = await testApp({ fetch: fake.fetch });
+    const t = await bare({ fetch: fake.fetch });
     const me = await t.bearer('author', { admin: true });
     const team = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Quality' }) });
     const ws = String(team.body['slug']);

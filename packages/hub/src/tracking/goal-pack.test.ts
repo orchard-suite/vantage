@@ -1,6 +1,6 @@
 /** A checkpoint kept on a goal and a person's pack (VAN-3161): who keeps a round and how, what the goal's log holds, the pack in text, who reads it, and that none of it reaches the catalog. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world, type TestApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { hubRowsOf } from '../catalog/hub-rows.ts';
@@ -17,7 +17,7 @@ import { put } from './write.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-type T = Awaited<ReturnType<typeof testApp>>;
+type T = TestApp;
 
 async function kind(t: T, headers: Record<string, string>, slug: string, yaml: string): Promise<void> {
   expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -30,8 +30,7 @@ const CHECKPOINTS = `[
   { id: check-in, name: Weekly check-in, every: week, goal: [ { id: confidence, name: Confidence, reads: confidence } ] } ]`;
 
 /** Ada keeps a department goal in a team workspace and one of her own; Bob is her manager; Cy writes in the team workspace and is not. */
-async function world() {
-  const t = await testApp();
+const goals = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   await t.bearer('cy');
@@ -47,14 +46,19 @@ async function world() {
   await measure(t.ctx, a, 'DEPT-1', { value: 100, note: 'Every service ships daily.' }, 'm1');
   await measure(t.ctx, a, 'ADA-1', { value: 5, note: 'Half the course.' }, 'm2');
   // Each reaches the hub again, so it sees who manages whom and who joined the team.
-  return { t, ada, a, bob: (await t.bearer('bob')).principal, cy: (await t.bearer('cy')).principal, mine, team };
+  return { ada, a, bob: (await t.bearer('bob')).principal, cy: (await t.bearer('cy')).principal, mine, team };
+});
+
+async function seeded() {
+  const t = await goals();
+  return { t, ...t.made };
 }
 
 const OWN = 'Shipping went from weekly to daily.';
 
 describe("a goal keeps a round of a checkpoint (VAN-3161)", () => {
   test("the owner writes a drafted field and sends the round; an agent they asked writes for them; a job's draft never takes the place of their words", async () => {
-    const { t, a } = await world();
+    const { t, a } = await seeded();
     const agent: Principal = { ...a, agent: { id: 'ag1', label: 'vantage on laptop-1' } };
     const job: Principal = { ...a, background: { kind: 'routine', ref: 'r1' } };
     // A job drafts first; the owner then writes the field, and the next draft leaves it.
@@ -86,7 +90,7 @@ describe("a goal keeps a round of a checkpoint (VAN-3161)", () => {
   });
 
   test('a computed field is never written, and a field, a checkpoint, or a round it does not have is refused by name', async () => {
-    const { t, a } = await world();
+    const { t, a } = await seeded();
     const say = async (input: Parameters<typeof keepCheckpoint>[3], ref = 'DEPT-1'): Promise<string> => (await refusal(keepCheckpoint(t.ctx, a, ref, input, undefined))).message;
     expect(await say({ checkpoint: 'mid-year', fields: { status: 'Completed' } })).toBe("Status reads the goal's percent and is never written; change the goal and it follows");
     expect(await say({ checkpoint: 'mid-year', fields: { learned: 'A lot.' } })).toBe('Mid-year review has no field learned for a goal; its drafted fields are comment');
@@ -105,7 +109,7 @@ describe("a goal keeps a round of a checkpoint (VAN-3161)", () => {
 
 describe("a person's pack (VAN-3161)", () => {
   test('reads as text at their workspace: their own fields, then each goal with its computed and drafted fields, and one goal in full', async () => {
-    const { t, a, mine } = await world();
+    const { t, a, mine } = await seeded();
     await keepCheckpoint(t.ctx, { ...a, background: { kind: 'routine', ref: 'r1' } }, 'ADA-1', { checkpoint: 'mid-year', fields: { comment: 'Halfway through the course.' } }, 'k1');
     await keepCheckpoint(t.ctx, a, 'DEPT-1', { checkpoint: 'mid-year', fields: { comment: OWN }, sent: true }, 'k2');
     const text = (await readText(t.ctx, a, [`${mine}#goals.mid-year:2027`])).text;
@@ -130,7 +134,7 @@ describe("a person's pack (VAN-3161)", () => {
   });
 
   test('the person and their manager read it, and nobody else: not a teammate who opens the goal, and not an admin', async () => {
-    const { t, a, bob, cy, mine } = await world();
+    const { t, a, bob, cy, mine } = await seeded();
     await keepCheckpoint(t.ctx, a, 'DEPT-1', { checkpoint: 'mid-year', fields: { comment: OWN } }, 'k1');
     await keepCheckpoint(t.ctx, a, 'ADA-1', { checkpoint: 'mid-year', fields: { comment: 'Halfway through the course.' } }, 'k2');
     // Their manager reads the pack, read only: the goals they may open, and the rest counted.
@@ -164,7 +168,7 @@ describe("a person's pack (VAN-3161)", () => {
   });
 
   test('no field of a pack is pushed to the catalog', async () => {
-    const { t, a } = await world();
+    const { t, a } = await seeded();
     await keepCheckpoint(t.ctx, a, 'DEPT-1', { checkpoint: 'mid-year', fields: { comment: OWN }, sent: true }, 'k1');
     const rows = JSON.stringify(await hubRowsOf(t.ctx.db, a.orgId, 'hub', { members: true }));
     expect(rows.length).toBeGreaterThan(2);

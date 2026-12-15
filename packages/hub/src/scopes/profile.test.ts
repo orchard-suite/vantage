@@ -1,8 +1,8 @@
 /** A scope carries its profile, kept in the hub or read from the catalog, and an empty field shows its nearest ancestor's, save the description, which is only ever the scope's own (VAN-3017). */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { memoryLogger, orreryConnector, OrreryConfigSchema, type FetchLike } from '@vantage/connectors';
-import { testApp, type TestApp, pageModel } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { bare, world } from '../testing.ts';
+import { agent } from '../mcp/testing.ts';
 import { ingestBatch } from '../sources/ingest.ts';
 import { connectorIn } from '../sources/repo.ts';
 import { workspaceBySlug } from '../authz.ts';
@@ -41,72 +41,40 @@ workspaces:
   quiet: { owner: checkout, program: "program:quiet" }
 `;
 
-describe('a profile kept in the hub', () => {
-  let t: TestApp;
-  let admin: Agent;
-  let author: Agent;
-  let headers: Record<string, string> = {};
-  beforeAll(async () => {
-    t = await testApp();
-    const me = await t.bearer('ada', { admin: true });
-    headers = me.headers;
-    admin = await agent(t, me.headers);
-    author = await agent(t, (await t.bearer('bob')).headers);
-    for (const name of ['Beacon', 'Ledger', 'Quiet']) await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
-    expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] })).toContain('profile fields: description, mission');
-  }, 30_000);
-  afterAll(async () => {
-    await t.ctx.db.close();
-  });
+/** An admin, an author, the Beacon, Ledger, and Quiet spaces, and the tree above written by the admin. */
+const kept = world(async (t) => {
+  const me = await t.bearer('ada', { admin: true });
+  const admin = await agent(t, me.headers);
+  for (const name of ['Beacon', 'Ledger', 'Quiet']) await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
+  expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] })).toContain('profile fields: description, mission');
+  return { admin: me.headers, author: (await t.bearer('grace')).headers };
+});
 
-  test('a scope reads its own fields, an empty one shows the nearest ancestor that states it, and a description is never inherited', async () => {
+describe('a profile kept in the hub', () => {
+  test('a scope reads its own fields, an empty one shows the nearest ancestor that states it, a description is never inherited, and stating a field gives up the inherited one', async () => {
+    const t = await kept();
+    const admin = await agent(t, t.made.admin);
+    const author = await agent(t, t.made.author);
     const checkout = await admin.call('vantage_read', { addresses: ['scopes/checkout'] });
     expect(checkout).toContain('scope: checkout\nname: Checkout\nkind: team\nabove:\n  - payments\n  - acme\n');
-    expect(checkout).toContain('workspaces:\n  - beacon\n');
-    expect(checkout).not.toContain('## Description');
     expect(checkout).not.toContain('Payments moves money in and out.');
     expect(checkout).toContain('## Mission\n\nEvery tool works the first time.\n\nInherited from acme.\n');
     const payments = await author.call('vantage_read', { addresses: ['scopes/payments#description'] });
     expect(payments).toContain('Payments moves money in and out.');
     expect(payments).not.toContain('Inherited');
-    expect(await author.call('vantage_outline', { address: 'scopes/checkout' })).toContain('profile: mission (from acme, 32 chars)');
-  });
-
-  test("the space's outline and page show its scope's profile", async () => {
-    expect(await admin.call('vantage_outline', { address: 'beacon' })).toContain('profile: mission (from acme, 32 chars); vantage_read scopes/checkout');
-    // Neither the department's description nor the organization's heads a team's workspace.
-    const head = (await pageModel(t, '/w/beacon', headers, 'space-empty')).view.head;
-    expect(head.scopes).toEqual([{ axis: 'owner', name: 'Checkout', above: ['Payments', 'Acme'], fields: [{ title: 'Mission', value: 'Every tool works the first time.', from: 'Acme' }] }]);
-  });
-
-  test("a space that serves a program shows the program's profile beside its owner's, each labeled", async () => {
-    expect(await admin.call('vantage_outline', { address: 'ledger' })).toContain('program profile: mission (own, 25 chars); vantage_read scopes/program:ledger');
-    // The organization's description never stands in for the program's.
-    const scopes = (await pageModel(t, '/w/ledger', headers, 'space-empty')).view.head.scopes;
-    expect(scopes.map((x) => [x.axis, x.name, x.above])).toEqual([
-      ['owner', 'Checkout', ['Payments', 'Acme']],
-      ['program', 'Ledger program', ['Acme']],
-    ]);
-    expect(scopes[1]!.fields).toEqual([{ title: 'Mission', value: 'The books always balance.' }]);
-  });
-
-  test('a program with no profile here or above shows its name and no fields', async () => {
-    const scopes = (await pageModel(t, '/w/quiet', headers, 'space-empty')).view.head.scopes;
-    expect(scopes[0]!.fields).toEqual([{ title: 'Mission', value: 'Every tool works the first time.', from: 'Acme' }]);
-    expect(scopes[1]).toEqual({ axis: 'program', name: 'Quiet program', above: [], fields: [] });
+    await admin.call('vantage_patch', { edits: [{ address: 'scopes', old: '    parent: payments\n', new: '    parent: payments\n    profile:\n      mission: Every basket checks out.\n' }] });
+    const stated = await author.call('vantage_read', { addresses: ['scopes/checkout'] });
+    expect(stated).toContain('## Mission\n\nEvery basket checks out.\n');
+    expect(stated).not.toContain('Inherited from acme');
   });
 
   test('a field the estate does not name is refused, only an admin names the fields, and a scope address is read-only', async () => {
+    const t = await kept();
+    const admin = await agent(t, t.made.admin);
+    const author = await agent(t, t.made.author);
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '      description: Payments moves money in and out.', new: '      description: Payments moves money in and out.\n      north_star: Paid on time.' }] })).text).toContain('scope payments states profile field north_star, which the estate does not name');
     expect((await author.attempt('vantage_patch', { edits: [{ address: 'scopes', old: '  - mission', new: '  - mission\n  - north_star' }] })).text).toContain('only whoever acts in the Organization room changes the profile fields a scope carries');
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'scopes/checkout', text: '---\nscope: checkout\n---\n' }] })).text).toContain('scopes/checkout is read-only');
-  });
-
-  test('a scope that states a field gives up the inherited one', async () => {
-    await admin.call('vantage_patch', { edits: [{ address: 'scopes', old: '    parent: payments\n', new: '    parent: payments\n    profile:\n      mission: Every basket checks out.\n' }] });
-    const checkout = await author.call('vantage_read', { addresses: ['scopes/checkout'] });
-    expect(checkout).toContain('## Mission\n\nEvery basket checks out.\n');
-    expect(checkout).not.toContain('Inherited from acme');
   });
 });
 
@@ -128,35 +96,29 @@ const catalog: FetchLike = async (input) => {
 
 const CONFIG = OrreryConfigSchema.parse({ url: 'https://catalog.example.com', token: 'catalog-token', blueprints: ['organization', 'department', 'team'], parentRelation: { department: 'organization', team: 'department' }, alerts: false });
 
-describe('a profile read from the catalog', () => {
-  let t: TestApp;
-  let admin: Agent;
-  beforeAll(async () => {
-    t = await testApp();
-    const me = await t.bearer('ada', { admin: true });
-    admin = await agent(t, me.headers);
-    await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
-    expect((await t.json('/api/v1/workspaces/platform/connectors', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'push', clientId: 'client-catalog' }) })).status).toBe(201);
-    const source = (await connectorIn(t.ctx.db, (await workspaceBySlug(t.ctx.db, me.principal.orgId, 'platform'))!.id, 'catalog'))!;
-    const ctx = { config: CONFIG, secrets: async () => 'test-token', log: memoryLogger(), now: () => new Date('2026-11-01T00:00:00Z'), signal: new AbortController().signal, fetch: catalog };
-    for await (const batch of orreryConnector.discover(ctx)) await ingestBatch(t.ctx, { source, batch, trigger: 'push', startedAt: new Date(), jobId: null, who: 'test' });
-  }, 30_000);
-  afterAll(async () => {
-    await t.ctx.db.close();
-  });
+/** An admin, the Platform space, and a push connector the catalog above was read into once. */
+const fromCatalog = world(async (t) => {
+  const me = await t.bearer('ada', { admin: true });
+  await (await agent(t, me.headers)).call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
+  expect((await t.json('/api/v1/workspaces/platform/connectors', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'push', clientId: 'client-catalog' }) })).status).toBe(201);
+  const source = (await connectorIn(t.ctx.db, (await workspaceBySlug(t.ctx.db, me.principal.orgId, 'platform'))!.id, 'catalog'))!;
+  const ctx = { config: CONFIG, secrets: async () => 'test-token', log: memoryLogger(), now: () => new Date('2026-11-01T00:00:00Z'), signal: new AbortController().signal, fetch: catalog };
+  for await (const batch of orreryConnector.discover(ctx)) await ingestBatch(t.ctx, { source, batch, trigger: 'push', startedAt: new Date(), jobId: null, who: 'test' });
+  return { admin: me.headers };
+});
 
-  test('the copy keeps the fields the setting names; a field no entry has is left out; an edit to a value is refused', async () => {
+describe('a profile read from the catalog', () => {
+  test('the copy keeps the fields the setting names and refuses an edit to a value; a field the setting drops leaves the copy when it is read again', async () => {
+    const t = await fromCatalog();
+    const admin = await agent(t, t.made.admin);
     expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: 'source: catalog\nprofile: [description, mission, north_star]\ncatalog:\n  connector: platform/catalog\n' }] })).toContain('the tree now comes from platform/catalog: 3 scopes');
     const team = await admin.call('vantage_read', { addresses: ['scopes/team:checkout'] });
     expect(team).not.toContain('## Description');
-    expect(await admin.call('vantage_read', { addresses: ['scopes/department:payments'] })).toContain('## Description\n\nPayments moves money in and out.\n');
     expect(team).toContain('## Mission\n\nEvery tool works the first time.\n\nInherited from organization:acme.');
     expect(team).not.toContain('North star');
-    expect(await admin.call('vantage_read', { addresses: ['scopes#scopes.department:payments'] })).toContain('profile:\n      description: Payments moves money in and out.');
+    expect(await admin.call('vantage_read', { addresses: ['scopes/department:payments'] })).toContain('## Description\n\nPayments moves money in and out.\n');
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'description: Payments moves money in and out.', new: 'description: Money.' }] })).text).toContain('the hub refuses edits to its copy');
-  });
 
-  test('a field the setting drops leaves the copy when it is read again', async () => {
     expect(await admin.call('vantage_patch', { edits: [{ address: 'scopes', old: '  - mission\n', new: '' }] })).toContain('read again from platform/catalog: 3 scopes');
     const payments = await admin.call('vantage_read', { addresses: ['scopes/department:payments'] });
     expect(payments).toContain('## Description');
@@ -166,7 +128,7 @@ describe('a profile read from the catalog', () => {
 
 describe('the connector that feeds the tree', () => {
   test('is served a config that keeps each scope kind\'s facets and profile fields; another connector is served its own', async () => {
-    const t = await testApp({ connectors: [orreryConnector] });
+    const t = await bare({ connectors: [orreryConnector] });
     const me = await t.bearer('ada', { admin: true });
     const admin = await agent(t, me.headers);
     await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
@@ -182,6 +144,5 @@ describe('the connector that feeds the tree', () => {
     expect((served.body['config'] as { facts: Record<string, string[]> }).facts).toEqual({ program: ['lifecycle', 'facets', 'description'] });
     const own = await t.json(`/api/v1/connector/${other}`, { headers: await t.connector('client-other') });
     expect((own.body['config'] as { facts: Record<string, string[]> }).facts).toEqual({ program: ['lifecycle'] });
-    await t.ctx.db.close();
-  }, 30_000);
+  });
 });

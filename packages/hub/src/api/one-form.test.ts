@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, withReader } from '../testing.ts';
+import { bare as emptyHub, withReader } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 
 type Ws = { slug: string };
@@ -35,7 +35,7 @@ const NOTES = 'title: Notes\nviews:\n  - id: notes\n    kind: doc\n    title: No
 
 describe('one form per document, for the documents a hub already holds (VAN-3110)', () => {
   test('a dry run lists the move, and the move takes each page and deck to a document of its own', async () => {
-    const t = await testApp();
+    const t = await emptyHub();
     const me = await t.bearer('admin', { admin: true });
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as Ws[])[0]!.slug;
     const post = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
@@ -98,7 +98,7 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     expect((await post('/api/v1/admin/one-form', { dryRun: false })).body['moves']).toEqual([]);
   });
   test('a document of many pages gives each a document of its own and becomes a folder, and the journal still reaches a page by its path', async () => {
-    const t = await testApp();
+    const t = await emptyHub();
     const me = await t.bearer('ada', { admin: true });
     const a = await agent(t, me.headers);
     // The old shape: one pages document that holds every page of a folder of the contract.
@@ -140,11 +140,10 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     await a.call('write_page', { path: 'projects/gamma.md', revision: empty, page: '# Gamma\n' });
     expect((await t.ctx.db.query<{ slug: string; folder: string }>("select d.slug, f.name as folder from documents d join folders f on f.id = d.folder_id where d.slug = 'projects-gamma'"))).toEqual([{ slug: 'projects-gamma', folder: 'Projects' }]);
     expect((await t.ctx.db.query('select 1 from documents')).length).toBe(4);
-    await t.ctx.db.close();
   });
 
   test('two documents of many pages that link each other move in one run, each read as it stands when its turn comes', async () => {
-    const t = await testApp();
+    const t = await emptyHub();
     const me = await t.bearer('admin', { admin: true });
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as Ws[])[0]!.slug;
     const post = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
@@ -158,6 +157,5 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     const page = await (await agent(t, me.headers)).call('vantage_read', { addresses: [`${ws}/platform-overview/pages/platform-overview.md`] });
     expect(page).toContain('(view:atlas-data>atlas-data)');
     expect((await post('/api/v1/admin/one-form', { workspace: ws })).body['moves']).toEqual([]);
-    await t.ctx.db.close();
   });
 });

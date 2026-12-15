@@ -117,7 +117,7 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own (VAN-5034).
   const kindLabel = (k: ShellSpace['kinds'][number]): string => (k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name);
   const board = (k: ShellSpace['kinds'][number]): string => tab('work', `&kind=${encodeURIComponent(k.address.slice(k.address.indexOf('/') + 1))}`);
-  // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line. A roadmap's outcomes draw on the space's Map (VAN-3126): its kinds leave for one Roadmap line.
+  // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line. A roadmap's outcomes draw on the space's Orchestrate page (VAN-3126): its kinds leave for one Orchestrate line.
   const kinds = (s?.kinds ?? []).filter((k) => !k.goal && !k.roadmap);
   const roadmaps = (s?.kinds ?? []).filter((k) => k.roadmap);
   const goals = (s?.kinds ?? []).filter((k) => k.goal);
@@ -128,8 +128,8 @@ function SpaceLines({ c, w, s, inner }: { readonly c: PanelCtx; readonly w: Fram
   return (
     <div className="tree">
       <Line lead={<Icon name="layers" size={14} />} label="Overview" href={base} on={n === 'room'} />
-      {/* Every space has a Map, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
-      <Line lead={<Icon name="road" size={14} />} label="Roadmap" href={`${base}/map`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
+      {/* Every space has an Orchestrate page, read from the work that serves it wherever it lives (VAN-3068, VAN-3133). */}
+      <Line lead={<Icon name="road" size={14} />} label="Orchestrate" href={`${base}/orchestrate`} on={n === 'map' || roadmaps.some((k) => n === `work:${k.address}`)} ct={s?.personal ? undefined : roadmaps.reduce((t, k) => t + k.count, 0)} />
       {s?.journal ? <Line lead={<Icon name="clock" size={14} />} label="Journal" href={tab('journal')} on={n === 'part:journal'} /> : null}
       {kinds.length === 1 ? (
         <Line lead={<Icon name="board" size={14} />} label={kindLabel(kinds[0]!)} href={board(kinds[0]!)} on={n === 'work' || n === `work:${kinds[0]!.address}`} ct={kinds[0]!.count} />

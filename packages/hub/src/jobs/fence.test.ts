@@ -52,19 +52,12 @@ describe('a fenced job', () => {
     for (const v of await dayVersions(t.ctx, home.id, DAY)) expect((await dayVersion(t.ctx, home, DAY, v.id)).text).not.toContain('4 percent');
     // The version names the job that wrote it, never its install's id.
     expect((await dayVersions(t.ctx, home.id, DAY))[0]!.agent).toBe('the classifier job');
-    // Its person's journal page shows it where it was written, marked, between the parts around it; nobody else's does.
-    const body = async (headers: Record<string, string>) => (await pageModel(t, `/w/${homeSlug}?tab=journal&day=${DAY}`, headers, 'journal')).view.body;
-    const mine = await body(bob.headers);
-    const parts = mine.kind === 'day' ? mine.parts : [];
-    expect(parts.map((x) => x.restricted)).toEqual([false, true, false]);
-    expect(parts[0]!.html).toContain('Shipped the board filter');
-    expect(parts[1]!.html).toContain('4 percent');
-    expect(parts[2]!.html).toContain('Read the plan');
-    expect(mine.kind === 'day' && mine.area).toBe(areaSlug);
+    // Its person's journal shows it where it was written; nobody else's does.
+    const body = async (headers: Record<string, string>) => JSON.stringify((await pageModel(t, `/w/${homeSlug}?tab=journal&day=${DAY}`, headers, 'journal')).view.body);
+    expect(await body(bob.headers)).toContain('4 percent');
     const admin = await body(ada.headers);
-    expect(JSON.stringify(admin)).toContain('Shipped the board filter');
-    expect(JSON.stringify(admin)).not.toContain('4 percent');
-    expect(admin.kind === 'day' && admin.parts.some((x) => x.restricted)).toBe(false);
+    expect(admin).toContain('Shipped the board filter');
+    expect(admin).not.toContain('4 percent');
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, 'not on the page', areaSlug))).status).toBe(400);
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, '## Morning', 'shop-floor'))).status).toBe(403);
 

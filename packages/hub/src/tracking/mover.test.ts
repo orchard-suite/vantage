@@ -1,6 +1,6 @@
 /** One fold says who moves next on every open thing (ORC-4026): the card, the next turn, and the catalog row read it, and nobody is a fault the check mends or raises. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { inventoryOf } from '../catalog/inventory.ts';
@@ -22,8 +22,7 @@ import { seeded as mirrorSeeded, ticket } from '../sources/mirror-kit.ts';
 const AGENTIC = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
 
 /** A team space with three approved plans: one nobody started, one that waits on it, and one handed to agents. */
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
   const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) });
@@ -39,6 +38,12 @@ async function seeded() {
   }
   await link(t.ctx, p, keys[1]!, { rel: 'waits-on', target: keys[0]! }, 'l2');
   await put(t.ctx, p, { item: keys[2]!, delegate: true }, 'd3');
+  return { keys, p, slug };
+});
+
+async function seeded() {
+  const t = await base();
+  const { keys, p, slug } = t.made;
   const mover = async (key: string) => {
     const f = await findItem(t.ctx, p, key);
     return { card: (await cardOf(t.ctx, p, f)).mover, fold: (await itemTurn(t.ctx, f.item, f.kind.definition)).turn?.mover };

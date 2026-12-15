@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML } from '../testing.ts';
+import { bare, SAMPLE_YAML } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 
 const SPEC = '# Specification\n\n## Orders {#orders}\n\nEvery order has a number.\n';
@@ -8,7 +8,7 @@ const YAML = `${SAMPLE_YAML}artifacts:\n  - { file: artifacts/SPEC.md, title: Sp
 
 describe('artifacts: files a document keeps and never draws', () => {
   test('a save keeps them, a reader reads one back from the head, and a page address reads a Markdown one', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author', { admin: true });
     const a = await agent(t, me.headers);
     const saved = await a.call('vantage_write', {
@@ -22,17 +22,15 @@ describe('artifacts: files a document keeps and never draws', () => {
     expect(res.headers.get('content-type')).toBe('application/json');
     expect(await res.text()).toBe(TIES);
     expect(await a.call('vantage_read', { addresses: [`${ws}/shop/artifacts/SPEC.md#orders`] })).toContain('Every order has a number.');
-    await t.ctx.db.close();
   });
 
   test('an artifact the document lists and does not carry refuses the save, and so does one outside artifacts/', async () => {
-    const t = await testApp();
+    const t = await bare();
     const me = await t.bearer('author', { admin: true });
     const a = await agent(t, me.headers);
     const missing = (await a.attempt('vantage_write', { writes: [{ address: '~/shop', text: `${SAMPLE_YAML}artifacts:\n  - { file: artifacts/SPEC.md }\n` }] })).text;
     expect(missing).toContain('artifact-missing');
     const outside = (await a.attempt('vantage_write', { writes: [{ address: '~/shop', text: `${SAMPLE_YAML}artifacts:\n  - { file: SPEC.json }\n` }] })).text;
     expect(outside).toContain('artifact-path');
-    await t.ctx.db.close();
   });
 });

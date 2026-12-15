@@ -43,7 +43,8 @@ export function Forecast({ f }: { readonly f: Of<'forecast'> }) {
       {r ? (
         <div className="it-fc-line" role="img" aria-label={`Likely ${r.likelyText}, almost surely by ${r.surelyText}`}>
           <i className="it-fc-today" />
-          <i className="it-fc-band" style={{ left: `${r.likely * 100}%`, width: `${Math.max(0.01, r.surely - r.likely) * 100}%` }} />
+          {/* A range too narrow to see is the likely tick alone, never a pill beside it. */}
+          {r.surely - r.likely >= 0.01 ? <i className="it-fc-band" style={{ left: `${r.likely * 100}%`, width: `${(r.surely - r.likely) * 100}%` }} /> : null}
           <i className="it-fc-p50" style={{ left: `${r.likely * 100}%` }} />
           <span className="it-fc-l it-fc-l0">today</span>
           {r.likely > 0.12 ? (

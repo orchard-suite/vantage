@@ -1,6 +1,6 @@
 /** An order's wake says where each open goal stands: who moves it, or who moves each item it waits on, and it never disagrees with the order's card on whose move it is (ORC-4026, VAN-5049). */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from './access.ts';
@@ -13,18 +13,12 @@ import { listenerBeat } from './wake.ts';
 import { orderPass } from './order-check.ts';
 import { wakeWords, type OrderNews } from './order.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const SEAT = { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' };
 const AGENTIC = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
 
 /** Ada with a session on her laptop, her task list, and a Shop space whose builds Bob may own. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const p = ada.principal;
@@ -36,6 +30,12 @@ async function world() {
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
   await beat(t.ctx, session, undefined, SEAT);
+  return { bob, own: { id: own.id, slug: own.slug }, p, session };
+});
+
+async function seeded() {
+  const t = await base();
+  const { bob, own, p, session } = t.made;
   let n = 0;
   /** A task of Ada's. */
   const task = async (title: string) => (await put(t.ctx, p, { kind: `${own.slug}/tasks`, title, owner: 'me' }, `t${n++}`)).key;
@@ -73,7 +73,7 @@ async function world() {
 
 describe("an order's wake says where each open goal stands", () => {
   test('a goal that waits on items names each one you move under Waits on you, and who moves the rest under Next', async () => {
-    const w = await world();
+    const w = await seeded();
     const price = await w.task('Pick the price source');
     const theirs = await w.build('Open the price feed', 'bob@example.com');
     const cache = await w.build('Cache the prices');
@@ -92,7 +92,7 @@ describe("an order's wake says where each open goal stands", () => {
   });
 
   test('a goal that waits only on work others move says who moves it, as the order its person holds', async () => {
-    const w = await world();
+    const w = await seeded();
     const theirs = await w.build('Open the price feed', 'bob@example.com');
     const show = await w.build('Show the prices');
     await w.waitsOn(show, theirs);
@@ -105,7 +105,7 @@ describe("an order's wake says where each open goal stands", () => {
   });
 
   test('an order whose last goal is built and waits on you reads it under Waits on you, and Next says no new goal starts until it ships', async () => {
-    const w = await world();
+    const w = await seeded();
     const first = await w.task('Pick the price source');
     const last = await w.build('Cache the prices');
     const key = await w.order([first, last]);
@@ -126,7 +126,7 @@ describe("an order's wake says where each open goal stands", () => {
   });
 
   test('a goal that waits behind another in the order says it waits its turn, so Next is never empty while one is open', async () => {
-    const w = await world();
+    const w = await seeded();
     const one = await w.task('Pick the price source');
     const two = await w.task('Show the prices');
     const key = await w.order([one, two]);

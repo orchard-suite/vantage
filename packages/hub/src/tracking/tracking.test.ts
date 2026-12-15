@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, testUser, headVersionOf } from '../testing.ts';
+import { headVersionOf, testUser, world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
@@ -33,14 +33,19 @@ views:
       - { from: approved, to: done, label: finish, who: [holder] }
 `;
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const saved = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: REQUESTS }) });
   expect(saved.status).toBe(201);
   const boss = (await testUser(t.ctx, 'boss')).principal;
   const stranger = (await testUser(t.ctx, 'stranger')).principal;
+  return { boss, me, stranger, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { boss, me, stranger, ws } = t.made;
   return { t, me: me.principal, ws, boss, stranger, headers: me.headers };
 }
 

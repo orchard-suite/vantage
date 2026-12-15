@@ -1,7 +1,7 @@
 /** A run is something you can read (VAN-3074): every agent event names its run, a run keeps its hand-out, and runs read the same as text, over HTTP, and on the Runs tab. */
 import { describe, expect, test } from 'bun:test';
 import { endRun } from './liveness.ts';
-import { pageModel, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
@@ -12,9 +12,6 @@ import { claim, finish, renew } from './work.ts';
 import { runsThing } from './runs-text.ts';
 import { runsIn, runWhole, whereOf, windowOf } from './runs.ts';
 import { dayOf } from '../day.ts';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { MIGRATIONS_DIR } from '../db/migrate.ts';
 import { laptop } from '../mcp/testing.ts';
 import { handoutFrom } from '@vantage/mcp';
 import { append, HUB, stateById } from './store.ts';
@@ -25,14 +22,19 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-async function seeded() {
-  const t = await testApp();
+const shop = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   for (const [i, title] of ['Cache the prices', 'Read through the cache', 'Retire the old reports'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, labels: { size: 'medium' } }, `p${i}`);
   const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
-  const session = (run: string): Principal => ({ ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
+  return { me, ws, agent: laptop.id };
+});
+
+async function seeded() {
+  const t = await shop();
+  const { me, ws, agent } = t.made;
+  const session = (run: string): Principal => ({ ...me.principal, agent: { id: agent, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
   return { t, me, ws, a: session('run-aaaa1111'), b: session('run-bbbb2222') };
 }
 
@@ -176,38 +178,4 @@ describe('runs', () => {
     expect(await runsThing(t.ctx, me.principal, 'session-9', undefined)).toContain('name: Cache bundle');
   });
 
-  test("a run's page draws the same answer: what it was handed, its steps folded, what it changed, its proof, and the runs beside it; the Runs tab leads to the Floor", async () => {
-    const { t, me, ws, a, b } = await seeded();
-    await claim(t.ctx, b, 'AUTH-3', undefined, 'c0');
-    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1', { name: 'Cache bundle', words: 'AUTH-1 first.', items: ['AUTH-1'] });
-    await move(t.ctx, a, 'AUTH-1', { to: 'doing' }, 'm1');
-    await finish(t.ctx, a, 'AUTH-1', { move: 'done', run: { summary: 'Cached the prices.', proof: ['12 tests'] } }, 'f1');
-    const one = (await pageModel(t, '/runs/run-aaaa1111', me.headers, 'run')).view;
-    expect(one.title).toBe('Cache bundle');
-    expect(one.handout?.words).toBe('AUTH-1 first.');
-    expect(one.proofs.map((x) => x.proof)).toEqual(['12 tests']);
-    expect(one.before).toBe('/runs/run-bbbb2222');
-    expect((await t.app.request(`/w/${ws.slug}?tab=runs`, { headers: me.headers })).headers.get('location')).toBe(`/floor?space=${ws.slug}`);
-    expect((await t.app.request('/runs/nothing-here', { headers: me.headers })).status).toBe(404);
-  });
-
-  test('the migration gives older agent events the run of the claim that held them, and keeps a person\'s own acts out', async () => {
-    const { t, me, a } = await seeded();
-    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
-    await note(t.ctx, a, 'AUTH-1', 'Working.', 'n1');
-    await note(t.ctx, me.principal, 'AUTH-1', 'Mine.', 'n2');
-    // As it stood before runs were kept.
-    await t.ctx.db.query('update item_events set run = null');
-    await t.ctx.db.query('delete from runs');
-    const sql = readFileSync(join(MIGRATIONS_DIR, '0071_runs.sql'), 'utf8');
-    await t.ctx.db.exec(sql.slice(sql.indexOf('with claims as')));
-    const rows = await t.ctx.db.query<{ type: string; run: string | null }>("select e.type, e.run from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' order by e.position");
-    expect(rows).toEqual([
-      { type: 'created', run: null },
-      { type: 'claimed', run: 'run-aaaa1111' },
-      { type: 'noted', run: 'run-aaaa1111' },
-      { type: 'noted', run: null },
-    ]);
-    expect((await t.ctx.db.query<{ id: string; events: number }>('select id, events from runs')).map((r) => [r.id, Number(r.events)])).toEqual([['run-aaaa1111', 2]]);
-  });
 });

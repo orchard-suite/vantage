@@ -1,5 +1,5 @@
 /**
- * The gaps in a plan (VAN-3126): what the Map's Gaps layer marks beside
+ * The gaps in a plan (VAN-3126): what Orchestrate's Gaps layer marks beside
  * each item's own (an outcome with no parts, work with no day, a wait on
  * work nobody holds). These are the plan's: a milestone its path passes,
  * an accepted decision that says what it means for the code and that no

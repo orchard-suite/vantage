@@ -1,6 +1,6 @@
 /** A job proposes a person's decision on a request, with its values and its analysis; the Desk card shows them filled in, and one press sends them (VANR-391, VAN-3134). */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { PageModel } from '../web/app-page.ts';
 import type { DeskModel } from '../web/desk-model.ts';
@@ -9,12 +9,17 @@ import { itemOutline } from '../text/items.ts';
 
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
+  return { ada, browser };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, browser } = t.made;
   const call = (method: string, path: string, body?: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const stage = async (row: string): Promise<StageView> => {
     const m = (await (await t.app.request(`/inbox?open=${encodeURIComponent(row)}`, { headers: { ...browser, [PAGE_HEADER]: '1' } })).json()) as PageModel;
