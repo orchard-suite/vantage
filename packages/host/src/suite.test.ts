@@ -18,6 +18,7 @@ describe('the host contract suite', () => {
     ['skips-a-number', 'events count from 1 by one, in order'],
     ['forgets-what-was-said', 'resume goes on knowing what was said'],
     ['never-busy', 'send is refused while a turn runs, interrupt stops the turn, and the session goes on'],
+    ['runs-a-turn-twice', 'a send the host already took begins nothing when it comes again'],
   ];
   for (const [flaw, name] of breaks) {
     test(`fails a host that ${flaw.replaceAll('-', ' ')}`, async () => {

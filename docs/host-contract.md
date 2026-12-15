@@ -49,7 +49,7 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 |---|---|---|
 | `start` | `person`, `name` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
 | `resume` | `person`, `name`, `session` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
-| `send` | `turn`, `message`, `words` | Hands the agent one message. It begins the turn the hub named. |
+| `send` | `turn`, `message`, `words` | Hands the agent one message. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
 | `stream` | `after` | Sends again every event after place `after`, then goes on live. |
 | `stop` | | Ends the session's process and closes the conversation. What the host keeps of the session stays, for a resume. |
@@ -61,7 +61,11 @@ and the message that begins it.
 
 ## Replies
 
-A host answers each command once, naming the command's id in `re`.
+A host answers each command once, naming the command's id in `re`. The
+hub sends a command again when its line to the host dropped before the
+reply came, so every command is safe to take twice: a start or a resume of
+a conversation that is open answers as it stands, and a send of a turn the
+host took begins nothing.
 
 ```json
 {"re": "cmd_1", "ok": true, "session": "0b8f6f0e-5c0e-4a53-9d3b-2f1f2f6f9a10", "at": 0}
@@ -122,9 +126,32 @@ A send while it runs is refused as `busy`.
 ## What a host keeps
 
 A host keeps each conversation's session past its own process, so a resume
-works after the host starts again. It keeps enough of a conversation's
+works after the host starts again. A process that starts holds no
+conversation open: its hello tells the hub that every conversation it had
+open there is closed, and a turn that was under way is lost. It keeps enough of a conversation's
 newest events to answer a stream after a dropped line. It keeps nothing
 else of the conversation: the words are the hub's.
+
+## A host the hub cannot call
+
+A person's own machine takes no calls from outside, so the machine calls
+the hub and the frames ride two web requests, as the signed-in person:
+
+- `GET /api/v1/hosts/<machine>/frames` is the hub's commands, as an event
+  stream that stays open. Each event's data is one command frame. A
+  command stays in the hub until the host answers it, and the stream
+  sends every unanswered command again each time it opens.
+- `POST /api/v1/hosts/<machine>/frames` with `{"lines": [...]}` is what
+  the host said, one frame to a line, in the order it wrote them. No
+  lines is a beat: the machine is awake.
+
+The carrier (`packages/host/src/carrier.ts`) is the machine's end: it
+starts the host, sends its hello up before it lets a command through, and
+opens a dropped line again. `vantage host run` runs it, and so does the
+listener (`vantage listen --install`) while its person names the machine
+as a host with `vantage host on`. The hub refuses a line for a machine its
+person has not named, where its admins turned hosts off, and a hello that
+names another person.
 
 ## Not in contract 1
 

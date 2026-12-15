@@ -9,7 +9,7 @@ import { LATER_SECONDS, scripted } from './test-agent.ts';
 import { Lines, type Wire } from './wire.ts';
 
 /** A way a host breaks the contract, for the suite's own tests. */
-export type Flaw = 'runs-anyone' | 'skips-a-number' | 'forgets-what-was-said' | 'never-busy';
+export type Flaw = 'runs-anyone' | 'skips-a-number' | 'forgets-what-was-said' | 'never-busy' | 'runs-a-turn-twice';
 
 export interface ReferenceOptions {
   /** The person the host runs for. */
@@ -36,6 +36,8 @@ interface Open {
   halt?: (() => void) | undefined;
   /** Whether the conversation is open still: work left running wakes no agent once it is not. */
   live: boolean;
+  /** The turns it took: one sent again begins nothing. */
+  readonly took: Set<string>;
 }
 
 const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -143,12 +145,14 @@ export class ReferenceHost {
         const kept = c.do === 'resume' ? this.disk.get(c.conversation) : { session: `ses_${++this.sessions}`, said: [] };
         if (!kept || (c.do === 'resume' && kept.session !== c.session)) return refuse(c.id, 'no-session', 'This host does not hold that session.');
         this.disk.set(c.conversation, kept);
-        open.set(c.conversation, { kept, n: 0, log: [], live: true });
+        open.set(c.conversation, { kept, n: 0, log: [], live: true, took: new Set() });
         return out({ re: c.id, ok: true, session: kept.session, at: 0 });
       }
       if (!at) return refuse(c.id, 'no-conversation', 'That conversation is not open on this host.');
       if (c.do === 'send') {
+        if (at.took.has(c.turn) && this.o.flaw !== 'runs-a-turn-twice') return out({ re: c.id, ok: true });
         if (at.halt && this.o.flaw !== 'never-busy') return refuse(c.id, 'busy', 'A turn of this conversation runs already.');
+        at.took.add(c.turn);
         out({ re: c.id, ok: true });
         return run(c, at);
       }
