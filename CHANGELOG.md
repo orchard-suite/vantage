@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.105.0](https://github.com/orchard-suite/vantage/compare/v6.104.0...v6.105.0) (2026-12-15)
+
+### Features
+
+* **vantage:** show who you sent mail to ([b46d51b](https://github.com/orchard-suite/vantage/commit/b46d51b39a833f0b6fa3cb0f873967ee623fac93))
+
+### Bug Fixes
+
+* **vantage:** older bridges read the bridge guide ([8c070cd](https://github.com/orchard-suite/vantage/commit/8c070cdef5c10c2d86187041222275144d00e15a))
+
 ## [6.104.0](https://github.com/orchard-suite/vantage/compare/v6.103.0...v6.104.0) (2026-12-15)
 
 ### Features
