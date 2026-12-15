@@ -4524,7 +4524,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the started items of each stream, a top level outcome and its parts,
   or work under no outcome (VAN-3165); a hold or claim past it is
   refused with the stream and who holds what, and every board lists
-  what is in flight first, by stream. `now` has a gate (VAN-3164 point
+  what is in flight first, by stream, then how fast the type fills and
+  empties: items filed in each of the last four weeks, and how long the
+  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). `now` has a gate (VAN-3164 point
   5, ORC-0072, `tracking/now-gate.ts`), judged as each event of a write
   is appended so no door skips it: a new roadmap item with no `Seen in
   use` section lands in `later`; a move into `now` is made only by a

@@ -5,7 +5,7 @@
  * running stream, from the one order every reader asks, with what it
  * skipped and why.
  */
-import type { FlightStream, NextStream } from '@vantage/layout/core';
+import type { FlightStream, NextStream, RoadmapPulse } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 
 export function renderFlight(streams: readonly FlightStream[], next: readonly NextStream[], item: (key: string) => void): HTMLElement {
@@ -37,5 +37,13 @@ export function renderFlight(streams: readonly FlightStream[], next: readonly Ne
     } else row.appendChild(h('span', 'rm-flight-why', 'Nothing may start now'));
     for (const x of s.skipped) row.appendChild(h('span', 'rm-flight-why', `${x.key} skipped: ${x.why}`));
   }
+  return el;
+}
+
+/** How fast the roadmap fills and empties (VAN-3186): one line, in the hub's words, so a roadmap that fills with chores shows. */
+export function renderPulse(pulse: RoadmapPulse & { readonly words: string }): HTMLElement {
+  const el = h('section', 'rm-flight');
+  el.appendChild(h('h3', undefined, 'Filed and closed'));
+  el.appendChild(h('div', 'rm-flight-stream')).appendChild(h('span', 'rm-flight-why', pulse.words));
   return el;
 }

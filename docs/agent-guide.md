@@ -8136,7 +8136,12 @@ document.
   who holds it or that nobody does: finish one, or have its owner set it
   aside. A claim on an initiative with open parts, or a commit, is never
   refused. The type's outline and its roadmap list what is in flight
-  first, by initiative, each item with who holds it or that nobody does. A box is proof
+  first, by initiative, each item with who holds it or that nobody does.
+  Both then say how fast the type fills and empties (`filed and closed:`,
+  VAN-3186): the items filed in each of the last four weeks, and how long
+  the ones closed lately lived. A type that fills by the dozen each week,
+  with items that close the day they are filed, is being filed too small:
+  fold the small work into the item it belongs to. A box is proof
   only when it is bound to something a connector reads. Proof moves an
   item forward, never back (VAN-3130): a commit that names a shipped item
   links as follow-up proof, its release links too, and the item stays
