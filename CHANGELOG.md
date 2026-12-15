@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.62.1](https://github.com/orchard-suite/vantage/compare/v6.62.0...v6.62.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** name every wait on an initiative ([8694ffe](https://github.com/orchard-suite/vantage/commit/8694ffef851aba49dfd5522f22ef22c9a97b7653))
+
 ## [6.62.0](https://github.com/orchard-suite/vantage/compare/v6.61.1...v6.62.0) (2026-12-15)
 
 ### Features
