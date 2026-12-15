@@ -5,24 +5,24 @@
  * page, its key answers one line, and a restore brings it back.
  */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { bare } from '../testing.ts';
 import { read as readText } from '../text/read.ts';
 import { findItem } from './access.ts';
 import { find, get } from './read.ts';
 import { link, move, put } from './write.ts';
-import { refusal, world } from './discard-test-kit.ts';
+import { refusal, seeded } from './discard-test-kit.ts';
 import { discard, restore } from './discard.ts';
 import { runCommand } from './command.ts';
 import { goalsView } from './goals-view.ts';
 import { NOTE_MAX } from './state.ts';
 
-type T = Awaited<ReturnType<typeof testApp>>;
+type T = Awaited<ReturnType<typeof bare>>;
 
 const keysOf = async (t: T, p: Awaited<ReturnType<T['bearer']>>['principal'], q: Parameters<typeof find>[2] = { kinds: ['PER'] }) => (await find(t.ctx, p, q)).rows.map((r) => r.key).sort();
 
 describe('discard (VAN-3109)', () => {
   test('an open item is refused; a closed one leaves every list, search, query, count, and the goals page', async () => {
-    const { t, a, mine } = await world();
+    const { t, a, mine } = await seeded();
     expect((await refusal(discard(t.ctx, a, 'ADA-1', { note: 'A mistake.' }, 'x1'))).status).toBe(409);
     expect((await refusal(discard(t.ctx, a, 'ADA-3', { note: ' ' }, 'x2'))).status).toBe(400);
     expect((await refusal(discard(t.ctx, a, 'ADA-3', { note: 'w'.repeat(NOTE_MAX + 1) }, 'x2l'))).message).toStartWith(`this note is ${NOTE_MAX + 1} characters; a discard's note is at most ${NOTE_MAX}`);
@@ -41,7 +41,7 @@ describe('discard (VAN-3109)', () => {
   });
 
   test('its key answers one line, with when, who, why, and what replaced it', async () => {
-    const { t, a } = await world();
+    const { t, a } = await seeded();
     await discard(t.ctx, a, 'ADA-3', { note: 'A copy the import made.', to: 'ADA-1' }, 'd1');
     const gone = await refusal(findItem(t.ctx, a, 'ADA-3'));
     expect(gone.status).toBe(410);
@@ -54,7 +54,7 @@ describe('discard (VAN-3109)', () => {
   });
 
   test('a live part-of link refuses it, and a relates link stays and reads as discarded', async () => {
-    const { t, a } = await world();
+    const { t, a } = await seeded();
     await put(t.ctx, a, { kind: 'PER', title: 'Read one Go book', owner: 'me', parent: 'ADA-4', labels: { year: 2027 } }, 'p5');
     const dry = await discard(t.ctx, a, 'ADA-4', { note: 'A copy.', dryRun: true }, 'x1');
     expect(dry.line).toContain('It is refused now: live items need it: ADA-5 (part-of)');
@@ -67,7 +67,7 @@ describe('discard (VAN-3109)', () => {
   });
 
   test('restore brings it back as it was, by the same people', async () => {
-    const { t, a, mine } = await world();
+    const { t, a, mine } = await seeded();
     await discard(t.ctx, a, 'ADA-3', { note: 'A copy.' }, 'd1');
     expect((await refusal(restore(t.ctx, a, 'ADA-3', { note: 'w'.repeat(NOTE_MAX + 2) }, 'r0'))).message).toStartWith(`this note is ${NOTE_MAX + 2} characters; a restore's note`);
     expect((await restore(t.ctx, a, 'ADA-3', { note: 'It was real after all.' }, 'r1')).line).toBe('ADA-3 restored; it is dropped, as it was');
@@ -82,7 +82,7 @@ describe('discard (VAN-3109)', () => {
   });
 
   test('a background run is refused; an agent in a session discards for its person', async () => {
-    const { t, a } = await world();
+    const { t, a } = await seeded();
     const agent = { id: 'agent-1', label: 'laptop' };
     const run = await refusal(discard(t.ctx, { ...a, agent, background: { kind: 'delegation', ref: 'DLG-1' } }, 'ADA-3', { note: 'A copy.' }, 'b1'));
     expect(run.status).toBe(403);
@@ -93,7 +93,7 @@ describe('discard (VAN-3109)', () => {
   });
 
   test("someone who is not its owner, its space's owner, or an admin is refused", async () => {
-    const t = await testApp();
+    const t = await bare();
     const ada = await t.bearer('ada');
     const bob = await t.bearer('bob');
     const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
@@ -107,7 +107,7 @@ describe('discard (VAN-3109)', () => {
   });
 
   test('a command discards what its query found, each its own event, with its note', async () => {
-    const { t, a } = await world();
+    const { t, a } = await seeded();
     expect((await refusal(runCommand(t.ctx, a, 'kind: PER state: dropped | discard', 'c0'))).message).toContain('a discard says why');
     expect((await refusal(runCommand(t.ctx, a, 'kind: PER state: dropped | discard note: x label: weight=1', 'c1'))).message).toContain('a discard stands alone');
     const r = await runCommand(t.ctx, a, 'kind: PER state: dropped label: year=2027 | discard note: "Copies the import made."', 'c2');
@@ -117,7 +117,7 @@ describe('discard (VAN-3109)', () => {
   });
 
   test('over HTTP, with a dry run first', async () => {
-    const { t, ada } = await world();
+    const { t, ada } = await seeded();
     const post = (path: string, body: unknown, key: string) => t.json(`/api/v1/items/${path}`, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': key }, body: JSON.stringify(body) });
     const dry = await post('ADA-3/discard', { note: 'A copy.', dryRun: true }, 'h1');
     expect(dry.status).toBe(200);
