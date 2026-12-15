@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.92.0](https://github.com/orchard-suite/vantage/compare/v6.91.0...v6.92.0) (2026-12-15)
+
+### Features
+
+* **vantage:** cap open hosted conversations ([1bfb2c6](https://github.com/orchard-suite/vantage/commit/1bfb2c6033361f74c3b336b87d61dc5f41c1949b))
+
+### Bug Fixes
+
+* **vantage:** show orrery money, and wait for queries ([d9a6a8a](https://github.com/orchard-suite/vantage/commit/d9a6a8a089d80389084cc5922983ef5053349538))
+
 ## [6.91.0](https://github.com/orchard-suite/vantage/compare/v6.90.0...v6.91.0) (2026-12-15)
 
 ### Features
