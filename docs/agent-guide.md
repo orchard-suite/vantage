@@ -937,6 +937,12 @@ and lines goes in as shapes you can edit; one with lifelines, lanes, or
 notes goes in as a picture. `format: pdf` with the deck in `views` writes
 one page per slide.
 
+To put the PowerPoint file where a person keeps their files, write the
+deck's address as the text of `files/new/<name>.pptx`: the hub makes the
+file in that person's own store, as them, and answers its link. No file
+passes through you. A name already there is refused, never written
+over.
+
 A PowerPoint file comes in with `vantage_import`. A `.pptx` becomes a
 document with one deck: each slide's title, its body text as bullets at
 their levels, other text as paragraphs, its first picture, a table, and
@@ -2241,6 +2247,12 @@ one view, html, pdf, drawio, and vsdx for the whole document. Send `text`
 only for YAML that is saved nowhere.
 
 ### On a machine with a disk
+
+`vantage_checkout` and `vantage_sync` are the Vantage plugin's own tools.
+A connection straight to the hub has neither, and no disk: there, send
+text in the call, and a file as `assets` (its bytes in base64 or a data
+URL; a text file such as html, css, svg, or md as its text). A path on a
+disk is refused there, never stored as the file.
 
 Work on files. `vantage_checkout` writes a document, a registry, a record,
 or a space into a folder: each document in `workspace/document/` with

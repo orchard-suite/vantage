@@ -68,7 +68,7 @@ const MESSAGE = z.string().optional().describe('What changed and why, for the hi
 /** Write's arguments on the hub: the text itself. */
 export const WRITE_SHAPE = {
   writes: z.array(z.object({ address: z.string().min(1), text })).min(1).max(100).describe(WRITES),
-  assets: z.record(z.string(), z.string()).optional().describe('Pictures the YAML or a page names: the path as written there, to its bytes in base64'),
+  assets: z.record(z.string(), z.string()).optional().describe('Files the YAML or a page names: the path there, to base64 bytes, or a text file as its text; never a disk path'),
   message: MESSAGE,
 };
 

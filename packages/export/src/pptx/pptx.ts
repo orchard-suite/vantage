@@ -37,7 +37,7 @@ class Media {
 }
 
 /** A picture from an address a picture draws from: a png or jpg as it is, anything else drawn to png. */
-function fromHref(href: string, w: number, h = w): { bytes: Uint8Array; ext: string } | undefined {
+function fromHref(href: string, w: number, h: number): { bytes: Uint8Array; ext: string } | undefined {
   const m = /^data:([^;,]+);base64,(.*)$/.exec(href);
   if (!m) return undefined;
   const bytes = new Uint8Array(Buffer.from(m[2]!, 'base64'));
@@ -107,7 +107,7 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
   put('ppt/tableStyles.xml', P.TABLE_STYLES);
   // The style's logo sits on the master, where an editor keeps a brand; a cover that leaves it off hides the master's shapes.
   const placed = deck.slides.flatMap((sl) => sl.frame.items.filter((it) => it.kind === 'logo' && sl.layout !== 'cover'))[0] ?? deck.slides.flatMap((sl) => sl.frame.items.filter((it) => it.kind === 'logo'))[0];
-  const logoFile = placed && placed.kind === 'logo' && deck.style?.logo ? media.add('logo', () => fromHref(deck.style!.logo!.href, placed.w)) : undefined;
+  const logoFile = placed && placed.kind === 'logo' && deck.style?.logo ? media.add('logo', () => fromHref(deck.style!.logo!.href, placed.w, placed.h)) : undefined;
   const logoXml = placed && placed.kind === 'logo' && logoFile ? picture(new Ids(), `rId${SLIDE_LAYOUTS.length + 2}`, placed.x, placed.y, placed.w, placed.h, 'Logo') : '';
   put('ppt/slideMasters/slideMaster1.xml', P.slideMaster(face, title, logoXml));
   put('[Content_Types].xml', P.contentTypes(n, Object.keys(media.files)));
