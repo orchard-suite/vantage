@@ -4787,8 +4787,10 @@ note you may change has Edit or retract under it.
   for it, then its space's owner, then the one person its space has.
   When no rule picks one, the hub picks one of the space's people itself,
   the last to change the item first, and asks nobody: whoever it picked
-  gives the item to its real owner if it is not theirs (VAN-3186). An orphan asks its
-  owner whether it is done. A question makes its people the mover. An
+  gives the item to its real owner if it is not theirs (VAN-3186). Shipped work whose
+  Done when lines are all met closes on its proof, so an orphan is
+  shipped work with no Done when: it asks its owner whether it is
+  done (VAN-3191). A question makes its people the mover. An
   item a tracker mirrors is never mended or asked: its owner is set in
   the tracker. The hub withdraws its owner question once the item has an
   owner or a tracker mirrors it. An order's move
@@ -6716,7 +6718,7 @@ it.
   reported to shipped. A run that goes quiet is
   nudged with a note it hears on its next beat; if it does not come
   back, or a run stops, the item starts once more, and a second stop
-  asks the person; an item's question makes
+  asks the person, with how each run ended (VAN-3191); an item's question makes
   the order the person's move. When the last item closes, the order is
   done.
 - Each step the hub takes is a line in the order's history (a `told`
@@ -8928,8 +8930,8 @@ views: []
   - Roadmap health (VAN-3067), on every type with a horizon:
     `owed-work`, an accepted record that says what it means for the
     code and no item links, decided since its registry's first record an
-    item links; `shipped-open`, work a release carries whole that nobody
-    reported done for two days; `no-outcome`, an item under no initiative
+    item links; `shipped-open`, work a release carries whole, with lines of
+    its Done when still open, that nobody moved for two days; `no-outcome`, an item under no initiative
     where other items of its type sit under one; `big-unsplit`, an XL
     with no parts; `wait-order`, an item in now that waits on one in a
     later horizon, or placed before one it waits on; `wait-broken`, waits

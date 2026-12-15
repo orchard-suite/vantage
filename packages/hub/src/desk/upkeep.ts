@@ -57,8 +57,9 @@ export function upkeepBatches(rows: readonly DeskRow[]): UpkeepBatch[] {
     const of = rows.filter((r) => r.form === form);
     if (!of.length) return [];
     const w = WORDS[form];
-    const keys = of.map((r) => r.key);
-    return [{ form, n: of.length, title: w.title(of.length), line: keyLine(keys), act: w.act(of.length), result: w.result, keys }];
+    // A row that stands for several findings counts each, so the act names what it clears.
+    const keys = of.flatMap((r) => [r.key, ...(r.more ?? [])]);
+    return [{ form, n: keys.length, title: w.title(keys.length), line: keyLine(keys), act: w.act(keys.length), result: w.result, keys }];
   });
 }
 
@@ -103,7 +104,7 @@ export async function clearUpkeep(ctx: AppContext, p: Principal, form: string, i
   const rows = desk.rows.filter((r) => r.form === form);
   const refused: string[] = [];
   let done = 0;
-  for (const r of rows) {
+  for (const r of rows.flatMap((x) => [x, ...(x.more ?? []).map((key) => ({ ...x, key }))])) {
     try {
       await clear(ctx, p, r, `${idem}:${r.key}`);
       done++;

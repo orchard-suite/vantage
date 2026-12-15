@@ -79,6 +79,8 @@ export interface DeskRow {
   readonly asks?: string;
   /** For an item: its state's class, which tells work under way from work not started (order.ts). */
   readonly class?: Row['class'];
+  /** For a row that stands for several findings: the others, by key, so an act on the batch reaches every one. */
+  readonly more?: readonly string[];
 }
 
 /** A row before it is weighed. */
@@ -104,6 +106,8 @@ export interface DeskInput {
   readonly tasks?: ReadonlySet<string>;
   /** Keys among them of orders whose every step for the reader is a row of its own here: the steps stand for the order, which asks nothing itself, held or stopped. */
   readonly stepped?: ReadonlySet<string>;
+  /** Keys among the reader's stopped items that an open order carries as a goal: the order starts each again or asks on itself, so the goal is no card of its own. */
+  readonly carried?: ReadonlySet<string>;
   /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
   readonly mentions: readonly MentionItem[];
   /** Items the reader owns that a release carried and nobody reported done. */
@@ -274,12 +278,13 @@ export function deskQueue(i: DeskInput): Desk {
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]);
   // One row per workspace and detector, so a detector's first run never buries the rest; stale references keep their own two acts.
-  const noticed = w.insights.map((g): Bare =>
-    g.detector === staleReference.id
+  const noticed = w.insights.map((g): Bare => ({ ...noticedRow(g), ...(g.keys.length > 1 ? { more: g.keys.slice(1) } : {}) }));
+  function noticedRow(g: (typeof w.insights)[number]): Bare {
+    return g.detector === staleReference.id
       ? { id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), space: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }
-      : { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) },
-  );
-  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.mine.stopped.rows.filter((r) => !i.stepped?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+      : { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) };
+  }
+  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.mine.stopped.rows.filter((r) => !i.stepped?.has(r.key) && !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   // Upkeep is read first, so a thing due or stopped says so rather than sitting among what to start.
   // What the reader moves only by starting it: what just came free first, then the rest nobody holds or was handed (ORC-4026).
   const freedRows = once(i.freed.map((r) => checkRow(r, 'freed', i.names))).sort(byWeight);

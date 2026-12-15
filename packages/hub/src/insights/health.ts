@@ -184,10 +184,10 @@ export async function seamlessRecords(db: Db, orgId: string): Promise<SeamlessRe
   return rows.map((r) => ({ record: qualifiedRef(r.prefix, r.number), title: r.title, status: r.status, scope: r.scope, decided: r.decided_on, spine: `${r.slug}/${SPINE}` }));
 }
 
-/** Open work a release carries whole that nobody holds (the released fact, VAN-3129). */
+/** Open work a release carries whole that nobody holds (the released fact, VAN-3129), with lines of its Done when still open. Shipped work with none open is the hub's to close or to ask about (VAN-3191), so it is no finding too. */
 export async function shippedOpen(db: Db, orgId: string): Promise<ShippedOpen[]> {
   const rows = await db.query<{ key: string; scope: string | null; updated_at: Date }>(
-    `select i.key, ${SCOPE} as scope, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${factWhere('released')} and ${inService('i.workspace_id')} order by i.key`,
+    `select i.key, ${SCOPE} as scope, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${factWhere('released')} and coalesce(i.open_lines, 0) > 0 and jsonb_array_length(i.questions) = 0 and ${inService('i.workspace_id')} order by i.key`,
     [orgId],
   );
   return rows.map((r) => ({ key: r.key, scope: r.scope, last: dayOf(r.updated_at) }));

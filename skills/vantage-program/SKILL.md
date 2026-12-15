@@ -99,16 +99,18 @@ it would reopen, each reopening a challenge on its record
   leave a new item unsized. A parent is an initiative, or an item under
   one: find it before you weigh the initiatives. Read the item's body for
   the items it names or builds on, and their parents; an item that
-  extends another goes under it. Only when no item and no initiative fits
-  is it a question for the owner, never a guess.
+  extends another goes under it. When no item and no initiative fits,
+  leave it flat and note why on it: where an item is filed is never a
+  question for the owner (VAN-3186).
 - **Act on a roadmap health insight**, one of the nine below
   (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
   within your policy; what it does not list, you propose:
   - `owed-work`: file the record's work under its initiative, linked
     `decision` to it (`file`). Work already done is a note to the owner.
-  - `shipped-open`: read its proof; ask its holder or owner to report it
-    done, or what is still open. Reporting another's work done is theirs.
+  - `shipped-open`: its Done when has open lines. Read its proof, tick
+    each line the proof meets, and note what would show the rest. It
+    closes on its proof once every line is met.
   - `no-outcome`: link it `part-of` the parent it serves, found as
     triage finds one (`split`).
   - `big-unsplit`: split it into parts that each fit one sitting

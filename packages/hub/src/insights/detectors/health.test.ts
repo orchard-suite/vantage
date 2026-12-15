@@ -30,10 +30,10 @@ describe('roadmap health', () => {
     expect(x!.lead).toContain('File its work');
   });
 
-  test('shipped-open: shipped work nobody closed after two days, not before', () => {
+  test('shipped-open: shipped work with lines still open after two days, not before', () => {
     const found = shippedOpen.detect(facts({ shipped: [{ key: 'PLAN-4', scope: 'payments', last: '2026-12-05' }, { key: 'PLAN-5', scope: 'payments', last: '2026-12-07' }] }));
     expect(found.map((x) => x.subject)).toEqual(['PLAN-4']);
-    expect(found[0]!.lead).toContain('Report it done');
+    expect(found[0]!.lead).toContain('open lines');
   });
 
   test('no-outcome: an item under no initiative where its kind has initiatives; an initiative itself and a kind with none are left', () => {

@@ -74,6 +74,8 @@ export interface InsightGroup {
   readonly detector: string;
   readonly total: number;
   readonly first: Row;
+  /** Every item of the group, by key, the first one first. */
+  readonly keys: readonly string[];
 }
 
 /** The most rows each list answers; its total says how many more there are. */
@@ -202,7 +204,7 @@ async function insightGroups(ctx: AppContext, p: Principal, keys: readonly strin
   }
   const firsts = await find(ctx, p, { keys: [...by.values()].map((g) => g.keys[0]!), limit: by.size });
   const row = new Map(firsts.rows.map((r) => [r.key, r]));
-  return [...by.values()].flatMap((g) => (row.has(g.keys[0]!) ? [{ workspace: g.workspace, detector: g.detector, total: g.keys.length, first: row.get(g.keys[0]!)! }] : []));
+  return [...by.values()].flatMap((g) => (row.has(g.keys[0]!) ? [{ workspace: g.workspace, detector: g.detector, total: g.keys.length, first: row.get(g.keys[0]!)!, keys: g.keys }] : []));
 }
 
 /** The person's own work, each list a page of rows and its total. With elsewhere false, only what the hub holds, without the approvals of other systems. */

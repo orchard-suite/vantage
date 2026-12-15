@@ -17,14 +17,14 @@ export interface Candidate {
 /** The most people one question offers. */
 export const CANDIDATES_MAX = 8;
 
-/** Whether work is left on an item whose commits all shipped with nothing saying whose turn it is (VAN-3129). */
+/** Whether work is left on an item whose commits all shipped, when it has no Done when list to answer that (VAN-3129, VAN-3191). */
 export function orphanQuestion(key: string): HubQuestion {
   return {
-    text: `**Is ${key} done?** Everything made for it has gone out in a release. Some of the checks that say when it is done were never ticked, and nobody said what is left.`,
+    text: `**Is ${key} done?** Everything made for it has gone out in a release. It has no list that says when it is done, so the hub cannot tell whether work is left.`,
     shape: {
       header: 'Done, or what is left?',
       why: 'It has no next step, so no person or agent picks it up until you say.',
-      before: `Every change made for ${key} went out in a release. Nobody marked it done, and nobody is working on it now.`,
+      before: `Every change made for ${key} went out in a release. Nobody marked it done. With a list of what done means, the hub would close it itself; it has none.`,
       silent: `With no answer, ${key} stays open and nobody works on it.`,
       choices: [
         { label: 'It is done', line: 'Close it as shipped.', then: `Your agents read your answer the next time one starts, and close ${key}.`, pick: true, because: 'Everything made for it has shipped.' },
@@ -51,17 +51,22 @@ export function personLineQuestion(key: string, words: string): HubQuestion {
   };
 }
 
-/** Whether to try again a goal of an order whose run stopped more than once (VAN-5049). `goal` names it as a link. */
-export function stoppedQuestion(order: string, goal: string, tries: number): HubQuestion {
+/**
+ * Whether to try again a goal of an order whose run stopped more than once (VAN-5049). `goal` names it as a link.
+ * `ends` says how each run ended, and `host` whether the hub has a machine to start the goal on itself (VAN-3191).
+ */
+export function stoppedQuestion(order: string, goal: string, tries: number, ends: readonly string[] = [], host = true): HubQuestion {
+  const how = ends.length ? `\n\n${ends.map((e) => `- ${e}`).join('\n')}` : ' Each time the agent stopped before the work was done.';
+  const again = host ? 'An agent starts on the goal once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host (run `vantage host on` on one).';
   return {
-    text: `**Try ${goal} again, or let it go?** An agent started work on it ${tries} times. Each time the agent stopped before the work was done.`,
+    text: `**Try ${goal} again, or let it go?** An agent started work on it ${tries} times and stopped each time.${how}`,
     shape: {
       header: 'Try again, or let it go?',
       why: `${order} cannot move past this goal until you say.`,
       before: `${order} is a larger piece of work that includes this goal. Agents started on the goal ${tries} times and stopped each time, so the hub stopped starting it.`,
       silent: `With no answer, the goal is not started again, and ${order} waits on it.`,
       choices: [
-        { label: 'Try it again', line: 'An agent starts on the goal once more.', then: `The agent that runs ${order} reads your answer and starts the goal again.` },
+        { label: 'Try it again', line: again, then: `The agent that runs ${order} reads your answer and starts the goal again.` },
         { label: 'Let it go', line: `The goal is dropped, and ${order} is finished without it.`, then: `The agent that runs ${order} reads your answer and goes on with the rest.` },
       ],
     },

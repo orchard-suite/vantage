@@ -3935,7 +3935,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   again, and queues one `order-pass` for the order ten minutes on. If
   nothing holds the goal by then, or its run stopped (ended failed,
   aborted, or over budget, or its claim lapsed), it starts once more, and
-  the second stop since a goal last closed asks the person; a goal's question makes the order
+  the second stop since a goal last closed asks the person, in a question that says how each run ended and, where the person named no machine as a host, that the hub had nowhere to start it (VAN-3191); a goal's question makes the order
   the person's move; once every goal closed, the order is done. A pass
   speaks on four events only (a goal shipped, a run stopped for good, a
   question waits, the order is done), and when a worker on the person's

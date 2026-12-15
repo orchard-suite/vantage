@@ -1,5 +1,6 @@
 /** The Desk's queue groups what waits on the reader by what they must do, once each, the heaviest first in each lane (VAN-5017, VAN-5024). */
 import { describe, expect, test } from 'bun:test';
+import { upkeepBatches } from './upkeep.ts';
 import type { Mine, MineList } from '../tracking/mine.ts';
 import type { Row } from '../tracking/read.ts';
 import type { MentionItem } from '../mentions.ts';
@@ -137,17 +138,22 @@ describe('the Inbox queue', () => {
     const card = (key: string, title: string): Row => row(key, '2026-12-08T10:00:00Z', { title, state: 'open', class: 'not-started' });
     const base = mine({ waitRows: [row('SW-4', '2026-11-30T09:00:00Z')], why: { 'SW-4': ['approve'] }, approvals: ['SW-4'] });
     const m: Mine = { ...base, waiting: { ...base.waiting, insights: [
-      { workspace: 'shop', detector: 'no-outcome', total: 122, first: card('SWI-3', 'SW-9 serves no initiative') },
-      { workspace: 'shop', detector: 'now-unready', total: 1, first: card('SWI-7', 'SW-2 is planned for now but has no size') },
-      { workspace: 'shop', detector: 'stale-reference', total: 2, first: card('SWI-1', 'SHOP-2001 still points to SHOP-2000') },
+      { workspace: 'shop', detector: 'no-outcome', total: 3, first: card('SWI-3', 'SW-9 serves no initiative'), keys: ['SWI-3', 'SWI-4', 'SWI-5'] },
+      { workspace: 'shop', detector: 'now-unready', total: 1, first: card('SWI-7', 'SW-2 is planned for now but has no size'), keys: ['SWI-7'] },
+      { workspace: 'shop', detector: 'stale-reference', total: 2, first: card('SWI-1', 'SHOP-2001 still points to SHOP-2000'), keys: ['SWI-1', 'SWI-2'] },
     ] } };
     const d = deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], orphan: [], unproven: [], freed: [], names: (s) => s });
     expect(d.rows.filter((r) => r.lane === 'check').map((r) => [r.id, r.form, r.title])).toEqual([
-      ['check:SWI-3', 'insight', 'SW-9 serves no initiative, and 121 more like it'],
+      ['check:SWI-3', 'insight', 'SW-9 serves no initiative, and 2 more like it'],
       ['check:SWI-7', 'insight', 'SW-2 is planned for now but has no size'],
       ['stale:SWI-1', 'stale', '2 records link to things that changed since they were written.'],
     ]);
     expect(d.rows.map((r) => r.id)).toContain('item:SW-4');
+    // A batch act counts and reaches every finding a row stands for, not only the first of each group.
+    expect(upkeepBatches(d.rows).map((b) => [b.form, b.n, b.act, b.keys])).toEqual([
+      ['stale', 2, 'Update all 2', ['SWI-1', 'SWI-2']],
+      ['insight', 4, 'Dismiss all 4', ['SWI-3', 'SWI-4', 'SWI-5', 'SWI-7']],
+    ]);
   });
 });
 
