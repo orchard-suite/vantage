@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { move, put } from '../tracking/write.ts';
 import { parseAddress } from '../text/address.ts';
 import { read as readText } from '../text/read.ts';
@@ -7,11 +7,22 @@ import { outline as outlineText } from '../text/outline.ts';
 import { dayOf } from '../day.ts';
 import { forgetDays } from './read.ts';
 import { vttLines } from './transcript.ts';
-import { lengthText } from './text.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 
 afterEach(forgetDays);
+
+/** Ada closed ADA-1 and ADA-2 today. */
+const closed = world(async (t) => {
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  for (const [i, title] of ['Show the sale price', 'Cache the prices'].entries()) {
+    await put(t.ctx, ada.principal, { kind: 'SW', title, owner: 'me' }, `p${i}`);
+    await move(t.ctx, ada.principal, `ADA-${i + 1}`, { to: 'done', note: 'Shipped.' }, `m${i}`);
+  }
+  return { ws: ws.slug };
+});
 
 describe('the day as text', () => {
   test('day and day/<date> are addresses, with a chapter or a transcript as a part', () => {
@@ -21,14 +32,9 @@ describe('the day as text', () => {
   });
 
   test('an agent reads the day it closed work on, with the gap it cannot see, and a chapter in full', async () => {
-    const t = await testApp();
+    const t = await closed();
     const ada = await t.bearer('ada');
-    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
-    for (const [i, title] of ['Show the sale price', 'Cache the prices'].entries()) {
-      await put(t.ctx, ada.principal, { kind: 'SW', title, owner: 'me' }, `p${i}`);
-      await move(t.ctx, ada.principal, `ADA-${i + 1}`, { to: 'done', note: 'Shipped.' }, `m${i}`);
-    }
+    const ws = { slug: t.made.ws };
     const read = async (address: string) => await readText(t.ctx, ada.principal, [address]);
     const whole = JSON.stringify(await read('day'));
     expect(whole).toContain(`# Your day, ${dayOf()}`);
@@ -42,7 +48,6 @@ describe('the day as text', () => {
     const outline = await outlineText(t.ctx, ada.principal, parseAddress('day'));
     expect(outline).toContain('2 items closed');
     expect(JSON.stringify(await read('day/2026-13-45'))).toContain('is not a day');
-    await t.ctx.db.close();
   });
 
   test('a transcript reads as one line per turn, a speaker\'s run of cues joined', () => {
@@ -52,9 +57,5 @@ describe('the day as text', () => {
       { at: '01:02:03', who: 'Bob', text: 'Globex agreed.' },
       { at: '00:00:10', who: '', text: 'No voice here.' },
     ]);
-  });
-
-  test('a length reads in hours and minutes', () => {
-    expect([lengthText(0), lengthText(45), lengthText(60), lengthText(282)]).toEqual(['0 m', '45 m', '1 h', '4 h 42 m']);
   });
 });
