@@ -1,0 +1,65 @@
+# The hub in a cluster environment, through dev. This file names no estate:
+# each estate's machines say which controller runs `vantage`'s environments.
+#
+#   dev deploy cluster       the hub in your own environment, on an empty database
+#   dev deploy perf          a perf twin: the hub on a copy of production's
+#                            database, restored under one approval when it is
+#                            made (DEV-3003), and its load test run once beside it
+#   dev logs bench --since 4h --json   the load test's tables and its run.json
+#   dev env rm --kind perf   removes the twin, its copy with it
+#
+# No environment has a host: the hub signs people in from the proxy's headers,
+# so it is reached only from inside its environment (docs/deploy.md).
+controller:
+  project: vantage
+
+services:
+  hub:
+    tier: cluster
+    cluster:
+      build: &hub-build
+        image: vantage
+      manifests: &hub-manifests [deploy/dev/hub]
+      needs:
+        - { kind: postgres, name: db }
+        - { kind: object-store, name: files }
+  bench:
+    tier: cluster
+    cluster:
+      build: &bench-build
+        image: vantage-bench
+        target: bench
+      manifests: &bench-manifests [deploy/dev/bench]
+      depends_on: [hub]
+      needs:
+        - { kind: postgres, name: db }
+
+profiles:
+  cluster:
+    description: The hub on an empty database of its own
+    services:
+      hub: {}
+
+  perf:
+    description: A twin of the hub in real use, with its load test
+    environment:
+      kind: perf
+      copies:
+        # The copy the estate's controller settings name `vantage`.
+        - { name: vantage, size: Standard_D4ds_v5 }
+    services:
+      hub:
+        # A profile's cluster block takes the service's place whole.
+        cluster:
+          build: *hub-build
+          manifests: *hub-manifests
+          needs:
+            - { kind: postgres-copy, name: db, database: vantage }
+            - { kind: object-store, name: files }
+      bench:
+        cluster:
+          build: *bench-build
+          manifests: *bench-manifests
+          depends_on: [hub]
+          needs:
+            - { kind: postgres-copy, name: db, database: vantage }
