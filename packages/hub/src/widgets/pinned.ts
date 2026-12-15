@@ -19,6 +19,9 @@ import type { OrreryRows, PinnedItem, TodayProgram, Unread } from '../web/today-
 import type { WidgetSize } from './kinds.ts';
 import { programRow } from './read.ts';
 
+/** How long a widget waits for a saved query: as long as Orrery's own page would take to read it, not the Desk's quick ask. */
+export const QUERY_WAIT_MS = 10_000;
+
 /** How many of a query's rows each size of the Orrery widget shows. */
 export const ORRERY_ROWS: Readonly<Partial<Record<WidgetSize, number>>> = { m: 8, l: 25 };
 
@@ -55,9 +58,13 @@ export async function pinnedProgram(ctx: AppContext, p: Principal, id: string): 
   }
 }
 
+/** A column Orrery shows as money: its currency, and whether it stores the smallest unit (cents). */
+const MoneySchema = z.object({ kind: z.literal('currency'), currency: z.string(), minor: z.boolean().optional() });
+type Money = z.output<typeof MoneySchema>;
+
 const AnswerSchema = z
   .object({
-    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional() }).loose()),
+    columns: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string().optional(), format: MoneySchema.optional().catch(undefined) }).loose()),
     rows: z.array(z.object({ key: z.string(), values: z.array(z.unknown()) }).loose()),
     kept: z.number(),
     groups: z.array(z.object({ column: z.string(), value: z.unknown(), count: z.number() }).loose()).optional(),
@@ -69,8 +76,16 @@ const QuerySchema = z.object({ id: z.string(), title: z.string() }).loose();
 /** A column as the widget shows it: an instant's column says so, so the page draws each in the reader's zone. */
 const columnOf = (c: { id: string; title: string; kind?: string | undefined }) => ({ id: c.id, title: c.title, ...(c.kind === 'datetime' ? { time: true as const } : {}) });
 
-/** A cell as text: a list joined, an empty value blank. */
-const cell = (v: unknown): string => (v === null || v === undefined ? '' : Array.isArray(v) ? v.map(cell).filter(Boolean).join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v));
+/** A number as Orrery's page shows it: money in its currency, anything else grouped with at most two decimals. */
+function numberText(n: number, money: Money | undefined): string {
+  if (!money) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: money.currency });
+  const digits = f.resolvedOptions().maximumFractionDigits ?? 2;
+  return f.format(money.minor ? n / 10 ** digits : n);
+}
+
+/** A cell as text: a list joined, an empty value blank, a number as Orrery shows it. */
+const cell = (v: unknown, money?: Money): string => (v === null || v === undefined ? '' : typeof v === 'number' ? numberText(v, money) : Array.isArray(v) ? v.map((x) => cell(x, money)).filter(Boolean).join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 /** The saved queries the reader may open in the catalog, as the catalog lists them for them; none where the hub reads no catalog. */
 export async function orreryQueries(ctx: AppContext, p: Principal): Promise<{ readonly id: string; readonly title: string }[]> {
@@ -90,7 +105,7 @@ export async function pinnedQuery(ctx: AppContext, p: Principal, id: string, siz
     const person = await personOf(ctx.db, p);
     const limit = ORRERY_ROWS[size] ?? 8;
     const as = `for=${encodeURIComponent(person)}`;
-    const [query, raw] = await Promise.all([catalogCall(ctx, p.orgId, setting, 'GET', `/v1/queries?${as}`).then((r) => z.object({ queries: z.array(QuerySchema) }).parse(r).queries.find((q) => q.id === id)), catalogCall(ctx, p.orgId, setting, 'GET', `/v1/queries/${encodeURIComponent(id)}/run?shaped=true&limit=${limit}&${as}`)]);
+    const [query, raw] = await Promise.all([catalogCall(ctx, p.orgId, setting, 'GET', `/v1/queries?${as}`, undefined, QUERY_WAIT_MS).then((r) => z.object({ queries: z.array(QuerySchema) }).parse(r).queries.find((q) => q.id === id)), catalogCall(ctx, p.orgId, setting, 'GET', `/v1/queries/${encodeURIComponent(id)}/run?shaped=true&limit=${limit}&${as}`, undefined, QUERY_WAIT_MS)]);
     const a = AnswerSchema.parse(raw);
     const href = setting.web ? { href: `${setting.web}/query/${encodeURIComponent(id)}` } : {};
     const title = query?.title ?? 'Orrery query';
@@ -100,7 +115,7 @@ export async function pinnedQuery(ctx: AppContext, p: Principal, id: string, siz
       const by = a.columns.find((c) => c.id === a.groups![0]!.column);
       return { title, ...href, columns: [columnOf(by ?? { id: a.groups[0]!.column, title: a.groups[0]!.column }), { id: 'rows', title: 'Rows' }], rows: a.groups.slice(0, limit).map((g, i) => ({ key: `${i}`, values: [cell(g.value), String(g.count)] })), kept: a.groups.length };
     }
-    return { title, ...href, columns: a.columns.map(columnOf), rows: a.rows.slice(0, limit).map((r) => ({ key: r.key, values: r.values.map(cell) })), kept: a.kept };
+    return { title, ...href, columns: a.columns.map(columnOf), rows: a.rows.slice(0, limit).map((r) => ({ key: r.key, values: r.values.map((v, i) => cell(v, a.columns[i]?.format)) })), kept: a.kept };
   } catch (err) {
     const error = (err as Error).name === 'TimeoutError' ? 'Orrery did not answer in time' : (err as Error).message;
     ctx.log.warn('widget.orrery.failed', { query: id, error, ms: Date.now() - started });

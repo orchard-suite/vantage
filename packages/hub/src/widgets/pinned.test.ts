@@ -12,7 +12,7 @@ import { pinnedItem, pinnedQuery } from './pinned.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com/' };
 const KIND = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
-const ROWS = Array.from({ length: 9 }, (_, i) => ({ key: `t${i}`, values: [`Printer jam ${i}`, ['bo', 'cy'], null] }));
+const ROWS = Array.from({ length: 9 }, (_, i) => ({ key: `t${i}`, values: [`Printer jam ${i}`, ['bo', 'cy'], null, 142469] }));
 
 async function seeded(answer: { status?: number; json: unknown }) {
   const net = fakeFetch([
@@ -27,11 +27,11 @@ async function seeded(answer: { status?: number; json: unknown }) {
 
 describe('the widgets that point at one thing', () => {
   test("an Orrery query shows its first rows as the catalog shapes them for the reader, and opens in Orrery", async () => {
-    const { t, ada, calls } = await seeded({ json: { columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', kind: 'datetime' }], rows: ROWS, kept: 12 } });
+    const { t, ada, calls } = await seeded({ json: { columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', kind: 'datetime' }, { id: 'cost', title: 'Cost', format: { kind: 'currency', currency: 'USD', minor: true } }], rows: ROWS, kept: 12 } });
     const got = await pinnedQuery(t.ctx, ada.principal, 'q1', 'm');
-    expect(got).toMatchObject({ title: 'Open tickets', href: 'https://orrery.example.com/query/q1', kept: 12, columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', time: true }] });
+    expect(got).toMatchObject({ title: 'Open tickets', href: 'https://orrery.example.com/query/q1', kept: 12, columns: [{ id: 'title', title: 'Title' }, { id: 'people', title: 'People' }, { id: 'due', title: 'Due', time: true }, { id: 'cost', title: 'Cost' }] });
     expect('rows' in got && got.rows.length).toBe(8);
-    expect('rows' in got && got.rows[0]).toEqual({ key: 't0', values: ['Printer jam 0', 'bo, cy', ''] });
+    expect('rows' in got && got.rows[0]).toEqual({ key: 't0', values: ['Printer jam 0', 'bo, cy', '', '$1,424.69'] });
     // Asked for the reader by name, with the hub's ask token, never as the hub.
     const run = calls.find((c) => c.url.includes('/run'))!;
     expect(run.url).toBe('https://catalog.example.com/v1/queries/q1/run?shaped=true&limit=8&for=ada%40example.com');
