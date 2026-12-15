@@ -62,8 +62,8 @@ export function itemProps(k: KindDef | undefined): Prop[] {
   return [
     { id: 'state', text: 'State', track: 'minmax(110px,auto)' },
     { id: 'owner', text: roleWords(k).owner, track: 'minmax(110px,auto)' },
-    { id: 'holder', text: 'Holder', track: 'minmax(120px,auto)' },
-    ...(k ? [] : [{ id: 'kind', text: 'Kind', track: 'minmax(72px,auto)' }]),
+    { id: 'holder', text: 'Working on it', track: 'minmax(120px,auto)' },
+    ...(k ? [] : [{ id: 'kind', text: 'Type', track: 'minmax(72px,auto)' }]),
     ...labels,
     { id: 'due', text: 'Due', track: 'minmax(90px,auto)' },
     { id: 'forecast', text: 'Forecast', track: 'minmax(96px,auto)' },
@@ -115,7 +115,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
     .map((l) => ({ id: `l-${l.name}`, text: titleOf(l), groups: [...seen((r) => labelText(r.labels[l.name])), { id: '', text: `No ${titleOf(l).toLowerCase()}` }] }));
   const parents: Grouping = { id: 'parent', text: 'Parent', groups: [...seen((r) => parentOf(r) ?? ''), { id: '', text: 'No parent' }] };
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
-  return [states ?? classes, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Holder', groups: [...holders, nobodyGroup] }, ...labels, ...open, parents, ...(k ? [] : [{ id: 'kind', text: 'Kind', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
+  return [states ?? classes, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...labels, ...open, parents, ...(k ? [] : [{ id: 'kind', text: 'Type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
 /** A pill for an item overdue or due soon; none for one that is neither. */

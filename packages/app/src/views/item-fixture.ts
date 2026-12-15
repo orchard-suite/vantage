@@ -40,7 +40,7 @@ export function item(o: Partial<ItemModel> = {}): ItemModel {
     files: [],
     timeline: { rows: [], total: 0, older: 0, kinds: [] },
     side: {
-      who: [{ label: 'Owner', value: { kind: 'people', who: ['user@example.com'], also: ['Holder'] } }],
+      who: [{ label: 'Owner', value: { kind: 'people', who: ['user@example.com'], also: ['Working on it'] } }],
       plan: [
         { label: 'State', value: { kind: 'state', cls: 'in-progress', text: 'Doing', since: 'Today' } },
         { label: 'Due', value: { kind: 'text', text: '2026-12-01, overdue', bad: 'Overdue' } },

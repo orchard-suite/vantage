@@ -3997,7 +3997,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   changes and for whom, then `Why`, `Done when` (a plain line each, its
   exact check nested under it), `Not in this`, and `For the agent` last.
   The guide's topic `writing-an-item` holds the shape, the rules, the
-  limits, and worked examples. They are the organization's own: an org
+  limits, the hub's inside words with the everyday words people read in
+  their place (VAN-3187), and worked examples. A title, a body, or an
+  agent's question that uses an inside word answers with the words to
+  say. They are the organization's own: an org
   admin changes them on the Writing tab of Hub settings
   (`/api/v1/admin/writing`), with no new build, and every agent of the
   organization reads that topic in the guide. A new item, or a change to
