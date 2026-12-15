@@ -119,7 +119,7 @@ async function inputOf(ctx: AppContext, f: Found, need: string): Promise<NeedInp
   if (alts.includes('note')) return 'note';
   const n = alts.find((a) => a === 'owner' || a === 'scope' || a.startsWith('label:') || a.startsWith('link:')) ?? alts[0]!;
   if (n === 'owner') return { need: 'owner', kind: 'owner', title: 'Owner', options: await owners(ctx, f) };
-  if (n === 'scope') return { need: 'scope', kind: 'scope', title: 'Scope', options: await scopes(ctx, f) };
+  if (n === 'scope') return { need: 'scope', kind: 'scope', title: 'Team or program', options: await scopes(ctx, f) };
   if (n.startsWith('label:')) {
     const l = f.kind.definition.labels.find((x) => x.name === n.slice(6));
     if (!l) return pageNeed(`the label ${n.slice(6)}`);

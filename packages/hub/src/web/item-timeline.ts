@@ -102,7 +102,7 @@ export interface RawEvent {
 
 const label = (v: LabelValue | null | undefined): string | undefined => (v === null || v === undefined || v === '' ? undefined : Array.isArray(v) ? v.join(', ') : String(v));
 /** The hub's own label names, as a page says them (VAN-0010); a label a space made keeps its own name. */
-const PLAIN_LABELS: Readonly<Record<string, string>> = { horizon: 'Horizon' };
+const PLAIN_LABELS: Readonly<Record<string, string>> = { horizon: 'When' };
 const fieldName = (k: string): string => PLAIN_LABELS[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
 const change = (field: string, from: string | undefined, to: string | undefined): FieldChange[] => (from === to ? [] : [{ field, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) }]);
 
