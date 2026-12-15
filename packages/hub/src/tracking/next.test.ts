@@ -13,7 +13,7 @@ import { append, HUB, stateById } from './store.ts';
 import { orderPass } from './order-check.ts';
 import { programNext } from './next.ts';
 import { queue } from './queue.ts';
-import { kindOutline } from '../text/items.ts';
+import { itemPart, kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
 import { programPartText } from '../program/thing.ts';
 import { listenerBeat } from './wake.ts';
@@ -74,7 +74,7 @@ async function world() {
 }
 
 describe('the one order', () => {
-  test('initiatives go horizon first, then place; parts go by place; an item with open parts is never next, its first open part is', async () => {
+  test('initiatives go horizon first, then place; parts go by horizon, then place; an item with open parts is never next, its first open part is', async () => {
     const w = await world();
     const later = await w.plan('Retire the old API', { horizon: 'later' });
     await w.plan('Remove the old routes', { parent: later });
@@ -86,6 +86,10 @@ describe('the one order', () => {
     // Place orders the parts: the second part moved first is next.
     await put(w.t.ctx, w.p, { item: read, place: 'first' }, 'move-read');
     expect(await w.answer()).toEqual([`${now}:${read}`]);
+    // A rank is written against its own horizon, so a part in later placed first still runs after a part in now.
+    await put(w.t.ctx, w.p, { item: cache, labels: { horizon: 'now' } }, 'cache-now');
+    await put(w.t.ctx, w.p, { item: read, labels: { horizon: 'later' }, place: 'first' }, 'read-later');
+    expect(await w.answer()).toEqual([`${now}:${cache}`]);
   });
 
   test('an item held, blocked, or past its initiative\'s limit is skipped, and the answer says why', async () => {
@@ -148,6 +152,12 @@ describe('the one order', () => {
     expect(desk).toEqual(expect.arrayContaining([list, pick]));
     expect(desk).not.toContain(read);
     expect(desk).not.toContain(labels);
+    // An item's path (VAN-3182): its own line first, then each wait in the line that holds it.
+    await link(w.t.ctx, w.p, read, { rel: 'waits-on', target: labels }, 'read-labels');
+    const path = (await itemPart(w.t.ctx, w.p, read, 'path'))!;
+    expect(path).toMatch(new RegExp(`lane 1: \\[${cache} .*running, 1 at a time\\n    1\\. \\[${list} .*started\\n    2\\. \\[${read} .*<- this item`));
+    expect(path).toMatch(new RegExp(`lane 2: \\[${ship} .*\\n    1\\. \\[${pick} .*started\\n    2\\. \\[${labels} .*${read} waits on it`));
+    expect(path).not.toContain('hand out');
   });
 
   test('the queue gives a program\'s items in its order, not oldest first', async () => {

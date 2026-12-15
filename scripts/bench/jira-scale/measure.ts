@@ -8,8 +8,8 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Door } from '../tracking/tasks.ts';
-import type { Person } from '../tracking/load.ts';
+import type { Door } from '../door.ts';
+import type { Person } from '../../scenario/door.ts';
 
 export interface Timing {
   readonly name: string;

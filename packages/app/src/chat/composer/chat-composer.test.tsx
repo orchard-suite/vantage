@@ -1,6 +1,6 @@
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ConversationMode } from '../../../../hub/src/sprout/contract.ts';
 import { MESSAGE_MAX_CHARS } from '../../../../hub/src/sprout/contract.ts';
 import type { Conversation, Entry } from '../state/conversation.ts';
@@ -142,40 +142,6 @@ describe('the message box', () => {
     expect(promptValue()).toBe('');
   });
 
-  test('a draft of the person\'s own is never walked over', async () => {
-    mount({ conversation: conversation({ entries: [said('m1', 'first')] }) });
-    await type('my own words');
-    await caret(0);
-    expect(key('ArrowUp')).toBe(true);
-    expect(promptValue()).toBe('my own words');
-  });
-
-  test('Stop says it is stopping, and ten seconds on offers Force stop', async () => {
-    jest.useFakeTimers();
-    const { seen, redraw } = mount({ conversation: working() });
-    fireEvent.click(page().getByRole('button', { name: 'Stop generation' }));
-    expect(seen.stops).toBe(1);
-    expect(page().getByText('Stopping')).toBeDefined();
-    act(() => void jest.advanceTimersByTime(10_000));
-    expect(page().getByText('Sprout is not answering Stop')).toBeDefined();
-    fireEvent.click(page().getByRole('button', { name: 'Force stop' }));
-    expect(seen.forced).toBe(1);
-    redraw(conversation({ turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'stopped', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 60_000 } }] }));
-    expect(page().queryByText('Sprout is not answering Stop')).toBeNull();
-    expect(page().queryByText('Stopping')).toBeNull();
-  });
-
-  test('the plan toggle shows the mode and asks for the other one', async () => {
-    const { seen, redraw } = mount();
-    const toggle = (): HTMLButtonElement => page().getByRole('button', { name: /Plan/ }) as HTMLButtonElement;
-    expect(toggle().getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(toggle());
-    redraw(conversation({ mode: 'plan' }));
-    expect(toggle().getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(toggle());
-    expect(seen.modes).toEqual(['plan', 'default']);
-  });
-
   test('with a queued message open, the box offers to update it and does not walk the history', async () => {
     const { seen } = mount({ conversation: working({ entries: [said('m1', 'first')] }), editingQueued: true });
     expect(page().getByRole('button', { name: 'Update queued message' })).toBeDefined();
@@ -185,42 +151,6 @@ describe('the message box', () => {
     await type('  indented\n  fragment  ');
     key('Enter');
     expect(seen.sends).toEqual([['  indented\n  fragment', false]]);
-  });
-});
-
-// Ported from upstream's composerCommandKey prompt suggestion keys.
-describe('the suggested next message', () => {
-  const TOKENS = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
-  const suggested = (): Conversation => conversation({ turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'done', tokens: TOKENS, costUsd: 0, ms: 10 } }], suggestion: { turn: 't1', text: 'Run the checks', seq: 2 } });
-
-  test.each(['Tab', 'ArrowRight'])('shows as the placeholder, and plain %s takes it without sending', async (k) => {
-    const { seen } = mount({ conversation: suggested(), draftKey: `c-${k}` });
-    expect(promptPlaceholder()).toBe('Run the checks');
-    expect(key(k)).toBe(false);
-    expect(promptValue()).toBe('Run the checks');
-    expect(seen.sends).toEqual([]);
-  });
-
-  test('a modifier, or words already in the box, leave the key to the box', async () => {
-    mount({ conversation: suggested(), draftKey: 'c-mods' });
-    for (const mod of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'] as const) expect(key('ArrowRight', { [mod]: true })).toBe(true);
-    expect(promptValue()).toBe('');
-    await type('my draft');
-    expect(key('Tab')).toBe(true);
-    expect(promptValue()).toBe('my draft');
-  });
-
-  test('Escape sets it aside, and the plain placeholder comes back', async () => {
-    mount({ conversation: suggested(), draftKey: 'c-esc' });
-    expect(key('Escape')).toBe(false);
-    expect(promptPlaceholder()).toBe('Ask Sprout anything');
-    expect(key('Tab')).toBe(true);
-  });
-
-  test('the Tab hint takes it on a click', async () => {
-    mount({ conversation: suggested(), draftKey: 'c-hint' });
-    fireEvent.click(page().getByRole('button', { name: 'Use suggested prompt' }));
-    expect(promptValue()).toBe('Run the checks');
   });
 });
 

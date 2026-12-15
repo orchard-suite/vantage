@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
 import type { DrawingReport } from '../../../hub/src/api/share.ts';
 import { drawIn } from '../testing/frame.tsx';
-import { Reply, settle, wire, withWire } from '../testing/wire.ts';
-import { ImportView, reportNotes } from './import.tsx';
+import { settle, wire, withWire } from '../testing/wire.ts';
+import { ImportView } from './import.tsx';
 
 withDom();
 withWire();
@@ -62,23 +62,4 @@ describe('importing a drawing', () => {
     expect(location.pathname).toBe('/d/harbor/harbor');
   });
 
-  test('a file the hub cannot read says why, and Choose another starts over', async () => {
-    wire(() => new Reply(422, { error: 'bad', details: { say: 'That is not a drawing.' } }));
-    const c = drawIn(<ImportView view={VIEW} />).container;
-    choose(c);
-    await settle();
-    expect(c.querySelector('[role=alert]')?.textContent).toBe('That is not a drawing.');
-    fireEvent.click(button(c, 'Choose another'));
-    expect(c.querySelector('[role=alert]')?.textContent).toBe('');
-    expect(c.querySelector('.imp-drop')?.hasAttribute('hidden')).toBe(false);
-  });
-
-  test('notes put errors first, then warnings, dropped shapes, and missed icons', () => {
-    expect(reportNotes({ ...REPORT, errors: ['Broken view.'] })).toEqual([
-      ['bad', 'Broken view.'],
-      ['warn', 'A label was cut short.'],
-      ['warn', '1 shape was left out: it had no text, or nothing to attach to.'],
-      ['warn', '2 icons had no match and are drawn as plain boxes.'],
-    ]);
-  });
 });

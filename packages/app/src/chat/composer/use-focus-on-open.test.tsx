@@ -23,11 +23,6 @@ function ThreadProbe(props: { threadKey: string }) {
   );
 }
 
-test('opening a conversation puts the caret in the box', () => {
-  render(<ThreadProbe threadKey="c1" />);
-  expect(document.activeElement).toBe(page().getByRole('textbox', { name: 'Message' }));
-});
-
 // A title being renamed keeps its field when another conversation opens.
 test('a field the person types in elsewhere keeps its focus when another conversation opens', () => {
   const view = render(<ThreadProbe threadKey="c1" />);

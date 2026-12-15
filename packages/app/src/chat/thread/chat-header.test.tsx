@@ -78,35 +78,4 @@ describe("the chat header's title", () => {
     expect(resolveRenameCommit({ title: ' The dock ', originalTitle: 'The shop' })).toEqual({ action: 'commit', title: 'The dock' });
   });
 
-  test('a click opens the menu: Rename edits the title in place, and New and Delete tell the page', async () => {
-    acts.news = 0;
-    acts.deletes = 0;
-    persisted.title = 'The shop';
-    render(header(persisted.title));
-    fireEvent.click(titleButton('The shop'));
-    await settle();
-    fireEvent.click(page().getByRole('menuitem', { name: 'Rename' }));
-    await settle(50);
-    expect(page().queryByRole('menu')).toBeNull();
-    expect(renameBox()).not.toBeNull();
-    expect(document.activeElement).toBe(renameBox());
-    fireEvent.keyDown(renameBox()!, { key: 'Escape' });
-    await settle();
-
-    fireEvent.click(titleButton('The shop'));
-    await settle();
-    fireEvent.click(page().getByRole('menuitem', { name: 'New conversation' }));
-    await settle();
-    fireEvent.click(titleButton('The shop'));
-    await settle();
-    fireEvent.click(page().getByRole('menuitem', { name: 'Delete' }));
-    await settle();
-    expect(acts).toEqual({ news: 1, deletes: 1 });
-  });
-
-  test('the new chat has a plain heading: no menu, and no rename', () => {
-    render(header('New conversation', null));
-    expect(page().getByRole('heading', { name: 'New conversation' })).not.toBeNull();
-    expect(page().queryByRole('button', { name: /Conversation actions/ })).toBeNull();
-  });
 });

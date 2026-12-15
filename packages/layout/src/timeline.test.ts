@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { layoutView } from './layout.ts';
 import type { Layout, LayoutBox } from './types.ts';
@@ -60,14 +60,15 @@ function crosses(points: readonly { x: number; y: number }[], r: Rect): boolean 
   return false;
 }
 
-describe('timeline layout', () => {
-  test('every item has a row of its own', () => {
+test('a timeline gives every item a row, draws every dependency to its item, and cuts no label or runs an arrow through one', () => {
+  // every item has a row of its own
+  {
     const l = roadmap();
     const tops = l.boxes.map((b) => Math.round(b.y + b.h / 2));
     expect(new Set(tops).size).toBe(l.boxes.length);
-  });
-
-  test('no arrow runs through a label or another item', () => {
+  }
+  // no arrow runs through a label or another item
+  {
     const l = roadmap();
     for (const e of l.edges) {
       for (const b of l.boxes) {
@@ -76,9 +77,9 @@ describe('timeline layout', () => {
         if (b.id !== e.from && b.id !== e.to) expect({ edge: e.id, box: b.id, crosses: crosses(e.points, b) }).toEqual({ edge: e.id, box: b.id, crosses: false });
       }
     }
-  });
-
-  test('every dependency is drawn and ends on its item', () => {
+  }
+  // every dependency is drawn and ends on its item
+  {
     const l = roadmap();
     expect(l.edges).toHaveLength(8);
     for (const e of l.edges) {
@@ -89,14 +90,15 @@ describe('timeline layout', () => {
       expect(end.y).toBeGreaterThanOrEqual(to.y - 0.5);
       expect(end.y).toBeLessThanOrEqual(to.y + to.h + 0.5);
     }
-  });
-
-  test('labels are whole, never cut short', () => {
+  }
+  // labels are whole, never cut short
+  {
     for (const b of roadmap().boxes) expect(b.name?.lines.join(' ')).toBe(b.node.name);
-  });
-
-  test('a span of weeks gets a tick each Monday', () => {
+  }
+  // a span of weeks gets a tick each Monday
+  {
     const ticks = (roadmap().extras ?? []).flatMap((x) => (x.kind === 'text' && x.id.startsWith('tick-label-') ? [x.id] : []));
     expect(ticks.map((id) => id.replace('tick-label-', '')).slice(0, 3)).toEqual(['2026-11-23', '2026-11-30', '2026-12-07']);
-  });
+  }
 });
+
