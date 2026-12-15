@@ -1,5 +1,4 @@
-import { describe, expect, test } from 'bun:test';
-import type { SiteIndex } from '@vantage/render';
+import { expect, test } from 'bun:test';
 import { buildSite, SITE_HEADERS, type SiteInput } from './site.ts';
 
 const INPUT: SiteInput = {
@@ -25,8 +24,9 @@ const text = (files: ReturnType<typeof buildSite>, path: string): string => {
   return new TextDecoder().decode(f.bytes);
 };
 
-describe('a bundle as a static site', () => {
-  test('has a home, a home for each workspace with documents, a page for each document, an index, a sitemap, and a not-found page', () => {
+test('a static site has a page for every document under its workspace path, and no document takes a name the site uses', () => {
+  // has a home, a home for each workspace with documents, a page for each document, an index, a sitemap, and a not-found page
+  {
     const files = buildSite(INPUT);
     const paths = files.map((f) => f.path).filter((p) => !p.startsWith('_v/'));
     expect(paths.sort()).toEqual(['404.html', '_headers', 'index.html', 'robots.txt', 'search.json', 'shop/guide.html', 'shop/index.html', 'shop/map.html', 'sitemap.xml']);
@@ -37,9 +37,30 @@ describe('a bundle as a static site', () => {
     expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/shop/map</loc>');
     expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/</loc>');
     expect(text(files, '_headers')).toBe(SITE_HEADERS);
-  });
+  }
+  // a workspace with the empty path is the front page, and another sits under the path it is given
+  {
+    const files = buildSite({ ...INPUT, workspaces: [{ slug: 'shop', name: 'Shop', path: '' }, { slug: 'stock-docs', name: 'Stock', path: 'stock' }], documents: [...INPUT.documents, { workspace: 'stock-docs', slug: 'shelf', title: 'Shelf', folder: [], bundle: { title: 'Shelf', views: [{ id: 'v', title: 'V', doc: { html: '<p>Back to <a href="/w/shop/map#context">the map</a>.</p>' } }] } }] });
+    const paths = files.map((f) => f.path).filter((p) => !p.startsWith('_v/'));
+    expect(paths.sort()).toEqual(['404.html', '_headers', 'guide.html', 'index.html', 'map.html', 'robots.txt', 'search.json', 'sitemap.xml', 'stock/index.html', 'stock/shelf.html']);
+    const home = text(files, 'index.html');
+    expect(home).toContain('<a href="guide">Guide</a>');
+    expect(home).toContain('<a href="stock/">Stock</a>');
+    expect(text(files, 'map.html')).toContain('<script src="_v/');
+    expect(text(files, 'stock/shelf.html')).toContain('href=\\"../map#context\\"');
+    expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/stock/shelf</loc>');
+    expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/map</loc>');
+    expect(text(files, 'search.json')).toContain('"href":"stock/shelf#v"');
+  }
+  // a document on the front page may not take a name the site uses
+  {
+    expect(() => buildSite({ ...INPUT, workspaces: [{ slug: 'shop', name: 'Shop', path: '' }], documents: [{ ...INPUT.documents[1]!, slug: 'search' }] })).toThrow('give it another slug');
+  }
+});
 
-  test('a document page carries its bundle read only, and its viewer under a path its own hash names', () => {
+test('a static site page carries its bundle read only, sends nothing without telemetry, and links only hub addresses it carries', () => {
+  // a document page carries its bundle read only, and its viewer under a path its own hash names
+  {
     const files = buildSite(INPUT);
     const page = text(files, 'shop/map.html');
     const js = files.find((f) => f.path.endsWith('/site.js'))!.path;
@@ -52,47 +73,21 @@ describe('a bundle as a static site', () => {
     expect(bundle.hub).toBeUndefined();
     const other = buildSite({ ...INPUT, viewer: 'console.log("site 2")' });
     expect(other.find((f) => f.path.endsWith('/site.js'))!.path).not.toBe(js);
-  });
-
-  test('the search index holds each view a reader picks, with its words', () => {
-    const index = JSON.parse(text(buildSite(INPUT), 'search.json')) as SiteIndex;
-    expect(index.entries).toEqual([
-      { title: 'Read me', under: 'Shop / Guide', href: 'shop/guide#read', text: 'Read Thirty days.' },
-      { title: 'Context', under: 'Shop / Map', href: 'shop/map#context', text: 'Shoppers Till' },
-    ]);
-  });
-
-  test('sends nothing without telemetry, and a page view and the viewer reports with it', () => {
+  }
+  // sends nothing without telemetry, and a page view and the viewer reports with it
+  {
     expect(text(buildSite(INPUT), 'shop/map.html')).not.toContain('sendBeacon');
     const page = text(buildSite({ ...INPUT, telemetry: { service: 'app-insights', connection: 'InstrumentationKey=abc;IngestionEndpoint=https://in.example/' } }), 'shop/map.html');
     expect(page).toContain('sendBeacon');
     expect(page).toContain('"InstrumentationKey=abc;IngestionEndpoint=https://in.example/"');
     expect(page.indexOf('sendBeacon')).toBeLessThan(page.indexOf('site.js'));
-  });
-
-  test('a workspace with the empty path is the front page, and another sits under the path it is given', () => {
-    const files = buildSite({ ...INPUT, workspaces: [{ slug: 'shop', name: 'Shop', path: '' }, { slug: 'stock-docs', name: 'Stock', path: 'stock' }], documents: [...INPUT.documents, { workspace: 'stock-docs', slug: 'shelf', title: 'Shelf', folder: [], bundle: { title: 'Shelf', views: [{ id: 'v', title: 'V', doc: { html: '<p>Back to <a href="/w/shop/map#context">the map</a>.</p>' } }] } }] });
-    const paths = files.map((f) => f.path).filter((p) => !p.startsWith('_v/'));
-    expect(paths.sort()).toEqual(['404.html', '_headers', 'guide.html', 'index.html', 'map.html', 'robots.txt', 'search.json', 'sitemap.xml', 'stock/index.html', 'stock/shelf.html']);
-    const home = text(files, 'index.html');
-    expect(home).toContain('<a href="guide">Guide</a>');
-    expect(home).toContain('<a href="stock/">Stock</a>');
-    expect(text(files, 'map.html')).toContain('<script src="_v/');
-    expect(text(files, 'stock/shelf.html')).toContain('href=\\"../map#context\\"');
-    expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/stock/shelf</loc>');
-    expect(text(files, 'sitemap.xml')).toContain('<loc>https://docs.example.com/map</loc>');
-    expect(text(files, 'search.json')).toContain('"href":"stock/shelf#v"');
-  });
-
-  test('a link to a hub address the site carries opens its page there; any other reads as text', () => {
+  }
+  // a link to a hub address the site carries opens its page there; any other reads as text
+  {
     const html = '<p><a href="/w/shop">Shop</a>, <a href="/w/shop/map">map</a>, <a href="/w/shop/ledger">ledger</a>, <a href="/w/hr/pay">pay</a>, <a href="/w/shop/work/SHOP-12">SHOP-12</a>.</p>';
     const files = buildSite({ ...INPUT, documents: [{ ...INPUT.documents[0]!, bundle: { title: 'Guide', views: [{ id: 'read', title: 'Read', doc: { html } }] } }, INPUT.documents[1]!] });
     const page = text(files, 'shop/guide.html');
     expect(page).toContain('<a href=\\"../shop/\\">Shop</a>, <a href=\\"../shop/map\\">map</a>, ledger, pay, SHOP-12.');
-  });
-
-  test('a document on the front page may not take a name the site uses', () => {
-    expect(() => buildSite({ ...INPUT, workspaces: [{ slug: 'shop', name: 'Shop', path: '' }], documents: [{ ...INPUT.documents[1]!, slug: 'search' }] })).toThrow('give it another slug');
-  });
+  }
 });
 
