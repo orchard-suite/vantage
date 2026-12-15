@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.67.0](https://github.com/orchard-suite/vantage/compare/v6.66.0...v6.67.0) (2026-12-15)
+
+### Features
+
+* **vantage:** space areas, twin fold, no narrowing ([af89255](https://github.com/orchard-suite/vantage/commit/af89255f0a2156bb1d9fe9297a7fee7ef3fb8d01))
+
 ## [6.66.0](https://github.com/orchard-suite/vantage/compare/v6.65.0...v6.66.0) (2026-12-15)
 
 ### Features
