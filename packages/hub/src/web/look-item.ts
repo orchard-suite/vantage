@@ -60,7 +60,7 @@ export const ITEM_CSS = `
 .ic-also>p{margin:0}
 .ic-also b{color:var(--ink2);font-weight:var(--w-medium)}
 .ic-also,.ic-fc-basis{text-wrap:pretty}
-.ic-says-up.key{font-family:var(--mono);font-size:.92em;color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
+.ic-says-up{font-family:var(--mono);font-size:.92em;color:inherit;text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .ic-says-up:hover{text-decoration-color:currentColor}
 .ic-nobody{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
 .ic-nobody>.none{margin:0;color:var(--muted);font-size:var(--fs-m)}
@@ -127,6 +127,13 @@ form.it-note .field{flex:1 1 220px;height:30px}
 .it-days label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}
 .it-days .field{flex:0 1 auto}
 .it-holder{display:inline-flex;align-items:center;gap:6px}
+/* What under it can be worked now, and how long each step took: grouped lists of keys. */
+.item-links{display:flex;flex-direction:column;gap:14px}
+.item-links h3{margin:0 0 4px;font-size:var(--fs-s);font-weight:600;color:var(--muted)}
+.item-links ul{list-style:none;margin:0;padding:0}
+.item-links li{margin:2px 0;overflow-wrap:anywhere}
+.item-links li>a{display:inline-block;min-height:24px;line-height:24px}
+.item-links .t{color:var(--muted)}
 /* The path to its done, in the rail beside the forecast. */
 .it-path{display:flex;flex-direction:column;gap:10px;padding:0}
 .it-path-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}

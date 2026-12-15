@@ -123,7 +123,7 @@ function MyPart({ x }: { readonly x: PartRow }) {
     <div className="ic-ask-up">
       <p className="ic-q">
         Your part{' '}
-        <a className="ic-says-up key" href={x.url}>
+        <a className="ic-says-up" href={x.url}>
           {x.key}
         </a>{' '}
         {x.title}
@@ -194,7 +194,7 @@ function Band({ m }: { readonly m: ItemModel }) {
           {up ? (
             <>
               Its parent{' '}
-              <a className="ic-says-up key" href={up.url}>
+              <a className="ic-says-up" href={up.url}>
                 {up.key}
               </a>{' '}
               <b>{up.title.replace(/[.\s]+$/, '')}</b> waits on you to {up.asks}.

@@ -187,7 +187,7 @@ export function Rail({ m, held }: { readonly m: ItemModel; readonly held: string
         <Fact label="Asked by">{m.asker ? <PersonLine who={toWho(m.asker)} me={m.me} /> : <Nobody />}</Fact>
         <Fact label="Size">{m.size ? <b>{m.size}</b> : <span className="none">Not sized</span>}</Fact>
         {m.horizon ? (
-          <Fact label="Horizon">
+          <Fact label="Planned for">
             <b>{m.horizon}</b>
           </Fact>
         ) : null}
