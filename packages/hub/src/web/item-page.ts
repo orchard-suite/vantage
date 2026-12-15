@@ -19,8 +19,12 @@ import type { ItemAgents } from './item-runs-data.ts';
 import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
 
+import type { ParentTurn } from './item-parent.ts';
+
 export interface ItemPageModel {
   readonly card: Card;
+  /** Its parent's parts and what it waits on the reader to do (item-parent.ts). */
+  readonly parent?: ParentTurn | undefined;
   readonly body: string;
   readonly moves: readonly MoveOption[];
   /** Its kind's states in order, and the one it stands in, for the track across the page's head. */

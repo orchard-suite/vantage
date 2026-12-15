@@ -18,7 +18,7 @@ const NONE: Related = { workspace: 'shop', chain: [], parts: [], partsTotal: 0, 
 /** An outcome under SHOP-1, with two parts (one in another workspace) and links both ways. */
 const TREE: Related = {
   workspace: 'shop',
-  chain: [{ key: 'SHOP-1', title: 'Ship the shop', url: 'https://hub.example.com/w/shop/work/SHOP-1', workspace: 'shop' }],
+  chain: [{ key: 'SHOP-1', title: 'Ship the shop', url: 'https://hub.example.com/w/shop/work/SHOP-1', workspace: 'shop', state: { text: 'triage', cls: 'not-started' } }],
   parts: [
     { key: 'SHOP-51', title: 'Write the kit', url: 'https://hub.example.com/w/shop/work/SHOP-51', workspace: 'shop', stateText: 'Done', class: 'done', owner: 'user@example.com' },
     { key: 'OPS-7', title: 'Run the kit in the cluster', url: 'https://hub.example.com/w/ops/work/OPS-7', workspace: 'ops', stateText: 'Planned', class: 'not-started', owner: null, forecast: { p50: '2026-12-08', p85: '2026-12-10' }, setsDate: true },
@@ -203,10 +203,11 @@ describe('an item page in plain words', () => {
 });
 
 describe("an item's place among the others (VAN-5011)", () => {
-  test('it says what it is part of, naming the parent item, never a kind', () => {
+  test('it names its parent with its state, and says when the move the parent waits on is the reader\'s', () => {
     const m = page(card({ related: TREE }), WS);
-    expect(m.partOf).toEqual({ above: [], parent: { key: 'SHOP-1', url: 'https://hub.example.com/w/shop/work/SHOP-1', title: 'Ship the shop' } });
-    expect(prop(m, 'Parent')?.kind).toBe('parent');
+    expect(m.partOf).toEqual({ above: [], parent: { key: 'SHOP-1', url: 'https://hub.example.com/w/shop/work/SHOP-1', title: 'Ship the shop', state: { text: 'Triage', cls: 'not-started' } } });
+    const asked = itemModel(WS, { ...base(card({ related: TREE }), { timeline: [], moves: [] }), parent: { parts: { done: 0, total: 1 }, asks: 'answer its question' } });
+    expect(asked.partOf?.parent).toMatchObject({ parts: { done: 0, total: 1 }, asks: 'answer its question' });
   });
 
   test('parts list each part with its state, owner, forecast, and space, with done of total', () => {

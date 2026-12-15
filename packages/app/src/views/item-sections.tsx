@@ -546,44 +546,6 @@ export function Steps({ s }: { readonly s: Of<'steps'> }) {
   );
 }
 
-/** Its links, each relation in both directions. */
-/** Its links by kind, under the fold that names them. */
-export function Links({ l }: { readonly l: Of<'links'> }) {
-  return (
-    <section className="item-sec" aria-label="Links">
-      {l.groups.length ? (
-        <div className="item-links">
-          {l.groups.map((g) => (
-            <div key={g.label}>
-              <h3>{g.label}</h3>
-              <ul>
-                {g.targets.map((t, i) => (
-                  <li key={i}>
-                    {t.url ? (
-                      <a href={t.url} {...(t.title ? { title: t.title } : {})}>
-                        {t.text}
-                      </a>
-                    ) : (
-                      t.text
-                    )}
-                    {t.title ? (
-                      <>
-                        {' '}
-                        <span className="t">{t.title}</span>
-                      </>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {l.hidden ? <p className="none">{l.hidden} more you may not see.</p> : null}
-    </section>
-  );
-}
-
 export function Files({ files }: { readonly files: ItemModel['files'] }) {
   if (!files.length) return null;
   return (

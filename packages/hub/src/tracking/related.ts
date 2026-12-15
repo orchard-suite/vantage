@@ -52,8 +52,8 @@ export interface LinkGroup {
 
 export interface Related {
   readonly workspace: string;
-  /** From the top down to the item's own parent; the reader sees each one. */
-  readonly chain: readonly { readonly key: string; readonly title: string; readonly url: string; readonly workspace: string }[];
+  /** From the top down to the item's own parent, each with the state it stands in; the reader sees each one. */
+  readonly chain: readonly { readonly key: string; readonly title: string; readonly url: string; readonly workspace: string; readonly state: NonNullable<LinkTarget['state']> }[];
   readonly parts: readonly PartRow[];
   /** Every part the reader may see, past the page. */
   readonly partsTotal: number;
@@ -136,7 +136,7 @@ async function chainOf(ctx: AppContext, reach: Reach, item: ItemState): Promise<
   for (const u of up) {
     const r = seen.get(u.id);
     if (!r) break;
-    chain.push({ key: r.key, title: r.title, url: itemLink(ctx, r.workspace, r.key), workspace: r.workspace });
+    chain.push({ key: r.key, title: r.title, url: itemLink(ctx, r.workspace, r.key), workspace: r.workspace, state: stateWords(r) });
   }
   return chain.reverse();
 }

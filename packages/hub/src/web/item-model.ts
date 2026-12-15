@@ -55,6 +55,18 @@ export interface KeyRef {
   readonly title: string;
 }
 
+/** One step of the chain above an item, with the state it stands in. */
+export interface ChainStep extends KeyRef {
+  readonly state: { readonly text: string; readonly cls: Card['class'] };
+}
+
+/** Its parent, with how many of its parts are done and what it waits on the reader to do (item-parent.ts). */
+export interface ParentRef extends ChainStep {
+  readonly parts?: { readonly done: number; readonly total: number };
+  /** "answer its question": the parent's move is the reader's, and this is it. */
+  readonly asks?: string;
+}
+
 /** A move open to the reader: its words in the state menu, its button, and whether it asks for a note. */
 export interface MoveModel {
   readonly to: string;
@@ -78,7 +90,6 @@ export type PropValue =
   | { readonly kind: 'agent'; readonly who: string; readonly words: string }
   | { readonly kind: 'faces'; readonly who: readonly string[] }
   | { readonly kind: 'state'; readonly cls: Card['class']; readonly text: string; readonly since: string }
-  | { readonly kind: 'parent'; readonly ref: KeyRef }
   | { readonly kind: 'text'; readonly text: string; readonly bad?: string }
   | { readonly kind: 'keyed'; readonly html: string }
   | { readonly kind: 'code'; readonly text: string; readonly before?: string }
@@ -119,7 +130,9 @@ export interface ItemModel {
   readonly flow?: { readonly href: string; readonly text: string };
   readonly plan?: string;
   readonly source?: { readonly said: string; readonly ticket: string; readonly url: string };
-  readonly partOf?: { readonly above: readonly KeyRef[]; readonly parent: KeyRef };
+  readonly partOf?: { readonly above: readonly ChainStep[]; readonly parent: ParentRef };
+  /** Who asked for it, when someone did. */
+  readonly asker?: string;
   /** Where it stands, the moves open to the reader, and what the first of them decides, in a child's words (VAN-0010). */
   readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
@@ -254,7 +267,6 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
   const row = (label: string, value: PropValue): Prop => ({ label, value });
   const people = (who: readonly string[]): PropValue => (who.length ? { kind: 'people', who } : { kind: 'nobody' });
   const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Holder'] : []), ...(c.asker && c.asker === c.owner ? [c.trackerWords ? 'Reporter' : 'Asker'] : [])];
-  const parent = c.related.chain[c.related.chain.length - 1];
   const who = [
     row(c.trackerWords ? 'Assignee' : 'Owner', c.owner ? { kind: 'people', who: [c.owner], ...(also.length ? { also } : {}) } : { kind: 'nobody' }),
     row('Working on it', people(c.holders)),
@@ -270,7 +282,6 @@ function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan' | 'whe
   const keyed = (text: string): PropValue => ({ kind: 'keyed', html: keyedHtml(text, m.keys) });
   const plan = [
     row('State', { kind: 'state', cls: c.class, text: c.stateText, since: dayText(c.since) }),
-    ...(parent ? [row('Parent', { kind: 'parent', ref: { key: parent.key, url: parent.url, title: parent.title } })] : []),
     ...(c.due ? [row('Due', { kind: 'text', text: dueText(c.due), ...(c.due.overdue ? { bad: 'Overdue' } : {}) })] : []),
     ...shown.map(([k, v]) => row(cap(k), keyed(String(v)))),
     ...(c.span ? [row('Dates', { kind: 'text', text: spanText(c.span) })] : []),
@@ -346,6 +357,8 @@ function trackOf(l: ItemPageModel['lifecycle']): TrackStep[] | undefined {
   return path.map((s, i) => ({ text: cap(s.text), at: i < now ? 'past' : i === now ? 'now' : 'next' }));
 }
 
+const stepOf = (x: ItemPageModel['card']['related']['chain'][number]): ChainStep => ({ key: x.key, url: x.url, title: x.title, state: { text: cap(x.state.text), cls: x.state.cls } });
+
 /** The page of one item, laid out for the app. */
 export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel): ItemModel {
   const c = m.card;
@@ -388,7 +401,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(flow ? { flow } : {}),
     ...(ws && r.partsTotal ? { plan: planHref(ws.slug, c.key) } : {}),
     ...(c.source ? { source: { said: `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`, ticket: c.source.ticket, url: c.source.url } } : {}),
-    ...(parent ? { partOf: { above: r.chain.slice(0, -1).map((x) => ({ key: x.key, url: x.url, title: x.title })), parent: { key: parent.key, url: parent.url, title: parent.title } } } : {}),
+    ...(parent ? { partOf: { above: r.chain.slice(0, -1).map(stepOf), parent: { ...stepOf(parent), ...(m.parent?.parts.total ? { parts: m.parent.parts } : {}), ...(m.parent?.asks ? { asks: m.parent.asks } : {}) } } } : {}),
+    ...(c.asker ? { asker: c.asker } : {}),
     state: { text: cap(c.stateText), moves, ...(ask ? { ask } : {}), yours: c.moving?.kind === 'person' && c.moving.who === m.reader, says: standsOf(c, m.me) },
     ...(m.step ? { sprout: { button: m.step.button, lead: shaped.short || !moves.some((o) => o.way === 'on') } } : {}),
     ...(shaped.sendBack ? { sendBack: shaped.sendBack } : {}),

@@ -44,6 +44,7 @@ import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
 import type { ItemPageModel } from './item-page.ts';
+import { parentTurn } from './item-parent.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
@@ -234,8 +235,11 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const keys = await linksFor(ctx, p, [...keysOf(body, alignment?.brief ?? '', alignment?.line?.ref ?? '', ...tl.entries.flatMap((e) => (e.text ? [e.text] : [])), ...ends.flatMap((e) => (e.summary ? [e.summary] : [])), working.runs.question?.text ?? ''), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), ...ends.flatMap((e) => (e.evidence ?? []).flatMap((x) => x.proof)), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
     const def = f.kind.definition;
     const shown = new Set(shownStates(def, levelOf('check', def.steps, spaceSteps(ws?.settings))).map((x) => x.id));
+    const up = card.related.chain[card.related.chain.length - 1];
+    const parent = up ? await parentTurn(ctx, p, up.key) : undefined;
     const page: ItemPageModel = {
       card,
+      parent,
       keys,
       body,
       moves,

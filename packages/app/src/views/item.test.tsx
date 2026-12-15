@@ -45,39 +45,25 @@ describe('an item', () => {
     expect(said({ ...item(), feedback: true })).toBe(true);
   });
 
-  test('wears its chain, its title, the track of its states, its moves as buttons, its facts, and its record in folds', () => {
-    const { container } = drawIn(<ItemView view={{ kind: 'item', item: item() }} />);
-    // The trail names each step by its title, its key on hover.
-    expect([...container.querySelectorAll('.cs-part li a')].map((a) => [a.textContent, a.getAttribute('title')])).toEqual([
-      ['Checkout', 'SW-1'],
-      ['Prices', 'SW-2'],
-    ]);
-    expect(container.querySelector('h1.l')?.textContent).toBe('Cache the price list');
-    expect(container.querySelector('.psub a.key')?.getAttribute('href')).toBe('/w/shop/work/SW-4');
-    expect(container.querySelector('.psub a[href="/w/shop/flow/SW"]')?.textContent).toBe('How Shop work flows');
-    // Where it stands reads off the track: the state passed, the one now, and the one ahead.
-    expect([...container.querySelectorAll('.it-track li')].map((li) => [li.textContent, li.className])).toEqual([
-      ['Open', 'past'],
-      ['Doing', 'now'],
-      ['Review', 'next'],
-    ]);
-    expect(container.querySelector('.it-track li[aria-current=step]')?.textContent).toBe('Doing');
-    // It says where it stands in a sentence, then the move on is the primary button; a move aside is quiet.
-    expect(container.querySelector('.it-who')?.textContent).toBe('Doing since today. Nobody works on it now.Your move.');
+  test('names its parent with its state, and when the parent waits on the reader, the way there leads the moves', () => {
+    const asks = item();
+    const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...asks, partOf: { ...asks.partOf!, parent: { ...asks.partOf!.parent, asks: 'answer its question' } } } }} />);
+    expect(container.querySelector('.ic-up .ic-parent')?.getAttribute('href')).toBe('/w/shop/work/SW-2');
+    expect(container.querySelector('.ic-up-st')?.textContent).toBe('Triage, 1 of 3 parts done');
+    expect(container.querySelector('.ic-flag')?.textContent).toBe('Waits on you');
+    const lead = container.querySelector('.ic-move .btn.primary');
+    expect([lead?.textContent, lead?.getAttribute('href')]).toEqual(['Open SW-2', '/w/shop/work/SW-2']);
     expect([...container.querySelectorAll('.it-moves > button')].map((b) => [b.textContent, b.className])).toEqual([
-      ['Submit', 'btn primary'],
+      ['Submit', 'btn'],
       ['Drop', 'btn ghost'],
     ]);
-    expect(container.querySelector('.it-facts')?.textContent).toBe('Owner AUA UserSize MSet dates');
-    expect([...container.querySelectorAll('details.it-fold > summary b')].map((b) => b.textContent)).toEqual(['Activity', 'Details']);
-    const groups = [...container.querySelectorAll('details.cs-group')] as HTMLDetailsElement[];
-    expect(groups.map((g) => g.querySelector('b')?.textContent)).toEqual(['People', 'Plan', 'Where it comes from']);
-    expect(container.querySelector('.rec-props .role')?.textContent).toBe('Holder');
-    expect(container.querySelector('.rec-props .pill.bad')?.textContent).toBe('Overdue');
-    expect(container.querySelector('.rec-props code')?.textContent).toBe('ABC-9');
+    // A parent whose move is someone else's sends the reader nowhere: the move on leads.
+    const plain = drawIn(<ItemView view={{ kind: 'item', item: item() }} />).container;
+    expect(plain.querySelector('.ic-flag')).toBeNull();
+    expect(plain.querySelector('.ic-move .btn.primary')?.textContent).toBe('Submit');
   });
 
-  test('leads with when it should be done, the work it waits on and frees with their states, and keeps its runs in the activity', () => {
+  test('says when it should be done, lists every link with its state, and names open work it waits on as a need', () => {
     const forecast: NonNullable<ItemModel['forecast']> = { head: 'Done when you approve it', sub: 'if sent back, likely Dec 14, almost surely by Dec 18', range: { likely: 0.4, surely: 0.8, likelyText: 'Dec 14', surelyText: 'Dec 18' }, basis: { html: 'From 12 finished items.' }, review: true };
     const links: NonNullable<ItemModel['links']> = {
       groups: [
@@ -89,33 +75,31 @@ describe('an item', () => {
     };
     const runs: RunsShown = { api, rounds: [], total: 0, live: null, author: true };
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: item({ forecast, links, agents: { runs } }) }} />);
-    expect(container.querySelector('.it-fc h2')?.textContent).toBe('Done when you approve it');
-    expect(container.querySelector('.it-fc-sub')?.textContent).toBe('if sent back, likely Dec 14, almost surely by Dec 18');
-    expect(container.querySelector('.it-fc-line')?.getAttribute('aria-label')).toBe('Likely Dec 14, almost surely by Dec 18');
-    expect(container.querySelector('.it-fc-basis')?.textContent).toBe('From 12 finished items.');
-    expect([...container.querySelectorAll('.it-chain li')].map((li) => [li.querySelector('.key')?.textContent, li.querySelector('.st')?.textContent])).toEqual([
+    expect(container.querySelector('.ic-fc-h')?.textContent).toBe('Done when you approve it');
+    expect(container.querySelector('.ic-fc-line')?.getAttribute('aria-label')).toBe('Likely Dec 14, almost surely by Dec 18');
+    expect([...container.querySelectorAll('.ic-links li')].map((li) => [li.querySelector('.key')?.textContent, li.querySelector('.st')?.textContent])).toEqual([
       ['SW-7', 'Doing'],
       ['SW-9', 'Open'],
+      ['SHOP-2001', undefined],
     ]);
-    // The rest of its links stay in their fold; the runs have no card of their own.
-    expect([...container.querySelectorAll('#links .cs-group, #links h3')].some((e) => e.textContent?.includes('Waits on'))).toBe(false);
-    expect(container.querySelector('.cs-card .item-runs, .cs-side .item-runs')).toBeNull();
+    // Open work it waits on is what the move needs from elsewhere.
+    expect([...container.querySelectorAll('.ic-needs li .key')].map((k) => k.textContent)).toEqual(['SW-7']);
   });
 
   test('a reader with moves open reads Your move only when the one fold names them, never while a run moves it (ORC-4026)', () => {
     const base = item();
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: { ...base, state: { ...base.state, yours: false } } }} />);
-    expect(container.querySelector('.it-who')?.textContent).toBe('Doing since today. Nobody works on it now.');
-    expect(container.querySelector('.it-band')?.className).toBe('it-band');
+    expect(container.querySelector('.ic-says')?.textContent).toBe('Doing since today. Nobody works on it now.');
+    expect(container.querySelector('.ic-whose')?.textContent).toBe('Where it stands');
     expect([...container.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).toEqual(['Submit', 'Drop']);
   });
 
   test('an item standing aside of its track says its state and who holds it in the band, to a reader with no move', () => {
     const { track: _, ...rest } = item({ cls: 'parked', state: { text: 'Dropped', moves: [], yours: false, says: 'Dropped on Sun, Nov 29. A User is on it.' }, holders: ['user@example.com'] });
     const { container } = drawIn(<ItemView view={{ kind: 'item', item: rest }} />);
-    expect(container.querySelector('.it-track')).toBeNull();
-    expect(container.querySelector('.it-state')?.textContent).toBe('Dropped on Sun, Nov 29. A User is on it.');
-    expect(container.querySelector('.it-who b')).toBeNull();
+    expect(container.querySelector('.ic-track')).toBeNull();
+    expect(container.querySelector('.ic-says')?.textContent).toBe('Dropped on Sun, Nov 29. A User is on it.');
+    expect(container.querySelector('.ic-whose')?.textContent).toBe('Where it stands');
   });
 
   test('a move that needs no note goes at once; one that needs a note opens its form and sends it', async () => {
@@ -159,7 +143,7 @@ describe('an item', () => {
     const sent = wire(() => ({ status: 201, body: { id: 'cnv_9', title: 'About SW-3', state: 'done', model: 'm', mode: 'default', updatedAt: '2026-01-05T09:00:00.000Z' } }));
     const m: ItemModel = { ...item(), state: { text: 'Shaping', yours: true, says: 'Shaping since today.', moves: item().state.moves.filter((o) => o.way !== 'on'), ask: 'The plan needs a size before it can be approved.' }, sprout: { button: 'Shape it with Sprout', lead: true } };
     const { container } = drawWith(m);
-    expect(container.querySelector('.it-who')?.textContent).toContain('The plan needs a size before it can be approved.');
+    expect(container.querySelector('.ic-ask')?.textContent).toBe('The plan needs a size before it can be approved.');
     const lead = container.querySelector('.it-moves > .btn.primary')!;
     expect(lead.textContent).toBe('Shape it with Sprout');
     fireEvent.click(lead);
@@ -187,7 +171,7 @@ describe('an item', () => {
     const { container } = drawWith(item());
     fireEvent.click(container.querySelector('.it-moves > button')!);
     await settle();
-    const err = container.querySelector('.it-band > .work-error') as HTMLElement;
+    const err = container.querySelector('.ic-now > .work-error') as HTMLElement;
     expect(err.hidden).toBe(false);
     expect(err.textContent).toBe('SW-4 changed since you opened it.');
     fireEvent.click(container.querySelector('.it-moves > button')!);
@@ -202,14 +186,14 @@ describe('an item', () => {
     expect(container.querySelector('.iq')?.textContent).toContain('Which cache should it use?');
     // The question leads the page (VAN-3147): its title, why now, and the pick's reason; Still to do stays in Done when, and no move leads.
     const page = container.querySelector('.item-case')!;
-    expect(page.querySelector('.ym')!.compareDocumentPosition(page.querySelector('.it-band')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(page.querySelector('.ym')!.compareDocumentPosition(page.querySelector('.ic-move')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelector('.iq-h')?.textContent).toBe('Cache');
     expect(container.querySelector('.iq-why')?.textContent).toBe('Why now: The deploy waits on it.');
     expect(container.querySelector('.iq-because')?.textContent).toBe('Why Redis: Every server reads the same prices.');
     expect(container.querySelector('.ym-left')).toBeNull();
-    expect(container.querySelector('.it-band .btn.primary')).toBeNull();
+    expect(container.querySelector('.ic-move .btn.primary')).toBeNull();
     expect([...container.querySelectorAll('.it-moves > button')].map((b) => b.textContent)).not.toContain('Submit');
-    expect(container.querySelector('.it-band b')?.textContent ?? '').not.toBe('Your move.');
+    expect(container.querySelector('.ic-whose')?.textContent).toBe('Waits on your answer');
     expect([...container.querySelectorAll('.ym-acts > button')].map((b) => b.textContent)).toEqual(['Mark done']);
     fireEvent.keyDown(document.body, { key: '1' });
     await act(() => new Promise((r) => setTimeout(r, 260)));
@@ -266,7 +250,7 @@ describe("an item's sections", () => {
     expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([['PUT', '/api/v1/items', { item: 'SW-4', labels: { start: '2026-12-11', due: null } }]]);
     // A reader who may not set them sees the days, and no form.
     const read = drawIn(<ItemView view={{ kind: 'item', item: item({ days: { due: '2026-12-18', edit: false } }) }} />).container;
-    expect([...read.querySelectorAll('.it-facts > span')].map((c) => c.textContent)).toContain('Due 2026-12-18');
+    expect([...read.querySelectorAll('.ic-fact dd')].map((c) => c.textContent)).toContain('Due 2026-12-18');
     expect(read.querySelector('button.it-fact-btn')).toBeNull();
   });
 
@@ -331,7 +315,7 @@ describe("an item's activity", () => {
 
   test('filters by writer, folds quiet agent steps, and says how many older events it hides', () => {
     const { container } = drawWith(item({ timeline }));
-    expect(container.querySelector('#activity > summary')?.textContent).toBe('Activity4');
+    expect(container.querySelector('#activity > h2')?.textContent).toBe('Activity4');
     expect(container.querySelectorAll('.tl-list > li')).toHaveLength(2);
     expect(container.querySelector('.tl-fold .tl-what')?.textContent).toBe('The agent finished, 1 h 0 min, 2 steps');
     expect(container.querySelector('.tl-steps small')?.textContent).toBe('State: OpenDoing');
@@ -367,7 +351,7 @@ describe("an item's activity", () => {
     open.unmount();
     const snoozed = drawWith(item({ snooze: { choices: ['Tomorrow'], until: 'Mon Dec 14', auto: true } }));
     expect(snoozed.container.querySelector('.snooze')).toBeNull();
-    expect(snoozed.getByText(/Snoozed until Mon Dec 14, the day its first part starts/)).toBeTruthy();
+    expect(snoozed.getByText(/Until Mon Dec 14, the day its first part starts/)).toBeTruthy();
     fireEvent.click(snoozed.getByText('Unsnooze'));
     await settle();
     expect(sent[1]).toMatchObject({ url: `${api}/release`, body: { snooze: true } });

@@ -1,6 +1,6 @@
 /**
  * Who owns an item and who works on it, set from its page (VANW-913). Each
- * is a fact on the item's line; a reader the model lets set it opens a form
+ * is a fact of the rail; a reader the model lets set it opens a form
  * under the line, the same way the days open. Owner goes through the item
  * write (`PUT /items`), who works on it through hold and release, the verbs
  * agents call.
@@ -12,6 +12,7 @@ import { everyone } from '../lib/people.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Nobody, PersonLine } from '../kit/marks.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
+import { Fact } from './item-lead.tsx';
 
 /** An address field that offers the organization's people by name. */
 export function PersonField({ label }: { readonly label: string }) {
@@ -35,16 +36,16 @@ export function OwnerFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
   const who = m.owner ? <PersonLine who={toWho(m.owner)} me={m.me} /> : <Nobody />;
-  if (!m.assign?.owner) return <span>Owner {who}</span>;
+  if (!m.assign?.owner) return <Fact label="Owner">{who}</Fact>;
   const set = (owner: string | null): void => void w.run('PUT', '/api/v1/items', { item: m.key, owner }).then((ok) => ok && setOpen(false));
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     set(personIn(e));
   };
   return (
-    <>
+    <Fact label="Owner">
       <button type="button" className="it-fact-btn" aria-expanded={open} aria-label="Change the owner" onClick={() => setOpen(!open)}>
-        Owner {who}
+        {who}
       </button>
       {open ? (
         <form className="work-move it-note it-assign" onSubmit={submit} aria-label="Owner">
@@ -66,7 +67,7 @@ export function OwnerFact({ m }: { readonly m: ItemModel }) {
           <WriteError text={w.error} />
         </form>
       ) : null}
-    </>
+    </Fact>
   );
 }
 
@@ -74,9 +75,8 @@ export function OwnerFact({ m }: { readonly m: ItemModel }) {
 export function HoldersFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
-  if (!m.holders.length && !m.assign?.hold) return null;
   const who = m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={toWho(h)} me={m.me} />) : <Nobody />;
-  if (!m.assign?.hold) return <span>Working on it {who}</span>;
+  if (!m.assign?.hold) return <Fact label="Working on it">{who}</Fact>;
   const hold = (person: string): void => void w.run('POST', `${m.api}/hold`, { person }).then((ok) => ok && setOpen(false));
   const release = (person: string): void => void w.run('POST', `${m.api}/release`, { person });
   const submit = (e: FormEvent<HTMLFormElement>): void => {
@@ -84,9 +84,9 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
     hold(personIn(e));
   };
   return (
-    <>
+    <Fact label="Working on it">
       <button type="button" className="it-fact-btn" aria-expanded={open} aria-label="Change who works on it" onClick={() => setOpen(!open)}>
-        Working on it {who}
+        {who}
       </button>
       {open ? (
         <form className="work-move it-note it-assign" onSubmit={submit} aria-label="Working on it">
@@ -113,6 +113,6 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
           <WriteError text={w.error} />
         </form>
       ) : null}
-    </>
+    </Fact>
   );
 }
