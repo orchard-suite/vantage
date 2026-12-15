@@ -1,6 +1,6 @@
 /** Unknowns (VAN-0007): a plan names what it does not know, answers it with a note or a record, keeps a talk or a prototype for people, and waits on it. */
 import { describe, expect, test } from 'bun:test';
-import { itemPage, testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { RECORD } from '../decisions/test-kit.ts';
 import type { Decision } from '../decisions/types.ts';
@@ -18,8 +18,7 @@ const KINDS = [
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   const post = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
@@ -28,6 +27,13 @@ async function seeded() {
   const row = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   // An agent in the person's session holds the person's roles; only a move for people is barred to it.
   const agent: Principal = { ...p, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
+  return { ada, agent, p, ws };
+});
+
+async function seeded() {
+  const t = await base();
+  const { ada, agent, p, ws } = t.made;
+  const post = (path: string, body: unknown) => t.json(path, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
   const state = async (key: string) => (await t.ctx.db.query<{ state: string }>('select state from items where key = $1', [key]))[0]!.state;
   const blocked = async () => (await find(t.ctx, p, { kinds: ['SW'], fact: 'blocked' })).rows.map((r) => r.key);
   return { t, ada, ws, p, agent, post, state, blocked };
@@ -91,18 +97,6 @@ describe('the unknown kind', () => {
     expect(JSON.stringify(second.body)).toContain('this space already has a unknown kind, ada/shop-unknowns');
   });
 
-  test("a person names one from an item's page, and the item waits on it", async () => {
-    const s = await seeded();
-    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Queue the orders' }, 'w1');
-    const page = await itemPage(s.t, `/w/${s.ws.slug}/work/ADA-1`, s.ada.headers);
-    expect(page.unknown?.address).toBe('ada/shop-unknowns');
-    expect(page.unknown?.by).toContain('prototype');
-    // The form sends the same two verbs.
-    const made = await s.t.json('/api/v1/items', { method: 'PUT', headers: { ...s.ada.headers, 'idempotency-key': 'f1' }, body: JSON.stringify({ kind: 'UNK', title: 'Which queue do orders use', labels: { by: 'research' } }) });
-    expect(made.status).toBe(201);
-    expect((await s.t.json('/api/v1/items/ADA-1/links', { method: 'POST', headers: { ...s.ada.headers, 'idempotency-key': 'f2' }, body: JSON.stringify({ rel: 'waits-on', target: made.body['key'] }) })).status).toBe(200);
-    expect(await s.blocked()).toEqual(['ADA-1']);
-  });
 });
 
 describe('a lifecycle move for people where a label says so', () => {

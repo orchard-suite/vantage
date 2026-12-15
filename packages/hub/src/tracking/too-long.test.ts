@@ -1,6 +1,6 @@
 /** A refusal for text that is too long says how long the text was, so the retry cuts it to fit in one try. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { leaseAct } from '../leases/verb.ts';
 import { checkEntry, TIME_NOTE_MAX } from '../time/log.ts';
@@ -39,19 +39,24 @@ const thrown = (run: () => unknown): string => {
 };
 const said = (n: number): string => 'w'.repeat(n);
 
-async function world() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   const p = me.principal;
   await put(t.ctx, p, { kind: 'SW', title: 'Cache the prices', body: '## Done when\n\n- Prices load from the cache.\n' }, 'p1');
+  return { me, p };
+});
+
+async function seeded() {
+  const t = await base();
+  const { me, p } = t.made;
   return { t, p, headers: me.headers };
 }
 
 describe('a too-long title says its length', () => {
   test('a written title, and a copied one past the stored limit', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     const written = await refusal(put(t.ctx, p, { kind: 'SW', title: said(WRITTEN_TITLE_MAX + 15) }, 'w1'));
     expect(written.message).toStartWith(`this title is ${WRITTEN_TITLE_MAX + 15} characters; a title is 1 to ${WRITTEN_TITLE_MAX} characters`);
     expect(written.message).toContain('guide#writing-for-a-person');
@@ -61,7 +66,7 @@ describe('a too-long title says its length', () => {
   });
 
   test('a new plan started like one', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(stamp(t.ctx, p, 'AUTH-1', { title: said(WRITTEN_TITLE_MAX + 1) }, 's1'))).message).toStartWith(`this title is ${WRITTEN_TITLE_MAX + 1} characters; a title is 1 to ${WRITTEN_TITLE_MAX}`);
   });
 
@@ -73,7 +78,7 @@ describe('a too-long title says its length', () => {
   });
 
   test('a piece of a split', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     const e = await refusal(reshape(t.ctx, p, 'AUTH-1', { do: 'split', into: [{ title: 'Cache the list prices' }, { title: said(WRITTEN_TITLE_MAX + 2) }] }, 'r1'));
     expect(e.message).toStartWith(`this title is ${WRITTEN_TITLE_MAX + 2} characters; each piece has a title`);
   });
@@ -81,13 +86,13 @@ describe('a too-long title says its length', () => {
 
 describe('every other too-long text on an item says its length', () => {
   test('a note, alone and with a move', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(note(t.ctx, p, 'AUTH-1', said(NOTE_MAX + 1), 'n1'))).message).toStartWith(`this note is ${NOTE_MAX + 1} characters; a note is at most ${NOTE_MAX}`);
     expect((await refusal(move(t.ctx, p, 'AUTH-1', { to: 'doing', note: said(NOTE_MAX + 2) }, 'm1'))).message).toStartWith(`this note is ${NOTE_MAX + 2} characters`);
   });
 
   test('an edited note, and the reason a note is taken back', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     await note(t.ctx, p, 'AUTH-1', 'The cache sits beside the shop.', 'n1');
     const id = Number((await t.ctx.db.query<{ position: string }>("select e.position from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'noted'"))[0]!.position);
     expect((await refusal(editNote(t.ctx, p, 'AUTH-1', { id, text: said(NOTE_MAX + 3) }, 'e1'))).message).toStartWith(`this note is ${NOTE_MAX + 3} characters`);
@@ -95,7 +100,7 @@ describe('every other too-long text on an item says its length', () => {
   });
 
   test('a question, an answer it offers, its answer, and its withdrawal', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(ask(t.ctx, p, 'AUTH-1', said(QUESTION_MAX + 1), 'q1', { header: 'A question', why: 'The work waits on it.', words: true }))).message).toStartWith(`this question is ${QUESTION_MAX + 1} characters; a question is at most ${QUESTION_MAX}`);
     expect(thrown(() => optionsOf(['Yes', said(OPTION_MAX + 5)]))).toStartWith(`this answer is ${OPTION_MAX + 5} characters; each answer a question offers`);
     await ask(t.ctx, p, 'AUTH-1', '**May the cache keep prices for an hour?**', 'q2', choose('Yes', 'No'));
@@ -104,7 +109,7 @@ describe('every other too-long text on an item says its length', () => {
   });
 
   test("a run's summary and handoff, and what it was handed", async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(claim(t.ctx, p, 'AUTH-1', undefined, 'c0', { words: said(HANDOUT_WORDS_MAX + 1) }))).message).toStartWith(`this order is ${HANDOUT_WORDS_MAX + 1} characters`);
     expect((await refusal(claim(t.ctx, p, 'AUTH-1', undefined, 'c0', { words: 'Cache the prices.', name: said(HANDOUT_NAME_MAX + 1) }))).message).toStartWith(`this name is ${HANDOUT_NAME_MAX + 1} characters`);
     expect((await refusal(claim(t.ctx, p, 'AUTH-1', undefined, 'c0', { words: 'Cache the prices.', query: said(HANDOUT_WORDS_MAX + 2) }))).message).toStartWith(`this query is ${HANDOUT_WORDS_MAX + 2} characters`);
@@ -114,28 +119,28 @@ describe('every other too-long text on an item says its length', () => {
   });
 
   test("a tick's evidence and the note that opens one again", async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(tick(t.ctx, p, 'AUTH-1', { criterion: 1, check: said(EVIDENCE_MAX + 1) }, 't1'))).message).toStartWith(`this evidence is ${EVIDENCE_MAX + 1} characters`);
     expect((await refusal(tick(t.ctx, p, 'AUTH-1', { criterion: 1, open: true, note: said(NOTE_MAX + 1) }, 't2'))).message).toStartWith(`this note is ${NOTE_MAX + 1} characters`);
   });
 
   test('the note that says a stale item still holds', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(holds(t.ctx, p, 'AUTH-1', { note: said(NOTE_MAX + 1) }, 'h1'))).message).toStartWith(`this note is ${NOTE_MAX + 1} characters`);
   });
 
   test('a lease note', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(leaseAct(t.ctx, p, { address: 'AUTH-1', note: said(NOTE_MAX + 1) }))).message).toStartWith(`this note is ${NOTE_MAX + 1} characters`);
   });
 
   test('a text label', async () => {
-    const { t, p } = await world();
+    const { t, p } = await seeded();
     expect((await refusal(put(t.ctx, p, { kind: 'SW', title: 'Cache the sale prices', labels: { risk: said(LABEL_TEXT_MAX + 1) } }, 'l1'))).message).toStartWith(`this label is ${LABEL_TEXT_MAX + 1} characters; label risk is text of at most ${LABEL_TEXT_MAX}`);
   });
 
   test('an order sent to the hold route', async () => {
-    const { t, headers } = await world();
+    const { t, headers } = await seeded();
     const r = await t.json('/api/v1/items/AUTH-1/hold', { method: 'POST', headers: { ...headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ claim: true, handout: { words: said(2001) } }) });
     expect(r.status).toBe(400);
     expect(JSON.stringify(r.body)).toContain('this order is 2001 characters');

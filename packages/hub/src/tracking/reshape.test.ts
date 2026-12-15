@@ -1,6 +1,6 @@
 /** Reshaping work (VAN-0007): a criterion to a part and back, a split, and a merge, each one act through the gate, and each a change a proposal carries. */
-import { afterEach, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { describe, expect, test } from 'bun:test';
+import { world } from '../testing.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { itemPart } from '../text/items.ts';
 import { findItem } from './access.ts';
@@ -8,10 +8,6 @@ import { refusal, SHAPED } from './footing-kit.ts';
 import { claim } from './work.ts';
 import { link, move, note, put } from './write.ts';
 
-const opened: TestApp[] = [];
-afterEach(async () => {
-  for (const t of opened.splice(0)) await t.ctx.db.close();
-});
 
 const KINDS = [
   'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work, parts: [TW] }\nviews: []\n',
@@ -21,14 +17,18 @@ const KINDS = [
 const TWO = '## Done when\n\n- A price shows in a second.\n- The cache empties when a price changes,\n  within a minute.\n';
 
 /** ADA-1 with two criteria, and the act each test makes on it. */
-async function world() {
-  const t = await testApp();
-  opened.push(t);
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = ada.principal;
   await put(t.ctx, p, { kind: 'TW', title: 'Prices load fast', owner: 'me', body: TWO }, 'w1');
+  return { p };
+});
+
+async function seeded() {
+  const t = await base();
+  const { p } = t.made;
   const act = (a: Parameters<typeof runAction>[2]) => runAction(t.ctx, p, a);
   const item = async (key: string) => (await findItem(t.ctx, p, key)).item;
   const part = async (key: string, name: string) => (await itemPart(t.ctx, p, key, name))!;
@@ -44,7 +44,7 @@ async function world() {
 
 describe('a criterion and a part', () => {
   test('a criterion becomes a part in one act, and a part with no work of its own becomes a criterion again', async () => {
-    const { t, p, act, item, part } = await world();
+    const { t, p, act, item, part } = await seeded();
     expect((await act({ item: 'ADA-1', promote: { criterion: 2 } })).line).toBe("ADA-1's criterion 2 is now ADA-2, a part of it");
     const two = await item('ADA-2');
     expect(two.title).toBe('The cache empties when a price changes, within a minute.');
@@ -64,7 +64,7 @@ describe('a criterion and a part', () => {
 
 describe('a split', () => {
   test('makes new pieces under the same parent, each marked split from its source with the links chosen, and closes the source', async () => {
-    const { t, p, act, item, part, approved } = await world();
+    const { t, p, act, item, part, approved } = await seeded();
     const source = await approved('Cache the prices', 'one');
     await put(t.ctx, p, { kind: 'TW', title: 'Pick a cache', owner: 'me', parent: 'ADA-1' }, 'w3');
     await link(t.ctx, p, source, { rel: 'waits-on', target: 'ADA-3' }, 'l1');
@@ -86,7 +86,7 @@ describe('a split', () => {
 
 describe('a merge', () => {
   test("carries the other's notes and links over, parks it with a link, and sends approved work back to be approved again", async () => {
-    const { t, p, act, item, part, approved } = await world();
+    const { t, p, act, item, part, approved } = await seeded();
     const kept = await approved('Cache the prices', 'one');
     await put(t.ctx, p, { kind: 'TW', title: 'Cache the sale prices', owner: 'me', parent: 'ADA-1' }, 'w3');
     await note(t.ctx, p, 'ADA-3', 'Sales change prices every hour.', 'n1');
@@ -110,7 +110,7 @@ describe('a merge', () => {
 
 describe('a proposal', () => {
   test('carries a split and a merge, shown in its diff, each landing as its events naming the proposal when its owner accepts', async () => {
-    const { t, p, act, item, part, approved } = await world();
+    const { t, p, act, item, part, approved } = await seeded();
     await approved('Cache the prices', 'one');
     await put(t.ctx, p, { kind: 'TW', title: 'Warm the cache', owner: 'me', parent: 'ADA-1' }, 'w3');
     await put(t.ctx, p, { kind: 'TW', title: 'Warm the cache at night', owner: 'me', parent: 'ADA-1' }, 'w4');

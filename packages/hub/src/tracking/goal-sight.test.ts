@@ -1,6 +1,6 @@
 /** A goal's line of sight (VAN-2035): a reader of one goal sees every goal above it and beside it, a little of each, and nothing more of one they may not open. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import type { HttpError } from '../http.ts';
 import { setArea } from '../areas/area.ts';
@@ -17,8 +17,7 @@ import { fractions } from './goal-parts.ts';
  * the first department goal. Ada keeps every space. Bob owns one team goal
  * and belongs to no space, so that goal is the only one he may open.
  */
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const a = ada.principal;
@@ -39,6 +38,12 @@ async function seeded() {
   await link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'DEPT-1', share: 70 }, 'l4');
   await measure(t.ctx, a, 'TEAM-1', { value: 5, note: 'Half the services moved.' }, 'm1');
   await measure(t.ctx, a, 'TEAM-2', { value: 10, note: 'Every service deploys daily.' }, 'm2');
+  return { a, bob };
+});
+
+async function seeded() {
+  const t = await base();
+  const { a, bob } = t.made;
   const sight = async (p: typeof a, key: string) => sightOf(t.ctx, p, (await findItem(t.ctx, p, key)).item, '2026-07-01');
   /** Puts a goal in Ada's protected area, as a move into it leaves it. */
   const protect = async (key: string): Promise<void> => {

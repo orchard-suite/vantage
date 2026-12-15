@@ -1,6 +1,6 @@
 /** Past sessions are joined from their pieces (VAN-3167): a connection's run whole, a run of many sessions by stretches, and only by their own person. */
 import { describe, expect, test } from 'bun:test';
-import { testApp } from '../testing.ts';
+import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { eventKeys } from '../models/event-keys.ts';
@@ -23,8 +23,7 @@ const HOUR = 3_600_000;
 const ago = (hours: number): string => new Date(Date.now() - hours * HOUR).toISOString();
 const [FROM, TO] = [new Date(Date.now() - 24 * HOUR), new Date(Date.now() + HOUR)];
 
-async function seeded() {
-  const t = await testApp();
+const base = world(async (t) => {
   const me = await t.bearer('author');
   const other = await t.bearer('stranger');
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
@@ -32,6 +31,12 @@ async function seeded() {
   for (const [i, title] of ['Cache the prices', 'Read through the cache'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'me' }, `p${i}`);
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'claude-code', host: 'laptop-1' });
   const as: Principal = { ...me.principal, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp' };
+  return { agent, as, me, other };
+});
+
+async function seeded() {
+  const t = await base();
+  const { agent, as, me, other } = t.made;
   /** A call that names its run, and one that names none: the hub files it under the agent. */
   const run = (id: string): Principal => ({ ...as, run: id });
   const rows = (): Promise<{ id: string; events: number }[]> => t.ctx.db.query<{ id: string; events: number }>('select id, events from runs order by id');
