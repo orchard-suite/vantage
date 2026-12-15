@@ -37,7 +37,7 @@ workspaces:
 `;
 
 function record(title: string, header: Record<string, unknown>, category = 2): string {
-  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy it was needed.\n\n## Decision\n\nWhat was decided.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 const line = (text: string, topic?: string) => ({ position: { line: text, binding: 'must', binds: ['systems'], ...(topic ? { topic } : {}) } });
@@ -60,7 +60,7 @@ describe('topics a scope hands out', () => {
     await admin.call('vantage_write', {
       writes: [
         { address: 'PLAT', text: record('Deploy through the pipeline', line('Every workload deploys through the release pipeline.', 'platform'), 1) },
-        { address: 'PLAT', text: record('Plan in cycles', line('The platform team plans in two week cycles.')) },
+        { address: 'PLAT', text: record('Plan in cycles', line('The platform team plans in cycles.')) },
         { address: 'SEC', text: record('Scan every image', line('Every image is scanned before it runs.', 'security')) },
       ],
     });

@@ -2858,6 +2858,27 @@ the systems they decide about (VAN-3001).
   `vantage.decision.rulings` by outcome and by who acted (person, deputy,
   agent, admin). Where `separate` holds, nobody who wrote a revision of
   the record while it was proposed is among its rulers.
+- **Two parts (VAN-0015).** A record keeps its Decision, what its person
+  decided, apart from its Design, what the agent that wrote it worked
+  out (`decisions.design`). Only the Decision binds: the position line,
+  the standard, alignment, conflicts, and what approved work rests on
+  read it and never the Design. `decisions.said` holds the words of its
+  person the Decision rests on. An agent's write that brings a Decision
+  into force (a new accepted record, an accept, a non-minor change to an
+  accepted Decision) is refused with no `said`, and when the Decision
+  states a figure (a number, in digits or words, or a default) that
+  `said` does not; a position line that states a figure its Decision
+  does not is refused for anyone. A Decision its person wrote with their
+  own hand is their words (`decision_revisions.agent` says which agent
+  wrote a revision, null for a person's own write), and one that was in
+  force before returns as it stood; an agent that rules sends its
+  person's words as the ruling's note, kept in `said`. An agent changes
+  an accepted record's Design with a message and no ruling, and the
+  history reads `Design changed: <why>`. A Design is unproven until one
+  item linked `decision` to its record is done; reads carry `unproven`,
+  and an agent's write that leaves a record accepted while it names an
+  unproven record is refused unless its header says `builds: { <ref>:
+  decision }`.
 - **Proposed revisions (VAN-3087).** A write to an accepted record that
   the gate refuses only because it changes the Decision, Consequences, or
   position is kept as the record's pending revision
@@ -3076,7 +3097,17 @@ by hand, and published in editions (VAN-3018). The code is
   header patch: `accept` applies the pick through the records' own write
   and ruling, `none` closes it and its pair is never filed again,
   `decline` keeps it open for a better pick. The hub runs no model for
-  any of it.
+  any of it. A conflict that names one record is a challenge to it
+  (VAN-0015): a passage of its Decision, a better way as the pick
+  (`amend` or `blend`, never `none`), and the evidence. A passage of a
+  Design is refused for any conflict, since an agent changes a Design
+  itself. A record's open challenges show on its page, in its text
+  (`challenges:`), and in its outline, and reach its rulers as one ask,
+  the oldest with how many wait behind it. Its rulers change the record
+  (`accept`) or rule that it stands (`none`, with a note that says why);
+  the same words, or words inside them, are then refused with that
+  ruling. An agent that settles a conflict whose amendment changes a
+  Decision sends its person's words as the note.
 - **Seams and the write-time check** (VAN-3072). A registry's spine is the
   document `spine` in its workspace; each bullet that starts with a bold
   name and each table row of its pages is a seam, and the records it
@@ -3251,8 +3282,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the tickets, that reports who changed which fields and when without changing
   the item; the timeline reads in the order things happened (VAN-3090). Every run
   also carries the project's setup, its statuses and boards (VAN-3052): each
-  status is one state of the kind's own lifecycle, with the class the mapping
-  gave it or Jira's category and every move between two states drawn, the
+  status is one state of the kind's lifecycle, with the class the mapping
+  gave it or Jira's category, on the nearest shipped base (VAN-3179 point 4):
+  a status the base names takes its state, the kind names the base and draws
+  a free lifecycle only where it differs, and a workflow several projects
+  share is one kind (`tracker-flow-<id>`) each project's kind builds on; the
+  setup names each workflow's base and what fits it poorly; the mirror's own
+  board views give way to a new workflow, and a person's view that names a
+  state it drops holds it back; the
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
   as Jira folds them and its filter as the view's query where it translates (AND,
@@ -4581,7 +4618,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the install in `x-vantage-install`. The in-hub loop of VAN-3082 is not built.
   A template names the kinds of space it fits (`fits`), the settings each
   person picks values for (`settings`), and what counts as work (`work`:
-  `each` runs at every time picked) (VAN-3112). An admin installs it into
+  `each` runs at every time picked) (VAN-3112). A template that offers
+  `every` (`day`, `week`, `month`, `quarter`) runs as often as whoever
+  holds the job picks, a space job's owner for the space, at 06:00 on
+  the estate's clock on the period's first day, on the same trigger as
+  `times`. A template or an install whose model is `strongest` runs on
+  the model `job_settings.strongest` names at each run, which an admin
+  sets and may not clear while an install uses it (VAN-0015). An admin installs it into
   one workspace that fits, or into every workspace of a kind with a rule
   that also reaches each workspace made or changed to fit later; taking
   the rule away removes the installs it made. A template that offers

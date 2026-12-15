@@ -7,7 +7,7 @@ import { grant, seeded } from './test-kit.ts';
 import { ruleDecision } from './rule.ts';
 import { setLayerPolicy } from './policy.ts';
 import { type Policy } from './policy-schema.ts';
-import { supersedeDecision, updateDecision } from './write.ts';
+import { createDecision, supersedeDecision, updateDecision } from './write.ts';
 import { readDecision } from './read.ts';
 import { RECORD } from './test-kit.ts';
 
@@ -182,6 +182,10 @@ describe('agents', () => {
     await expect(ruleDecision(s.t.ctx, agent, p.ref, { accept: true })).rejects.toThrow(/agents: true/);
     await s.policy({ rulers: ['person:bob@example.com'], agents: true });
     expect((await ruleDecision(s.t.ctx, agent, p.ref, { accept: true })).status).toBe('accepted');
+    // A record an agent wrote binds only with its person's words (VAN-0015): the agent that rules sends them as its note, and they stay on the record.
+    const written = await createDecision(s.t.ctx, agent, 'SHOP', { ...RECORD, title: 'Refunds are kept', status: 'proposed', decision: 'Keep refunds.' });
+    await expect(ruleDecision(s.t.ctx, agent, written.ref, { accept: true })).rejects.toThrow(/rule it with note: what your person said/);
+    expect((await ruleDecision(s.t.ctx, agent, written.ref, { accept: true, note: 'yes, keep the refunds' })).said).toEqual(['yes, keep the refunds']);
     // Recording the person's own decision by a write stays open to their agent in a session.
     await s.policy({ rulers: ['person:bob@example.com'] });
     const q = await s.create({ status: 'proposed' });

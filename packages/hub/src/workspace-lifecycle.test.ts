@@ -149,7 +149,7 @@ describe('purging a deleted space (VAN-3077)', () => {
 });
 
 describe('what else an archived space holds (VAN-3077)', () => {
-  const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
+  const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\nsaid: [decide it as written]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
   const REQUESTS = 'title: Old requests\nkind: { prefix: OLDQ, name: Old requests, base: request }\nviews: []\n';
 
   test('its records, its request kind, its publications, and its connectors stop with it, and come back on restore', async () => {

@@ -27,11 +27,15 @@ export interface Template {
   /** What one run works for: a workspace, or one person. */
   readonly runs: 'workspace' | 'personal';
   readonly tools: string;
+  /** The model it names; `strongest` runs on the one the estate names. */
+  readonly model?: string;
+  /** The choices it offers, as the catalog writes them: `every: quarter, month`. */
+  readonly settings?: string;
 }
 
 /** The hub's settings and network for a job case: a catalog that lists these templates, and a runtime that takes every fire and holds every person's grant. */
 export const jobOptions = (...templates: readonly Template[]) => (): TestOptions => {
-  const entities = templates.map((t) => ({ blueprint: 'agent_template', key: t.key, title: t.title, fields: { version: 1, owner: 'lead@example.com', runs: t.runs, tools: t.tools, model: 'claude-model', tested: 'passed' } }));
+  const entities = templates.map((t) => ({ blueprint: 'agent_template', key: t.key, title: t.title, fields: { version: 1, owner: 'lead@example.com', runs: t.runs, tools: t.tools, model: t.model ?? 'claude-model', tested: 'passed', ...(t.settings ? { settings: t.settings } : {}) } }));
   const answer = async (input: string | URL | Request): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     if (url === RUNNER.events) return Response.json({ state: 'queued' }, { status: 202 });

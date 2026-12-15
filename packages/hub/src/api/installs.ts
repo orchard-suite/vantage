@@ -39,10 +39,10 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ templates: read.templates, ...(read.error ? { error: read.error } : {}) });
   });
 
-  reg.add({ method: 'get', path: '/jobs/settings', summary: "The models a job may pick and the organization's monthly cap on what jobs spend", tag: 'jobs' });
+  reg.add({ method: 'get', path: '/jobs/settings', summary: "The models a job may pick, the model the estate names as its strongest, and the organization's monthly cap on what jobs spend", tag: 'jobs' });
   app.get('/jobs/settings', async (c) => c.json(await jobSettings(ctx.db, principal(c).orgId)));
 
-  reg.add({ method: 'put', path: '/jobs/settings', summary: "Set the models a job may pick and the organization's monthly cap on what jobs spend, in US dollars (admin)", tag: 'jobs', body: { models: 'model names', cap: 'dollars a month, or null for none' } });
+  reg.add({ method: 'put', path: '/jobs/settings', summary: "Set the models a job may pick, the model the estate names as its strongest (an install whose model is the word strongest runs on it), and the organization's monthly cap on what jobs spend, in US dollars (admin)", tag: 'jobs', body: { models: 'model names', strongest: 'a model name, or null for none', cap: 'dollars a month, or null for none' } });
   app.put('/jobs/settings', async (c) => c.json(await putJobSettings(ctx, principal(c), await body(c, JobSettingsSchema))));
 
   reg.add({ method: 'get', path: '/installs', summary: "The job installs the caller sees, each with its meter: what its runs cost this month and by month, from the runtime's agent_run entries in the catalog, and what they changed here (every install for an admin)", tag: 'jobs', query: ['workspace'] });

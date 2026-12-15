@@ -39,7 +39,7 @@ workspaces:
 
 function record(title: string, line: string, opts: { topic?: string; status?: string } = {}): string {
   const position = { line, binding: 'must', binds: ['people'], ...(opts.topic ? { topic: opts.topic } : {}) };
-  return `---\n${stringify({ title, status: opts.status ?? 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: opts.status ?? 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 /** Plat, Fin, and Tech, each with a registry, under the tree; one accepted line in Plat's domain and one house line in Fin; the technology steward, a stranger, and an org reader. */
@@ -136,7 +136,7 @@ describe('governance the hub keeps', () => {
 
   test('a proposed record says whom its line would bind, domain or house', async () => {
     const { admin } = await hub();
-    await admin.call('vantage_write', { writes: [{ address: 'FIN', text: record('Receipts kept', 'Receipts are kept seven years.', { status: 'proposed' }) }, { address: 'PLAT', text: record('Images scanned', 'Every image is scanned.', { status: 'proposed', topic: 'platform' }) }] });
+    await admin.call('vantage_write', { writes: [{ address: 'FIN', text: record('Receipts kept', 'Receipts are kept.', { status: 'proposed' }) }, { address: 'PLAT', text: record('Images scanned', 'Every image is scanned.', { status: 'proposed', topic: 'platform' }) }] });
     expect(await admin.call('vantage_outline', { address: 'PLAT-2002' })).toContain('reach if accepted: binds all of Acme, by the platform domain');
     expect(await admin.call('vantage_outline', { address: 'FIN-2002' })).toContain('reach if accepted: binds Finance and every scope below it, as a house line');
   });

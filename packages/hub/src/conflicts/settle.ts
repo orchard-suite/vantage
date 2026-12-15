@@ -24,6 +24,7 @@ import { updateDecision } from '../decisions/write.ts';
 import { conflictOf, lockStandards, type ConflictRow } from '../standards/repo.ts';
 import { personOf } from '../standards/steward.ts';
 import { conflictRulers, fieldHolding, KEPT, pickOf, readRecordText, recordConflictText, RECORD_RULINGS, type RecordRuling } from './records.ts';
+import { checkChallenge, isChallenge } from './challenge.ts';
 
 export const SettleSchema = z.union([
   z.object({ accept: z.literal(true), note: z.string().trim().min(1).max(500).optional() }).strict(),
@@ -46,22 +47,27 @@ async function close(ctx: AppContext, c: ConflictRow, state: 'settled' | 'dismis
 }
 
 /** Applies an accepted amend pick: the changed record's passage swapped, and the record that stands named in its related. */
-async function amend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readonly PlacedRow[]): Promise<string> {
+async function amend(ctx: AppContext, p: Principal, c: ConflictRow, rows: readonly PlacedRow[], note: string | undefined): Promise<string> {
   const pick = c.pick!;
   const target = rows.find((r) => r.id === pick.amend);
   const keep = rows.find((r) => r.id === pick.keep);
-  if (!target || !keep) throw new HttpError(409, `conflicts/${c.number}'s pick names a record it no longer holds; patch the pick`);
+  // A challenge changes its one record, and names no record that stands (VAN-0015).
+  const alone = isChallenge(c);
+  if (!target || (!keep && !alone)) throw new HttpError(409, `conflicts/${c.number}'s pick names a record it no longer holds; patch the pick`);
   const field = fieldHolding(target, pick.old!);
   if (!field) throw new HttpError(409, `${refOf(target)} changed since the pick: pick.old is no longer once in it. Patch the pick against its text as it stands`);
   const related = (await placedByIds(ctx.db, p.orgId, target.related)).map(refOf);
+  // An agent that settles for its person brings their words: the ruling's note is what they said (VAN-0015).
+  if (isAgent(p) && field === 'decision' && !note) throw badRequest(`settling conflicts/${c.number} changes the Decision of ${refOf(target)}: send note: with what your person said, in their words (guide#a-records-two-parts)`);
+  const said = isAgent(p) && field === 'decision' ? { said: [...target.said, ...(note ? [note] : [])] } : {};
   await updateDecision(
     ctx,
     p,
     refOf(target),
-    { [field]: target[field].replace(pick.old!, () => pick.new!), related: [...new Set([...related, refOf(keep)])], changes: 'none', message: `amended to settle conflicts/${c.number}: ${refOf(keep)} stands` },
+    { [field]: target[field].replace(pick.old!, () => pick.new!), ...(keep ? { related: [...new Set([...related, refOf(keep)])] } : {}), ...said, changes: 'none', message: keep ? `amended to settle conflicts/${c.number}: ${refOf(keep)} stands` : `changed by its rulers, who took the better way of conflicts/${c.number}` },
     'viewer',
   );
-  return `${refOf(target)} amended; ${refOf(keep)} stands`;
+  return keep ? `${refOf(target)} amended; ${refOf(keep)} stands` : `${refOf(target)} changed to the better way`;
 }
 
 /** Applies an accepted blend pick: the blended record accepted, and every side superseded by it. */
@@ -100,9 +106,9 @@ export async function settleConflict(ctx: AppContext, p: Principal, n: number, i
   } else if ('none' in ruling || c.pick?.way === 'none') {
     const note = 'none' in ruling ? ruling.none : (ruling.note ?? c.pick!.reason);
     await close(ctx, c, 'dismissed', 'none', note, who);
-    message = `ruled conflicts/${n} not a conflict; ${rows.map(refOf).join(' and ')} are not raised again`;
+    message = isChallenge(c) ? `ruled that ${rows.map(refOf).join('')} stands; the challenge of conflicts/${n} is not raised again` : `ruled conflicts/${n} not a conflict; ${rows.map(refOf).join(' and ')} are not raised again`;
   } else {
-    const done = c.pick?.way === 'amend' ? await amend(ctx, p, c, rows) : await blend(ctx, p, c, rows);
+    const done = c.pick?.way === 'amend' ? await amend(ctx, p, c, rows, ruling.note) : await blend(ctx, p, c, rows);
     await close(ctx, c, 'settled', c.pick!.way, ruling.note ?? null, who);
     message = `settled conflicts/${n}: ${done}`;
   }
@@ -134,7 +140,9 @@ export async function writeRecordConflict(ctx: AppContext, p: Principal, c: Conf
   if (c.state !== 'open') throw badRequest(`conflicts/${c.number} is ${c.state}; its ruling stands`);
   if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('changing a pick needs the author role in a space');
   for (const s of ['Evidence', 'Against'] as const) if (!next.sections[s]) throw badRequest(`## ${s} is empty`);
-  const pick = await pickOf(ctx.db, p.orgId, next.header['pick'], next.sections.Pick, await sides(ctx, p, c));
+  const rows = await sides(ctx, p, c);
+  const pick = await pickOf(ctx.db, p.orgId, next.header['pick'], next.sections.Pick, rows);
+  if (isChallenge(c) && rows[0]) checkChallenge(rows[0], c.passages ?? [], pick);
   await ctx.db.query("update standard_conflicts set pick = $3, evidence = $4, against = $5, ruling = null, note = null where org_id = $1 and number = $2 and state = 'open'", [p.orgId, c.number, JSON.stringify(pick), next.sections.Evidence, next.sections.Against]);
   const who = await personOf(ctx.db, p);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'record.conflict.pick', surface, target: `conflicts/${c.number}`, details: { way: pick.way, confidence: pick.confidence } });

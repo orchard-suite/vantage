@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.69.1](https://github.com/orchard-suite/vantage/compare/v6.69.0...v6.69.1) (2026-12-15)
+
+### Bug Fixes
+
+* **vantage:** older tests send their person's words ([10b6ca8](https://github.com/orchard-suite/vantage/commit/10b6ca8769ff34bf6738ebcf4257d7d66c95b67d))
+
+## [6.69.0](https://github.com/orchard-suite/vantage/compare/v6.68.0...v6.69.0) (2026-12-15)
+
+### Features
+
+* **vantage:** land tracker workflows on a base ([5aea22f](https://github.com/orchard-suite/vantage/commit/5aea22f989a8f037582f9ce600b23a06ed1183b9))
+
+## [6.68.0](https://github.com/orchard-suite/vantage/compare/v6.67.1...v6.68.0) (2026-12-15)
+
+### Features
+
+* **vantage:** records keep decision and design apart ([525c0c1](https://github.com/orchard-suite/vantage/commit/525c0c1f5dd0d6b00f3028a99f85a0a8bef60983))
+* **vantage:** agents say when a record is wrong ([0c8e5df](https://github.com/orchard-suite/vantage/commit/0c8e5df6cd58937a78915af16a976048fe302251))
+
 ## [6.67.1](https://github.com/orchard-suite/vantage/compare/v6.67.0...v6.67.1) (2026-12-15)
 
 ### Bug Fixes

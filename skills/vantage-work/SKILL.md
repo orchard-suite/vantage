@@ -76,6 +76,34 @@ lifecycle moves it through, and the people and runs that hold it. Read
    open to you; a refused move names them too, so you never read the
    lifecycle first.
 
+## Read each record for what its person wanted
+
+A record the item follows is what its person decided on the day they
+decided it. Read it for what they wanted, never as a fence
+(`guide#challenging-a-record`). Its Decision and `said:` are theirs. Its
+Design is the writing agent's advice, and binds nobody.
+
+Before you build to a record, ask one thing: is this still the best way
+to get what its person wanted? The item's notes, what the code does now,
+and the records written since all count. Agreeing because it is written
+is not an answer.
+
+- **A better way than its Design:** change the Design with a
+  `vantage_patch` and a `message` that says why
+  (`guide#a-records-two-parts`), and build your way. Ask nobody.
+- **A better way than its Decision:** file a challenge on the record, a
+  `vantage_write` to `conflicts` naming the one record: the passage, the
+  better way, and the evidence you saw. Never change the Decision, and
+  never build around it.
+- **Keep working to the record** while the challenge waits. Stop, and
+  ask on the item, only when the work would be thrown away if the
+  challenge wins.
+- **Tell your person in your closing reply:** the record, the challenge
+  as its link, the better way in a line, and that it waits on the
+  record's rulers.
+- Words its rulers ruled to stand are not challenged again. The hub
+  refuses with their ruling: work to the record.
+
 ## Start from a conversation
 
 Work a person asks for in a conversation is tracked work too, and it is

@@ -6,7 +6,8 @@
  * against. The hub checks what code can be sure of (each record exists,
  * each passage is in its record, the pick can be applied) and runs no
  * model. The pick is the settlement the records' rulers accept; settle.ts
- * applies it.
+ * applies it. A conflict that names one record is a challenge to it
+ * (VAN-0015, challenge.ts): the passage of its Decision and a better way.
  */
 import { parse, stringify } from 'yaml';
 import type { AppContext } from '../context.ts';
@@ -21,6 +22,7 @@ import { recordFields } from '../decisions/citations.ts';
 import { rulersOf } from '../decisions/authority.ts';
 import { lockStandards, type ConflictPassage, type ConflictPick, type ConflictRow } from '../standards/repo.ts';
 import { personOf } from '../standards/steward.ts';
+import { checkChallenge, refuseRepeat, squash } from './challenge.ts';
 
 export const WAYS = ['amend', 'blend', 'none'] as const;
 export const CONFIDENCE = ['sure', 'leaning', 'split'] as const;
@@ -37,7 +39,36 @@ export const KEPT = ['conflict', 'state', 'records', 'passages', 'rulers', 'file
 
 /** The words of a record a passage may quote: its title and its prose, as one text. */
 const proseOf = (r: PlacedRow): string => recordFields(r).map(([, t]) => t).join('\n');
-const squash = (s: string): string => s.replace(/[`*_]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** The text a challenge to one record starts from. */
+export const CHALLENGE_TEMPLATE = `---
+records: [PAY-3001]
+passages:
+  - record: PAY-3001
+    quote: Every refund goes through the ledger.
+pick:
+  way: amend
+  old: Every refund goes through the ledger.
+  new: Every refund over the till limit goes through the ledger.
+  confidence: leaning
+---
+
+## Why
+
+What its person wanted, and why the record as written no longer gets it.
+
+## Evidence
+
+What you saw: the code, the numbers, the work that showed it.
+
+## Pick
+
+Why this way is better.
+
+## Against
+
+The best case for the record as it stands.
+`;
 
 /** The text the hub refuses with when a records conflict's header is not one. */
 export const RECORDS_TEMPLATE = `---
@@ -106,7 +137,7 @@ export function readRecordText(text: string): RecordConflictText {
 
 /** The records a conflict names, in its order, each found and readable by the writer. */
 async function recordsOf(db: Db, orgId: string, refs: unknown): Promise<PlacedRow[]> {
-  if (!Array.isArray(refs) || refs.length < 2) throw badRequest('records: names two or more records that cannot all hold: records: [PAY-3001, PAY-3007]');
+  if (!Array.isArray(refs) || !refs.length) throw badRequest('records: names two or more records that cannot all hold, records: [PAY-3001, PAY-3007], or the one record you challenge, records: [PAY-3001]');
   const rows: PlacedRow[] = [];
   for (const ref of refs.map(String)) {
     const row = await placedByRef(db, orgId, ref);
@@ -127,6 +158,8 @@ function passagesOf(value: unknown, rows: readonly PlacedRow[]): ConflictPassage
     if (!row) throw badRequest(`passages.${i}.record is one of the conflict's records: ${[...byRef.keys()].join(', ')}`);
     const quote = typeof x['quote'] === 'string' ? x['quote'].trim() : '';
     if (quote.length < 8) throw badRequest(`passages.${i}.quote is the words ${refOf(row)} says, as its text has them`);
+    // A Design binds nobody (VAN-0015), so it clashes with nothing and nobody rules on it: an agent betters it where it is.
+    if (!squash(proseOf(row)).includes(squash(quote)) && squash(row.design).includes(squash(quote))) throw badRequest(`passages.${i}: "${quote.slice(0, 80)}" is in the Design of ${refOf(row)}, which binds nobody. Change it there, with a vantage_patch and a message that says why your way is better; no conflict and no ruling is needed (guide#a-records-two-parts)`);
     if (!squash(proseOf(row)).includes(squash(quote))) throw badRequest(`passages.${i}: ${refOf(row)} does not say "${quote.slice(0, 80)}"; quote its words as vantage_read ${refOf(row)} shows them`);
     return { record: row.id, quote };
   });
@@ -159,14 +192,15 @@ export async function pickOf(db: Db, orgId: string, value: unknown, reason: stri
   const base = { way: way as ConflictPick['way'], confidence: confidence as ConflictPick['confidence'], reason };
   if (way === 'none') return base;
   if (way === 'amend') {
-    const keep = side('keep');
-    const amend = x['amend'] === undefined && rows.length === 2 ? rows.find((r) => r.id !== keep.id)! : side('amend');
-    if (amend.id === keep.id) throw badRequest('pick.amend is another record than pick.keep');
+    // A challenge names one record: it is the one that changes, and none stands against it.
+    const keep = rows.length === 1 ? undefined : side('keep');
+    const amend = !keep ? rows[0]! : x['amend'] === undefined && rows.length === 2 ? rows.find((r) => r.id !== keep.id)! : side('amend');
+    if (amend.id === keep?.id) throw badRequest('pick.amend is another record than pick.keep');
     const old = typeof x['old'] === 'string' ? x['old'] : '';
     const next = typeof x['new'] === 'string' ? x['new'].trim() : '';
     if (!old.trim() || !next) throw badRequest(`pick.old is the exact words of ${refOf(amend)} the amendment replaces, and pick.new what it says instead`);
     if (!fieldHolding(amend, old)) throw badRequest(`pick.old is not once, word for word, in the Context, Decision, or Consequences of ${refOf(amend)}; copy it as vantage_read ${refOf(amend)} shows it`);
-    return { ...base, keep: keep.id, amend: amend.id, old, new: next };
+    return { ...base, ...(keep ? { keep: keep.id } : {}), amend: amend.id, old, new: next };
   }
   const by = typeof x['by'] === 'string' ? await placedByRef(db, orgId, x['by']) : undefined;
   if (!by) throw badRequest('pick.by names the proposed record that blends the sides and supersedes each: write it first (vantage_tool vantage_decision_supersede on one side), then name it');
@@ -190,11 +224,15 @@ export async function fileRecordConflict(ctx: AppContext, p: Principal, text: st
   const passages = passagesOf(header['passages'], rows);
   for (const s of ['Why', 'Evidence', 'Against'] as const) if (!sections[s]) throw badRequest(`## ${s} is empty: ${s === 'Why' ? 'say why the passages cannot all hold' : s === 'Evidence' ? 'say what the code does today and what cites each record' : 'give the best case against the pick'}`);
   const pick = await pickOf(ctx.db, p.orgId, header['pick'], sections.Pick, rows);
+  const challenged = rows.length === 1 ? rows[0]! : undefined;
+  if (challenged) checkChallenge(challenged, passages, pick);
   const pair = pairOf(rows);
   const who = await personOf(ctx.db, p);
   const number = await ctx.db.transaction(async (tx) => {
     await lockStandards(tx, p.orgId);
-    const prior = await tx.query<{ number: number; state: string; note: string | null; ruled_at: Date | null }>("select number, state, note, ruled_at from standard_conflicts where org_id = $1 and kind = 'records' and pair = $2 and state in ('open', 'dismissed') order by number desc limit 1", [p.orgId, pair]);
+    // Several challenges may wait on one record, each to its own words; the same words are challenged once.
+    if (challenged) await refuseRepeat(tx, p.orgId, challenged, passages);
+    const prior = challenged ? [] : await tx.query<{ number: number; state: string; note: string | null; ruled_at: Date | null }>("select number, state, note, ruled_at from standard_conflicts where org_id = $1 and kind = 'records' and pair = $2 and state in ('open', 'dismissed') order by number desc limit 1", [p.orgId, pair]);
     const was = prior[0];
     if (was?.state === 'open') throw badRequest(`conflicts/${was.number} already holds ${rows.map(refOf).join(' and ')}; read it, and patch its pick if yours is better`);
     if (was?.state === 'dismissed') throw badRequest(`conflicts/${was.number} was ruled not a conflict${was.ruled_at ? ` on ${dayOf(was.ruled_at)}` : ''}: ${was.note ?? ''}. It is not raised again`);
@@ -207,6 +245,7 @@ export async function fileRecordConflict(ctx: AppContext, p: Principal, text: st
   });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'record.conflict', surface, target: `conflicts/${number}`, details: { records: rows.map(refOf), way: pick.way, confidence: pick.confidence } });
   ctx.log.info('conflict.filed', { orgId: p.orgId, number, records: rows.map(refOf), way: pick.way, confidence: pick.confidence });
+  if (challenged) return { number, message: `filed conflicts/${number}: a challenge to ${refOf(challenged)}, picked ${pick.way} (${pick.confidence}). It waits on the record's rulers; work to the record as it stands until they rule, and tell your person it waits` };
   return { number, message: `filed conflicts/${number}: ${rows.map(refOf).join(' and ')}, picked ${pick.way} (${pick.confidence}); it waits on the records' rulers` };
 }
 
@@ -259,7 +298,8 @@ export async function recordConflictText(db: Db, orgId: string, c: ConflictRow):
 
 /** One line of the conflicts list for a records conflict. */
 export function recordConflictLine(c: ConflictRow, refs: ReadonlyMap<string, string>): string {
-  const names = c.lines.map((id) => refs.get(id) ?? id).join(' and ');
-  const where = c.state === 'open' ? `picked ${c.pick?.way ?? '?'} (${c.pick?.confidence ?? '?'})${c.ruling === 'declined' ? ', pick declined' : ''}, filed ${dayOf(c.filed_at)}` : c.state === 'dismissed' ? `not a conflict ${day(c.ruled_at)}` : `settled by ${c.ruling} ${day(c.ruled_at)}`;
+  const one = c.lines.length === 1;
+  const names = `${one ? 'a challenge to ' : ''}${c.lines.map((id) => refs.get(id) ?? id).join(' and ')}`;
+  const where = c.state === 'open' ? `picked ${c.pick?.way ?? '?'} (${c.pick?.confidence ?? '?'})${c.ruling === 'declined' ? ', pick declined' : ''}, filed ${dayOf(c.filed_at)}` : c.state === 'dismissed' ? `${one ? 'ruled to stand' : 'not a conflict'} ${day(c.ruled_at)}` : `settled by ${c.ruling} ${day(c.ruled_at)}`;
   return `conflicts/${c.number}  ${c.state}  ${names}; ${where}`;
 }
