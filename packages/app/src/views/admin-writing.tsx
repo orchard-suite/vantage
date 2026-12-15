@@ -33,6 +33,7 @@ interface Draft {
 export function WritingForm({ writing, custom }: { readonly writing: Writing; readonly custom: boolean }) {
   const [w, setW] = useState<Writing>(writing);
   const [rules, setRules] = useState(writing.rules.join('\n'));
+  const [plain, setPlain] = useState(Object.entries(writing.plain).map(([word, say]) => `${word}: ${say}`).join('\n'));
   const [examples, setExamples] = useState<readonly Draft[]>(() => writing.examples.map((e, key) => ({ key, ...e })));
   const { busy, call } = useCall();
   const limit = (k: Limit, v: string): void => setW((x) => ({ ...x, limits: { ...x.limits, [k]: Number(v) } }));
@@ -40,7 +41,7 @@ export function WritingForm({ writing, custom }: { readonly writing: Writing; re
   const example = (key: number, change: Partial<Draft>): void => setExamples((xs) => xs.map((x) => (x.key === key ? { ...x, ...change } : x)));
   const save = (): void => {
     const kept = examples.filter((e) => e.name.trim() && e.text.trim()).map(({ name, text }) => ({ name, text }));
-    void call('PUT', '/api/v1/admin/writing', { ...w, rules: rules.split('\n').map((r) => r.trim()).filter(Boolean), examples: kept });
+    void call('PUT', '/api/v1/admin/writing', { ...w, rules: rules.split('\n').map((r) => r.trim()).filter(Boolean), plain: Object.fromEntries(plain.split('\n').map((l) => l.split(':').map((x) => x.trim())).filter((x) => x.length === 2 && x[0] && x[1])), examples: kept });
   };
   return (
     <>
@@ -68,6 +69,11 @@ export function WritingForm({ writing, custom }: { readonly writing: Writing; re
       <Sec id="rules" title="Rules" count={rules.split('\n').filter((r) => r.trim()).length} lead="One rule a line. Agents follow them in this order.">
         <div className="st-pad">
           <textarea className="field wr-text" aria-label="Rules, one a line" rows={Math.max(6, rules.split('\n').length + 1)} value={rules} onChange={(e) => setRules(e.target.value)} />
+        </div>
+      </Sec>
+      <Sec id="plain" title="Everyday words" count={plain.split('\n').filter((r) => r.trim()).length} lead="The hub's own words, each with the words people here read in its place. One a line, as word: everyday words. A write that uses one comes back with the other.">
+        <div className="st-pad">
+          <textarea className="field wr-text" aria-label="Everyday words, one a line" rows={Math.max(6, plain.split('\n').length + 1)} value={plain} onChange={(e) => setPlain(e.target.value)} />
         </div>
       </Sec>
       <Sec id="examples" title="Examples" count={examples.length} lead="Whole items, written the way you want yours. Pick work your people know." act={<button type="button" className="btn sm" onClick={() => setExamples((xs) => [...xs, { key: Math.max(-1, ...xs.map((x) => x.key)) + 1, name: '', text: '' }])}>Add an example</button>}>

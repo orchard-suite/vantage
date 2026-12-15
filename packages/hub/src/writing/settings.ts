@@ -82,6 +82,20 @@ export const DEFAULT_EXAMPLES: readonly Example[] = [
 
 const Heading = z.string().trim().min(1).max(40).regex(/^[^#\n]+$/, 'a section name is one line with no #');
 
+/** The hub's inside words, each with the everyday words a person reads in its place (VAN-3187 point 3). Whole words and phrases, in lower case. */
+export const DEFAULT_PLAIN: Readonly<Record<string, string>> = {
+  triage: 'sort',
+  triaging: 'being sorted',
+  initiative: 'goal',
+  claimed: 'taken',
+  'claim it': 'take it',
+  delegated: 'handed to an agent',
+  delegate: 'hand to an agent',
+  horizon: 'when it is planned',
+  'its kind': 'its type of work',
+  'its owner': 'who answers for it',
+};
+
 export const WritingSchema = z
   .object({
     warn: z.boolean().default(true).describe('Whether a write past a limit comes back with what reads hard'),
@@ -97,6 +111,7 @@ export const WritingSchema = z
       .object({ why: Heading.default('Why'), out: Heading.default('Not in this'), agent: Heading.default('For the agent') })
       .strict()
       .prefault({}),
+    plain: z.record(z.string().trim().toLowerCase().min(2).max(40), z.string().trim().min(1).max(60)).default({ ...DEFAULT_PLAIN }).describe("The hub's inside words, each with the everyday words a person reads in its place; a write that uses one comes back with the other"),
     rules: z.array(z.string().trim().min(1).max(400)).min(1).max(30).default([...DEFAULT_RULES]),
     examples: z
       .array(z.object({ name: z.string().trim().min(1).max(80), text: z.string().trim().min(1).max(4000) }).strict())

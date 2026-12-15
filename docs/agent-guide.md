@@ -937,6 +937,12 @@ and lines goes in as shapes you can edit; one with lifelines, lanes, or
 notes goes in as a picture. `format: pdf` with the deck in `views` writes
 one page per slide.
 
+To put the PowerPoint file where a person keeps their files, write the
+deck's address as the text of `files/new/<name>.pptx`: the hub makes the
+file in that person's own store, as them, and answers its link. No file
+passes through you. A name already there is refused, never written
+over.
+
 A PowerPoint file comes in with `vantage_import`. A `.pptx` becomes a
 document with one deck: each slide's title, its body text as bullets at
 their levels, other text as paragraphs, its first picture, a table, and
@@ -2241,6 +2247,12 @@ one view, html, pdf, drawio, and vsdx for the whole document. Send `text`
 only for YAML that is saved nowhere.
 
 ### On a machine with a disk
+
+`vantage_checkout` and `vantage_sync` are the Vantage plugin's own tools.
+A connection straight to the hub has neither, and no disk: there, send
+text in the call, and a file as `assets` (its bytes in base64 or a data
+URL; a text file such as html, css, svg, or md as its text). A path on a
+disk is refused there, never stored as the file.
 
 Work on files. `vantage_checkout` writes a document, a registry, a record,
 or a space into a folder: each document in `workspace/document/` with
@@ -4282,6 +4294,12 @@ Small words, short sentences, one fact per sentence.
   block. A link has a name, `[Run 12](https://...)`, never a bare address.
 - **No evidence in the prose.** Commits, runs, and test names go in
   `proof`; a long account is a file on the item.
+- **No inside words.** A person never reads the hub's own words: triage,
+  initiative, claimed, delegated, horizon. Say what they mean: sort, goal,
+  taken, handed to an agent, when it is planned. The organization keeps
+  the list (`guide#writing-an-item`), and a title, a body, or a question
+  that uses one comes back with the words to say. The same holds for
+  what you say to a person in a reply.
 
 The hub refuses a title, a run note, or a question past its limit, and a
 question with a bare address, and names this topic. A refusal for text
@@ -4377,6 +4395,19 @@ title: <what is true when it is done, in the reader's words>
 - Keep file paths, commands, settings, and the records the work follows in the last section. Give only what the worker cannot find alone.
 - One item, one change. Split work that does two things.
 - Leave out a section with nothing to say. A small item can be three lines.
+
+**The hub's own words.** A person never reads these; say the everyday words.
+
+- triage: sort
+- triaging: being sorted
+- initiative: goal
+- claimed: taken
+- claim it: take it
+- delegated: handed to an agent
+- delegate: hand to an agent
+- horizon: when it is planned
+- its kind: its type of work
+- its owner: who answers for it
 
 **The limits.** A write past one comes back with what reads hard; the hub never refuses it for this.
 

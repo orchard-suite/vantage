@@ -15,6 +15,7 @@ const field = (root: ParentNode, label: string): HTMLInputElement | HTMLTextArea
 const writing: Writing = {
   warn: true,
   limits: { title: 65, opening: 160, line: 25 },
+  plain: { triage: 'sort' },
   sections: { why: 'Why', out: 'Not in this', agent: 'For the agent' },
   rules: ['Say what changes first.', 'Say why.'],
   examples: [{ name: 'A small item', text: '---\ntitle: March sales are in\n---\nFinance gets March.' }],

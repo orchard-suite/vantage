@@ -86,12 +86,46 @@ export function keptAttachments(all: readonly Attachment[], named: readonly stri
   return kept;
 }
 
-/** Decodes `{ path: base64 }` from a request body. */
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+/** How a picture's bytes begin, by the type its path names; a type not listed here is not checked. */
+const STARTS: Readonly<Record<string, (d: Uint8Array) => boolean>> = {
+  png: (d) => d[0] === 0x89 && d[1] === 0x50 && d[2] === 0x4e && d[3] === 0x47,
+  jpg: (d) => d[0] === 0xff && d[1] === 0xd8,
+  jpeg: (d) => d[0] === 0xff && d[1] === 0xd8,
+  gif: (d) => d[0] === 0x47 && d[1] === 0x49 && d[2] === 0x46,
+  webp: (d) => d[0] === 0x52 && d[1] === 0x49 && d[2] === 0x46 && d[3] === 0x46,
+  svg: (d) => new TextDecoder().decode(d.subarray(0, 4096)).includes('<svg'),
+  ttf: (d) => ['\u0000\u0001\u0000\u0000', 'OTTO', 'true', 'ttcf'].includes(String.fromCharCode(...d.subarray(0, 4))),
+};
+
+/** The base64 of what was sent for a file: itself, or the part of a data URL after its comma. */
+const bytesText = (sent: string): string => sent.trim().replace(/^data:[^,]*;base64,/, '').replace(/\s+/g, '');
+/** A file that is text, which may be sent as its text. */
+const TEXT_FILE = /\.(html?|css|md|svg|json|ya?ml|txt|csv)$/i;
+/** One line that begins as a path on a disk does. */
+const DISK_PATH = /^(~|\/|[A-Za-z]:\\|file:)[^\n]*$/;
+
+/** The bytes of a file from what was sent for it: base64, a data URL, or, for a text file, its text. A path, or text that is not the file, is refused with the way to send it, never stored as the file (VAN-3187 point 2). */
+export function sentFile(path: string, sent: string): Uint8Array {
+  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+  const how = `Send the file's bytes in base64 or as a data URL${TEXT_FILE.test(path) ? ', or its text as it is' : ''}. The hub cannot read a disk: where the Vantage plugin runs, give vantage_write the file's absolute path and the plugin sends the bytes`;
+  const b64 = bytesText(sent);
+  if (b64 && BASE64.test(b64)) {
+    const bytes = new Uint8Array(Buffer.from(b64, 'base64'));
+    if (STARTS[ext] && !STARTS[ext](bytes)) throw badRequest(`${path} was not stored: the bytes sent for it are not a ${ext} file. ${how}`);
+    return bytes;
+  }
+  if (DISK_PATH.test(sent.trim())) throw badRequest(`${path} was not stored: what was sent for it is a path (${sent.trim().slice(0, 80)}), not the file. ${how}`);
+  const bytes = new TextEncoder().encode(sent);
+  if (!TEXT_FILE.test(path) || (STARTS[ext] && !STARTS[ext](bytes))) throw badRequest(`${path} was not stored: what was sent for it is text, not a ${ext} file. ${how}`);
+  return bytes;
+}
+
+/** Decodes `{ path: what was sent }` from a request body. */
 export function decodeAssets(encoded: Readonly<Record<string, string>> | undefined): Record<string, Uint8Array> | undefined {
   if (!encoded) return undefined;
-  const out: Record<string, Uint8Array> = {};
-  for (const [path, b64] of Object.entries(encoded)) out[path] = new Uint8Array(Buffer.from(b64, 'base64'));
-  return out;
+  return Object.fromEntries(Object.entries(encoded).map(([path, sent]) => [path, sentFile(path, sent)]));
 }
 
 /** The version's files, read from the blob store. A missing blob is left out; validation reports the file as missing. */
