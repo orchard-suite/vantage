@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [6.109.0](https://github.com/orchard-suite/vantage/compare/v6.108.2...v6.109.0) (2026-12-15)
+
+### Features
+
+* **vantage:** an admin folds a twin from its page ([3a1405d](https://github.com/orchard-suite/vantage/commit/3a1405d2c3363a39c7a650790a06ce9f08e5ca69))
+
+### Bug Fixes
+
+* **vantage:** page budgets count the steward read ([ce027db](https://github.com/orchard-suite/vantage/commit/ce027db80af256d5249a99e12ff50f7dbf56764b))
+
 ## [6.108.2](https://github.com/orchard-suite/vantage/compare/v6.108.1...v6.108.2) (2026-12-15)
 
 ### Bug Fixes
