@@ -10,6 +10,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
+import { isWorkspaceOwner } from '../authz.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { usableTemplates } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
@@ -31,9 +32,18 @@ export interface StartPick {
   readonly title: string;
 }
 
-/** What Start offers on an item's page: every place the run may go, the one it takes with no pick, and why there is none when there is none. */
+/** A conversation about the item, the reader's own or, for an admin of its space, another person's run of it. Its page opens it in Sprout, live (ORC-0077 point 12). */
+export interface ItemRun {
+  readonly id: string;
+  readonly title: string;
+  readonly state: 'working' | 'waiting' | 'done' | 'failed';
+}
+
+/** What Start offers on an item's page: every place the run may go, the one it takes with no pick, why there is none when there is none, and the reader's own conversations about it. */
 export interface StartOffer {
   readonly picks: readonly StartPick[];
+  /** The reader's conversations about the item, newest first. */
+  readonly runs?: readonly ItemRun[];
   /** The pick a press with no choice takes. */
   readonly default?: StartPick;
   /** Why Start offers nothing here, or why the catalog did not answer. */
@@ -71,10 +81,32 @@ async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartO
   return { picks, ...(preferred ? { default: preferred } : {}), ...(says ? { says } : {}) };
 }
 
-/** What Start offers the reader on the item's page; none when they may not start it. */
+/** The item's address in a conversation's about line. */
+const hrefOf = async (ctx: AppContext, f: Found): Promise<string> => `/w/${encodeURIComponent(await workspaceSlug(ctx, f.item.workspaceId))}/work/${encodeURIComponent(f.item.key)}`;
+
+/** How many of the reader's conversations about an item its page lists. */
+const RUNS_SHOWN = 5;
+
+/** The reader's own conversations about the item, newest first; for an admin of its space, every person's run of it too (ORC-0077 point 12). */
+async function runsOf(ctx: AppContext, p: Principal, f: Found, href: string): Promise<ItemRun[]> {
+  const space = await maybe<{ owner_user_id: string | null }>(ctx.db, 'select owner_user_id from workspaces where id = $1', [f.item.workspaceId]);
+  const admin = !p.viewAs && space !== undefined && isWorkspaceOwner(p, space);
+  return ctx.db.query<ItemRun>(
+    `select c.id, c.title, c.state from sprout_conversations c
+      where c.org_id = $1
+        and (c.user_id = $2 or ($4 and c.host is not null and exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.scheduled and q.text = $5)))
+        and exists (select 1 from sprout_events a where a.conversation_id = c.id and a.body->>'kind' = 'about' and a.body->'about'->>'href' = $3)
+      order by c.created_at desc limit ${RUNS_SHOWN}`,
+    [p.orgId, p.userId, href, admin, RUN_STARTED],
+  );
+}
+
+/** What Start offers the reader on the item's page, with their conversations about it; none when they may neither start it nor have one. */
 export async function startOffer(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer | undefined> {
-  if (p.module || barred(p, f)) return undefined;
-  return picksFor(ctx, p, f);
+  if (p.module) return undefined;
+  const runs = await runsOf(ctx, p, f, await hrefOf(ctx, f));
+  if (barred(p, f)) return runs.length ? { picks: [], runs } : undefined;
+  return { ...(await picksFor(ctx, p, f)), ...(runs.length ? { runs } : {}) };
 }
 
 /** The run of this item its person started that still works, if one does: its first message not yet answered, or a turn of it under way or waiting on them. A second press answers it rather than start another. */
@@ -91,6 +123,11 @@ async function working(ctx: AppContext, o: Owner, href: string): Promise<Convers
   return r ? ownConversation(ctx.db, o, r.id) : undefined;
 }
 
+/** The reader's run of the item that still works, if one does: Explain asks its agent (ORC-0077 point 12). */
+export async function runOnItem(ctx: AppContext, p: Principal, f: Found): Promise<ConversationRow | undefined> {
+  return working(ctx, { orgId: p.orgId, userId: p.userId }, await hrefOf(ctx, f));
+}
+
 /**
  * Starts a run on the item for its owner: a conversation about it, on the
  * place picked, else the default, whose first message the hub sends. A run
@@ -101,7 +138,7 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   const why = barred(p, f);
   if (why) throw why.startsWith('only') ? forbidden(why) : badRequest(why);
   const o: Owner = { orgId: p.orgId, userId: p.userId };
-  const href = `/w/${encodeURIComponent(await workspaceSlug(ctx, f.item.workspaceId))}/work/${encodeURIComponent(f.item.key)}`;
+  const href = await hrefOf(ctx, f);
   const running = await working(ctx, o, href);
   if (running) return { row: running, started: false, line: `${f.item.key} runs already in ${running.title || running.id}` };
   const offer = await picksFor(ctx, p, f);

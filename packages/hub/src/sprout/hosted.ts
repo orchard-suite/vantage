@@ -74,10 +74,12 @@ interface Waiting {
   readonly text: string;
   readonly fresh: boolean;
   readonly scheduled: boolean;
+  /** The turn it was steered into before, which let it go unread: the conversation shows it already. */
+  readonly steered: string | null;
 }
 
 const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-const QUEUED = "select q.id, q.text, q.fresh, q.scheduled from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q";
+const QUEUED = "select q.id, q.text, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q";
 
 /** The conversation's place on its host, held until the transaction ends. Nothing when it runs in the hub, or is gone. */
 async function lock(tx: Db, id: string): Promise<Hosted | undefined> {
@@ -147,9 +149,40 @@ async function untime(tx: Db, at: Hosted): Promise<void> {
   await tx.query('update sprout_hosted set asked_at = null where conversation_id = $1', [at.id]);
 }
 
-/** Sends the host what comes next, when nothing of the conversation runs there: the oldest message that waits, into a turn. */
+/** Whether the conversation's host takes a steer: its hello never said it cannot, and it never refused one as a verb it lacks. */
+async function steers(tx: Db, at: Hosted): Promise<boolean> {
+  const r =
+    at.host === SHARED_HOST
+      ? await maybe<{ cannot: string[] }>(tx, 'select cannot from sprout_shared_hosts where org_id = $1', [at.org_id])
+      : await maybe<{ cannot: string[] }>(tx, 'select cannot from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [at.org_id, at.user_id, at.host]);
+  return !(r?.cannot ?? []).includes('steer');
+}
+
+/**
+ * A message of the person's waits while a turn runs: it goes into that
+ * turn, the agent's own or one the hub sent, as an instruction the agent
+ * reads between its steps, as on their own machine (ORC-0077 point 12).
+ * One the hub scheduled, one that begins again, and one the agent let go
+ * unread wait for the next turn.
+ */
+async function steer(tx: Db, at: Hosted, turn: string): Promise<void> {
+  if (at.state !== 'open' || at.held !== null || !(await steers(tx, at))) return;
+  const next = await maybe<Waiting>(tx, QUEUED, [at.id]);
+  if (!next || next.scheduled || next.fresh || next.steered !== null) return;
+  await tx.query("update sprout_queue set state = 'taken', turn = $2, steered = $2 where id = $1", [next.id, turn]);
+  await appendIn(tx, at.id, [{ kind: 'sent', id: next.id, text: next.text }]);
+  await put(tx, at, { do: 'steer', conversation: at.id, turn, message: next.id, words: await wordsFor(tx, at, next.text) });
+}
+
+/** A steer the agent never read waits again, for the next turn. */
+async function unsteer(tx: Db, message: string): Promise<void> {
+  await tx.query("update sprout_queue set state = 'queued', turn = null where id = $1 and state = 'taken' and steered is not null", [message]);
+}
+
+/** Sends the host what comes next: the oldest message that waits, into a turn when nothing of the conversation runs there, else into the turn that runs. */
 async function step(tx: Db, at: Hosted): Promise<void> {
-  if (at.turn !== null || at.state === 'opening') return;
+  if (at.turn !== null) return steer(tx, at, at.turn);
+  if (at.state === 'opening') return;
   if (at.held !== null) {
     // A turn the hub took a message into, whose send the host has yet to take.
     const m = await maybe<{ id: string; text: string }>(tx, "select q.id, q.text from sprout_queue q where q.conversation_id = $1 and q.turn = $2 and q.state = 'taken'", [at.id, at.held]);
@@ -170,7 +203,7 @@ async function step(tx: Db, at: Hosted): Promise<void> {
   const turn = `trn_${randomId()}`;
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
-    { kind: 'sent', id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh || at.fresh ? { fresh: true as const } : {}) },
+    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh || at.fresh ? { fresh: true as const } : {}) }]),
     ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(wordsOf(next.text)) }]),
     { kind: 'state', state: 'working' },
   ]);
@@ -268,6 +301,15 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
       await untime(tx, at);
       return fail(tx, at, r.says);
     }
+    if (c.do === 'steer' && !r.ok) {
+      // The turn ended first, or the host has no way to steer: the message waits for the next turn.
+      await unsteer(tx, c.message);
+      if (r.why === 'cannot' || r.why === 'bad-frame') {
+        if (key.userId === undefined) await tx.query("update sprout_shared_hosts set cannot = array_append(cannot, 'steer') where org_id = $1 and not ('steer' = any(cannot))", [key.orgId]);
+        else await tx.query("update sprout_hosts set cannot = array_append(cannot, 'steer') where org_id = $1 and user_id = $2 and machine = $3 and not ('steer' = any(cannot))", [key.orgId, key.userId, key.machine]);
+      }
+      return step(tx, at);
+    }
     if (c.do === 'send' && !r.ok) {
       // A turn of the agent's own runs: the send goes again when that turn ends, which the host says after this answer.
       if (r.why === 'busy') return keep(tx, at, { held: c.turn });
@@ -340,7 +382,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           await untime(tx, at);
           // A turn on the shared host spends the hub's model allowance, as a turn in the hub does; one on a person's machine spends their own sign-in.
           if (key.userId === undefined) {
-            const message = (await maybe<{ id: string }>(tx, 'select id from sprout_queue where conversation_id = $1 and turn = $2', [at.id, e.turn]))?.id;
+            const message = (await maybe<{ id: string }>(tx, 'select id from sprout_queue where conversation_id = $1 and turn = $2 and steered is null', [at.id, e.turn]))?.id;
             await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: e.model, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ...(message ? { message } : {}) });
           }
           // A message the hub took still waits to go when a turn of the agent's own ends: the conversation works on.
@@ -348,6 +390,9 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           await flush();
           await keep(tx, at, { n: place, turn: null });
           await step(tx, at);
+          break;
+        case 'steered':
+          if (!e.taken) await unsteer(tx, e.message);
           break;
         case 'session.ended':
           await flush();
@@ -390,6 +435,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       if (!at) continue;
       const taken = await maybe<{ id: string; turn: string }>(tx, `select q.id, q.turn from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [id]);
       if (at.turn !== null) {
+        await tx.query("update sprout_queue set state = 'queued', turn = null where conversation_id = $1 and turn = $2 and state = 'taken' and steered is not null", [id, at.turn]);
         const mine = taken?.turn === at.turn;
         await appendIn(tx, id, [{ kind: 'turn.ended', turn: at.turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: key.userId === undefined ? 'The shared host started again before this turn ended.' : `The runner on ${key.machine} started again before this turn ended.` }, { kind: 'state', state: 'failed' }]);
         if (mine && taken) await finishMessage(tx, taken.id);

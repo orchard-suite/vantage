@@ -103,21 +103,34 @@ describe('a conversation on a machine of its person', () => {
     expect(await carry({ start, line, signal: new AbortController().signal, retryMs: 20 })).toBe('refused');
   });
 
-  test('a message sent while a turn runs waits in the hub, and stop ends the turn on the machine', async () => {
+  test('a message sent while a turn runs reaches the agent in that turn, and on a host that cannot steer it waits; stop ends the turn on the machine', async () => {
     const h = await hub();
     const line = h.connect(ANA);
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.long);
     await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
     await h.say(ANA, c.id, ASKS.reply('KIWI'));
-    // The machine holds one turn of a conversation: the second message is not sent to it yet.
-    await line.cross();
-    expect(line.down.map((d) => d.do)).toEqual(['start', 'send']);
-    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
-    const e = await h.when(c.id, (x) => h.ended(x).length === 2);
-    expect(h.ended(e).map((x) => x.outcome)).toEqual(['stopped', 'done']);
-    expect(h.said(e)[1]).toBe('KIWI');
-    expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'interrupt', 'send']);
+    // The words go into the turn under way, as an instruction, and the turn answers them.
+    const e = await h.when(c.id, (x) => h.ended(x).length === 1);
+    expect(line.down.map((d) => d.do)).toEqual(['start', 'send', 'steer']);
+    expect(h.ended(e).map((x) => x.outcome)).toEqual(['done']);
+    expect(h.said(e)[0]).toEndWith('KIWI');
+    expect(e.filter((x) => x.kind === 'sent').map((x) => x.text)).toEqual([ASKS.long, ASKS.reply('KIWI')]);
+
+    // A host that has no way to steer holds one turn at a time: the message waits for it to end.
+    await line.close();
+    const old = h.connect(ANA, { cannot: ['steer'] });
+    const d = await h.open(ANA);
+    await h.say(ANA, d.id, ASKS.long);
+    await h.when(d.id, (x) => x.some((y) => y.kind === 'text'));
+    await h.say(ANA, d.id, ASKS.reply('LIME'));
+    await old.cross();
+    expect(old.down.map((x) => x.do)).toEqual(['start', 'send']);
+    expect((await h.call(ANA, `${SPROUT_API}/${d.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
+    const f = await h.when(d.id, (x) => h.ended(x).length === 2);
+    expect(h.ended(f).map((x) => x.outcome)).toEqual(['stopped', 'done']);
+    expect(h.said(f)[1]).toBe('LIME');
+    expect(old.down.map((x) => x.do)).toEqual(['start', 'send', 'interrupt', 'send']);
   });
 
   test('work the agent left running wakes it, and the turn it begins itself lands in the conversation', async () => {
@@ -219,6 +232,23 @@ describe('whose machine it is', () => {
     expect(await h.events(c.id)).toEqual(before);
     expect(await h.waiting(BEN)).toEqual([]);
     expect(hostsOf((await h.call(BEN, SPROUT_HOSTS_API)).body).map((x) => x.machine)).toEqual([MACHINE]);
+
+    // A run of Ana's item: Ben may not join it until he is an admin of its space. Then he reads it and steers it in words, signed, and the rest of it stays hers.
+    const run = (await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body['conversation'] as ConversationSummary;
+    await h.when(run.id, (e) => h.ended(e).length === 1);
+    expect((await h.call(BEN, `${SPROUT_API}/${run.id}`)).status).toBe(404);
+    expect((await h.say(BEN, run.id, 'Ship it.')).status).toBe(404);
+    const ben = (await h.call(BEN, '/api/v1/me')).body['userId'] as string;
+    expect((await h.call(ANA, `/api/v1/admin/users/${ben}`, 'PATCH', { system: 'platform' })).status).toBe(200);
+    // A sign-in made after the grant, as his next one is.
+    const admin = { ...BEN, 'x-forwarded-preferred-username': 'ben@example.com' };
+    expect((await h.call(admin, `${SPROUT_API}/${run.id}`)).status).toBe(200);
+    expect((await h.say(admin, run.id, 'Ship it.')).status).toBe(202);
+    const joined = await h.when(run.id, (e) => h.ended(e).length === 2);
+    expect(joined.filter((x) => x.kind === 'queued').at(-1)).toMatchObject({ text: '[ben@example.com, an admin of this space, writes:] Ship it.' });
+    expect((await h.say(admin, run.id, 'Begin again.', { fresh: true })).status).toBe(403);
+    // A chat of Ana's that runs no item stays hers alone, admin or not.
+    expect((await h.say(admin, c.id, 'hello')).status).toBe(404);
   });
 
   test("a start the host refuses as another person's shows on the conversation, and runs nothing", async () => {

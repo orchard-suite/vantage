@@ -2178,7 +2178,14 @@ export interface IndexTarget {
   and none of the hub's model or tools. The hub keeps the conversation's
   events as it keeps any other, so its person reads it live in the
   browser, and keeps the line of messages that wait, handing the host one
-  at a time; a stop interrupts the turn on the machine, and a turn the
+  at a time. A message its person sends while a turn runs goes into that
+  turn as a steer, which the agent reads between its steps, as on their own
+  machine (ORC-0077 point 12); on a host that cannot steer it waits for the
+  turn to end. A run of an item opens from the item's page (Join) for its
+  person, and for an admin of the item's space (its owner, or a Platform
+  admin), who reads it live and sends words and a stop into it, each
+  message signed with who wrote it (`sprout/join.ts`); the rest of it
+  stays its person's, and it goes on when either leaves. A stop interrupts the turn on the machine, and a turn the
   agent begins itself, when work it left running ends, lands in the
   conversation like any other. Such a conversation takes words and a
   stop: files, a fork, a rewind, and a choice of model or mode are
@@ -3586,7 +3593,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   what each answer does, and moves nothing; and Something else, which
   hands the item to Sprout's conversation and leaves the question open.
   The agent working the item writes the explanation (the hub tells its
-  run, and it answers with `ask` and `explain: true`); with none,
+  run, and it answers with `ask` and `explain: true`); a run of the
+  reader's own in Sprout hears it as their message, which reaches a
+  turn under way as a steer (ORC-0077 point 12); with none,
   Sprout does: the press waits in `card_explains`, and a copy that runs
   Sprout writes it within seconds (`sprout/explain-run.ts`), in one
   metered call on Sprout's own credential, with the card's facts and

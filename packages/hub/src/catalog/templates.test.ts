@@ -11,7 +11,6 @@ import { findItem } from '../tracking/access.ts';
 import { endRun } from '../tracking/liveness.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { itemPart } from '../text/items.ts';
-import { advance } from '../sprout/hosted.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 const WORK = `title: Customer work
@@ -193,7 +192,7 @@ describe('agent templates on an item', () => {
       expect(r.status).toBe(200);
       const b = (await r.json()) as { conversation: { id: string; host: string; template: string }; started: boolean };
       expect(b).toMatchObject({ started: true, conversation: { host: 'sandbox', template } });
-      await advance(s.t.ctx, b.conversation.id);
+      // The hub sends a hosted run its start at once, never on the host's next word.
       const sent = await s.t.ctx.db.query<{ command: { do: string; template?: string } }>('select command from sprout_host_commands where conversation_id = $1 order by id', [b.conversation.id]);
       expect(sent[0]?.command).toMatchObject({ do: 'start', template });
       ran[template] = b.conversation.id;

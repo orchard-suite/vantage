@@ -20,13 +20,14 @@ export const HOST_CONTRACT = 1;
  * `no-conversation`: the conversation is not open on this host.
  * `no-session`: the host does not hold the session a resume names.
  * `busy`: a turn of the conversation runs already.
+ * `no-turn`: a steer names a turn that is not running: it ended, or never began.
  * `cannot`: the host has no way to do this verb, and said so in its hello.
  * `failed`: a start or a resume could not open the conversation: what runs it, such as its sandbox, did not start.
  * `bad-frame`: the frame is not a command of this contract.
  */
-export type Refusal = 'not-yours' | 'no-conversation' | 'no-session' | 'busy' | 'cannot' | 'failed' | 'bad-frame';
+export type Refusal = 'not-yours' | 'no-conversation' | 'no-session' | 'busy' | 'no-turn' | 'cannot' | 'failed' | 'bad-frame';
 
-export const REFUSALS: readonly Refusal[] = ['not-yours', 'no-conversation', 'no-session', 'busy', 'cannot', 'failed', 'bad-frame'];
+export const REFUSALS: readonly Refusal[] = ['not-yours', 'no-conversation', 'no-session', 'busy', 'no-turn', 'cannot', 'failed', 'bad-frame'];
 
 interface Named {
   /** The command's own id: its reply names it. */
@@ -52,6 +53,8 @@ export type Command =
   | (Opens & { readonly do: 'resume'; readonly session: string })
   /** One message of the person's, which begins the turn the hub named. Refused while a turn runs: the hub keeps the line. */
   | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string })
+  /** One message of the person's into the turn under way, which the agent reads as an instruction between its steps (ORC-0077 point 12). Refused as `no-turn` when that turn is not running. */
+  | (Named & { readonly do: 'steer'; readonly turn: string; readonly message: string; readonly words: string })
   /** Stops the turn under way. The session stays open. */
   | (Named & { readonly do: 'interrupt' })
   /** Sends again every event after `after`, then goes on live: how a hub that lost its line catches up. */
@@ -64,7 +67,7 @@ export type Verb = Command['do'];
 /** How a turn id the host made begins: a turn the agent began itself. */
 export const OWN_TURN = 'own_';
 
-export const VERBS: readonly Verb[] = ['start', 'send', 'interrupt', 'stream', 'resume', 'stop'];
+export const VERBS: readonly Verb[] = ['start', 'send', 'steer', 'interrupt', 'stream', 'resume', 'stop'];
 
 /** A host's answer to one command. */
 export type Reply =
@@ -112,6 +115,8 @@ export type HostEvent =
   | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string }
+  /** A steer's message: the agent read it in the turn (`taken`), or let it go unread, and the hub sends it as the next turn. */
+  | { readonly kind: 'steered'; readonly message: string; readonly taken: boolean }
   /** The session's process is gone: a stop ended it, it rested too long, or it fell over. The next message needs a resume. */
   | { readonly kind: 'session.ended'; readonly why: 'stopped' | 'idle' | 'exited'; readonly error?: string };
 
@@ -124,10 +129,10 @@ export interface EventFrame {
   readonly event: HostEvent;
 }
 
-/** A verb a host may lack: its agent app gives no way to stop a turn part way, or to send events again. Every host does the other four. */
-export type Optional = 'interrupt' | 'stream';
+/** A verb a host may lack: its agent app gives no way to stop a turn part way, to hand it words mid-turn, or to send events again. Every host does the other four. */
+export type Optional = 'interrupt' | 'steer' | 'stream';
 
-export const OPTIONAL: readonly Optional[] = ['interrupt', 'stream'];
+export const OPTIONAL: readonly Optional[] = ['interrupt', 'steer', 'stream'];
 
 /** A host's first frame: the contract it speaks, the agent it runs, the person it runs for, and the verbs it cannot do, which it refuses as `cannot`. */
 export interface Hello {
@@ -166,6 +171,7 @@ function commandFits(o: Fields): boolean {
     case 'resume':
       return filled(o, 'person') && str(o, 'name') && filled(o, 'session');
     case 'send':
+    case 'steer':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
     case 'stream':
       return count(o, 'after');
@@ -207,6 +213,8 @@ function eventFits(o: Fields): boolean {
       return filled(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every(isTodo);
     case 'turn.ended':
       return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error');
+    case 'steered':
+      return filled(o, 'message') && typeof o['taken'] === 'boolean';
     case 'session.ended':
       return ['stopped', 'idle', 'exited'].includes(String(o['why'])) && optStr(o, 'error');
     default:

@@ -46,7 +46,8 @@ export type Script = { readonly say: string } | { readonly count: number } | { r
  * of its own and says the word. The `recall` ask is answered with the
  * word of the first `reply` ask among `said`, the messages the session
  * was sent before this one, or NOTHING with none. Anything else is
- * answered OK.
+ * answered OK. A steer into a turn is read before the turn's next piece:
+ * the turn goes on as that message's own ask, by the same rule.
  */
 export function scripted(words: string, said: readonly string[]): Script {
   const reply = REPLY.exec(words);

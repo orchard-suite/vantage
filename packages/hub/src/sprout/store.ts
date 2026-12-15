@@ -305,7 +305,7 @@ export async function enqueue(db: Db, conversationId: string, text: string, o: E
 }
 
 /** A message a turn has: taken, naming its turn, and not done. With no copy running its conversation, the turn is one to take up. */
-export const RUNNING = "q.state = 'taken' and q.turn is not null";
+export const RUNNING = "q.state = 'taken' and q.turn is not null and q.steered is null";
 
 /**
  * The message this copy's next turn works on, marked taken so no other turn
