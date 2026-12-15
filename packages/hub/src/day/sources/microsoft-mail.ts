@@ -218,11 +218,13 @@ export async function mailIn(call: ProductCall, w: DayWindow, marks: MailMarks):
  * photo when they are a colleague; it went to the manager when any
  * recipient is the manager, and outside when any recipient is outside.
  */
-export async function mailOut(call: ProductCall, w: DayWindow, marks: Pick<MailMarks, 'domains' | 'manager'>): Promise<Threaded[]> {
+export async function mailOut(call: ProductCall, w: DayWindow, marks: Pick<MailMarks, 'domains' | 'manager'>, said?: (counts: Readonly<Record<string, number>>) => void): Promise<Threaded[]> {
   const got = await all<Message>(call, '/v1.0/me/mailFolders/sentitems/messages', { $filter: `sentDateTime ge ${iso(w.start)} and sentDateTime lt ${iso(w.end)}`, $select: 'id,subject,toRecipients,sentDateTime,webLink,conversationId', $orderby: 'sentDateTime desc', $top: '100' });
   const sent = got.filter((m) => m.sentDateTime);
   const firsts = marks.domains.size ? sent.map((m) => addressOf(m.toRecipients?.[0])).filter((a) => a && !outsideOf(a, marks.domains)) : [];
   const people = firsts.length ? await sendersOf(call, firsts) : undefined;
+  const firstOf = sent.map((m) => addressOf(m.toRecipients?.[0]));
+  said?.({ sent: sent.length, plain: firstOf.filter((a) => a && !a.includes('@')).length, inside: firsts.length, read: people ? 1 : 0, people: [...(people?.values() ?? [])].filter((p) => p.person).length });
   return sent.map((m) => {
     const to = (m.toRecipients ?? []).map(addressOf);
     const first = people?.get(to[0] ?? '');
