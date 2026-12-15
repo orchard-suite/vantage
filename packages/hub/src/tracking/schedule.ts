@@ -21,6 +21,7 @@ import { restOf } from './worked.ts';
 import { floorRuns, startOfToday } from '../floor/read.ts';
 import { NEWEST_RELEASE, releaseUnder } from './showcase-rules.ts';
 import { itemUrl } from '../web/work-views.ts';
+import { recordUrl } from '../decisions/read.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
 import { untilOf, type Until } from '../steering/lift.ts';
 import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun, type PlanShipped } from './schedule-plan.ts';
@@ -196,6 +197,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     const read = await untilOf(ctx, p.orgId, u);
     if (read && !read.ended) untils.set(u, read);
   }
+  const names = await namesOf(ctx, p, [...new Set(items.flatMap((i) => i.waits ?? []))], [...reach.roles.keys()], vis);
   const programs: ScheduleProgram[] = places.map((place) => {
     const mine = new Set(place.workspaces);
     const owns = (i: { readonly workspace_id: string; readonly scope: string | null }): boolean => mine.has(i.workspace_id) && (place.holds?.(i.workspace_id, i.scope) ?? true);
@@ -237,7 +239,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     const l = limit(place.id);
     const ends = l.until ? untils.get(l.until) : undefined;
     return planProgram({
-      program: { id: place.id, name: place.name, open: place.open, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
+      program: { id: place.id, name: place.name, open: place.open, names, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
       items: planItems,
       parts,
       ...(opts.top ? { top: opts.top } : {}),
@@ -285,6 +287,28 @@ async function shippedUnder(ctx: AppContext, items: readonly ItemRead[], vis: { 
     out.set(k, { shipped: r.n, recent: [...(had?.recent ?? []), { key: r.key, title: r.title, url: itemUrl(r.workspace, r.key), at: new Date(r.at).toISOString() }] });
   }
   return out;
+}
+
+/** The title and page of each thing these items wait on, as the reader may see it: an item by its key, a record by its citation. A run or a ticket keeps its bare name. */
+async function namesOf(ctx: AppContext, p: Principal, keys: readonly string[], spaces: readonly string[], vis: { readonly sql: string; readonly params: unknown[] }): Promise<Record<string, { title: string; url: string }>> {
+  if (!keys.length) return {};
+  const [items, records] = await Promise.all([
+    ctx.dbRead.query<{ key: string; title: string; short: string | null; workspace: string }>(
+      `select i.key, i.title, i.labels ->> 'short' as short, w.slug as workspace from items i join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql}`,
+      [p.orgId, keys, ...vis.params],
+    ),
+    ctx.dbRead.query<{ ref: string; title: string; workspace: string }>(
+      `select g.prefix || '-' || lpad(d.number::text, 4, '0') as ref, d.title, w.slug as workspace
+         from decisions d join decision_registries g on g.id = d.registry_id join workspaces w on w.id = g.workspace_id
+        where g.org_id = $1 and g.prefix || '-' || lpad(d.number::text, 4, '0') = any($2::text[]) and g.workspace_id = any($3::text[])`,
+      [p.orgId, keys, spaces],
+    ),
+  ]);
+  return Object.fromEntries([
+    ...items.map((r) => [r.key, { title: r.short ?? r.title, url: itemUrl(r.workspace, r.key) }] as const),
+    ...records.map((r) => [r.ref, { title: r.title, url: recordUrl(r.workspace, r.ref) }] as const),
+  ]);
 }
 
 /** What the reader does on a wait the hub found, from the moves it names. */

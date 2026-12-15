@@ -138,7 +138,9 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   word.append(h('i'), document.createTextNode(standing.word));
   meta.append(key, word, h('span', 'in-count', `${parts.done} of ${parts.total} done`));
   name.append(title, meta);
-  if (waits.length) name.appendChild(h('p', 'in-waits', `Waits on ${waits.slice(0, NAMED).map((w) => (w.title ? `${w.key} (${w.title})` : w.key)).join(', ')}${waits.length > NAMED ? `, and ${waits.length - NAMED} more` : ''}`));
+  // Two parts that wait on one thing name it once.
+  const named = [...new Map(waits.map((w) => [w.key, w])).values()];
+  if (named.length) name.appendChild(h('p', 'in-waits', `Waits on ${named.slice(0, NAMED).map((w) => (w.title ? `${w.key} (${w.title})` : w.key)).join(', ')}${named.length > NAMED ? `, and ${named.length - NAMED} more` : ''}`));
   li.appendChild(name);
 
   li.appendChild(meter(parts));
