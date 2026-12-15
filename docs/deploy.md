@@ -791,6 +791,12 @@ refusal, kept with its reason and never sent again. The run id in the
 event never changes, so a fire sent twice is one run. Set it on the web
 pods (the visit's pass) and the workers (the sends).
 
+While the runtime holds the shared host's line (`docs/host-contract.md`), a fire
+goes there as a conversation instead of to `events` (ORC-0077 point 1):
+the hub starts it on the job's template and sends its brief, and a fire
+sent twice is the same conversation. A runtime with no such line takes
+each fire at `events`.
+
 The runtime needs, in the same estate:
 
 - Its events port reachable from the hub's workers, taking the token.

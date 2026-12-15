@@ -26,8 +26,7 @@ import { EVENT_TRIGGERS, INSTALLS, STRONGEST, heldWorkspace, installById, instal
 import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
 import { defaultValues, periodsOf, timesOf, type Option, type Values } from './fit.ts';
-import { jobRuns, metersOf, spentSince } from './meter.ts';
-import { budgetText, windowStart } from './budget.ts';
+import { installRoom } from './room.ts';
 import { feedBehind } from './feed.ts';
 import { feedBound } from '../tracking/feed.ts';
 import { stateById } from '../tracking/store.ts';
@@ -373,21 +372,6 @@ async function notEligible(ctx: AppContext, i: Install, person: string | null): 
   return undefined;
 }
 
-/** Why a fire holds back for money: the install spent its budget in its window (VAN-3119), the organization is at its cap this month, or the meter cannot say. */
-async function overBudget(ctx: AppContext, i: Install, now: Date): Promise<string | undefined> {
-  const settings = await jobSettings(ctx.db, i.orgId);
-  if (i.budget === null && settings.cap === null) return undefined;
-  const runs = await jobRuns(ctx, i.orgId, now);
-  if (!runs) return 'a budget is set, but this hub reads no catalog to meter it';
-  if (runs.error) return `the meter could not be read: ${runs.error}`;
-  const meters = metersOf(runs.rows, now);
-  if (i.budget !== null && spentSince(runs.rows, i.id, windowStart(i.budget, now)) >= i.budget.amount) return `the job is at its budget of ${budgetText(i.budget)}`;
-  // The cap counts every job's runs this month, an install removed since among them: the money was spent.
-  const total = [...meters.values()].reduce((s, m) => s + m.month, 0);
-  if (settings.cap !== null && total >= settings.cap) return 'the organization is at its cap for jobs this month';
-  return undefined;
-}
-
 /**
  * Fires one run of an install for its person (a personal job) or its
  * workspace: keeps the fire and its event in one transaction, unless a
@@ -403,7 +387,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     return { install: i.id, person, skipped: why };
   }
   // A personal job acts as its person, so it waits while the runtime holds no grant for them (VAN-3114); a runtime that cannot say holds nothing back.
-  const held = (await overBudget(ctx, i, now)) ?? (person && (await askGrant(ctx, i.orgId, person)) === 'none' ? WAITS_ON_VISIT : undefined);
+  const held = (await installRoom(ctx, i, now)).held ?? (person && (await askGrant(ctx, i.orgId, person)) === 'none' ? WAITS_ON_VISIT : undefined);
   const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [i.workspaceId]))[0]!.slug;
   const address = person ? ((await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1', [person]))?.email ?? null) : null;
   if (person && !address) return { install: i.id, person, skipped: 'its person has no sign-in address' };

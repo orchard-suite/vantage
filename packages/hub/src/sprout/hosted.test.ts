@@ -3,7 +3,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
 import { ASKS, carry, hubLine, ReferenceHost } from '@vantage/host';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
-import { ANA, BEN, CODER, HELD, hostBench, ITEM, MACHINE, SHARED } from './hosted-bench.ts';
+import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED } from './hosted-bench.ts';
+import { sendFires } from '../jobs/runner.ts';
+import { sharedLineLive } from '../jobs/conversation.ts';
 import { tellAway } from './hosted.ts';
 import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
@@ -361,7 +363,7 @@ describe('the shared host', () => {
     expect(((await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary).host).toBeUndefined();
     expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(400);
     expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
-    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }]);
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }, { name: JOB, title: JOB, discipline: 'work' }]);
     const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
     const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
     expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
@@ -386,5 +388,33 @@ describe('the shared host', () => {
     expect((await files(BEN, 'GET')).status).toBe(403);
     await h.call(BEN, `${SPROUT_API}/${chat.id}`, 'DELETE');
     expect((await files(h.runtime!, 'GET')).status).toBe(404);
+  });
+  test("a fired job runs as a conversation on the shared host on its template, for its person, with its brief first; its install pays for its turns, and its person's list leaves it out (ORC-0077 point 1)", async () => {
+    const h = await hub({ shared: true });
+    const line = h.connect(SHARED);
+    await until(() => sharedLineLive(h.t.ctx.db, h.orgId), (live) => live);
+    const ws = ((await h.call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
+    const install = (await h.call(ANA, '/api/v1/installs', 'POST', { workspace: ws.slug, template: JOB, people: ['ana@example.com'] })).body['id'] as string;
+    expect((await h.call(ANA, `/api/v1/installs/${install}/switch`, 'POST', { on: true })).status).toBe(200);
+    const fired = await h.call(ANA, `/api/v1/installs/${install}/run`, 'POST', {});
+    expect(fired.status).toBe(202);
+    const run = fired.body['run'] as string;
+    expect(await sendFires(h.t.ctx, h.orgId)).toMatchObject({ sent: 1, failed: 0 });
+    const [job] = await h.t.ctx.db.query<{ id: string; user_id: string }>('select id, user_id from sprout_conversation_rows where job_run = $1', [run]);
+    expect(job?.user_id).toBe(h.key(ANA).userId);
+    await h.when(job!.id, (e) => h.ended(e).length === 1);
+    const [start, brief] = line.down.filter((d) => d.conversation === job!.id);
+    expect(start).toMatchObject({ do: 'start', person: 'ana@example.com', template: JOB });
+    expect(brief?.do === 'send' && brief.words.startsWith('## The job') && brief.words.includes('- You work for: ana@example.com')).toBe(true);
+    // Sent again, the fire is the same run: no second conversation.
+    await h.t.ctx.db.query('update job_fires set sent_at = null where run = $1', [run]);
+    await sendFires(h.t.ctx, h.orgId);
+    expect(await h.t.ctx.db.query('select id from sprout_conversation_rows where job_run = $1', [run])).toHaveLength(1);
+    // The runtime reads the job back with it, to lend its tools the install's authority and meter its turns against the install.
+    const back = await h.t.app.request(`/api/v1/sprout/shared/${job!.id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } });
+    expect(await back.json()).toMatchObject({ person: 'ana@example.com', open: true, job: { install, run, workspace: ws.slug, mode: 'personal' } });
+    // Its turn spent nothing of its person's allowance, and their list shows only their own conversations.
+    expect(await h.t.ctx.db.query('select 1 from sprout_turns where conversation_id = $1', [job!.id])).toEqual([]);
+    expect(((await h.call(ANA, SPROUT_API)).body['conversations'] as { id: string }[]).map((c) => c.id)).not.toContain(job!.id);
   });
 });

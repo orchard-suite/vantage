@@ -111,12 +111,14 @@ async function naming(t: TestApp): Promise<Made> {
   return made;
 }
 const named = world(naming);
-/** The catalog's agent templates: everyone holds `CODER` and `LIVE`, and nobody holds `HELD`. `LIVE` has no agent of its own, so no conversation runs on it. */
+/** The catalog's agent templates: everyone holds `CODER`, `JOB`, and `LIVE`, and nobody holds `HELD`. `LIVE` has no agent of its own, so no conversation runs on it; `JOB` is a personal job. */
 export const CODER = 'code-helper';
 export const HELD = 'repo-writer';
+export const JOB = 'day-writer';
 const LIVE = 'shop-lookup';
 const TEMPLATES = [
   ...[CODER, HELD].map((key) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 1, discipline: 'change', tested: 'passed', runs: 'item' } })),
+  { blueprint: 'agent_template', key: JOB, title: JOB, fields: { version: 1, discipline: 'work', tested: 'passed', runs: 'personal' } },
   { blueprint: 'agent_template', key: LIVE, title: LIVE, fields: { version: 1, runs: 'live' } },
 ];
 const catalog = Object.assign(
@@ -267,5 +269,5 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     (input, init) =>
       // The test hub signs a person in by its proxy's header, so the listener's token gives way to it.
       Promise.resolve(app.request(new URL(input).pathname, { ...init, headers: { ...Object.fromEntries([...new Headers(init?.headers)].filter(([k]) => k !== 'authorization')), ...as, origin } }));
-  return { t, inner, call, runtime, key, allow, name, open, say, events, when, said, kinds, waiting, ended, connect, close, fetchAs };
+  return { t, orgId, inner, call, runtime, key, allow, name, open, say, events, when, said, kinds, waiting, ended, connect, close, fetchAs };
 }
