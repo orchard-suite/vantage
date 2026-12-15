@@ -6070,13 +6070,15 @@ Read them as text:
   spend, and last run for its owner or an admin, and the personal jobs
   there that serve the reader. Your jobs (`/settings/jobs`) rolls up
   every switch a person holds across spaces, and Admin, Jobs
-  (`/admin/jobs`) is the admin's. `POST /api/v1/installs`
-  takes `{space, template, people, trigger, acts, model, budget,
-  guidance, request}`; naming a request item accepts it with a note.
+  (`/admin/jobs`) is the admin's. `POST /api/v1/installs` takes
+  `{workspace, template, people, trigger, acts, model, budget, guidance, request}`,
+  with the space's slug as `workspace`; naming a request item accepts
+  it with a note. `POST /api/v1/installs/<id>/switch` with
+  `{"on": true}` turns it on.
 - A live template is no job (ORC-0067): it names tools Sprout calls for
   a person who is there, at the runtime's gate, as that person. One that
-  names a system a team uses installs like a job with `{space,
-  template}` alone, starts off, and its space's owner turns it on;
+  names a system a team uses installs like a job with
+  `{workspace, template}` alone, starts off, and its space's owner turns it on;
   it then covers each person who belongs to the space. It reads in
   `installs` with mode `live`, and shows on the space's Jobs page as
   Sprout's tools. One that names a person's own things (mail, calendar,
